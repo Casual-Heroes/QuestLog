@@ -123,6 +123,7 @@ class StrictCSPReportOnlyMiddlewareTests(SimpleTestCase):
         )
 
 
+@override_settings(SECURE_SSL_REDIRECT=False)
 class CSPViolationReportTests(SimpleTestCase):
     def test_successful_report_returns_an_empty_204_response(self):
         response = self.client.post(

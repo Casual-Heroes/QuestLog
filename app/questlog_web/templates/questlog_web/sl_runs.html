@@ -226,6 +226,31 @@ function getCsrf() {
   return '';
 }
 
+document.querySelectorAll('.js-feature-run').forEach(function(button) {
+  button.addEventListener('click', function() {
+    var clicked = this;
+    clicked.disabled = true;
+    csrfFetch('/api/soulslike/runs/featured/', {
+      method: 'POST',
+      body: JSON.stringify({
+        token: clicked.dataset.featuredRunToken || null
+      }),
+    }).then(function(response) {
+      return response.json().then(function(data) {
+        return { ok: response.ok, data: data };
+      });
+    }).then(function(result) {
+      if (!result.ok || !result.data.ok) {
+        throw new Error(result.data.error || 'Could not update your featured run.');
+      }
+      window.location.reload();
+    }).catch(function(error) {
+      clicked.disabled = false;
+      window.alert(error.message || 'Could not update your featured run.');
+    });
+  });
+});
+
 function confirmQuickRun() {
   var btn = document.getElementById('qr-confirm-btn');
   btn.disabled = true; btn.textContent = 'Starting...';

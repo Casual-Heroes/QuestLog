@@ -1,4 +1,5 @@
 import os
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.http import JsonResponse
@@ -59,3 +60,47 @@ class TwitchPanelSecurityTests(SimpleTestCase):
         response = api_stream_panel_data(request)
         self.assertEqual(response.status_code, 400)
         self.assertNotContains(response, 'The Radahn Fantasy', status_code=400)
+
+    @override_settings(DEBUG=False)
+    @patch('app.questlog_web.views_stream_panel.get_web_user', return_value=None)
+    def test_production_rejects_unauthenticated_setup_preview(self, _get_user):
+        request = self.factory.get(
+            '/api/stream-panel/data/',
+            {'preview': '1', 'demo': '1'},
+            REMOTE_ADDR='127.0.0.1',
+        )
+        response = api_stream_panel_data(request)
+        self.assertEqual(response.status_code, 400)
+        self.assertNotContains(response, 'The Radahn Fantasy', status_code=400)
+
+    @override_settings(DEBUG=False)
+    @patch(
+        'app.questlog_web.views_stream_panel._public_active_runs',
+        return_value=[],
+    )
+    @patch('app.questlog_web.views_stream_panel._public_panel_user')
+    @patch('app.questlog_web.views_stream_panel.get_web_user')
+    def test_authenticated_preview_is_private_and_does_not_need_channel_id(
+        self,
+        get_user,
+        panel_user,
+        _active_runs,
+    ):
+        get_user.return_value = SimpleNamespace(id=42)
+        panel_user.return_value = SimpleNamespace(
+            id=42,
+            username='preview-owner',
+            display_name='Preview Owner',
+            is_live=False,
+            current_game='',
+            show_playing_status=False,
+        )
+        request = self.factory.get(
+            '/api/stream-panel/data/',
+            {'preview': '1'},
+            REMOTE_ADDR='127.0.0.1',
+        )
+        response = api_stream_panel_data(request)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Cache-Control'], 'private, no-store')
+        self.assertEqual(response['Vary'], 'Cookie')

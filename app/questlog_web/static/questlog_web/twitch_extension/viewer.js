@@ -69,7 +69,8 @@
     if (fetchInFlight || (!preview && !channelId)) return;
     fetchInFlight = true;
     const query = new URLSearchParams();
-    if (preview) query.set('username', previewUsername);
+    if (preview) query.set('preview', '1');
+    if (previewUsername) query.set('username', previewUsername);
     else query.set('channel_id', channelId);
     if (previewDemo) query.set('demo', '1');
     if (selectedRunRef) query.set('run_ref', selectedRunRef);
@@ -108,8 +109,7 @@
   }
 
   if (preview) {
-    if (!previewUsername) showError('Preview needs a profile', 'Open this preview from QuestLog creator tools.');
-    else startPolling();
+    startPolling();
   } else if (window.Twitch && window.Twitch.ext) {
     window.Twitch.ext.configuration.onChanged(() => {
       applyTwitchConfiguration();

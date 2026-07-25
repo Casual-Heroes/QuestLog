@@ -18,6 +18,16 @@ class SoulslikeRunSectionTests(TestCase):
             'partials/sl_personal_run_card.html',
             source,
         )
+        self.assertIn('/api/soulslike/runs/featured/', source)
+
+    def test_active_run_card_has_explicit_home_selection(self):
+        source = (
+            TEMPLATES / 'partials/sl_personal_run_card.html'
+        ).read_text(encoding='utf-8')
+
+        self.assertIn('Feature on Home', source)
+        self.assertIn('Remove from Home', source)
+        self.assertIn('data-featured-run-token', source)
 
     def test_community_runs_are_grouped_by_state(self):
         source = (

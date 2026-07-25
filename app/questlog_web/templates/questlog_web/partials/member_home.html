@@ -41,8 +41,8 @@
     <section class="relative overflow-visible rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-950/35 via-neutral-900 to-neutral-900 p-6 sm:p-8 lg:p-10">
       <div class="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none"></div>
       <div class="relative">
-        {% if member_home.active_run or member_home.latest_build %}
-        <div class="mb-6 grid grid-cols-1 gap-3 {% if member_home.active_run and member_home.latest_build %}md:grid-cols-2{% endif %}">
+        {% if member_home.active_run or member_home.active_run_count or member_home.latest_build %}
+        <div class="mb-6 grid grid-cols-1 gap-3 {% if member_home.latest_build and member_home.active_run_count %}md:grid-cols-2{% endif %}">
           {% if member_home.active_run %}
           <a href="/soulslike/runs/{{ member_home.active_run.token }}/"
              data-home-event="active_run_opened" data-home-context="soulslike"
@@ -51,9 +51,23 @@
               <i class="fas fa-route"></i>
             </span>
             <span class="min-w-0 flex-1">
-              <span class="block text-[10px] font-bold uppercase tracking-[0.14em] text-amber-400">Continue your active run</span>
+              <span class="block text-[10px] font-bold uppercase tracking-[0.14em] text-amber-400">Continue your featured run</span>
               <span class="mt-1 block truncate text-sm font-bold text-white">{{ member_home.active_run.build_name }}</span>
               <span class="mt-0.5 block text-xs text-gray-500">{{ member_home.active_run.deaths }} death{{ member_home.active_run.deaths|pluralize }} · {% if member_home.active_run.game_mode == 'err' %}Elden Ring Reforged{% else %}Elden Ring{% endif %}</span>
+            </span>
+            <i class="fas fa-arrow-right text-xs text-amber-500/60 group-hover:text-amber-300 transition"></i>
+          </a>
+          {% elif member_home.active_run_count %}
+          <a href="/soulslike/runs/"
+             data-home-event="active_run_opened" data-home-context="soulslike"
+             class="group flex items-center gap-4 rounded-xl border border-amber-500/20 bg-amber-500/[0.07] p-4 hover:border-amber-500/40 hover:bg-amber-500/10 transition">
+            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300">
+              <i class="fas fa-route"></i>
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-[10px] font-bold uppercase tracking-[0.14em] text-amber-400">Choose your featured run</span>
+              <span class="mt-1 block text-sm font-bold text-white">You have {{ member_home.active_run_count }} active run{{ member_home.active_run_count|pluralize }}</span>
+              <span class="mt-0.5 block text-xs text-gray-500">Pick the journey you want available from Home.</span>
             </span>
             <i class="fas fa-arrow-right text-xs text-amber-500/60 group-hover:text-amber-300 transition"></i>
           </a>
