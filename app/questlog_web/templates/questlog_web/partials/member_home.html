@@ -183,8 +183,8 @@
 
         <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs">
           <span class="mr-1 text-gray-600">Jump to:</span>
-          <button type="button" data-questlog-game-name="Elden Ring" class="rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-amber-300 hover:bg-amber-500/20 transition">Elden Ring</button>
-          <button type="button" data-questlog-game-name="Final Fantasy XIV" class="rounded-full border border-indigo-500/20 bg-indigo-500/10 px-3 py-1.5 text-indigo-300 hover:bg-indigo-500/20 transition">Final Fantasy XIV</button>
+          <button type="button" data-questlog-game-name="Elden Ring" data-questlog-steam-id="1245620" class="rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-amber-300 hover:bg-amber-500/20 transition">Elden Ring</button>
+          <button type="button" data-questlog-game-name="Final Fantasy XIV" data-questlog-steam-id="39210" class="rounded-full border border-indigo-500/20 bg-indigo-500/10 px-3 py-1.5 text-indigo-300 hover:bg-indigo-500/20 transition">Final Fantasy XIV</button>
           <button type="button" data-questlog-survival-destination class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-emerald-300 hover:bg-emerald-500/20 transition">Survival Games</button>
           <a href="{% url 'questlog_web_games' %}" class="rounded-full border border-neutral-700 bg-neutral-800 px-3 py-1.5 text-gray-400 hover:text-white transition">Browse all games</a>
         </div>
@@ -541,7 +541,7 @@
 (function () {
   var selectedGame = null;
   var gameSearchTimer = null;
-  var rememberedGameKey = 'questlog_member_home_game_v1';
+  var rememberedGameKey = 'questlog_member_home_game_v2';
   var serverDefaultGame = {% if member_home.recent_games %}{% for game in member_home.recent_games|slice:":1" %}{name:'{{ game.name|escapejs }}', id:{% if game.igdb_id %}{{ game.igdb_id }}{% else %}null{% endif %}, steam_id:{% if game.steam_app_id %}{{ game.steam_app_id }}{% else %}null{% endif %}, cover_url:'{{ game.cover_url|default:''|escapejs }}'}{% endfor %}{% else %}null{% endif %};
   var focusGameName = '{{ member_home.focus_game|default:""|escapejs }}';
   var focusGameMemberCount = {{ member_home.game_member_count|default:0 }};
@@ -609,6 +609,16 @@
     return 'generic';
   }
 
+  function coverForGame(game) {
+    if (game && game.cover_url) return game.cover_url;
+    var steamId = game && game.steam_id;
+    if (steamId && /^\d+$/.test(String(steamId))) {
+      return 'https://shared.steamstatic.com/store_item_assets/steam/apps/' +
+        encodeURIComponent(String(steamId)) + '/library_600x900.jpg';
+    }
+    return '';
+  }
+
   function actionLink(label, description, href, icon, color) {
     return '<a href="' + escapeText(href) + '" class="group flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-900/70 p-3 hover:border-' + color + '-500/35 hover:bg-neutral-900 transition">' +
       '<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-' + color + '-500/10 text-' + color + '-300"><i class="fas fa-' + icon + ' text-xs"></i></span>' +
@@ -619,6 +629,8 @@
 
   function renderDestination(game, forcedDestination, options) {
     options = options || {};
+    var resolvedCover = coverForGame(game);
+    if (resolvedCover && !game.cover_url) game.cover_url = resolvedCover;
     selectedGame = game;
     var destination = forcedDestination || destinationForGame(game.name);
     var panel = document.getElementById('questlog-game-destination');
@@ -633,8 +645,8 @@
     if (!panel || !name || !actions) return;
 
     name.textContent = game.name;
-    if (game.cover_url) {
-      cover.src = game.cover_url;
+    if (resolvedCover) {
+      cover.src = resolvedCover;
       cover.classList.remove('hidden');
       fallback.classList.add('hidden');
     } else {
@@ -728,6 +740,15 @@
     var results = document.getElementById('questlog-game-results');
     if (results) results.classList.add('hidden');
   };
+
+  var selectedCover = document.getElementById('questlog-selected-cover');
+  if (selectedCover) {
+    selectedCover.addEventListener('error', function () {
+      selectedCover.classList.add('hidden');
+      var fallback = document.getElementById('questlog-selected-cover-fallback');
+      if (fallback) fallback.classList.remove('hidden');
+    });
+  }
 
   window.questlogSearchGames = function (query) {
     clearTimeout(gameSearchTimer);

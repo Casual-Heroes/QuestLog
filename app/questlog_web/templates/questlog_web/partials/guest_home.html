@@ -85,8 +85,8 @@
         </div>
 
         <div class="mt-4 flex flex-wrap gap-2">
-          <button type="button" data-guest-game="Elden Ring" class="guest-game-chip rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20">Elden Ring</button>
-          <button type="button" data-guest-game="Final Fantasy XIV" class="guest-game-chip rounded-full border border-indigo-500/20 bg-indigo-500/10 px-3 py-1.5 text-xs font-semibold text-indigo-300 transition hover:bg-indigo-500/20">Final Fantasy XIV</button>
+          <button type="button" data-guest-game="Elden Ring" data-steam-id="1245620" class="guest-game-chip rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20">Elden Ring</button>
+          <button type="button" data-guest-game="Final Fantasy XIV" data-steam-id="39210" class="guest-game-chip rounded-full border border-indigo-500/20 bg-indigo-500/10 px-3 py-1.5 text-xs font-semibold text-indigo-300 transition hover:bg-indigo-500/20">Final Fantasy XIV</button>
           <button type="button" data-guest-game="Survival Games" data-category="survival" class="guest-game-chip rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20">Survival Games</button>
         </div>
 
@@ -448,6 +448,16 @@
     return 'generic';
   }
 
+  function coverForGame(game) {
+    if (game && game.cover_url) return game.cover_url;
+    var steamId = game && game.steam_id;
+    if (steamId && /^\d+$/.test(String(steamId))) {
+      return 'https://shared.steamstatic.com/store_item_assets/steam/apps/' +
+        encodeURIComponent(String(steamId)) + '/library_600x900.jpg';
+    }
+    return '';
+  }
+
   function action(href, icon, title, copy, color) {
     return '<a href="' + href + '" class="group flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-900 p-3 transition hover:border-' + color + '-500/35">' +
       '<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-' + color + '-500/10 text-' + color + '-400"><i class="fas fa-' + icon + ' text-xs"></i></span>' +
@@ -466,9 +476,10 @@
     var actions = document.getElementById('guest-selected-actions');
     var encodedGame = encodeURIComponent(game.name || '');
 
+    var resolvedCover = coverForGame(game);
     name.textContent = game.name || 'Your game';
-    if (game.cover_url) {
-      cover.src = game.cover_url;
+    if (resolvedCover) {
+      cover.src = resolvedCover;
       cover.classList.remove('hidden');
       icon.classList.add('hidden');
     } else {
@@ -525,11 +536,23 @@
   document.querySelectorAll('.guest-game-chip').forEach(function (button) {
     button.addEventListener('click', function () {
       selectGame(
-        {name: button.dataset.guestGame},
+        {
+          name: button.dataset.guestGame,
+          steam_id: button.dataset.steamId || null
+        },
         button.dataset.category || null
       );
     });
   });
+
+  var selectedCover = document.getElementById('guest-selected-cover');
+  if (selectedCover) {
+    selectedCover.addEventListener('error', function () {
+      selectedCover.classList.add('hidden');
+      var icon = document.getElementById('guest-selected-icon');
+      if (icon) icon.classList.remove('hidden');
+    });
+  }
 
   searchInput.addEventListener('input', function () {
     clearTimeout(searchTimer);
