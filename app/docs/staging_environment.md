@@ -33,6 +33,32 @@ refuses to start otherwise.
 Do not add AMP, bot, production OAuth, SMTP, webhook, or Stripe credentials.
 Non-production settings blank those credentials as defense in depth.
 
+## Retired staging credential quarantine
+
+The legacy `/srv/ch-webserver-test` checkout must remain offline. Its copied
+production credentials have been removed and must not be restored. Production
+credentials are not rotated, copied, or used by navigation-focused staging.
+
+Before restoring a persistent staging service:
+
+1. Keep `questlog-test.service` stopped and disabled. Keep the legacy Gunicorn
+   entrypoint non-executable as a second launch guard.
+2. Leave AMP, Discord OAuth, Discord bot, internal bot API, IGDB, Steam, Stripe,
+   YouTube, Twitch, SMTP, and webhook credentials blank. The non-production
+   settings enforce this as defense in depth.
+3. Generate staging-only Django, encryption, audit-salt, internal-service, and
+   database credentials. Rotate the `questlog_test` database user's password to
+   match the new private staging environment.
+4. Use separate OAuth applications and staging callback URLs, or leave OAuth
+   integrations disabled in staging.
+5. Store the new staging environment outside the checkout with mode `0600`.
+   Point `QUESTLOG_ENV_FILE` at that file; do not generate it from a script
+   containing literal values.
+6. Run a credential-name and secret-fingerprint scan across the checkout and
+   confirm no production credential is present.
+7. Run Django checks, migration planning, automated tests, and a local health
+   check before making Gunicorn executable and enabling the service.
+
 ## Local development server
 
 ```bash
