@@ -20,7 +20,7 @@ from django_ratelimit.decorators import ratelimit
 from sqlalchemy import text
 
 from app.db import get_db_session
-from .helpers import add_web_user_context, web_login_required
+from .helpers import add_web_user_context, get_web_user, web_login_required
 from .models import WebUser
 from .views_soulslike import api_sl_session_status
 
@@ -66,18 +66,26 @@ def _panel_error(request, message, status):
     )
 
 
-def _public_panel_user(channel_id, preview_username):
+def _public_panel_user(channel_id, preview_username, preview_user_id=None):
     with get_db_session() as db:
         query = db.query(WebUser).filter(
             WebUser.is_banned == 0,
             WebUser.is_disabled == 0,
-            WebUser.is_hidden == 0,
-            WebUser.allow_discovery == 1,
         )
-        if channel_id:
-            query = query.filter(WebUser.twitch_id == channel_id)
+        if preview_user_id:
+            query = query.filter(WebUser.id == preview_user_id)
+        elif channel_id:
+            query = query.filter(
+                WebUser.twitch_id == channel_id,
+                WebUser.is_hidden == 0,
+                WebUser.allow_discovery == 1,
+            )
         else:
-            query = query.filter(WebUser.username == preview_username)
+            query = query.filter(
+                WebUser.username == preview_username,
+                WebUser.is_hidden == 0,
+                WebUser.allow_discovery == 1,
+            )
         user = query.first()
         if user:
             db.expunge(user)
@@ -192,15 +200,26 @@ def api_stream_panel_data(request):
     """Public Twitch panel data, scoped to a linked channel and public run."""
     channel_id = (request.GET.get('channel_id') or '').strip()[:50]
     preview_username = (request.GET.get('username') or '').strip()[:100]
+    preview_requested = request.GET.get('preview') == '1'
+    preview_user = get_web_user(request) if preview_requested else None
+    preview_user_id = preview_user.id if preview_user else None
     run_ref = (request.GET.get('run_ref') or '').strip()[:64]
-    use_demo = request.GET.get('demo') == '1' and _preview_enabled()
+    preview_authorized = bool(preview_user_id)
+    use_demo = (
+        request.GET.get('demo') == '1'
+        and (preview_authorized or _preview_enabled())
+    )
 
     if not channel_id:
-        if not (_preview_enabled() and preview_username):
+        if not preview_authorized and not (_preview_enabled() and preview_username):
             return _panel_error(request, 'A Twitch channel ID is required.', 400)
 
     try:
-        user = _public_panel_user(channel_id, preview_username)
+        user = _public_panel_user(
+            channel_id,
+            preview_username,
+            preview_user_id=preview_user_id,
+        )
     except Exception as exc:
         logger.warning('Twitch panel profile lookup failed: %s', exc)
         return _panel_error(request, 'QuestLog panel data is temporarily unavailable.', 503)
@@ -239,7 +258,11 @@ def api_stream_panel_data(request):
         'selected_run': selected,
         'selection_required': bool(runs) and selected is None,
     }
-    return _with_panel_headers(request, JsonResponse(payload))
+    response = _with_panel_headers(request, JsonResponse(payload))
+    if preview_authorized:
+        response['Cache-Control'] = 'private, no-store'
+        response['Vary'] = 'Cookie'
+    return response
 
 
 @web_login_required

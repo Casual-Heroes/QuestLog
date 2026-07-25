@@ -793,6 +793,7 @@ def _build_member_home_state(web_user):
         'community_count': 0,
         'active_group': None,
         'active_run': None,
+        'active_run_count': 0,
         'latest_build': None,
         'focus_game': '',
         'focus_destination': 'generic',
@@ -823,7 +824,8 @@ def _build_member_home_state(web_user):
                       AND TABLE_NAME IN (
                           'sl_collection_sessions',
                           'sl_er_builds',
-                          'sl_err_builds'
+                          'sl_err_builds',
+                          'sl_user_preferences'
                       )
                 """)).fetchall()
             }
@@ -883,16 +885,28 @@ def _build_member_home_state(web_user):
                 ).distinct().count()
 
         active_run = None
+        active_run_count = 0
         latest_build = None
         if 'sl_collection_sessions' in available_soulslike_tables:
             with get_db_session() as db:
-                row = db.execute(text("""
-                    SELECT session_token, build_name, game_mode, death_count
+                active_run_count = db.execute(text("""
+                    SELECT COUNT(*)
                     FROM sl_collection_sessions
                     WHERE user_id=:uid AND ended_at IS NULL
-                    ORDER BY started_at DESC
-                    LIMIT 1
-                """), {'uid': user_id}).fetchone()
+                """), {'uid': user_id}).scalar() or 0
+                row = None
+                if 'sl_user_preferences' in available_soulslike_tables:
+                    row = db.execute(text("""
+                        SELECT s.session_token, s.build_name, s.game_mode,
+                               s.death_count
+                        FROM sl_user_preferences pref
+                        JOIN sl_collection_sessions s
+                          ON s.session_token=pref.featured_run_token
+                         AND s.user_id=pref.user_id
+                        WHERE pref.user_id=:uid
+                          AND s.ended_at IS NULL
+                        LIMIT 1
+                    """), {'uid': user_id}).fetchone()
                 if row:
                     active_run = {
                         'token': row[0],
@@ -1005,6 +1019,7 @@ def _build_member_home_state(web_user):
                 'scheduled_time': active_group_row.scheduled_time,
             } if active_group_row else None,
             'active_run': active_run,
+            'active_run_count': active_run_count,
             'latest_build': latest_build,
             'focus_game': focus_game,
             'focus_destination': _questlog_game_destination(focus_game),

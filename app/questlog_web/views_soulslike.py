@@ -16,10 +16,18 @@ from app.db import get_db_session
 from sqlalchemy import text
 
 from django_ratelimit.decorators import ratelimit
-from .helpers import add_web_user_context, web_login_required, web_admin_required, safe_int, sanitize_text
+from .helpers import (
+    add_web_user_context,
+    api_login_required,
+    web_login_required,
+    web_admin_required,
+    safe_int,
+    sanitize_text,
+)
 from .soulslike_boss_catalog import find_supplemental_boss, supplemental_bosses
 
 logger = logging.getLogger(__name__)
+SL_USER_PREFERENCES_TABLE = 'sl_user_preferences'
 
 # Rage tier constants (matching EldenTracker)
 RAGE_TIER_ENEMY       = 'enemy'
@@ -2665,6 +2673,17 @@ def _resolve_listener_key(request, api_key):
         return row[0] if row else None
 
 
+def _sl_user_preferences_available(db):
+    """Return whether the optional, schema-only run preference table exists."""
+    return bool(db.execute(text("""
+        SELECT 1
+        FROM information_schema.tables
+        WHERE table_schema = DATABASE()
+          AND table_name = :table_name
+        LIMIT 1
+    """), {'table_name': SL_USER_PREFERENCES_TABLE}).scalar())
+
+
 # ── User's run list ───────────────────────────────────────────────────────────
 
 @web_login_required
@@ -2696,6 +2715,7 @@ def sl_runs(request):
                 'idle_builds': [],
                 'run_tracking_available': False,
             })
+        run_preferences_available = _sl_user_preferences_available(db)
 
         # Archive completed runs older than 30 days.
         # ONLY runs where ended_at IS NOT NULL (completed) AND ended_at < cutoff.
@@ -2710,7 +2730,15 @@ def sl_runs(request):
         """), {'uid': uid, 'cutoff': archive_cutoff})
         db.commit()
 
-        rows = db.execute(text("""
+        featured_expression = """
+            EXISTS(
+                SELECT 1
+                FROM sl_user_preferences pref
+                WHERE pref.user_id=:uid
+                  AND pref.featured_run_token=s.session_token
+            )
+        """ if run_preferences_available else "0"
+        rows = db.execute(text(f"""
             SELECT session_token, build_name, game, started_at, ended_at,
                    death_count, last_death_boss,
                    (SELECT COUNT(*) FROM sl_collection_item_status WHERE session_id=s.id) as total,
@@ -2718,7 +2746,8 @@ def sl_runs(request):
                    longest_life_sec, listener_session_sec,
                    (SELECT COUNT(*) FROM sl_session_bosses WHERE session_id=s.id AND is_defeated=1) as bosses_killed,
                    (SELECT COUNT(*) FROM sl_session_bosses WHERE session_id=s.id) as bosses_total,
-                   game_mode
+                   game_mode,
+                   {featured_expression} AS is_featured
             FROM sl_collection_sessions s
             WHERE user_id=:uid AND (is_archived = 0 OR is_archived IS NULL)
             ORDER BY started_at DESC LIMIT 30
@@ -2770,6 +2799,7 @@ def sl_runs(request):
             'bosses_killed': r[11] or 0,
             'bosses_total':  r[12] or 0,
             'game_mode':    r[13] or 'vanilla',
+            'is_featured':   bool(r[14]),
         }
         for r in rows
     ]
@@ -2800,6 +2830,60 @@ def sl_runs(request):
         'completed_runs': completed_runs,
         'idle_builds': idle_builds,
         'run_tracking_available': True,
+        'run_preferences_available': run_preferences_available,
+    })
+
+
+@api_login_required
+@require_http_methods(['POST'])
+def api_sl_feature_run(request):
+    """Choose one active run for the signed-in homepage, or clear the choice."""
+    uid = request.web_user.id
+    try:
+        data = json.loads(request.body or '{}')
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+    token = (data.get('token') or '').strip()
+    if len(token) > 64:
+        return JsonResponse({'error': 'Invalid run token'}, status=400)
+
+    with get_db_session() as db:
+        if not _sl_user_preferences_available(db):
+            return JsonResponse(
+                {'error': 'Run preferences are not installed yet.'},
+                status=503,
+            )
+        if token:
+            owned_active_run = db.execute(text("""
+                SELECT 1
+                FROM sl_collection_sessions
+                WHERE session_token=:token
+                  AND user_id=:uid
+                  AND ended_at IS NULL
+                LIMIT 1
+            """), {'token': token, 'uid': uid}).scalar()
+            if not owned_active_run:
+                return JsonResponse({'error': 'Active run not found'}, status=404)
+
+        db.execute(text("""
+            INSERT INTO sl_user_preferences
+                (user_id, featured_run_token, updated_at)
+            VALUES
+                (:uid, :token, :updated_at)
+            ON DUPLICATE KEY UPDATE
+                featured_run_token=VALUES(featured_run_token),
+                updated_at=VALUES(updated_at)
+        """), {
+            'uid': uid,
+            'token': token or None,
+            'updated_at': int(time.time()),
+        })
+        db.commit()
+
+    return JsonResponse({
+        'ok': True,
+        'featured_run_token': token or None,
     })
 
 

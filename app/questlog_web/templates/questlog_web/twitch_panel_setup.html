@@ -98,13 +98,13 @@
   const viewerUrl = "{% static 'questlog_web/twitch_extension/viewer.html' %}";
 
   function refreshPreview() {
-    const params = new URLSearchParams({ preview: '1', username: setup.username });
+    const params = new URLSearchParams({ preview: '1' });
     if (select.value === '__demo__') params.set('demo', '1');
     else if (select.value) params.set('run_ref', select.value);
     frame.src = viewerUrl + '?' + params.toString();
   }
 
-  fetch(setup.apiUrl + '?' + new URLSearchParams({ username: setup.username }), {
+  fetch(setup.apiUrl + '?' + new URLSearchParams({ preview: '1' }), {
     credentials: 'same-origin',
     headers: { 'Accept': 'application/json' }
   })
@@ -122,16 +122,16 @@
       } else {
         const sample = document.createElement('option');
         sample.value = '__demo__';
-        sample.textContent = 'Sample live run - staging preview only';
+        sample.textContent = 'Sample live run - development preview';
         sample.selected = true;
         select.appendChild(sample);
-        help.textContent = 'The staging database has no public run data, so this labeled sample lets you review the complete panel without touching production.';
+        help.textContent = 'No public active run is available, so this labeled sample lets you review the complete panel without changing any run.';
       }
       refreshPreview();
     })
     .catch(() => {
       select.innerHTML = '<option value="">Preview data unavailable</option>';
-      help.textContent = 'The panel could not load staging data.';
+      help.textContent = 'The panel could not load preview data.';
       refreshPreview();
     });
 

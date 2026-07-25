@@ -50,6 +50,20 @@ class CSPTemplateSourceTests(SimpleTestCase):
 
         self.assertEqual(offenders, [])
 
+    def test_public_profile_styles_are_not_injected_through_javascript(self):
+        profile_template = (
+            self.template_root
+            / 'questlog_web'
+            / 'templates'
+            / 'questlog_web'
+            / 'public_profile.html'
+        )
+        source = profile_template.read_text(encoding='utf-8')
+
+        self.assertNotIn('document.head.insertAdjacentHTML', source)
+        self.assertIn('<style nonce="{{ request.csp_nonce }}">', source)
+        self.assertIn('.active-shelf-tab {', source)
+
 
 class StrictCSPReportOnlyMiddlewareTests(SimpleTestCase):
     def setUp(self):
@@ -123,6 +137,7 @@ class StrictCSPReportOnlyMiddlewareTests(SimpleTestCase):
         )
 
 
+@override_settings(SECURE_SSL_REDIRECT=False)
 class CSPViolationReportTests(SimpleTestCase):
     def test_successful_report_returns_an_empty_204_response(self):
         response = self.client.post(
