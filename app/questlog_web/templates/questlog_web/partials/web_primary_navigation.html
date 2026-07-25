@@ -53,21 +53,192 @@
       <span>Communities</span>
     </a>
     <p class="px-3 pt-4 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-[0.16em]">Game Hubs</p>
-    <a href="{% url 'questlog_web_soulslike' %}"
-       class="nav-item {% if active_page == 'soulslike_hub' or active_page == 'soulslike_builder' or active_page == 'sl_checklist' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
-      <i class="fas fa-skull w-4 text-center text-gray-400 group-hover:text-amber-400"></i>
-      <span>SoulsLike</span>
-    </a>
-    <a href="{% url 'ffxiv' %}"
-       class="nav-item {% if active_page == 'ffxiv' or active_page|slice:':5' == 'ffxiv' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
-      <img src="{% static 'img/games/guilds/ffxiv.png' %}" alt="" class="w-4 h-4 rounded-sm object-cover opacity-70 group-hover:opacity-100">
-      <span>Final Fantasy XIV</span>
-    </a>
-    <a href="{% url 'survival_hub' %}"
-       class="nav-item {% if active_page == 'survival_hub' or active_page == 'survival_palworld' or active_page == 'hosted_games' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
-      <i class="fas fa-server w-4 text-center text-gray-400 group-hover:text-emerald-400"></i>
-      <span>Survival & Hosted</span>
-    </a>
+    <div data-ql-disclosure>
+      <button type="button"
+              id="game-hub-soulslike-trigger"
+              data-ql-disclosure-trigger
+              aria-controls="game-hub-soulslike-panel"
+              aria-expanded="{% if active_page == 'soulslike_hub' or active_page == 'soulslike_builder' or active_page == 'soulslike_builds_browse' or active_page == 'sl_community_runs' or active_page == 'soulslike_leaderboards' or active_page == 'sl_checklist' or active_page == 'soulslike_guides' or active_page == 'soulslike_tracker' or active_page == 'soulslike_listener' %}true{% else %}false{% endif %}"
+              class="nav-item {% if active_page == 'soulslike_hub' or active_page == 'soulslike_builder' or active_page == 'soulslike_builds_browse' or active_page == 'sl_community_runs' or active_page == 'soulslike_leaderboards' or active_page == 'sl_checklist' or active_page == 'soulslike_guides' or active_page == 'soulslike_tracker' or active_page == 'soulslike_listener' %}active{% endif %} flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition group">
+        <i class="fas fa-skull w-4 text-center text-gray-400 group-hover:text-amber-400"></i>
+        <span class="flex-1 text-left">SoulsLike</span>
+        <i data-ql-disclosure-chevron
+           class="fas fa-chevron-down text-[10px] text-gray-600 transition-transform {% if active_page == 'soulslike_hub' or active_page == 'soulslike_builder' or active_page == 'soulslike_builds_browse' or active_page == 'sl_community_runs' or active_page == 'soulslike_leaderboards' or active_page == 'sl_checklist' or active_page == 'soulslike_guides' or active_page == 'soulslike_tracker' or active_page == 'soulslike_listener' %}rotate-180{% endif %}"></i>
+      </button>
+      <div id="game-hub-soulslike-panel"
+           data-ql-disclosure-panel
+           aria-labelledby="game-hub-soulslike-trigger"
+           class="{% if not active_page == 'soulslike_hub' and not active_page == 'soulslike_builder' and not active_page == 'soulslike_builds_browse' and not active_page == 'sl_community_runs' and not active_page == 'soulslike_leaderboards' and not active_page == 'sl_checklist' and not active_page == 'soulslike_guides' and not active_page == 'soulslike_tracker' and not active_page == 'soulslike_listener' %}hidden {% endif %}ml-4 mt-1 space-y-0.5 border-l border-neutral-800 pl-3">
+        <a href="{% url 'questlog_web_soulslike' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'soulslike_hub' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-home w-3.5 text-center text-amber-400"></i>
+          <span>SoulsLike Hub</span>
+        </a>
+        <a href="{% url 'questlog_web_soulslike_builder' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'soulslike_builder' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-shield-halved w-3.5 text-center"></i>
+          <span>Character Builder</span>
+        </a>
+        <a href="{% url 'questlog_web_sl_builds_browse' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'soulslike_builds_browse' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-users w-3.5 text-center"></i>
+          <span>Community Builds</span>
+        </a>
+        <a href="{% url 'questlog_web_sl_community_runs' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'sl_community_runs' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-route w-3.5 text-center"></i>
+          <span>Community Runs</span>
+        </a>
+        <a href="{% url 'sl_checklist_landing' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'sl_checklist' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-list-check w-3.5 text-center"></i>
+          <span>100% Tracker</span>
+        </a>
+        <a href="{% url 'questlog_web_sl_guides' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'soulslike_guides' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-book-open w-3.5 text-center"></i>
+          <span>Guides</span>
+        </a>
+        <a href="{% url 'questlog_web_sl_leaderboards' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'soulslike_leaderboards' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-trophy w-3.5 text-center"></i>
+          <span>Leaderboards</span>
+        </a>
+        <a href="{% url 'questlog_web_soulslike_tracker' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'soulslike_tracker' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-desktop w-3.5 text-center"></i>
+          <span>Desktop Tracker</span>
+        </a>
+      </div>
+    </div>
+
+    <div data-ql-disclosure>
+      <button type="button"
+              id="game-hub-ffxiv-trigger"
+              data-ql-disclosure-trigger
+              aria-controls="game-hub-ffxiv-panel"
+              aria-expanded="{% if active_page == 'ffxiv' or active_page == 'ffxiv_apply' or active_page|slice:':5' == 'ffxiv' %}true{% else %}false{% endif %}"
+              class="nav-item {% if active_page == 'ffxiv' or active_page == 'ffxiv_apply' or active_page|slice:':5' == 'ffxiv' %}active{% endif %} flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition group">
+        <img src="{% static 'img/games/guilds/ffxiv.png' %}" alt="" class="h-4 w-4 rounded-sm object-cover opacity-70 group-hover:opacity-100">
+        <span class="flex-1 text-left">Final Fantasy XIV</span>
+        <i data-ql-disclosure-chevron
+           class="fas fa-chevron-down text-[10px] text-gray-600 transition-transform {% if active_page == 'ffxiv' or active_page == 'ffxiv_apply' or active_page|slice:':5' == 'ffxiv' %}rotate-180{% endif %}"></i>
+      </button>
+      <div id="game-hub-ffxiv-panel"
+           data-ql-disclosure-panel
+           aria-labelledby="game-hub-ffxiv-trigger"
+           class="{% if not active_page == 'ffxiv' and not active_page == 'ffxiv_apply' and not active_page|slice:':5' == 'ffxiv' %}hidden {% endif %}ml-4 mt-1 space-y-0.5 border-l border-neutral-800 pl-3">
+        <a href="{% url 'ffxiv' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'ffxiv' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-users w-3.5 text-center text-indigo-400"></i>
+          <span>Free Company</span>
+        </a>
+        <a href="{% url 'ffxiv_apply' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'ffxiv_apply' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-scroll w-3.5 text-center"></i>
+          <span>Apply to the FC</span>
+        </a>
+        <a href="{% url 'ffxiv_tools' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'ffxiv_tools' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-toolbox w-3.5 text-center"></i>
+          <span>Tools Hub</span>
+        </a>
+        <a href="{% url 'ffxiv_collection' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'ffxiv_collection' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-dragon w-3.5 text-center"></i>
+          <span>Collection</span>
+        </a>
+        <a href="{% url 'ffxiv_deep_dungeon' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'ffxiv_deep_dungeon' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-dungeon w-3.5 text-center"></i>
+          <span>Deep Dungeons</span>
+        </a>
+        <a href="{% url 'ffxiv_fc' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'ffxiv_fc' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-people-group w-3.5 text-center"></i>
+          <span>FC Progression</span>
+        </a>
+        <a href="{% url 'ffxiv_field_ops' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'ffxiv_field_ops' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-map-location-dot w-3.5 text-center"></i>
+          <span>Field Operations</span>
+        </a>
+        <a href="{% url 'ffxiv_gathering' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'ffxiv_gathering' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-leaf w-3.5 text-center"></i>
+          <span>Gathering Timers</span>
+        </a>
+        <a href="{% url 'ffxiv_housing' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'ffxiv_housing' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-house w-3.5 text-center"></i>
+          <span>Housing</span>
+        </a>
+        <a href="{% url 'ffxiv_hunt_board' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'ffxiv_hunt_board' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-crosshairs w-3.5 text-center"></i>
+          <span>Hunt Board</span>
+        </a>
+        <a href="{% url 'ffxiv_job_guides' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'ffxiv_job_guides' or active_page == 'ffxiv_job_hub' or active_page == 'ffxiv_guide_detail' or active_page == 'ffxiv_guide_editor' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-book-open w-3.5 text-center"></i>
+          <span>Job Guides</span>
+        </a>
+        <a href="{% url 'ffxiv_market_board' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'ffxiv_market_board' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-coins w-3.5 text-center"></i>
+          <span>Market Board</span>
+        </a>
+        <a href="{% url 'ffxiv_ocean_fishing' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'ffxiv_ocean_fishing' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-fish w-3.5 text-center"></i>
+          <span>Ocean Fishing</span>
+        </a>
+        <a href="{% url 'ffxiv_resets' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'ffxiv_resets' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-rotate w-3.5 text-center"></i>
+          <span>Reset Checklist</span>
+        </a>
+        <a href="{% url 'ffxiv_triple_triad' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'ffxiv_triple_triad' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-clone w-3.5 text-center"></i>
+          <span>Triple Triad</span>
+        </a>
+      </div>
+    </div>
+
+    <div data-ql-disclosure>
+      <button type="button"
+              id="game-hub-survival-trigger"
+              data-ql-disclosure-trigger
+              aria-controls="game-hub-survival-panel"
+              aria-expanded="{% if active_page == 'survival_hub' or active_page == 'survival_palworld' or active_page == 'hosted_games' %}true{% else %}false{% endif %}"
+              class="nav-item {% if active_page == 'survival_hub' or active_page == 'survival_palworld' or active_page == 'hosted_games' %}active{% endif %} flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition group">
+        <i class="fas fa-server w-4 text-center text-gray-400 group-hover:text-emerald-400"></i>
+        <span class="flex-1 text-left">Survival & Hosted</span>
+        <i data-ql-disclosure-chevron
+           class="fas fa-chevron-down text-[10px] text-gray-600 transition-transform {% if active_page == 'survival_hub' or active_page == 'survival_palworld' or active_page == 'hosted_games' %}rotate-180{% endif %}"></i>
+      </button>
+      <div id="game-hub-survival-panel"
+           data-ql-disclosure-panel
+           aria-labelledby="game-hub-survival-trigger"
+           class="{% if not active_page == 'survival_hub' and not active_page == 'survival_palworld' and not active_page == 'hosted_games' %}hidden {% endif %}ml-4 mt-1 space-y-0.5 border-l border-neutral-800 pl-3">
+        <a href="{% url 'survival_hub' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'survival_hub' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-campground w-3.5 text-center text-emerald-400"></i>
+          <span>Survival Hub</span>
+        </a>
+        <a href="{% url 'questlog_web_gameservers' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'hosted_games' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <i class="fas fa-signal w-3.5 text-center"></i>
+          <span>Hosted Servers</span>
+        </a>
+        <a href="{% url 'survival_palworld' %}"
+           class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition {% if active_page == 'survival_palworld' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+          <span class="w-3.5 text-center" aria-hidden="true">🐾</span>
+          <span>Palworld</span>
+        </a>
+      </div>
+    </div>
 
     <p class="px-3 pt-4 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-[0.16em]">Community</p>
     <a href="{% url 'questlog_web_feed' %}"
