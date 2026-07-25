@@ -736,6 +736,17 @@ def _questlog_game_destination(game_name):
     return 'generic'
 
 
+def _steam_library_cover(steam_app_id):
+    """Return the trusted vertical Steam artwork URL for a known app ID."""
+    app_id = safe_int(steam_app_id, default=None, min_val=1)
+    if not app_id:
+        return ''
+    return (
+        'https://shared.steamstatic.com/store_item_assets/steam/apps/'
+        f'{app_id}/library_600x900.jpg'
+    )
+
+
 def _questlog_destination_card(game):
     """Build one homepage destination card around a game the member plays."""
     game_name = (game or {}).get('name') or 'Your game'
@@ -901,7 +912,9 @@ def _build_member_home_state(web_user):
                                s.death_count
                         FROM sl_user_preferences pref
                         JOIN sl_collection_sessions s
-                          ON s.session_token=pref.featured_run_token
+                          ON s.session_token
+                             = pref.featured_run_token
+                               COLLATE utf8mb4_general_ci
                          AND s.user_id=pref.user_id
                         WHERE pref.user_id=:uid
                           AND s.ended_at IS NULL
@@ -943,7 +956,10 @@ def _build_member_home_state(web_user):
             'igdb_id': game.igdb_id,
             'steam_app_id': game.steam_app_id,
             'name': game.name,
-            'cover_url': game.cover_url,
+            'cover_url': (
+                game.cover_url
+                or _steam_library_cover(game.steam_app_id)
+            ),
             'status': game.status,
             'destination': _questlog_game_destination(game.name),
             'is_favorite': bool(game.is_favorite),
@@ -957,7 +973,9 @@ def _build_member_home_state(web_user):
                 'igdb_id': None,
                 'steam_app_id': web_user.current_game_appid,
                 'name': web_user.current_game,
-                'cover_url': None,
+                'cover_url': _steam_library_cover(
+                    web_user.current_game_appid
+                ),
                 'status': 'playing',
                 'destination': _questlog_game_destination(web_user.current_game),
             })
