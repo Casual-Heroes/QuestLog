@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -104,3 +105,37 @@ class TwitchPanelSecurityTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Cache-Control'], 'private, no-store')
         self.assertEqual(response['Vary'], 'Cookie')
+
+
+class TwitchPanelPreviewAssetTests(SimpleTestCase):
+    def setUp(self):
+        self.app_root = Path(__file__).resolve().parent
+
+    def test_setup_passes_signed_in_username_and_versions_viewer(self):
+        template = (
+            self.app_root
+            / 'questlog_web'
+            / 'templates'
+            / 'questlog_web'
+            / 'twitch_panel_setup.html'
+        ).read_text(encoding='utf-8')
+        self.assertIn("username: setup.username", template)
+        self.assertIn("viewerAssetVersion = '20260725-2'", template)
+        self.assertIn('src="about:blank"', template)
+
+    def test_viewer_assets_use_the_same_cache_version(self):
+        static_root = (
+            self.app_root
+            / 'questlog_web'
+            / 'static'
+            / 'questlog_web'
+            / 'twitch_extension'
+        )
+        viewer_html = (static_root / 'viewer.html').read_text(encoding='utf-8')
+        config_html = (static_root / 'config.html').read_text(encoding='utf-8')
+        viewer_js = (static_root / 'viewer.js').read_text(encoding='utf-8')
+        self.assertIn('styles.css?v=20260725-2', viewer_html)
+        self.assertIn('viewer.js?v=20260725-2', viewer_html)
+        self.assertIn('styles.css?v=20260725-2', config_html)
+        self.assertIn('config.js?v=20260725-2', config_html)
+        self.assertIn("credentials: preview ? 'same-origin' : 'omit'", viewer_js)

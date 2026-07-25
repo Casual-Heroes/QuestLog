@@ -78,6 +78,7 @@
     try {
       const response = await fetch(`${apiOrigin}/api/stream-panel/data/?${query.toString()}`, {
         headers: { Accept: 'application/json' },
+        credentials: preview ? 'same-origin' : 'omit',
         cache: 'no-store'
       });
       const data = await response.json();
