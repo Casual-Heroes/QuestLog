@@ -10,6 +10,7 @@ from app.questlog_web.views_pages import (
     api_member_home_interaction,
     _questlog_destination_card,
     _questlog_game_destination,
+    _steam_library_cover,
 )
 
 
@@ -44,6 +45,14 @@ class MemberHomeDestinationTests(SimpleTestCase):
         })
         self.assertEqual(card['action'], 'Find people to play with')
         self.assertEqual(card['href'], '/lfg/')
+
+    def test_steam_artwork_fallback_uses_the_vertical_library_cover(self):
+        self.assertEqual(
+            _steam_library_cover(1245620),
+            'https://shared.steamstatic.com/store_item_assets/steam/apps/'
+            '1245620/library_600x900.jpg',
+        )
+        self.assertEqual(_steam_library_cover(None), '')
 
 
 class MemberHomeInteractionTests(SimpleTestCase):
@@ -112,6 +121,8 @@ class GuestHomeTests(SimpleTestCase):
         self.assertIn('Built for adults who still game', html)
         self.assertIn('What are you playing?', html)
         self.assertIn('QuestLog turns a game into a useful home.', html)
+        self.assertIn('data-steam-id="1245620"', html)
+        self.assertIn('function coverForGame(game)', html)
         self.assertNotIn('No Algorithm', html)
         self.assert_csp_safe_home_markup(html)
 
@@ -143,6 +154,9 @@ class GuestHomeTests(SimpleTestCase):
 
         self.assertIn('QuestLog starts with your game.', html)
         self.assertIn('data-questlog-game-name="Elden Ring"', html)
+        self.assertIn('data-questlog-steam-id="1245620"', html)
+        self.assertIn('questlog_member_home_game_v2', html)
+        self.assertIn('function coverForGame(game)', html)
         self.assert_csp_safe_home_markup(html)
 
 

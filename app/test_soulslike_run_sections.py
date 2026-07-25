@@ -5,6 +5,10 @@ from unittest import TestCase
 ROOT = Path(__file__).parent
 TEMPLATES = ROOT / 'questlog_web/templates/questlog_web'
 VIEWS = ROOT / 'questlog_web/views_soulslike.py'
+PAGES = ROOT / 'questlog_web/views_pages.py'
+PREFERENCES_COMMAND = (
+    ROOT / 'management/commands/ensure_soulslike_preferences.py'
+)
 
 
 class SoulslikeRunSectionTests(TestCase):
@@ -28,6 +32,26 @@ class SoulslikeRunSectionTests(TestCase):
         self.assertIn('Feature on Home', source)
         self.assertIn('Remove from Home', source)
         self.assertIn('data-featured-run-token', source)
+
+    def test_featured_run_tokens_use_the_existing_session_collation(self):
+        command_source = PREFERENCES_COMMAND.read_text(encoding='utf-8')
+        run_source = VIEWS.read_text(encoding='utf-8')
+        home_source = PAGES.read_text(encoding='utf-8')
+
+        self.assertIn('COLLATE=utf8mb4_general_ci', command_source)
+        self.assertIn(
+            'COLLATE utf8mb4_general_ci',
+            command_source,
+        )
+        self.assertIn(
+            'featured_run_token COLLATE utf8mb4_general_ci',
+            run_source,
+        )
+        self.assertIn(
+            'featured_run_token\n'
+            '                               COLLATE utf8mb4_general_ci',
+            home_source,
+        )
 
     def test_community_runs_are_grouped_by_state(self):
         source = (

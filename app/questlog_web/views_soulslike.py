@@ -2735,7 +2735,8 @@ def sl_runs(request):
                 SELECT 1
                 FROM sl_user_preferences pref
                 WHERE pref.user_id=:uid
-                  AND pref.featured_run_token=s.session_token
+                  AND pref.featured_run_token COLLATE utf8mb4_general_ci
+                      = s.session_token
             )
         """ if run_preferences_available else "0"
         rows = db.execute(text(f"""
