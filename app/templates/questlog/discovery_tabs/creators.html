@@ -10,16 +10,16 @@
       </div>
       {% if has_creator_profile %}
         {% if profile_shared_to_network %}
-          <button onclick="window.open('/questlog/guild/{{ guild.id }}/creator/register/', '_blank')" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition">
+          <button data-open-url="/questlog/guild/{{ guild.id }}/creator/register/" data-open-target="_blank" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition">
             <i class="fas fa-edit mr-2"></i>Edit Profile
           </button>
         {% else %}
-          <button onclick="window.open('/questlog/guild/{{ guild.id }}/creator/register/', '_blank')" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg transition">
+          <button data-open-url="/questlog/guild/{{ guild.id }}/creator/register/" data-open-target="_blank" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg transition">
             <i class="fas fa-share-alt mr-2"></i>Share to Network
           </button>
         {% endif %}
       {% else %}
-        <button onclick="window.open('/questlog/guild/{{ guild.id }}/creator/register/', '_blank')" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition">
+        <button data-open-url="/questlog/guild/{{ guild.id }}/creator/register/" data-open-target="_blank" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition">
           <i class="fas fa-user-plus mr-2"></i>Register as Creator
         </button>
       {% endif %}
@@ -32,14 +32,14 @@
         id="creatorSearchInput"
         placeholder="Search creators..."
         class="bg-neutral-900 border border-neutral-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-purple-500"
-        oninput="filterCreators()"
+        data-csp-input="filterCreators()"
       >
 
       <!-- Platform Filter -->
       <select
         id="platformFilter"
         class="bg-neutral-900 border border-neutral-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-purple-500"
-        onchange="filterCreators()"
+        data-csp-change="filterCreators()"
       >
         <option value="">All Platforms</option>
         <option value="twitch">🟣 Twitch</option>
@@ -54,7 +54,7 @@
       <select
         id="categoryFilter"
         class="bg-neutral-900 border border-neutral-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-purple-500"
-        onchange="filterCreators()"
+        data-csp-change="filterCreators()"
       >
         <option value="">All Categories</option>
         <option value="Gaming">Gaming</option>
@@ -123,7 +123,7 @@
 
 </div>
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
 #platformFilter option {
   background-color: #262626;
   color: #ffffff;
@@ -131,7 +131,7 @@
 }
 </style>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // XSS Protection: HTML escape function
 let allCreators = [];
 let networkCotw = null;

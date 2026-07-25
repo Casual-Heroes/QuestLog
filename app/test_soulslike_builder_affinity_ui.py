@@ -70,7 +70,7 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
 
     def test_actual_level_override_is_separate_from_minimum_level(self):
         self.assertIn('id="level-override"', self.source)
-        self.assertIn('readonly oninput="onLevelOverride(this.value)"', self.source)
+        self.assertIn('readonly data-builder-input="level-override"', self.source)
         self.assertIn('id="level-override-toggle"', self.source)
         self.assertIn(">Override</button>", self.source)
         self.assertNotIn("onclick=\"clearLevelOverride()\"", self.source)

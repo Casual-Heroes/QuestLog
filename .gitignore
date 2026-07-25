@@ -66,6 +66,11 @@ QUESTLOG_TESTING_CHECKLIST.md
 *.ipynb
 *_files/ 
 *db.sqlite3
+!package.json
+!package-lock.json
+!tailwind.config.cjs
+!app/questlog_web/static/questlog_web/css/tailwind-input.css
+!app/questlog_web/static/questlog_web/css/tailwind.min.css
 .git_backup/
 testapi.py
 testampsettings.py
@@ -79,6 +84,7 @@ teststats.py
 !ASSET_PROVENANCE.md
 
 # Ignore environments
+node_modules/
 .env
 .env.*
 !.env.example
@@ -114,5 +120,12 @@ SYNAPSE_Lore_Bible.md
 app/utils/encryption.py
 logs/
 .well-known/
-secrets.env\n*.secrets\ncasualsite/settings.py
+secrets.env
+*.secrets
 cache/
+
+# QuestLog first-party browser assets are runtime source, not generated output.
+!app/questlog_web/static/questlog_web/**
+
+# Local staging-only symlink to the production checkout's static directory.
+/app/static

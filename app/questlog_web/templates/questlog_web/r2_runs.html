@@ -18,7 +18,7 @@
     <h1 class="text-xl font-black text-white flex items-center gap-2">
       <i class="fas fa-skull text-purple-400 text-base"></i> My Runs
     </h1>
-    <button onclick="openNewRunModal()"
+    <button data-csp-click="openNewRunModal()"
             class="px-4 py-1.5 bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold rounded transition">
       <i class="fas fa-plus mr-1"></i>New Run
     </button>
@@ -123,7 +123,7 @@
 
     <!-- Hardcore -->
     <div class="mb-4">
-      <label class="flex items-center gap-3 cursor-pointer p-2.5 rounded-lg border border-neutral-700 hover:border-red-800/50 transition" onclick="toggleNrHc()">
+      <label class="flex items-center gap-3 cursor-pointer p-2.5 rounded-lg border border-neutral-700 hover:border-red-800/50 transition" data-csp-click="toggleNrHc()">
         <div class="flex-1">
           <p class="text-white text-xs font-semibold">Hardcore Mode</p>
           <p class="text-gray-600 text-[10px]">Track as a hardcore attempt</p>
@@ -157,8 +157,8 @@
     {% endif %}
 
     <div class="flex gap-2 justify-end">
-      <button onclick="closeNewRunModal()" class="px-4 py-2 text-xs text-gray-400 hover:text-white transition">Cancel</button>
-      <button id="nr-confirm" onclick="confirmNewRun()"
+      <button data-csp-click="closeNewRunModal()" class="px-4 py-2 text-xs text-gray-400 hover:text-white transition">Cancel</button>
+      <button id="nr-confirm" data-csp-click="confirmNewRun()"
               class="px-5 py-2 bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold rounded-lg transition">
         <i class="fas fa-play mr-1"></i>Start Run
       </button>
@@ -166,11 +166,11 @@
   </div>
 </div>
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .nr-type-btn.active-type { border-color: #7c3aed; color: #fff; background: rgba(124,58,237,0.15); }
 </style>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 var _nrType = 'campaign';
 var _nrHc = false;
 
@@ -199,11 +199,11 @@ function toggleNrHc() {
   if (_nrHc) {
     ind.classList.replace('bg-neutral-700','bg-red-700');
     knob.classList.replace('bg-neutral-500','bg-white');
-    knob.style.transform = 'translateX(16px)';
+    cspSetStyle(knob, 'transform', 'translateX(16px)');
   } else {
     ind.classList.replace('bg-red-700','bg-neutral-700');
     knob.classList.replace('bg-white','bg-neutral-500');
-    knob.style.transform = 'translateX(0)';
+    cspSetStyle(knob, 'transform', 'translateX(0)');
   }
 }
 

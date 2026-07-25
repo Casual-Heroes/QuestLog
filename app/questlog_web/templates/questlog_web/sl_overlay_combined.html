@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<style>
+<style nonce="{{ request.csp_nonce }}">
 * { margin:0; padding:0; box-sizing:border-box; }
 html, body {
   background: transparent;
@@ -358,6 +358,14 @@ html, body {
   display: flex;
   justify-content: space-between;
 }
+
+[data-csp-style-318d65315ac4] { width:0%; background:linear-gradient(90deg,#92400e,#c9a84c) }
+[data-csp-style-3d5f45c803f2] { display:none;padding:5px 12px 4px;font-size:11px;font-weight:800;
+       color:#ef4444;background:rgba(153,27,27,0.2);border-bottom:1px solid rgba(239,68,68,0.2);
+       letter-spacing:0.04em;text-transform:uppercase;animation:pulse 1s ease-in-out infinite; }
+[data-csp-style-6aa34d7432e7] { display:none }
+[data-csp-style-5225e5b7d763] { width:0% }
+[data-csp-style-8d32dbee3c4c] { color:#22c55e }
 </style>
 </head>
 <body>
@@ -394,34 +402,32 @@ html, body {
       <span class="rage-name" id="rage-name">Maiden's Grace</span>
     </div>
     <div class="rage-bar-bg">
-      <div class="rage-bar-fill" id="rage-bar" style="width:0%; background:linear-gradient(90deg,#92400e,#c9a84c)"></div>
+      <div class="rage-bar-fill" id="rage-bar" data-csp-style-318d65315ac4></div>
     </div>
     <div class="hollow-alert" id="hollow-alert">⚠ Gone Hollow</div>
   </div>
 
   <!-- Currently fighting - pulses while active, hidden on defeat -->
-  <div id="fighting-boss" style="display:none;padding:5px 12px 4px;font-size:11px;font-weight:800;
-       color:#ef4444;background:rgba(153,27,27,0.2);border-bottom:1px solid rgba(239,68,68,0.2);
-       letter-spacing:0.04em;text-transform:uppercase;animation:pulse 1s ease-in-out infinite;">
+  <div id="fighting-boss" data-csp-style-3d5f45c803f2>
   </div>
 
   <!-- Boss tracker -->
-  <div class="section" id="boss-section" style="display:none">
+  <div class="section" id="boss-section" data-csp-style-6aa34d7432e7>
     <div class="section-header">
       <span class="section-title">Boss Tracker</span>
       <span class="boss-count" id="boss-count">0/0</span>
     </div>
     <div class="boss-progress-bg">
-      <div class="boss-progress-fill" id="boss-bar" style="width:0%"></div>
+      <div class="boss-progress-fill" id="boss-bar" data-csp-style-5225e5b7d763></div>
     </div>
     <div id="boss-recent"></div>
   </div>
 
   <!-- Items checklist -->
-  <div class="section" id="items-section" style="display:none">
+  <div class="section" id="items-section" data-csp-style-6aa34d7432e7>
     <div class="section-header">
       <span class="section-title">Items to Collect</span>
-      <span class="boss-count" id="items-count" style="color:#22c55e">0/0</span>
+      <span class="boss-count" id="items-count" data-csp-style-8d32dbee3c4c>0/0</span>
     </div>
     <div id="items-list"></div>
   </div>
@@ -450,7 +456,7 @@ html, body {
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 var POLL_URL = '{{ poll_url|escapejs }}';
 
 var RAGE_COLORS = {
@@ -564,9 +570,9 @@ function load() {
         var boss = d.last_attempted_boss || '';
         if (boss) {
           fightEl.textContent = '⚔ ' + boss;
-          fightEl.style.display = 'block';
+          cspSetStyle(fightEl, 'display', 'block');
         } else {
-          fightEl.style.display = 'none';
+          cspSetStyle(fightEl, 'display', 'none');
         }
       }
 
@@ -574,19 +580,19 @@ function load() {
       var rageName = d.rage_name || "Maiden's Grace";
       var ragePct  = d.rage_pct || 0;
       var bar = document.getElementById('rage-bar');
-      bar.style.width = Math.min(100, ragePct) + '%';
-      bar.style.background = RAGE_COLORS[rageName] || RAGE_COLORS["Maiden's Grace"];
+      cspSetStyle(bar, 'width', Math.min(100, ragePct) + '%');
+      cspSetStyle(bar, 'background', RAGE_COLORS[rageName] || RAGE_COLORS["Maiden's Grace"]);
       var nameEl = document.getElementById('rage-name');
       nameEl.textContent = rageName;
-      nameEl.style.color = RAGE_TEXT_COLORS[rageName] || '#c9a84c';
+      cspSetStyle(nameEl, 'color', RAGE_TEXT_COLORS[rageName] || '#c9a84c');
       var hollowEl = document.getElementById('hollow-alert');
       if (d.is_hollow) {
-        hollowEl.style.display = 'block';
+        cspSetStyle(hollowEl, 'display', 'block');
         hollowEl.textContent = d.hollow_streak > 0
           ? '⚠ Gone Hollow ×' + (d.hollow_streak + 1)
           : '⚠ Gone Hollow';
       } else {
-        hollowEl.style.display = 'none';
+        cspSetStyle(hollowEl, 'display', 'none');
       }
 
       // Boss tracker
@@ -594,9 +600,9 @@ function load() {
       var bTotal = d.bosses_total || 0;
       var bDef   = d.bosses_defeated || 0;
       if (bTotal > 0) {
-        document.getElementById('boss-section').style.display = '';
+        cspSetStyle(document.getElementById('boss-section'), 'display', '');
         document.getElementById('boss-count').textContent = bDef + '/' + bTotal;
-        document.getElementById('boss-bar').style.width = Math.round(bDef/bTotal*100) + '%';
+        cspSetStyle(document.getElementById('boss-bar'), 'width', Math.round(bDef/bTotal*100) + '%');
         // Top 3 most recently defeated (highest-tier first among killed)
         var tierOrder = {god:0, demigod:1, legend:2, great_enemy:3, enemy:4};
         var killed = bosses.filter(function(b){ return b.defeated; })
@@ -620,7 +626,7 @@ function load() {
       // Items checklist
       var items = d.items || [];
       if (items.length > 0) {
-        document.getElementById('items-section').style.display = '';
+        cspSetStyle(document.getElementById('items-section'), 'display', '');
         var total    = d.total || items.length;
         var collected = d.collected || 0;
         document.getElementById('items-count').textContent = collected + '/' + total;
@@ -646,9 +652,9 @@ function connectSSE() {
         if (!el) return;
         if (d.fighting && d.boss_name) {
           el.textContent = '⚔ ' + d.boss_name;
-          el.style.display = 'block';
+          cspSetStyle(el, 'display', 'block');
         } else {
-          el.style.display = 'none';
+          cspSetStyle(el, 'display', 'none');
         }
       }
 
@@ -664,11 +670,11 @@ function connectSSE() {
           var ragePct  = d.rage_pct;
           var bar = document.getElementById('rage-bar');
           var nameEl = document.getElementById('rage-name');
-          if (bar) { bar.style.width = Math.min(100, ragePct) + '%'; bar.style.background = RAGE_COLORS[rageName] || RAGE_COLORS["Maiden's Grace"]; }
-          if (nameEl) { nameEl.textContent = rageName; nameEl.style.color = RAGE_TEXT_COLORS[rageName] || '#c9a84c'; }
+          if (bar) { cspSetStyle(bar, 'width', Math.min(100, ragePct) + '%'); cspSetStyle(bar, 'background', RAGE_COLORS[rageName] || RAGE_COLORS["Maiden's Grace"]); }
+          if (nameEl) { nameEl.textContent = rageName; cspSetStyle(nameEl, 'color', RAGE_TEXT_COLORS[rageName] || '#c9a84c'); }
           var hollowEl = document.getElementById('hollow-alert');
           if (hollowEl) {
-            hollowEl.style.display = d.is_hollow ? 'block' : 'none';
+            cspSetStyle(hollowEl, 'display', d.is_hollow ? 'block' : 'none');
             if (d.is_hollow) {
               hollowEl.textContent = d.hollow_streak > 0
                 ? '⚠ Gone Hollow ×' + (d.hollow_streak + 1)
@@ -698,8 +704,8 @@ function connectSSE() {
         ['deaths','total-deaths-big'].forEach(function(id){var el=document.getElementById(id);if(el)el.textContent='0';});
         ['session-time','surv-time','longest-life'].forEach(function(id){var el=document.getElementById(id);if(el)el.textContent='00:00:00';});
         document.getElementById('death-rate').textContent = '0.0';
-        var bar=document.getElementById('rage-bar'); if(bar){bar.style.width='0%';bar.style.background=RAGE_COLORS["Maiden's Grace"];}
-        var nm=document.getElementById('rage-name'); if(nm){nm.textContent="Maiden's Grace";nm.style.color='#c9a84c';}
+        var bar=document.getElementById('rage-bar'); if(bar){cspSetStyle(bar, 'width', '0%');cspSetStyle(bar, 'background', RAGE_COLORS["Maiden's Grace"]);}
+        var nm=document.getElementById('rage-name'); if(nm){nm.textContent="Maiden's Grace";cspSetStyle(nm, 'color', '#c9a84c');}
         load();
       }
 
@@ -715,16 +721,16 @@ function connectSSE() {
           var rageName = d.rage_name || "Maiden's Grace";
           var bar = document.getElementById('rage-bar');
           if (bar) {
-            bar.style.width = Math.min(100, d.rage_pct) + '%';
-            bar.style.background = RAGE_COLORS[rageName] || RAGE_COLORS["Maiden's Grace"];
+            cspSetStyle(bar, 'width', Math.min(100, d.rage_pct) + '%');
+            cspSetStyle(bar, 'background', RAGE_COLORS[rageName] || RAGE_COLORS["Maiden's Grace"]);
           }
           var rn = document.getElementById('rage-name');
-          if (rn) { rn.textContent = rageName; rn.style.color = RAGE_TEXT_COLORS[rageName] || '#c9a84c'; }
+          if (rn) { rn.textContent = rageName; cspSetStyle(rn, 'color', RAGE_TEXT_COLORS[rageName] || '#c9a84c'); }
         }
         // Clear fighting indicator immediately when boss is defeated
         if (d.defeated) {
           var fb = document.getElementById('fighting-boss');
-          if (fb) fb.style.display = 'none';
+          if (fb) cspSetStyle(fb, 'display', 'none');
         }
         // Schedule a single load() to update boss count - slight delay to avoid flash mid-animation
         setTimeout(load, 500);
@@ -736,13 +742,13 @@ function connectSSE() {
         var rageName = d.rage_name || "Maiden's Grace";
         var bar = document.getElementById('rage-bar');
         if (bar) {
-          bar.style.width = Math.min(100, ragePct) + '%';
-          bar.style.background = RAGE_COLORS[rageName] || RAGE_COLORS["Maiden's Grace"];
+          cspSetStyle(bar, 'width', Math.min(100, ragePct) + '%');
+          cspSetStyle(bar, 'background', RAGE_COLORS[rageName] || RAGE_COLORS["Maiden's Grace"]);
         }
         var rn = document.getElementById('rage-name');
-        if (rn) { rn.textContent = rageName; rn.style.color = RAGE_TEXT_COLORS[rageName] || '#c9a84c'; }
+        if (rn) { rn.textContent = rageName; cspSetStyle(rn, 'color', RAGE_TEXT_COLORS[rageName] || '#c9a84c'); }
         var hollowEl = document.getElementById('hollow-alert');
-        if (hollowEl) hollowEl.style.display = d.is_hollow ? 'block' : 'none';
+        if (hollowEl) cspSetStyle(hollowEl, 'display', d.is_hollow ? 'block' : 'none');
       }
     } catch(err) {}
   };

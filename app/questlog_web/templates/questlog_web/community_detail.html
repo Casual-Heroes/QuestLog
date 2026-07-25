@@ -4,6 +4,12 @@
 {% block title %}Community - QuestLog{% endblock %}
 
 {% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-44ef92906bbb] { vertical-align:-3px }
+[data-csp-style-7e4b71aeb99e] { vertical-align:-2px }
+</style>
+
 <div x-data="{ tab: window.location.hash === '#wall' ? 'wall' : window.location.hash === '#members' ? 'members' : window.location.hash === '#lfg' ? 'lfg' : window.location.hash === '#network' ? 'network' : 'overview' }"
      class="max-w-4xl mx-auto px-3 sm:px-4 pb-10">
 
@@ -113,9 +119,9 @@
 
         <!-- Sub-tabs -->
         <div class="flex border-b border-neutral-800" id="ownerTabBar">
-          <button onclick="switchOwnerTab('settings')" id="ownerTabSettings"
+          <button data-csp-click="switchOwnerTab('settings')" id="ownerTabSettings"
             class="px-5 py-3 text-sm font-semibold text-white border-b-2 border-indigo-500 transition">Settings</button>
-          <button onclick="switchOwnerTab('integrations')" id="ownerTabIntegrations"
+          <button data-csp-click="switchOwnerTab('integrations')" id="ownerTabIntegrations"
             class="px-5 py-3 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">Integrations</button>
         </div>
 
@@ -158,7 +164,7 @@
             </div>
           </div>
           <div class="flex items-center gap-3 mt-4">
-            <button onclick="saveCommunityEdits()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Save Changes</button>
+            <button data-csp-click="saveCommunityEdits()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Save Changes</button>
             <span id="saveStatus" class="text-xs text-gray-500"></span>
           </div>
         </div>
@@ -172,7 +178,7 @@
               <div class="flex gap-2">
                 <input type="url" id="editDiscordWebhook" placeholder="https://discord.com/api/webhooks/..."
                   class="flex-1 bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition">
-                <button onclick="testWebhook('discord')" class="px-3 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-xl transition whitespace-nowrap">Test</button>
+                <button data-csp-click="testWebhook('discord')" class="px-3 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-xl transition whitespace-nowrap">Test</button>
               </div>
             </div>
             <div>
@@ -180,12 +186,12 @@
               <div class="flex gap-2">
                 <input type="url" id="editFluxerWebhook" placeholder="https://fluxer.app/api/webhooks/..."
                   class="flex-1 bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition">
-                <button onclick="testWebhook('fluxer')" class="px-3 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-xl transition whitespace-nowrap">Test</button>
+                <button data-csp-click="testWebhook('fluxer')" class="px-3 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-xl transition whitespace-nowrap">Test</button>
               </div>
             </div>
           </div>
           <div class="flex items-center gap-3 mt-4">
-            <button onclick="saveIntegrations()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Save Webhooks</button>
+            <button data-csp-click="saveIntegrations()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Save Webhooks</button>
             <span id="integrationsStatus" class="text-xs text-gray-500"></span>
           </div>
         </div>
@@ -204,7 +210,7 @@
             <svg class="w-4 h-4 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
             Game Nights
           </h3>
-          <button id="createEventBtn" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition" onclick="openCreateEvent()">+ Schedule Night</button>
+          <button id="createEventBtn" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition" data-csp-click="openCreateEvent()">+ Schedule Night</button>
         </div>
       </div>
       <div id="eventsSection" class="hidden">
@@ -227,14 +233,14 @@
               <div id="evGameSelected" class="hidden mb-1.5 flex items-center gap-2 px-2.5 py-1.5 bg-indigo-500/15 border border-indigo-500/30 rounded-xl">
                 <img id="evGameCover" src="" alt="" class="w-6 h-8 object-cover rounded flex-shrink-0 hidden">
                 <span id="evGameName" class="text-sm text-indigo-300 font-medium flex-1 truncate"></span>
-                <button type="button" onclick="evClearGame()" class="text-gray-500 hover:text-red-400 transition flex-shrink-0">
+                <button type="button" data-csp-click="evClearGame()" class="text-gray-500 hover:text-red-400 transition flex-shrink-0">
                   <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
                 </button>
               </div>
               <!-- Search input -->
               <input type="text" id="evGameSearch" placeholder="Search for a game..."
                 class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition"
-                oninput="evSearchGame(this.value)" autocomplete="off">
+                data-csp-input="evSearchGame(this.value)" autocomplete="off">
               <div id="evGameResults" class="hidden mt-1 bg-neutral-900 border border-neutral-700 rounded-xl max-h-48 overflow-y-auto z-50"></div>
               <!-- Hidden value field -->
               <input type="hidden" id="evGame">
@@ -287,8 +293,8 @@
           </div>
           <div id="createEventError" class="hidden mt-3 text-xs text-red-400"></div>
           <div class="flex gap-3 mt-5">
-            <button onclick="submitCreateEvent()" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Schedule</button>
-            <button onclick="closeCreateEvent()" class="flex-1 py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Cancel</button>
+            <button data-csp-click="submitCreateEvent()" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Schedule</button>
+            <button data-csp-click="closeCreateEvent()" class="flex-1 py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Cancel</button>
           </div>
         </div>
       </div>
@@ -298,7 +304,7 @@
         <div class="px-4 pt-4 pb-2">
           <textarea id="wallInput" rows="2" maxlength="1000" placeholder="Share something with this community..."
             class="w-full bg-transparent border-0 text-sm text-white placeholder-gray-600 focus:outline-none resize-none leading-relaxed"
-            oninput="wallUpdatePost()"></textarea>
+            data-csp-input="wallUpdatePost()"></textarea>
         </div>
         <!-- Media preview -->
         <div id="wallMediaPreview" class="hidden px-4 pb-3"></div>
@@ -307,7 +313,7 @@
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-500/20 text-indigo-300 rounded-full text-xs font-medium">
             <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg>
             <span id="wallGameTagName"></span>
-            <button onclick="wallClearGameTag()" class="ml-0.5 hover:text-red-400">
+            <button data-csp-click="wallClearGameTag()" class="ml-0.5 hover:text-red-400">
               <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
             </button>
           </span>
@@ -316,26 +322,26 @@
         <div class="px-4 py-2.5 border-t border-neutral-800">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-0.5">
-              <button type="button" onmousedown="event.preventDefault();wallFmt('bold')" title="Bold" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">B</button>
-              <button type="button" onmousedown="event.preventDefault();wallFmt('italic')" title="Italic" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">I</button>
-              <button type="button" onmousedown="event.preventDefault();wallFmt('underline')" title="Underline" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">U</button>
+              <button type="button" data-prevent-mousedown-default data-csp-mousedown="wallFmt('bold')" title="Bold" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">B</button>
+              <button type="button" data-prevent-mousedown-default data-csp-mousedown="wallFmt('italic')" title="Italic" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">I</button>
+              <button type="button" data-prevent-mousedown-default data-csp-mousedown="wallFmt('underline')" title="Underline" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">U</button>
               <div class="w-px h-4 bg-neutral-700 mx-1"></div>
               <label class="cursor-pointer flex items-center gap-1.5 text-gray-500 hover:text-green-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-medium transition" title="Photo">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                 <span class="hidden sm:inline">Photo</span>
-                <input type="file" id="wallImageInput" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" onchange="wallHandleImage(this)">
+                <input type="file" id="wallImageInput" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" data-csp-change="wallHandleImage(this)">
               </label>
-              <button onclick="wallToggleGif()" class="flex items-center gap-1.5 text-gray-500 hover:text-purple-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-bold transition" title="GIF">GIF</button>
-              <button onclick="wallToggleEmoji()" class="flex items-center gap-1.5 text-gray-500 hover:text-yellow-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Emoji">
+              <button data-csp-click="wallToggleGif()" class="flex items-center gap-1.5 text-gray-500 hover:text-purple-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-bold transition" title="GIF">GIF</button>
+              <button data-csp-click="wallToggleEmoji()" class="flex items-center gap-1.5 text-gray-500 hover:text-yellow-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Emoji">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <span class="hidden sm:inline ml-0.5">Emoji</span>
               </button>
-              <button onclick="wallToggleGame()" class="flex items-center gap-1.5 text-gray-500 hover:text-indigo-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Tag a game">
+              <button data-csp-click="wallToggleGame()" class="flex items-center gap-1.5 text-gray-500 hover:text-indigo-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Tag a game">
                 <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg>
                 <span class="hidden sm:inline ml-0.5">Game</span>
               </button>
             </div>
-            <button id="wallPostBtn" onclick="submitWallPost()" disabled
+            <button id="wallPostBtn" data-csp-click="submitWallPost()" disabled
               class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg transition">
               Post
             </button>
@@ -343,12 +349,12 @@
           <!-- Emoji picker -->
           <div id="wallEmojiPicker" class="hidden mt-2 bg-neutral-800 border border-neutral-700 rounded-xl p-3 max-h-52 overflow-y-auto">
             <div class="flex gap-1 mb-2 border-b border-neutral-700 pb-2 flex-wrap">
-              <button onclick="wallShowEmojiCat('gaming',event)" class="wall-emoji-cat text-xs px-2 py-1 rounded bg-neutral-700 text-white">🎮 Gaming</button>
-              <button onclick="wallShowEmojiCat('smileys',event)" class="wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">😀 Faces</button>
-              <button onclick="wallShowEmojiCat('hands',event)" class="wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">👍 Hands</button>
-              <button onclick="wallShowEmojiCat('hearts',event)" class="wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">❤️ React</button>
-              <button onclick="wallShowEmojiCat('objects',event)" class="wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">⚡ Misc</button>
-              <button onclick="wallShowEmojiCat('custom',event)" id="wallCustomEmojiTabBtn" class="wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">✨ Custom</button>
+              <button data-csp-click="wallShowEmojiCat('gaming',event)" class="wall-emoji-cat text-xs px-2 py-1 rounded bg-neutral-700 text-white">🎮 Gaming</button>
+              <button data-csp-click="wallShowEmojiCat('smileys',event)" class="wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">😀 Faces</button>
+              <button data-csp-click="wallShowEmojiCat('hands',event)" class="wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">👍 Hands</button>
+              <button data-csp-click="wallShowEmojiCat('hearts',event)" class="wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">❤️ React</button>
+              <button data-csp-click="wallShowEmojiCat('objects',event)" class="wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">⚡ Misc</button>
+              <button data-csp-click="wallShowEmojiCat('custom',event)" id="wallCustomEmojiTabBtn" class="wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">✨ Custom</button>
             </div>
             <div id="wallEmojiGrid" class="grid grid-cols-10 gap-0.5"></div>
             <div id="wallCustomEmojiGrid" class="hidden grid grid-cols-8 gap-1"></div>
@@ -358,7 +364,7 @@
             <div class="p-2 border-b border-neutral-700">
               <input type="text" id="wallGifSearch" placeholder="Search GIFs..."
                 class="w-full bg-neutral-900 border border-neutral-600 rounded-lg px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
-                oninput="wallSearchGifs(this.value)">
+                data-csp-input="wallSearchGifs(this.value)">
             </div>
             <div id="wallGifResults" class="grid grid-cols-3 gap-1 p-2 max-h-56 overflow-y-auto">
               <p class="col-span-3 text-gray-500 text-xs text-center py-4">Search or browse trending GIFs</p>
@@ -369,7 +375,7 @@
           <div id="wallGameSearch" class="hidden mt-2">
             <input type="text" id="wallGameSearchInput" placeholder="Search for a game to tag..."
               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500"
-              oninput="wallSearchGame(this.value)">
+              data-csp-input="wallSearchGame(this.value)">
           </div>
           <div id="wallGameResults" class="hidden bg-neutral-900 border border-neutral-700 rounded-lg mt-1 max-h-48 overflow-y-auto z-50"></div>
         </div>
@@ -391,7 +397,7 @@
         <p class="text-gray-500 text-sm">No posts yet. Be the first to post!</p>
       </div>
       <div id="wallLoadMore" class="hidden text-center">
-        <button onclick="loadWall(true)" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Load more</button>
+        <button data-csp-click="loadWall(true)" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Load more</button>
       </div>
     </div>
 
@@ -417,7 +423,7 @@
         <p class="text-gray-500 text-sm">No members found.</p>
       </div>
       <div id="membersLoadMore" class="hidden text-center mt-4">
-        <button onclick="loadMembers(true)" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Load more</button>
+        <button data-csp-click="loadMembers(true)" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Load more</button>
       </div>
     </div>
 
@@ -440,7 +446,7 @@
           <div id="networkPendingOutList" class="space-y-2"></div>
         </div>
         <!-- Connect button -->
-        <button onclick="openConnectSearch()" class="w-full py-3 border-2 border-dashed border-neutral-700 hover:border-indigo-500/50 rounded-2xl text-sm text-gray-500 hover:text-indigo-400 transition flex items-center justify-center gap-2">
+        <button data-csp-click="openConnectSearch()" class="w-full py-3 border-2 border-dashed border-neutral-700 hover:border-indigo-500/50 rounded-2xl text-sm text-gray-500 hover:text-indigo-400 transition flex items-center justify-center gap-2">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
           Connect with another community
         </button>
@@ -453,10 +459,10 @@
           <p class="text-xs text-gray-500 mb-4">Search for a community to send a connection request. Their owner will need to accept.</p>
           <input type="text" id="connectSearchInput" placeholder="Search communities..."
             class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 transition"
-            oninput="searchConnectCommunities(this.value)">
+            data-csp-input="searchConnectCommunities(this.value)">
           <div id="connectSearchResults" class="mt-2 space-y-1 max-h-60 overflow-y-auto"></div>
           <div id="connectSearchStatus" class="hidden mt-3 text-xs text-center"></div>
-          <button onclick="closeConnectSearch()" class="mt-4 w-full py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Cancel</button>
+          <button data-csp-click="closeConnectSearch()" class="mt-4 w-full py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Cancel</button>
         </div>
       </div>
 
@@ -501,7 +507,7 @@
         <p class="text-gray-500 text-sm">No QuestLog members yet.</p>
       </div>
       <div id="membersLoadMore" class="hidden text-center mt-4">
-        <button onclick="loadMembers(true)" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Load more</button>
+        <button data-csp-click="loadMembers(true)" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Load more</button>
       </div>
     </div>
 
@@ -524,7 +530,7 @@
           <div id="networkPendingOutList" class="space-y-2"></div>
         </div>
         <!-- Connect button -->
-        <button onclick="openConnectSearch()" class="w-full py-3 border-2 border-dashed border-neutral-700 hover:border-indigo-500/50 rounded-2xl text-sm text-gray-500 hover:text-indigo-400 transition flex items-center justify-center gap-2">
+        <button data-csp-click="openConnectSearch()" class="w-full py-3 border-2 border-dashed border-neutral-700 hover:border-indigo-500/50 rounded-2xl text-sm text-gray-500 hover:text-indigo-400 transition flex items-center justify-center gap-2">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
           Connect with another community
         </button>
@@ -537,10 +543,10 @@
           <p class="text-xs text-gray-500 mb-4">Search for a community to send a connection request. Their owner will need to accept.</p>
           <input type="text" id="connectSearchInput" placeholder="Search communities..."
             class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 transition"
-            oninput="searchConnectCommunities(this.value)">
+            data-csp-input="searchConnectCommunities(this.value)">
           <div id="connectSearchResults" class="mt-2 space-y-1 max-h-60 overflow-y-auto"></div>
           <div id="connectSearchStatus" class="hidden mt-3 text-xs text-center"></div>
-          <button onclick="closeConnectSearch()" class="mt-4 w-full py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Cancel</button>
+          <button data-csp-click="closeConnectSearch()" class="mt-4 w-full py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Cancel</button>
         </div>
       </div>
 
@@ -573,7 +579,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   const communityId = {{ community_id }};
   const isSiteAdmin = {{ web_user.is_admin|yesno:"true,false" }};
@@ -636,7 +642,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
       if (c.banner_url) {
         document.getElementById('bannerWrap').classList.remove('hidden');
-        document.getElementById('bannerImg').style.backgroundImage = "url('" + escapeHtml(c.banner_url) + "')";
+        cspSetStyle(document.getElementById('bannerImg'), 'backgroundImage', "url('" + escapeHtml(c.banner_url) + "')");
       }
       if (c.icon_url) {
         document.getElementById('communityIcon').innerHTML = '<img src="' + escapeHtml(c.icon_url) + '" class="w-full h-full object-cover" alt="">';
@@ -881,7 +887,7 @@ document.addEventListener('DOMContentLoaded', function() {
           customGrid.innerHTML = '<p class="col-span-8 text-center text-gray-500 text-xs py-3">No custom emoji yet.</p>';
         } else {
           customGrid.innerHTML = cache.map(function(e) {
-            return '<button onclick="wallInsertEmoji(\':' + escapeHtml(e.shortcode) + ':\')" title=":' + escapeHtml(e.shortcode) + ':" class="p-1 rounded hover:bg-neutral-700 transition flex items-center justify-center"><img src="' + escapeHtml(e.image_url) + '" class="w-6 h-6 object-contain"></button>';
+            return '<button data-csp-click="wallInsertEmoji(\':' + escapeHtml(e.shortcode) + ':\')" title=":' + escapeHtml(e.shortcode) + ':" class="p-1 rounded hover:bg-neutral-700 transition flex items-center justify-center"><img src="' + escapeHtml(e.image_url) + '" class="w-6 h-6 object-contain"></button>';
           }).join('');
         }
       }
@@ -890,7 +896,7 @@ document.addEventListener('DOMContentLoaded', function() {
       grid.classList.remove('hidden');
       const emojis = WALL_EMOJIS[cat] || [];
       grid.innerHTML = emojis.map(function(e) {
-        return '<button onclick="wallInsertEmoji(\'' + e + '\')" class="w-7 h-7 flex items-center justify-center text-lg rounded hover:bg-neutral-700 transition">' + e + '</button>';
+        return '<button data-csp-click="wallInsertEmoji(\'' + e + '\')" class="w-7 h-7 flex items-center justify-center text-lg rounded hover:bg-neutral-700 transition">' + e + '</button>';
       }).join('');
     }
   };
@@ -930,7 +936,7 @@ document.addEventListener('DOMContentLoaded', function() {
       if (!gifs.length) { container.innerHTML = '<p class="col-span-3 text-gray-500 text-xs text-center py-4">No results</p>'; return; }
       container.innerHTML = gifs.map(function(g) {
         const preview = g.preview || g.url;
-        return '<img src="' + escapeHtml(preview) + '" class="w-full h-20 object-cover rounded cursor-pointer hover:opacity-80 transition" onclick="wallSelectGif(\'' + escapeHtml(g.url) + '\',\'' + escapeHtml(preview) + '\')" loading="lazy">';
+        return '<img src="' + escapeHtml(preview) + '" class="w-full h-20 object-cover rounded cursor-pointer hover:opacity-80 transition" data-csp-click="wallSelectGif(\'' + escapeHtml(g.url) + '\',\'' + escapeHtml(preview) + '\')" loading="lazy">';
       }).join('');
     }).catch(function() {
       container.innerHTML = '<p class="col-span-3 text-gray-500 text-xs text-center py-4">Failed to load GIFs</p>';
@@ -943,7 +949,7 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('wallGifPicker').classList.add('hidden');
     const mp = document.getElementById('wallMediaPreview');
     mp.classList.remove('hidden');
-    mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(preview) + '" class="max-h-40 rounded-lg"><button onclick="wallClearMedia()" class="absolute top-1 right-1 bg-black/60 rounded-full p-1 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
+    mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(preview) + '" class="max-h-40 rounded-lg"><button data-csp-click="wallClearMedia()" class="absolute top-1 right-1 bg-black/60 rounded-full p-1 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
     wallUpdatePost();
   };
 
@@ -968,7 +974,7 @@ document.addEventListener('DOMContentLoaded', function() {
         wallUploadedImage = d;
         const mp = document.getElementById('wallMediaPreview');
         mp.classList.remove('hidden');
-        mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(d.image_url) + '" class="max-h-40 rounded-lg"><button onclick="wallClearMedia()" class="absolute top-1 right-1 bg-black/60 rounded-full p-1 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
+        mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(d.image_url) + '" class="max-h-40 rounded-lg"><button data-csp-click="wallClearMedia()" class="absolute top-1 right-1 bg-black/60 rounded-full p-1 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
         wallUpdatePost();
       }
     } catch(e) {}
@@ -1038,7 +1044,7 @@ document.addEventListener('DOMContentLoaded', function() {
       let text = escapeHtml(p.content);
       text = text.replace(/:([a-zA-Z0-9_]+):/g, function(match, code) {
         const url = window._customEmojiMap && window._customEmojiMap[code];
-        if (url) return '<img src="' + escapeHtml(url) + '" alt=":' + escapeHtml(code) + ':" class="inline-block w-5 h-5 object-contain align-middle" style="vertical-align:-3px">';
+        if (url) return '<img src="' + escapeHtml(url) + '" alt=":' + escapeHtml(code) + ':" class="inline-block w-5 h-5 object-contain align-middle" data-csp-style-44ef92906bbb>';
         return match;
       });
       text = renderInlineMarkdown(text);
@@ -1078,13 +1084,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const pinBadge = p.is_pinned ? '<span class="inline-flex items-center gap-1 text-xs text-indigo-400 font-medium px-1.5 py-0.5 bg-indigo-500/10 rounded-full"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>Pinned</span>' : '';
     const pinBtn = p.can_pin
-      ? '<button onclick="postAction(' + p.id + ',\'' + (p.is_pinned ? 'unpin' : 'pin') + '\')" class="text-xs text-gray-600 hover:text-gray-300 transition">' + (p.is_pinned ? 'Unpin' : 'Pin') + '</button>'
+      ? '<button data-csp-click="postAction(' + p.id + ',\'' + (p.is_pinned ? 'unpin' : 'pin') + '\')" class="text-xs text-gray-600 hover:text-gray-300 transition">' + (p.is_pinned ? 'Unpin' : 'Pin') + '</button>'
       : '';
     const delBtn = p.can_delete
-      ? '<button onclick="postAction(' + p.id + ',\'delete\')" class="text-xs text-gray-600 hover:text-red-400 transition">Delete</button>'
+      ? '<button data-csp-click="postAction(' + p.id + ',\'delete\')" class="text-xs text-gray-600 hover:text-red-400 transition">Delete</button>'
       : '';
     const replyBtn = canPost
-      ? '<button onclick="toggleReplyBox(' + p.id + ')" class="flex items-center gap-1.5 text-xs text-gray-600 hover:text-indigo-400 transition"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg><span id="reply-count-' + p.id + '">' + (p.reply_count > 0 ? p.reply_count + ' ' : '') + 'Reply</span></button>'
+      ? '<button data-csp-click="toggleReplyBox(' + p.id + ')" class="flex items-center gap-1.5 text-xs text-gray-600 hover:text-indigo-400 transition"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg><span id="reply-count-' + p.id + '">' + (p.reply_count > 0 ? p.reply_count + ' ' : '') + 'Reply</span></button>'
       : (p.reply_count > 0 ? '<span class="text-xs text-gray-600">' + p.reply_count + ' repl' + (p.reply_count === 1 ? 'y' : 'ies') + '</span>' : '');
 
     const avatarSize = isReply ? 'w-7 h-7' : 'w-9 h-9';
@@ -1102,8 +1108,8 @@ document.addEventListener('DOMContentLoaded', function() {
       const rsvpMaybe = ev.my_rsvp === 'maybe';
       const rsvpBtns = !ev.is_past && canPost
         ? '<div class="flex items-center gap-2 mt-2">'
-            + '<button onclick="rsvpEventPost(' + ev.id + ',\'' + (rsvpGoing ? 'remove' : 'going') + '\',this)" class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition ' + (rsvpGoing ? 'bg-green-600 text-white' : 'bg-neutral-800 hover:bg-green-600/20 text-gray-400 hover:text-green-400') + '"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Going <span id="evpost-going-' + ev.id + '">(' + (ev.rsvp_going || 0) + ')</span></button>'
-            + '<button onclick="rsvpEventPost(' + ev.id + ',\'' + (rsvpMaybe ? 'remove' : 'maybe') + '\',this)" class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition ' + (rsvpMaybe ? 'bg-yellow-600/80 text-white' : 'bg-neutral-800 hover:bg-yellow-600/20 text-gray-400 hover:text-yellow-400') + '">Maybe <span id="evpost-maybe-' + ev.id + '">(' + (ev.rsvp_maybe || 0) + ')</span></button>'
+            + '<button data-csp-click="rsvpEventPost(' + ev.id + ',\'' + (rsvpGoing ? 'remove' : 'going') + '\',this)" class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition ' + (rsvpGoing ? 'bg-green-600 text-white' : 'bg-neutral-800 hover:bg-green-600/20 text-gray-400 hover:text-green-400') + '"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Going <span id="evpost-going-' + ev.id + '">(' + (ev.rsvp_going || 0) + ')</span></button>'
+            + '<button data-csp-click="rsvpEventPost(' + ev.id + ',\'' + (rsvpMaybe ? 'remove' : 'maybe') + '\',this)" class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition ' + (rsvpMaybe ? 'bg-yellow-600/80 text-white' : 'bg-neutral-800 hover:bg-yellow-600/20 text-gray-400 hover:text-yellow-400') + '">Maybe <span id="evpost-maybe-' + ev.id + '">(' + (ev.rsvp_maybe || 0) + ')</span></button>'
           + '</div>'
         : '';
       eventHeader = '<div class="mb-3 -mt-1 bg-indigo-500/8 border border-indigo-500/20 rounded-xl p-3">'
@@ -1124,7 +1130,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     const likeBtn = (liked, postId, size) =>
-      '<button id="like-btn-' + postId + '" onclick="postAction(' + postId + ',\'' + (liked ? 'unlike' : 'like') + '\')" class="flex items-center gap-1 text-xs ' + (liked ? 'text-indigo-400' : 'text-gray-600 hover:text-indigo-400') + ' transition">'
+      '<button id="like-btn-' + postId + '" data-csp-click="postAction(' + postId + ',\'' + (liked ? 'unlike' : 'like') + '\')" class="flex items-center gap-1 text-xs ' + (liked ? 'text-indigo-400' : 'text-gray-600 hover:text-indigo-400') + ' transition">'
       + '<svg class="' + size + '" fill="' + (liked ? 'currentColor' : 'none') + '" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>'
       + '<span id="like-count-' + postId + '">' + p.like_count + '</span>'
       + '</button>';
@@ -1183,38 +1189,38 @@ document.addEventListener('DOMContentLoaded', function() {
         + '<div class="px-3 pt-3 pb-1.5">'
           + '<textarea id="reply-input-' + postId + '" rows="2" maxlength="500" placeholder="Write a reply..."'
             + ' class="w-full bg-transparent border-0 text-sm text-white placeholder-gray-600 focus:outline-none resize-none leading-relaxed"'
-            + ' oninput="replyUpdateBtn(' + postId + ')"></textarea>'
+            + ' data-csp-input="replyUpdateBtn(' + postId + ')"></textarea>'
         + '</div>'
         + '<div id="reply-media-preview-' + postId + '" class="hidden px-3 pb-2"></div>'
         + '<div id="reply-game-tag-' + postId + '" class="hidden px-3 pb-1.5">'
           + '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 bg-indigo-500/20 text-indigo-300 rounded-full text-xs font-medium">'
             + '<svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg>'
             + '<span id="reply-game-tag-name-' + postId + '"></span>'
-            + '<button onclick="replyClearGameTag(' + postId + ')" class="ml-0.5 hover:text-red-400"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button>'
+            + '<button data-csp-click="replyClearGameTag(' + postId + ')" class="ml-0.5 hover:text-red-400"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button>'
           + '</span>'
         + '</div>'
         + '<div class="px-3 py-2 border-t border-neutral-700">'
           + '<div class="flex items-center justify-between">'
             + '<div class="flex items-center gap-0">'
-              + '<button type="button" onmousedown="event.preventDefault();replyFmt(\'bold\',' + postId + ')" title="Bold" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">B</button>'
-              + '<button type="button" onmousedown="event.preventDefault();replyFmt(\'italic\',' + postId + ')" title="Italic" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">I</button>'
-              + '<button type="button" onmousedown="event.preventDefault();replyFmt(\'underline\',' + postId + ')" title="Underline" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">U</button>'
+              + '<button type="button" data-prevent-mousedown-default data-csp-mousedown="replyFmt(\'bold\',' + postId + ')" title="Bold" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">B</button>'
+              + '<button type="button" data-prevent-mousedown-default data-csp-mousedown="replyFmt(\'italic\',' + postId + ')" title="Italic" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">I</button>'
+              + '<button type="button" data-prevent-mousedown-default data-csp-mousedown="replyFmt(\'underline\',' + postId + ')" title="Underline" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">U</button>'
               + '<div class="w-px h-4 bg-neutral-700 mx-1"></div>'
               + '<label class="cursor-pointer flex items-center text-gray-500 hover:text-green-400 p-1.5 rounded-lg hover:bg-neutral-700 transition" title="Photo">'
                 + '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>'
-                + '<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" onchange="replyHandleImage(this,' + postId + ')">'
+                + '<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" data-csp-change="replyHandleImage(this,' + postId + ')">'
               + '</label>'
-              + '<button onclick="replyToggleGif(' + postId + ')" class="text-gray-500 hover:text-purple-400 p-1.5 rounded-lg hover:bg-neutral-700 text-xs font-bold transition">GIF</button>'
-              + '<button onclick="replyToggleEmoji(' + postId + ')" class="text-gray-500 hover:text-yellow-400 p-1.5 rounded-lg hover:bg-neutral-700 transition" title="Emoji">'
+              + '<button data-csp-click="replyToggleGif(' + postId + ')" class="text-gray-500 hover:text-purple-400 p-1.5 rounded-lg hover:bg-neutral-700 text-xs font-bold transition">GIF</button>'
+              + '<button data-csp-click="replyToggleEmoji(' + postId + ')" class="text-gray-500 hover:text-yellow-400 p-1.5 rounded-lg hover:bg-neutral-700 transition" title="Emoji">'
                 + '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
               + '</button>'
-              + '<button onclick="replyToggleGame(' + postId + ')" class="text-gray-500 hover:text-indigo-400 p-1.5 rounded-lg hover:bg-neutral-700 transition" title="Tag game">'
+              + '<button data-csp-click="replyToggleGame(' + postId + ')" class="text-gray-500 hover:text-indigo-400 p-1.5 rounded-lg hover:bg-neutral-700 transition" title="Tag game">'
                 + '<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg>'
               + '</button>'
             + '</div>'
             + '<div class="flex items-center gap-2">'
-              + '<button onclick="toggleReplyBox(' + postId + ')" class="px-3 py-1 text-xs text-gray-400 hover:text-white rounded-lg hover:bg-neutral-700 transition">Cancel</button>'
-              + '<button id="reply-submit-' + postId + '" onclick="submitReply(' + postId + ')" disabled'
+              + '<button data-csp-click="toggleReplyBox(' + postId + ')" class="px-3 py-1 text-xs text-gray-400 hover:text-white rounded-lg hover:bg-neutral-700 transition">Cancel</button>'
+              + '<button id="reply-submit-' + postId + '" data-csp-click="submitReply(' + postId + ')" disabled'
                 + ' class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg transition">Reply</button>'
             + '</div>'
           + '</div>'
@@ -1224,12 +1230,12 @@ document.addEventListener('DOMContentLoaded', function() {
           + '</div>'
           // GIF picker
           + '<div id="reply-gif-' + postId + '" class="hidden mt-2 bg-neutral-900 border border-neutral-700 rounded-xl overflow-hidden">'
-            + '<div class="p-2 border-b border-neutral-700"><input type="text" placeholder="Search GIFs..." class="w-full bg-neutral-800 border border-neutral-600 rounded-lg px-2 py-1 text-xs text-white placeholder-gray-500 focus:outline-none" oninput="replySearchGifs(this.value,' + postId + ')"></div>'
+            + '<div class="p-2 border-b border-neutral-700"><input type="text" placeholder="Search GIFs..." class="w-full bg-neutral-800 border border-neutral-600 rounded-lg px-2 py-1 text-xs text-white placeholder-gray-500 focus:outline-none" data-csp-input="replySearchGifs(this.value,' + postId + ')"></div>'
             + '<div id="reply-gif-results-' + postId + '" class="grid grid-cols-3 gap-1 p-2 max-h-40 overflow-y-auto"><p class="col-span-3 text-gray-500 text-xs text-center py-3">Search GIFs...</p></div>'
             + '<div class="px-2 py-1 border-t border-neutral-700 text-right"><span class="text-gray-600 text-[10px]">Powered by GIPHY</span></div>'
           + '</div>'
           // Game search
-          + '<div id="reply-game-search-' + postId + '" class="hidden mt-2"><input type="text" placeholder="Search for a game..." class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none" oninput="replySearchGame(this.value,' + postId + ')"></div>'
+          + '<div id="reply-game-search-' + postId + '" class="hidden mt-2"><input type="text" placeholder="Search for a game..." class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none" data-csp-input="replySearchGame(this.value,' + postId + ')"></div>'
           + '<div id="reply-game-results-' + postId + '" class="hidden bg-neutral-900 border border-neutral-700 rounded-lg mt-1 max-h-40 overflow-y-auto z-50"></div>'
         + '</div>'
       + '</div>'
@@ -1265,7 +1271,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (!ep.classList.contains('hidden')) {
       const grid = document.getElementById('reply-emoji-grid-' + postId);
       grid.innerHTML = WALL_EMOJIS.gaming.map(function(e) {
-        return '<button onclick="replyInsertEmoji(\'' + e + '\',' + postId + ')" class="w-7 h-7 flex items-center justify-center text-lg rounded hover:bg-neutral-700 transition">' + e + '</button>';
+        return '<button data-csp-click="replyInsertEmoji(\'' + e + '\',' + postId + ')" class="w-7 h-7 flex items-center justify-center text-lg rounded hover:bg-neutral-700 transition">' + e + '</button>';
       }).join('');
     }
   };
@@ -1300,7 +1306,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const gifs = d.gifs || d.results || [];
       if (!gifs.length) { container.innerHTML = '<p class="col-span-3 text-gray-500 text-xs text-center py-3">No results</p>'; return; }
       container.innerHTML = gifs.map(function(g) {
-        return '<img src="' + escapeHtml(g.preview || g.url) + '" class="w-full h-16 object-cover rounded cursor-pointer hover:opacity-80 transition" onclick="replySelectGif(\'' + escapeHtml(g.url) + '\',\'' + escapeHtml(g.preview || g.url) + '\',' + postId + ')" loading="lazy">';
+        return '<img src="' + escapeHtml(g.preview || g.url) + '" class="w-full h-16 object-cover rounded cursor-pointer hover:opacity-80 transition" data-csp-click="replySelectGif(\'' + escapeHtml(g.url) + '\',\'' + escapeHtml(g.preview || g.url) + '\',' + postId + ')" loading="lazy">';
       }).join('');
     }).catch(function() {});
   }
@@ -1317,7 +1323,7 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('reply-gif-' + postId).classList.add('hidden');
     const mp = document.getElementById('reply-media-preview-' + postId);
     mp.classList.remove('hidden');
-    mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(preview) + '" class="max-h-28 rounded-lg"><button onclick="replyClearMedia(' + postId + ')" class="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
+    mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(preview) + '" class="max-h-28 rounded-lg"><button data-csp-click="replyClearMedia(' + postId + ')" class="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
     replyUpdateBtn(postId);
   };
 
@@ -1333,7 +1339,7 @@ document.addEventListener('DOMContentLoaded', function() {
         rs.image = d;
         const mp = document.getElementById('reply-media-preview-' + postId);
         mp.classList.remove('hidden');
-        mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(d.image_url) + '" class="max-h-28 rounded-lg"><button onclick="replyClearMedia(' + postId + ')" class="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
+        mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(d.image_url) + '" class="max-h-28 rounded-lg"><button data-csp-click="replyClearMedia(' + postId + ')" class="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
         replyUpdateBtn(postId);
       }
     } catch(e) {}
@@ -1622,23 +1628,23 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const rsvpBtns = ev.is_past ? '' :
       '<div class="flex items-center gap-2 mt-3">'
-      + '<button id="ev-going-btn-' + ev.id + '" onclick="rsvpEvent(' + ev.id + ',\'' + (rsvpGoing ? 'remove' : 'going') + '\')" '
+      + '<button id="ev-going-btn-' + ev.id + '" data-csp-click="rsvpEvent(' + ev.id + ',\'' + (rsvpGoing ? 'remove' : 'going') + '\')" '
         + 'class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition '
         + (rsvpGoing ? 'bg-green-600 text-white' : 'bg-neutral-800 hover:bg-green-600/20 text-gray-400 hover:text-green-400') + '">'
         + '<svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>'
         + 'Going <span id="ev-going-' + ev.id + '" class="opacity-70">(' + ev.rsvp_going + ')</span>'
       + '</button>'
-      + '<button id="ev-maybe-btn-' + ev.id + '" onclick="rsvpEvent(' + ev.id + ',\'' + (rsvpMaybe ? 'remove' : 'maybe') + '\')" '
+      + '<button id="ev-maybe-btn-' + ev.id + '" data-csp-click="rsvpEvent(' + ev.id + ',\'' + (rsvpMaybe ? 'remove' : 'maybe') + '\')" '
         + 'class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition '
         + (rsvpMaybe ? 'bg-yellow-600/80 text-white' : 'bg-neutral-800 hover:bg-yellow-600/20 text-gray-400 hover:text-yellow-400') + '">'
         + 'Maybe <span id="ev-maybe-' + ev.id + '" class="opacity-70">(' + ev.rsvp_maybe + ')</span>'
       + '</button>'
       + (ev.can_manage
         ? '<div class="ml-auto flex items-center gap-2">'
-            + '<button onclick="openEditEvent(' + ev.id + ')" class="flex items-center gap-1 text-xs text-gray-500 hover:text-indigo-400 transition"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>Edit</button>'
-            + '<button onclick="cancelEvent(' + ev.id + ')" class="text-xs text-gray-600 hover:text-red-400 transition">Cancel event</button>'
+            + '<button data-csp-click="openEditEvent(' + ev.id + ')" class="flex items-center gap-1 text-xs text-gray-500 hover:text-indigo-400 transition"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>Edit</button>'
+            + '<button data-csp-click="cancelEvent(' + ev.id + ')" class="text-xs text-gray-600 hover:text-red-400 transition">Cancel event</button>'
             + (ev.recurrence && ev.recurrence !== 'none'
-                ? '<button onclick="cancelEventSeries(' + ev.id + ')" class="text-xs text-gray-600 hover:text-red-500 font-semibold transition">Cancel series</button>'
+                ? '<button data-csp-click="cancelEventSeries(' + ev.id + ')" class="text-xs text-gray-600 hover:text-red-500 font-semibold transition">Cancel series</button>'
                 : '')
           + '</div>'
         : '')
@@ -1662,19 +1668,19 @@ document.addEventListener('DOMContentLoaded', function() {
             + '<div id="ev-edit-game-sel-' + ev.id + '" class="' + (ev.game_tag_name ? '' : 'hidden ') + 'mb-1.5 flex items-center gap-2 px-2.5 py-1.5 bg-indigo-500/15 border border-indigo-500/30 rounded-xl">'
               + '<img id="ev-edit-game-cover-' + ev.id + '" src="" alt="" class="w-6 h-8 object-cover rounded flex-shrink-0 hidden">'
               + '<span id="ev-edit-game-name-' + ev.id + '" class="text-sm text-indigo-300 font-medium flex-1 truncate">' + escapeHtml(ev.game_tag_name || '') + '</span>'
-              + '<button type="button" onclick="editEvClearGame(' + ev.id + ')" class="text-gray-500 hover:text-red-400 transition flex-shrink-0"><svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button>'
+              + '<button type="button" data-csp-click="editEvClearGame(' + ev.id + ')" class="text-gray-500 hover:text-red-400 transition flex-shrink-0"><svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button>'
             + '</div>'
             + '<input type="text" id="ev-edit-game-search-' + ev.id + '" placeholder="Search for a game..." '
               + 'class="' + (ev.game_tag_name ? 'hidden ' : '') + 'w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition" '
-              + 'oninput="editEvSearchGame(' + ev.id + ',this.value)" autocomplete="off">'
+              + 'data-csp-input="editEvSearchGame(' + ev.id + ',this.value)" autocomplete="off">'
             + '<div id="ev-edit-game-results-' + ev.id + '" class="hidden mt-1 bg-neutral-900 border border-neutral-700 rounded-xl max-h-40 overflow-y-auto z-50"></div>'
             + '<input type="hidden" id="ev-edit-game-' + ev.id + '" value="' + escapeHtml(ev.game_tag_name || '') + '">'
           + '</div>'
           + '<div><label class="text-xs text-gray-400 mb-1 block">Description</label>'
             + '<textarea id="ev-edit-desc-' + ev.id + '" rows="2" maxlength="500" class="w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition resize-none">' + escapeHtml(ev.description || '') + '</textarea></div>'
           + '<div class="flex gap-2">'
-            + '<button onclick="submitEditEvent(' + ev.id + ')" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Save Changes</button>'
-            + '<button onclick="closeEditEvent(' + ev.id + ')" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-sm rounded-xl transition">Cancel</button>'
+            + '<button data-csp-click="submitEditEvent(' + ev.id + ')" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Save Changes</button>'
+            + '<button data-csp-click="closeEditEvent(' + ev.id + ')" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-sm rounded-xl transition">Cancel</button>'
           + '</div>'
           + '<div id="ev-edit-err-' + ev.id + '" class="hidden text-xs text-red-400"></div>'
         + '</div>'
@@ -2222,8 +2228,8 @@ document.addEventListener('DOMContentLoaded', function() {
           + '<p class="text-xs text-gray-500 capitalize">' + escapeHtml(c.platform) + ' - ' + (c.member_count || 0).toLocaleString() + ' members</p>'
         + '</div>'
         + '<div class="flex gap-2 flex-shrink-0">'
-          + '<button onclick="respondConnection(' + r.connection_id + ',\'accept\')" class="px-3 py-1.5 bg-green-600 hover:bg-green-500 text-white text-xs font-semibold rounded-lg transition">Accept</button>'
-          + '<button onclick="respondConnection(' + r.connection_id + ',\'decline\')" class="px-3 py-1.5 bg-neutral-700 hover:bg-red-600/80 text-gray-300 hover:text-white text-xs font-semibold rounded-lg transition">Decline</button>'
+          + '<button data-csp-click="respondConnection(' + r.connection_id + ',\'accept\')" class="px-3 py-1.5 bg-green-600 hover:bg-green-500 text-white text-xs font-semibold rounded-lg transition">Accept</button>'
+          + '<button data-csp-click="respondConnection(' + r.connection_id + ',\'decline\')" class="px-3 py-1.5 bg-neutral-700 hover:bg-red-600/80 text-gray-300 hover:text-white text-xs font-semibold rounded-lg transition">Decline</button>'
         + '</div>'
       + '</div>';
     }).join('');
@@ -2240,7 +2246,7 @@ document.addEventListener('DOMContentLoaded', function() {
           + '<span class="text-sm font-medium text-white truncate block">' + escapeHtml(c.name) + '</span>'
           + '<span class="text-xs text-gray-500">Request pending...</span>'
         + '</div>'
-        + '<button onclick="respondConnection(' + r.connection_id + ',\'disconnect\')" class="text-xs text-gray-600 hover:text-red-400 transition">Cancel</button>'
+        + '<button data-csp-click="respondConnection(' + r.connection_id + ',\'disconnect\')" class="text-xs text-gray-600 hover:text-red-400 transition">Cancel</button>'
       + '</div>';
     }).join('');
   }
@@ -2258,7 +2264,7 @@ document.addEventListener('DOMContentLoaded', function() {
       + '</div>'
       + '<div class="flex items-center gap-2 flex-shrink-0">'
         + '<span class="flex items-center gap-1 text-xs text-indigo-400 font-medium"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M12.586 4.586a2 2 0 112.828 2.828l-3 3a2 2 0 01-2.828 0 1 1 0 00-1.414 1.414 4 4 0 005.656 0l3-3a4 4 0 00-5.656-5.656l-1.5 1.5a1 1 0 101.414 1.414l1.5-1.5zm-5 5a2 2 0 012.828 0 1 1 0 101.414-1.414 4 4 0 00-5.656 0l-3 3a4 4 0 105.656 5.656l1.5-1.5a1 1 0 10-1.414-1.414l-1.5 1.5a2 2 0 11-2.828-2.828l3-3z" clip-rule="evenodd"/></svg>Connected</span>'
-        + (showDisconnect && connectionId ? '<button onclick="respondConnection(' + connectionId + ',\'disconnect\')" class="text-xs text-gray-600 hover:text-red-400 transition ml-2">Disconnect</button>' : '')
+        + (showDisconnect && connectionId ? '<button data-csp-click="respondConnection(' + connectionId + ',\'disconnect\')" class="text-xs text-gray-600 hover:text-red-400 transition ml-2">Disconnect</button>' : '')
       + '</div>'
     + '</div>';
 
@@ -2441,7 +2447,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const lolUrl = window._customEmojiMap['lol'];
       const tabBtn = document.getElementById('wallCustomEmojiTabBtn');
       if (lolUrl && tabBtn) {
-        tabBtn.innerHTML = '<img src="' + lolUrl + '" class="w-4 h-4 object-contain inline-block" alt=":lol:" style="vertical-align:-2px"> Custom';
+        tabBtn.innerHTML = '<img src="' + lolUrl + '" class="w-4 h-4 object-contain inline-block" alt=":lol:" data-csp-style-7e4b71aeb99e> Custom';
       }
     }).catch(function() {});
   }

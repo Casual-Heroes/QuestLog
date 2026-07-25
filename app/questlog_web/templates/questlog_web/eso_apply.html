@@ -132,7 +132,7 @@
       <p class="text-gray-500 text-xs mb-4">What role(s) do you play? Select all that apply.</p>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {% for role in roles %}
-        <button type="button" onclick="toggleRole(this)" data-value="{{ role }}"
+        <button type="button" data-csp-click="toggleRole(this)" data-value="{{ role }}"
           class="role-btn text-left px-3 py-3 rounded-xl border border-neutral-700 bg-neutral-800/50 text-gray-400 text-xs font-semibold hover:border-blue-500/60 hover:text-white transition flex items-center gap-2">
           {% if role == 'Tank' %}<i class="fas fa-shield-alt text-blue-400 text-xs"></i>
           {% elif role == 'Healer' %}<i class="fas fa-heart text-green-400 text-xs"></i>
@@ -152,7 +152,7 @@
       <p class="text-gray-500 text-xs mb-4">Select all that apply.</p>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {% for val, label in experience_levels %}
-        <button type="button" onclick="toggleExperience('{{ val }}')" id="exp-{{ val }}"
+        <button type="button" data-csp-click="toggleExperience('{{ val }}')" id="exp-{{ val }}"
           class="exp-card text-left p-3 rounded-xl border border-neutral-700 bg-neutral-800/50 hover:border-amber-500/60 transition group">
           <p class="text-white text-xs font-bold group-hover:text-amber-300 transition">
             {% if val == 'new' %}🌱 New to ESO
@@ -180,7 +180,7 @@
       <p class="text-gray-500 text-xs mb-4">Select everything that interests you.</p>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {% for interest in content_interests %}
-        <button type="button" onclick="toggleInterest(this)" data-value="{{ interest }}"
+        <button type="button" data-csp-click="toggleInterest(this)" data-value="{{ interest }}"
           class="interest-btn text-left px-3 py-2 rounded-lg border border-neutral-700 bg-neutral-800/50 text-gray-400 text-xs hover:border-green-500/50 hover:text-white transition">
           {{ interest }}
         </button>
@@ -196,7 +196,7 @@
       <p class="text-gray-500 text-xs mb-4">Select all days that apply - no commitment required.</p>
       <div class="flex flex-wrap gap-2">
         {% for day in availability_days %}
-        <button type="button" onclick="toggleDay(this)" data-value="{{ day }}"
+        <button type="button" data-csp-click="toggleDay(this)" data-value="{{ day }}"
           class="avail-btn px-4 py-2 rounded-lg border border-neutral-700 bg-neutral-800/50 text-gray-400 text-xs font-semibold hover:border-purple-500/60 hover:text-white transition">
           {{ day }}
         </button>
@@ -216,7 +216,7 @@
           </label>
           <textarea id="why_join" rows="4" maxlength="2000" placeholder="Tell us about yourself, what you're looking for in a guild, what you enjoy in ESO..."
             class="w-full bg-neutral-800 border border-neutral-700 text-white placeholder-gray-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500 resize-none"
-            oninput="updateCharCount(this, 'why-count', 2000)"></textarea>
+            data-csp-input="updateCharCount(this, 'why-count', 2000)"></textarea>
           <p class="text-gray-600 text-[11px] mt-1 text-right"><span id="why-count">0</span>/2000</p>
         </div>
         <div>
@@ -225,7 +225,7 @@
           </label>
           <textarea id="about_me" rows="3" maxlength="1000" placeholder="Previous guild experience, goals, funny ESO story, etc."
             class="w-full bg-neutral-800 border border-neutral-700 text-white placeholder-gray-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500 resize-none"
-            oninput="updateCharCount(this, 'about-count', 1000)"></textarea>
+            data-csp-input="updateCharCount(this, 'about-count', 1000)"></textarea>
           <p class="text-gray-600 text-[11px] mt-1 text-right"><span id="about-count">0</span>/1000</p>
         </div>
         <div>
@@ -256,7 +256,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
 
 const ESO_CLASSES = {
@@ -413,9 +413,9 @@ if (form) {
       const data = await res.json();
       if (data.success) {
         const wrapper = document.getElementById('apply-form-wrapper');
-        if (wrapper) wrapper.style.display = 'none';
+        if (wrapper) cspSetStyle(wrapper, 'display', 'none');
         const aboutBlock = document.getElementById('about-guild-block');
-        if (aboutBlock) aboutBlock.style.display = 'none';
+        if (aboutBlock) cspSetStyle(aboutBlock, 'display', 'none');
         const statusBlock = document.getElementById('dynamic-status');
         if (statusBlock) {
           statusBlock.innerHTML = `

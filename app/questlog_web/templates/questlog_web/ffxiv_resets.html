@@ -24,7 +24,7 @@
       </div>
     </div>
     <div class="sm:ml-auto flex items-center gap-3">
-      <button onclick="clearAll()" class="text-xs text-gray-500 hover:text-red-400 transition border border-neutral-700 hover:border-red-700/50 px-3 py-1.5 rounded-lg">
+      <button type="button" data-reset-action="clear-all" class="text-xs text-gray-500 hover:text-red-400 transition border border-neutral-700 hover:border-red-700/50 px-3 py-1.5 rounded-lg">
         <i class="fas fa-undo mr-1"></i>Clear All
       </button>
       <a href="/ffxiv/tools/" class="text-xs text-gray-500 hover:text-gray-300 transition flex items-center gap-1">
@@ -103,7 +103,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // Reset time helpers
 function getNextUTCReset(hour, minute) {
   const now = new Date();
@@ -262,7 +262,7 @@ function renderSection(type) {
     const checked = isChecked(type, task.id);
     return `
     <label class="flex items-center gap-3 px-4 py-3 rounded-xl border ${SECTION_COLORS[type]} bg-neutral-900/60 cursor-pointer transition select-none ${checked ? 'opacity-50' : ''}">
-      <input type="checkbox" class="hidden" onchange="toggle('${type}','${task.id}',this.checked)">
+      <input type="checkbox" class="hidden" data-reset-type="${type}" data-reset-task="${task.id}">
       <div class="w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition
                   ${checked ? 'bg-green-600 border-green-600' : 'border-neutral-600 bg-neutral-800'}">
         ${checked ? '<i class="fas fa-check text-white text-[10px]"></i>' : ''}
@@ -294,6 +294,15 @@ document.addEventListener('DOMContentLoaded', function() {
   renderAll();
   updateClocks();
   setInterval(updateClocks, 1000);
+});
+
+document.addEventListener('click', (event) => {
+  if (event.target.closest('[data-reset-action="clear-all"]')) clearAll();
+});
+
+document.addEventListener('change', (event) => {
+  const checkbox = event.target.closest('[data-reset-type][data-reset-task]');
+  if (checkbox) toggle(checkbox.dataset.resetType, checkbox.dataset.resetTask, checkbox.checked);
 });
 </script>
 {% endblock %}

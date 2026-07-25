@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Death Counter Overlay</title>
-<style>
+<style nonce="{{ request.csp_nonce }}">
 * { margin:0; padding:0; box-sizing:border-box; }
 body {
   background: transparent;
@@ -56,6 +56,8 @@ body {
   padding-top: 5px;
 }
 .last-death strong { color: #9ca3af; }
+
+[data-csp-style-6aa34d7432e7] { display:none }
 </style>
 </head>
 <body>
@@ -66,13 +68,13 @@ body {
   <div class="count-side">
     <div class="death-count" id="death-count">0</div>
     <div class="death-label">Deaths</div>
-    <div class="last-death" id="last-death" style="display:none">
+    <div class="last-death" id="last-death" data-csp-style-6aa34d7432e7>
       Last: <strong id="last-death-boss"></strong>
     </div>
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const TOKEN = '{{ token }}';
 const POLL_URL = '{{ poll_url|escapejs }}';
 
@@ -82,7 +84,7 @@ function load() {
       if (d.error) return;
       document.getElementById('death-count').textContent = d.deaths || 0;
       if (d.last_death) {
-        document.getElementById('last-death').style.display = '';
+        cspSetStyle(document.getElementById('last-death'), 'display', '');
         document.getElementById('last-death-boss').textContent = d.last_death;
       }
     }).catch(() => {});

@@ -9,6 +9,23 @@
 {{ fc_lb|json_script:"fc-lb-data" }}
 {{ is_logged_in|json_script:"is-logged-in-data" }}
 {{ is_admin|json_script:"is-admin-data" }}
+<style nonce="{{ request.csp_nonce }}">
+.fo-progress {
+  display: block;
+  width: 100%;
+  height: 100%;
+  appearance: none;
+  border: 0;
+  background: transparent;
+}
+.fo-progress::-webkit-progress-bar { background: transparent; }
+.fo-progress::-webkit-progress-value { background: linear-gradient(to right, rgb(5 150 105), rgb(16 185 129)); border-radius: 9999px; }
+.fo-progress::-moz-progress-bar { background: rgb(16 185 129); border-radius: 9999px; }
+.fo-progress-amber::-webkit-progress-value { background: linear-gradient(to right, rgb(217 119 6), rgb(234 179 8)); }
+.fo-progress-amber::-moz-progress-bar { background: rgb(234 179 8); }
+.fo-progress-rose::-webkit-progress-value { background: linear-gradient(to right, rgb(225 29 72), rgb(236 72 153)); }
+.fo-progress-rose::-moz-progress-bar { background: rgb(236 72 153); }
+</style>
 
 <div class="min-h-screen bg-neutral-950 text-white">
   <div class="max-w-7xl mx-auto px-4 py-8">
@@ -31,15 +48,15 @@
 
     <!-- Tab Nav -->
     <div class="flex gap-1 mb-6 bg-neutral-900 border border-neutral-800 rounded-xl p-1 w-fit">
-      <button onclick="switchTab('eureka')" id="tab-eureka"
+      <button type="button" data-fo-action="switch-tab" data-fo-tab="eureka" id="tab-eureka"
         class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-wind mr-1.5"></i>Eureka
       </button>
-      <button onclick="switchTab('bozja')" id="tab-bozja"
+      <button type="button" data-fo-action="switch-tab" data-fo-tab="bozja" id="tab-bozja"
         class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-shield-alt mr-1.5"></i>Bozja &amp; Zadnor
       </button>
-      <button onclick="switchTab('occult')" id="tab-occult"
+      <button type="button" data-fo-action="switch-tab" data-fo-tab="occult" id="tab-occult"
         class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-moon mr-1.5"></i>Occult Crescent
       </button>
@@ -68,21 +85,21 @@
 
 <!-- Save Modal -->
 <div id="save-modal" class="fixed inset-0 z-50 flex items-center justify-center hidden">
-  <div class="absolute inset-0 bg-black/70" onclick="closeModal()"></div>
+  <div class="absolute inset-0 bg-black/70" data-fo-action="close-modal"></div>
   <div class="relative bg-neutral-900 border border-neutral-700 rounded-2xl p-6 w-full max-w-md mx-4 z-10">
     <h3 class="text-white font-bold text-lg mb-1" id="modal-title">Update Progress</h3>
     <p class="text-gray-400 text-sm mb-4" id="modal-zone-desc"></p>
     <div id="modal-fields" class="space-y-3"></div>
     <div class="flex gap-3 mt-5">
-      <button onclick="closeModal()" class="flex-1 px-4 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm font-medium transition">Cancel</button>
-      <button onclick="submitSave()" class="flex-1 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition">
+      <button type="button" data-fo-action="close-modal" class="flex-1 px-4 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm font-medium transition">Cancel</button>
+      <button type="button" data-fo-action="submit-save" class="flex-1 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition">
         <i class="fas fa-save mr-1.5"></i>Save
       </button>
     </div>
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // Global state - must be accessible from inline onclick attributes
 let _foZones = null, _foBozjaRanks = null, _foProgress = null, _foFcLb = null, _foIsLoggedIn = false, _foIsAdmin = false;
 let _foActiveModal = null;
@@ -331,8 +348,8 @@ function renderEurekaCard(z) {
         </div>
         <div class="flex gap-1.5">
           ${isLoggedIn ? `
-            <button onclick="openModal('${z.key}')" class="px-3 py-1.5 ${c.btn} text-white text-xs font-medium rounded-lg transition"><i class="fas fa-edit mr-1"></i>Update</button>
-            ${myProgress[z.key] ? `<button onclick="deleteZone('${z.key}')" class="px-2.5 py-1.5 bg-red-900/50 hover:bg-red-800 text-red-400 hover:text-red-300 text-xs font-medium rounded-lg transition" title="Delete my progress"><i class="fas fa-trash"></i></button>` : ''}
+            <button type="button" data-fo-action="open-modal" data-fo-zone="${z.key}" class="px-3 py-1.5 ${c.btn} text-white text-xs font-medium rounded-lg transition"><i class="fas fa-edit mr-1"></i>Update</button>
+            ${myProgress[z.key] ? `<button type="button" data-fo-action="delete-zone" data-fo-zone="${z.key}" class="px-2.5 py-1.5 bg-red-900/50 hover:bg-red-800 text-red-400 hover:text-red-300 text-xs font-medium rounded-lg transition" title="Delete my progress"><i class="fas fa-trash"></i></button>` : ''}
           ` : `<a href="/ql/login/?next=/ffxiv/tools/field-ops/" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-lg transition">Log In</a>`}
         </div>
       </div>
@@ -346,7 +363,7 @@ function renderEurekaCard(z) {
             <span class="${c.text} font-mono">${el != null ? el : '-'} / ${hi}</span>
           </div>
           <div class="h-1.5 bg-neutral-800 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r ${c.header} rounded-full transition-all" style="width:${pct}%"></div>
+            <progress class="fo-progress" max="100" value="${pct}">${pct}%</progress>
           </div>
         </div>
         ${z.has_logos ? `
@@ -360,7 +377,7 @@ function renderEurekaCard(z) {
             <span class="${c.text} font-mono text-right max-w-[60%] truncate">${escapeHtml(relic)}</span>
           </div>
           <div class="h-1.5 bg-neutral-800 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r from-amber-600 to-yellow-500 rounded-full transition-all" style="width:${relicPct}%"></div>
+            <progress class="fo-progress fo-progress-amber" max="100" value="${relicPct}">${relicPct}%</progress>
           </div>
         </div>
         ${armorList.length > 1 ? `
@@ -370,7 +387,7 @@ function renderEurekaCard(z) {
             <span class="text-rose-300 font-mono text-right max-w-[60%] truncate">${escapeHtml(armor)}</span>
           </div>
           <div class="h-1.5 bg-neutral-800 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r from-rose-600 to-pink-500 rounded-full transition-all" style="width:${armorPct}%"></div>
+            <progress class="fo-progress fo-progress-rose" max="100" value="${armorPct}">${armorPct}%</progress>
           </div>
         </div>` : ''}
       </div>
@@ -424,8 +441,8 @@ function renderBozjaCard(z) {
         </div>
         <div class="flex gap-1.5">
           ${isLoggedIn ? `
-            <button onclick="openModal('${z.key}')" class="px-3 py-1.5 ${c.btn} text-white text-xs font-medium rounded-lg transition"><i class="fas fa-edit mr-1"></i>Update</button>
-            ${myProgress[z.key] ? `<button onclick="deleteZone('${z.key}')" class="px-2.5 py-1.5 bg-red-900/50 hover:bg-red-800 text-red-400 hover:text-red-300 text-xs font-medium rounded-lg transition" title="Delete my progress"><i class="fas fa-trash"></i></button>` : ''}
+            <button type="button" data-fo-action="open-modal" data-fo-zone="${z.key}" class="px-3 py-1.5 ${c.btn} text-white text-xs font-medium rounded-lg transition"><i class="fas fa-edit mr-1"></i>Update</button>
+            ${myProgress[z.key] ? `<button type="button" data-fo-action="delete-zone" data-fo-zone="${z.key}" class="px-2.5 py-1.5 bg-red-900/50 hover:bg-red-800 text-red-400 hover:text-red-300 text-xs font-medium rounded-lg transition" title="Delete my progress"><i class="fas fa-trash"></i></button>` : ''}
           ` : `<a href="/ql/login/?next=/ffxiv/tools/field-ops/" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-lg transition">Log In</a>`}
         </div>
       </div>
@@ -438,8 +455,7 @@ function renderBozjaCard(z) {
           <span class="${c.text} font-mono font-bold">${rank != null ? 'Rank ' + rank : '-'} / 25</span>
         </div>
         <div class="relative h-2 bg-neutral-800 rounded-full overflow-visible mb-1">
-          <div class="h-full bg-gradient-to-r ${c.header} rounded-full transition-all" style="width:${rank != null ? Math.round((rank/25)*100) : 0}%"></div>
-          ${milestones.map(m => `<div class="absolute top-0 h-full w-px bg-neutral-600" style="left:${Math.round((m/25)*100)}%" title="Rank ${m}"></div>`).join('')}
+          <progress class="fo-progress" max="100" value="${rank != null ? Math.round((rank/25)*100) : 0}">${rank || 0}</progress>
         </div>
         <div class="flex justify-between text-xs">
           <span class="text-gray-400">Mettle</span>
@@ -452,7 +468,7 @@ function renderBozjaCard(z) {
             <span class="text-gray-500">${mettlePct}%</span>
           </div>
           <div class="h-1 bg-neutral-800 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r from-amber-600 to-yellow-500 rounded-full" style="width:${mettlePct}%"></div>
+            <progress class="fo-progress fo-progress-amber" max="100" value="${mettlePct}">${mettlePct}%</progress>
           </div>
         </div>` : ''}
         <div class="flex justify-between text-xs">
@@ -465,7 +481,7 @@ function renderBozjaCard(z) {
             <span class="${c.text} text-right max-w-[60%] truncate">${escapeHtml(relic)}</span>
           </div>
           <div class="h-1.5 bg-neutral-800 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r from-amber-600 to-yellow-500 rounded-full" style="width:${relicPct}%"></div>
+            <progress class="fo-progress fo-progress-amber" max="100" value="${relicPct}">${relicPct}%</progress>
           </div>
         </div>
       </div>
@@ -506,8 +522,8 @@ function renderOccultCard(z) {
         </div>
         <div class="flex gap-1.5">
           ${isLoggedIn ? `
-            <button onclick="openModal('${z.key}')" class="px-3 py-1.5 ${c.btn} text-white text-xs font-medium rounded-lg transition"><i class="fas fa-edit mr-1"></i>Update</button>
-            ${myProgress[z.key] ? `<button onclick="deleteZone('${z.key}')" class="px-2.5 py-1.5 bg-red-900/50 hover:bg-red-800 text-red-400 hover:text-red-300 text-xs font-medium rounded-lg transition" title="Delete my progress"><i class="fas fa-trash"></i></button>` : ''}
+            <button type="button" data-fo-action="open-modal" data-fo-zone="${z.key}" class="px-3 py-1.5 ${c.btn} text-white text-xs font-medium rounded-lg transition"><i class="fas fa-edit mr-1"></i>Update</button>
+            ${myProgress[z.key] ? `<button type="button" data-fo-action="delete-zone" data-fo-zone="${z.key}" class="px-2.5 py-1.5 bg-red-900/50 hover:bg-red-800 text-red-400 hover:text-red-300 text-xs font-medium rounded-lg transition" title="Delete my progress"><i class="fas fa-trash"></i></button>` : ''}
           ` : `<a href="/ql/login/?next=/ffxiv/tools/field-ops/" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-lg transition">Log In</a>`}
         </div>
       </div>
@@ -521,7 +537,7 @@ function renderOccultCard(z) {
             <span class="${c.text} font-mono">${kl != null ? kl : '-'} / 40</span>
           </div>
           <div class="h-1.5 bg-neutral-800 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r ${c.header} rounded-full transition-all" style="width:${kl != null ? Math.round((kl/40)*100) : 0}%"></div>
+            <progress class="fo-progress" max="100" value="${kl != null ? Math.round((kl/40)*100) : 0}">${kl || 0}</progress>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2 text-xs">
@@ -544,7 +560,7 @@ function renderOccultCard(z) {
             <span class="${c.text} text-right max-w-[60%] truncate">${escapeHtml(relic)}</span>
           </div>
           <div class="h-1.5 bg-neutral-800 rounded-full overflow-hidden">
-            <div class="h-full bg-gradient-to-r from-amber-600 to-yellow-500 rounded-full" style="width:${relicPct}%"></div>
+            <progress class="fo-progress fo-progress-amber" max="100" value="${relicPct}">${relicPct}%</progress>
           </div>
         </div>
       </div>
@@ -581,14 +597,14 @@ function renderLeaderboard(zoneKey, zoneName, color, entries) {
     const relicCell = `<td class="px-3 py-2 text-center text-gray-400 text-xs">${escapeHtml(e.relic_stage || 'None')}</td>`;
     const updatedCell = `<td class="px-3 py-2 text-center text-gray-600 text-xs">${fmtTimestamp(e.updated_at)}</td>`;
     const adminCell = _foIsAdmin
-      ? `<td class="px-2 py-2 text-center"><button onclick="adminDeleteZone('${zoneKey}', ${e.user_id}, '${escapeHtml(e.display_name).replace(/'/g,"\\'")}\')" class="p-1.5 rounded bg-red-900/40 hover:bg-red-800 text-red-400 hover:text-red-300 transition" title="Admin: delete entry"><i class="fas fa-trash text-[10px]"></i></button></td>`
+      ? `<td class="px-2 py-2 text-center"><button type="button" data-fo-action="admin-delete-zone" data-fo-zone="${zoneKey}" data-fo-user="${e.user_id}" data-fo-name="${escapeHtml(e.display_name)}" class="p-1.5 rounded bg-red-900/40 hover:bg-red-800 text-red-400 hover:text-red-300 transition" title="Admin: delete entry"><i class="fas fa-trash text-[10px]"></i></button></td>`
       : '';
 
     const medal = i === 0 ? 'text-yellow-400' : i === 1 ? 'text-gray-400' : i === 2 ? 'text-amber-600' : 'text-gray-600';
     const rankCell = `<td class="px-3 py-2 text-center"><span class="${medal} font-bold text-sm">${i+1}</span></td>`;
 
     const avatar = e.avatar_url
-      ? `<img src="${escapeHtml(e.avatar_url)}" class="w-6 h-6 rounded-full object-cover flex-shrink-0" onerror="this.style.display='none'">`
+      ? `<img src="${escapeHtml(e.avatar_url)}" class="js-hide-on-error w-6 h-6 rounded-full object-cover flex-shrink-0">`
       : `<div class="w-6 h-6 rounded-full bg-neutral-700 flex items-center justify-center flex-shrink-0"><i class="fas fa-user text-gray-500 text-xs"></i></div>`;
 
     const nameCell = `<td class="px-3 py-2"><div class="flex items-center gap-2">${avatar}<span class="text-white text-sm font-medium">${escapeHtml(e.display_name)}</span></div></td>`;
@@ -650,6 +666,27 @@ document.addEventListener('DOMContentLoaded', function() {
 
   _foRenderAll();
   switchTab('eureka');
+});
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-fo-action]');
+  if (!button) return;
+  const action = button.dataset.foAction;
+  const zone = button.dataset.foZone;
+  const actions = {
+    'switch-tab': () => switchTab(button.dataset.foTab),
+    'close-modal': () => closeModal(),
+    'submit-save': () => submitSave(),
+    'open-modal': () => openModal(zone),
+    'delete-zone': () => deleteZone(zone),
+    'admin-delete-zone': () => adminDeleteZone(
+      zone,
+      Number(button.dataset.foUser),
+      button.dataset.foName || '',
+    ),
+  };
+  const handler = actions[action];
+  if (handler) handler();
 });
 </script>
 {% endblock web_content %}

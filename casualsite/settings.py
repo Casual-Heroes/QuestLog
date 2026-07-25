@@ -293,6 +293,9 @@ MEDIA_URL = '/media/'
 
 STATICFILES_DIRS = [
     os.path.join(BASE_DIR, 'app/static'),
+    # Feature-owned assets stay versioned with their QuestLog code instead of
+    # being written into the shared deployment static directory.
+    os.path.join(BASE_DIR, 'app', 'questlog_web', 'static'),
 ]
 
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
@@ -389,19 +392,17 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024    # 5MB — spool to temp file ab
 # ==============================================================================
 # Content Security Policy
 # ==============================================================================
-# unsafe-inline / unsafe-eval needed while Tailwind JIT runs from CDN.
-# Tailwind generates inline styles at runtime and its compiler needs eval().
-# XSS risk is mitigated by sanitize_text() on all user input + CSRF on
-# all state-changing requests. Switch to nonce-based CSP once Tailwind
-# is precompiled.
+# Inline scripts, styles, and JavaScript evaluation remain temporarily allowed
+# while legacy templates and Alpine.js are migrated to CSP-compatible assets.
+# Tailwind is compiled locally, so its runtime CDN is no longer permitted.
 
 CSP_DEFAULT_SRC = ("'self'",)
+CSP_INCLUDE_NONCE_IN = ("script-src", "style-src")
 
 CSP_SCRIPT_SRC = (
     "'self'",
     "'unsafe-inline'",
-    "'unsafe-eval'",    # Tailwind JIT
-    "https://cdn.tailwindcss.com",
+    "'unsafe-eval'",  # Temporary compatibility for standard Alpine.js.
     "https://unpkg.com",
     "https://cdn.jsdelivr.net",  # DOMPurify
     "https://cdnjs.cloudflare.com",
@@ -411,7 +412,6 @@ CSP_SCRIPT_SRC = (
 CSP_STYLE_SRC = (
     "'self'",
     "'unsafe-inline'",
-    "https://cdn.tailwindcss.com",
     "https://cdnjs.cloudflare.com",
 )
 

@@ -5,7 +5,7 @@
 
   <!-- Server Selector Dropdown -->
   <div class="p-4 border-b border-neutral-800">
-    <button onclick="toggleServerDropdown()" type="button"
+    <button data-csp-click="toggleServerDropdown()" type="button"
             class="w-full flex items-center gap-3 mb-2 hover:bg-neutral-800 p-2 rounded-lg transition group">
       {% if guild_icon_url %}
       <img src="{{ guild_icon_url }}" alt="{{ guild_name }}" class="w-10 h-10 rounded-lg flex-shrink-0">
@@ -170,7 +170,7 @@
         </a>
         <!-- LFG System -->
         <div>
-          <button onclick="toggleSubmenu('lfg-submenu', event)" type="button"
+          <button data-csp-click="toggleSubmenu('lfg-submenu', event)" type="button"
                   class="nav-item w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition group">
             <i class="fas fa-users text-gray-400 group-hover:text-green-400"></i>
             <span class="flex-1 text-left">LFG System</span>
@@ -193,7 +193,7 @@
         </div>
         <!-- Discovery System -->
         <div>
-          <button onclick="toggleSubmenu('discovery-submenu', event)" type="button"
+          <button data-csp-click="toggleSubmenu('discovery-submenu', event)" type="button"
                   class="nav-item w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition group">
             <i class="fas fa-bullhorn text-gray-400 group-hover:text-orange-400"></i>
             <span class="flex-1 text-left">Discovery System</span>
@@ -332,15 +332,15 @@
 </div>
 
 <!-- Mobile Overlay -->
-<div id="sidebar-overlay" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 lg:hidden hidden" onclick="toggleSidebar()"></div>
+<div id="sidebar-overlay" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 lg:hidden hidden" data-csp-click="toggleSidebar()"></div>
 
 <!-- Mobile Menu Button -->
-<button onclick="toggleSidebar()" type="button"
+<button data-csp-click="toggleSidebar()" type="button"
         class="fixed top-4 left-4 z-50 lg:hidden bg-neutral-900 border border-neutral-800 text-white p-2 rounded-lg shadow-lg hover:bg-neutral-800 transition">
   <i class="fas fa-bars"></i>
 </button>
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .nav-item.active {
   background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(139, 92, 246, 0.2));
   color: white;
@@ -359,7 +359,7 @@
 #guild-sidebar::-webkit-scrollbar-thumb:hover { background: #4b5563; }
 </style>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 function toggleSidebar() {
   document.getElementById('guild-sidebar').classList.toggle('-translate-x-full');
   document.getElementById('sidebar-overlay').classList.toggle('hidden');
@@ -373,7 +373,7 @@ function toggleSubmenu(submenuId, event) {
   document.getElementById(submenuId + '-icon').classList.toggle('submenu-open');
 }
 document.addEventListener('click', function(e) {
-  if (!e.target.closest('#server-dropdown') && !e.target.closest('button[onclick="toggleServerDropdown()"]')) {
+  if (!e.target.closest('#server-dropdown') && !e.target.closest('button[data-csp-click="toggleServerDropdown()"]')) {
     document.getElementById('server-dropdown')?.classList.add('hidden');
   }
 });

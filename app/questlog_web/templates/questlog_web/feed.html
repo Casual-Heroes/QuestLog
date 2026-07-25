@@ -8,7 +8,7 @@
 {% block web_content %}
 {% include "questlog_web/partials/post_card.html" %}
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
 /* Feed-specific post card upgrades */
 .post-card {
   background: rgb(23 23 23);
@@ -57,6 +57,9 @@
   color: rgb(75 85 99);
   font-size: 0.7rem;
 }
+
+[data-csp-style-0d1ddb3d32b9] { font-size:8px }
+[data-csp-style-7e4b71aeb99e] { vertical-align:-2px }
 </style>
 
 <!-- Hero Header -->
@@ -125,7 +128,7 @@
         <a href="{% url 'questlog_web_register' %}" class="shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">Create Account</a>
       </div>
       {% else %}
-      <div id="composer-card" class="bg-neutral-900 rounded-xl border border-neutral-800 transition-all duration-200">
+      <div id="composer-card" class="hidden">
         <div class="bg-gradient-to-r from-indigo-950/40 to-transparent px-4 pt-4 pb-3 rounded-t-xl">
           <div class="flex gap-3 items-start">
             {% if web_user.avatar_url %}
@@ -138,7 +141,7 @@
             <textarea id="post-content" rows="2" maxlength="{% if web_user.is_admin %}6000{% elif web_user.is_hero %}3000{% else %}1000{% endif %}"
               placeholder="What are you playing? Share a moment… (paste a video link or image!)"
               class="w-full bg-transparent border-0 text-sm text-white placeholder-gray-600 focus:outline-none resize-none leading-relaxed pt-1 overflow-hidden"
-              oninput="updateCharCount(); autoExpandTextarea(this)" onpaste="handlePasteImage(event)"></textarea>
+              data-csp-input="updateCharCount(); autoExpandTextarea(this)" data-csp-paste="handlePasteImage(event)"></textarea>
           </div>
         </div>
 
@@ -149,29 +152,29 @@
             <span class="inline-flex items-center gap-1 px-2 py-1 bg-indigo-500/20 text-indigo-300 rounded-full text-xs">
               <i class="fas fa-gamepad"></i>
               <span id="game-tag-name"></span>
-              <button onclick="clearGameTag()" class="ml-1 hover:text-red-400"><i class="fas fa-times text-xs"></i></button>
+              <button data-csp-click="clearGameTag()" class="ml-1 hover:text-red-400"><i class="fas fa-times text-xs"></i></button>
             </span>
           </div>
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-0.5">
-              <button type="button" onmousedown="event.preventDefault();feedFmt('bold')" title="Bold" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">B</button>
-              <button type="button" onmousedown="event.preventDefault();feedFmt('italic')" title="Italic" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">I</button>
-              <button type="button" onmousedown="event.preventDefault();feedFmt('underline')" title="Underline" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">U</button>
+              <button type="button" data-csp-mousedown="feedFmt('bold')" data-prevent-mousedown-default title="Bold" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">B</button>
+              <button type="button" data-csp-mousedown="feedFmt('italic')" data-prevent-mousedown-default title="Italic" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">I</button>
+              <button type="button" data-csp-mousedown="feedFmt('underline')" data-prevent-mousedown-default title="Underline" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">U</button>
               <div class="w-px h-4 bg-neutral-700 mx-1"></div>
               <label class="cursor-pointer flex items-center gap-1.5 text-gray-500 hover:text-green-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-medium transition">
                 <i class="fas fa-image"></i><span class="hidden sm:inline">Photo</span>
-                <input type="file" id="image-input" accept="image/jpeg,image/png,image/gif,image/webp" multiple class="hidden" onchange="handleImageSelect(this)">
+                <input type="file" id="image-input" accept="image/jpeg,image/png,image/gif,image/webp" multiple class="hidden" data-csp-change="handleImageSelect(this)">
               </label>
-              <button onclick="toggleGifPicker()" class="flex items-center gap-1.5 text-gray-500 hover:text-purple-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-bold transition">GIF</button>
-              <button onclick="toggleEmojiPicker()" class="flex items-center gap-1.5 text-gray-500 hover:text-yellow-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition">
+              <button data-csp-click="toggleGifPicker()" class="flex items-center gap-1.5 text-gray-500 hover:text-purple-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-bold transition">GIF</button>
+              <button data-csp-click="toggleEmojiPicker()" class="flex items-center gap-1.5 text-gray-500 hover:text-yellow-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition">
                 <i class="far fa-smile"></i><span class="hidden sm:inline ml-1">Emoji</span>
               </button>
-              <button onclick="toggleGameSearch()" class="flex items-center gap-1.5 text-gray-500 hover:text-indigo-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition">
+              <button data-csp-click="toggleGameSearch()" class="flex items-center gap-1.5 text-gray-500 hover:text-indigo-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition">
                 <i class="fas fa-gamepad"></i><span class="hidden sm:inline ml-1">Game</span>
               </button>
               <span id="char-count" class="text-gray-600 text-xs ml-2">0/{% if web_user.is_admin %}6000{% elif web_user.is_hero %}3000{% else %}1000{% endif %}</span>
             </div>
-            <button onclick="submitPost()" id="post-btn"
+            <button data-csp-click="submitPost()" id="post-btn"
               class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-1.5 rounded-lg text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5" disabled>
               <i class="fas fa-paper-plane text-xs"></i>Post
             </button>
@@ -180,12 +183,12 @@
           <!-- Emoji Picker -->
           <div id="emoji-picker" class="hidden mt-2 bg-neutral-800 border border-neutral-700 rounded-xl p-3 max-h-52 overflow-y-auto">
             <div class="flex gap-1 mb-2 border-b border-neutral-700 pb-2 flex-wrap">
-              <button onclick="showEmojiCategory('gaming')" class="emoji-cat-btn text-xs px-2 py-1 rounded bg-neutral-700 text-white">🎮 Gaming</button>
-              <button onclick="showEmojiCategory('smileys')" class="emoji-cat-btn text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">😀 Faces</button>
-              <button onclick="showEmojiCategory('hands')" class="emoji-cat-btn text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">👍 Hands</button>
-              <button onclick="showEmojiCategory('hearts')" class="emoji-cat-btn text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">❤️ React</button>
-              <button onclick="showEmojiCategory('objects')" class="emoji-cat-btn text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">⚡ Misc</button>
-              <button onclick="showEmojiCategory('custom')" id="customEmojiTabBtn" class="emoji-cat-btn text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700 flex items-center gap-1"><span id="customEmojiTabIcon">✨</span> Custom</button>
+              <button data-csp-click="showEmojiCategory('gaming')" class="emoji-cat-btn text-xs px-2 py-1 rounded bg-neutral-700 text-white">🎮 Gaming</button>
+              <button data-csp-click="showEmojiCategory('smileys')" class="emoji-cat-btn text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">😀 Faces</button>
+              <button data-csp-click="showEmojiCategory('hands')" class="emoji-cat-btn text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">👍 Hands</button>
+              <button data-csp-click="showEmojiCategory('hearts')" class="emoji-cat-btn text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">❤️ React</button>
+              <button data-csp-click="showEmojiCategory('objects')" class="emoji-cat-btn text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">⚡ Misc</button>
+              <button data-csp-click="showEmojiCategory('custom')" id="customEmojiTabBtn" class="emoji-cat-btn text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700 flex items-center gap-1"><span id="customEmojiTabIcon">✨</span> Custom</button>
             </div>
             <div id="emoji-grid" class="grid grid-cols-10 gap-0.5"></div>
             <div id="custom-emoji-grid" class="hidden grid grid-cols-8 gap-1"></div>
@@ -196,7 +199,7 @@
             <div class="p-2 border-b border-neutral-700">
               <input type="text" id="gif-search-input" placeholder="Search GIFs…"
                 class="w-full bg-neutral-900 border border-neutral-600 rounded-lg px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
-                oninput="searchGifs(this.value)">
+                data-csp-input="searchGifs(this.value)">
             </div>
             <div id="gif-results" class="grid grid-cols-3 gap-1 p-2 max-h-64 overflow-y-auto">
               <p class="col-span-3 text-gray-500 text-xs text-center py-4">Search or browse trending GIFs</p>
@@ -209,7 +212,7 @@
           <div id="game-search-row" class="hidden mt-2 relative">
             <input type="text" id="game-search-input" placeholder="Search for a game to tag…"
               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500"
-              oninput="searchGames(this.value)">
+              data-csp-input="searchGames(this.value)">
             <div id="game-search-results" class="hidden absolute left-0 right-0 top-full mt-1 bg-neutral-900 border border-neutral-700 rounded-lg shadow-lg z-50 max-h-48 overflow-y-auto">
             </div>
           </div>
@@ -219,17 +222,29 @@
 
       <!-- Feed Tab Switcher (hidden when game filter active) -->
       {% if not game_filter %}
-      <div class="flex gap-1 bg-neutral-900/60 border border-neutral-800 rounded-xl p-1">
+      <div class="flex flex-wrap items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-2">
+        <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+          <button data-csp-click="switchTab('global')" id="tab-global" data-feed-tab="global"
+                  class="tab-active whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition">
+            <i class="fas fa-sparkles mr-1.5 text-xs"></i>For You
+          </button>
+          {% if web_user %}
+          <button data-csp-click="switchTab('following')" id="tab-following" data-feed-tab="following"
+                  class="whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold text-gray-400 transition hover:bg-neutral-800 hover:text-white">
+            <i class="fas fa-heart mr-1.5 text-xs"></i>Following
+          </button>
+          <button data-csp-click="switchTab('newcomers')" id="tab-newcomers" data-feed-tab="newcomers"
+                  class="whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold text-gray-400 transition hover:bg-neutral-800 hover:text-white">
+            <i class="fas fa-user-plus mr-1.5 text-xs"></i>Newcomers
+          </button>
+          {% endif %}
+        </div>
         {% if web_user %}
-        <button onclick="switchTab('following')" id="tab-following"
-          class="flex-1 py-2 px-4 rounded-lg text-sm font-medium transition tab-active">
-          <i class="fas fa-users mr-1.5 text-xs"></i>Following
+        <button type="button" data-csp-click="openQuestlogCreate('post')"
+                class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-indigo-500">
+          <i class="fas fa-plus-circle text-xs"></i>Create
         </button>
         {% endif %}
-        <button onclick="switchTab('global')" id="tab-global"
-          class="flex-1 py-2 px-4 rounded-lg text-sm font-medium transition {% if web_user %}text-gray-400 hover:text-white hover:bg-neutral-800{% else %}tab-active{% endif %}">
-          <i class="fas fa-globe mr-1.5 text-xs"></i>Global
-        </button>
       </div>
       {% endif %}
 
@@ -238,11 +253,11 @@
         <button id="game-filter-btn"
           class="flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition w-full
                  {% if game_filter %}bg-indigo-600 border-indigo-500 text-white{% else %}bg-neutral-800 border-neutral-700 text-gray-300 hover:border-indigo-500/60 hover:text-indigo-300{% endif %}"
-          onclick="toggleGameFilterDropdown(event)">
+          data-csp-click="toggleGameFilterDropdown(event)">
           <i class="fas fa-gamepad text-[11px]"></i>
           <span id="game-filter-btn-label">{% if game_filter %}{{ game_filter }}{% else %}Filter by game{% endif %}</span>
           {% if game_filter %}
-          <a href="/feed/" onclick="event.stopPropagation()" class="ml-auto text-indigo-300 hover:text-white"><i class="fas fa-times text-[10px]"></i></a>
+          <a href="/feed/" data-stop-propagation class="ml-auto text-indigo-300 hover:text-white"><i class="fas fa-times text-[10px]"></i></a>
           {% else %}
           <i class="fas fa-chevron-down text-[10px] ml-auto opacity-50" id="game-filter-chevron"></i>
           {% endif %}
@@ -304,7 +319,7 @@
 
       <!-- Load More -->
       <div id="load-more" class="hidden text-center py-3">
-        <button onclick="loadMorePosts()"
+        <button data-csp-click="loadMorePosts()"
           class="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-white px-8 py-2.5 rounded-xl text-sm font-medium transition">
           Load More
         </button>
@@ -322,7 +337,7 @@
             <a href="{% url 'questlog_web_network' %}" class="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition">
               <i class="fas fa-search mr-1.5"></i>Find Gamers
             </a>
-            <button onclick="switchTab('global')" class="bg-neutral-800 hover:bg-neutral-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition border border-neutral-700">
+            <button data-csp-click="switchTab('global')" class="bg-neutral-800 hover:bg-neutral-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition border border-neutral-700">
               <i class="fas fa-globe mr-1.5"></i>Global Feed
             </button>
           </div>
@@ -463,16 +478,16 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const CURRENT_USER_ID = {% if web_user %}{{ web_user.id }}{% else %}null{% endif %};
 function gameCoverErr(img) {
-  img.outerHTML = '<div class="w-6 h-8 bg-neutral-800 rounded flex-shrink-0 flex items-center justify-center"><i class="fas fa-gamepad text-gray-600" style="font-size:8px"></i></div>';
+  img.outerHTML = '<div class="w-6 h-8 bg-neutral-800 rounded flex-shrink-0 flex items-center justify-center"><i class="fas fa-gamepad text-gray-600" data-csp-style-0d1ddb3d32b9></i></div>';
 }
 const CURRENT_USER_IS_ADMIN = {% if web_user %}{{ web_user.is_admin|default:"false"|lower }}{% else %}false{% endif %};
 const GAME_FILTER = "{{ game_filter|escapejs }}";
 let currentPage = 1;
 let hasMore = true;
-let currentTab = {% if web_user %}'following'{% else %}'global'{% endif %};
+let currentTab = 'global';
 let uploadedImages = [];
 let selectedGif = null;
 let selectedGameTag = null;
@@ -504,6 +519,16 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
+window.addEventListener('questlog:post-created', () => {
+  currentPage = 1;
+  hasMore = true;
+  document.getElementById('empty-state').classList.add('hidden');
+  document.getElementById('empty-global').classList.add('hidden');
+  document.getElementById('feed-container').classList.remove('hidden');
+  document.getElementById('feed-container').innerHTML = skeletonCards(1);
+  loadFeedPosts();
+});
+
 let _gameFilterTags = [];
 
 function loadGameFilterBar() {
@@ -525,8 +550,8 @@ function renderGameFilterList(tags) {
   list.innerHTML = tags.length ? tags.map(t => {
     const isActive = t.name.toLowerCase() === activeGame;
     const cover = t.cover_url
-      ? `<img src="${esc(t.cover_url)}" class="w-6 h-8 object-cover rounded flex-shrink-0" onerror="gameCoverErr(this)">`
-      : `<div class="w-6 h-8 bg-neutral-800 rounded flex-shrink-0 flex items-center justify-center"><i class="fas fa-gamepad text-gray-600" style="font-size:8px"></i></div>`;
+      ? `<img src="${esc(t.cover_url)}" class="w-6 h-8 object-cover rounded flex-shrink-0" data-csp-error="gameCoverErr(this)">`
+      : `<div class="w-6 h-8 bg-neutral-800 rounded flex-shrink-0 flex items-center justify-center"><i class="fas fa-gamepad text-gray-600" data-csp-style-0d1ddb3d32b9></i></div>`;
     return `<a href="${isActive ? '/feed/' : '/feed/?game=' + encodeURIComponent(t.name)}"
       class="flex items-center gap-2.5 px-3 py-1.5 text-xs transition ${
         isActive ? 'bg-indigo-600/20 text-indigo-300' : 'text-gray-300 hover:bg-neutral-800 hover:text-white'
@@ -546,10 +571,10 @@ function toggleGameFilterDropdown(e) {
   const isOpen = !dd.classList.contains('hidden');
   if (isOpen) {
     dd.classList.add('hidden');
-    if (chevron) chevron.style.transform = '';
+    if (chevron) cspSetStyle(chevron, 'transform', '');
   } else {
     dd.classList.remove('hidden');
-    if (chevron) chevron.style.transform = 'rotate(180deg)';
+    if (chevron) cspSetStyle(chevron, 'transform', 'rotate(180deg)');
     document.getElementById('game-filter-search').focus();
   }
 }
@@ -560,7 +585,7 @@ document.addEventListener('click', function(e) {
     const dd = document.getElementById('game-filter-dropdown');
     const chevron = document.getElementById('game-filter-chevron');
     if (dd) dd.classList.add('hidden');
-    if (chevron) chevron.style.transform = '';
+    if (chevron) cspSetStyle(chevron, 'transform', '');
   }
 });
 
@@ -571,16 +596,11 @@ function switchTab(tab) {
   currentPage = 1;
   hasMore = true;
 
-  // Update tab styles
-  const following = document.getElementById('tab-following');
-  const global = document.getElementById('tab-global');
-  if (tab === 'following') {
-    following.className = 'flex-1 py-2 px-4 rounded-lg text-sm font-medium transition tab-active';
-    global.className = 'flex-1 py-2 px-4 rounded-lg text-sm font-medium transition text-gray-400 hover:text-white hover:bg-neutral-800';
-  } else {
-    global.className = 'flex-1 py-2 px-4 rounded-lg text-sm font-medium transition tab-active';
-    following.className = 'flex-1 py-2 px-4 rounded-lg text-sm font-medium transition text-gray-400 hover:text-white hover:bg-neutral-800';
-  }
+  document.querySelectorAll('[data-feed-tab]').forEach(button => {
+    const active = button.dataset.feedTab === tab;
+    button.className = 'whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition ' +
+      (active ? 'tab-active' : 'text-gray-400 hover:bg-neutral-800 hover:text-white');
+  });
 
   document.getElementById('empty-state').classList.add('hidden');
   document.getElementById('empty-global').classList.add('hidden');
@@ -614,6 +634,8 @@ async function loadFeedPosts() {
     let url;
     if (GAME_FILTER) {
       url = `/api/posts/global/?page=${currentPage}&per_page=20&game=${encodeURIComponent(GAME_FILTER)}`;
+    } else if (currentTab === 'newcomers') {
+      url = `/api/posts/global/?page=${currentPage}&per_page=20&mode=newcomers`;
     } else {
       url = currentTab === 'following'
         ? `/api/posts/?page=${currentPage}&per_page=20`
@@ -634,6 +656,14 @@ async function loadFeedPosts() {
       } else if (currentTab === 'following') {
         document.getElementById('empty-state').classList.remove('hidden');
       } else {
+        const title = document.querySelector('#empty-global h3');
+        const copy = document.querySelector('#empty-global p');
+        if (title && copy) {
+          title.textContent = currentTab === 'newcomers' ? 'No newcomer posts yet' : 'Nothing posted yet';
+          copy.textContent = currentTab === 'newcomers'
+            ? 'New QuestLog members will appear here when they start posting.'
+            : 'Be the first to share something!';
+        }
         document.getElementById('empty-global').classList.remove('hidden');
       }
       return;
@@ -712,7 +742,7 @@ async function loadSidebarData() {
         <div class="flex items-center gap-2 mb-1">
           ${p.author_avatar_url ? `<img src="${esc(p.author_avatar_url)}" class="w-5 h-5 rounded-full object-cover flex-shrink-0">` : `<div class="w-5 h-5 rounded-full bg-indigo-900/60 flex-shrink-0"></div>`}
           <span class="text-xs text-gray-500 truncate">${esc(p.author_display_name||p.author_username)}</span>
-          ${p.game_tag_name ? `<a href="/feed/?game=${encodeURIComponent(p.game_tag_name)}" onclick="event.stopPropagation()" class="ml-auto text-[10px] bg-indigo-900/40 hover:bg-indigo-700/50 text-indigo-300 px-1.5 py-0.5 rounded flex-shrink-0 transition">${esc(p.game_tag_name)}</a>` : ''}
+          ${p.game_tag_name ? `<a href="/feed/?game=${encodeURIComponent(p.game_tag_name)}" data-stop-propagation class="ml-auto text-[10px] bg-indigo-900/40 hover:bg-indigo-700/50 text-indigo-300 px-1.5 py-0.5 rounded flex-shrink-0 transition">${esc(p.game_tag_name)}</a>` : ''}
         </div>
         <p class="text-xs text-gray-300 line-clamp-2 group-hover:text-white leading-relaxed">${esc(p.content)}</p>
         <div class="flex gap-3 mt-1.5 text-[10px] text-gray-600">
@@ -771,7 +801,7 @@ function renderSuggestedUsers(users) {
             <p class="text-gray-500 text-[11px] truncate">${meta || '@' + esc(u.username)}</p>
           </a>
         </div>
-        <button onclick="quickFollowSidebar(${u.id}, this)"
+        <button data-csp-click="quickFollowSidebar(${u.id}, this)"
           class="follow-sidebar-btn flex-shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white transition font-medium">
           Follow
         </button>
@@ -788,7 +818,7 @@ function renderTrendingGames(games) {
   el.innerHTML = `<div class="space-y-1.5">${games.slice(0, 5).map(g => {
     const name = esc(g.name || g);
     const cover = g.cover_url
-      ? `<img src="${esc(g.cover_url)}" alt="${name}" class="w-12 h-9 rounded object-cover bg-neutral-800 flex-shrink-0" onerror="this.style.display='none'">`
+      ? `<img src="${esc(g.cover_url)}" alt="${name}" class="w-12 h-9 rounded object-cover bg-neutral-800 flex-shrink-0" data-hide-on-error>`
       : `<div class="w-12 h-9 rounded bg-neutral-800 flex items-center justify-center flex-shrink-0"><i class="fas fa-gamepad text-gray-600 text-xs"></i></div>`;
     const parts = [];
     if (g.lfg_count) parts.push(`<span class="text-green-400">${g.lfg_count} LFG</span>`);
@@ -817,10 +847,10 @@ async function quickFollowSidebar(userId, btn) {
       // Remove the suggested card with a fade
       const card = document.querySelector(`[data-suggested-user="${userId}"]`);
       if (card) {
-        card.style.transition = 'opacity 0.3s, max-height 0.3s';
-        card.style.opacity = '0';
-        card.style.maxHeight = card.offsetHeight + 'px';
-        setTimeout(() => { card.style.maxHeight = '0'; card.style.overflow = 'hidden'; }, 300);
+        cspSetStyle(card, 'transition', 'opacity 0.3s, max-height 0.3s');
+        cspSetStyle(card, 'opacity', '0');
+        cspSetStyle(card, 'maxHeight', card.offsetHeight + 'px');
+        setTimeout(() => { cspSetStyle(card, 'maxHeight', '0'); cspSetStyle(card, 'overflow', 'hidden'); }, 300);
         setTimeout(() => { card.remove(); }, 600);
       }
       // Update following count in header
@@ -865,14 +895,14 @@ function updateCharCount() {
 }
 
 function autoExpandTextarea(el) {
-  el.style.height = 'auto';
+  cspSetStyle(el, 'height', 'auto');
   const newHeight = el.scrollHeight;
   if (newHeight > 300) {
-    el.style.height = '300px';
-    el.style.overflowY = 'auto';
+    cspSetStyle(el, 'height', '300px');
+    cspSetStyle(el, 'overflowY', 'auto');
   } else {
-    el.style.height = newHeight + 'px';
-    el.style.overflowY = 'hidden';
+    cspSetStyle(el, 'height', newHeight + 'px');
+    cspSetStyle(el, 'overflowY', 'hidden');
   }
 }
 
@@ -895,7 +925,7 @@ fetch('/api/emoji/').then(r => r.json()).then(data => {
   const lolUrl = window._customEmojiMap['lol'];
   const iconEl = document.getElementById('customEmojiTabIcon');
   if (lolUrl && iconEl) {
-    iconEl.innerHTML = `<img src="${lolUrl}" class="w-4 h-4 object-contain inline-block" alt=":lol:" style="vertical-align:-2px">`;
+    iconEl.innerHTML = `<img src="${lolUrl}" class="w-4 h-4 object-contain inline-block" alt=":lol:" data-csp-style-7e4b71aeb99e>`;
   }
 }).catch(() => {});
 
@@ -924,7 +954,7 @@ function showEmojiCategory(cat) {
     grid.classList.remove('hidden');
     customGrid.classList.add('hidden');
     grid.innerHTML = EMOJIS[cat].map(e =>
-      `<button onclick="insertEmoji('${e}')" class="text-xl hover:bg-neutral-700 rounded p-1 transition cursor-pointer">${e}</button>`
+      `<button data-csp-click="insertEmoji('${e}')" class="text-xl hover:bg-neutral-700 rounded p-1 transition cursor-pointer">${e}</button>`
     ).join('');
   }
 }
@@ -936,7 +966,7 @@ function renderCustomEmoji(items) {
     return;
   }
   customGrid.innerHTML = items.filter(e => !e.is_sticker).map(e =>
-    `<button onclick="insertCustomEmoji(':${e.shortcode}:')" title=":${e.shortcode}:"
+    `<button data-csp-click="insertCustomEmoji(':${e.shortcode}:')" title=":${e.shortcode}:"
              class="flex items-center justify-center hover:bg-neutral-700 rounded p-1 transition cursor-pointer">
        <img src="${e.image_url}" alt=":${e.shortcode}:" class="w-7 h-7 object-contain">
      </button>`
@@ -1008,7 +1038,7 @@ function renderGifResults(gifs) {
     return;
   }
   container.innerHTML = gifs.map(g => `
-    <button onclick="selectGif('${esc(g.url)}', '${esc(g.preview)}')" class="overflow-hidden rounded hover:ring-2 hover:ring-purple-500 transition cursor-pointer">
+    <button data-csp-click="selectGif('${esc(g.url)}', '${esc(g.preview)}')" class="overflow-hidden rounded hover:ring-2 hover:ring-purple-500 transition cursor-pointer">
       <img src="${esc(g.preview)}" alt="GIF" class="w-full h-24 object-cover" loading="lazy">
     </button>`).join('');
 }
@@ -1020,7 +1050,7 @@ function selectGif(url, preview) {
   mp.classList.remove('hidden');
   mp.innerHTML = `<div class="relative inline-block">
     <img src="${esc(preview)}" class="max-h-32 rounded-lg">
-    <button onclick="clearGif()" class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600">
+    <button data-csp-click="clearGif()" class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600">
       <i class="fas fa-times"></i>
     </button>
   </div>`;
@@ -1058,7 +1088,7 @@ function searchGames(query) {
         results.innerHTML = data.games.map(g => {
           const platforms = g.platforms || '';
           return `
-          <button onclick="selectGameTag(${g.id}, '${esc(g.name).replace(/'/g, "\\'")}', ${g.steam_id || 'null'})" class="w-full flex items-center gap-2 px-3 py-2 hover:bg-neutral-800 transition text-left">
+          <button data-csp-click="selectGameTag(${g.id}, '${esc(g.name).replace(/'/g, "\\'")}', ${g.steam_id || 'null'})" class="w-full flex items-center gap-2 px-3 py-2 hover:bg-neutral-800 transition text-left">
             ${g.cover_url ? `<img src="${esc(g.cover_url)}" class="w-8 h-8 rounded object-cover">` : `<div class="w-8 h-8 bg-neutral-800 rounded flex items-center justify-center"><i class="fas fa-gamepad text-gray-600 text-xs"></i></div>`}
             <div class="flex-1 min-w-0">
               <p class="text-white text-sm truncate">${esc(g.name)}</p>
@@ -1141,7 +1171,7 @@ function renderImagePreviews() {
   preview.innerHTML = `<div class="flex gap-2 flex-wrap">${uploadedImages.map((img, i) => `
     <div class="relative">
       <img src="${img.thumbnail_url}" class="w-20 h-20 object-cover rounded-lg">
-      <button onclick="removeImage(${i})" class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600"><i class="fas fa-times"></i></button>
+      <button data-csp-click="removeImage(${i})" class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600"><i class="fas fa-times"></i></button>
     </div>`).join('')}</div>`;
 }
 
@@ -1185,7 +1215,7 @@ async function submitPost() {
     const data = await res.json();
     if (data.success) {
       const ta = document.getElementById('post-content');
-      ta.value = ''; ta.style.height = 'auto';
+      ta.value = ''; cspSetStyle(ta, 'height', 'auto');
       uploadedImages = []; selectedGif = null; selectedGameTag = null;
       renderImagePreviews();
       clearGameTag();
@@ -1202,9 +1232,9 @@ async function submitPost() {
       const html = renderPostCard(data.post, { showAuthor: true, currentUserId: CURRENT_USER_ID, isAdmin: CURRENT_USER_IS_ADMIN });
       container.insertAdjacentHTML('afterbegin', html);
       const newCard = container.firstElementChild;
-      newCard.style.transition = 'background 0.4s';
-      newCard.style.background = 'rgb(49 46 129 / 0.3)';
-      setTimeout(() => { newCard.style.background = ''; }, 800);
+      cspSetStyle(newCard, 'transition', 'background 0.4s');
+      cspSetStyle(newCard, 'background', 'rgb(49 46 129 / 0.3)');
+      setTimeout(() => { cspSetStyle(newCard, 'background', ''); }, 800);
 
       // Switch to following tab AFTER inserting (so user sees their post)
       if (currentTab === 'global') {

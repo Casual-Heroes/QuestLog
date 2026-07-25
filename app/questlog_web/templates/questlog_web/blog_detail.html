@@ -93,8 +93,8 @@
       <a href="/ql/lfg/browse/?game={{ article.game_tag_name|urlencode }}" class="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 rounded text-xs transition"><i class="fas fa-gamepad text-[10px]"></i>{{ article.game_tag_name }}</a>
       {% endif %}
       <!-- Share buttons -->
-      <button onclick="shareTo('twitter')" title="Share on X" class="text-gray-500 hover:text-white transition"><i class="fab fa-twitter text-sm"></i></button>
-      <button onclick="copyLink()" id="copy-btn" title="Copy link" class="text-gray-500 hover:text-white transition"><i class="fas fa-link text-sm"></i></button>
+      <button data-csp-click="shareTo('twitter')" title="Share on X" class="text-gray-500 hover:text-white transition"><i class="fab fa-twitter text-sm"></i></button>
+      <button data-csp-click="copyLink()" id="copy-btn" title="Copy link" class="text-gray-500 hover:text-white transition"><i class="fas fa-link text-sm"></i></button>
       {% if user_can_edit %}
       <a href="/blog/{{ article.slug }}/edit/" class="px-3 py-1 bg-neutral-700 hover:bg-neutral-600 text-white text-xs rounded-lg transition-colors"><i class="fas fa-edit mr-1"></i>Edit</a>
       {% endif %}
@@ -120,7 +120,7 @@
   <div class="flex items-center gap-3 py-5 border-b border-neutral-800">
     <span class="text-xs text-gray-500 mr-1">React:</span>
     {% for emoji, reaction, label in reaction_buttons %}
-    <button onclick="toggleReaction('{{ reaction }}')"
+    <button data-csp-click="toggleReaction('{{ reaction }}')"
             id="react-btn-{{ reaction }}"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition text-sm
                    bg-neutral-900 border-neutral-700 hover:border-violet-500 text-gray-400 hover:text-white"
@@ -158,7 +158,7 @@
         <div class="flex items-center justify-between mt-2">
           <span id="comment-char-count" class="text-xs text-gray-500">0 / 1000</span>
           <button id="submit-comment-btn"
-                  onclick="submitComment(null)"
+                  data-csp-click="submitComment(null)"
                   class="px-4 py-1.5 bg-violet-600 hover:bg-violet-500 text-white text-sm rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
             Post Comment
           </button>
@@ -187,7 +187,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const ARTICLE_ID = {{ article.id }};
 const IS_LOGGED_IN = {% if web_user %}true{% else %}false{% endif %};
 
@@ -352,7 +352,7 @@ function submitComment(parentId) {
       countEl.textContent = '(' + (cur + 1) + ')';
     }
     const noMsg = document.getElementById('no-comments-msg');
-    if (noMsg) noMsg.style.display = 'none';
+    if (noMsg) cspSetStyle(noMsg, 'display', 'none');
     appendComment(data.comment, parentId);
     if (parentId) {
       const replyArea = document.getElementById('reply-area-' + parentId);
@@ -410,20 +410,20 @@ function buildCommentHtml(c, depth) {
     : `<p class="text-sm text-gray-300 whitespace-pre-wrap">${renderMentions(renderInlineMarkdown(_esc(c.content)))}</p>`;
   const actionsHtml = isDeleted ? '' : `
     <div class="flex items-center gap-3 mt-2 text-xs text-gray-500">
-      <button onclick="likeComment(${c.id}, this)" class="flex items-center gap-1 hover:text-violet-400 transition-colors" data-liked="${c.liked ? '1' : '0'}">
+      <button data-csp-click="likeComment(${c.id}, this)" class="flex items-center gap-1 hover:text-violet-400 transition-colors" data-liked="${c.liked ? '1' : '0'}">
         <i class="fas fa-heart ${c.liked ? 'text-violet-400' : ''}"></i>
         <span class="like-count-${c.id}">${c.like_count}</span>
       </button>
-      ${IS_LOGGED_IN && !c.parent_id ? `<button onclick="toggleReply(${c.id})" class="hover:text-violet-400 transition-colors">Reply</button>` : ''}
-      ${IS_LOGGED_IN ? `<button onclick="deleteComment(${c.id})" class="hover:text-red-400 transition-colors ml-auto">Delete</button>` : ''}
+      ${IS_LOGGED_IN && !c.parent_id ? `<button data-csp-click="toggleReply(${c.id})" class="hover:text-violet-400 transition-colors">Reply</button>` : ''}
+      ${IS_LOGGED_IN ? `<button data-csp-click="deleteComment(${c.id})" class="hover:text-red-400 transition-colors ml-auto">Delete</button>` : ''}
     </div>
     ${IS_LOGGED_IN && !c.parent_id ? `
     <div id="reply-area-${c.id}" class="hidden mt-3">
       <textarea id="reply-box-${c.id}" rows="2" placeholder="Write a reply..." maxlength="1000"
                 class="w-full px-3 py-2 bg-neutral-800 border border-neutral-700 rounded-lg text-sm text-white placeholder-gray-500 resize-none focus:outline-none focus:border-violet-500"></textarea>
       <div class="flex justify-end mt-1.5 gap-2">
-        <button onclick="toggleReply(${c.id})" class="px-3 py-1 text-xs text-gray-400 hover:text-white">Cancel</button>
-        <button id="reply-submit-${c.id}" onclick="submitComment(${c.id})" class="px-3 py-1 bg-violet-600 hover:bg-violet-500 text-white text-xs rounded">Reply</button>
+        <button data-csp-click="toggleReply(${c.id})" class="px-3 py-1 text-xs text-gray-400 hover:text-white">Cancel</button>
+        <button id="reply-submit-${c.id}" data-csp-click="submitComment(${c.id})" class="px-3 py-1 bg-violet-600 hover:bg-violet-500 text-white text-xs rounded">Reply</button>
       </div>
     </div>` : ''}
   `;

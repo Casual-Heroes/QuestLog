@@ -5,7 +5,7 @@
 <div id="guild-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-neutral-900 border-r border-neutral-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out overflow-y-auto">
   <!-- Server Selector Dropdown -->
   <div class="p-4 border-b border-neutral-800">
-    <button onclick="toggleServerDropdown()" type="button"
+    <button data-csp-click="toggleServerDropdown()" type="button"
             class="w-full flex items-center gap-3 mb-2 hover:bg-neutral-800 p-2 rounded-lg transition group">
       {% if guild.icon %}
       <img src="https://cdn.discordapp.com/icons/{{ guild.id }}/{{ guild.icon }}.png?size=64"
@@ -204,7 +204,7 @@
       <div class="space-y-1">
         <!-- XP & Leveling (Expandable) -->
         <div>
-          <button onclick="toggleSubmenu('xp-submenu', event)" type="button"
+          <button data-csp-click="toggleSubmenu('xp-submenu', event)" type="button"
                   class="nav-item {% if active_page == 'xp' or active_page == 'levelup' %}active{% endif %} w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition group">
             <i class="fas fa-star text-gray-400 group-hover:text-green-400"></i>
             <span class="flex-1 text-left">XP & Leveling</span>
@@ -233,7 +233,7 @@
 
         <!-- LFG System (Expandable) -->
         <div>
-          <button onclick="toggleSubmenu('lfg-submenu', event)" type="button"
+          <button data-csp-click="toggleSubmenu('lfg-submenu', event)" type="button"
                   class="nav-item {% if active_page == 'lfg' or active_page == 'attendance' or active_page == 'lfg_browser' or active_page == 'lfg_calendar' %}active{% endif %} w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition group">
             <i class="fas fa-gamepad text-gray-400 group-hover:text-blue-400"></i>
             <span class="flex-1 text-left">LFG System</span>
@@ -260,7 +260,7 @@
 
         <!-- Discovery System (Expandable) - Admin Settings Only -->
         <div>
-          <button onclick="toggleSubmenu('discovery-submenu', event)" type="button"
+          <button data-csp-click="toggleSubmenu('discovery-submenu', event)" type="button"
                   class="nav-item {% if active_page == 'discovery' or active_page == 'discovery_network' %}active{% endif %} w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition group">
             <i class="fas fa-bullhorn text-gray-400 group-hover:text-orange-400"></i>
             <span class="flex-1 text-left">Discovery System</span>
@@ -511,7 +511,7 @@
   <!-- Footer -->
   <!-- Collapse Button (Desktop only) -->
   <div class="p-4 border-t border-neutral-800 mt-auto hidden lg:block">
-    <button onclick="toggleSidebarCollapse()" type="button"
+    <button data-csp-click="toggleSidebarCollapse()" type="button"
             class="w-full flex items-center justify-center gap-2 text-gray-400 hover:text-white hover:bg-neutral-800 py-2 px-3 rounded-lg transition group">
       <i id="sidebar-collapse-icon" class="fas fa-chevron-left"></i>
       <span id="sidebar-collapse-text" class="text-xs font-medium">Collapse Sidebar</span>
@@ -549,15 +549,15 @@
 </div>
 
 <!-- Mobile Overlay -->
-<div id="sidebar-overlay" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 lg:hidden hidden" onclick="toggleSidebar()"></div>
+<div id="sidebar-overlay" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 lg:hidden hidden" data-csp-click="toggleSidebar()"></div>
 
 <!-- Mobile Menu Button -->
-<button onclick="toggleSidebar()" type="button"
+<button data-csp-click="toggleSidebar()" type="button"
         class="fixed top-4 left-4 z-50 lg:hidden bg-neutral-900 border border-neutral-800 text-white p-2 rounded-lg shadow-lg hover:bg-neutral-800 transition">
   <i class="fas fa-bars"></i>
 </button>
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
 /* Active nav item */
 .nav-item.active {
   background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(139, 92, 246, 0.2));
@@ -642,7 +642,7 @@
   }
 
   /* Hide dropdown chevron when collapsed */
-  .sidebar-collapsed button[onclick="toggleServerDropdown()"] i.fa-chevron-down {
+  .sidebar-collapsed button[data-csp-click="toggleServerDropdown()"] i.fa-chevron-down {
     display: none !important;
   }
 
@@ -658,7 +658,7 @@
   }
 
   /* Center the server icon when collapsed */
-  .sidebar-collapsed button[onclick="toggleServerDropdown()"] {
+  .sidebar-collapsed button[data-csp-click="toggleServerDropdown()"] {
     justify-content: center !important;
   }
 
@@ -669,7 +669,7 @@
 }
 </style>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 function toggleSidebar() {
   const sidebar = document.getElementById('guild-sidebar');
   const overlay = document.getElementById('sidebar-overlay');
@@ -750,7 +750,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Close dropdowns when clicking outside
 document.addEventListener('click', (e) => {
-  if (!e.target.closest('#server-dropdown') && !e.target.closest('button[onclick="toggleServerDropdown()"]')) {
+  if (!e.target.closest('#server-dropdown') && !e.target.closest('button[data-csp-click="toggleServerDropdown()"]')) {
     document.getElementById('server-dropdown')?.classList.add('hidden');
   }
 });

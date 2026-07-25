@@ -1,29 +1,48 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Featured Creators - QuestLog{% endblock %}
+{% block title %}Creator Discovery - QuestLog{% endblock %}
+{% block alpine_js %}{% endblock %}
 
 {% block web_content %}
 {% include 'questlog/partials/custom_select.html' %}
 
-<script>
-const CURRENT_USERNAME = "{{ web_user.username|default:'' }}";
+<script nonce="{{ request.csp_nonce }}">
+const CURRENT_USERNAME = "{{ web_user.username|default:''|escapejs }}";
 </script>
 
-<!-- Header -->
-<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-6 mb-6">
-  <div class="max-w-7xl mx-auto">
-    <div class="flex items-center justify-between">
-      <div>
-        <h1 class="text-3xl font-bold text-white flex items-center gap-3">
-          <i class="fas fa-star text-yellow-400"></i>
-          Featured Creators
-        </h1>
-        <p class="text-gray-400 mt-1">Discover content creators, streamers, and YouTubers</p>
+<!-- Creator discovery introduction -->
+<div class="border-b border-neutral-800 bg-gradient-to-br from-rose-950/20 via-neutral-950 to-neutral-950 px-4 py-8">
+  <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[1fr_22rem] gap-6 items-stretch">
+    <div class="flex flex-col justify-center">
+      <p class="text-xs font-bold uppercase tracking-[0.16em] text-rose-400 mb-2">QuestLog Creator Discovery</p>
+      <h1 class="text-3xl sm:text-4xl font-bold text-white">Find creators who play what you play.</h1>
+      <p class="mt-3 max-w-2xl text-sm sm:text-base leading-relaxed text-gray-400">Meet streamers, video creators, guide makers, mod creators, and community hosts. Start with a game, see who is live, or discover someone new.</p>
+      <div class="mt-5 flex flex-wrap gap-2">
+        <button type="button" id="activateLiveFilterBtn" class="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-500 transition">
+          <span class="h-2 w-2 rounded-full bg-white"></span>Who is live?
+        </button>
+        <a href="#browse-creators" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-sm font-bold text-gray-200 hover:border-neutral-600 hover:text-white transition">
+          <i class="fas fa-compass text-indigo-400"></i>Browse creators
+        </a>
       </div>
+    </div>
+
+    <div class="rounded-2xl border border-rose-500/20 bg-neutral-900/80 p-5">
+      <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-rose-400">Create on your terms</p>
+      <h2 class="mt-1 text-xl font-bold text-white">Help the right viewers find you.</h2>
+      <ol class="mt-4 space-y-3 text-xs text-gray-400">
+        <li class="flex gap-3"><span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-rose-500/10 font-bold text-rose-300">1</span><span>Connect your channels and creator links.</span></li>
+        <li class="flex gap-3"><span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-rose-500/10 font-bold text-rose-300">2</span><span>Add your games, content types, and schedule.</span></li>
+        <li class="flex gap-3"><span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-rose-500/10 font-bold text-rose-300">3</span><span>Opt into discovery and become eligible for spotlights.</span></li>
+      </ol>
       {% if web_user %}
-      <a href="{% url 'questlog_web_creator_register' %}" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
-        <i class="fas fa-video mr-2"></i>Register as Creator
+      <a href="{% url 'questlog_web_creator_register' %}" class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-neutral-950 hover:bg-rose-100 transition">
+        <i class="fas fa-video"></i>Set up my creator profile
+      </a>
+      {% else %}
+      <a href="/register/?next={% url 'questlog_web_creator_register' %}" class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-neutral-950 hover:bg-rose-100 transition">
+        Join QuestLog as a creator
       </a>
       {% endif %}
     </div>
@@ -31,12 +50,33 @@ const CURRENT_USERNAME = "{{ web_user.username|default:'' }}";
 </div>
 
 <!-- Filters -->
-<div class="max-w-7xl mx-auto px-4">
+<div id="browse-creators" class="max-w-7xl mx-auto px-4 pt-7 scroll-mt-6">
+  <div class="mb-4">
+    <p class="text-xs font-bold uppercase tracking-[0.16em] text-gray-500">Browse the community</p>
+    <h2 class="mt-1 text-2xl font-bold text-white">Find your next creator</h2>
+  </div>
   <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-4 mb-6">
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
       <div>
         <label class="text-sm text-gray-300 mb-2 block">Search</label>
-        <input type="text" id="searchFilter" placeholder="Search by name..." class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white text-sm focus:border-yellow-500 focus:outline-none hover:bg-neutral-700/50 transition-colors">
+        <input type="text" id="searchFilter" placeholder="Name, bio, or game" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white text-sm focus:border-rose-500 focus:outline-none hover:bg-neutral-700/50 transition-colors">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-2 block">Game</label>
+        <input type="text" id="gameFilter" placeholder="Any game" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white text-sm focus:border-rose-500 focus:outline-none hover:bg-neutral-700/50 transition-colors">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-2 block">Creator Type</label>
+        <select id="categoryFilter" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-rose-500 focus:outline-none">
+          <option value="">All creator types</option>
+          <option>Streamer</option>
+          <option>Video Creator</option>
+          <option>Guide Maker</option>
+          <option>Build Creator</option>
+          <option>Mod Creator</option>
+          <option>Community Host</option>
+          <option>Variety Creator</option>
+        </select>
       </div>
       <div>
         <label class="text-sm text-gray-300 mb-2 block">Platform</label>
@@ -48,13 +88,20 @@ const CURRENT_USERNAME = "{{ web_user.username|default:'' }}";
       </div>
     </div>
     <!-- Live filter toggle -->
-    <div class="mt-3 pt-3 border-t border-neutral-800 flex items-center gap-3">
-      <button id="liveFilterBtn" onclick="toggleLiveFilter()"
+    <div class="mt-3 pt-3 border-t border-neutral-800 flex flex-wrap items-center gap-3">
+      <button id="liveFilterBtn"
               class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-neutral-700 bg-neutral-800 text-gray-400 text-sm font-medium transition hover:border-rose-500/50 hover:text-rose-400">
         <span class="w-2 h-2 rounded-full bg-gray-600 flex-shrink-0" id="liveDot"></span>
         Live Now
       </button>
       <span id="liveCount" class="text-xs text-gray-600 hidden"></span>
+      {% if web_user %}
+      <button id="sharedGamesFilterBtn"
+              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-neutral-700 bg-neutral-800 text-gray-400 text-sm font-medium transition hover:border-indigo-500/50 hover:text-indigo-300">
+        <i class="fas fa-gamepad text-xs"></i>Creators for my games
+      </button>
+      {% endif %}
+      <span id="resultCount" class="ml-auto text-xs text-gray-600"></span>
     </div>
   </div>
 </div>
@@ -74,17 +121,29 @@ const CURRENT_USERNAME = "{{ web_user.username|default:'' }}";
       <p>Loading creators...</p>
     </div>
   </div>
+
+  <section class="mb-10 grid grid-cols-1 gap-4 rounded-2xl border border-neutral-800 bg-neutral-900/55 p-5 md:grid-cols-[1fr_auto] md:items-center">
+    <div>
+      <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-amber-400">Creator spotlight program</p>
+      <h2 class="mt-1 text-lg font-bold text-white">Built for visibility, fit, and fair turns.</h2>
+      <p class="mt-2 max-w-3xl text-xs leading-relaxed text-gray-400">Creators choose whether to appear in discovery. Weekly and monthly spotlights only consider safe, discoverable profiles with a creator destination, prefer verified creators, and prioritize people who have been featured less recently.</p>
+    </div>
+    {% if web_user %}
+    <a href="{% url 'questlog_web_creator_register' %}" class="inline-flex items-center justify-center rounded-lg border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 text-xs font-bold text-amber-200 hover:bg-amber-500/15 transition">Manage creator eligibility</a>
+    {% endif %}
+  </section>
 </div>
 
 <!-- Creator detail modal -->
 <div id="creatorModal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeCreatorModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-close-creator-modal></div>
   <div class="absolute inset-0 overflow-y-auto">
     <div class="flex items-center justify-center min-h-full p-4">
       <div class="relative bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-lg shadow-2xl my-8">
         <!-- Banner -->
-        <div id="modalBanner" class="h-28 bg-gradient-to-br from-neutral-800 to-neutral-950 rounded-t-xl relative">
-          <button onclick="closeCreatorModal()" class="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full bg-black/60 text-gray-300 hover:text-white hover:bg-black/80 transition">
+        <div id="modalBanner" class="h-28 overflow-hidden bg-gradient-to-br from-neutral-800 to-neutral-950 rounded-t-xl relative">
+          <img id="modalBannerImage" src="" alt="" class="hidden absolute inset-0 h-full w-full object-cover">
+          <button type="button" data-close-creator-modal class="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full bg-black/60 text-gray-300 hover:text-white hover:bg-black/80 transition">
             <i class="fas fa-times text-sm"></i>
           </button>
         </div>
@@ -154,10 +213,16 @@ const CURRENT_USERNAME = "{{ web_user.username|default:'' }}";
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 let allCreators = [];
 let platformFilterSelect, sortFilterSelect;
 let liveFilterActive = false;
+let sharedGamesFilterActive = false;
+
+function activateLiveFilter() {
+  if (!liveFilterActive) toggleLiveFilter();
+  document.getElementById('browse-creators').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 
 function toggleLiveFilter() {
   liveFilterActive = !liveFilterActive;
@@ -177,6 +242,20 @@ function toggleLiveFilter() {
   filterCreators();
 }
 
+function toggleSharedGamesFilter() {
+  sharedGamesFilterActive = !sharedGamesFilterActive;
+  const btn = document.getElementById('sharedGamesFilterBtn');
+  if (btn) {
+    btn.classList.toggle('border-indigo-500/60', sharedGamesFilterActive);
+    btn.classList.toggle('bg-indigo-900/20', sharedGamesFilterActive);
+    btn.classList.toggle('text-indigo-300', sharedGamesFilterActive);
+    btn.classList.toggle('border-neutral-700', !sharedGamesFilterActive);
+    btn.classList.toggle('bg-neutral-800', !sharedGamesFilterActive);
+    btn.classList.toggle('text-gray-400', !sharedGamesFilterActive);
+  }
+  filterCreators();
+}
+
 platformFilterSelect = createCustomSelect({
   container: '#platformFilterContainer',
   name: 'platformFilter',
@@ -185,6 +264,7 @@ platformFilterSelect = createCustomSelect({
     { value: '', label: 'All Platforms' },
     { value: 'twitch', label: 'Twitch' },
     { value: 'youtube', label: 'YouTube' },
+    { value: 'kick', label: 'Kick' },
     { value: 'tiktok', label: 'TikTok' },
     { value: 'twitter', label: 'Twitter/X' }
   ],
@@ -211,6 +291,8 @@ sortFilterSelect = createCustomSelect({
 document.addEventListener('DOMContentLoaded', () => {
   loadCreators();
   document.getElementById('searchFilter').addEventListener('input', filterCreators);
+  document.getElementById('gameFilter').addEventListener('input', filterCreators);
+  document.getElementById('categoryFilter').addEventListener('change', filterCreators);
 });
 
 async function loadCreators() {
@@ -295,6 +377,8 @@ function renderSpotlight() {
 
 function filterCreators() {
   const search = document.getElementById('searchFilter').value.toLowerCase();
+  const game = document.getElementById('gameFilter').value.toLowerCase();
+  const category = document.getElementById('categoryFilter').value;
   const platform = platformFilterSelect ? platformFilterSelect.getValue() : '';
   const sort = sortFilterSelect ? sortFilterSelect.getValue() : 'featured';
 
@@ -303,8 +387,18 @@ function filterCreators() {
   if (search) {
     filtered = filtered.filter(c =>
       c.display_name.toLowerCase().includes(search) ||
-      (c.bio && c.bio.toLowerCase().includes(search))
+      (c.bio && c.bio.toLowerCase().includes(search)) ||
+      (c.games || []).some(value => String(value).toLowerCase().includes(search)) ||
+      (c.categories || []).some(value => String(value).toLowerCase().includes(search))
     );
+  }
+  if (game) {
+    filtered = filtered.filter(c =>
+      (c.games || []).some(value => String(value).toLowerCase().includes(game))
+    );
+  }
+  if (category) {
+    filtered = filtered.filter(c => (c.categories || []).includes(category));
   }
   if (platform) {
     filtered = filtered.filter(c => {
@@ -322,13 +416,16 @@ function filterCreators() {
   if (liveFilterActive) {
     filtered = filtered.filter(c => c.is_live);
   }
+  if (sharedGamesFilterActive) {
+    filtered = filtered.filter(c => (c.shared_games || []).length > 0);
+  }
 
   if (sort === 'live') {
     filtered.sort((a, b) => (b.is_live ? 1 : 0) - (a.is_live ? 1 : 0));
   } else if (sort === 'featured') {
     filtered.sort((a, b) => {
-      const aScore = (a.is_live ? 8 : 0) + (a.is_current_cotm ? 4 : 0) + (a.is_current_cotw ? 2 : 0) + (a.is_verified ? 1 : 0);
-      const bScore = (b.is_live ? 8 : 0) + (b.is_current_cotm ? 4 : 0) + (b.is_current_cotw ? 2 : 0) + (b.is_verified ? 1 : 0);
+      const aScore = (a.is_live ? 16 : 0) + (a.is_current_cotm ? 8 : 0) + (a.is_current_cotw ? 4 : 0) + Math.min((a.shared_games || []).length, 2) + (a.is_verified ? 1 : 0);
+      const bScore = (b.is_live ? 16 : 0) + (b.is_current_cotm ? 8 : 0) + (b.is_current_cotw ? 4 : 0) + Math.min((b.shared_games || []).length, 2) + (b.is_verified ? 1 : 0);
       return bScore - aScore;
     });
   } else if (sort === 'followers') {
@@ -337,6 +434,8 @@ function filterCreators() {
     filtered.sort((a, b) => a.display_name.localeCompare(b.display_name));
   }
 
+  const resultCount = document.getElementById('resultCount');
+  if (resultCount) resultCount.textContent = `${filtered.length} creator${filtered.length === 1 ? '' : 's'}`;
   renderCreators(filtered);
 }
 
@@ -390,14 +489,14 @@ function creatorCard(creator) {
   const kickHref = (creator.is_live && creator.live_platform === 'kick' && creator.live_url) ? creator.live_url : creator.kick_url;
 
   // Banner section
-  const bannerStyle = creator.banner_url
-    ? `style="background-image:url('${escapeHtml(creator.banner_url)}');background-size:cover;background-position:center;"`
-    : `style="background:linear-gradient(135deg,#1c1917 0%,#292524 50%,#1c1917 100%)"`;
+  const bannerMedia = creator.banner_url
+    ? `<img src="${escapeHtml(creator.banner_url)}" alt="" class="absolute inset-0 h-full w-full object-cover">`
+    : '';
 
   // Live overlay on banner
   const liveOverlay = creator.is_live ? `
     <div class="absolute inset-0 bg-rose-900/20 rounded-t-xl"></div>
-    <a href="${escapeHtml(creator.live_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()"
+    <a href="${escapeHtml(creator.live_url)}" target="_blank" rel="noopener"
        class="absolute top-2 right-2 inline-flex items-center gap-1.5 px-2.5 py-1 bg-rose-600 text-white text-xs font-bold rounded-full shadow-lg hover:bg-rose-500 transition">
       <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>LIVE
     </a>` : '';
@@ -406,7 +505,7 @@ function creatorCard(creator) {
   const nowPlaying = (creator.show_steam_on_profile && creator.current_game) ? `
     <div class="flex items-center gap-2 px-3 py-2 bg-blue-950/40 border-b border-neutral-800/60 text-xs">
       ${creator.current_game_appid
-        ? `<img src="https://cdn.cloudflare.steamstatic.com/steam/apps/${creator.current_game_appid}/capsule_sm_120.jpg" class="h-6 w-10 object-cover rounded" onerror="this.style.display='none'">`
+        ? `<img src="https://cdn.cloudflare.steamstatic.com/steam/apps/${creator.current_game_appid}/capsule_sm_120.jpg" class="js-hide-on-error h-6 w-10 object-cover rounded">`
         : '<i class="fab fa-steam text-blue-400 flex-shrink-0"></i>'
       }
       <span class="text-blue-300 font-medium truncate">Playing: ${escapeHtml(creator.current_game)}</span>
@@ -415,11 +514,11 @@ function creatorCard(creator) {
   // Latest YouTube video
   const ytVideo = (!creator.is_live && creator.latest_youtube_video_id) ? `
     <a href="https://www.youtube.com/watch?v=${escapeHtml(creator.latest_youtube_video_id)}" target="_blank" rel="noopener"
-       onclick="event.stopPropagation()"
        class="flex items-center gap-2.5 px-3 py-2 bg-neutral-800/60 hover:bg-neutral-800 border-b border-neutral-800/60 transition group">
       <div class="relative flex-shrink-0">
         <img src="${escapeHtml(creator.latest_youtube_thumbnail_url) || `https://img.youtube.com/vi/${escapeHtml(creator.latest_youtube_video_id)}/default.jpg`}"
-             class="w-16 h-9 object-cover rounded" onerror="this.src='https://img.youtube.com/vi/${escapeHtml(creator.latest_youtube_video_id)}/default.jpg'">
+             data-fallback-src="https://img.youtube.com/vi/${escapeHtml(creator.latest_youtube_video_id)}/default.jpg"
+             class="w-16 h-9 object-cover rounded">
         <div class="absolute inset-0 flex items-center justify-center bg-black/30 rounded opacity-0 group-hover:opacity-100 transition">
           <i class="fab fa-youtube text-red-400 text-sm"></i>
         </div>
@@ -452,12 +551,19 @@ function creatorCard(creator) {
   if (creator.twitch_follower_count > 0) statChips.push(`<span class="inline-flex items-center gap-1 text-xs text-purple-400"><i class="fab fa-twitch text-[10px]"></i>${formatCount(creator.twitch_follower_count)}</span>`);
   if (creator.youtube_subscriber_count > 0) statChips.push(`<span class="inline-flex items-center gap-1 text-xs text-red-400"><i class="fab fa-youtube text-[10px]"></i>${formatCount(creator.youtube_subscriber_count)}</span>`);
   if (creator.kick_follower_count > 0) statChips.push(`<span class="inline-flex items-center gap-1 text-xs text-green-400"><i class="fas fa-bolt text-[10px]"></i>${formatCount(creator.kick_follower_count)}</span>`);
+  const sharedGameChips = (creator.shared_games || []).slice(0, 2).map(game =>
+    `<span class="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold text-indigo-300"><i class="fas fa-link text-[8px]"></i>${escapeHtml(game)}</span>`
+  ).join('');
+  const creatorTags = (creator.categories || []).slice(0, 2).map(category =>
+    `<span class="rounded-full bg-neutral-800 px-2 py-0.5 text-[10px] text-gray-400">${escapeHtml(category)}</span>`
+  ).join('');
 
   return `
-    <div class="bg-neutral-900 border ${borderClass} rounded-xl overflow-hidden hover:border-yellow-500/40 transition cursor-pointer flex flex-col group" onclick="openCreatorModal(${creator.id})">
+    <div class="js-creator-card bg-neutral-900 border ${borderClass} rounded-xl overflow-hidden hover:border-yellow-500/40 transition cursor-pointer flex flex-col group" data-creator-id="${creator.id}">
 
       <!-- Banner -->
-      <div class="relative h-20" ${bannerStyle}>
+      <div class="relative h-20 bg-gradient-to-br from-stone-900 via-stone-800 to-stone-900">
+        ${bannerMedia}
         ${liveOverlay}
         <!-- Avatar overlapping banner -->
         <div class="absolute -bottom-7 left-4">
@@ -482,6 +588,7 @@ function creatorCard(creator) {
 
       <!-- Bio -->
       ${creator.bio ? `<p class="px-4 pb-2 text-gray-400 text-xs leading-relaxed line-clamp-2">${escapeHtml(creator.bio.split('\n')[0])}</p>` : '<div class="pb-1"></div>'}
+      ${(sharedGameChips || creatorTags) ? `<div class="flex flex-wrap gap-1.5 px-4 pb-3">${sharedGameChips}${creatorTags}</div>` : ''}
 
       <!-- Dynamic content rows -->
       ${nowPlaying}
@@ -489,11 +596,11 @@ function creatorCard(creator) {
       ${lastStream}
 
       <!-- Footer: platform links -->
-      <div class="px-3 py-2.5 mt-auto border-t border-neutral-800/60 flex flex-wrap gap-1.5" onclick="event.stopPropagation()">
+      <div class="px-3 py-2.5 mt-auto border-t border-neutral-800/60 flex flex-wrap gap-1.5">
         ${creator.twitch_url ? `<a href="${escapeHtml(twitchHref)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 ${creator.is_live && creator.live_platform === 'twitch' ? 'bg-rose-600/20 text-rose-400 hover:bg-rose-600/30' : 'bg-purple-600/20 text-purple-400 hover:bg-purple-600/30'} rounded text-xs font-medium transition"><i class="fab fa-twitch text-[10px]"></i>${creator.is_live && creator.live_platform === 'twitch' ? 'Watch Live' : 'Twitch'}</a>` : ''}
         ${creator.youtube_url ? `<a href="${escapeHtml(youtubeHref)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 ${creator.is_live && creator.live_platform === 'youtube' ? 'bg-rose-600/20 text-rose-400 hover:bg-rose-600/30' : 'bg-red-600/20 text-red-400 hover:bg-red-600/30'} rounded text-xs font-medium transition"><i class="fab fa-youtube text-[10px]"></i>${creator.is_live && creator.live_platform === 'youtube' ? 'Watch Live' : 'YouTube'}</a>` : ''}
         ${creator.kick_url ? `<a href="${escapeHtml(kickHref)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 ${creator.is_live && creator.live_platform === 'kick' ? 'bg-rose-600/20 text-rose-400 hover:bg-rose-600/30' : 'bg-green-600/20 text-green-400 hover:bg-green-600/30'} rounded text-xs font-medium transition"><i class="fas fa-bolt text-[10px]"></i>${creator.is_live && creator.live_platform === 'kick' ? 'Watch Live' : 'Kick'}</a>` : ''}
-        ${creator.fluxer_url ? `<a href="${escapeHtml(creator.fluxer_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-yellow-600/20 text-yellow-400 rounded text-xs font-medium hover:bg-yellow-600/30 transition"><img src="${FLUXER_ICON_URL}" style="width:10px;height:10px;object-fit:contain;vertical-align:middle;display:inline;" alt="Fluxer">Fluxer</a>` : ''}
+        ${creator.fluxer_url ? `<a href="${escapeHtml(creator.fluxer_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-yellow-600/20 text-yellow-400 rounded text-xs font-medium hover:bg-yellow-600/30 transition"><img src="${FLUXER_ICON_URL}" class="inline-block h-2.5 w-2.5 object-contain align-middle" alt="Fluxer">Fluxer</a>` : ''}
         ${creator.discord_url ? `<a href="${escapeHtml(creator.discord_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-indigo-600/20 text-indigo-400 rounded text-xs font-medium hover:bg-indigo-600/30 transition"><i class="fab fa-discord text-[10px]"></i>Discord</a>` : ''}
         ${creator.matrix_url ? `<a href="${escapeHtml(creator.matrix_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-teal-600/20 text-teal-400 rounded text-xs font-medium hover:bg-teal-600/30 transition"><i class="fas fa-comment-dots text-[10px]"></i>Matrix</a>` : ''}
         ${creator.twitter_url ? `<a href="${escapeHtml(creator.twitter_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-blue-600/20 text-blue-400 rounded text-xs font-medium hover:bg-blue-600/30 transition"><i class="fab fa-twitter text-[10px]"></i>Twitter</a>` : ''}
@@ -512,8 +619,8 @@ function renderCreators(creators) {
     container.innerHTML = `
       <div class="col-span-full text-center text-gray-500 py-12">
         <i class="fas fa-video text-6xl mb-4 opacity-50"></i>
-        <p class="text-xl mb-2">No creators found</p>
-        <p class="text-sm">Be the first to register as a creator!</p>
+        <p class="text-xl mb-2">No creators match these filters</p>
+        <p class="text-sm">Try another game, creator type, or platform.</p>
       </div>
     `;
     return;
@@ -534,13 +641,13 @@ function openCreatorModal(id) {
   if (!creator) return;
 
   // Banner
-  const banner = document.getElementById('modalBanner');
+  const bannerImage = document.getElementById('modalBannerImage');
   if (creator.banner_url) {
-    banner.style.backgroundImage = `url('${creator.banner_url}')`;
-    banner.style.backgroundSize = 'cover';
-    banner.style.backgroundPosition = 'center';
+    bannerImage.src = creator.banner_url;
+    bannerImage.classList.remove('hidden');
   } else {
-    banner.style.backgroundImage = '';
+    bannerImage.removeAttribute('src');
+    bannerImage.classList.add('hidden');
   }
 
   // Avatar
@@ -714,13 +821,39 @@ function openCreatorModal(id) {
   // Show modal
   const modal = document.getElementById('creatorModal');
   modal.classList.remove('hidden');
-  document.body.style.overflow = 'hidden';
+  document.body.classList.add('overflow-hidden');
 }
 
 function closeCreatorModal() {
   document.getElementById('creatorModal').classList.add('hidden');
-  document.body.style.overflow = '';
+  document.body.classList.remove('overflow-hidden');
 }
+
+document.getElementById('activateLiveFilterBtn')?.addEventListener('click', activateLiveFilter);
+document.getElementById('liveFilterBtn')?.addEventListener('click', toggleLiveFilter);
+document.getElementById('sharedGamesFilterBtn')?.addEventListener('click', toggleSharedGamesFilter);
+document.querySelectorAll('[data-close-creator-modal]').forEach(element => {
+  element.addEventListener('click', closeCreatorModal);
+});
+document.getElementById('creatorsList')?.addEventListener('click', event => {
+  if (event.target.closest('a, button')) return;
+  const card = event.target.closest('[data-creator-id]');
+  if (card) openCreatorModal(Number(card.dataset.creatorId));
+});
+document.getElementById('creatorsList')?.addEventListener('error', event => {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement)) return;
+  if (image.classList.contains('js-hide-on-error')) {
+    image.classList.add('hidden');
+    return;
+  }
+  const fallback = image.dataset.fallbackSrc;
+  if (fallback && image.getAttribute('src') !== fallback) {
+    image.src = fallback;
+  } else {
+    image.classList.add('hidden');
+  }
+}, true);
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeCreatorModal();

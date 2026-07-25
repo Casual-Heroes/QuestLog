@@ -57,7 +57,7 @@
         </select>
       </div>
       <div class="flex items-end">
-        <button onclick="applyFilters()"
+        <button data-csp-click="applyFilters()"
                 class="w-full bg-green-700 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
           <i class="fas fa-filter mr-2"></i>Apply Filters
         </button>
@@ -75,7 +75,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 (function () {
   // escapeHtml guard - base.html defines it after the content block so it may not exist yet
   if (typeof window.escapeHtml !== 'function') {

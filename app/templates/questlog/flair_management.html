@@ -7,8 +7,8 @@
   <title>Flair Management - {{ guild.name }}</title>
   <link rel="icon" href="https://cdn.discordapp.com/icons/{{ guild.id }}/{{ guild.icon }}.png?size=64">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
+  <link href="{% static 'questlog_web/css/tailwind.min.css' %}" rel="stylesheet">
+  <style nonce="{{ request.csp_nonce }}">
     * { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif; }
     body { background-color: #0a0a0a; }
   </style>
@@ -46,7 +46,7 @@
             <p class="text-amber-400/80 text-xs mt-1"><i class="fas fa-exclamation-triangle mr-1"></i>To display flair roles above other roles, go to your server's Role settings and drag flair roles to the top of the list manually.</p>
           </div>
           <label class="relative inline-flex items-center cursor-pointer shrink-0">
-            <input type="checkbox" id="flair-sync-toggle" class="sr-only peer" {% if flair_sync_enabled %}checked{% endif %} onchange="saveFlairSyncSetting(this.checked)">
+            <input type="checkbox" id="flair-sync-toggle" class="sr-only peer" {% if flair_sync_enabled %}checked{% endif %} data-csp-change="saveFlairSyncSetting(this.checked)">
             <div class="w-11 h-6 bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
           </label>
         </div>
@@ -54,15 +54,15 @@
 
       <!-- Action Buttons -->
       <div class="flex gap-3 mb-6">
-        <button onclick="openCreateFlairModal()"
+        <button data-csp-click="openCreateFlairModal()"
                 class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition">
           <i class="fas fa-plus mr-2"></i>Create Custom Flair
         </button>
-        <button onclick="saveAllChanges()"
+        <button data-csp-click="saveAllChanges()"
                 class="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-4 py-2 rounded-lg font-medium transition">
           <i class="fas fa-save mr-2"></i>Save All Changes
         </button>
-        <button onclick="createDefaultFlairRoles()"
+        <button data-csp-click="createDefaultFlairRoles()"
                 class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg font-medium transition">
           <i class="fas fa-layer-group mr-2"></i>Create Default Flair Roles
         </button>
@@ -151,19 +151,19 @@
 
   <!-- Create Flair Modal -->
   <div id="create-flair-modal" class="fixed inset-0 z-50 hidden">
-    <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeCreateFlairModal()"></div>
+    <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeCreateFlairModal()"></div>
     <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg">
       <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl p-6">
         <div class="flex items-center justify-between mb-4">
           <h3 class="text-lg font-bold text-white">
             <i class="fas fa-plus text-green-400 mr-2"></i>Create Custom Flair
           </h3>
-          <button onclick="closeCreateFlairModal()" class="text-gray-400 hover:text-white">
+          <button data-csp-click="closeCreateFlairModal()" class="text-gray-400 hover:text-white">
             <i class="fas fa-times"></i>
           </button>
         </div>
 
-        <form onsubmit="createFlair(event)">
+        <form data-csp-submit="createFlair(event)">
           <div class="space-y-4">
             <div>
               <label class="block text-sm font-medium text-gray-300 mb-2">
@@ -209,7 +209,7 @@
 
           <div class="flex gap-2 mt-6">
             <button type="button"
-                    onclick="closeCreateFlairModal()"
+                    data-csp-click="closeCreateFlairModal()"
                     class="flex-1 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg transition">
               Cancel
             </button>
@@ -223,7 +223,7 @@
     </div>
   </div>
 
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
     const HAS_ENGAGEMENT_MODULE = true;
     const API_BASE = '/api/guild/{{ guild.id }}/flairs';
     const CSRF_TOKEN = '{{ csrf_token }}';
@@ -369,14 +369,14 @@
           <input type="checkbox"
                  ${flair.enabled ? 'checked' : ''}
                  ${isReadonly}
-                 onchange="updateFlair(${flair.id}, 'enabled', this.checked)"
+                 data-csp-change="updateFlair(${flair.id}, 'enabled', this.checked)"
                  class="w-5 h-5 text-indigo-600 bg-neutral-700 border-neutral-600 rounded focus:ring-2 focus:ring-indigo-500">
         </td>
         <td class="p-3">
           <input type="text"
                  value="${flair.flair_name}"
                  ${isReadonly}
-                 onchange="updateFlair(${flair.id}, 'flair_name', this.value)"
+                 data-csp-change="updateFlair(${flair.id}, 'flair_name', this.value)"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
         </td>
         <td class="p-3">
@@ -384,7 +384,7 @@
                  value="${flair.cost}"
                  min="0"
                  ${isReadonly}
-                 onchange="updateFlair(${flair.id}, 'cost', parseInt(this.value))"
+                 data-csp-change="updateFlair(${flair.id}, 'cost', parseInt(this.value))"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
         </td>
         <td class="p-3">
@@ -392,7 +392,7 @@
                  value="${flair.display_order}"
                  min="0"
                  ${isReadonly}
-                 onchange="updateFlair(${flair.id}, 'display_order', parseInt(this.value))"
+                 data-csp-change="updateFlair(${flair.id}, 'display_order', parseInt(this.value))"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
         </td>
         <td class="p-3">
@@ -407,7 +407,7 @@
         </td>
         ${flair.flair_type === 'custom' ? `
           <td class="p-3">
-            <button onclick="deleteFlair(${flair.id})"
+            <button data-csp-click="deleteFlair(${flair.id})"
                     class="text-red-400 hover:text-red-300 transition">
               <i class="fas fa-trash"></i>
             </button>
@@ -603,7 +603,7 @@
       toast.innerHTML = `
         <i class="fas ${icon} text-lg"></i>
         <span class="font-medium">${message}</span>
-        <button onclick="removeToast('${toastId}')" class="ml-2 hover:bg-white/20 rounded p-1">
+        <button data-csp-click="removeToast('${toastId}')" class="ml-2 hover:bg-white/20 rounded p-1">
           <i class="fas fa-times text-sm"></i>
         </button>
       `;

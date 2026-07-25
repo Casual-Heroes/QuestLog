@@ -4,7 +4,7 @@
 {% block title %}Edit Profile - QuestLog{% endblock %}
 
 {% block web_content %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   const CSRF_TOKEN = '{{ csrf_token }}';
 </script>
 
@@ -67,7 +67,7 @@
                    class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-blue-500 focus:outline-none">
             {% if web_user.banner_url %}
             <div class="mt-2 rounded-lg overflow-hidden h-16 bg-neutral-800">
-              <img src="{{ web_user.banner_url }}" class="w-full h-full object-cover" onerror="this.parentElement.style.display='none'">
+              <img src="{{ web_user.banner_url }}" class="w-full h-full object-cover" data-hide-parent-on-error>
             </div>
             {% endif %}
           </div>
@@ -126,11 +126,11 @@
     <p class="text-gray-400 text-sm mb-5">Your data is yours. Download a full copy or permanently delete your account and everything associated with it.</p>
 
     <div class="flex flex-wrap gap-3">
-      <button onclick="downloadMyData()" id="downloadBtn"
+      <button data-csp-click="downloadMyData()" id="downloadBtn"
         class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition">
         <i class="fas fa-download"></i>Download My Data
       </button>
-      <button onclick="confirmDeleteAccount()"
+      <button data-csp-click="confirmDeleteAccount()"
         class="flex items-center gap-2 bg-red-900/40 hover:bg-red-800/60 text-red-400 hover:text-red-300 border border-red-700/40 px-5 py-2.5 rounded-lg text-sm font-medium transition">
         <i class="fas fa-trash-alt"></i>Delete My Account
       </button>
@@ -154,11 +154,11 @@
     <input type="text" id="deleteConfirmInput" placeholder="Type DELETE here"
       class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm mb-4 focus:border-red-500 focus:outline-none">
     <div class="flex gap-3">
-      <button onclick="document.getElementById('deleteModal').classList.add('hidden')"
+      <button data-close-modal="deleteModal"
         class="flex-1 bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         Cancel
       </button>
-      <button onclick="executeDelete()" id="deleteConfirmBtn"
+      <button data-csp-click="executeDelete()" id="deleteConfirmBtn"
         class="flex-1 bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-trash-alt mr-1"></i>Permanently Delete
       </button>
@@ -168,7 +168,7 @@
 
 {% include "questlog_web/partials/custom_select.html" %}
 {{ favorite_games_json|json_script:"profile-games-data" }}
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // ─── My Games ─────────────────────────────────────────────────────────────────
 
 let profileGames = JSON.parse(document.getElementById('profile-games-data').textContent);

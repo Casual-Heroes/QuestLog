@@ -17,7 +17,7 @@
       <p class="text-gray-500 text-sm mt-0.5">Community time-of-death tracking for S/A/B/SS rank hunts, world bosses, Eureka NMs, and notable open-world events.</p>
     </div>
     {% if is_logged_in %}
-    <button onclick="openSubModal()" class="flex items-center gap-2 px-4 py-2 bg-orange-900/40 hover:bg-orange-800/60 border border-orange-700/50 text-orange-300 hover:text-orange-200 rounded-xl text-sm font-medium transition">
+    <button type="button" data-hunt-action="open-sub" class="flex items-center gap-2 px-4 py-2 bg-orange-900/40 hover:bg-orange-800/60 border border-orange-700/50 text-orange-300 hover:text-orange-200 rounded-xl text-sm font-medium transition">
       <i class="fas fa-bell"></i> <span class="hidden sm:inline">Notifications</span>
       <span id="sub-count-badge" class="hidden bg-orange-500 text-white text-xs font-bold rounded-full px-1.5 py-0.5 leading-none"></span>
     </button>
@@ -46,13 +46,13 @@
       </div>
       <div class="pt-5">
         <div class="flex flex-wrap gap-1.5">
-          <button onclick="setExpFilter('all')"  data-exp="all"  class="exp-btn px-3 py-1.5 rounded-full text-xs font-medium border bg-green-700 border-green-600 text-white transition">All</button>
-          <button onclick="setExpFilter('DT')"   data-exp="DT"   class="exp-btn px-3 py-1.5 rounded-full text-xs font-medium border bg-neutral-800 border-neutral-700 text-gray-400 hover:border-neutral-500 transition">DT</button>
-          <button onclick="setExpFilter('EW')"   data-exp="EW"   class="exp-btn px-3 py-1.5 rounded-full text-xs font-medium border bg-neutral-800 border-neutral-700 text-gray-400 hover:border-neutral-500 transition">EW</button>
-          <button onclick="setExpFilter('ShB')"  data-exp="ShB"  class="exp-btn px-3 py-1.5 rounded-full text-xs font-medium border bg-neutral-800 border-neutral-700 text-gray-400 hover:border-neutral-500 transition">ShB</button>
-          <button onclick="setExpFilter('SB')"   data-exp="SB"   class="exp-btn px-3 py-1.5 rounded-full text-xs font-medium border bg-neutral-800 border-neutral-700 text-gray-400 hover:border-neutral-500 transition">SB</button>
-          <button onclick="setExpFilter('HW')"   data-exp="HW"   class="exp-btn px-3 py-1.5 rounded-full text-xs font-medium border bg-neutral-800 border-neutral-700 text-gray-400 hover:border-neutral-500 transition">HW</button>
-          <button onclick="setExpFilter('ARR')"  data-exp="ARR"  class="exp-btn px-3 py-1.5 rounded-full text-xs font-medium border bg-neutral-800 border-neutral-700 text-gray-400 hover:border-neutral-500 transition">ARR</button>
+          <button type="button" data-hunt-action="set-exp" data-exp="all" class="exp-btn px-3 py-1.5 rounded-full text-xs font-medium border bg-green-700 border-green-600 text-white transition">All</button>
+          <button type="button" data-hunt-action="set-exp" data-exp="DT" class="exp-btn px-3 py-1.5 rounded-full text-xs font-medium border bg-neutral-800 border-neutral-700 text-gray-400 hover:border-neutral-500 transition">DT</button>
+          <button type="button" data-hunt-action="set-exp" data-exp="EW" class="exp-btn px-3 py-1.5 rounded-full text-xs font-medium border bg-neutral-800 border-neutral-700 text-gray-400 hover:border-neutral-500 transition">EW</button>
+          <button type="button" data-hunt-action="set-exp" data-exp="ShB" class="exp-btn px-3 py-1.5 rounded-full text-xs font-medium border bg-neutral-800 border-neutral-700 text-gray-400 hover:border-neutral-500 transition">ShB</button>
+          <button type="button" data-hunt-action="set-exp" data-exp="SB" class="exp-btn px-3 py-1.5 rounded-full text-xs font-medium border bg-neutral-800 border-neutral-700 text-gray-400 hover:border-neutral-500 transition">SB</button>
+          <button type="button" data-hunt-action="set-exp" data-exp="HW" class="exp-btn px-3 py-1.5 rounded-full text-xs font-medium border bg-neutral-800 border-neutral-700 text-gray-400 hover:border-neutral-500 transition">HW</button>
+          <button type="button" data-hunt-action="set-exp" data-exp="ARR" class="exp-btn px-3 py-1.5 rounded-full text-xs font-medium border bg-neutral-800 border-neutral-700 text-gray-400 hover:border-neutral-500 transition">ARR</button>
         </div>
       </div>
     </div>
@@ -72,10 +72,10 @@
 
   <!-- Tabs -->
   <div class="flex gap-1 border-b border-neutral-800">
-    <button onclick="switchTab('hunts')" id="tab-hunts" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-orange-500 text-orange-400 -mb-px transition">
+    <button type="button" data-hunt-action="switch-tab" data-hunt-tab="hunts" id="tab-hunts" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-orange-500 text-orange-400 -mb-px transition">
       <i class="fas fa-crosshairs mr-1.5"></i>Hunt Marks
     </button>
-    <button onclick="switchTab('events')" id="tab-events" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-300 -mb-px transition">
+    <button type="button" data-hunt-action="switch-tab" data-hunt-tab="events" id="tab-events" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-300 -mb-px transition">
       <i class="fas fa-globe mr-1.5"></i>World Events
     </button>
   </div>
@@ -100,7 +100,7 @@
         <i class="fas fa-flag text-orange-400"></i>
         <span id="modalTitle">Report Kill</span>
       </h3>
-      <button onclick="closeModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button type="button" data-hunt-action="close-modal" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
     <div class="px-5 py-4 space-y-4">
       <div>
@@ -111,7 +111,7 @@
       <div>
         <label class="text-xs text-gray-500 uppercase tracking-wide block mb-1.5">Your World <span class="text-red-400">*</span></label>
         <div class="grid grid-cols-2 gap-2">
-          <select id="modalDC" onchange="populateWorldSelect()" class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-orange-500 focus:outline-none">
+          <select id="modalDC" data-hunt-dc class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-orange-500 focus:outline-none">
             <option value="">Select DC...</option>
           </select>
           <select id="modalWorld" class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-orange-500 focus:outline-none">
@@ -143,8 +143,8 @@
       </div>
     </div>
     <div class="px-5 py-4 border-t border-neutral-800 flex gap-3">
-      <button onclick="closeModal()" class="flex-1 px-4 py-2 rounded-lg border border-neutral-700 text-gray-400 hover:text-white hover:border-neutral-500 text-sm transition">Cancel</button>
-      <button onclick="submitReport()" id="submitReportBtn"
+      <button type="button" data-hunt-action="close-modal" class="flex-1 px-4 py-2 rounded-lg border border-neutral-700 text-gray-400 hover:text-white hover:border-neutral-500 text-sm transition">Cancel</button>
+      <button type="button" data-hunt-action="submit-report" id="submitReportBtn"
         class="flex-1 px-4 py-2 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold transition">
         <i class="fas fa-flag mr-1.5"></i>Report
       </button>
@@ -156,7 +156,7 @@
 {{ dc_worlds|json_script:"dc-worlds-data" }}
 {{ data_centers|json_script:"data-centers-data" }}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const TOD_MAP      = JSON.parse(document.getElementById('tod-map-data').textContent);
 const DC_WORLDS    = JSON.parse(document.getElementById('dc-worlds-data').textContent);
 const DATA_CENTERS = JSON.parse(document.getElementById('data-centers-data').textContent);
@@ -349,15 +349,15 @@ function renderHuntCard(mark) {
 
   const reportBtn = IS_LOGGED_IN
     ? `<div class="flex gap-1.5">
-         <button onclick="openModal('${mark.key}')"
+         <button type="button" data-hunt-action="open-modal" data-hunt-key="${mark.key}"
            class="flex-1 px-3 py-1.5 rounded-lg border border-neutral-700 hover:border-orange-600 hover:bg-orange-950/30 text-gray-400 hover:text-orange-300 text-xs font-medium transition flex items-center justify-center gap-1.5">
            <i class="fas fa-flag text-xs"></i>Report ${isB ? 'Sighting' : 'Kill / Sighting'}
          </button>
-         ${canReset ? `<button onclick="resetReport('${mark.key}', '${activeWorld}')" title="Clear this world's report"
+         ${canReset ? `<button type="button" data-hunt-action="reset-report" data-hunt-key="${mark.key}" data-hunt-world="${escapeHtml(activeWorld)}" title="Clear this world's report"
            class="px-2.5 py-1.5 rounded-lg border border-neutral-700 hover:border-red-600 hover:bg-red-950/30 text-gray-500 hover:text-red-400 text-xs transition flex items-center justify-center">
            <i class="fas fa-undo text-xs"></i>
          </button>` : ''}
-         ${IS_ADMIN ? `<button onclick="resetAllReports('${mark.key}')" title="Clear ALL world reports for this mark"
+         ${IS_ADMIN ? `<button type="button" data-hunt-action="reset-all" data-hunt-key="${mark.key}" title="Clear ALL world reports for this mark"
            class="px-2.5 py-1.5 rounded-lg border border-neutral-700 hover:border-red-700 hover:bg-red-950/40 text-gray-600 hover:text-red-500 text-xs transition flex items-center justify-center">
            <i class="fas fa-trash-alt text-xs"></i>
          </button>` : ''}
@@ -437,7 +437,7 @@ function renderEventCard(ev) {
     </div>
     ${IS_LOGGED_IN ? `
       <div class="px-3 pb-3">
-        <button onclick="openModal('${ev.key}')"
+        <button type="button" data-hunt-action="open-modal" data-hunt-key="${ev.key}"
           class="w-full px-3 py-1.5 rounded-lg border border-neutral-700 hover:border-orange-600 hover:bg-orange-950/30 text-gray-400 hover:text-orange-300 text-xs font-medium transition flex items-center justify-center gap-1.5">
           <i class="fas fa-flag text-xs"></i>Report Activity
         </button>
@@ -455,7 +455,7 @@ function toggleExp(exp) {
   const body    = document.getElementById('exp-body-' + exp);
   const chevron = document.getElementById('exp-chevron-' + exp);
   if (body) body.classList.toggle('hidden', !_expOpen[exp]);
-  if (chevron) chevron.style.transform = _expOpen[exp] ? '' : 'rotate(-90deg)';
+  if (chevron) cspSetStyle(chevron, 'transform', _expOpen[exp] ? '' : 'rotate(-90deg)');
 }
 
 // ── Main render ───────────────────────────────────────────────────────────────
@@ -499,7 +499,7 @@ function render() {
       : '';
 
     html += `<div class="mb-4 border ${expMeta.section} rounded-xl overflow-hidden">
-      <button onclick="toggleExp('${exp}')" class="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-white/5 transition">
+      <button type="button" data-hunt-action="toggle-exp" data-hunt-exp="${exp}" class="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-white/5 transition">
         <div class="flex items-center gap-3">
           <span class="w-2 h-2 rounded-full flex-shrink-0 ${expMeta.dot}"></span>
           <span class="font-semibold text-white text-sm">${expName}</span>
@@ -508,7 +508,7 @@ function render() {
         </div>
         <div class="flex items-center gap-3 text-gray-500 text-xs">
           <span>${allMarks.length} marks</span>
-          <i id="exp-chevron-${exp}" class="fas fa-chevron-down transition-transform" style="${isOpen ? '' : 'transform:rotate(-90deg)'}"></i>
+          <i id="exp-chevron-${exp}" class="fas fa-chevron-down transition-transform ${isOpen ? '' : '-rotate-90'}"></i>
         </div>
       </button>
       <div id="exp-body-${exp}" class="${isOpen ? '' : 'hidden'} px-4 pb-4 space-y-4">`;
@@ -706,6 +706,33 @@ function escapeHtml(s) {
   if (!s) return '';
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-hunt-action]');
+  if (!button) return;
+  const action = button.dataset.huntAction;
+  const key = button.dataset.huntKey;
+  const actions = {
+    'set-exp': () => setExpFilter(button.dataset.exp),
+    'switch-tab': () => switchTab(button.dataset.huntTab),
+    'open-modal': () => openModal(key),
+    'close-modal': () => closeModal(),
+    'submit-report': () => submitReport(),
+    'reset-report': () => resetReport(key, button.dataset.huntWorld || ''),
+    'reset-all': () => resetAllReports(key),
+    'toggle-exp': () => toggleExp(button.dataset.huntExp),
+    'open-sub': () => openSubModal(),
+    'close-sub': () => closeSubModal(),
+    'add-sub': () => addSub(),
+    'delete-sub': () => deleteSub(key),
+  };
+  const handler = actions[action];
+  if (handler) handler();
+});
+
+document.addEventListener('change', (event) => {
+  if (event.target.matches('[data-hunt-dc]')) populateWorldSelect();
+});
 </script>
 
 {% if is_logged_in %}
@@ -714,7 +741,7 @@ function escapeHtml(s) {
   <div class="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col">
     <div class="flex items-center justify-between p-5 border-b border-neutral-800 flex-shrink-0">
       <h3 class="text-white font-bold text-lg flex items-center gap-2"><i class="fas fa-bell text-orange-400"></i> Hunt Notifications</h3>
-      <button onclick="closeSubModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button type="button" data-hunt-action="close-sub" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
 
     <!-- Add new sub -->
@@ -747,7 +774,7 @@ function escapeHtml(s) {
           <input type="checkbox" id="sub-notify-fluxer" class="accent-orange-500 w-4 h-4">
           <span class="text-sm text-gray-300"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" class="w-3.5 h-3.5 rounded-sm inline mr-1" alt="">Fluxer ping</span>
         </label>
-        <button onclick="addSub()" class="ml-auto px-4 py-2 bg-orange-700 hover:bg-orange-600 text-white text-sm font-semibold rounded-lg transition">
+        <button type="button" data-hunt-action="add-sub" class="ml-auto px-4 py-2 bg-orange-700 hover:bg-orange-600 text-white text-sm font-semibold rounded-lg transition">
           <i class="fas fa-plus mr-1"></i>Add
         </button>
       </div>
@@ -765,7 +792,7 @@ function escapeHtml(s) {
 </div>
 
 {% include "questlog/partials/custom_select.html" %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
 var _huntSubs = [];
 var _huntAllMarks = [];
 var _worldSel = null;
@@ -861,7 +888,7 @@ function renderSubs() {
         '<p class="text-white text-sm font-medium truncate">' + escapeHtml(label) + '</p>' +
         '<p class="text-gray-500 text-xs">' + escapeHtml(worldStr) + ' &nbsp;&middot;&nbsp; ' + notifStr.join(' ') + '</p>' +
       '</div>' +
-      '<button onclick="deleteSub(\'' + escapeHtml(s.watch_key) + '\')" class="text-gray-600 hover:text-red-400 transition text-sm flex-shrink-0"><i class="fas fa-trash"></i></button>' +
+      '<button type="button" data-hunt-action="delete-sub" data-hunt-key="' + escapeHtml(s.watch_key) + '" class="text-gray-600 hover:text-red-400 transition text-sm flex-shrink-0"><i class="fas fa-trash"></i></button>' +
     '</div>';
   }).join('');
 }

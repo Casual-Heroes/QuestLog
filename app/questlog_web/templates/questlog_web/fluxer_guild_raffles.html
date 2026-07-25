@@ -16,7 +16,7 @@
     <p class="text-gray-400 mt-1">Run token-based raffles for your community.</p>
   </div>
   <div class="flex gap-3">
-    <button onclick="openCreateModal()"
+    <button data-csp-click="openCreateModal()"
             class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
       <i class="fas fa-plus mr-2"></i>Create Raffle
     </button>
@@ -74,11 +74,11 @@
         </h3>
         <p class="text-gray-400 text-sm">Set cost, timing, winners, and announcements.</p>
       </div>
-      <button onclick="closeRaffleModal()" class="text-gray-400 hover:text-white">
+      <button data-csp-click="closeRaffleModal()" class="text-gray-400 hover:text-white">
         <i class="fas fa-times"></i>
       </button>
     </div>
-    <form id="raffleForm" class="space-y-4" onsubmit="saveRaffle(event)">
+    <form id="raffleForm" class="space-y-4" data-csp-submit="saveRaffle(event)">
       <input type="hidden" id="raffleId">
       <div class="grid md:grid-cols-2 gap-4">
         <div>
@@ -139,17 +139,17 @@
           <label class="block text-sm text-gray-400">Announcement Message</label>
           <div class="flex gap-2 items-center">
             <select id="announceTemplate" class="bg-neutral-800 border border-neutral-700 text-gray-300 text-sm rounded px-2 py-1"
-              onchange="applyTemplate('raffleAnnounceMsg', this.value)">
+              data-csp-change="applyTemplate('raffleAnnounceMsg', this.value)">
               <option value="">Smart Text</option>
               <option value="A new raffle is live! {role} Win **{title}**. Cost: {cost} tokens. Ends: {end}.">{role} New raffle is live</option>
               <option value="Win **{title}**! Cost {cost} tokens. Ends {end}. Good luck!">{title} hype</option>
             </select>
             <div class="flex gap-1">
-              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" onclick="insertVar('raffleAnnounceMsg','{title}')">{title}</button>
-              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" onclick="insertVar('raffleAnnounceMsg','{cost}')">{cost}</button>
-              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" onclick="insertVar('raffleAnnounceMsg','{end}')">{end}</button>
-              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" onclick="insertVar('raffleAnnounceMsg','{role}')">{role}</button>
-              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" onclick="insertVar('raffleAnnounceMsg','{guild}')">{guild}</button>
+              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" data-csp-click="insertVar('raffleAnnounceMsg','{title}')">{title}</button>
+              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" data-csp-click="insertVar('raffleAnnounceMsg','{cost}')">{cost}</button>
+              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" data-csp-click="insertVar('raffleAnnounceMsg','{end}')">{end}</button>
+              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" data-csp-click="insertVar('raffleAnnounceMsg','{role}')">{role}</button>
+              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" data-csp-click="insertVar('raffleAnnounceMsg','{guild}')">{guild}</button>
             </div>
           </div>
         </div>
@@ -161,15 +161,15 @@
           <label class="block text-sm text-gray-400">Winner Message</label>
           <div class="flex gap-2 items-center">
             <select id="winnerTemplate" class="bg-neutral-800 border border-neutral-700 text-gray-300 text-sm rounded px-2 py-1"
-              onchange="applyTemplate('raffleWinnerMsg', this.value)">
+              data-csp-change="applyTemplate('raffleWinnerMsg', this.value)">
               <option value="">Smart Text</option>
               <option value="Congrats {user}, you won **{title}**!">{user} wins</option>
               <option value="Give it up for {user}! They snagged **{title}** in our raffle.">{guild} shout</option>
             </select>
             <div class="flex gap-1">
-              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" onclick="insertVar('raffleWinnerMsg','{user}')">{user}</button>
-              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" onclick="insertVar('raffleWinnerMsg','{title}')">{title}</button>
-              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" onclick="insertVar('raffleWinnerMsg','{guild}')">{guild}</button>
+              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" data-csp-click="insertVar('raffleWinnerMsg','{user}')">{user}</button>
+              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" data-csp-click="insertVar('raffleWinnerMsg','{title}')">{title}</button>
+              <button type="button" class="px-2 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-300 text-xs" data-csp-click="insertVar('raffleWinnerMsg','{guild}')">{guild}</button>
             </div>
           </div>
         </div>
@@ -182,7 +182,7 @@
         <p class="text-xs text-gray-500 mt-1">Pick a standard or guild emoji to use as the entry reaction.</p>
       </div>
       <div class="flex justify-end gap-3 pt-2">
-        <button type="button" onclick="closeRaffleModal()" class="px-4 py-2 text-gray-400 hover:text-white">Cancel</button>
+        <button type="button" data-csp-click="closeRaffleModal()" class="px-4 py-2 text-gray-400 hover:text-white">Cancel</button>
         <button type="submit" class="bg-yellow-600 hover:bg-yellow-700 text-white px-6 py-2 rounded-lg font-medium transition">
           <i class="fas fa-save mr-2"></i>Save
         </button>
@@ -191,7 +191,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild_id }}';
 const CHANNELS = JSON.parse('{{ channels_json|escapejs }}');
 const API_URL = '/api/dashboard/fluxer/' + GUILD_ID + '/settings/';
@@ -243,10 +243,10 @@ async function loadRaffles() {
       const actions = isEnded
         ? ''
         : `<div class="flex gap-2 mt-3 flex-wrap">
-            <button onclick="openEditRaffle(${r.id})" class="bg-neutral-800 hover:bg-neutral-700 text-white px-3 py-1.5 rounded text-sm border border-neutral-700">
+            <button data-csp-click="openEditRaffle(${r.id})" class="bg-neutral-800 hover:bg-neutral-700 text-white px-3 py-1.5 rounded text-sm border border-neutral-700">
               <i class="fas fa-edit mr-1"></i>Edit
             </button>
-            <button onclick="pickWinners(${r.id})" class="bg-neutral-800 hover:bg-neutral-700 text-white px-3 py-1.5 rounded text-sm border border-neutral-700">
+            <button data-csp-click="pickWinners(${r.id})" class="bg-neutral-800 hover:bg-neutral-700 text-white px-3 py-1.5 rounded text-sm border border-neutral-700">
               <i class="fas fa-random mr-1"></i>Pick Winners
             </button>
           </div>`;

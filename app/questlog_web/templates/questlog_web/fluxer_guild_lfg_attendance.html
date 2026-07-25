@@ -14,7 +14,7 @@
     <p class="text-gray-400 mt-1">Track group attendance, reliability scores, and flagged members</p>
   </div>
   <div class="flex gap-3">
-    <button onclick="exportCsv()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+    <button data-csp-click="exportCsv()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
       <i class="fas fa-download mr-2"></i>Export CSV
     </button>
     <a href="/dashboard/fluxer/{{ guild_id }}/lfg/" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm flex items-center gap-2">
@@ -52,18 +52,18 @@
   <div class="flex flex-wrap gap-3 items-end">
     <div>
       <label class="block text-xs text-gray-400 mb-1">Game</label>
-      <select id="filter-game" onchange="loadAttendance()" class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-blue-500 focus:outline-none">
+      <select id="filter-game" data-csp-change="loadAttendance()" class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-blue-500 focus:outline-none">
         <option value="">All Games</option>
       </select>
     </div>
     <div>
       <label class="block text-xs text-gray-400 mb-1">Member</label>
-      <input id="filter-user" type="text" placeholder="Search name..." oninput="debounceLoad()"
+      <input id="filter-user" type="text" placeholder="Search name..." data-csp-input="debounceLoad()"
              class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-blue-500 focus:outline-none w-44">
     </div>
     <div>
       <label class="block text-xs text-gray-400 mb-1">Date Range</label>
-      <select id="filter-days" onchange="loadAttendance()" class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-blue-500 focus:outline-none">
+      <select id="filter-days" data-csp-change="loadAttendance()" class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-blue-500 focus:outline-none">
         <option value="7">Last 7 days</option>
         <option value="14">Last 14 days</option>
         <option value="30" selected>Last 30 days</option>
@@ -74,7 +74,7 @@
     </div>
     <div>
       <label class="block text-xs text-gray-400 mb-1">Status</label>
-      <select id="filter-status" onchange="loadAttendance()" class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-blue-500 focus:outline-none">
+      <select id="filter-status" data-csp-change="loadAttendance()" class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-blue-500 focus:outline-none">
         <option value="">All Statuses</option>
         <option value="showed">Showed</option>
         <option value="no_show">No Show</option>
@@ -83,7 +83,7 @@
         <option value="pardoned">Pardoned</option>
       </select>
     </div>
-    <button onclick="loadAttendance()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+    <button data-csp-click="loadAttendance()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
       <i class="fas fa-sync mr-1"></i>Refresh
     </button>
   </div>
@@ -142,7 +142,7 @@
 
 </div><!-- /p-6 -->
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild_id }}';
 const ATTENDANCE_API = '/api/dashboard/fluxer/' + GUILD_ID + '/lfg/attendance/';
 const EXPORT_API = '/api/dashboard/fluxer/' + GUILD_ID + '/lfg/attendance/export/';

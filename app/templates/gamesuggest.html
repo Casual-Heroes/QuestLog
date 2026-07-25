@@ -39,7 +39,7 @@
   </div>
 </section>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   const form = document.getElementById('suggestionForm');
   const btn = document.getElementById('submitBtn');

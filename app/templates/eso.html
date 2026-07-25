@@ -52,7 +52,7 @@
 
   <!-- In-Game Event Calendar -->
   <div class="mb-12 bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-    <button onclick="toggleEvents(this)" class="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-neutral-800/50 transition group">
+    <button data-csp-click="toggleEvents(this)" class="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-neutral-800/50 transition group">
       <h2 class="text-xl font-bold text-white"><i class="fas fa-calendar-alt text-indigo-400 mr-2"></i>In-Game Events</h2>
       <i class="fas fa-chevron-down text-gray-500 group-hover:text-gray-300 transition-transform duration-200" id="events-chevron"></i>
     </button>
@@ -152,13 +152,13 @@
 
 </section>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 function toggleEvents(btn) {
   const body = document.getElementById('eso-events-body');
   const chevron = document.getElementById('events-chevron');
   const open = !body.classList.contains('hidden');
   body.classList.toggle('hidden', open);
-  chevron.style.transform = open ? '' : 'rotate(180deg)';
+  cspSetStyle(chevron, 'transform', open ? '' : 'rotate(180deg)');
 }
 
 document.addEventListener('DOMContentLoaded', function() {

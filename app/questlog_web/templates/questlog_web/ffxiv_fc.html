@@ -54,16 +54,16 @@
 
   <!-- Tab nav -->
   <div class="flex gap-1 mb-6 bg-neutral-900 border border-neutral-800 rounded-xl p-1 w-fit flex-wrap">
-    <button onclick="switchTab('members')" id="tab-members"
+    <button data-csp-click="switchTab('members')" id="tab-members"
             class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold transition">
       <i class="fas fa-users mr-2"></i>Members
       <span class="ml-1.5 text-xs bg-neutral-700 text-gray-300 px-1.5 py-0.5 rounded-full">{{ member_count }}</span>
     </button>
-    <button onclick="switchTab('farming')" id="tab-farming"
+    <button data-csp-click="switchTab('farming')" id="tab-farming"
             class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold transition">
       <i class="fas fa-horse mr-2"></i>Farming
     </button>
-    <button onclick="switchTab('clears')" id="tab-clears"
+    <button data-csp-click="switchTab('clears')" id="tab-clears"
             class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold transition">
       <i class="fas fa-check-double mr-2"></i>Raid Clears
     </button>
@@ -79,11 +79,11 @@
 
     <!-- Sub-tabs -->
     <div class="flex gap-1 mb-5 bg-neutral-800 rounded-lg p-1 w-fit">
-      <button onclick="setFarmingTab('mounts')" id="ftab-mounts"
+      <button data-csp-click="setFarmingTab('mounts')" id="ftab-mounts"
               class="ftab-btn px-3 py-1.5 rounded-md text-xs font-semibold transition">
         <i class="fas fa-horse mr-1.5"></i>Mounts
       </button>
-      <button onclick="setFarmingTab('minions')" id="ftab-minions"
+      <button data-csp-click="setFarmingTab('minions')" id="ftab-minions"
               class="ftab-btn px-3 py-1.5 rounded-md text-xs font-semibold transition">
         <i class="fas fa-paw mr-1.5"></i>Minions
       </button>
@@ -93,17 +93,17 @@
     <div id="fpanel-mounts">
       <div class="flex flex-wrap gap-3 mb-5 items-center">
         <input type="text" id="mount-search" placeholder="Search mount name..."
-               oninput="renderMounts()"
+               data-csp-input="renderMounts()"
                class="bg-neutral-800 border border-neutral-700 text-white text-sm rounded-xl px-4 py-2 w-72 focus:outline-none focus:border-rose-500/60 placeholder-gray-600">
         <div class="flex gap-1.5 flex-wrap">
-          <button onclick="setMountFilter('all')" id="mf-all" class="mf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">All</button>
-          <button onclick="setMountFilter('raid')" id="mf-raid" class="mf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+          <button data-csp-click="setMountFilter('all')" id="mf-all" class="mf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">All</button>
+          <button data-csp-click="setMountFilter('raid')" id="mf-raid" class="mf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
             <i class="fas fa-skull mr-1 text-red-400"></i>Raid Drops
           </button>
-          <button onclick="setMountFilter('trial')" id="mf-trial" class="mf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+          <button data-csp-click="setMountFilter('trial')" id="mf-trial" class="mf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
             <i class="fas fa-bolt mr-1 text-yellow-400"></i>Trial Drops
           </button>
-          <button onclick="setMountFilter('missing')" id="mf-missing" class="mf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+          <button data-csp-click="setMountFilter('missing')" id="mf-missing" class="mf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
             <i class="fas fa-times mr-1 text-rose-400"></i>I'm Missing
           </button>
         </div>
@@ -119,20 +119,20 @@
     <div id="fpanel-minions" class="hidden">
       <div class="flex flex-wrap gap-3 mb-5 items-center">
         <input type="text" id="minion-search" placeholder="Search minion name..."
-               oninput="renderMinions()"
+               data-csp-input="renderMinions()"
                class="bg-neutral-800 border border-neutral-700 text-white text-sm rounded-xl px-4 py-2 w-72 focus:outline-none focus:border-rose-500/60 placeholder-gray-600">
         <div class="flex gap-1.5 flex-wrap">
-          <button onclick="setMinionFilter('all')" id="mnf-all" class="mnf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">All</button>
-          <button onclick="setMinionFilter('raid')" id="mnf-raid" class="mnf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+          <button data-csp-click="setMinionFilter('all')" id="mnf-all" class="mnf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">All</button>
+          <button data-csp-click="setMinionFilter('raid')" id="mnf-raid" class="mnf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
             <i class="fas fa-skull mr-1 text-red-400"></i>Raid Drops
           </button>
-          <button onclick="setMinionFilter('trial')" id="mnf-trial" class="mnf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+          <button data-csp-click="setMinionFilter('trial')" id="mnf-trial" class="mnf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
             <i class="fas fa-bolt mr-1 text-yellow-400"></i>Trial Drops
           </button>
-          <button onclick="setMinionFilter('dungeon')" id="mnf-dungeon" class="mnf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+          <button data-csp-click="setMinionFilter('dungeon')" id="mnf-dungeon" class="mnf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
             <i class="fas fa-dungeon mr-1 text-blue-400"></i>Dungeon Drops
           </button>
-          <button onclick="setMinionFilter('missing')" id="mnf-missing" class="mnf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+          <button data-csp-click="setMinionFilter('missing')" id="mnf-missing" class="mnf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
             <i class="fas fa-times mr-1 text-rose-400"></i>I'm Missing
           </button>
         </div>
@@ -160,10 +160,10 @@
     <!-- View selector -->
     <div class="flex flex-wrap gap-3 mb-5 items-center">
       <div class="flex gap-1 bg-neutral-800 rounded-lg p-1">
-        <button onclick="setClearView('grid')" id="cv-grid" class="cv-btn px-3 py-1.5 rounded-md text-xs font-semibold transition">
+        <button data-csp-click="setClearView('grid')" id="cv-grid" class="cv-btn px-3 py-1.5 rounded-md text-xs font-semibold transition">
           <i class="fas fa-table mr-1.5"></i>FC Grid
         </button>
-        <button onclick="setClearView('my')" id="cv-my" class="cv-btn px-3 py-1.5 rounded-md text-xs font-semibold transition">
+        <button data-csp-click="setClearView('my')" id="cv-my" class="cv-btn px-3 py-1.5 rounded-md text-xs font-semibold transition">
           <i class="fas fa-user mr-1.5"></i>My Clears
         </button>
       </div>
@@ -180,7 +180,7 @@
   {% endif %}
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const MEMBERS = {{ members|safe }};
 const MY_CLEARS_INIT = {{ my_clears|safe }};
 const IS_LOGGED_IN = {% if web_user %}true{% else %}false{% endif %};
@@ -772,7 +772,7 @@ function renderMounts() {
           ${srcText ? `<p class="text-gray-500 text-xs mb-2"><i class="fas fa-map-marker-alt mr-1"></i>${esc(srcText)}</p>` : ''}
           <div class="flex items-center gap-3">
             <div class="flex-1 bg-neutral-800 rounded-full h-1.5">
-              <div class="h-1.5 rounded-full ${pct===100?'bg-green-500':'bg-rose-500'}" style="width:${pct}%"></div>
+              <div class="h-1.5 rounded-full ${pct===100?'bg-green-500':'bg-rose-500'} csp-width-${Math.round(pct)}"></div>
             </div>
             <span class="text-xs text-gray-500 flex-shrink-0">${owners.length}/${MEMBERS.length} FC</span>
           </div>
@@ -858,7 +858,7 @@ function renderMinions() {
           ${srcText ? `<p class="text-gray-500 text-xs mb-2"><i class="fas fa-map-marker-alt mr-1"></i>${esc(srcText)}</p>` : ''}
           <div class="flex items-center gap-3">
             <div class="flex-1 bg-neutral-800 rounded-full h-1.5">
-              <div class="h-1.5 rounded-full ${pct===100?'bg-green-500':'bg-indigo-500'}" style="width:${pct}%"></div>
+              <div class="h-1.5 rounded-full ${pct===100?'bg-green-500':'bg-indigo-500'} csp-width-${Math.round(pct)}"></div>
             </div>
             <span class="text-xs text-gray-500 flex-shrink-0">${owners.length}/${MEMBERS.length} FC</span>
           </div>
@@ -891,7 +891,7 @@ function renderClearCategoryNav() {
   nav.innerHTML = CONTENT_CATEGORIES.map((cat, i) => {
     const colors = CAT_COLORS[cat.color] || CAT_COLORS.blue;
     const isActive = i === activeCatIdx;
-    return `<button onclick="setActiveCategory(${i})" id="catbtn-${i}"
+    return `<button data-csp-click="setActiveCategory(${i})" id="catbtn-${i}"
       class="catbtn px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${isActive ? colors.active : colors.btn}">
       <i class="fas ${cat.icon} mr-1"></i>${esc(cat.label)}
     </button>`;
@@ -924,7 +924,7 @@ function renderMyClearsView(cat, colors, content) {
     return `
     <div class="flex items-center gap-4 p-3 rounded-xl border transition
       ${cleared ? 'bg-green-950/30 border-green-800/40' : 'bg-neutral-900 border-neutral-800'}">
-      <button onclick="toggleClear('${esc(item.key)}')"
+      <button data-csp-click="toggleClear('${esc(item.key)}')"
         class="flex-shrink-0 w-7 h-7 rounded-full border-2 flex items-center justify-center transition
         ${cleared ? 'bg-green-600 border-green-500 text-white' : 'border-neutral-600 text-transparent hover:border-green-500'}"
         ${!IS_LOGGED_IN ? 'disabled title="Log in to report clears"' : !IS_FC_MEMBER ? 'disabled title="FC members only - ask an admin for access"' : ''}>
@@ -939,7 +939,7 @@ function renderMyClearsView(cat, colors, content) {
       </div>
       <div class="flex-shrink-0 flex items-center gap-2">
         <div class="w-20 bg-neutral-800 rounded-full h-1.5">
-          <div class="h-1.5 rounded-full ${colors.bar} transition-all" style="width:${pct}%"></div>
+          <div class="h-1.5 rounded-full ${colors.bar} transition-all csp-width-${Math.round(pct)}"></div>
         </div>
         <span class="text-[10px] text-gray-600 w-10 text-right">${clearers.length}/${MEMBERS.length} FC</span>
       </div>
@@ -962,7 +962,7 @@ function renderGridView(cat, colors, content) {
 
   // Header row with member names
   const headerCols = MEMBERS.map(m =>
-    `<th class="p-2 text-center" style="min-width:60px">
+    `<th class="p-2 text-center" data-csp-style-f083ea255a7f>
       <div class="flex flex-col items-center gap-1">
         ${m.char_avatar
           ? `<img src="${esc(m.char_avatar)}" class="w-8 h-8 rounded-full object-cover">`
@@ -988,9 +988,9 @@ function renderGridView(cat, colors, content) {
     const myCleared = myClears.has(item.key);
 
     return `<tr class="border-b border-neutral-800/50 hover:bg-neutral-800/20 transition">
-      <td class="p-2 pr-4" style="min-width:200px">
+      <td class="p-2 pr-4" data-csp-style-0eddd0ab78c0>
         <div class="flex items-center gap-2">
-          ${IS_FC_MEMBER ? `<button onclick="toggleClear('${esc(item.key)}')"
+          ${IS_FC_MEMBER ? `<button data-csp-click="toggleClear('${esc(item.key)}')"
             class="flex-shrink-0 w-5 h-5 rounded-full border flex items-center justify-center transition text-[9px]
             ${myCleared ? 'bg-green-600 border-green-500 text-white' : 'border-neutral-600 text-transparent hover:border-green-500'}">
             <i class="fas fa-check"></i>
@@ -1005,7 +1005,7 @@ function renderGridView(cat, colors, content) {
       <td class="p-2 pl-4">
         <div class="flex items-center gap-1.5">
           <div class="w-12 bg-neutral-800 rounded-full h-1.5">
-            <div class="h-1.5 rounded-full ${colors.bar}" style="width:${pct}%"></div>
+            <div class="h-1.5 rounded-full ${colors.bar} csp-width-${Math.round(pct)}"></div>
           </div>
           <span class="text-[10px] text-gray-600">${pct}%</span>
         </div>
@@ -1053,9 +1053,12 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .tab-btn { color: #9ca3af; }
 .tab-btn:hover { background: rgba(55,65,81,0.5); color: white; }
 .mf-btn, .mnf-btn, .ftab-btn, .cv-btn { border: 1px solid transparent; }
+
+[data-csp-style-f083ea255a7f] { min-width:60px }
+[data-csp-style-0eddd0ab78c0] { min-width:200px }
 </style>
 {% endblock %}

@@ -1,3 +1,7 @@
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-0694d807b0ca] { min-height: 120px; }
+</style>
 {% extends "questlog_web/fluxer_base_guild.html" %}
 {% load static %}
 
@@ -37,7 +41,7 @@
       <h2 class="text-xl font-bold text-white">
         <i class="fas fa-hashtag text-purple-400 mr-2"></i>Channel Templates
       </h2>
-      <button onclick="openCreateModal('channel')" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="openCreateModal('channel')" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-plus mr-2"></i>New Template
       </button>
     </div>
@@ -56,7 +60,7 @@
       <h2 class="text-xl font-bold text-white">
         <i class="fas fa-user-tag text-yellow-400 mr-2"></i>Role Templates
       </h2>
-      <button onclick="openCreateModal('role')" class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="openCreateModal('role')" class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-plus mr-2"></i>New Template
       </button>
     </div>
@@ -80,7 +84,7 @@
         <h3 class="text-xl font-bold text-white" id="modalTitle">
           <i class="fas fa-plus mr-2"></i>Create Template
         </h3>
-        <button onclick="closeCreateModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeCreateModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times text-xl"></i>
         </button>
       </div>
@@ -122,7 +126,7 @@
           <h4 class="text-lg font-bold text-white">
             <i class="fas fa-folder text-purple-400 mr-2"></i>Categories and Channels
           </h4>
-          <button type="button" onclick="addCategory()" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded-lg text-sm transition">
+          <button type="button" data-csp-click="addCategory()" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded-lg text-sm transition">
             <i class="fas fa-plus mr-1"></i>Add Category
           </button>
         </div>
@@ -137,7 +141,7 @@
           <h4 class="text-lg font-bold text-white">
             <i class="fas fa-user-tag text-yellow-400 mr-2"></i>Roles
           </h4>
-          <button type="button" onclick="addRoleRow()" class="bg-yellow-600 hover:bg-yellow-700 text-white px-3 py-2 rounded-lg text-sm transition">
+          <button type="button" data-csp-click="addRoleRow()" class="bg-yellow-600 hover:bg-yellow-700 text-white px-3 py-2 rounded-lg text-sm transition">
             <i class="fas fa-plus mr-1"></i>Add Role
           </button>
         </div>
@@ -149,17 +153,17 @@
 
     <!-- Modal Footer -->
     <div class="p-6 border-t border-neutral-800 flex gap-3 justify-end flex-shrink-0">
-      <button onclick="closeCreateModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-6 py-2 rounded-lg font-medium transition">
+      <button data-csp-click="closeCreateModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-6 py-2 rounded-lg font-medium transition">
         Cancel
       </button>
-      <button id="saveTemplateBtn" onclick="saveTemplate()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium transition">
+      <button id="saveTemplateBtn" data-csp-click="saveTemplate()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium transition">
         <i class="fas fa-save mr-2"></i>Create Template
       </button>
     </div>
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild_id }}';
 const TEMPLATES_API = `/api/dashboard/fluxer/${GUILD_ID}/templates`;
 
@@ -281,13 +285,13 @@ function renderTemplateGrid(containerId, templates, type, color, icon) {
         <span class="text-gray-500 text-xs">${template.use_count || 0} uses</span>
       </div>
       <div class="flex gap-2">
-        <button onclick="applyTemplate('${type === 'channel' ? 'channels' : 'roles'}', ${template.id})" class="flex-1 bg-${color}-600/20 hover:bg-${color}-600/30 text-${color}-400 py-2 rounded-lg text-sm font-medium transition">
+        <button data-csp-click="applyTemplate('${type === 'channel' ? 'channels' : 'roles'}', ${template.id})" class="flex-1 bg-${color}-600/20 hover:bg-${color}-600/30 text-${color}-400 py-2 rounded-lg text-sm font-medium transition">
           <i class="fas fa-play mr-1"></i>Apply
         </button>
-        <button onclick="editTemplate('${type === 'channel' ? 'channels' : 'roles'}', ${template.id})" class="bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 px-3 py-2 rounded-lg text-sm transition">
+        <button data-csp-click="editTemplate('${type === 'channel' ? 'channels' : 'roles'}', ${template.id})" class="bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 px-3 py-2 rounded-lg text-sm transition">
           <i class="fas fa-edit"></i>
         </button>
-        <button onclick="deleteTemplate('${type === 'channel' ? 'channels' : 'roles'}', ${template.id})" class="bg-red-600/20 hover:bg-red-600/30 text-red-400 px-3 py-2 rounded-lg text-sm transition">
+        <button data-csp-click="deleteTemplate('${type === 'channel' ? 'channels' : 'roles'}', ${template.id})" class="bg-red-600/20 hover:bg-red-600/30 text-red-400 px-3 py-2 rounded-lg text-sm transition">
           <i class="fas fa-trash"></i>
         </button>
       </div>
@@ -347,7 +351,7 @@ function addCategory() {
           <input type="text" class="category-name w-full bg-neutral-900 border border-neutral-600 rounded-lg px-3 py-2 text-white font-medium"
                  placeholder="e.g., Community Chat, Gaming Channels, Staff Area" required>
         </div>
-        <button type="button" onclick="removeCategory(${catId})" class="text-red-400 hover:text-red-300 ml-3">
+        <button type="button" data-csp-click="removeCategory(${catId})" class="text-red-400 hover:text-red-300 ml-3">
           <i class="fas fa-trash text-lg"></i>
         </button>
       </div>
@@ -357,7 +361,7 @@ function addCategory() {
           <label class="text-sm font-medium text-purple-300">
             <i class="fas fa-shield-alt mr-2"></i>Category Role Permissions
           </label>
-          <button type="button" onclick="addCategoryRoleOverride(${catId})" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 rounded text-xs transition">
+          <button type="button" data-csp-click="addCategoryRoleOverride(${catId})" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 rounded text-xs transition">
             <i class="fas fa-plus mr-1"></i>Add Role
           </button>
         </div>
@@ -373,7 +377,7 @@ function addCategory() {
           <label class="text-sm font-medium text-blue-300">
             <i class="fas fa-hashtag mr-2"></i>Channels in this Category
           </label>
-          <button type="button" onclick="addChannelToCategory(${catId})" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-xs transition">
+          <button type="button" data-csp-click="addChannelToCategory(${catId})" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-xs transition">
             <i class="fas fa-plus mr-1"></i>Add Channel
           </button>
         </div>
@@ -417,7 +421,7 @@ function addChannelToCategory(catId) {
                  placeholder="Channel topic">
         </div>
       </div>
-      <button type="button" onclick="removeChannelFromCategory(${channelId})" class="text-red-400 hover:text-red-300">
+      <button type="button" data-csp-click="removeChannelFromCategory(${channelId})" class="text-red-400 hover:text-red-300">
         <i class="fas fa-trash"></i>
       </button>
     </div>
@@ -472,7 +476,7 @@ function addCategoryRoleOverride(catId) {
             </div>
           </div>
         </div>
-        <button type="button" onclick="removeCategoryRoleOverride(${overrideId})" class="text-red-400 hover:text-red-300">
+        <button type="button" data-csp-click="removeCategoryRoleOverride(${overrideId})" class="text-red-400 hover:text-red-300">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -522,13 +526,13 @@ function addRoleRow() {
               Role Permissions <span class="text-gray-500">(server-wide)</span>
             </label>
             <select multiple class="role-permissions w-full bg-neutral-900 border border-neutral-600 rounded px-3 py-2 text-white text-sm"
-                    style="min-height: 120px;">
+                    data-csp-style-0694d807b0ca>
               ${permissionsOptions}
             </select>
             <p class="text-xs text-gray-500 mt-1">Hold Ctrl/Cmd to select multiple. Leave empty for no special permissions.</p>
           </div>
         </div>
-        <button type="button" onclick="removeRole(${id})" class="text-red-400 hover:text-red-300 mt-6">
+        <button type="button" data-csp-click="removeRole(${id})" class="text-red-400 hover:text-red-300 mt-6">
           <i class="fas fa-trash"></i>
         </button>
       </div>

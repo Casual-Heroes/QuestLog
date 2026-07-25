@@ -17,7 +17,7 @@
         <p class="text-gray-500 text-sm">Relay messages between Discord, Fluxer, and Matrix channels.</p>
       </div>
     </div>
-    <button onclick="openCreateModal()"
+    <button data-csp-click="openCreateModal()"
             class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
       <i class="fas fa-plus mr-2"></i>New Bridge
     </button>
@@ -48,12 +48,12 @@
       <h3 class="text-xl font-bold text-white" id="modalTitle">
         <i class="fas fa-plus text-purple-400 mr-2"></i>New Bridge
       </h3>
-      <button onclick="closeModal()" class="text-gray-400 hover:text-white">
+      <button data-csp-click="closeModal()" class="text-gray-400 hover:text-white">
         <i class="fas fa-times"></i>
       </button>
     </div>
 
-    <form id="bridgeForm" class="space-y-4" onsubmit="saveBridge(event)">
+    <form id="bridgeForm" class="space-y-4" data-csp-submit="saveBridge(event)">
       <input type="hidden" id="bridgeId">
 
       <div>
@@ -127,7 +127,7 @@
       <div id="formError" class="text-red-400 text-sm hidden"></div>
 
       <div class="flex justify-end gap-3 pt-2">
-        <button type="button" onclick="closeModal()" class="px-4 py-2 text-gray-400 hover:text-white">Cancel</button>
+        <button type="button" data-csp-click="closeModal()" class="px-4 py-2 text-gray-400 hover:text-white">Cancel</button>
         <button type="submit" class="bg-purple-600 hover:bg-purple-700 text-white px-6 py-2 rounded-lg font-medium transition">
           <i class="fas fa-save mr-2"></i>Save
         </button>
@@ -136,7 +136,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild_id }}';
 const CHANNELS = JSON.parse('{{ channels_json|escapejs }}');
 const MATRIX_SPACES = JSON.parse('{{ matrix_spaces_json|escapejs }}');
@@ -380,15 +380,15 @@ async function loadBridges() {
             ${dirs.length ? `<div class="flex flex-wrap items-center gap-3 text-xs">${dirs.join('')}</div>` : ''}
           </div>
           <div class="flex gap-2 flex-shrink-0">
-            <button onclick="toggleEnabled(${b.id}, ${b.enabled})"
+            <button data-csp-click="toggleEnabled(${b.id}, ${b.enabled})"
                     class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-800 hover:bg-neutral-700 text-gray-300 transition">
               ${b.enabled ? 'Disable' : 'Enable'}
             </button>
-            <button onclick="openEditModal(${b.id})"
+            <button data-csp-click="openEditModal(${b.id})"
                     class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-800 hover:bg-neutral-700 text-gray-300 transition">
               <i class="fas fa-edit"></i>
             </button>
-            <button onclick="deleteBridge(${b.id})"
+            <button data-csp-click="deleteBridge(${b.id})"
                     class="text-xs px-3 py-1.5 rounded border border-red-800/50 bg-red-900/20 hover:bg-red-900/40 text-red-400 transition">
               <i class="fas fa-trash"></i>
             </button>

@@ -8,6 +8,7 @@ import unicodedata
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import quote
 
 from django.shortcuts import render, redirect
 from django.http import JsonResponse
@@ -15,7 +16,8 @@ from django.views.decorators.csrf import ensure_csrf_cookie, csrf_exempt
 from django.views.decorators.http import require_http_methods
 from django.conf import settings as django_settings
 from django_ratelimit.decorators import ratelimit
-from sqlalchemy import or_, and_, text, bindparam
+from sqlalchemy import or_, and_, text, bindparam, func
+from sqlalchemy.exc import SQLAlchemyError
 
 from .models import (
     WebCreatorProfile, PlatformType, WebLFGGroup, WebLFGMember,
@@ -28,7 +30,7 @@ from .models import (
 )
 from app.db import get_db_session
 from .helpers import (
-    web_login_required, web_verified_required, require_verified, add_web_user_context, safe_int, EXCLUDED_USER_IDS,
+    web_login_required, web_verified_required, api_login_required, require_verified, add_web_user_context, safe_int, EXCLUDED_USER_IDS,
     fluxer_login_required, create_notification, sanitize_text,
 )
 from .fluxer_webhooks import queue_lfg_embed_edit_for_group as _queue_lfg_embed_edit
@@ -687,36 +689,14 @@ def _effective_err_reinforce_type(affinity, stored_type, fated_type=None):
 @add_web_user_context
 def home(request):
     """Casual Heroes / QuestLog landing page - accessible to all users."""
-    # Load the primary community to drive the hub banner
-    primary_community = None
-    try:
-        from .models import WebCommunity
-        with get_db_session() as db:
-            # Site owner (id=1) primary community drives the landing page hub banner
-            c = db.query(WebCommunity).filter_by(
-                is_primary=True,
-                network_status='approved',
-                is_active=True,
-                owner_id=1,
-            ).first()
-            if c:
-                # Resolve enum to string for template use
-                plat = c.platform.value if hasattr(c.platform, 'value') else str(c.platform)
-                primary_community = {
-                    'name': c.name,
-                    'platform': plat,
-                    'icon_url': c.icon_url or '',
-                    'invite_url': c.invite_url or '',
-                    'short_description': c.short_description or '',
-                }
-    except Exception as _e:
-        logger.error(f"home: failed to load primary_community: {_e}")
+    from .landing_context import build_public_landing_context
 
-    return render(request, 'questlog_web/landing.html', {
+    context = {
         'web_user': request.web_user,
         'active_page': 'home',
-        'primary_community': primary_community,
-    })
+    }
+    context.update(build_public_landing_context())
+    return render(request, 'questlog_web/landing.html', context)
 
 
 @add_web_user_context
@@ -731,6 +711,664 @@ def community_guidelines(request):
 # =============================================================================
 # DISCOVERY VIEW
 # =============================================================================
+
+def _questlog_game_destination(game_name):
+    """Return the most useful QuestLog destination for a game name."""
+    name = (game_name or '').strip().lower()
+    if not name:
+        return 'generic'
+    if 'final fantasy xiv' in name or name in {'ffxiv', 'final fantasy 14'}:
+        return 'ffxiv'
+    soulslike_names = (
+        'elden ring', 'nightreign', 'dark souls', "demon's souls", 'demons souls',
+        'bloodborne', 'sekiro', 'lies of p', 'lords of the fallen', 'nioh',
+    )
+    if any(value in name for value in soulslike_names):
+        return 'soulslike'
+    survival_names = (
+        'palworld', 'enshrouded', 'minecraft', 'valheim', 'ark:', 'ark survival',
+        'rust', '7 days to die', 'sons of the forest', 'the forest', 'grounded',
+        'conan exiles', 'v rising', 'raft', 'dayz', 'project zomboid', 'soulmask',
+        'once human', 'voyagers of nera', 'smalland', 'icarus', 'terraria',
+    )
+    if any(value in name for value in survival_names):
+        return 'survival'
+    return 'generic'
+
+
+def _questlog_destination_card(game):
+    """Build one homepage destination card around a game the member plays."""
+    game_name = (game or {}).get('name') or 'Your game'
+    destination = (game or {}).get('destination') or _questlog_game_destination(game_name)
+    if destination == 'soulslike':
+        return {
+            'destination': destination,
+            'game_name': game_name,
+            'eyebrow': 'Track the journey',
+            'title': f'{game_name} tools',
+            'description': 'Continue a run, update a build, track progress, or find other players.',
+            'href': '/soulslike/',
+            'action': 'Open SoulsLike tools',
+            'icon': 'skull',
+        }
+    if destination == 'ffxiv':
+        return {
+            'destination': destination,
+            'game_name': game_name,
+            'eyebrow': 'Tools and community',
+            'title': 'Final Fantasy XIV',
+            'description': 'Open collection, progression, FC recruiting, guide, and community tools.',
+            'href': '/ffxiv/tools/',
+            'action': 'Open FFXIV tools',
+            'icon': 'toolbox',
+        }
+    if destination == 'survival':
+        return {
+            'destination': destination,
+            'game_name': game_name,
+            'eyebrow': 'Servers and players',
+            'title': game_name,
+            'description': 'Check hosted servers, find players, and open available survival tools.',
+            'href': '/survival/',
+            'action': 'Open survival tools',
+            'icon': 'server',
+        }
+    return {
+        'destination': destination,
+        'game_name': game_name,
+        'eyebrow': 'Play together',
+        'title': game_name,
+        'description': 'Find players, groups, communities, creators, and posts for this game.',
+        'href': '/lfg/',
+        'action': 'Find people to play with',
+        'icon': 'users',
+    }
+
+
+def _build_member_home_state(web_user):
+    """Build the signed-in homepage's next-action state from durable web data."""
+    state = {
+        'stage': 'start',
+        'game_count': 0,
+        'community_count': 0,
+        'active_group': None,
+        'active_run': None,
+        'latest_build': None,
+        'focus_game': '',
+        'focus_destination': 'generic',
+        'recent_games': [],
+        'personalized_destinations': [],
+        'games_ready': False,
+        'people_ready': False,
+        'profile_ready': False,
+        'is_creator': False,
+        'home_mode': 'start',
+        'game_member_count': 0,
+        'play_together_count': 0,
+        'completed_steps': 0,
+    }
+    if not web_user:
+        return state
+
+    try:
+        from .models import WebUserGame
+        user_id = web_user.id
+        with get_db_session() as db:
+            available_soulslike_tables = {
+                row[0]
+                for row in db.execute(text("""
+                    SELECT TABLE_NAME
+                    FROM information_schema.TABLES
+                    WHERE TABLE_SCHEMA = DATABASE()
+                      AND TABLE_NAME IN (
+                          'sl_collection_sessions',
+                          'sl_er_builds',
+                          'sl_err_builds'
+                      )
+                """)).fetchall()
+            }
+            game_count = db.query(WebUserGame).filter(
+                WebUserGame.web_user_id == user_id,
+            ).count()
+            focus_game_row = db.query(WebUserGame).filter(
+                WebUserGame.web_user_id == user_id,
+                WebUserGame.status.in_(['playing', 'play_together']),
+            ).order_by(
+                WebUserGame.is_favorite.desc(),
+                WebUserGame.updated_at.desc(),
+            ).first()
+            recent_game_rows = db.query(WebUserGame).filter(
+                WebUserGame.web_user_id == user_id,
+            ).order_by(
+                WebUserGame.is_favorite.desc(),
+                WebUserGame.updated_at.desc(),
+            ).limit(4).all()
+            creator_profile = db.query(WebCreatorProfile).filter(
+                WebCreatorProfile.user_id == user_id,
+            ).first()
+            community_count = db.query(WebCommunityMember).filter(
+                WebCommunityMember.user_id == user_id,
+            ).count()
+            active_group_row = db.query(WebLFGGroup).outerjoin(
+                WebLFGMember,
+                WebLFGMember.group_id == WebLFGGroup.id,
+            ).filter(
+                or_(
+                    WebLFGGroup.creator_id == user_id,
+                    and_(
+                        WebLFGMember.user_id == user_id,
+                        WebLFGMember.status.in_(['joined', 'confirmed']),
+                    ),
+                ),
+                WebLFGGroup.status.in_(['open', 'full', 'started']),
+            ).order_by(
+                WebLFGGroup.scheduled_time.asc(),
+                WebLFGGroup.updated_at.desc(),
+            ).first()
+            focus_game = web_user.current_game or (
+                focus_game_row.name if focus_game_row else ''
+            )
+            game_member_count = 0
+            play_together_count = 0
+            if focus_game:
+                normalized_focus = focus_game.strip().lower()
+                game_member_count = db.query(WebUserGame.web_user_id).filter(
+                    func.lower(WebUserGame.name) == normalized_focus,
+                    WebUserGame.web_user_id != user_id,
+                ).distinct().count()
+                play_together_count = db.query(WebUserGame.web_user_id).filter(
+                    func.lower(WebUserGame.name) == normalized_focus,
+                    WebUserGame.web_user_id != user_id,
+                    WebUserGame.status == 'play_together',
+                ).distinct().count()
+
+        active_run = None
+        latest_build = None
+        if 'sl_collection_sessions' in available_soulslike_tables:
+            with get_db_session() as db:
+                row = db.execute(text("""
+                    SELECT session_token, build_name, game_mode, death_count
+                    FROM sl_collection_sessions
+                    WHERE user_id=:uid AND ended_at IS NULL
+                    ORDER BY started_at DESC
+                    LIMIT 1
+                """), {'uid': user_id}).fetchone()
+                if row:
+                    active_run = {
+                        'token': row[0],
+                        'build_name': row[1] or 'Active SoulsLike Run',
+                        'game_mode': row[2] or 'vanilla',
+                        'deaths': row[3] or 0,
+                    }
+
+        if {'sl_er_builds', 'sl_err_builds'} <= available_soulslike_tables:
+            with get_db_session() as db:
+                row = db.execute(text("""
+                    SELECT id, name, total_level, share_token, game_mode
+                    FROM (
+                        SELECT id, name, total_level, share_token, 'vanilla' AS game_mode, updated_at
+                        FROM sl_er_builds WHERE user_id=:uid
+                        UNION ALL
+                        SELECT id, name, total_level, share_token, 'err' AS game_mode, updated_at
+                        FROM sl_err_builds WHERE user_id=:uid
+                    ) builds
+                    ORDER BY updated_at DESC
+                    LIMIT 1
+                """), {'uid': user_id}).fetchone()
+                if row:
+                    latest_build = {
+                        'id': row[0],
+                        'name': row[1],
+                        'level': row[2],
+                        'share_token': row[3],
+                        'game_mode': row[4],
+                    }
+
+        recent_games = [{
+            'id': game.id,
+            'igdb_id': game.igdb_id,
+            'steam_app_id': game.steam_app_id,
+            'name': game.name,
+            'cover_url': game.cover_url,
+            'status': game.status,
+            'destination': _questlog_game_destination(game.name),
+            'is_favorite': bool(game.is_favorite),
+        } for game in recent_game_rows]
+        if web_user.current_game and not any(
+            game['name'].lower() == web_user.current_game.lower()
+            for game in recent_games
+        ):
+            recent_games.insert(0, {
+                'id': None,
+                'igdb_id': None,
+                'steam_app_id': web_user.current_game_appid,
+                'name': web_user.current_game,
+                'cover_url': None,
+                'status': 'playing',
+                'destination': _questlog_game_destination(web_user.current_game),
+            })
+            recent_games = recent_games[:4]
+        personalized_destinations = []
+        seen_destinations = set()
+        for game in recent_games:
+            destination_key = game['destination']
+            if destination_key == 'generic':
+                destination_key = f"generic:{game['name'].strip().lower()}"
+            if destination_key in seen_destinations:
+                continue
+            seen_destinations.add(destination_key)
+            personalized_destinations.append(_questlog_destination_card(game))
+            if len(personalized_destinations) >= 3:
+                break
+        games_ready = bool(game_count or focus_game)
+        people_ready = bool(
+            community_count
+            or active_group_row
+            or web_user.primary_community_id
+        )
+        profile_ready = bool(
+            web_user.avatar_url
+            and web_user.bio
+            and (games_ready or (web_user.favorite_games or '[]') != '[]')
+        )
+
+        if not games_ready:
+            stage = 'start'
+        elif not people_ready:
+            stage = 'connect'
+        else:
+            stage = 'continue'
+
+        if active_run:
+            home_mode = 'journey'
+        elif active_group_row:
+            home_mode = 'group'
+        elif creator_profile and web_user.is_live:
+            home_mode = 'creator_live'
+        elif creator_profile:
+            home_mode = 'creator'
+        elif games_ready:
+            home_mode = 'continue'
+        else:
+            home_mode = 'start'
+
+        return {
+            'stage': stage,
+            'game_count': game_count,
+            'community_count': community_count,
+            'active_group': {
+                'title': active_group_row.title,
+                'game_name': active_group_row.game_name,
+                'share_token': active_group_row.share_token,
+                'current_size': active_group_row.current_size,
+                'group_size': active_group_row.group_size,
+                'scheduled_time': active_group_row.scheduled_time,
+            } if active_group_row else None,
+            'active_run': active_run,
+            'latest_build': latest_build,
+            'focus_game': focus_game,
+            'focus_destination': _questlog_game_destination(focus_game),
+            'recent_games': recent_games,
+            'personalized_destinations': personalized_destinations,
+            'games_ready': games_ready,
+            'people_ready': people_ready,
+            'profile_ready': profile_ready,
+            'is_creator': bool(creator_profile),
+            'home_mode': home_mode,
+            'game_member_count': game_member_count,
+            'play_together_count': play_together_count,
+            'completed_steps': sum((games_ready, people_ready, profile_ready)),
+        }
+    except Exception as e:
+        logger.warning('discover member home state failed for user %s: %s', web_user.id, e)
+        return state
+
+
+def _build_member_people_state(web_user):
+    """Return privacy-aware people and community context for the member homepage."""
+    state = {
+        'featured_gamers': [],
+        'newcomers': [],
+        'self_preview': None,
+    }
+    if not web_user:
+        return state
+
+    try:
+        from .models import WebUser, WebUserGame, WebFollow, WebUserBlock
+
+        current_uid = web_user.id
+        with get_db_session() as db:
+            blocked_ids = set()
+            for block in db.query(WebUserBlock).filter(
+                or_(
+                    WebUserBlock.blocker_id == current_uid,
+                    WebUserBlock.blocked_id == current_uid,
+                )
+            ).all():
+                blocked_ids.add(
+                    block.blocker_id
+                    if block.blocked_id == current_uid
+                    else block.blocked_id
+                )
+
+            excluded_ids = set(EXCLUDED_USER_IDS) | blocked_ids | {current_uid}
+            eligible = db.query(WebUser).filter(
+                WebUser.is_banned == False,
+                WebUser.is_disabled == False,
+                WebUser.is_hidden == False,
+                WebUser.email_verified == True,
+                WebUser.allow_discovery == True,
+                ~WebUser.id.in_(excluded_ids),
+            )
+            candidate_users = eligible.order_by(
+                WebUser.last_login_at.desc(),
+                WebUser.updated_at.desc(),
+            ).limit(80).all()
+            newcomer_users = eligible.order_by(WebUser.created_at.desc()).limit(4).all()
+
+            all_users = []
+            seen_user_ids = set()
+            for user in candidate_users + newcomer_users:
+                if user.id not in seen_user_ids:
+                    all_users.append(user)
+                    seen_user_ids.add(user.id)
+            user_ids = [user.id for user in all_users]
+            context_user_ids = list(dict.fromkeys(user_ids + [current_uid]))
+
+            library_rows = []
+            community_rows = []
+            following_ids = set()
+            friend_counts = {}
+            if context_user_ids:
+                library_rows = db.query(WebUserGame).filter(
+                    WebUserGame.web_user_id.in_(context_user_ids),
+                ).order_by(
+                    WebUserGame.is_favorite.desc(),
+                    WebUserGame.updated_at.desc(),
+                ).all()
+                community_rows = db.query(
+                    WebCommunityMember.user_id,
+                    WebCommunity.name,
+                    WebCommunity.icon_url,
+                    WebCommunity.platform,
+                ).join(
+                    WebCommunity,
+                    WebCommunity.id == WebCommunityMember.community_id,
+                ).filter(
+                    WebCommunityMember.user_id.in_(context_user_ids),
+                    WebCommunity.is_active == True,
+                    WebCommunity.is_banned == False,
+                    WebCommunity.network_status == 'approved',
+                ).all()
+                if user_ids:
+                    following_ids = {
+                        row[0]
+                        for row in db.query(WebFollow.following_id).filter(
+                            WebFollow.follower_id == current_uid,
+                            WebFollow.following_id.in_(user_ids),
+                        ).all()
+                    }
+                    mutual_rows = db.execute(text("""
+                        SELECT outgoing.follower_id, COUNT(*) AS friend_count
+                        FROM web_follows outgoing
+                        JOIN web_follows incoming
+                          ON incoming.follower_id = outgoing.following_id
+                         AND incoming.following_id = outgoing.follower_id
+                        WHERE outgoing.follower_id IN :user_ids
+                        GROUP BY outgoing.follower_id
+                    """).bindparams(bindparam('user_ids', expanding=True)), {
+                        'user_ids': user_ids,
+                    }).fetchall()
+                    friend_counts = {row[0]: row[1] for row in mutual_rows}
+
+            libraries = {}
+            current_library_names = set()
+            for game in library_rows:
+                normalized_name = (game.name or '').strip().lower()
+                if game.web_user_id == current_uid:
+                    if normalized_name:
+                        current_library_names.add(normalized_name)
+                libraries.setdefault(game.web_user_id, []).append(game)
+
+            communities = {}
+            for user_id, name, icon_url, platform in community_rows:
+                communities.setdefault(user_id, []).append({
+                    'name': name,
+                    'icon_url': icon_url or '',
+                    'platform': platform.value if hasattr(platform, 'value') else str(platform),
+                })
+            current_community_names = {
+                item['name'].strip().lower()
+                for item in communities.get(current_uid, [])
+                if item.get('name')
+            }
+
+            def parse_json_list(raw_value):
+                if not raw_value:
+                    return []
+                try:
+                    value = json.loads(raw_value)
+                    return value if isinstance(value, list) else []
+                except (TypeError, ValueError):
+                    return []
+
+            def public_games_for(user, own_profile=False):
+                favorite_games = parse_json_list(user.favorite_games)
+                games = []
+                for game in favorite_games:
+                    if isinstance(game, dict) and game.get('name'):
+                        games.append({
+                            'name': game['name'],
+                            'cover_url': game.get('cover_url') or '',
+                        })
+                    elif isinstance(game, str) and game.strip():
+                        games.append({'name': game.strip(), 'cover_url': ''})
+                if not games and (own_profile or user.share_steam_library):
+                    games = [{
+                        'name': game.name,
+                        'cover_url': game.cover_url or '',
+                    } for game in libraries.get(user.id, [])]
+                return games[:3]
+
+            def serialize_member(user, own_profile=False):
+                user_library = libraries.get(user.id, [])
+                visible_library_names = set()
+                if own_profile or user.share_steam_library:
+                    visible_library_names = {
+                        (game.name or '').strip().lower()
+                        for game in user_library
+                        if game.name
+                    }
+                favorite_names = {
+                    game['name'].strip().lower()
+                    for game in public_games_for(user, own_profile=own_profile)
+                    if game.get('name')
+                }
+                visible_game_names = visible_library_names | favorite_names
+                common_game_names = sorted(
+                    visible_game_names & current_library_names
+                )
+                playstyle = parse_json_list(user.playstyle)
+                if not playstyle and user.playstyle:
+                    playstyle = [user.playstyle]
+                current_playstyle = parse_json_list(web_user.playstyle)
+                if not current_playstyle and web_user.playstyle:
+                    current_playstyle = [web_user.playstyle]
+                normalized_current_playstyle = {
+                    str(value).strip().lower()
+                    for value in current_playstyle
+                    if str(value).strip()
+                }
+                matching_playstyle = [
+                    str(value).strip()
+                    for value in playstyle
+                    if str(value).strip().lower() in normalized_current_playstyle
+                ]
+                member_communities = communities.get(user.id, [])
+                shared_communities = [
+                    item['name']
+                    for item in member_communities
+                    if item.get('name', '').strip().lower() in current_community_names
+                ]
+                current_game_match = bool(
+                    user.show_playing_status
+                    and user.current_game
+                    and user.current_game.strip().lower() in current_library_names
+                )
+                reasons = []
+                if common_game_names:
+                    count = len(common_game_names)
+                    reasons.append(
+                        f"{count} game{'s' if count != 1 else ''} in common"
+                    )
+                if shared_communities:
+                    reasons.append(f"Both in {shared_communities[0]}")
+                if matching_playstyle:
+                    reasons.append(f"{matching_playstyle[0]} playstyle")
+                if current_game_match:
+                    reasons.append(f"Playing {user.current_game}")
+                if user.is_live:
+                    reasons.insert(0, 'Live now')
+                recommendation_score = (
+                    len(common_game_names) * 20
+                    + len(shared_communities) * 12
+                    + len(matching_playstyle) * 6
+                    + (15 if current_game_match else 0)
+                    + (8 if user.is_live else 0)
+                    + (2 if user.id in following_ids else 0)
+                )
+                return {
+                    'id': user.id,
+                    'username': user.username,
+                    'display_name': user.display_name or user.username,
+                    'avatar_url': user.avatar_url or user.steam_avatar or '',
+                    'banner_url': user.banner_url or '',
+                    'bio': (user.bio or '')[:180],
+                    'level': user.web_level or 1,
+                    'legacy_score': user.legacy_score or 0,
+                    'follower_count': user.follower_count or 0,
+                    'following_count': user.following_count or 0,
+                    'friend_count': friend_counts.get(user.id, 0),
+                    'post_count': user.post_count or 0,
+                    'common_games': len(common_game_names),
+                    'common_game_names': common_game_names[:3],
+                    'top_games': public_games_for(user, own_profile=own_profile),
+                    'communities': member_communities[:3],
+                    'community_count': len(member_communities),
+                    'shared_communities': shared_communities[:2],
+                    'playstyle': playstyle[:3],
+                    'matching_playstyle': matching_playstyle[:2],
+                    'platforms': parse_json_list(user.gaming_platforms)[:4],
+                    'current_game': (
+                        user.current_game
+                        if user.show_playing_status and user.current_game
+                        else ''
+                    ),
+                    'is_live': bool(user.is_live),
+                    'live_url': user.live_url or '',
+                    'joined_label': (
+                        time.strftime('%b %Y', time.gmtime(user.created_at))
+                        if user.created_at else ''
+                    ),
+                    'is_following': user.id in following_ids,
+                    'recommendation_reasons': reasons[:3],
+                    'recommendation_score': recommendation_score,
+                }
+
+            import random as _random
+            ranked_members = [serialize_member(user) for user in candidate_users]
+            _random.shuffle(ranked_members)
+            ranked_members.sort(
+                key=lambda member: member['recommendation_score'],
+                reverse=True,
+            )
+            state['featured_gamers'] = ranked_members[:2]
+            state['newcomers'] = [serialize_member(user) for user in newcomer_users]
+            state['self_preview'] = serialize_member(web_user, own_profile=True)
+    except Exception as e:
+        logger.warning(
+            'discover people state failed for user %s: %s',
+            web_user.id,
+            e,
+        )
+    return state
+
+
+def _build_member_announcement_preview():
+    """Return the three newest curated updates for the homepage rail."""
+    try:
+        from .models import WebSiteAnnouncement
+
+        with get_db_session() as db:
+            rows = db.query(WebSiteAnnouncement).order_by(
+                WebSiteAnnouncement.created_at.desc()
+            ).limit(3).all()
+            return [{
+                'id': row.id,
+                'title': row.title,
+                'category': row.category,
+                'is_pinned': row.is_pinned,
+                'created_at': row.created_at,
+            } for row in rows]
+    except Exception as e:
+        logger.warning('discover announcement preview failed: %s', e)
+        return []
+
+
+_MEMBER_HOME_INTERACTIONS = {
+    'active_group_opened',
+    'active_run_opened',
+    'build_opened',
+    'community_opened',
+    'creator_opened',
+    'destination_action',
+    'game_context_restored',
+    'game_saved',
+    'game_selected',
+    'group_signal_opened',
+    'live_creator_opened',
+    'person_followed',
+    'person_profile_opened',
+    'play_together_opened',
+    'server_status_opened',
+}
+_MEMBER_HOME_CONTEXTS = {
+    'none',
+    'soulslike',
+    'ffxiv',
+    'survival',
+    'generic',
+    'community',
+    'creator',
+    'group',
+    'profile',
+}
+
+
+@api_login_required
+@require_http_methods(['POST'])
+@ratelimit(key='ip', rate='120/h', block=True)
+def api_member_home_interaction(request):
+    """Record a small allowlisted homepage event without IP collection."""
+    try:
+        payload = json.loads(request.body or b'{}')
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+    event_name = str(payload.get('event') or '').strip()
+    context = str(payload.get('context') or 'none').strip().lower()
+    if event_name not in _MEMBER_HOME_INTERACTIONS:
+        return JsonResponse({'error': 'Unsupported event'}, status=400)
+    if context not in _MEMBER_HOME_CONTEXTS:
+        context = 'none'
+    from app.pageview_middleware import record_product_interaction
+    record_product_interaction(
+        event_name,
+        user_id=request.web_user.id,
+        context=context,
+    )
+    return JsonResponse({'success': True})
+
 
 @add_web_user_context
 def discover(request):
@@ -765,7 +1403,9 @@ def discover(request):
                 WebUser, WebUser.id == WebCreatorProfile.user_id
             ).filter(
                 WebCreatorProfile.allow_discovery == True,
+                WebUser.allow_discovery == True,
                 WebUser.is_banned == False,
+                WebUser.is_disabled == False,
                 WebUser.is_hidden == False,
             ).order_by(
                 WebUser.is_live.desc(),
@@ -798,12 +1438,13 @@ def discover(request):
                     'username': u.username,
                     'display_name': cp.display_name or u.username,
                     'avatar_url': resolved_avatar,
+                    'is_live': bool(u.is_live),
                     'is_cotm': bool(cp.is_current_cotm),
                     'is_cotw': bool(cp.is_current_cotw),
                     'current_game': u.current_game or '',
                     'platform': platform,
                     'stream_url': stream_url,
-                    'follower_count': cp.follower_count or 0,
+                    'follower_count': u.follower_count or cp.follower_count or 0,
                 }
 
                 if u.is_live and len(live_streamers) < 4:
@@ -841,6 +1482,7 @@ def discover(request):
                     'group_size': g.group_size,
                     'slots_left': slots_left,
                     'status': g.status,
+                    'scheduled_time': g.scheduled_time,
                     'created_at': g.created_at,
                     'urgency': urgency,
                 })
@@ -930,6 +1572,8 @@ def discover(request):
 
     except Exception as e:
         logger.error('discover view error: %s', e)
+
+    member_home = _build_member_home_state(request.web_user)
 
     # Game server strip is loaded client-side via JS after page load to avoid blocking LCP
 
@@ -1203,7 +1847,10 @@ def discover(request):
                 WebUser, WebUser.id == WebCreatorProfile.user_id
             ).filter(
                 WebCreatorProfile.allow_discovery == True,
+                WebUser.allow_discovery == True,
                 WebUser.is_banned == False,
+                WebUser.is_disabled == False,
+                WebUser.is_hidden == False,
             ).order_by(
                 WebUser.is_live.desc(),
                 WebCreatorProfile.is_current_cotm.desc(),
@@ -1235,12 +1882,13 @@ def discover(request):
                     'username': u.username,
                     'display_name': cp.display_name or u.username,
                     'avatar_url': resolved_avatar,
+                    'is_live': bool(u.is_live),
                     'is_cotm': bool(cp.is_current_cotm),
                     'is_cotw': bool(cp.is_current_cotw),
                     'current_game': u.current_game or '',
                     'platform': platform,
                     'stream_url': stream_url,
-                    'follower_count': cp.follower_count or 0,
+                    'follower_count': u.follower_count or cp.follower_count or 0,
                 }
 
                 if u.is_live and len(live_streamers) < 4:
@@ -1488,10 +2136,10 @@ def discover(request):
                 _threading.Thread(target=_fill_pool, daemon=True).start()
             # Return empty widgets this request - next request will have cache
         else:
-            owned_counts = _Counter(_pool['owned_counts'])
-            hours_totals = _Counter(_pool['hours_totals'])
+            owned_counts = Counter(_pool['owned_counts'])
+            hours_totals = Counter(_pool['hours_totals'])
             game_names = _pool['game_names']
-            picks_owned = _Counter(_pool['picks_owned'])
+            picks_owned = Counter(_pool['picks_owned'])
             picks_names = _pool['picks_names']
             adult_ids = set(_pool['adult_ids'])
             mp_ids = set(_pool['mp_ids'])
@@ -1529,6 +2177,70 @@ def discover(request):
                 ]
     except Exception as e:
         logger.error('discover steam widgets error: %s', e)
+
+    member_home = _build_member_home_state(request.web_user)
+    member_people = _build_member_people_state(request.web_user)
+    member_announcements = _build_member_announcement_preview()
+    member_lfg_groups = lfg_groups
+    if member_home['recent_games']:
+        game_names = {
+            game['name'].strip().lower()
+            for game in member_home['recent_games']
+            if game.get('name')
+        }
+        matching_groups = [
+            group for group in lfg_groups
+            if (group.get('game_name') or '').strip().lower() in game_names
+        ]
+        if matching_groups:
+            member_lfg_groups = matching_groups
+            member_home['activity_is_personalized'] = True
+        else:
+            member_home['activity_is_personalized'] = False
+    else:
+        member_home['activity_is_personalized'] = False
+
+    member_signals = []
+    if member_home.get('active_run'):
+        member_signals.append({
+            'icon': 'route',
+            'color': 'amber',
+            'label': 'Active run',
+            'value': f"{member_home['active_run']['deaths']} deaths",
+            'href': f"/soulslike/runs/{member_home['active_run']['token']}/",
+            'event': 'active_run_opened',
+        })
+    if member_home.get('play_together_count'):
+        count = member_home['play_together_count']
+        member_signals.append({
+            'icon': 'user-group',
+            'color': 'emerald',
+            'label': member_home.get('focus_game') or 'Your game',
+            'value': f"{count} want{'s' if count == 1 else ''} to play together",
+            'href': f"/gamers/?game={quote(member_home.get('focus_game', ''))}",
+            'event': 'play_together_opened',
+        })
+    if member_lfg_groups:
+        count = len(member_lfg_groups)
+        member_signals.append({
+            'icon': 'users',
+            'color': 'emerald',
+            'label': 'Groups forming',
+            'value': f"{count} open now",
+            'href': '/lfg/',
+            'event': 'group_signal_opened',
+        })
+    if live_streamers:
+        count = len(live_streamers)
+        member_signals.append({
+            'icon': 'broadcast-tower',
+            'color': 'rose',
+            'label': 'Creators live',
+            'value': f"{count} streaming now",
+            'href': '/creators/',
+            'event': 'live_creator_opened',
+        })
+    member_signals = member_signals[:4]
 
     # Server-side spotlight indie card for LCP - renders in HTML so browser sees
     # the cover image at parse time, no async JS fetch chain needed.
@@ -1583,6 +2295,10 @@ def discover(request):
         'live_streamers': live_streamers,
         'recently_streamed': recently_streamed,
         'lfg_groups': lfg_groups,
+        'member_lfg_groups': member_lfg_groups,
+        'member_people': member_people,
+        'member_signals': member_signals,
+        'member_announcements': member_announcements,
         'active_games': active_games,
         'featured_communities': featured_communities,
         'community_counts': community_counts,
@@ -1592,6 +2308,7 @@ def discover(request):
         'community_picks': community_picks,
         'server_indie_spotlight': server_indie_spotlight,
         'server_indie_spotlight_label': server_indie_spotlight_label,
+        'member_home': member_home,
     }
     return render(request, 'questlog_web/discover.html', context)
 
@@ -2299,7 +3016,20 @@ def network_leaderboard(request):
             ), {'xp': request.web_user.web_xp or 0, 'excl': tuple(EXCLUDED_USER_IDS) or (0,)}).scalar()
 
         # Top 3 communities: one entry per owner (their highest-XP primary community).
-        community_rows = db.execute(text("""
+        # fluxer_member_xp is owned by the Fluxer bot and is not part of the
+        # website's SQLAlchemy metadata. Fresh isolated staging databases may
+        # legitimately omit it. Keep the network leaderboard useful with the
+        # website and Discord data instead of failing the entire page.
+        has_fluxer_member_xp = bool(db.execute(text("""
+            SELECT 1
+            FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA=DATABASE()
+              AND TABLE_NAME='fluxer_member_xp'
+            LIMIT 1
+        """)).fetchone())
+
+        if has_fluxer_member_xp:
+            community_rows = db.execute(text("""
             SELECT id, name, icon_url, platform, active_members,
                    total_xp, total_messages, total_media, total_voice_mins, total_reactions
             FROM (
@@ -2341,7 +3071,47 @@ def network_leaderboard(request):
             ) ranked
             WHERE rn = 1
             ORDER BY total_xp DESC LIMIT 3
-        """)).fetchall()
+            """)).fetchall()
+        else:
+            community_rows = db.execute(text("""
+                SELECT id, name, icon_url, platform, active_members,
+                       total_xp, total_messages, total_media, total_voice_mins, total_reactions
+                FROM (
+                    SELECT wc.id, wc.name, wc.icon_url, wc.platform, wc.owner_id,
+                           COALESCE(dc.member_count, 0) AS active_members,
+                           COALESCE(dc.total_xp, 0) AS total_xp,
+                           COALESCE(dc.total_messages, 0) AS total_messages,
+                           COALESCE(dc.total_media, 0) AS total_media,
+                           COALESCE(dc.total_voice_mins, 0) AS total_voice_mins,
+                           COALESCE(dc.total_reactions, 0) AS total_reactions,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY wc.owner_id
+                               ORDER BY COALESCE(dc.total_xp, 0) DESC
+                           ) AS rn
+                    FROM web_communities wc
+                    LEFT JOIN (
+                        SELECT gm.guild_id,
+                               COALESCE(g.member_count, COUNT(DISTINCT gm.user_id)) AS member_count,
+                               SUM(gm.xp) AS total_xp,
+                               SUM(gm.message_count) AS total_messages,
+                               SUM(gm.media_count) AS total_media,
+                               SUM(gm.voice_minutes) AS total_voice_mins,
+                               SUM(gm.reaction_count) AS total_reactions
+                        FROM guild_members gm
+                        LEFT JOIN guilds g ON g.guild_id = gm.guild_id
+                        GROUP BY gm.guild_id
+                    ) dc
+                      ON dc.guild_id = CAST(wc.platform_id AS UNSIGNED)
+                     AND wc.platform = 'discord'
+                    WHERE wc.network_status='approved'
+                      AND wc.is_active=1
+                      AND wc.is_primary=1
+                      AND COALESCE(dc.total_xp, 0) > 0
+                ) ranked
+                WHERE rn = 1
+                ORDER BY total_xp DESC
+                LIMIT 3
+            """)).fetchall()
 
     entries = [
         {
@@ -2412,10 +3182,39 @@ def api_leaderboard_top(request):
 
 @add_web_user_context
 def games(request):
-    """Found Games / Game Discovery."""
+    """Game discovery destination."""
+    discovery_preferences = {
+        'game_names': [],
+        'favorite_genres': [],
+    }
+    if request.web_user:
+        try:
+            from .models import WebUserGame
+            with get_db_session() as db:
+                rows = db.query(WebUserGame.name).filter(
+                    WebUserGame.web_user_id == request.web_user.id,
+                ).all()
+                discovery_preferences['game_names'] = [
+                    row[0] for row in rows if row[0]
+                ]
+            raw_genres = request.web_user.favorite_genres or '[]'
+            parsed_genres = json.loads(raw_genres)
+            if isinstance(parsed_genres, list):
+                discovery_preferences['favorite_genres'] = [
+                    str(value) for value in parsed_genres if value
+                ]
+        except (TypeError, ValueError):
+            pass
+        except Exception as e:
+            logger.warning(
+                'game discovery preferences failed for user %s: %s',
+                request.web_user.id,
+                e,
+            )
     context = {
         'web_user': request.web_user,
         'active_page': 'games',
+        'discovery_preferences': discovery_preferences,
     }
     return render(request, 'questlog_web/games.html', context)
 
@@ -3052,6 +3851,8 @@ def profile_edit(request):
 @add_web_user_context
 def creator_register(request):
     """Register/edit creator profile."""
+    creator_categories = []
+    creator_games = []
     with get_db_session() as db:
         profile = db.query(WebCreatorProfile).filter_by(user_id=request.web_user.id).first()
         if profile and not profile.banner_url and profile.youtube_channel_id and profile.youtube_access_token:
@@ -3068,12 +3869,36 @@ def creator_register(request):
             except Exception:
                 pass
         if profile:
+            try:
+                creator_categories = json.loads(profile.categories or '[]')
+                if not isinstance(creator_categories, list):
+                    creator_categories = []
+            except (TypeError, ValueError):
+                creator_categories = []
+            try:
+                creator_games = json.loads(profile.games or '[]')
+                if not isinstance(creator_games, list):
+                    creator_games = []
+            except (TypeError, ValueError):
+                creator_games = []
             db.expunge(profile)
 
     context = {
         'web_user': request.web_user,
         'active_page': 'creator_register',
         'profile': profile,
+        'creator_categories': creator_categories,
+        'creator_games': creator_games,
+        'creator_games_text': ', '.join(str(game) for game in creator_games),
+        'creator_type_choices': (
+            ('Streamer', 'fas fa-broadcast-tower'),
+            ('Video Creator', 'fas fa-video'),
+            ('Guide Maker', 'fas fa-book-open'),
+            ('Build Creator', 'fas fa-hammer'),
+            ('Mod Creator', 'fas fa-code-branch'),
+            ('Community Host', 'fas fa-users'),
+            ('Variety Creator', 'fas fa-shapes'),
+        ),
         'twitch_configured': bool(django_settings.TWITCH_CLIENT_ID),
         'youtube_configured': bool(django_settings.YOUTUBE_CLIENT_ID),
         'kick_configured': bool(getattr(django_settings, 'KICK_CLIENT_ID', '')),
@@ -5581,6 +6406,7 @@ def api_steamquest_community_owns(request):
     from .steam_auth import get_steam_owned_games
     from .models import WebUser
     from django.core.cache import cache
+    import hashlib
 
     raw = request.GET.get('names', '').strip()
     if not raw:
@@ -5590,7 +6416,8 @@ def api_steamquest_community_owns(request):
     if not names:
         return JsonResponse({'ok': False, 'error': 'names required'}, status=400)
 
-    cache_key = 'community_owns_' + '_'.join(sorted(n.lower() for n in names))
+    cache_input = '\x1f'.join(sorted(n.casefold() for n in names))
+    cache_key = 'community_owns_' + hashlib.sha256(cache_input.encode('utf-8')).hexdigest()
     cached = cache.get(cache_key)
     if cached is not None:
         return JsonResponse({'ok': True, 'counts': cached})
@@ -6467,21 +7294,69 @@ def _enkindle_select_cols(table):
 @add_web_user_context
 def soulslike_hub(request):
     """SoulsLike hub landing page with live community stats."""
-    stats = {}
+    stats = {
+        'total_runs': 0,
+        'active_runs': 0,
+        'total_deaths': 0,
+        'bosses_killed': 0,
+        'items_collected': 0,
+        'total_builds': 0,
+        'leaderboard': 0,
+    }
     try:
         with get_db_session() as db:
+            available_tables = {
+                row[0]
+                for row in db.execute(text("""
+                    SELECT TABLE_NAME
+                    FROM information_schema.TABLES
+                    WHERE TABLE_SCHEMA=DATABASE()
+                      AND TABLE_NAME IN (
+                          'sl_collection_sessions',
+                          'sl_session_bosses',
+                          'sl_collection_item_status',
+                          'sl_er_builds',
+                          'sl_err_builds',
+                          'sl_leaderboard_entries'
+                      )
+                """)).fetchall()
+            }
             # Only count public non-archived runs from non-banned users
             PUBLIC = "JOIN web_users u ON u.id = s.user_id WHERE s.is_public=1 AND u.is_banned=0 AND (s.is_archived=0 OR s.is_archived IS NULL)"
-            stats['total_runs']       = db.execute(text(f'SELECT COUNT(*) FROM sl_collection_sessions s {PUBLIC}')).scalar() or 0
-            stats['active_runs']      = db.execute(text(f'SELECT COUNT(*) FROM sl_collection_sessions s {PUBLIC} AND s.ended_at IS NULL')).scalar() or 0
-            stats['total_deaths']     = db.execute(text(f'SELECT COALESCE(SUM(s.death_count),0) FROM sl_collection_sessions s {PUBLIC}')).scalar() or 0
-            stats['bosses_killed']    = db.execute(text(f'SELECT COUNT(*) FROM sl_session_bosses sb JOIN sl_collection_sessions s ON s.id=sb.session_id {PUBLIC} AND sb.is_defeated=1')).scalar() or 0
-            stats['items_collected']  = db.execute(text(f'SELECT COUNT(*) FROM sl_collection_item_status si JOIN sl_collection_sessions s ON s.id=si.session_id {PUBLIC} AND si.is_collected=1')).scalar() or 0
-            stats['total_builds']     = (db.execute(text('SELECT COUNT(*) FROM sl_er_builds WHERE is_public=1')).scalar() or 0) + \
-                                        (db.execute(text('SELECT COUNT(*) FROM sl_err_builds WHERE is_public=1')).scalar() or 0)
-            stats['leaderboard']      = db.execute(text('SELECT COUNT(DISTINCT user_id) FROM sl_leaderboard_entries')).scalar() or 0
-    except Exception:
-        stats = {'total_runs':0,'active_runs':0,'total_deaths':0,'bosses_killed':0,'items_collected':0,'total_builds':0,'leaderboard':0}
+            if 'sl_collection_sessions' in available_tables:
+                stats['total_runs'] = db.execute(text(
+                    f'SELECT COUNT(*) FROM sl_collection_sessions s {PUBLIC}'
+                )).scalar() or 0
+                stats['active_runs'] = db.execute(text(
+                    f'SELECT COUNT(*) FROM sl_collection_sessions s {PUBLIC} AND s.ended_at IS NULL'
+                )).scalar() or 0
+                stats['total_deaths'] = db.execute(text(
+                    f'SELECT COALESCE(SUM(s.death_count),0) FROM sl_collection_sessions s {PUBLIC}'
+                )).scalar() or 0
+                if 'sl_session_bosses' in available_tables:
+                    stats['bosses_killed'] = db.execute(text(
+                        f'SELECT COUNT(*) FROM sl_session_bosses sb '
+                        f'JOIN sl_collection_sessions s ON s.id=sb.session_id {PUBLIC} AND sb.is_defeated=1'
+                    )).scalar() or 0
+                if 'sl_collection_item_status' in available_tables:
+                    stats['items_collected'] = db.execute(text(
+                        f'SELECT COUNT(*) FROM sl_collection_item_status si '
+                        f'JOIN sl_collection_sessions s ON s.id=si.session_id {PUBLIC} AND si.is_collected=1'
+                    )).scalar() or 0
+            if 'sl_er_builds' in available_tables:
+                stats['total_builds'] += db.execute(text(
+                    'SELECT COUNT(*) FROM sl_er_builds WHERE is_public=1'
+                )).scalar() or 0
+            if 'sl_err_builds' in available_tables:
+                stats['total_builds'] += db.execute(text(
+                    'SELECT COUNT(*) FROM sl_err_builds WHERE is_public=1'
+                )).scalar() or 0
+            if 'sl_leaderboard_entries' in available_tables:
+                stats['leaderboard'] = db.execute(text(
+                    'SELECT COUNT(DISTINCT user_id) FROM sl_leaderboard_entries'
+                )).scalar() or 0
+    except Exception as e:
+        logger.warning('soulslike_hub: stats query failed: %s', e)
 
     return render(request, 'questlog_web/soulslike_hub.html', {
         'web_user': request.web_user,
@@ -6533,39 +7408,111 @@ def api_sl_hub_stats(request):
 @ensure_csrf_cookie
 @add_web_user_context
 def survival_hub(request):
-    """Survival Hub landing page - umbrella page for survival-game community
-    stats/tools, mirroring soulslike_hub's pattern. Palworld is the only game
-    wired up today; more get added to games_list as their pipelines are built."""
+    """Survival and hosted-games landing page.
+
+    Palworld has a dedicated analytics pipeline, while the hosted-game catalog
+    is driven by the same SiteActivityGame records used by Hosted Games.
+    """
+    import asyncio
+    from app.models import SiteActivityGame
+    from app.views import fetch_instance_data
+
     stats = {'total_players': 0, 'total_pals': 0, 'total_guilds': 0, 'total_captures': 0}
+    hosted_games = []
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
     try:
         with get_db_session() as db:
-            latest_ids = db.execute(text(
-                "SELECT id FROM palworld_snapshots ps "
-                "WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM palworld_snapshots WHERE instance_name = ps.instance_name) "
-                "AND parse_ok = 1"
-            )).fetchall()
-            ids = [r[0] for r in latest_ids]
-            if ids:
-                stats['total_players'] = db.execute(text(
-                    "SELECT COUNT(*) FROM palworld_player_snapshots WHERE snapshot_id IN :ids"
-                ).bindparams(bindparam('ids', expanding=True)), {'ids': ids}).scalar() or 0
-                stats['total_pals'] = db.execute(text(
-                    "SELECT COUNT(*) FROM palworld_pal_snapshots WHERE snapshot_id IN :ids"
-                ).bindparams(bindparam('ids', expanding=True)), {'ids': ids}).scalar() or 0
-                stats['total_guilds'] = db.execute(text(
-                    "SELECT COUNT(DISTINCT guild_id) FROM palworld_player_snapshots WHERE snapshot_id IN :ids AND guild_id IS NOT NULL"
-                ).bindparams(bindparam('ids', expanding=True)), {'ids': ids}).scalar() or 0
-                stats['total_captures'] = db.execute(text(
-                    "SELECT COALESCE(SUM(total_captures), 0) FROM palworld_player_snapshots WHERE snapshot_id IN :ids"
-                ).bindparams(bindparam('ids', expanding=True)), {'ids': ids}).scalar() or 0
+            db_games = (
+                db.query(SiteActivityGame)
+                .filter(
+                    SiteActivityGame.is_active == True,
+                    SiteActivityGame.display_on.in_(['hosted', 'both']),
+                )
+                .order_by(SiteActivityGame.sort_order)
+                .all()
+            )
+
+            amp_instance_names = [
+                game.amp_instance_id
+                for game in db_games
+                if game.amp_instance_id
+            ]
+            amp_data_map = {}
+            if amp_instance_names:
+                amp_results = loop.run_until_complete(asyncio.gather(
+                    *(fetch_instance_data(name) for name in amp_instance_names),
+                    return_exceptions=True,
+                ))
+                amp_data_map = {
+                    result.get('id'): result
+                    for result in amp_results
+                    if isinstance(result, dict)
+                }
+
+            hosted_games = [
+                {
+                    'id': game.game_key,
+                    'name': game.display_name,
+                    'steam_appid': game.steam_appid,
+                    'steam_header_url': game.steam_header_url,
+                    'custom_img': game.custom_img,
+                    'online': amp_data_map[game.amp_instance_id].get('online', '-'),
+                    'max': amp_data_map[game.amp_instance_id].get('max', '-'),
+                }
+                for game in db_games
+                if game.amp_instance_id
+                and game.amp_instance_id in amp_data_map
+                and amp_data_map[game.amp_instance_id].get('live_now', False)
+            ]
+
+            palworld_tables = {
+                row[0]
+                for row in db.execute(text("""
+                    SELECT TABLE_NAME
+                    FROM information_schema.TABLES
+                    WHERE TABLE_SCHEMA=DATABASE()
+                      AND TABLE_NAME IN (
+                          'palworld_snapshots',
+                          'palworld_player_snapshots',
+                          'palworld_pal_snapshots'
+                      )
+                """)).fetchall()
+            }
+            if {
+                'palworld_snapshots',
+                'palworld_player_snapshots',
+                'palworld_pal_snapshots',
+            } <= palworld_tables:
+                latest_ids = db.execute(text(
+                    "SELECT id FROM palworld_snapshots ps "
+                    "WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM palworld_snapshots WHERE instance_name = ps.instance_name) "
+                    "AND parse_ok = 1"
+                )).fetchall()
+                ids = [r[0] for r in latest_ids]
+                if ids:
+                    stats['total_players'] = db.execute(text(
+                        "SELECT COUNT(*) FROM palworld_player_snapshots WHERE snapshot_id IN :ids"
+                    ).bindparams(bindparam('ids', expanding=True)), {'ids': ids}).scalar() or 0
+                    stats['total_pals'] = db.execute(text(
+                        "SELECT COUNT(*) FROM palworld_pal_snapshots WHERE snapshot_id IN :ids"
+                    ).bindparams(bindparam('ids', expanding=True)), {'ids': ids}).scalar() or 0
+                    stats['total_guilds'] = db.execute(text(
+                        "SELECT COUNT(DISTINCT guild_id) FROM palworld_player_snapshots WHERE snapshot_id IN :ids AND guild_id IS NOT NULL"
+                    ).bindparams(bindparam('ids', expanding=True)), {'ids': ids}).scalar() or 0
+                    stats['total_captures'] = db.execute(text(
+                        "SELECT COALESCE(SUM(total_captures), 0) FROM palworld_player_snapshots WHERE snapshot_id IN :ids"
+                    ).bindparams(bindparam('ids', expanding=True)), {'ids': ids}).scalar() or 0
     except Exception as e:
         logger.warning('survival_hub: stats query failed: %s', e)
+    finally:
+        loop.close()
 
     return render(request, 'questlog_web/survival_hub.html', {
         'web_user': request.web_user,
         'active_page': 'survival_hub',
         'stats': stats,
-        'games_list': ['Palworld'],
+        'hosted_games': hosted_games,
     })
 
 
@@ -6873,25 +7820,32 @@ def soulslike_builds_browse(request):
 def sl_my_builds(request):
     """My builds page - lists all of the user's ER and ERR builds."""
     uid = request.web_user.id
-    with get_db_session() as db:
-        er_rows = db.execute(text("""
+
+    def optional_rows(statement, params, label):
+        try:
+            with get_db_session() as db:
+                return db.execute(text(statement), params).fetchall()
+        except SQLAlchemyError as exc:
+            logger.warning("My Builds skipped unavailable %s data: %s", label, exc)
+            return []
+
+    er_rows = optional_rows("""
             SELECT id, name, total_level, playstyle_tag, is_public, share_token,
                    created_at, updated_at, 'vanilla' as game_mode
             FROM sl_er_builds WHERE user_id=:uid ORDER BY updated_at DESC
-        """), {'uid': uid}).fetchall()
-        err_rows = db.execute(text("""
+        """, {'uid': uid}, 'Elden Ring build')
+    err_rows = optional_rows("""
             SELECT id, name, total_level, playstyle_tag, is_public, share_token,
                    created_at, updated_at, 'err' as game_mode
             FROM sl_err_builds WHERE user_id=:uid ORDER BY updated_at DESC
-        """), {'uid': uid}).fetchall()
+        """, {'uid': uid}, 'ERR build')
 
     # Get active run tokens keyed by build name (for linking)
-    with get_db_session() as db:
-        active_runs = db.execute(text("""
+    active_runs = optional_rows("""
             SELECT build_id, build_name, session_token
             FROM sl_collection_sessions
             WHERE user_id=:uid AND ended_at IS NULL
-        """), {'uid': uid}).fetchall()
+        """, {'uid': uid}, 'active run')
 
     # Map by build_id and build_name for fallback matching
     active_by_id   = {r[0]: r[2] for r in active_runs if r[0]}
@@ -6926,7 +7880,7 @@ def sl_my_builds(request):
     builds.sort(key=lambda b: b['updated'], reverse=True)
 
     # R2 builds
-    r2_rows = db.execute(text("""
+    r2_rows = optional_rows("""
         SELECT b.id, b.name, b.share_token, b.is_public, b.playstyle,
                b.updated_at, a1.name as primary_arch, a2.name as secondary_arch
         FROM r2_builds b
@@ -6934,7 +7888,7 @@ def sl_my_builds(request):
         LEFT JOIN r2_archetypes a2 ON b.secondary_archetype_id = a2.id
         WHERE b.user_id = :uid
         ORDER BY b.updated_at DESC
-    """), {'uid': uid}).fetchall()
+    """, {'uid': uid}, 'Remnant 2 build')
 
     r2_builds = []
     for r in r2_rows:

@@ -1,13 +1,13 @@
 <div id="creatorContent">
   <!-- Action Buttons -->
   <div class="flex gap-3 mb-8 flex-wrap">
-    <button onclick="forceFeature()" class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+    <button data-csp-click="forceFeature()" class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
       <i class="fas fa-random mr-2"></i>Feature Now
     </button>
-    <button onclick="clearFeatured()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+    <button data-csp-click="clearFeatured()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
       <i class="fas fa-trash mr-2"></i>Clear Featured
     </button>
-    <button onclick="saveConfig()" id="saveBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+    <button data-csp-click="saveConfig()" id="saveBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
       <i class="fas fa-save mr-2"></i>Save Changes
     </button>
   </div>
@@ -433,7 +433,7 @@ To see how many {token_name} you have, use /xp profile. Stay active to earn more
                     <span>{{ entry.time_ago }}</span>
                   </p>
                 </div>
-                <button onclick="removeFromPool({{ entry.id }})"
+                <button data-csp-click="removeFromPool({{ entry.id }})"
                         class="text-gray-500 hover:text-red-400 transition-colors"
                         title="Remove from pool">
                   <i class="fas fa-times"></i>
@@ -509,7 +509,7 @@ To see how many {token_name} you have, use /xp profile. Stay active to earn more
           <div>
             <label class="block text-sm text-gray-400 mb-2">Test Channel Embed</label>
             <div id="test_channel_idContainer" class="mb-2"></div>
-            <button onclick="testChannelEmbed()" class="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+            <button data-csp-click="testChannelEmbed()" class="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
               <i class="fas fa-vial mr-2"></i>Send Test Embed
             </button>
           </div>
@@ -519,7 +519,7 @@ To see how many {token_name} you have, use /xp profile. Stay active to earn more
   </div>
 
   <!-- Network Announcements Toggle Handler -->
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
   document.addEventListener('DOMContentLoaded', function() {
     const networkToggle = document.getElementById('network_announcements_enabled');
     const networkSection = document.getElementById('networkAnnouncementSection');

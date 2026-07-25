@@ -6,7 +6,7 @@
 
 {% block guild_content %}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const csrfToken = '{{ csrf_token }}';
 </script>
 
@@ -66,7 +66,7 @@ const csrfToken = '{{ csrf_token }}';
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild.id }}';
 let rafflesMap = {};
 
@@ -105,7 +105,7 @@ async function loadRaffles() {
 
       const canEnter = !ended && statusLabel(r) === 'Active';
       const enterButton = canEnter
-        ? `<button onclick="enterRaffle(${r.id})" class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+        ? `<button data-csp-click="enterRaffle(${r.id})" class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
             <i class="fas fa-ticket-alt mr-2"></i>Enter Raffle (${r.cost_tokens} tokens)
           </button>`
         : '';

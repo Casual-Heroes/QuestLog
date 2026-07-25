@@ -37,7 +37,7 @@
           </p>
         </div>
         <div class="flex gap-3">
-          <button id="refreshButton" onclick="forceSync()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+          <button id="refreshButton" data-csp-click="forceSync()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
             <i id="refreshIcon" class="fas fa-sync-alt mr-2"></i>
             <span id="refreshText">Refresh Data</span>
           </button>
@@ -436,7 +436,7 @@
   </div>
   {% endif %}
 
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
   async function forceSync() {
     const button = document.getElementById('refreshButton');
     const icon = document.getElementById('refreshIcon');

@@ -15,10 +15,10 @@
       <p class="text-gray-400 mt-1">Track all server events and moderation actions</p>
     </div>
     <div class="flex gap-3">
-      <button onclick="openAuditSettings()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="openAuditSettings()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-sliders-h mr-2"></i>Settings
       </button>
-      <button onclick="loadLogs()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="loadLogs()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-sync-alt mr-2"></i>Refresh
       </button>
     </div>
@@ -37,7 +37,7 @@
           </h3>
           <p class="text-gray-400 text-sm">Choose which events are captured. Toggle off to stop logging specific actions.</p>
         </div>
-        <button onclick="closeAuditSettings()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeAuditSettings()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -70,8 +70,8 @@
       </div>
 
       <div class="flex justify-end gap-3 pt-4">
-        <button onclick="closeAuditSettings()" class="px-4 py-2 text-gray-400 hover:text-white">Cancel</button>
-        <button onclick="saveAuditSettings()" class="bg-cyan-600 hover:bg-cyan-700 text-white px-6 py-2 rounded-lg font-medium transition">
+        <button data-csp-click="closeAuditSettings()" class="px-4 py-2 text-gray-400 hover:text-white">Cancel</button>
+        <button data-csp-click="saveAuditSettings()" class="bg-cyan-600 hover:bg-cyan-700 text-white px-6 py-2 rounded-lg font-medium transition">
           <i class="fas fa-save mr-2"></i>Save Settings
         </button>
       </div>
@@ -94,7 +94,7 @@
           <span class="text-sm text-gray-300">Enable audit logging</span>
         </div>
       </div>
-      <button onclick="saveAudit()" id="saveAuditBtn" class="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="saveAudit()" id="saveAuditBtn" class="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-save mr-2"></i>Save Channel
       </button>
     </div>
@@ -152,10 +152,10 @@
                class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white focus:border-cyan-500 focus:outline-none text-sm">
       </div>
       <div class="md:col-span-4 flex gap-3">
-        <button onclick="applyFilters()" class="bg-cyan-600 hover:bg-cyan-700 text-white px-6 py-2 rounded-lg font-medium text-sm transition">
+        <button data-csp-click="applyFilters()" class="bg-cyan-600 hover:bg-cyan-700 text-white px-6 py-2 rounded-lg font-medium text-sm transition">
           <i class="fas fa-search mr-2"></i>Apply Filters
         </button>
-        <button onclick="clearFilters()" class="bg-neutral-700 hover:bg-neutral-600 text-gray-300 px-4 py-2 rounded-lg font-medium text-sm transition">
+        <button data-csp-click="clearFilters()" class="bg-neutral-700 hover:bg-neutral-600 text-gray-300 px-4 py-2 rounded-lg font-medium text-sm transition">
           Clear
         </button>
       </div>
@@ -193,10 +193,10 @@
     <div id="audit-pagination" class="hidden flex items-center justify-between px-6 py-4 border-t border-neutral-800">
       <span class="text-gray-500 text-sm" id="pagination-info"></span>
       <div class="flex gap-2">
-        <button id="btn-prev" onclick="changePage(-1)" class="bg-neutral-800 hover:bg-neutral-700 text-white px-3 py-1.5 rounded text-sm transition disabled:opacity-40" disabled>
+        <button id="btn-prev" data-csp-click="changePage(-1)" class="bg-neutral-800 hover:bg-neutral-700 text-white px-3 py-1.5 rounded text-sm transition disabled:opacity-40" disabled>
           <i class="fas fa-chevron-left"></i> Prev
         </button>
-        <button id="btn-next" onclick="changePage(1)" class="bg-neutral-800 hover:bg-neutral-700 text-white px-3 py-1.5 rounded text-sm transition disabled:opacity-40" disabled>
+        <button id="btn-next" data-csp-click="changePage(1)" class="bg-neutral-800 hover:bg-neutral-700 text-white px-3 py-1.5 rounded text-sm transition disabled:opacity-40" disabled>
           Next <i class="fas fa-chevron-right"></i>
         </button>
       </div>
@@ -213,7 +213,7 @@
     <span class="flex items-center gap-2"><span class="w-2 h-2 bg-green-400 rounded-full"></span> Verification</span>
   </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild_id }}';
 const SETTINGS = JSON.parse('{{ settings_json|escapejs }}');
 const CHANNELS = JSON.parse('{{ channels_json|escapejs }}');

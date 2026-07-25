@@ -22,23 +22,23 @@
 
   <!-- Tabs -->
   <div class="flex gap-2 mb-6 border-b border-neutral-800 overflow-x-auto">
-    <button onclick="switchTab('creator')" id="tab-creator"
+    <button data-csp-click="switchTab('creator')" id="tab-creator"
             class="px-5 py-3 font-medium text-white border-b-2 border-orange-500 transition whitespace-nowrap text-sm">
       <i class="fas fa-user mr-2"></i>Creator Discovery
     </button>
-    <button onclick="switchTab('games')" id="tab-games"
+    <button data-csp-click="switchTab('games')" id="tab-games"
             class="px-5 py-3 font-medium text-gray-400 hover:text-white border-b-2 border-transparent transition whitespace-nowrap text-sm">
       <i class="fas fa-gamepad mr-2"></i>Game Discovery
     </button>
-    <button onclick="switchTab('rss')" id="tab-rss"
+    <button data-csp-click="switchTab('rss')" id="tab-rss"
             class="px-5 py-3 font-medium text-gray-400 hover:text-white border-b-2 border-transparent transition whitespace-nowrap text-sm">
       <i class="fas fa-rss mr-2"></i>RSS Feeds
     </button>
-    <button onclick="switchTab('twitch')" id="tab-twitch"
+    <button data-csp-click="switchTab('twitch')" id="tab-twitch"
             class="px-5 py-3 font-medium text-gray-400 hover:text-white border-b-2 border-transparent transition whitespace-nowrap text-sm">
       <i class="fab fa-twitch mr-2"></i>Twitch
     </button>
-    <button onclick="switchTab('youtube')" id="tab-youtube"
+    <button data-csp-click="switchTab('youtube')" id="tab-youtube"
             class="px-5 py-3 font-medium text-gray-400 hover:text-white border-b-2 border-transparent transition whitespace-nowrap text-sm">
       <i class="fab fa-youtube mr-2"></i>YouTube
     </button>
@@ -104,7 +104,7 @@
             </div>
             <label class="relative inline-flex items-center cursor-pointer">
               <input type="checkbox" id="channel-discovery-enabled" class="sr-only peer"
-                     onchange="document.getElementById('channelDiscoverySettings').classList.toggle('hidden', !this.checked)">
+                     data-toggle-from-checkbox="channelDiscoverySettings">
               <div class="w-11 h-6 bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-600"></div>
             </label>
           </div>
@@ -158,7 +158,7 @@
           </div>
         </div>
 
-        <button onclick="saveDiscovery('creator')"
+        <button data-csp-click="saveDiscovery('creator')"
                 class="bg-orange-700 hover:bg-orange-600 text-white px-5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2">
           <i class="fas fa-save"></i> Save Creator Settings
         </button>
@@ -188,7 +188,7 @@
               </div>
               <label class="relative inline-flex items-center cursor-pointer">
                 <input type="checkbox" id="cotw-enabled" class="sr-only peer"
-                       onchange="document.getElementById('cotwSettings').classList.toggle('hidden', !this.checked)">
+                       data-toggle-from-checkbox="cotwSettings">
                 <div class="w-11 h-6 bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-yellow-600"></div>
               </label>
             </div>
@@ -201,7 +201,7 @@
                 </div>
                 <label class="relative inline-flex items-center cursor-pointer">
                   <input type="checkbox" id="cotw-auto-rotate" class="sr-only peer"
-                         onchange="document.getElementById('cotwDayRow').classList.toggle('hidden', !this.checked)">
+                         data-toggle-from-checkbox="cotwDayRow">
                   <div class="w-11 h-6 bg-neutral-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
                 </label>
               </div>
@@ -225,7 +225,7 @@
               </div>
               <label class="relative inline-flex items-center cursor-pointer">
                 <input type="checkbox" id="cotm-enabled" class="sr-only peer"
-                       onchange="document.getElementById('cotmSettings').classList.toggle('hidden', !this.checked)">
+                       data-toggle-from-checkbox="cotmSettings">
                 <div class="w-11 h-6 bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-yellow-600"></div>
               </label>
             </div>
@@ -238,7 +238,7 @@
                 </div>
                 <label class="relative inline-flex items-center cursor-pointer">
                   <input type="checkbox" id="cotm-auto-rotate" class="sr-only peer"
-                         onchange="document.getElementById('cotmDayRow').classList.toggle('hidden', !this.checked)">
+                         data-toggle-from-checkbox="cotmDayRow">
                   <div class="w-11 h-6 bg-neutral-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
                 </label>
               </div>
@@ -283,12 +283,12 @@
     <!-- Action Buttons -->
     <div class="flex justify-between items-center mb-6">
       <div class="flex gap-3">
-        <button onclick="saveGameGlobalSettings()" id="saveGameBtn"
+        <button data-csp-click="saveGameGlobalSettings()" id="saveGameBtn"
                 class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
           <i class="fas fa-save mr-2"></i>Save Global Settings
         </button>
       </div>
-      <button onclick="openGameSearchModal()"
+      <button data-csp-click="openGameSearchModal()"
               class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-plus mr-2"></i>Add Search
       </button>
@@ -331,7 +331,7 @@
           Bot checks IGDB every 15 min but only runs per-guild at the interval above.
           After a force run the bot waits the full interval before running again.
         </p>
-        <button onclick="forceCheckGames()" id="forceCheckBtn"
+        <button data-csp-click="forceCheckGames()" id="forceCheckBtn"
                 class="flex-shrink-0 ml-4 bg-orange-600 hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg font-medium transition text-sm flex items-center gap-2">
           <i class="fas fa-bolt"></i> Force Run Now
         </button>
@@ -391,8 +391,8 @@
                       <input type="checkbox" class="gs-enabled-toggle sr-only peer" data-search-id="{{ search.id }}" {% if search.enabled %}checked{% endif %}>
                       <div class="w-11 h-6 bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
                     </label>
-                    <button onclick="editGameSearch({{ search.id }})" class="bg-neutral-700 hover:bg-neutral-600 text-white px-3 py-2 rounded-lg transition text-sm"><i class="fas fa-edit"></i></button>
-                    <button onclick="deleteGameSearch({{ search.id }}, '{{ search.name }}')" class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white px-3 py-2 rounded-lg transition text-sm"><i class="fas fa-trash"></i></button>
+                    <button data-csp-click="editGameSearch({{ search.id }})" class="bg-neutral-700 hover:bg-neutral-600 text-white px-3 py-2 rounded-lg transition text-sm"><i class="fas fa-edit"></i></button>
+                    <button data-csp-click="deleteGameSearch({{ search.id }}, '{{ search.name }}')" class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white px-3 py-2 rounded-lg transition text-sm"><i class="fas fa-trash"></i></button>
                   </div>
                 </div>
               </div>
@@ -479,7 +479,7 @@
           <h3 class="text-xl font-bold text-white" id="gameSearchModalTitle">
             <i class="fas fa-plus text-green-400 mr-2"></i>Add Game Search
           </h3>
-          <button onclick="closeGameSearchModal()" class="text-gray-400 hover:text-white transition">
+          <button data-csp-click="closeGameSearchModal()" class="text-gray-400 hover:text-white transition">
             <i class="fas fa-times text-xl"></i>
           </button>
         </div>
@@ -514,23 +514,23 @@
               </div>
             </div>
             <div class="flex border-b border-neutral-700/50 overflow-x-auto">
-              <button type="button" onclick="gsFilterTab('genres')" id="gs_tab_genres"
+              <button type="button" data-csp-click="gsFilterTab('genres')" id="gs_tab_genres"
                       class="gs-filter-tab px-4 py-3 text-sm font-medium whitespace-nowrap transition bg-purple-600 text-white">
                 <i class="fas fa-gamepad mr-1.5"></i>Genres
               </button>
-              <button type="button" onclick="gsFilterTab('themes')" id="gs_tab_themes"
+              <button type="button" data-csp-click="gsFilterTab('themes')" id="gs_tab_themes"
                       class="gs-filter-tab px-4 py-3 text-sm font-medium whitespace-nowrap transition text-gray-400 hover:text-white hover:bg-neutral-700/50">
                 <i class="fas fa-paint-brush mr-1.5"></i>Themes
               </button>
-              <button type="button" onclick="gsFilterTab('keywords')" id="gs_tab_keywords"
+              <button type="button" data-csp-click="gsFilterTab('keywords')" id="gs_tab_keywords"
                       class="gs-filter-tab px-4 py-3 text-sm font-medium whitespace-nowrap transition text-gray-400 hover:text-white hover:bg-neutral-700/50">
                 <i class="fas fa-tags mr-1.5"></i>Keywords
               </button>
-              <button type="button" onclick="gsFilterTab('modes')" id="gs_tab_modes"
+              <button type="button" data-csp-click="gsFilterTab('modes')" id="gs_tab_modes"
                       class="gs-filter-tab px-4 py-3 text-sm font-medium whitespace-nowrap transition text-gray-400 hover:text-white hover:bg-neutral-700/50">
                 <i class="fas fa-users mr-1.5"></i>Modes
               </button>
-              <button type="button" onclick="gsFilterTab('platforms')" id="gs_tab_platforms"
+              <button type="button" data-csp-click="gsFilterTab('platforms')" id="gs_tab_platforms"
                       class="gs-filter-tab px-4 py-3 text-sm font-medium whitespace-nowrap transition text-gray-400 hover:text-white hover:bg-neutral-700/50">
                 <i class="fas fa-desktop mr-1.5"></i>Platforms
               </button>
@@ -539,7 +539,7 @@
               <div id="gs_panel_genres" class="gs-filter-panel">
                 <div class="flex flex-wrap gap-2">
                   {% for genre in available_genres %}
-                  <button type="button" onclick="gsToggleTag('genre', '{{ genre }}')"
+                  <button type="button" data-csp-click="gsToggleTag('genre', '{{ genre }}')"
                           class="gs-filter-tag gs-tag-genre px-3 py-1.5 rounded-full text-sm font-medium transition bg-neutral-700/50 text-gray-300 hover:bg-neutral-600 hover:text-white"
                           data-value="{{ genre }}" data-selected="false">{{ genre }}</button>
                   {% endfor %}
@@ -548,7 +548,7 @@
               <div id="gs_panel_themes" class="gs-filter-panel hidden">
                 <div class="flex flex-wrap gap-2">
                   {% for theme in available_themes %}
-                  <button type="button" onclick="gsToggleTag('theme', '{{ theme }}')"
+                  <button type="button" data-csp-click="gsToggleTag('theme', '{{ theme }}')"
                           class="gs-filter-tag gs-tag-theme px-3 py-1.5 rounded-full text-sm font-medium transition bg-neutral-700/50 text-gray-300 hover:bg-neutral-600 hover:text-white"
                           data-value="{{ theme }}" data-selected="false">{{ theme }}</button>
                   {% endfor %}
@@ -575,7 +575,7 @@
               <div id="gs_panel_modes" class="gs-filter-panel hidden">
                 <div class="flex flex-wrap gap-2">
                   {% for mode in available_modes %}
-                  <button type="button" onclick="gsToggleTag('mode', '{{ mode }}')"
+                  <button type="button" data-csp-click="gsToggleTag('mode', '{{ mode }}')"
                           class="gs-filter-tag gs-tag-mode px-3 py-1.5 rounded-full text-sm font-medium transition bg-neutral-700/50 text-gray-300 hover:bg-neutral-600 hover:text-white"
                           data-value="{{ mode }}" data-selected="false">{{ mode }}</button>
                   {% endfor %}
@@ -584,7 +584,7 @@
               <div id="gs_panel_platforms" class="gs-filter-panel hidden">
                 <div class="flex flex-wrap gap-2">
                   {% for platform in available_platforms %}
-                  <button type="button" onclick="gsToggleTag('platform', '{{ platform }}')"
+                  <button type="button" data-csp-click="gsToggleTag('platform', '{{ platform }}')"
                           class="gs-filter-tag gs-tag-platform px-3 py-1.5 rounded-full text-sm font-medium transition bg-neutral-700/50 text-gray-300 hover:bg-neutral-600 hover:text-white"
                           data-value="{{ platform }}" data-selected="false">{{ platform }}</button>
                   {% endfor %}
@@ -635,8 +635,8 @@
           </div>
         </div>
         <div class="sticky bottom-0 bg-neutral-900 border-t border-neutral-800 p-6 flex justify-end gap-3">
-          <button onclick="closeGameSearchModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-6 py-2 rounded-lg font-medium transition">Cancel</button>
-          <button onclick="saveGameSearch()" id="saveGameSearchBtn" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium transition">
+          <button data-csp-click="closeGameSearchModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-6 py-2 rounded-lg font-medium transition">Cancel</button>
+          <button data-csp-click="saveGameSearch()" id="saveGameSearchBtn" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium transition">
             <i class="fas fa-save mr-2"></i>Save Search
           </button>
         </div>
@@ -688,7 +688,7 @@
         </div>
       </div>
 
-      <button onclick="saveNetworkSettings()"
+      <button data-csp-click="saveNetworkSettings()"
               class="bg-orange-700 hover:bg-orange-600 text-white px-5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2">
         <i class="fas fa-save"></i> Save Network Settings
       </button>
@@ -742,7 +742,7 @@
       </div>
       <div class="flex items-center gap-3">
         <span id="rss-count" class="text-xs text-gray-500">0 feeds</span>
-        <button onclick="openRssModal()"
+        <button data-csp-click="openRssModal()"
                 class="bg-orange-700 hover:bg-orange-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap flex items-center gap-2">
           <i class="fas fa-plus"></i> Add Feed
         </button>
@@ -793,7 +793,7 @@
           <p class="text-gray-600 text-xs mt-1">Use {streamer}, {title}, {url} as placeholders</p>
         </div>
       </div>
-      <button onclick="addTwitchSub()"
+      <button data-csp-click="addTwitchSub()"
               class="bg-purple-700 hover:bg-purple-600 text-white px-5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2">
         <i class="fas fa-plus"></i> Add Alert
       </button>
@@ -806,7 +806,7 @@
           <h3 class="text-white font-semibold">Active Twitch Alerts</h3>
           <p class="text-gray-500 text-sm mt-0.5">Streamers this server is watching</p>
         </div>
-        <button onclick="loadTwitchSubs()" class="text-gray-500 hover:text-white transition text-sm" title="Refresh">
+        <button data-csp-click="loadTwitchSubs()" class="text-gray-500 hover:text-white transition text-sm" title="Refresh">
           <i class="fas fa-sync-alt mr-1"></i>Refresh
         </button>
       </div>
@@ -873,7 +873,7 @@
           <p class="text-gray-600 text-xs mt-1">Use {streamer}, {title}, {url} as placeholders</p>
         </div>
       </div>
-      <button onclick="addYoutubeSub()"
+      <button data-csp-click="addYoutubeSub()"
               class="bg-red-700 hover:bg-red-600 text-white px-5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2">
         <i class="fas fa-plus"></i> Subscribe
       </button>
@@ -886,7 +886,7 @@
           <h3 class="text-white font-semibold">Active YouTube Subscriptions</h3>
           <p class="text-gray-500 text-sm mt-0.5"><span id="yt-count">0</span> subscription(s)</p>
         </div>
-        <button onclick="loadYoutubeSubs()" class="text-gray-500 hover:text-white transition text-sm" title="Refresh">
+        <button data-csp-click="loadYoutubeSubs()" class="text-gray-500 hover:text-white transition text-sm" title="Refresh">
           <i class="fas fa-sync-alt mr-1"></i>Refresh
         </button>
       </div>
@@ -920,16 +920,16 @@
   <div class="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-lg">
     <div class="flex items-center justify-between px-5 py-4 border-b border-neutral-800">
       <h3 class="text-white font-semibold"><i class="fas fa-eye text-blue-400 mr-2"></i>Embed Preview</h3>
-      <button onclick="closeRssPreviewModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button data-csp-click="closeRssPreviewModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
     <div class="p-5" id="rss-preview-body">
       <div class="text-center py-8 text-gray-500 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Fetching latest entry...</div>
     </div>
     <div class="px-5 pb-4 flex gap-2">
-      <button id="rss-preview-send-btn" onclick="forceSendFromPreview()" class="flex-1 bg-orange-700 hover:bg-orange-600 text-white py-2 rounded-lg text-sm font-medium transition hidden">
+      <button id="rss-preview-send-btn" data-csp-click="forceSendFromPreview()" class="flex-1 bg-orange-700 hover:bg-orange-600 text-white py-2 rounded-lg text-sm font-medium transition hidden">
         <i class="fas fa-paper-plane mr-2"></i>Send to Fluxer
       </button>
-      <button onclick="closeRssPreviewModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-gray-300 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="closeRssPreviewModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-gray-300 py-2 rounded-lg text-sm font-medium transition">
         Close
       </button>
     </div>
@@ -942,7 +942,7 @@
     <!-- Header -->
     <div class="flex items-center justify-between px-6 py-4 border-b border-neutral-800 flex-shrink-0">
       <h3 id="rss-modal-title" class="text-white font-semibold text-lg"><i class="fas fa-rss text-orange-400 mr-2"></i>Add RSS Feed</h3>
-      <button onclick="closeRssModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button data-csp-click="closeRssModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
     <!-- Scrollable body -->
     <div class="overflow-y-auto flex-1 px-6 py-4 space-y-5">
@@ -1008,7 +1008,7 @@
 
       <!-- Embed customization (collapsible) -->
       <div>
-        <button type="button" onclick="toggleRssEmbedSection()"
+        <button type="button" data-csp-click="toggleRssEmbedSection()"
                 class="flex items-center gap-2 text-sm text-gray-400 hover:text-white transition w-full text-left">
           <i class="fas fa-palette text-orange-400"></i>
           <span>Embed Customization</span>
@@ -1091,11 +1091,11 @@
     </div>
     <!-- Footer -->
     <div class="flex gap-3 px-6 py-4 border-t border-neutral-800 flex-shrink-0">
-      <button onclick="addRssFeed()" id="rss-save-btn"
+      <button data-csp-click="addRssFeed()" id="rss-save-btn"
               class="flex-1 bg-orange-700 hover:bg-orange-600 text-white py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-plus mr-2"></i>Add Feed
       </button>
-      <button onclick="closeRssModal()"
+      <button data-csp-click="closeRssModal()"
               class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-gray-300 py-2 rounded-lg text-sm font-medium transition">
         Cancel
       </button>
@@ -1103,14 +1103,14 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 function showToast(message, type = 'success') {
   const colors = { success: 'bg-green-900/90 text-green-300 border-green-700/50', error: 'bg-red-900/90 text-red-300 border-red-700/50', info: 'bg-blue-900/90 text-blue-300 border-blue-700/50' };
   const t = document.createElement('div');
   t.className = `fixed bottom-4 right-4 z-[9999] px-4 py-3 rounded-lg border text-sm font-medium shadow-lg transition-opacity duration-300 ${colors[type] || colors.info}`;
   t.textContent = message;
   document.body.appendChild(t);
-  setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 3500);
+  setTimeout(() => { cspSetStyle(t, 'opacity', '0'); setTimeout(() => t.remove(), 300); }, 3500);
 }
 
 const GUILD_ID = '{{ guild_id }}';
@@ -1320,7 +1320,7 @@ async function loadTwitchSubs() {
         '</div>' +
         '<div class="flex items-center gap-2 flex-shrink-0">' +
           '<span class="w-2 h-2 rounded-full ' + activeDot + '" title="' + activeTitle + '"></span>' +
-          '<button onclick="deleteTwitchSub(' + s.id + ', \'' + escapeHtml(s.streamer_display_name || s.streamer_handle) + '\')" class="px-3 py-1.5 bg-red-600/20 hover:bg-red-600/30 text-red-400 rounded-lg text-xs font-medium transition border border-red-600/30"><i class="fas fa-times mr-1"></i>Remove</button>' +
+          '<button data-csp-click="deleteTwitchSub(' + s.id + ', \'' + escapeHtml(s.streamer_display_name || s.streamer_handle) + '\')" class="px-3 py-1.5 bg-red-600/20 hover:bg-red-600/30 text-red-400 rounded-lg text-xs font-medium transition border border-red-600/30"><i class="fas fa-times mr-1"></i>Remove</button>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -1442,7 +1442,7 @@ async function loadYoutubeSubs() {
         '</div>' +
         '<div class="flex items-center gap-2 flex-shrink-0">' +
           '<span class="w-2 h-2 rounded-full ' + activeDot + '" title="' + activeTitle + '"></span>' +
-          '<button onclick="deleteYtSub(' + s.id + ', \'' + escapeHtml(s.streamer_display_name || s.streamer_handle) + '\')" class="px-3 py-1.5 bg-red-600/20 hover:bg-red-600/30 text-red-400 rounded-lg text-xs font-medium transition border border-red-600/30"><i class="fas fa-times mr-1"></i>Remove</button>' +
+          '<button data-csp-click="deleteYtSub(' + s.id + ', \'' + escapeHtml(s.streamer_display_name || s.streamer_handle) + '\')" class="px-3 py-1.5 bg-red-600/20 hover:bg-red-600/30 text-red-400 rounded-lg text-xs font-medium transition border border-red-600/30"><i class="fas fa-times mr-1"></i>Remove</button>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -1747,19 +1747,19 @@ function renderRssFeeds(feeds) {
       </div>
       ${errorHtml}
       <div class="flex justify-end space-x-2 mt-3 pt-3 border-t border-neutral-700">
-        <button onclick="forceSendRssFeed(${f.id})" title="Send to Fluxer"
+        <button data-csp-click="forceSendRssFeed(${f.id})" title="Send to Fluxer"
                 class="px-3 py-1.5 text-sm bg-orange-900/60 hover:bg-orange-800 text-orange-400 rounded transition">
           <i class="fas fa-paper-plane"></i>
         </button>
-        <button onclick="previewRssFeed(${f.id})" title="Preview embed"
+        <button data-csp-click="previewRssFeed(${f.id})" title="Preview embed"
                 class="px-3 py-1.5 text-sm bg-neutral-700 hover:bg-neutral-600 text-white rounded transition">
           <i class="fas fa-eye"></i>
         </button>
-        <button onclick="editRssFeed(${f.id})" title="Edit feed"
+        <button data-csp-click="editRssFeed(${f.id})" title="Edit feed"
                 class="px-3 py-1.5 text-sm bg-neutral-700 hover:bg-neutral-600 text-white rounded transition">
           <i class="fas fa-edit"></i>
         </button>
-        <button onclick="removeRssFeed(${f.id})" title="Delete feed"
+        <button data-csp-click="removeRssFeed(${f.id})" title="Delete feed"
                 class="px-3 py-1.5 text-sm bg-red-900 hover:bg-red-800 text-red-400 rounded transition">
           <i class="fas fa-trash"></i>
         </button>
@@ -1870,10 +1870,9 @@ async function previewRssFeed(id) {
       return;
     }
     const e = data.embed;
-    const colorStyle = e.color ? `border-color:${escapeHtml(e.color)}` : 'border-color:#ea580c';
     body.innerHTML = `
       <p class="text-gray-400 text-xs mb-2"><i class="fas fa-rss mr-1"></i>${escapeHtml(data.feed_label || '')}</p>
-      <div class="rounded-lg bg-neutral-800 border-l-4 p-4" style="${colorStyle}">
+      <div class="rounded-lg bg-neutral-800 border-l-4 border-orange-600 p-4">
         ${e.author ? `<p class="text-gray-400 text-xs mb-1"><i class="fas fa-user mr-1"></i>${escapeHtml(e.author)}</p>` : ''}
         <p class="text-white font-semibold text-sm mb-1">${escapeHtml(e.title || 'No title')}</p>
         ${e.description ? `<p class="text-gray-300 text-xs mb-2 line-clamp-4">${escapeHtml(e.description)}</p>` : ''}
@@ -2154,7 +2153,7 @@ function gsUpdateFiltersDisplay() {
   display.innerHTML = all.map(item => `
     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-sm font-medium bg-${item.color}-600 text-white">
       ${escapeHtml(item.value)}
-      <button type="button" onclick="gsRemoveFilter('${item.type}','${item.value.replace(/'/g, "\\'")}')" class="ml-1 hover:opacity-75 transition"><i class="fas fa-times text-xs"></i></button>
+      <button type="button" data-csp-click="gsRemoveFilter('${item.type}','${item.value.replace(/'/g, "\\'")}')" class="ml-1 hover:opacity-75 transition"><i class="fas fa-times text-xs"></i></button>
     </span>`).join('');
 }
 
@@ -2184,7 +2183,7 @@ function gsInitFilterSearch() {
   inp.addEventListener('input', e => {
     const q = e.target.value.toLowerCase();
     document.querySelectorAll('.gs-filter-tag').forEach(tag => {
-      tag.style.display = (q === '' || tag.dataset.value.toLowerCase().includes(q)) ? '' : 'none';
+      cspSetStyle(tag, 'display', (q === '' || tag.dataset.value.toLowerCase().includes(q)) ? '' : 'none');
     });
   });
 }
@@ -2218,7 +2217,7 @@ async function gsSearchKeywords(q) {
       dropdown.innerHTML = '<div class="px-4 py-3 text-gray-500 text-sm">No results or all already selected</div>';
     } else {
       dropdown.innerHTML = available.map(kw => `
-        <button type="button" onclick="gsSelectKeyword('${kw.name.replace(/'/g, "\\'")}')"
+        <button type="button" data-csp-click="gsSelectKeyword('${kw.name.replace(/'/g, "\\'")}')"
                 class="w-full px-4 py-2.5 text-left text-white hover:bg-neutral-700 transition flex items-center gap-2 border-b border-neutral-700/50 last:border-0">
           <i class="fas fa-tag text-green-500 text-xs"></i>${escapeHtml(kw.name)}
         </button>`).join('');
@@ -2259,7 +2258,7 @@ function gsRenderSelectedKeywords() {
   container.innerHTML = gsSelectedFilters.keyword.map(name => `
     <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium bg-green-600 text-white">
       ${escapeHtml(name)}
-      <button type="button" onclick="gsRemoveKeyword('${name.replace(/'/g, "\\'")}')" class="ml-1 hover:text-green-200 transition"><i class="fas fa-times text-xs"></i></button>
+      <button type="button" data-csp-click="gsRemoveKeyword('${name.replace(/'/g, "\\'")}')" class="ml-1 hover:text-green-200 transition"><i class="fas fa-times text-xs"></i></button>
     </span>`).join('');
 }
 

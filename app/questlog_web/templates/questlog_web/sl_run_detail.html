@@ -3,7 +3,7 @@
 {% block title %}{{ build_name }} | QuestLog{% endblock %}
 
 {% block web_content %}
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .stat-card { background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:0.875rem 0.75rem; text-align:center; }
 .stat-value { font-size:1.6rem; font-weight:900; color:#fff; line-height:1.1; }
 .stat-label { font-size:0.58rem; font-weight:700; letter-spacing:0.13em; text-transform:uppercase; color:#4b5563; margin-top:0.2rem; }
@@ -72,6 +72,14 @@
 .btn-sm:active { transform:scale(0.97); }
 .btn-start { width:100%; padding:0.9rem; background:linear-gradient(135deg,#14532d,#166534); border:1.5px solid #22c55e; border-radius:12px; color:#fff; font-size:1rem; font-weight:900; letter-spacing:0.04em; text-transform:uppercase; cursor:pointer; transition:all 0.1s; touch-action:manipulation; display:flex; align-items:center; justify-content:center; gap:0.5rem; }
 .btn-start:active { transform:scale(0.98); }
+
+[data-csp-style-44eb344cd157] { max-height:280px;overflow-y:auto }
+[data-csp-style-6aa34d7432e7] { display:none }
+[data-csp-style-5225e5b7d763] { width:0% }
+[data-csp-style-56eced59fc4d] { max-height:300px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#374151 transparent }
+[data-csp-style-9256b18f47d1] { font-size:9px }
+[data-csp-style-f09e7519cbc7] { font-size:8px;margin-left:3px }
+[data-csp-style-c28fa1ae60e2] { font-size:10px }
 </style>
 
 <div class="max-w-2xl mx-auto px-3 py-4">
@@ -128,10 +136,10 @@
     </div>
     {% if is_owner and is_active %}
     <div class="flex items-center gap-2">
-      <button onclick="showSetDeaths()" class="px-3 py-1.5 text-xs border border-neutral-700 text-gray-500 hover:text-amber-400 hover:border-amber-700/50 rounded transition flex-shrink-0" title="Correct total death count">
+      <button data-csp-click="showSetDeaths()" class="px-3 py-1.5 text-xs border border-neutral-700 text-gray-500 hover:text-amber-400 hover:border-amber-700/50 rounded transition flex-shrink-0" title="Correct total death count">
         <i class="fas fa-pen"></i>
       </button>
-      <button onclick="endRun()" class="px-3 py-1.5 text-xs border border-red-800 text-red-500 hover:bg-red-900/30 rounded transition flex-shrink-0">
+      <button data-csp-click="endRun()" class="px-3 py-1.5 text-xs border border-red-800 text-red-500 hover:bg-red-900/30 rounded transition flex-shrink-0">
         <i class="fas fa-stop mr-1"></i>End Run
       </button>
     </div>
@@ -212,7 +220,7 @@
         <span class="section-title">Death Log</span>
         <span class="text-xs text-gray-600">{{ summary.deaths }} total</span>
       </div>
-      <div style="max-height:280px;overflow-y:auto">
+      <div data-csp-style-44eb344cd157>
         {% for d in summary.death_log %}
         <div class="flex items-center gap-2 px-3 py-2 border-b border-white/5 last:border-0">
           <i class="fas fa-skull text-red-800 text-[10px] flex-shrink-0"></i>
@@ -236,7 +244,7 @@
       {% elif not is_public %}
       <p class="text-gray-600 text-xs">This run is private, so it can't be submitted to the public leaderboard.</p>
       {% else %}
-      <button id="submit-leaderboard-btn" onclick="submitToLeaderboard()" class="btn-sm bg-amber-700 hover:bg-amber-600 text-amber-50">
+      <button id="submit-leaderboard-btn" data-csp-click="submitToLeaderboard()" class="btn-sm bg-amber-700 hover:bg-amber-600 text-amber-50">
         <i class="fas fa-trophy"></i> Submit to Leaderboard
       </button>
       <p class="text-gray-600 text-[10px] mt-2">This is final - once submitted, a run can't be resubmitted or withdrawn.</p>
@@ -271,7 +279,7 @@
   {% if is_owner and is_active %}
   <div class="mb-3">
     <!-- Start Session - shown until listener connects OR user taps it -->
-    <button id="start-session-btn" onclick="startManualSession()" class="btn-start"{% if session_started and timing_mode == 'manual' %} style="display:none"{% endif %}>
+    <button id="start-session-btn" data-csp-click="startManualSession()" class="btn-start"{% if session_started and timing_mode == 'manual' %} data-csp-style-6aa34d7432e7{% endif %}>
       <i class="fas fa-play"></i>
       Start Session
       <span class="text-xs font-normal text-green-300 ml-1">- tap when your game starts</span>
@@ -303,7 +311,7 @@
     <span id="fighting-boss-deaths" class="hidden text-red-400 text-[11px] font-bold flex items-center gap-1 flex-shrink-0">
       <i class="fas fa-skull text-[9px]"></i><span id="fighting-boss-death-count">0</span>
     </span>
-    <button onclick="clearFocus()" class="text-gray-600 hover:text-gray-400 text-xs"><i class="fas fa-times"></i></button>
+    <button data-csp-click="clearFocus()" class="text-gray-600 hover:text-gray-400 text-xs"><i class="fas fa-times"></i></button>
   </div>
   {% endif %}
 
@@ -379,28 +387,28 @@
 
   <!-- ── Action buttons: same for everyone ── -->
   {% if is_owner and is_active %}
-  <div class="flex gap-2 mb-3 flex-wrap" id="action-btns" style="display:none">
+  <div class="flex gap-2 mb-3 flex-wrap" id="action-btns" data-csp-style-6aa34d7432e7>
     {% if not is_hardcore %}
-    <button onclick="logDeath()" class="btn-die">
+    <button data-csp-click="logDeath()" class="btn-die">
       <i class="fas fa-skull"></i> Log Death
     </button>
-    <button onclick="undoLastDeath()" class="btn-sm" title="Undo last death (F10)">
+    <button data-csp-click="undoLastDeath()" class="btn-sm" title="Undo last death (F10)">
       <i class="fas fa-undo"></i> Undo
     </button>
-    <button onclick="editTotalDeaths()" class="btn-sm" title="Correct Total Deaths without changing boss attribution or Current Streak">
+    <button data-csp-click="editTotalDeaths()" class="btn-sm" title="Correct Total Deaths without changing boss attribution or Current Streak">
       <i class="fas fa-pen"></i> Set Total
     </button>
-    <button onclick="stopSession()" class="btn-sm" id="stop-session-btn" style="display:none" title="Stop manual session - resets timers, keeps total deaths and boss progress">
+    <button data-csp-click="stopSession()" class="btn-sm" id="stop-session-btn" data-csp-style-6aa34d7432e7 title="Stop manual session - resets timers, keeps total deaths and boss progress">
       <i class="fas fa-square"></i> Stop Session
     </button>
-    <button onclick="resetDeaths()" class="btn-sm" title="Full reset - clears all deaths, timers, and bosses">
+    <button data-csp-click="resetDeaths()" class="btn-sm" title="Full reset - clears all deaths, timers, and bosses">
       <i class="fas fa-rotate-right"></i> Full Reset
     </button>
     {% else %}
-    <button onclick="logHcDeath()" class="btn-die bg-red-900 hover:bg-red-800">
+    <button data-csp-click="logHcDeath()" class="btn-die bg-red-900 hover:bg-red-800">
       <i class="fas fa-skull"></i> PERMADEATH
     </button>
-    <button onclick="completeHcRun()" id="hc-complete-btn" class="btn-sm bg-green-800 hover:bg-green-700 text-green-200" title="Mark run as completed (all bosses defeated, 0 deaths)">
+    <button data-csp-click="completeHcRun()" id="hc-complete-btn" class="btn-sm bg-green-800 hover:bg-green-700 text-green-200" title="Mark run as completed (all bosses defeated, 0 deaths)">
       <i class="fas fa-trophy"></i> HC Complete
     </button>
     {% endif %}
@@ -418,7 +426,7 @@
       </div>
     </div>
     <div class="rage-bar-wrap">
-      <div class="rage-bar-fill rage-calm" id="rage-bar" style="width:0%"></div>
+      <div class="rage-bar-fill rage-calm" id="rage-bar" data-csp-style-5225e5b7d763></div>
     </div>
   </div>
 
@@ -429,33 +437,33 @@
       <span class="text-amber-400 text-xs font-bold" id="boss-progress-label">0 / 0</span>
     </div>
     <div class="progress-bar-wrap">
-      <div class="progress-bar-fill" id="boss-progress-bar" style="width:0%"></div>
+      <div class="progress-bar-fill" id="boss-progress-bar" data-csp-style-5225e5b7d763></div>
     </div>
   </div>
 
   <!-- ── Boss tracker ── -->
   <div class="section-card mb-3">
     <div class="flex items-center border-b border-white/6">
-      <button onclick="scrollTabs(-1)" class="flex-shrink-0 px-2 py-2.5 text-gray-600 hover:text-gray-300 transition text-xs"><i class="fas fa-chevron-left"></i></button>
+      <button data-csp-click="scrollTabs(-1)" class="flex-shrink-0 px-2 py-2.5 text-gray-600 hover:text-gray-300 transition text-xs"><i class="fas fa-chevron-left"></i></button>
       <div class="boss-tab-bar flex-1" id="boss-tab-bar"></div>
-      <button onclick="scrollTabs(1)" class="flex-shrink-0 px-2 py-2.5 text-gray-600 hover:text-gray-300 transition text-xs"><i class="fas fa-chevron-right"></i></button>
+      <button data-csp-click="scrollTabs(1)" class="flex-shrink-0 px-2 py-2.5 text-gray-600 hover:text-gray-300 transition text-xs"><i class="fas fa-chevron-right"></i></button>
     </div>
     <div class="px-3 pt-2 pb-1.5">
       <input type="text" id="boss-search" placeholder="Search bosses..."
              class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-xs text-white placeholder-neutral-600 focus:border-amber-600 focus:outline-none"
-             oninput="filterBosses(this.value)">
+             data-csp-input="filterBosses(this.value)">
     </div>
-    <div id="boss-list" style="max-height:300px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#374151 transparent"></div>
+    <div id="boss-list" data-csp-style-56eced59fc4d></div>
   </div>
 
   <!-- ── Items to collect ── -->
-  <div class="section-card mb-3" id="items-section" style="display:none">
+  <div class="section-card mb-3" id="items-section" data-csp-style-6aa34d7432e7>
     <div class="section-header">
       <span class="section-title">Items to Collect</span>
       <div class="flex gap-1.5">
-        <button class="filter-btn active" data-filter="all" onclick="filterItems('all')">All</button>
-        <button class="filter-btn" data-filter="pending" onclick="filterItems('pending')">Remaining</button>
-        <button class="filter-btn" data-filter="collected" onclick="filterItems('collected')">Collected</button>
+        <button class="filter-btn active" data-filter="all" data-csp-click="filterItems('all')">All</button>
+        <button class="filter-btn" data-filter="pending" data-csp-click="filterItems('pending')">Remaining</button>
+        <button class="filter-btn" data-filter="collected" data-csp-click="filterItems('collected')">Collected</button>
       </div>
     </div>
     <div id="item-list"></div>
@@ -485,32 +493,32 @@
         <i class="fas fa-star text-amber-500 text-[10px] flex-shrink-0"></i>
         <span class="text-[10px] text-amber-400 font-bold w-20 flex-shrink-0">Combined</span>
         <code class="text-amber-300 text-[10px] flex-1 truncate">/soulslike/overlay/{{ token }}/combined/</code>
-        <button onclick="copyUrl('/soulslike/overlay/{{ token }}/combined/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
+        <button data-csp-click="copyUrl('/soulslike/overlay/{{ token }}/combined/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
       </div>
       <div class="flex items-center gap-2 bg-neutral-900 rounded px-3 py-1.5">
         <span class="text-[10px] text-gray-500 w-20 flex-shrink-0">Hollow Alert</span>
         <code class="text-red-300 text-[10px] flex-1 truncate">/soulslike/overlay/{{ token }}/hollow/</code>
-        <button onclick="copyUrl('/soulslike/overlay/{{ token }}/hollow/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
+        <button data-csp-click="copyUrl('/soulslike/overlay/{{ token }}/hollow/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
       </div>
       <div class="flex items-center gap-2 bg-neutral-900 rounded px-3 py-1.5">
         <span class="text-[10px] text-gray-500 w-20 flex-shrink-0">Deaths Only</span>
         <code class="text-red-300 text-[10px] flex-1 truncate">/soulslike/overlay/{{ token }}/deaths/</code>
-        <button onclick="copyUrl('/soulslike/overlay/{{ token }}/deaths/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
+        <button data-csp-click="copyUrl('/soulslike/overlay/{{ token }}/deaths/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
       </div>
       <div class="flex items-center gap-2 bg-neutral-900 rounded px-3 py-1.5">
         <span class="text-[10px] text-gray-500 w-20 flex-shrink-0">Mortality</span>
         <code class="text-amber-300 text-[10px] flex-1 truncate">/soulslike/overlay/{{ token }}/mortality/</code>
-        <button onclick="copyUrl('/soulslike/overlay/{{ token }}/mortality/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
+        <button data-csp-click="copyUrl('/soulslike/overlay/{{ token }}/mortality/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
       </div>
       <div class="flex items-center gap-2 bg-neutral-900 rounded px-3 py-1.5">
         <span class="text-[10px] text-gray-500 w-20 flex-shrink-0">Items</span>
         <code class="text-green-300 text-[10px] flex-1 truncate">/soulslike/overlay/{{ token }}/collection/</code>
-        <button onclick="copyUrl('/soulslike/overlay/{{ token }}/collection/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
+        <button data-csp-click="copyUrl('/soulslike/overlay/{{ token }}/collection/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
       </div>
       {% if is_owner and is_active %}
       <div class="border-t border-neutral-800 pt-2 mt-1">
         <p class="text-[10px] text-gray-600 mb-1.5">Test your overlays are working:</p>
-        <button onclick="testHollowAlert()" id="test-hollow-btn"
+        <button data-csp-click="testHollowAlert()" id="test-hollow-btn"
                 class="flex items-center gap-2 px-3 py-1.5 bg-red-900/30 hover:bg-red-900/50 border border-red-800/40 text-red-400 text-[11px] font-bold rounded-lg transition">
           <i class="fas fa-fire"></i> Test Hollow Alert
         </button>
@@ -527,20 +535,20 @@
   <div class="bg-neutral-900 border border-red-900/50 rounded-2xl w-full max-w-lg mx-3 p-4 pb-6">
     <div class="flex items-center justify-between mb-3">
       <span class="text-sm font-bold text-red-400"><i class="fas fa-skull mr-2"></i>Where did you die?</span>
-      <button onclick="closeDeathPicker()" class="text-gray-600 hover:text-white text-lg leading-none">&times;</button>
+      <button data-csp-click="closeDeathPicker()" class="text-gray-600 hover:text-white text-lg leading-none">&times;</button>
     </div>
     <div id="death-picker-focused" class="hidden mb-2 p-3 bg-red-900/20 border border-red-800/30 rounded-xl flex items-center justify-between gap-3">
       <span class="text-sm text-red-300 font-bold flex-1" id="death-picker-focused-name"></span>
-      <button onclick="submitDeath(document.getElementById('death-picker-focused-name').textContent,currentFocusBossKey)"
+      <button data-csp-click="submitDeath(document.getElementById('death-picker-focused-name').textContent,currentFocusBossKey)"
               class="px-4 py-2 bg-red-800 hover:bg-red-700 text-white text-sm font-bold rounded-lg transition flex-shrink-0">
         <i class="fas fa-skull mr-1"></i>Died here
       </button>
     </div>
     <input type="text" id="death-boss-search" placeholder="Search boss name..."
            class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-3 text-sm text-white placeholder-neutral-600 focus:border-red-600 focus:outline-none mb-2"
-           oninput="filterDeathBosses(this.value)">
+           data-csp-input="filterDeathBosses(this.value)">
     <div id="death-boss-list" class="max-h-52 overflow-y-auto space-y-0.5 mb-3"></div>
-    <button onclick="submitDeath('')"
+    <button data-csp-click="submitDeath('')"
             class="w-full py-3 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-400 text-sm font-bold rounded-xl transition">
       <i class="fas fa-question mr-1"></i>Unknown / No specific boss
     </button>
@@ -553,14 +561,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="{{ build_name|truncatechars:20 }}">
 <meta name="theme-color" content="#d97706">
-<script>
+<script nonce="{{ request.csp_nonce }}">
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/static/sw-soulslike.js', {scope: '/'})
     .catch(function(e) { console.log('SW reg failed:', e); });
 }
 </script>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 var TOKEN       = '{{ token|escapejs }}';
 var IS_ACTIVE   = {% if is_active %}true{% else %}false{% endif %};
 var IS_OWNER    = {% if is_owner %}true{% else %}false{% endif %};
@@ -616,7 +624,7 @@ function getCsrf() {
 }
 function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 // For values embedded inside a single-quoted JS string literal within an inline
-// onclick/oncontextmenu attribute (e.g. onclick="fn('...')"). esc() alone is NOT
+// onclick/oncontextmenu attribute (e.g. data-csp-click="fn('...')"). esc() alone is NOT
 // enough here - it escapes for HTML-attribute context but leaves apostrophes
 // untouched, so a name containing one (e.g. a boss name with a possessive) breaks
 // out of the JS string and throws "missing ) after argument list" on click.
@@ -654,9 +662,9 @@ function startManualSession() {
   var startBtn = document.getElementById('start-session-btn');
   var statusBar = document.getElementById('listener-status-bar');
   var actionBtns = document.getElementById('action-btns');
-  if (startBtn)    startBtn.style.display    = 'none';
+  if (startBtn)    cspSetStyle(startBtn, 'display', 'none');
   if (statusBar)   statusBar.classList.remove('hidden');
-  if (actionBtns)  actionBtns.style.display  = '';
+  if (actionBtns)  cspSetStyle(actionBtns, 'display', '');
 
   // Tell server
   fetch('/api/soulslike/session/'+TOKEN+'/manual-start/', {
@@ -671,9 +679,9 @@ function startManualSession() {
     manualSessionRunning=false;
     _localGameRunning=false;
     _localSeeded=false;
-    if (startBtn) startBtn.style.display='';
+    if (startBtn) cspSetStyle(startBtn, 'display', '');
     if (statusBar) statusBar.classList.add('hidden');
-    if (actionBtns) actionBtns.style.display='none';
+    if (actionBtns) cspSetStyle(actionBtns, 'display', 'none');
     setTrackerActionError(error.message || 'Could not start the manual session.');
   }).finally(function(){ _manualStartInFlight=false; });
 
@@ -780,7 +788,7 @@ function loadStatus() {
       // Items
       if ((d.total||0) > 0) {
         var sec = document.getElementById('items-section');
-        if (sec) sec.style.display = '';
+        if (sec) cspSetStyle(sec, 'display', '');
         allItems = d.items || [];
         renderItems();
         var cel = document.getElementById('stat-collected');
@@ -792,9 +800,9 @@ function loadStatus() {
       var rageName = d.rage_name || "Maiden's Grace";
       var bar = document.getElementById('rage-bar');
       var rnd = document.getElementById('rage-name-display');
-      if (bar) { bar.className = 'rage-bar-fill '+(RAGE_CLASSES[rageName]||'rage-calm'); bar.style.width = Math.min(100,ragePct)+'%'; }
+      if (bar) { bar.className = 'rage-bar-fill '+(RAGE_CLASSES[rageName]||'rage-calm'); cspSetStyle(bar, 'width', Math.min(100,ragePct)+'%'); }
       var rColor = ragePct>=100?'#dc2626':ragePct>=75?'#ef4444':ragePct>=50?'#f97316':ragePct>=25?'#f59e0b':'#c9a84c';
-      if (rnd) { rnd.textContent = rageName; rnd.style.color = rColor; }
+      if (rnd) { rnd.textContent = rageName; cspSetStyle(rnd, 'color', rColor); }
 
       // Hollow
       var hb = document.getElementById('hollow-banner');
@@ -812,7 +820,7 @@ function loadStatus() {
         var bpl = document.getElementById('boss-progress-label');
         var bpb = document.getElementById('boss-progress-bar');
         if (bpl) bpl.textContent = d.bosses_defeated+' / '+d.bosses_total;
-        if (bpb) bpb.style.width = bPct+'%';
+        if (bpb) cspSetStyle(bpb, 'width', bPct+'%');
         (d.bosses||[]).forEach(function(b){
           bossData[b.key] = b.defeated;
           bossDeathCounts[b.name] = b.deaths || 0;   // used by boss list rows (may collide on dup names)
@@ -875,9 +883,9 @@ function updateListenerBar(d) {
   var stopBtn = document.getElementById('stop-session-btn');
   if (d.listener_connected) {
     // Listener connected - app handles session stop automatically, hide Stop Session button
-    if (startBtn)   startBtn.style.display  = 'none';
-    if (actionBtns) actionBtns.style.display = '';
-    if (stopBtn)    stopBtn.style.display    = 'none';
+    if (startBtn)   cspSetStyle(startBtn, 'display', 'none');
+    if (actionBtns) cspSetStyle(actionBtns, 'display', '');
+    if (stopBtn)    cspSetStyle(stopBtn, 'display', 'none');
     bar.classList.remove('hidden');
 
     if (d.listener_game_running) {
@@ -896,14 +904,14 @@ function updateListenerBar(d) {
     }
   } else {
     // No listener - show Start Session (if not already started manually)
-    if (startBtn && !manualSessionRunning) startBtn.style.display = '';
-    if (actionBtns && !manualSessionRunning) actionBtns.style.display = 'none';
+    if (startBtn && !manualSessionRunning) cspSetStyle(startBtn, 'display', '');
+    if (actionBtns && !manualSessionRunning) cspSetStyle(actionBtns, 'display', 'none');
     // Show Stop Session only for manual (web-only) sessions
-    if (stopBtn) stopBtn.style.display = manualSessionRunning ? '' : 'none';
+    if (stopBtn) cspSetStyle(stopBtn, 'display', manualSessionRunning ? '' : 'none');
     // If manual session already running, keep action buttons visible
     if (manualSessionRunning) {
-      if (startBtn)   startBtn.style.display  = 'none';
-      if (actionBtns) actionBtns.style.display = '';
+      if (startBtn)   cspSetStyle(startBtn, 'display', 'none');
+      if (actionBtns) cspSetStyle(actionBtns, 'display', '');
       bar.classList.remove('hidden');
       bar.className = 'flex items-center gap-2 text-xs px-3 py-2 rounded-lg border bg-blue-900/20 border-blue-800/40';
       if (dot)   dot.className = 'inline-block w-2 h-2 rounded-full bg-blue-400 animate-pulse flex-shrink-0';
@@ -947,7 +955,7 @@ function renderBossTabs() {
   if (!regions.length) return;
   var tabBar = document.getElementById('boss-tab-bar');
   tabBar.innerHTML = regions.map(function(r){
-    return '<button class="boss-tab" data-region="'+esc(r)+'" onclick="switchBossTab(this)">'+esc(r)+'</button>';
+    return '<button class="boss-tab" data-region="'+esc(r)+'" data-csp-click="switchBossTab(this)">'+esc(r)+'</button>';
   }).join('');
   var first = tabBar.querySelector('.boss-tab');
   if (first) { first.classList.add('active'); activeBossTab = first.dataset.region; }
@@ -999,13 +1007,13 @@ function renderBossTab(region) {
       var state=defeated?'defeated':(focused?'focusing':'');
       var rowCls='boss-row'+(defeated?' defeated':'')+(focused?' boss-focusing':'');
       var chkCls='boss-check'+(defeated?' done':(focused?' focusing':''));
-      var icon=defeated?'<i class="fas fa-check text-green-400" style="font-size:9px"></i>'
-        :(focused?'<i class="fas fa-skull text-red-400" style="font-size:9px"></i>':'');
+      var icon=defeated?'<i class="fas fa-check text-green-400" data-csp-style-9256b18f47d1></i>'
+        :(focused?'<i class="fas fa-skull text-red-400" data-csp-style-9256b18f47d1></i>':'');
       var deathCount = bossDeathCounts[b.name] || 0;
       var deathBadge = deathCount > 0
-        ? '<span class="boss-death-count" onclick="event.stopPropagation();clearBossDeaths(\''+escJs(b.key)+'\',\''+escJs(b.name)+'\')" title="Click to clear death count (mis-click correction, does not change Total Deaths)">'+deathCount+'<i class="fas fa-skull" style="font-size:8px;margin-left:3px"></i></span>'
+        ? '<span class="boss-death-count" data-stop-propagation data-csp-click="clearBossDeaths(\''+escJs(b.key)+'\',\''+escJs(b.name)+'\')" title="Click to clear death count (mis-click correction, does not change Total Deaths)">'+deathCount+'<i class="fas fa-skull" data-csp-style-f09e7519cbc7></i></span>'
         : '';
-      html+='<div class="'+rowCls+'" onclick="tapBoss(\''+escJs(b.key)+'\',\''+escJs(b.name)+'\',\''+state+'\')" oncontextmenu="return rightClickBoss(event,\''+escJs(b.name)+'\',\''+state+'\')">'+
+      html+='<div class="'+rowCls+'" data-csp-click="tapBoss(\''+escJs(b.key)+'\',\''+escJs(b.name)+'\',\''+state+'\')" data-csp-contextmenu="rightClickBoss(event,\''+escJs(b.name)+'\',\''+state+'\')">'+
         '<div class="'+chkCls+'">'+icon+'</div>'+
         '<div class="boss-name">'+esc(b.name)+'</div>'+
         deathBadge+
@@ -1140,8 +1148,8 @@ function renderItems() {
     var cls=item.collected?' collected':'';
     var chk=item.collected?' checked':'';
     return '<div class="item-row'+cls+'">'+
-      '<div class="item-check'+chk+'" data-name="'+esc(item.name)+'" data-collected="'+(item.collected?'1':'0')+'" onclick="toggleItemEl(this)">'+
-      (item.collected?'<i class="fas fa-check text-green-400" style="font-size:10px"></i>':'')+
+      '<div class="item-check'+chk+'" data-name="'+esc(item.name)+'" data-collected="'+(item.collected?'1':'0')+'" data-csp-click="toggleItemEl(this)">'+
+      (item.collected?'<i class="fas fa-check text-green-400" data-csp-style-c28fa1ae60e2></i>':'')+
       '</div>'+
       '<span class="item-type-badge type-'+(/^[a-z_]{1,20}$/.test(item.type)?item.type:'unknown')+'">'+esc(TYPE_LABELS[item.type]||item.type)+'</span>'+
       '<div class="flex-1 min-w-0">'+
@@ -1206,7 +1214,7 @@ function filterDeathBosses(q){
   source=source.filter(function(b){return !bossData[b.key];}).slice(0,15);
   if(!source.length){list.innerHTML='<div class="text-gray-600 text-xs text-center py-3">No bosses found</div>';return;}
   list.innerHTML=source.map(function(b){
-    return '<button onclick="submitDeath(\''+escJs(b.name)+'\',\''+escJs(b.key)+'\')" class="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-left hover:bg-red-900/20 hover:text-red-300 text-gray-400 transition">'+
+    return '<button data-csp-click="submitDeath(\''+escJs(b.name)+'\',\''+escJs(b.key)+'\')" class="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-left hover:bg-red-900/20 hover:text-red-300 text-gray-400 transition">'+
       '<i class="fas fa-skull text-red-800 text-[10px] w-3"></i>'+
       '<span class="flex-1">'+esc(b.name)+'</span>'+
       '<span class="boss-tier-badge tier-'+b.tier+'">'+esc(b.tier.replace('_',' '))+'</span>'+
@@ -1335,9 +1343,9 @@ function resetDeaths(){
     var sb=document.getElementById('start-session-btn');
     var sl=document.getElementById('listener-status-bar');
     var ab=document.getElementById('action-btns');
-    if(sb){ sb.style.display=''; }
+    if(sb){ cspSetStyle(sb, 'display', ''); }
     if(sl){ sl.classList.add('hidden'); }
-    if(ab){ ab.style.display='none'; }
+    if(ab){ cspSetStyle(ab, 'display', 'none'); }
     document.getElementById('stat-session-time').textContent='00:00:00';
     document.getElementById('stat-surv-time').textContent='00:00:00';
   }
@@ -1549,8 +1557,8 @@ function updateRage(ragePct, rageName, isHollow, hollowStreak) {
   var rnd = document.getElementById('rage-name-display');
   var hb  = document.getElementById('hollow-banner');
   var rColor = ragePct>=100?'#dc2626':ragePct>=75?'#ef4444':ragePct>=50?'#f97316':ragePct>=25?'#f59e0b':'#c9a84c';
-  if (bar) { bar.className='rage-bar-fill '+(RAGE_CLASSES[rageName]||'rage-calm'); bar.style.width=Math.min(100,ragePct)+'%'; }
-  if (rnd) { rnd.textContent=rageName; rnd.style.color=rColor; }
+  if (bar) { bar.className='rage-bar-fill '+(RAGE_CLASSES[rageName]||'rage-calm'); cspSetStyle(bar, 'width', Math.min(100,ragePct)+'%'); }
+  if (rnd) { rnd.textContent=rageName; cspSetStyle(rnd, 'color', rColor); }
   if (hb)  { isHollow ? hb.classList.remove('hidden') : hb.classList.add('hidden'); }
   var sb = document.getElementById('hollow-streak-badge');
   if (sb) sb.textContent = isHollow && hollowStreak > 0 ? 'x'+(hollowStreak+1) : '';

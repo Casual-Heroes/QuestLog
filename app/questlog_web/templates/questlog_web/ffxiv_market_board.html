@@ -59,7 +59,7 @@
             </optgroup>
             <optgroup label="-- Individual Worlds --" id="world-optgroup"></optgroup>
           </select>
-          <button id="search-btn" onclick="doSearch()"
+          <button id="search-btn" type="button" data-mb-action="search"
             class="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium rounded-xl transition flex items-center gap-2">
             <i class="fas fa-chart-line"></i> Look Up
           </button>
@@ -68,12 +68,12 @@
 
       <!-- Selected item display -->
       <div id="selected-item" class="hidden mt-3 flex items-center gap-3 bg-neutral-800 rounded-xl px-4 py-2.5">
-        <img id="selected-icon" src="" class="w-8 h-8 rounded object-cover flex-shrink-0" onerror="this.style.display='none'">
+        <img id="selected-icon" src="" class="js-hide-on-error w-8 h-8 rounded object-cover flex-shrink-0">
         <div class="flex-1 min-w-0">
           <p class="text-white text-sm font-medium" id="selected-name"></p>
           <p class="text-gray-500 text-xs" id="selected-meta"></p>
         </div>
-        <button onclick="clearSelection()" class="text-gray-500 hover:text-gray-300 text-xs transition">
+        <button type="button" data-mb-action="clear" class="text-gray-500 hover:text-gray-300 text-xs transition">
           <i class="fas fa-times"></i> Clear
         </button>
       </div>
@@ -96,7 +96,7 @@
             </h3>
             <div class="flex items-center gap-3">
               <label class="flex items-center gap-1.5 text-xs text-gray-400 cursor-pointer">
-                <input type="checkbox" id="hq-only" onchange="renderListings()" class="rounded">
+                <input type="checkbox" id="hq-only" data-mb-hq class="rounded">
                 HQ only
               </label>
               <span id="listings-count" class="text-xs text-gray-500"></span>
@@ -174,7 +174,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
 
 const DCS = JSON.parse(document.getElementById('dc-data').textContent);
@@ -200,6 +200,7 @@ if (savedWorld) {
 let selectedItem = null;
 let currentData  = null;
 let searchTimer  = null;
+let searchResults = [];
 
 // ---- Item search autocomplete ----
 
@@ -229,10 +230,10 @@ async function fetchSuggestions(q) {
     const resp = await fetch(`/api/ffxiv/mb/search/?q=${encodeURIComponent(q)}`);
     const data = await resp.json();
     if (!data.results || data.results.length === 0) { searchDropdown.classList.add('hidden'); return; }
+    searchResults = data.results;
 
-    searchDropdown.innerHTML = data.results.map(r => `
-      <button class="w-full flex items-center gap-3 px-3 py-2 hover:bg-neutral-700 transition text-left"
-        onclick="selectItem(${r.id}, ${JSON.stringify(r.name).replace(/"/g,'&quot;')}, '${escapeHtml(r.icon)}', ${r.ilvl}, ${JSON.stringify(r.category).replace(/"/g,'&quot;')})">
+    searchDropdown.innerHTML = data.results.map((r, index) => `
+      <button type="button" data-mb-result="${index}" class="w-full flex items-center gap-3 px-3 py-2 hover:bg-neutral-700 transition text-left">
         ${r.icon ? `<img src="${escapeHtml(r.icon)}" class="w-7 h-7 rounded flex-shrink-0 object-cover">` : '<div class="w-7 h-7 rounded bg-neutral-700 flex-shrink-0"></div>'}
         <div class="min-w-0">
           <p class="text-white text-sm truncate">${escapeHtml(r.name)}</p>
@@ -431,6 +432,24 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     searchInput.focus();
   }
+});
+
+document.addEventListener('click', (event) => {
+  const result = event.target.closest('[data-mb-result]');
+  if (result) {
+    const item = searchResults[Number(result.dataset.mbResult)];
+    if (item) {
+      selectItem(item.id, item.name, item.icon || '', item.ilvl, item.category || '');
+    }
+    return;
+  }
+  const action = event.target.closest('[data-mb-action]')?.dataset.mbAction;
+  if (action === 'search') doSearch();
+  if (action === 'clear') clearSelection();
+});
+
+document.addEventListener('change', (event) => {
+  if (event.target.matches('[data-mb-hq]')) renderListings();
 });
 
 });

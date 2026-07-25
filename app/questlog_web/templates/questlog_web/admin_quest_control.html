@@ -4,6 +4,11 @@
 {% block title %}Quest Control - Admin - QuestLog{% endblock %}
 
 {% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-90d7574eb51a] { grid-template-columns:repeat(auto-fill,minmax(120px,1fr)) }
+</style>
+
 {% include "questlog/partials/custom_select.html" %}
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
@@ -32,7 +37,7 @@
         <p class="text-amber-400/70 text-xs mt-0.5">These instances are linked to your AMP setup. Add them to this dashboard to configure channels and start monitoring.</p>
         <div class="flex flex-wrap gap-2 mt-3">
           {% for u in unconfigured_bots %}
-          <button onclick="activateInstance('{{ u.instance_name }}')"
+          <button data-csp-click="activateInstance('{{ u.instance_name }}')"
             class="flex items-center gap-2 px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 rounded-lg text-xs font-medium transition-all">
             <i class="fas {{ u.icon }}"></i>
             {{ u.instance_name }} <span class="text-amber-400/60">({{ u.game }})</span>
@@ -72,7 +77,7 @@
         <nav class="p-2 flex flex-col gap-1">
           {% for bot in bots %}
           <button
-            onclick="selectBot('{{ bot.slug }}')"
+            data-csp-click="selectBot('{{ bot.slug }}')"
             id="bot-btn-{{ bot.slug }}"
             class="bot-selector-btn w-full text-left px-3 py-2.5 rounded-lg flex items-center gap-3 transition-all text-sm border
               {% if bot.slug == active_bot %}bg-cyan-500/20 text-cyan-300 border-cyan-500/30{% else %}text-neutral-300 hover:bg-neutral-700 border-transparent{% endif %}"
@@ -132,7 +137,7 @@
               <label class="flex items-center gap-2 mb-2 cursor-pointer select-none">
                 <input type="checkbox" id="{{ bot.slug }}-link-discord-toggle"
                   {% if bot.discord_guild_id %}checked{% endif %}
-                  onchange="toggleGuildLink('{{ bot.slug }}', 'discord', this.checked)"
+                  data-csp-change="toggleGuildLink('{{ bot.slug }}', 'discord', this.checked)"
                   class="accent-indigo-500 w-4 h-4">
                 <span class="text-sm font-medium text-neutral-200"><i class="fab fa-discord mr-1 text-indigo-400"></i>Discord</span>
               </label>
@@ -144,7 +149,7 @@
               <label class="flex items-center gap-2 mb-2 cursor-pointer select-none">
                 <input type="checkbox" id="{{ bot.slug }}-link-fluxer-toggle"
                   {% if bot.fluxer_guild_id %}checked{% endif %}
-                  onchange="toggleGuildLink('{{ bot.slug }}', 'fluxer', this.checked)"
+                  data-csp-change="toggleGuildLink('{{ bot.slug }}', 'fluxer', this.checked)"
                   class="accent-purple-500 w-4 h-4">
                 <span class="text-sm font-medium text-neutral-200"><i class="fas fa-bolt mr-1 text-purple-400"></i>Fluxer</span>
               </label>
@@ -159,37 +164,37 @@
 
         <!-- Tab Bar -->
         <div class="flex gap-1 mb-4 bg-gradient-to-br from-neutral-800 to-neutral-900 border border-neutral-700 ring-1 ring-white/5 rounded-xl p-1">
-          <button onclick="switchTab('{{ bot.slug }}', 'channels')"
+          <button data-csp-click="switchTab('{{ bot.slug }}', 'channels')"
             id="tab-{{ bot.slug }}-channels"
             class="bot-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all bg-cyan-500/20 text-cyan-300">
             <i class="fas fa-hashtag mr-1.5"></i>Channels & Roles
           </button>
-          <button onclick="switchTab('{{ bot.slug }}', 'embeds')"
+          <button data-csp-click="switchTab('{{ bot.slug }}', 'embeds')"
             id="tab-{{ bot.slug }}-embeds"
             class="bot-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
             <i class="fas fa-layer-group mr-1.5"></i>Embeds
           </button>
-          <button onclick="switchTab('{{ bot.slug }}', 'schedule')"
+          <button data-csp-click="switchTab('{{ bot.slug }}', 'schedule')"
             id="tab-{{ bot.slug }}-schedule"
             class="bot-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
             <i class="fas fa-calendar-days mr-1.5"></i>Game Settings Schedule
           </button>
-          <button onclick="switchTab('{{ bot.slug }}', 'backups')"
+          <button data-csp-click="switchTab('{{ bot.slug }}', 'backups')"
             id="tab-{{ bot.slug }}-backups"
             class="bot-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
             <i class="fas fa-database mr-1.5"></i>Backups
           </button>
-          <button onclick="switchTab('{{ bot.slug }}', 'toggles')"
+          <button data-csp-click="switchTab('{{ bot.slug }}', 'toggles')"
             id="tab-{{ bot.slug }}-toggles"
             class="bot-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
             <i class="fas fa-sliders mr-1.5"></i>Toggles
           </button>
-          <button onclick="switchTab('{{ bot.slug }}', 'server')"
+          <button data-csp-click="switchTab('{{ bot.slug }}', 'server')"
             id="tab-{{ bot.slug }}-server"
             class="bot-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
             <i class="fas fa-server mr-1.5"></i>Server
           </button>
-          <button onclick="switchTab('{{ bot.slug }}', 'godmode')"
+          <button data-csp-click="switchTab('{{ bot.slug }}', 'godmode')"
             id="tab-{{ bot.slug }}-godmode"
             class="bot-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
             <i class="fas fa-bolt mr-1.5 text-yellow-400"></i><span class="text-yellow-300">God Mode</span>
@@ -231,7 +236,7 @@
             </div>
 
             <div class="flex items-center gap-3">
-              <button onclick="saveChannels('{{ bot.slug }}')"
+              <button data-csp-click="saveChannels('{{ bot.slug }}')"
                 class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-sm font-medium transition-all shadow-lg shadow-cyan-900/40">
                 <i class="fas fa-save mr-1.5"></i>Save
               </button>
@@ -259,7 +264,7 @@
               </div>
             </div>
             <div class="flex items-center gap-3">
-              <button onclick="saveManagerRoles('{{ bot.slug }}')"
+              <button data-csp-click="saveManagerRoles('{{ bot.slug }}')"
                 class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-medium transition-all shadow-lg shadow-emerald-900/40">
                 <i class="fas fa-save mr-1.5"></i>Save Manager Access
               </button>
@@ -294,19 +299,19 @@
                     <label class="block text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-2">Title</label>
                     <input type="text" id="{{ bot.slug }}-embed-title" maxlength="256" placeholder="Embed title..."
                       class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-purple-500/60 focus:border-purple-500"
-                      oninput="previewEmbed('{{ bot.slug }}')">
+                      data-csp-input="previewEmbed('{{ bot.slug }}')">
                   </div>
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-2">Description</label>
                   <textarea id="{{ bot.slug }}-embed-description" maxlength="4096" rows="4" placeholder="Embed body text..."
                     class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-purple-500/60 focus:border-purple-500 resize-none"
-                    oninput="previewEmbed('{{ bot.slug }}')"></textarea>
+                    data-csp-input="previewEmbed('{{ bot.slug }}')"></textarea>
                 </div>
                 <div>
                   <div class="flex items-center justify-between mb-2">
                     <label class="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Fields <span class="text-neutral-600 font-normal normal-case">(optional, max 6)</span></label>
-                    <button type="button" onclick="addEmbedField('{{ bot.slug }}')" class="text-xs text-purple-400 hover:text-purple-300 transition-colors flex items-center gap-1">
+                    <button type="button" data-csp-click="addEmbedField('{{ bot.slug }}')" class="text-xs text-purple-400 hover:text-purple-300 transition-colors flex items-center gap-1">
                       <i class="fas fa-plus text-xs"></i> Add Field
                     </button>
                   </div>
@@ -316,14 +321,14 @@
                   <label class="block text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-2">Footer Text <span class="text-neutral-600 font-normal normal-case">(optional)</span></label>
                   <input type="text" id="{{ bot.slug }}-embed-footer" maxlength="256" placeholder="e.g. QuestLog - Casual Heroes"
                     class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-purple-500/60 focus:border-purple-500"
-                    oninput="previewEmbed('{{ bot.slug }}')">
+                    data-csp-input="previewEmbed('{{ bot.slug }}')">
                 </div>
                 <div class="flex items-center gap-3 pt-1">
-                  <button onclick="sendQuestEmbed('{{ bot.slug }}')" id="{{ bot.slug }}-embed-send-btn"
+                  <button data-csp-click="sendQuestEmbed('{{ bot.slug }}')" id="{{ bot.slug }}-embed-send-btn"
                     class="px-5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-sm font-semibold transition-all shadow-lg shadow-purple-900/40 flex items-center gap-2">
                     <i class="fas fa-paper-plane text-xs"></i> Send Embed
                   </button>
-                  <button onclick="clearEmbedComposer('{{ bot.slug }}')"
+                  <button data-csp-click="clearEmbedComposer('{{ bot.slug }}')"
                     class="px-4 py-2.5 bg-neutral-700/80 hover:bg-neutral-600 text-neutral-300 rounded-lg text-sm font-medium transition-all border border-neutral-600">
                     <i class="fas fa-eraser mr-1.5"></i>Clear
                   </button>
@@ -340,11 +345,11 @@
                 <div class="mt-4">
                   <label class="block text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-2">Quick Presets</label>
                   <div class="flex flex-wrap gap-2">
-                    <button onclick="applyEmbedPreset('{{ bot.slug }}', 'maintenance')" class="px-3 py-1.5 bg-neutral-700/80 hover:bg-neutral-600 text-neutral-300 rounded-lg text-xs border border-neutral-600 transition-all">Maintenance</button>
-                    <button onclick="applyEmbedPreset('{{ bot.slug }}', 'online')" class="px-3 py-1.5 bg-neutral-700/80 hover:bg-neutral-600 text-neutral-300 rounded-lg text-xs border border-neutral-600 transition-all">Server Online</button>
-                    <button onclick="applyEmbedPreset('{{ bot.slug }}', 'event')" class="px-3 py-1.5 bg-neutral-700/80 hover:bg-neutral-600 text-neutral-300 rounded-lg text-xs border border-neutral-600 transition-all">Special Event</button>
-                    <button onclick="applyEmbedPreset('{{ bot.slug }}', 'wipe')" class="px-3 py-1.5 bg-neutral-700/80 hover:bg-neutral-600 text-neutral-300 rounded-lg text-xs border border-neutral-600 transition-all">Wipe Announcement</button>
-                    <button onclick="applyEmbedPreset('{{ bot.slug }}', 'update')" class="px-3 py-1.5 bg-neutral-700/80 hover:bg-neutral-600 text-neutral-300 rounded-lg text-xs border border-neutral-600 transition-all">Game Update</button>
+                    <button data-csp-click="applyEmbedPreset('{{ bot.slug }}', 'maintenance')" class="px-3 py-1.5 bg-neutral-700/80 hover:bg-neutral-600 text-neutral-300 rounded-lg text-xs border border-neutral-600 transition-all">Maintenance</button>
+                    <button data-csp-click="applyEmbedPreset('{{ bot.slug }}', 'online')" class="px-3 py-1.5 bg-neutral-700/80 hover:bg-neutral-600 text-neutral-300 rounded-lg text-xs border border-neutral-600 transition-all">Server Online</button>
+                    <button data-csp-click="applyEmbedPreset('{{ bot.slug }}', 'event')" class="px-3 py-1.5 bg-neutral-700/80 hover:bg-neutral-600 text-neutral-300 rounded-lg text-xs border border-neutral-600 transition-all">Special Event</button>
+                    <button data-csp-click="applyEmbedPreset('{{ bot.slug }}', 'wipe')" class="px-3 py-1.5 bg-neutral-700/80 hover:bg-neutral-600 text-neutral-300 rounded-lg text-xs border border-neutral-600 transition-all">Wipe Announcement</button>
+                    <button data-csp-click="applyEmbedPreset('{{ bot.slug }}', 'update')" class="px-3 py-1.5 bg-neutral-700/80 hover:bg-neutral-600 text-neutral-300 rounded-lg text-xs border border-neutral-600 transition-all">Game Update</button>
                   </div>
                 </div>
               </div>
@@ -362,7 +367,7 @@
               </div>
               <div class="flex items-center gap-3">
                 <span id="{{ bot.slug }}-schedule-source" class="text-xs text-neutral-500 italic mt-1"></span>
-                <button id="{{ bot.slug }}-sched-toggle-btn" onclick="toggleScheduleEnabled('{{ bot.slug }}')"
+                <button id="{{ bot.slug }}-sched-toggle-btn" data-csp-click="toggleScheduleEnabled('{{ bot.slug }}')"
                   class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-all border border-neutral-600 bg-neutral-700/60 hover:bg-neutral-600">
                   <i id="{{ bot.slug }}-sched-toggle-icon" class="fas fa-pause text-xs"></i>
                   <span id="{{ bot.slug }}-sched-toggle-label">Loading...</span>
@@ -389,13 +394,13 @@
             </div>
             {% if bot.scheduler_ready %}
             <div class="flex gap-1 mb-4 flex-wrap" id="{{ bot.slug }}-day-tabs">
-              <button id="{{ bot.slug }}-day-btn-Monday"    onclick="switchDay('{{ bot.slug }}', 'Monday')"    class="day-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all border bg-cyan-500/20 text-cyan-300 border-cyan-500/30">Mon</button>
-              <button id="{{ bot.slug }}-day-btn-Tuesday"   onclick="switchDay('{{ bot.slug }}', 'Tuesday')"   class="day-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all border text-neutral-400 hover:text-white hover:bg-neutral-700 border-transparent">Tue</button>
-              <button id="{{ bot.slug }}-day-btn-Wednesday" onclick="switchDay('{{ bot.slug }}', 'Wednesday')" class="day-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all border text-neutral-400 hover:text-white hover:bg-neutral-700 border-transparent">Wed</button>
-              <button id="{{ bot.slug }}-day-btn-Thursday"  onclick="switchDay('{{ bot.slug }}', 'Thursday')"  class="day-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all border text-neutral-400 hover:text-white hover:bg-neutral-700 border-transparent">Thu</button>
-              <button id="{{ bot.slug }}-day-btn-Friday"    onclick="switchDay('{{ bot.slug }}', 'Friday')"    class="day-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all border text-neutral-400 hover:text-white hover:bg-neutral-700 border-transparent">Fri</button>
-              <button id="{{ bot.slug }}-day-btn-Saturday"  onclick="switchDay('{{ bot.slug }}', 'Saturday')"  class="day-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all border text-neutral-400 hover:text-white hover:bg-neutral-700 border-transparent">Sat</button>
-              <button id="{{ bot.slug }}-day-btn-Sunday"    onclick="switchDay('{{ bot.slug }}', 'Sunday')"    class="day-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all border text-neutral-400 hover:text-white hover:bg-neutral-700 border-transparent">Sun</button>
+              <button id="{{ bot.slug }}-day-btn-Monday"    data-csp-click="switchDay('{{ bot.slug }}', 'Monday')"    class="day-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all border bg-cyan-500/20 text-cyan-300 border-cyan-500/30">Mon</button>
+              <button id="{{ bot.slug }}-day-btn-Tuesday"   data-csp-click="switchDay('{{ bot.slug }}', 'Tuesday')"   class="day-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all border text-neutral-400 hover:text-white hover:bg-neutral-700 border-transparent">Tue</button>
+              <button id="{{ bot.slug }}-day-btn-Wednesday" data-csp-click="switchDay('{{ bot.slug }}', 'Wednesday')" class="day-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all border text-neutral-400 hover:text-white hover:bg-neutral-700 border-transparent">Wed</button>
+              <button id="{{ bot.slug }}-day-btn-Thursday"  data-csp-click="switchDay('{{ bot.slug }}', 'Thursday')"  class="day-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all border text-neutral-400 hover:text-white hover:bg-neutral-700 border-transparent">Thu</button>
+              <button id="{{ bot.slug }}-day-btn-Friday"    data-csp-click="switchDay('{{ bot.slug }}', 'Friday')"    class="day-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all border text-neutral-400 hover:text-white hover:bg-neutral-700 border-transparent">Fri</button>
+              <button id="{{ bot.slug }}-day-btn-Saturday"  data-csp-click="switchDay('{{ bot.slug }}', 'Saturday')"  class="day-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all border text-neutral-400 hover:text-white hover:bg-neutral-700 border-transparent">Sat</button>
+              <button id="{{ bot.slug }}-day-btn-Sunday"    data-csp-click="switchDay('{{ bot.slug }}', 'Sunday')"    class="day-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all border text-neutral-400 hover:text-white hover:bg-neutral-700 border-transparent">Sun</button>
             </div>
             <div id="{{ bot.slug }}-schedule-panels">
               <div class="text-neutral-500 text-sm text-center py-8">
@@ -403,11 +408,11 @@
               </div>
             </div>
             <div class="mt-5 flex items-center gap-3">
-              <button onclick="saveSchedule('{{ bot.slug }}')"
+              <button data-csp-click="saveSchedule('{{ bot.slug }}')"
                 class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-sm font-medium transition-all shadow-lg shadow-cyan-900/40">
                 <i class="fas fa-save mr-1.5"></i>Save
               </button>
-              <button onclick="resetSchedule('{{ bot.slug }}')"
+              <button data-csp-click="resetSchedule('{{ bot.slug }}')"
                 class="px-4 py-2 bg-neutral-700/80 hover:bg-neutral-600 text-neutral-300 rounded-lg text-sm font-medium transition-all border border-neutral-600">
                 <i class="fas fa-rotate-left mr-1.5"></i>Reset to File Defaults
               </button>
@@ -420,7 +425,7 @@
               <p class="text-neutral-500 text-xs mt-1">The preset file for this bot contains placeholder data.</p>
             </div>
             <div class="mt-2 flex items-center gap-3">
-              <button onclick="saveScheduleTimeOnly('{{ bot.slug }}')"
+              <button data-csp-click="saveScheduleTimeOnly('{{ bot.slug }}')"
                 class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-sm font-medium transition-all shadow-lg shadow-cyan-900/40">
                 <i class="fas fa-save mr-1.5"></i>Save Time
               </button>
@@ -503,7 +508,7 @@
                   <div class="flex items-center gap-2">
                     <input type="number" id="{{ bot.slug }}-warning-minutes-add" min="1" max="1440" placeholder="e.g. 30"
                       class="w-24 bg-neutral-700 border border-neutral-600 rounded-lg px-2 py-1.5 text-white text-sm text-center focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500">
-                    <button type="button" onclick="addBackupWarningMinute('{{ bot.slug }}')"
+                    <button type="button" data-csp-click="addBackupWarningMinute('{{ bot.slug }}')"
                       class="px-3 py-1.5 bg-neutral-700/80 hover:bg-neutral-600 text-neutral-300 rounded-lg text-xs font-medium transition-all border border-neutral-600">
                       <i class="fas fa-plus mr-1"></i>Add minutes-before warning
                     </button>
@@ -634,11 +639,11 @@
             </div>
 
             <div class="mt-5 flex items-center gap-3 flex-wrap">
-              <button onclick="saveBackupConfig('{{ bot.slug }}')"
+              <button data-csp-click="saveBackupConfig('{{ bot.slug }}')"
                 class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-sm font-medium transition-all shadow-lg shadow-amber-900/40">
                 <i class="fas fa-save mr-1.5"></i>Save Backup Settings
               </button>
-              <button onclick="runBackupCycleNow('{{ bot.slug }}')"
+              <button data-csp-click="runBackupCycleNow('{{ bot.slug }}')"
                 class="px-4 py-2 bg-neutral-700/80 hover:bg-neutral-600 text-neutral-200 rounded-lg text-sm font-medium transition-all border border-neutral-600">
                 <i class="fas fa-play mr-1.5"></i>Run Backup Cycle Now
               </button>
@@ -670,7 +675,7 @@
             </div>
 
             <div class="mt-4 flex items-center gap-3">
-              <button onclick="saveToggles('{{ bot.slug }}')"
+              <button data-csp-click="saveToggles('{{ bot.slug }}')"
                 class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-sm font-medium transition-all shadow-lg shadow-cyan-900/40">
                 <i class="fas fa-save mr-1.5"></i>Save Toggles
               </button>
@@ -689,7 +694,7 @@
                 <span class="text-neutral-500 text-xs ml-2">live status</span>
               </div>
             </div>
-            <button onclick="refreshServerStatus(this, '{{ bot.slug }}')" class="w-7 h-7 flex items-center justify-center rounded-lg border border-neutral-700 text-neutral-500 hover:text-white hover:border-neutral-500 hover:bg-neutral-800 transition-all" title="Refresh status">
+            <button data-csp-click="refreshServerStatus(this, '{{ bot.slug }}')" class="w-7 h-7 flex items-center justify-center rounded-lg border border-neutral-700 text-neutral-500 hover:text-white hover:border-neutral-500 hover:bg-neutral-800 transition-all" title="Refresh status">
               <i class="fas fa-sync-alt text-xs"></i>
             </button>
           </div>
@@ -697,15 +702,15 @@
             <i class="fas fa-circle-notch fa-spin text-neutral-600 text-xl"></i>
           </div>
           <div class="grid grid-cols-3 gap-2 mb-4">
-            <button id="{{ bot.slug }}-btn-start" onclick="serverAction('{{ bot.slug }}', 'start', event)"
+            <button id="{{ bot.slug }}-btn-start" data-csp-click="serverAction('{{ bot.slug }}', 'start', event)"
               class="py-2.5 bg-green-700 hover:bg-green-600 active:bg-green-800 text-white rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2 shadow-lg shadow-green-900/30">
               <i class="fas fa-play text-xs"></i>Start
             </button>
-            <button id="{{ bot.slug }}-btn-restart" onclick="serverAction('{{ bot.slug }}', 'restart', event)"
+            <button id="{{ bot.slug }}-btn-restart" data-csp-click="serverAction('{{ bot.slug }}', 'restart', event)"
               class="py-2.5 bg-amber-700 hover:bg-amber-600 active:bg-amber-800 text-white rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2 shadow-lg shadow-amber-900/30">
               <i class="fas fa-rotate-right text-xs"></i>Restart
             </button>
-            <button id="{{ bot.slug }}-btn-stop" onclick="serverAction('{{ bot.slug }}', 'stop', event)"
+            <button id="{{ bot.slug }}-btn-stop" data-csp-click="serverAction('{{ bot.slug }}', 'stop', event)"
               class="py-2.5 bg-red-800 hover:bg-red-700 active:bg-red-900 text-white rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2 shadow-lg shadow-red-900/30">
               <i class="fas fa-stop text-xs"></i>Stop
             </button>
@@ -729,7 +734,7 @@
                   value="{{ bot.config.public_ip|default:'' }}"
                   placeholder="e.g. 96.250.99.60"
                   class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-cyan-500/60 focus:border-cyan-500 font-mono">
-                <button onclick="saveServerSettings('{{ bot.slug }}')"
+                <button data-csp-click="saveServerSettings('{{ bot.slug }}')"
                   class="px-4 py-2 bg-cyan-700 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors whitespace-nowrap">
                   Save
                 </button>
@@ -757,7 +762,7 @@
                 <div class="flex gap-2">
                   <input type="text" id="vquest-broadcast-msg" placeholder="Message to all players..."
                     class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-yellow-500/60 focus:border-yellow-500">
-                  <button onclick="godAction('vquest', 'broadcast')" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded-lg text-sm font-medium transition-colors whitespace-nowrap">Send</button>
+                  <button data-csp-click="godAction('vquest', 'broadcast')" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded-lg text-sm font-medium transition-colors whitespace-nowrap">Send</button>
                 </div>
               </div>
               <div class="bg-neutral-900/60 rounded-xl p-4 border border-neutral-700 ring-1 ring-white/5">
@@ -769,11 +774,11 @@
                       class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-yellow-500/60 focus:border-yellow-500">
                   </div>
                   <div class="flex flex-col gap-2 justify-end">
-                    <button onclick="godAction('vquest', 'kick')" class="px-3 py-2 bg-orange-700 hover:bg-orange-600 text-white rounded-lg text-sm transition-colors"><i class="fas fa-boot mr-1.5"></i>Kick</button>
-                    <button onclick="godAction('vquest', 'ban')" class="px-3 py-2 bg-red-800 hover:bg-red-700 text-white rounded-lg text-sm transition-colors"><i class="fas fa-ban mr-1.5"></i>Ban</button>
+                    <button data-csp-click="godAction('vquest', 'kick')" class="px-3 py-2 bg-orange-700 hover:bg-orange-600 text-white rounded-lg text-sm transition-colors"><i class="fas fa-boot mr-1.5"></i>Kick</button>
+                    <button data-csp-click="godAction('vquest', 'ban')" class="px-3 py-2 bg-red-800 hover:bg-red-700 text-white rounded-lg text-sm transition-colors"><i class="fas fa-ban mr-1.5"></i>Ban</button>
                   </div>
                   <div class="flex flex-col gap-2 justify-end">
-                    <button onclick="godAction('vquest', 'teleport')" class="px-3 py-2 bg-purple-700 hover:bg-purple-600 text-white rounded-lg text-sm transition-colors"><i class="fas fa-location-dot mr-1.5"></i>Teleport to Me</button>
+                    <button data-csp-click="godAction('vquest', 'teleport')" class="px-3 py-2 bg-purple-700 hover:bg-purple-600 text-white rounded-lg text-sm transition-colors"><i class="fas fa-location-dot mr-1.5"></i>Teleport to Me</button>
                   </div>
                 </div>
               </div>
@@ -794,7 +799,7 @@
                 <div class="flex gap-2">
                   <input type="text" id="{{ bot.slug }}-broadcast-msg" placeholder="Message to all players..."
                     class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-yellow-500/60 focus:border-yellow-500">
-                  <button onclick="godAction('{{ bot.slug }}', 'broadcast')" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded-lg text-sm font-medium transition-colors whitespace-nowrap">Send</button>
+                  <button data-csp-click="godAction('{{ bot.slug }}', 'broadcast')" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded-lg text-sm font-medium transition-colors whitespace-nowrap">Send</button>
                 </div>
               </div>
               <div class="bg-neutral-900/60 rounded-xl p-4 border border-neutral-700 ring-1 ring-white/5">
@@ -810,7 +815,7 @@
                       class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-yellow-500/60 focus:border-yellow-500">
                   </div>
                   <div class="flex items-end">
-                    <button onclick="godAction('{{ bot.slug }}', 'spawn')" class="w-full px-4 py-2 bg-orange-700 hover:bg-orange-600 text-white rounded-lg text-sm font-medium transition-colors">
+                    <button data-csp-click="godAction('{{ bot.slug }}', 'spawn')" class="w-full px-4 py-2 bg-orange-700 hover:bg-orange-600 text-white rounded-lg text-sm font-medium transition-colors">
                       <i class="fas fa-skull-crossbones mr-1.5"></i>Spawn
                     </button>
                   </div>
@@ -831,21 +836,21 @@
                   </div>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                  <button onclick="godAction('{{ bot.slug }}', 'give_item')" class="px-3 py-2 bg-green-700 hover:bg-green-600 text-white rounded-lg text-sm transition-colors"><i class="fas fa-gift mr-1.5"></i>Give Item</button>
-                  <button onclick="godAction('{{ bot.slug }}', 'kick')" class="px-3 py-2 bg-orange-700 hover:bg-orange-600 text-white rounded-lg text-sm transition-colors"><i class="fas fa-boot mr-1.5"></i>Kick</button>
-                  <button onclick="godAction('{{ bot.slug }}', 'ban')" class="px-3 py-2 bg-red-800 hover:bg-red-700 text-white rounded-lg text-sm transition-colors"><i class="fas fa-ban mr-1.5"></i>Ban</button>
-                  <button onclick="godAction('{{ bot.slug }}', 'teleport')" class="px-3 py-2 bg-purple-700 hover:bg-purple-600 text-white rounded-lg text-sm transition-colors"><i class="fas fa-location-dot mr-1.5"></i>Teleport</button>
+                  <button data-csp-click="godAction('{{ bot.slug }}', 'give_item')" class="px-3 py-2 bg-green-700 hover:bg-green-600 text-white rounded-lg text-sm transition-colors"><i class="fas fa-gift mr-1.5"></i>Give Item</button>
+                  <button data-csp-click="godAction('{{ bot.slug }}', 'kick')" class="px-3 py-2 bg-orange-700 hover:bg-orange-600 text-white rounded-lg text-sm transition-colors"><i class="fas fa-boot mr-1.5"></i>Kick</button>
+                  <button data-csp-click="godAction('{{ bot.slug }}', 'ban')" class="px-3 py-2 bg-red-800 hover:bg-red-700 text-white rounded-lg text-sm transition-colors"><i class="fas fa-ban mr-1.5"></i>Ban</button>
+                  <button data-csp-click="godAction('{{ bot.slug }}', 'teleport')" class="px-3 py-2 bg-purple-700 hover:bg-purple-600 text-white rounded-lg text-sm transition-colors"><i class="fas fa-location-dot mr-1.5"></i>Teleport</button>
                 </div>
               </div>
               <div class="bg-neutral-900/60 rounded-xl p-4 border border-neutral-700 ring-1 ring-white/5">
                 <h4 class="text-neutral-200 font-medium text-sm mb-3 flex items-center gap-2"><i class="fas fa-globe text-yellow-400"></i>World Controls</h4>
                 <div class="flex flex-wrap gap-2">
-                  <button onclick="godAction('{{ bot.slug }}', 'trigger_horde')" class="px-3 py-2 bg-red-900 hover:bg-red-800 text-white rounded-lg text-sm transition-colors"><i class="fas fa-skull mr-1.5"></i>Trigger Horde</button>
-                  <button onclick="godAction('{{ bot.slug }}', 'blood_moon')" class="px-3 py-2 bg-red-800 hover:bg-red-700 text-white rounded-lg text-sm transition-colors"><i class="fas fa-moon mr-1.5 text-red-300"></i>Blood Moon</button>
+                  <button data-csp-click="godAction('{{ bot.slug }}', 'trigger_horde')" class="px-3 py-2 bg-red-900 hover:bg-red-800 text-white rounded-lg text-sm transition-colors"><i class="fas fa-skull mr-1.5"></i>Trigger Horde</button>
+                  <button data-csp-click="godAction('{{ bot.slug }}', 'blood_moon')" class="px-3 py-2 bg-red-800 hover:bg-red-700 text-white rounded-lg text-sm transition-colors"><i class="fas fa-moon mr-1.5 text-red-300"></i>Blood Moon</button>
                   <div class="flex items-center gap-2">
                     <input type="number" id="{{ bot.slug }}-set-time" placeholder="Hour (0-23)" min="0" max="23"
                       class="w-28 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-yellow-500/60 focus:border-yellow-500">
-                    <button onclick="godAction('{{ bot.slug }}', 'set_time')" class="px-3 py-2 bg-sky-700 hover:bg-sky-600 text-white rounded-lg text-sm transition-colors"><i class="fas fa-clock mr-1.5"></i>Set Time</button>
+                    <button data-csp-click="godAction('{{ bot.slug }}', 'set_time')" class="px-3 py-2 bg-sky-700 hover:bg-sky-600 text-white rounded-lg text-sm transition-colors"><i class="fas fa-clock mr-1.5"></i>Set Time</button>
                   </div>
                 </div>
               </div>
@@ -862,7 +867,7 @@
                 <div class="flex gap-2">
                   <input type="text" id="{{ bot.slug }}-broadcast-msg" placeholder="Message to all players..."
                     class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-yellow-500/60 focus:border-yellow-500">
-                  <button onclick="godAction('{{ bot.slug }}', 'broadcast')" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded-lg text-sm font-medium transition-colors whitespace-nowrap">Send</button>
+                  <button data-csp-click="godAction('{{ bot.slug }}', 'broadcast')" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded-lg text-sm font-medium transition-colors whitespace-nowrap">Send</button>
                 </div>
               </div>
               <div class="bg-neutral-900/40 rounded-xl p-4 border-2 border-dashed border-neutral-600/60 ring-1 ring-white/3">
@@ -895,7 +900,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const BOT_CONFIGS = {
   {% for bot in bots %}
   '{{ bot.slug }}': {{ bot.config_json|safe }},
@@ -1235,7 +1240,7 @@ function _renderBackupWarningMinutes(slug) {
   list.innerHTML = mins.map((m, i) => `
     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-neutral-700/60 border border-neutral-600 rounded-lg text-xs text-neutral-200">
       ${m} min
-      <button type="button" onclick="removeBackupWarningMinute('${escapeHtml(slug)}', ${i})" class="text-neutral-500 hover:text-red-400"><i class="fas fa-times text-[10px]"></i></button>
+      <button type="button" data-csp-click="removeBackupWarningMinute('${escapeHtml(slug)}', ${i})" class="text-neutral-500 hover:text-red-400"><i class="fas fa-times text-[10px]"></i></button>
     </span>
   `).join('') || '<span class="text-xs text-neutral-600">No warnings configured - server will stop with no notice.</span>';
 }
@@ -1518,7 +1523,7 @@ function _renderGroupedPanel(slug, day, preset, schema) {
   }
   return schema.map(group => {
     const fieldsHtml = group.fields.map(f => _renderField(slug, day, f, preset)).join('');
-    return `<div class="mb-3 bg-neutral-900/60 border border-neutral-700 ring-1 ring-white/5 rounded-xl overflow-hidden"><button type="button" onclick="toggleGroupSection(this)" class="w-full px-4 py-3 flex items-center gap-2.5 text-left hover:bg-neutral-700/40 transition-colors"><i class="fas ${escapeHtml(group.icon)} text-cyan-400 text-xs w-4 text-center"></i><span class="text-sm font-medium text-neutral-200 flex-1">${escapeHtml(group.label)}</span><i class="fas fa-chevron-down text-neutral-500 text-xs transition-transform"></i></button><div class="group-section-body px-4 pb-1">${fieldsHtml}</div></div>`;
+    return `<div class="mb-3 bg-neutral-900/60 border border-neutral-700 ring-1 ring-white/5 rounded-xl overflow-hidden"><button type="button" data-csp-click="toggleGroupSection(this)" class="w-full px-4 py-3 flex items-center gap-2.5 text-left hover:bg-neutral-700/40 transition-colors"><i class="fas ${escapeHtml(group.icon)} text-cyan-400 text-xs w-4 text-center"></i><span class="text-sm font-medium text-neutral-200 flex-1">${escapeHtml(group.label)}</span><i class="fas fa-chevron-down text-neutral-500 text-xs transition-transform"></i></button><div class="group-section-body px-4 pb-1">${fieldsHtml}</div></div>`;
   }).join('');
 }
 function renderAllDayPanels(slug) {
@@ -1531,7 +1536,7 @@ function renderAllDayPanels(slug) {
     let diffCount = 0;
     if (!isMonday) Object.keys(mondayPreset).forEach(k => { if (String(preset[k]) !== String(mondayPreset[k])) diffCount++; });
     const diffBadge = (!isMonday && diffCount > 0) ? `<span class="ml-2 px-2 py-0.5 text-xs bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-full">${diffCount} changed</span>` : '';
-    const copyBtn = isMonday ? '' : `<button type="button" onclick="copyFromMonday('${escapeHtml(slug)}', '${escapeHtml(day)}')" class="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs bg-neutral-700 hover:bg-neutral-600 text-neutral-300 border border-neutral-600 rounded-lg transition-colors"><i class="fas fa-copy text-xs"></i> Copy from Monday</button>`;
+    const copyBtn = isMonday ? '' : `<button type="button" data-csp-click="copyFromMonday('${escapeHtml(slug)}', '${escapeHtml(day)}')" class="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs bg-neutral-700 hover:bg-neutral-600 text-neutral-300 border border-neutral-600 rounded-lg transition-colors"><i class="fas fa-copy text-xs"></i> Copy from Monday</button>`;
     const groupsHtml = _renderGroupedPanel(slug, day, preset, schema);
     return `<div id="${escapeHtml(slug)}-day-panel-${escapeHtml(day)}" class="day-panel hidden"><div class="flex items-center gap-2 mb-3 min-h-[2rem]"><span class="text-sm font-semibold text-white">${escapeHtml(day)}</span><span id="${escapeHtml(slug)}-diff-badge-${escapeHtml(day)}">${diffBadge}</span>${copyBtn}</div>${groupsHtml}</div>`;
   }).join('');
@@ -1659,12 +1664,12 @@ function loadServerStatus(slug) {
       const pulse = document.getElementById(slug + '-status-pulse');
       if (pulse) { const pc = {'Running':'bg-green-400','Starting':'bg-amber-400','Restarting':'bg-amber-400','Stopping':'bg-amber-400','Stopped':'bg-neutral-600','Failed':'bg-red-500'}[state] || 'bg-neutral-600'; const isActive = _TRANSITIONAL_STATES.has(state) || state === 'Running'; pulse.className = 'w-2.5 h-2.5 rounded-full ' + pc + (isActive ? ' animate-pulse' : ''); }
       const pcEl = document.getElementById(slug + '-player-count'); if (pcEl) pcEl.textContent = d.players + ' / ' + d.players_max;
-      const cpuColor = d.cpu_pct > 80 ? '#ef4444' : d.cpu_pct > 50 ? '#f59e0b' : '#22c55e';
-      const memColor = d.mem_pct > 80 ? '#ef4444' : d.mem_pct > 50 ? '#f59e0b' : '#3b82f6';
+      const cpuColor = d.cpu_pct > 80 ? 'bg-red-500' : d.cpu_pct > 50 ? 'bg-amber-500' : 'bg-green-500';
+      const memColor = d.mem_pct > 80 ? 'bg-red-500' : d.mem_pct > 50 ? 'bg-amber-500' : 'bg-blue-500';
       const plyrPct = d.players_max > 0 ? Math.round(d.players/d.players_max*100) : 0;
-      const plyrColor = plyrPct > 80 ? '#ef4444' : plyrPct > 50 ? '#f59e0b' : '#a855f7';
+      const plyrColor = plyrPct > 80 ? 'bg-red-500' : plyrPct > 50 ? 'bg-amber-500' : 'bg-purple-500';
       box.className = 'rounded-xl mb-4 min-h-[160px] bg-neutral-900 border border-neutral-800 overflow-hidden';
-      box.innerHTML = `<div class="w-full"><div class="px-5 pt-4 pb-3 flex items-center justify-between border-b border-neutral-800"><div class="flex items-center gap-3"><span class="text-xl font-bold tracking-tight ${stateTextColor}">${escapeHtml(state)}</span>${_TRANSITIONAL_STATES.has(state)?'<i class="fas fa-circle-notch fa-spin text-xs '+stateTextColor+'"></i>':''}</div><span class="text-xs text-neutral-500 font-mono tabular-nums"><i class="fas fa-clock mr-1 opacity-50"></i>${escapeHtml(String(d.uptime||'--'))}</span></div><div class="grid grid-cols-3 divide-x divide-neutral-800"><div class="p-4 text-center"><p class="text-xs text-neutral-500 uppercase tracking-widest mb-2">CPU</p><p class="text-2xl font-bold text-white tabular-nums">${d.cpu_pct}<span class="text-sm text-neutral-400 ml-0.5">%</span></p><div class="mt-2 h-1.5 bg-neutral-800 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-700" style="width:${Math.min(d.cpu_pct,100)}%;background:${cpuColor}"></div></div></div><div class="p-4 text-center"><p class="text-xs text-neutral-500 uppercase tracking-widest mb-2">Memory</p><p class="text-lg font-bold text-white">${memStr}</p><div class="mt-2 h-1.5 bg-neutral-800 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-700" style="width:${Math.min(d.mem_pct,100)}%;background:${memColor}"></div></div></div><div class="p-4 text-center"><p class="text-xs text-neutral-500 uppercase tracking-widest mb-2">Players</p><p class="text-2xl font-bold text-white tabular-nums">${d.players}<span class="text-sm text-neutral-400 ml-0.5">/ ${d.players_max}</span></p><div class="mt-2 h-1.5 bg-neutral-800 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-700" style="width:${plyrPct}%;background:${plyrColor}"></div></div></div></div></div>`;
+      box.innerHTML = `<div class="w-full"><div class="px-5 pt-4 pb-3 flex items-center justify-between border-b border-neutral-800"><div class="flex items-center gap-3"><span class="text-xl font-bold tracking-tight ${stateTextColor}">${escapeHtml(state)}</span>${_TRANSITIONAL_STATES.has(state)?'<i class="fas fa-circle-notch fa-spin text-xs '+stateTextColor+'"></i>':''}</div><span class="text-xs text-neutral-500 font-mono tabular-nums"><i class="fas fa-clock mr-1 opacity-50"></i>${escapeHtml(String(d.uptime||'--'))}</span></div><div class="grid grid-cols-3 divide-x divide-neutral-800"><div class="p-4 text-center"><p class="text-xs text-neutral-500 uppercase tracking-widest mb-2">CPU</p><p class="text-2xl font-bold text-white tabular-nums">${d.cpu_pct}<span class="text-sm text-neutral-400 ml-0.5">%</span></p><div class="mt-2 h-1.5 bg-neutral-800 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-700 ${cpuColor} csp-width-${Math.round(Math.min(d.cpu_pct,100))}"></div></div></div><div class="p-4 text-center"><p class="text-xs text-neutral-500 uppercase tracking-widest mb-2">Memory</p><p class="text-lg font-bold text-white">${memStr}</p><div class="mt-2 h-1.5 bg-neutral-800 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-700 ${memColor} csp-width-${Math.round(Math.min(d.mem_pct,100))}"></div></div></div><div class="p-4 text-center"><p class="text-xs text-neutral-500 uppercase tracking-widest mb-2">Players</p><p class="text-2xl font-bold text-white tabular-nums">${d.players}<span class="text-sm text-neutral-400 ml-0.5">/ ${d.players_max}</span></p><div class="mt-2 h-1.5 bg-neutral-800 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-700 ${plyrColor} csp-width-${plyrPct}"></div></div></div></div></div>`;
     }
     if (_TRANSITIONAL_STATES.has(state)) { _startPoll(slug); } else { _stopPoll(slug); _restoreActionButtons(slug); _startIdlePoll(slug); }
   }).catch(() => { const badge = document.getElementById('status-badge-' + slug); if (badge) { badge.innerHTML = '<i class="fas fa-circle-xmark mr-1"></i> Offline'; badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-red-900/50 text-red-400'; } _startIdlePoll(slug); });
@@ -1731,7 +1736,7 @@ function addEmbedField(slug) {
   const container = document.getElementById(slug+'-embed-fields'); if (!container) return;
   if (container.querySelectorAll('.embed-field-row').length >= 6) return;
   const row = document.createElement('div'); row.className = 'embed-field-row grid grid-cols-12 gap-2 items-start';
-  row.innerHTML = `<div class="col-span-4"><input type="text" placeholder="Field name" maxlength="256" class="embed-field-name w-full bg-neutral-800 border border-neutral-700 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:ring-1 focus:ring-purple-500/60" oninput="previewEmbed('${slug}')"></div><div class="col-span-6"><input type="text" placeholder="Field value" maxlength="1024" class="embed-field-value w-full bg-neutral-800 border border-neutral-700 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:ring-1 focus:ring-purple-500/60" oninput="previewEmbed('${slug}')"></div><div class="col-span-1 flex items-center justify-center pt-1.5"><label class="flex items-center gap-1 cursor-pointer" title="Inline"><input type="checkbox" class="embed-field-inline" checked onchange="previewEmbed('${slug}')"><span class="text-xs text-neutral-500">Inline</span></label></div><div class="col-span-1 flex items-center pt-1"><button type="button" onclick="this.closest('.embed-field-row').remove();previewEmbed('${slug}')" class="text-neutral-600 hover:text-red-400 transition-colors p-1"><i class="fas fa-times text-xs"></i></button></div>`;
+  row.innerHTML = `<div class="col-span-4"><input type="text" placeholder="Field name" maxlength="256" class="embed-field-name w-full bg-neutral-800 border border-neutral-700 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:ring-1 focus:ring-purple-500/60" data-csp-input="previewEmbed('${slug}')"></div><div class="col-span-6"><input type="text" placeholder="Field value" maxlength="1024" class="embed-field-value w-full bg-neutral-800 border border-neutral-700 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:ring-1 focus:ring-purple-500/60" data-csp-input="previewEmbed('${slug}')"></div><div class="col-span-1 flex items-center justify-center pt-1.5"><label class="flex items-center gap-1 cursor-pointer" title="Inline"><input type="checkbox" class="embed-field-inline" checked data-csp-change="previewEmbed('${slug}')"><span class="text-xs text-neutral-500">Inline</span></label></div><div class="col-span-1 flex items-center pt-1"><button type="button" data-remove-closest=".embed-field-row" data-csp-click="previewEmbed('${slug}')" class="text-neutral-600 hover:text-red-400 transition-colors p-1"><i class="fas fa-times text-xs"></i></button></div>`;
   container.appendChild(row); previewEmbed(slug);
 }
 function _getEmbedFields(slug) {
@@ -1741,13 +1746,13 @@ function _getEmbedFields(slug) {
   return fields;
 }
 function previewEmbed(slug) {
-  const title = document.getElementById(slug+'-embed-title')?.value.trim()||'', desc = document.getElementById(slug+'-embed-description')?.value.trim()||'', color = document.getElementById(slug+'-embed-color')?.value||'#5865F2', footer = document.getElementById(slug+'-embed-footer')?.value.trim()||'', fields = _getEmbedFields(slug), preview = document.getElementById(slug+'-embed-preview');
+  const title = document.getElementById(slug+'-embed-title')?.value.trim()||'', desc = document.getElementById(slug+'-embed-description')?.value.trim()||'', footer = document.getElementById(slug+'-embed-footer')?.value.trim()||'', fields = _getEmbedFields(slug), preview = document.getElementById(slug+'-embed-preview');
   if (!preview) return;
   if (!title && !desc && !fields.length) { preview.innerHTML = '<div class="flex h-full min-h-[160px] items-center justify-center"><p class="text-neutral-600 text-sm">Start typing to preview your embed</p></div>'; return; }
-  let html = `<div class="flex min-h-[160px]"><div class="w-1 rounded-l-xl shrink-0" style="background:${escapeHtml(color)}"></div><div class="p-4 flex-1">`;
+  let html = `<div class="flex min-h-[160px]"><div class="w-1 rounded-l-xl shrink-0 bg-indigo-500"></div><div class="p-4 flex-1">`;
   if (title) html += `<div class="font-bold text-white text-sm mb-1">${escapeHtml(title)}</div>`;
   if (desc) html += `<div class="text-neutral-300 text-xs mb-3 whitespace-pre-wrap">${escapeHtml(desc)}</div>`;
-  if (fields.length) { html += '<div class="grid gap-2 mb-3" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr))">'; fields.forEach(f => { html += `<div class="${f.inline?'':'col-span-full'}"><div class="text-xs font-semibold text-white mb-0.5">${escapeHtml(f.name)}</div><div class="text-xs text-neutral-300">${escapeHtml(f.value)}</div></div>`; }); html += '</div>'; }
+  if (fields.length) { html += '<div class="grid gap-2 mb-3" data-csp-style-90d7574eb51a>'; fields.forEach(f => { html += `<div class="${f.inline?'':'col-span-full'}"><div class="text-xs font-semibold text-white mb-0.5">${escapeHtml(f.name)}</div><div class="text-xs text-neutral-300">${escapeHtml(f.value)}</div></div>`; }); html += '</div>'; }
   if (footer) html += `<div class="text-neutral-500 text-xs border-t border-neutral-700 pt-2 mt-1">${escapeHtml(footer)}</div>`;
   html += '</div></div>'; preview.innerHTML = html;
 }

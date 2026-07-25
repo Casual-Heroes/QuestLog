@@ -211,7 +211,7 @@
               </p>
 
               {% if web_user %}
-              <button onclick="rsvpToggle({{ win.window_num }}, this)"
+              <button type="button" data-ocean-rsvp="{{ win.window_num }}"
                 class="w-full text-xs font-bold px-3 py-2 rounded-lg transition
                 {% if win.user_going %}bg-blue-600/20 text-blue-300 border border-blue-600/40 hover:bg-red-900/30 hover:text-red-300 hover:border-red-600/40{% else %}bg-indigo-700 hover:bg-indigo-600 text-white{% endif %}"
                 data-going="{{ win.user_going|yesno:'true,false' }}">
@@ -254,7 +254,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   const SCHEDULE = {{ schedule_json|safe }};
 
@@ -407,5 +407,10 @@ function rsvpToggle(windowNum, btn) {
     btn.innerHTML = '<i class="fas fa-exclamation-triangle mr-1"></i> Error - try again';
   });
 }
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-ocean-rsvp]');
+  if (button) rsvpToggle(parseInt(button.dataset.oceanRsvp, 10), button);
+});
 </script>
 {% endblock web_content %}

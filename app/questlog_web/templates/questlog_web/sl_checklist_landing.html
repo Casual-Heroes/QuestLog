@@ -5,9 +5,14 @@
 {% block og_description %}Track every item, site of grace, boss, and questline in Elden Ring. {{ item_count }} items across {{ cat_count }} categories.{% endblock %}
 
 {% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-37b70db41432] { height:340px }
+</style>
+
 
 <!-- Hero -->
-<div class="relative w-full overflow-hidden" style="height:340px">
+<div class="relative w-full overflow-hidden" data-csp-style-37b70db41432>
   <img src="{% static 'img/siteassets/soulslike_hero.jpg' %}" alt="100% Completion Tracker"
        class="w-full h-full object-cover object-center">
   <div class="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/70 to-transparent"></div>

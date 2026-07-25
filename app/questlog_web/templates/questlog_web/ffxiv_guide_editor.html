@@ -4,7 +4,7 @@
 {% block title %}{% if mode == 'edit' %}Edit Guide{% else %}Write a Guide{% endif %} - {{ job.abbr }} - QuestLog{% endblock %}
 
 {% block web_content %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const CSRF_TOKEN   = '{{ csrf_token }}';
 const MODE         = '{{ mode }}';
 const JOB_KEY      = '{{ job_key }}';
@@ -30,8 +30,7 @@ const INITIAL_DATA = { title:'', summary:'', tags:[], patch_version:'', blocks:[
       <span class="text-gray-300">{% if mode == 'edit' %}Edit Guide{% else %}New Guide{% endif %}</span>
     </div>
     <div class="flex items-center gap-3">
-      <img src="{{ job_icon_url }}" alt="{{ job.abbr }}" class="w-10 h-10 rounded-xl object-contain"
-           onerror="this.style.display='none'">
+      <img src="{{ job_icon_url }}" alt="{{ job.abbr }}" class="js-hide-on-error w-10 h-10 rounded-xl object-contain">
       <div>
         <h1 class="text-2xl font-bold text-white">
           {% if mode == 'edit' %}Edit Guide{% else %}Write a {{ job.name }} Guide{% endif %}
@@ -90,23 +89,23 @@ const INITIAL_DATA = { title:'', summary:'', tags:[], patch_version:'', blocks:[
       <!-- Add block buttons -->
       <div class="flex flex-wrap gap-2 pt-2 border-t border-neutral-800">
         <span class="text-xs text-gray-600 self-center mr-1">Add block:</span>
-        <button onclick="addBlock('text')"
+        <button data-csp-click="addBlock('text')"
                 class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded-lg text-xs font-medium transition">
           <i class="fas fa-font text-blue-400"></i> Text
         </button>
-        <button onclick="addBlock('rotation')"
+        <button data-csp-click="addBlock('rotation')"
                 class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded-lg text-xs font-medium transition">
           <i class="fas fa-sync-alt text-purple-400"></i> Rotation
         </button>
-        <button onclick="addBlock('gear_table')"
+        <button data-csp-click="addBlock('gear_table')"
                 class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded-lg text-xs font-medium transition">
           <i class="fas fa-shield-alt text-yellow-400"></i> Gear / BiS
         </button>
-        <button onclick="addBlock('video')"
+        <button data-csp-click="addBlock('video')"
                 class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded-lg text-xs font-medium transition">
           <i class="fas fa-play-circle text-red-400"></i> YouTube / Twitch
         </button>
-        <button onclick="addBlock('image')"
+        <button data-csp-click="addBlock('image')"
                 class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded-lg text-xs font-medium transition">
           <i class="fas fa-image text-green-400"></i> Image
         </button>
@@ -131,7 +130,7 @@ const INITIAL_DATA = { title:'', summary:'', tags:[], patch_version:'', blocks:[
           </span>
         </label>
         {% endif %}
-        <button onclick="saveGuide()" id="saveBtn"
+        <button data-csp-click="saveGuide()" id="saveBtn"
                 class="flex items-center gap-2 px-6 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl font-semibold text-sm transition">
           <i class="fas fa-save"></i>
           {% if mode == 'edit' %}Save Changes{% else %}Publish Guide{% endif %}
@@ -147,7 +146,7 @@ const INITIAL_DATA = { title:'', summary:'', tags:[], patch_version:'', blocks:[
   <div class="bg-neutral-900 border border-neutral-700 rounded-xl shadow-2xl w-full max-w-md p-6">
     <div class="flex items-center justify-between mb-4">
       <h3 class="text-white font-semibold">Add Image</h3>
-      <button onclick="closeImageModal()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+      <button data-csp-click="closeImageModal()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
     </div>
     <p class="text-xs text-gray-500 mb-3">Upload an image. It will be stored on QuestLog servers.</p>
     <input type="file" id="imageFileInput" accept="image/*" class="w-full text-sm text-gray-400 mb-3">
@@ -155,16 +154,16 @@ const INITIAL_DATA = { title:'', summary:'', tags:[], patch_version:'', blocks:[
            class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none mb-4">
     <div id="imageUploadError" class="hidden text-red-400 text-xs mb-3"></div>
     <div class="flex gap-3">
-      <button onclick="uploadImage()" id="uploadBtn"
+      <button data-csp-click="uploadImage()" id="uploadBtn"
               class="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-lg py-2 text-sm font-semibold transition">
         Upload &amp; Add
       </button>
-      <button onclick="closeImageModal()" class="px-4 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 text-sm transition">Cancel</button>
+      <button data-csp-click="closeImageModal()" class="px-4 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 text-sm transition">Cancel</button>
     </div>
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // ── State ─────────────────────────────────────────────────────────────────────
 let blocks = [];
 let selectedTags = [];
@@ -211,7 +210,7 @@ function renderTagPills() {
   const container = document.getElementById('tagPills');
   container.innerHTML = GUIDE_TAGS.map(tag => {
     const active = selectedTags.includes(tag);
-    return `<button type="button" onclick="toggleTag('${escapeHtml(tag)}')"
+    return `<button type="button" data-csp-click="toggleTag('${escapeHtml(tag)}')"
       class="text-xs px-2.5 py-1 rounded-full border transition ${active
         ? 'bg-indigo-600/30 border-indigo-500/60 text-indigo-300'
         : 'border-neutral-700 bg-neutral-800 text-gray-400 hover:text-white'}"
@@ -309,7 +308,7 @@ function renderBlocks() {
       inputHtml = `
         <div class="space-y-2">
           ${b.content ? `<img src="${escapeHtml(b.content)}" class="max-h-48 rounded-lg object-contain border border-neutral-700" alt="">` : ''}
-          <button type="button" onclick="replaceImage(${b._id})"
+          <button type="button" data-csp-click="replaceImage(${b._id})"
                   class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded-lg text-xs transition">
             <i class="fas fa-upload"></i> ${b.content ? 'Replace Image' : 'Upload Image'}
           </button>
@@ -331,15 +330,15 @@ function renderBlocks() {
             <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">${escapeHtml(label)}</span>
           </div>
           <div class="flex items-center gap-1">
-            <button type="button" onclick="moveBlock(${b._id},'up')" ${i === 0 ? 'disabled' : ''}
+            <button type="button" data-csp-click="moveBlock(${b._id},'up')" ${i === 0 ? 'disabled' : ''}
                     class="w-7 h-7 flex items-center justify-center rounded text-gray-500 hover:text-white hover:bg-neutral-700 transition disabled:opacity-30">
               <i class="fas fa-chevron-up text-xs"></i>
             </button>
-            <button type="button" onclick="moveBlock(${b._id},'down')" ${i === blocks.length-1 ? 'disabled' : ''}
+            <button type="button" data-csp-click="moveBlock(${b._id},'down')" ${i === blocks.length-1 ? 'disabled' : ''}
                     class="w-7 h-7 flex items-center justify-center rounded text-gray-500 hover:text-white hover:bg-neutral-700 transition disabled:opacity-30">
               <i class="fas fa-chevron-down text-xs"></i>
             </button>
-            <button type="button" onclick="syncAllContent(); removeBlock(${b._id})"
+            <button type="button" data-csp-click="syncAllContent(); removeBlock(${b._id})"
                     class="w-7 h-7 flex items-center justify-center rounded text-gray-500 hover:text-red-400 hover:bg-red-900/20 transition">
               <i class="fas fa-trash text-xs"></i>
             </button>

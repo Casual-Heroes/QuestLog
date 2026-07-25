@@ -14,10 +14,10 @@
       <p class="text-gray-400 mt-1">Configure Discord game activity tracking for casual-heroes.com/gamesweplay/</p>
     </div>
     <div class="flex gap-3 items-center">
-      <button onclick="window.location.href='/gamesweplay/'" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-navigate="/gamesweplay/" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-eye mr-2"></i>View Public Page
       </button>
-      <button onclick="showAddGameModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="showAddGameModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-plus mr-2"></i>Add Game
       </button>
     </div>
@@ -85,7 +85,7 @@
                       {% if role.role_name %} - {{ role.role_name }}{% endif %}
                     </p>
                   </div>
-                  <button onclick="deleteRoleMapping({{ role.id }})" class="text-red-400 hover:text-red-300 transition">
+                  <button data-csp-click="deleteRoleMapping({{ role.id }})" class="text-red-400 hover:text-red-300 transition">
                     <i class="fas fa-trash-alt"></i>
                   </button>
                 </div>
@@ -96,7 +96,7 @@
               {% endif %}
 
               <!-- Add Role Mapping Button -->
-              <button onclick="showAddRoleMappingModal({{ game.id }}, '{{ game.display_name|escapejs }}')" class="mt-3 text-indigo-400 hover:text-indigo-300 text-sm transition">
+              <button data-csp-click="showAddRoleMappingModal({{ game.id }}, '{{ game.display_name|escapejs }}')" class="mt-3 text-indigo-400 hover:text-indigo-300 text-sm transition">
                 <i class="fas fa-plus-circle mr-1"></i>Add Role Mapping
               </button>
             </div>
@@ -104,10 +104,10 @@
 
           <!-- Actions -->
           <div class="flex lg:flex-col gap-2">
-            <button onclick="editGame({{ game.id }})" class="text-gray-400 hover:text-white transition p-2">
+            <button data-csp-click="editGame({{ game.id }})" class="text-gray-400 hover:text-white transition p-2">
               <i class="fas fa-edit"></i>
             </button>
-            <button onclick="deleteGame({{ game.id }}, '{{ game.display_name|escapejs }}')" class="text-red-400 hover:text-red-300 transition p-2">
+            <button data-csp-click="deleteGame({{ game.id }}, '{{ game.display_name|escapejs }}')" class="text-red-400 hover:text-red-300 transition p-2">
               <i class="fas fa-trash-alt"></i>
             </button>
           </div>
@@ -118,7 +118,7 @@
       <div class="bg-neutral-900/50 border border-neutral-800 rounded-lg p-12 text-center">
         <i class="fas fa-gamepad text-gray-600 text-5xl mb-4"></i>
         <p class="text-gray-400 mb-4">No games configured yet</p>
-        <button onclick="showAddGameModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-medium transition">
+        <button data-csp-click="showAddGameModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-medium transition">
           <i class="fas fa-plus mr-2"></i>Add Your First Game
         </button>
       </div>
@@ -129,13 +129,13 @@
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
 
   <!-- Add/Edit Game Modal (Unified) -->
-  <div id="gameModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50" onclick="closeGameModalOnBackdrop(event)">
-    <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+  <div id="gameModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50" data-csp-click="closeGameModalOnBackdrop(event)">
+    <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto" data-stop-propagation>
       <div class="flex items-center justify-between mb-6">
         <h2 id="gameModalTitle" class="text-2xl font-bold text-white">
           <i class="fas fa-gamepad text-indigo-400 mr-2"></i>Add Game
         </h2>
-        <button onclick="closeGameModal()" class="text-gray-400 hover:text-white transition">
+        <button data-csp-click="closeGameModal()" class="text-gray-400 hover:text-white transition">
           <i class="fas fa-times text-xl"></i>
         </button>
       </div>
@@ -189,7 +189,7 @@
             <label class="block text-sm text-gray-400 mb-2">
               Game Type <span class="text-red-400">*</span>
             </label>
-            <select id="gameType" onchange="toggleGameTypeSections()"
+            <select id="gameType" data-csp-change="toggleGameTypeSections()"
               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white focus:border-indigo-500 focus:outline-none">
               <option value="discord">Discord Only (Activity Tracking)</option>
               <option value="amp">AMP Server Only (Live Server Status)</option>
@@ -230,7 +230,7 @@
               <span class="text-xs text-gray-500 ml-2">(Discord Rich Presence names to match)</span>
             </label>
             <div id="keywordsContainer" class="space-y-2 mb-2"></div>
-            <button type="button" onclick="addKeywordField()" class="text-indigo-400 hover:text-indigo-300 text-sm transition">
+            <button type="button" data-csp-click="addKeywordField()" class="text-indigo-400 hover:text-indigo-300 text-sm transition">
               <i class="fas fa-plus-circle mr-1"></i>Add Keyword
             </button>
           </div>
@@ -242,7 +242,7 @@
               <span class="text-xs text-gray-500 ml-2">(Track members with these roles)</span>
             </label>
             <div id="roleMappingsContainer" class="space-y-2 mb-2"></div>
-            <button type="button" onclick="addRoleMappingField()" class="text-indigo-400 hover:text-indigo-300 text-sm transition">
+            <button type="button" data-csp-click="addRoleMappingField()" class="text-indigo-400 hover:text-indigo-300 text-sm transition">
               <i class="fas fa-plus-circle mr-1"></i>Add Role Mapping
             </button>
           </div>
@@ -339,7 +339,7 @@
 
         <!-- Actions -->
         <div class="flex gap-3 pt-4 border-t border-neutral-800">
-          <button type="button" onclick="closeGameModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition">
+          <button type="button" data-csp-click="closeGameModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition">
             Cancel
           </button>
           <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition">
@@ -351,13 +351,13 @@
   </div>
 
   <!-- Add Role Mapping Modal -->
-  <div id="roleMappingModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50" onclick="closeRoleMappingModalOnBackdrop(event)">
-    <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-lg w-full mx-4" onclick="event.stopPropagation()">
+  <div id="roleMappingModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50" data-csp-click="closeRoleMappingModalOnBackdrop(event)">
+    <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-lg w-full mx-4" data-stop-propagation>
       <div class="flex items-center justify-between mb-6">
         <h2 class="text-2xl font-bold text-white">
           <i class="fab fa-discord text-indigo-400 mr-2"></i>Add Role Mapping
         </h2>
-        <button onclick="closeRoleMappingModal()" class="text-gray-400 hover:text-white transition">
+        <button data-csp-click="closeRoleMappingModal()" class="text-gray-400 hover:text-white transition">
           <i class="fas fa-times text-xl"></i>
         </button>
       </div>
@@ -409,7 +409,7 @@
 
         <!-- Actions -->
         <div class="flex gap-3 pt-4">
-          <button type="button" onclick="closeRoleMappingModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition">
+          <button type="button" data-csp-click="closeRoleMappingModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition">
             Cancel
           </button>
           <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition">
@@ -420,7 +420,7 @@
     </div>
   </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const csrftoken = '{{ csrf_token }}';
 const guildId = '{{ guild.id }}';
 let currentKeywords = [];
@@ -443,8 +443,8 @@ function showToast(message, type = 'success') {
   document.getElementById('toast-container').appendChild(toast);
 
   setTimeout(() => {
-    toast.style.opacity = '0';
-    toast.style.transform = 'translateX(100%)';
+    cspSetStyle(toast, 'opacity', '0');
+    cspSetStyle(toast, 'transform', 'translateX(100%)');
     setTimeout(() => toast.remove(), 300);
   }, 3000);
 }
@@ -555,6 +555,12 @@ function removeKeywordField(index) {
   currentKeywords.splice(index, 1);
   renderKeywordFields();
 }
+function updateKeywordField(index, value) {
+  currentKeywords[index] = value;
+}
+function updateRoleMappingField(index, field, value) {
+  if (currentRoleMappings[index]) currentRoleMappings[index][field] = value;
+}
 
 function renderKeywordFields() {
   const container = document.getElementById('keywordsContainer');
@@ -565,10 +571,10 @@ function renderKeywordFields() {
     div.className = 'flex gap-2';
     div.innerHTML = `
       <input type="text" value="${keyword}"
-        onchange="currentKeywords[${index}] = this.value"
+        data-csp-change="updateKeywordField(${index},this.value)"
         class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white focus:border-indigo-500 focus:outline-none"
         placeholder='e.g., "World of Warcraft"'>
-      <button type="button" onclick="removeKeywordField(${index})" class="px-3 text-red-400 hover:text-red-300 transition">
+      <button type="button" data-csp-click="removeKeywordField(${index})" class="px-3 text-red-400 hover:text-red-300 transition">
         <i class="fas fa-trash-alt"></i>
       </button>
     `;
@@ -602,25 +608,25 @@ function renderRoleMappingFields() {
     div.innerHTML = `
       <div class="flex items-center justify-between mb-2">
         <span class="text-xs text-gray-400 font-semibold uppercase">Role Mapping #${index + 1}</span>
-        <button type="button" onclick="removeRoleMappingField(${index})" class="text-red-400 hover:text-red-300 transition text-sm">
+        <button type="button" data-csp-click="removeRoleMappingField(${index})" class="text-red-400 hover:text-red-300 transition text-sm">
           <i class="fas fa-trash-alt mr-1"></i>Remove
         </button>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
         <input type="text" value="${mapping.guild_id}"
-          onchange="currentRoleMappings[${index}].guild_id = this.value"
+          data-csp-change="updateRoleMappingField(${index},'guild_id',this.value)"
           class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm font-mono focus:border-indigo-500 focus:outline-none"
           placeholder="Guild ID (required)">
         <input type="text" value="${mapping.role_id}"
-          onchange="currentRoleMappings[${index}].role_id = this.value"
+          data-csp-change="updateRoleMappingField(${index},'role_id',this.value)"
           class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm font-mono focus:border-indigo-500 focus:outline-none"
           placeholder="Role ID (required)">
         <input type="text" value="${mapping.guild_name}"
-          onchange="currentRoleMappings[${index}].guild_name = this.value"
+          data-csp-change="updateRoleMappingField(${index},'guild_name',this.value)"
           class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm focus:border-indigo-500 focus:outline-none"
           placeholder="Guild Name (optional)">
         <input type="text" value="${mapping.role_name}"
-          onchange="currentRoleMappings[${index}].role_name = this.value"
+          data-csp-change="updateRoleMappingField(${index},'role_name',this.value)"
           class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm focus:border-indigo-500 focus:outline-none"
           placeholder="Role Name (optional)">
       </div>

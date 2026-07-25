@@ -2,6 +2,12 @@
 {% load static %}
 {% block title %}Collection Tracker | FFXIV Tools | Casual Heroes{% endblock %}
 {% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-5225e5b7d763] { width:0% }
+[data-csp-style-fe413556fef8] { font-size:7px }
+</style>
+
 
 <div class="p-4 sm:p-6 max-w-7xl mx-auto">
 
@@ -72,7 +78,7 @@
           class="flex-1 bg-neutral-800 border border-neutral-700 text-white placeholder-gray-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500">
         <input type="text" id="char-world-input" placeholder="World (optional)"
           class="w-32 bg-neutral-800 border border-neutral-700 text-white placeholder-gray-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500">
-        <button onclick="searchCharacters()" id="search-btn"
+        <button data-csp-click="searchCharacters()" id="search-btn"
           class="bg-indigo-700 hover:bg-indigo-600 text-white font-semibold px-4 py-2 rounded-lg text-sm transition">
           <i class="fas fa-search mr-1"></i>Search
         </button>
@@ -93,11 +99,11 @@
             <p id="confirm-world" class="text-gray-400 text-xs"></p>
           </div>
         </div>
-        <button onclick="linkCharacter()" id="link-btn"
+        <button data-csp-click="linkCharacter()" id="link-btn"
           class="w-full bg-indigo-700 hover:bg-indigo-600 text-white font-bold py-2.5 rounded-lg text-sm transition">
           <i class="fas fa-link mr-1"></i>Link This Character
         </button>
-        <button onclick="cancelConfirm()" class="w-full mt-2 text-gray-500 hover:text-gray-300 text-xs transition">
+        <button data-csp-click="cancelConfirm()" class="w-full mt-2 text-gray-500 hover:text-gray-300 text-xs transition">
           Cancel - search again
         </button>
       </div>
@@ -145,7 +151,7 @@
           <p class="text-gray-500 text-xs">Minions</p>
         </div>
         <div>
-          <button onclick="syncCharacter('{{ character.lodestone_id }}')" id="sync-btn"
+          <button data-csp-click="syncCharacter('{{ character.lodestone_id }}')" id="sync-btn"
             class="flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 hover:text-white font-semibold px-3 py-2 rounded-lg text-xs transition">
             <i class="fas fa-sync-alt" id="sync-icon"></i>
             {% if character.sync_status == 'ok' %}Sync Now{% elif character.sync_status == 'private' %}Profile Private{% else %}Sync{% endif %}
@@ -210,72 +216,72 @@
   <!-- Tab nav (scrollable on mobile) -->
   <div class="overflow-x-auto pb-1 mb-1">
   <div class="flex gap-1 bg-neutral-900 border border-neutral-800 rounded-xl p-1 w-max min-w-full">
-    <button onclick="switchTab('mounts')" id="tab-mounts"
+    <button data-csp-click="switchTab('mounts')" id="tab-mounts"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition bg-yellow-600 text-white">
       <i class="fas fa-horse mr-1"></i>Mounts
       <span class="ml-1 bg-yellow-800/60 px-1.5 py-0.5 rounded-full text-[10px]">{{ character.mount_count }}/{{ mount_total }}</span>
     </button>
-    <button onclick="switchTab('minions')" id="tab-minions"
+    <button data-csp-click="switchTab('minions')" id="tab-minions"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-paw mr-1"></i>Minions
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{{ character.minion_count }}/{{ minion_total }}</span>
     </button>
-    <button onclick="switchTab('jobs')" id="tab-jobs"
+    <button data-csp-click="switchTab('jobs')" id="tab-jobs"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-fist-raised mr-1"></i>Jobs
       {% if jobs_by_role %}<span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{{ jobs_by_role|length }}</span>{% endif %}
     </button>
-    <button onclick="switchTab('missing-mounts')" id="tab-missing-mounts"
+    <button data-csp-click="switchTab('missing-mounts')" id="tab-missing-mounts"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-question-circle mr-1"></i>Missing Mounts
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{{ mounts_missing|length }}</span>
     </button>
-    <button onclick="switchTab('missing-minions')" id="tab-missing-minions"
+    <button data-csp-click="switchTab('missing-minions')" id="tab-missing-minions"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-question-circle mr-1"></i>Missing Minions
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{{ minions_missing|length }}</span>
     </button>
-    <button onclick="switchTab('hairstyles')" id="tab-hairstyles"
+    <button data-csp-click="switchTab('hairstyles')" id="tab-hairstyles"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-cut mr-1"></i>Hairstyles
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.hairstyle_count %}{{ character.hairstyle_count }}/{% endif %}{{ character.hairstyle_total }}</span>
     </button>
-    <button onclick="switchTab('emotes')" id="tab-emotes"
+    <button data-csp-click="switchTab('emotes')" id="tab-emotes"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-theater-masks mr-1"></i>Emotes
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.emote_count %}{{ character.emote_count }}/{% endif %}{{ character.emote_total }}</span>
     </button>
-    <button onclick="switchTab('orchestrions')" id="tab-orchestrions"
+    <button data-csp-click="switchTab('orchestrions')" id="tab-orchestrions"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-music mr-1"></i>Orchestrion
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.orchestrion_count %}{{ character.orchestrion_count }}/{% endif %}{{ character.orchestrion_total }}</span>
     </button>
-    <button onclick="switchTab('spells')" id="tab-spells"
+    <button data-csp-click="switchTab('spells')" id="tab-spells"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-book-open mr-1"></i>Blue Magic
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.spell_count %}{{ character.spell_count }}/{% endif %}{{ character.spell_total }}</span>
     </button>
-    <button onclick="switchTab('bardings')" id="tab-bardings"
+    <button data-csp-click="switchTab('bardings')" id="tab-bardings"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-shield-alt mr-1"></i>Bardings
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.barding_count %}{{ character.barding_count }}/{% endif %}{{ character.barding_total }}</span>
     </button>
-    <button onclick="switchTab('fashions')" id="tab-fashions"
+    <button data-csp-click="switchTab('fashions')" id="tab-fashions"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-tshirt mr-1"></i>Fashion
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.fashion_count %}{{ character.fashion_count }}/{% endif %}{{ character.fashion_total }}</span>
     </button>
-    <button onclick="switchTab('achievements')" id="tab-achievements"
+    <button data-csp-click="switchTab('achievements')" id="tab-achievements"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-award mr-1"></i>Achievements
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.achievement_count %}{{ character.achievement_count }}/{% endif %}{{ character.achievement_total }}</span>
     </button>
-    <button onclick="switchTab('relics')" id="tab-relics"
+    <button data-csp-click="switchTab('relics')" id="tab-relics"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-gem mr-1"></i>Relics
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.relic_owned_count %}{{ character.relic_owned_count }}/{% endif %}{{ character.relic_total_count }}</span>
     </button>
-    <button onclick="switchTab('records')" id="tab-records"
+    <button data-csp-click="switchTab('records')" id="tab-records"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-scroll mr-1"></i>Records
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.record_count %}{{ character.record_count }}/{% endif %}{{ character.record_total }}</span>
@@ -285,7 +291,7 @@
 
   <!-- Search within tab -->
   <div class="mb-4">
-    <input type="text" id="collection-search" oninput="filterCollection()" placeholder="Search..."
+    <input type="text" id="collection-search" data-csp-input="filterCollection()" placeholder="Search..."
       class="bg-neutral-800 border border-neutral-700 text-white placeholder-gray-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 w-full sm:w-64">
   </div>
 
@@ -470,8 +476,7 @@
             </div>
             {% if job.level > 0 and job.xp_max > 0 %}
             <div class="w-full bg-neutral-800 rounded-full h-1">
-              <div class="h-1 rounded-full {% if job.level >= 90 %}bg-yellow-500{% else %}bg-indigo-500{% endif %}"
-                   style="width: {% widthratio job.xp_current job.xp_max 100 %}%"></div>
+              <div class="h-1 rounded-full {% if job.level >= 90 %}bg-yellow-500{% else %}bg-indigo-500{% endif %} csp-width-{% widthratio job.xp_current job.xp_max 100 %}"></div>
             </div>
             {% endif %}
           </div>
@@ -502,7 +507,7 @@
     <div class="space-y-2">
       {% for group_name, items in hairstyles_grouped %}{% if items %}
       <div class="cat-group bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-        <button type="button" onclick="toggleCatGroup(this)" class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/60 transition text-left">
+        <button type="button" data-csp-click="toggleCatGroup(this)" class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/60 transition text-left">
           <div class="flex items-center gap-3">
             <i class="fas fa-chevron-right text-gray-600 text-xs transition-transform cat-chevron"></i>
             <span class="text-white font-semibold text-sm">{{ group_name }}</span>
@@ -540,7 +545,7 @@
     <div class="space-y-2">
       {% for group_name, items in emotes_grouped %}{% if items %}
       <div class="cat-group bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-        <button type="button" onclick="toggleCatGroup(this)" class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/60 transition text-left">
+        <button type="button" data-csp-click="toggleCatGroup(this)" class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/60 transition text-left">
           <div class="flex items-center gap-3">
             <i class="fas fa-chevron-right text-gray-600 text-xs transition-transform cat-chevron"></i>
             <span class="text-white font-semibold text-sm">{{ group_name }}</span>
@@ -581,7 +586,7 @@
     <div class="space-y-2">
       {% for group_name, items in orchestrions_grouped %}{% if items %}
       <div class="cat-group bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-        <button type="button" onclick="toggleCatGroup(this)" class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/60 transition text-left">
+        <button type="button" data-csp-click="toggleCatGroup(this)" class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/60 transition text-left">
           <div class="flex items-center gap-3">
             <i class="fas fa-chevron-right text-gray-600 text-xs transition-transform cat-chevron"></i>
             <span class="text-white font-semibold text-sm">{{ group_name }}</span>
@@ -619,7 +624,7 @@
     <div class="space-y-2">
       {% for group_name, items in spells_grouped %}{% if items %}
       <div class="cat-group bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-        <button type="button" onclick="toggleCatGroup(this)" class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/60 transition text-left">
+        <button type="button" data-csp-click="toggleCatGroup(this)" class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/60 transition text-left">
           <div class="flex items-center gap-3">
             <i class="fas fa-chevron-right text-gray-600 text-xs transition-transform cat-chevron"></i>
             <span class="text-white font-semibold text-sm">{{ group_name }}</span>
@@ -660,7 +665,7 @@
     <div class="space-y-2">
       {% for group_name, items in bardings_grouped %}{% if items %}
       <div class="cat-group bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-        <button type="button" onclick="toggleCatGroup(this)" class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/60 transition text-left">
+        <button type="button" data-csp-click="toggleCatGroup(this)" class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/60 transition text-left">
           <div class="flex items-center gap-3">
             <i class="fas fa-chevron-right text-gray-600 text-xs transition-transform cat-chevron"></i>
             <span class="text-white font-semibold text-sm">{{ group_name }}</span>
@@ -698,7 +703,7 @@
     <div class="space-y-2">
       {% for group_name, items in fashions_grouped %}{% if items %}
       <div class="cat-group bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-        <button type="button" onclick="toggleCatGroup(this)" class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/60 transition text-left">
+        <button type="button" data-csp-click="toggleCatGroup(this)" class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/60 transition text-left">
           <div class="flex items-center gap-3">
             <i class="fas fa-chevron-right text-gray-600 text-xs transition-transform cat-chevron"></i>
             <span class="text-white font-semibold text-sm">{{ group_name }}</span>
@@ -741,9 +746,9 @@
     {% if achievements_by_cat %}
     <!-- Filter bar -->
     <div class="flex flex-wrap gap-2 mb-4">
-      <button onclick="filterAchievements('all', this)" class="ach-filter-btn text-xs px-3 py-1.5 rounded-full bg-yellow-600 text-white font-semibold transition">All</button>
-      <button onclick="filterAchievements('owned', this)" class="ach-filter-btn text-xs px-3 py-1.5 rounded-full bg-neutral-800 text-gray-400 hover:text-white font-semibold transition"><i class="fas fa-check mr-1 text-green-400"></i>Earned</button>
-      <button onclick="filterAchievements('missing', this)" class="ach-filter-btn text-xs px-3 py-1.5 rounded-full bg-neutral-800 text-gray-400 hover:text-white font-semibold transition"><i class="fas fa-times mr-1 text-red-400"></i>Missing</button>
+      <button data-csp-click="filterAchievements('all', this)" class="ach-filter-btn text-xs px-3 py-1.5 rounded-full bg-yellow-600 text-white font-semibold transition">All</button>
+      <button data-csp-click="filterAchievements('owned', this)" class="ach-filter-btn text-xs px-3 py-1.5 rounded-full bg-neutral-800 text-gray-400 hover:text-white font-semibold transition"><i class="fas fa-check mr-1 text-green-400"></i>Earned</button>
+      <button data-csp-click="filterAchievements('missing', this)" class="ach-filter-btn text-xs px-3 py-1.5 rounded-full bg-neutral-800 text-gray-400 hover:text-white font-semibold transition"><i class="fas fa-times mr-1 text-red-400"></i>Missing</button>
     </div>
 
     <!-- Categories accordion -->
@@ -751,7 +756,7 @@
       {% for cat_name, items in achievements_by_cat.items %}
       {% if items %}
       <div class="ach-cat bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-        <button type="button" onclick="toggleAchCat(this)"
+        <button type="button" data-csp-click="toggleAchCat(this)"
           class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/60 transition text-left">
           <div class="flex items-center gap-3">
             <i class="fas fa-chevron-right text-gray-600 text-xs transition-transform ach-chevron"></i>
@@ -764,7 +769,7 @@
             </span>
             <!-- progress bar -->
             <div class="w-20 h-1.5 bg-neutral-700 rounded-full overflow-hidden hidden sm:block">
-              <div class="h-full bg-green-500 rounded-full ach-cat-bar" style="width:0%"></div>
+              <div class="h-full bg-green-500 rounded-full ach-cat-bar" data-csp-style-5225e5b7d763></div>
             </div>
           </div>
         </button>
@@ -778,7 +783,7 @@
               {% if item.icon %}
               <div class="relative flex-shrink-0">
                 <img src="{{ item.icon }}" alt="" class="w-9 h-9 rounded {% if not item.completed %}grayscale opacity-50{% endif %}">
-                {% if item.completed %}<span class="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-green-500 rounded-full flex items-center justify-center"><i class="fas fa-check text-white" style="font-size:7px"></i></span>{% endif %}
+                {% if item.completed %}<span class="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-green-500 rounded-full flex items-center justify-center"><i class="fas fa-check text-white" data-csp-style-fe413556fef8></i></span>{% endif %}
               </div>
               {% endif %}
               <div class="min-w-0 flex-1">
@@ -812,7 +817,7 @@
     <div class="space-y-2" id="relics-accordion">
       {% for type_name, items in relics_grouped %}
       <div class="relic-group bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-        <button type="button" onclick="toggleRelicGroup(this)"
+        <button type="button" data-csp-click="toggleRelicGroup(this)"
           class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800 transition text-left">
           <div class="flex items-center gap-3">
             <i class="fas fa-gem text-violet-400 text-xs"></i>
@@ -852,7 +857,7 @@
     <div class="space-y-2">
       {% for group_name, items in records_grouped %}{% if items %}
       <div class="cat-group bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-        <button type="button" onclick="toggleCatGroup(this)" class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/60 transition text-left">
+        <button type="button" data-csp-click="toggleCatGroup(this)" class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800/60 transition text-left">
           <div class="flex items-center gap-3">
             <i class="fas fa-chevron-right text-gray-600 text-xs transition-transform cat-chevron"></i>
             <span class="text-white font-semibold text-sm">{{ group_name }}</span>
@@ -885,7 +890,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   {% if character %}
   // Sync time display
@@ -945,7 +950,7 @@ function searchCharacters() {
       }
       resultsEl.classList.remove('hidden');
       resultsEl.innerHTML = data.results.map(c => `
-        <button onclick='selectCharacter(${JSON.stringify(c)})'
+        <button data-csp-click='selectCharacter(${JSON.stringify(c)})'
           class="w-full flex items-center gap-3 bg-neutral-800/60 hover:bg-neutral-800 border border-neutral-700/50 rounded-xl p-3 text-left transition">
           ${c.avatar_url ? `<img src="${escapeHtml(c.avatar_url)}" class="w-10 h-10 rounded-full object-cover flex-shrink-0" alt="">` : '<div class="w-10 h-10 rounded-full bg-indigo-800 flex-shrink-0"></div>'}
           <div>
@@ -1091,7 +1096,7 @@ function toggleAchCat(btn) {
   const chevron = btn.querySelector('.ach-chevron');
   const hidden = body.classList.contains('hidden');
   body.classList.toggle('hidden', !hidden);
-  if (chevron) chevron.style.transform = hidden ? 'rotate(90deg)' : '';
+  if (chevron) cspSetStyle(chevron, 'transform', hidden ? 'rotate(90deg)' : '');
 }
 
 function filterAchievements(mode, btn) {
@@ -1103,17 +1108,17 @@ function filterAchievements(mode, btn) {
   btn.classList.remove('bg-neutral-800', 'text-gray-400');
   document.querySelectorAll('.ach-item').forEach(el => {
     const owned = el.dataset.owned === '1';
-    if (mode === 'all') el.style.display = '';
-    else if (mode === 'owned') el.style.display = owned ? '' : 'none';
-    else el.style.display = owned ? 'none' : '';
+    if (mode === 'all') cspSetStyle(el, 'display', '');
+    else if (mode === 'owned') cspSetStyle(el, 'display', owned ? '' : 'none');
+    else cspSetStyle(el, 'display', owned ? 'none' : '');
   });
   // Expand all cats when filtering, show/hide cats with no visible items
   document.querySelectorAll('.ach-cat').forEach(cat => {
     const body = cat.querySelector('.ach-cat-body');
-    const visible = Array.from(cat.querySelectorAll('.ach-item')).some(el => el.style.display !== 'none');
+    const visible = Array.from(cat.querySelectorAll('.ach-item')).some(el => cspGetStyle(el, 'display') !== 'none');
     if (body) body.classList.toggle('hidden', !visible);
     const chevron = cat.querySelector('.ach-chevron');
-    if (chevron) chevron.style.transform = visible ? 'rotate(90deg)' : '';
+    if (chevron) cspSetStyle(chevron, 'transform', visible ? 'rotate(90deg)' : '');
   });
 }
 
@@ -1126,7 +1131,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const doneEl = cat.querySelector('.ach-cat-done');
     if (doneEl) doneEl.textContent = done;
     const bar = cat.querySelector('.ach-cat-bar');
-    if (bar) bar.style.width = total ? `${Math.round(done / total * 100)}%` : '0%';
+    if (bar) cspSetStyle(bar, 'width', total ? `${Math.round(done / total * 100)}%` : '0%');
   });
 });
 
@@ -1135,7 +1140,7 @@ function toggleRelicGroup(btn) {
   const chevron = btn.querySelector('.relic-chevron');
   const isHidden = content.classList.contains('hidden');
   content.classList.toggle('hidden', !isHidden);
-  if (chevron) chevron.style.transform = isHidden ? 'rotate(180deg)' : '';
+  if (chevron) cspSetStyle(chevron, 'transform', isHidden ? 'rotate(180deg)' : '');
 }
 
 function toggleCatGroup(btn) {
@@ -1143,7 +1148,7 @@ function toggleCatGroup(btn) {
   const chevron = btn.querySelector('.cat-chevron');
   const hidden = body.classList.contains('hidden');
   body.classList.toggle('hidden', !hidden);
-  if (chevron) chevron.style.transform = hidden ? 'rotate(90deg)' : '';
+  if (chevron) cspSetStyle(chevron, 'transform', hidden ? 'rotate(90deg)' : '');
 }
 
 // ── Collection search filter ──────────────────────────────────────────────
@@ -1152,7 +1157,7 @@ function filterCollection() {
   const q = document.getElementById('collection-search').value.toLowerCase();
   document.querySelectorAll('.collection-item').forEach(el => {
     const visible = el.dataset.name.includes(q);
-    el.style.display = visible ? '' : 'none';
+    cspSetStyle(el, 'display', visible ? '' : 'none');
   });
   // Relic groups
   document.querySelectorAll('.relic-group').forEach(group => {
@@ -1161,7 +1166,7 @@ function filterCollection() {
     if (!q) {
       content.classList.add('hidden');
       const chevron = group.querySelector('.relic-chevron');
-      if (chevron) chevron.style.transform = '';
+      if (chevron) cspSetStyle(chevron, 'transform', '');
       return;
     }
     const hasVisible = Array.from(content.querySelectorAll('.collection-item')).some(
@@ -1169,7 +1174,7 @@ function filterCollection() {
     );
     content.classList.toggle('hidden', !hasVisible);
     const chevron = group.querySelector('.relic-chevron');
-    if (chevron) chevron.style.transform = hasVisible ? 'rotate(180deg)' : '';
+    if (chevron) cspSetStyle(chevron, 'transform', hasVisible ? 'rotate(180deg)' : '');
   });
   // Category accordion groups (hairstyles, emotes, orchestrions, etc.)
   document.querySelectorAll('.cat-group').forEach(group => {
@@ -1178,7 +1183,7 @@ function filterCollection() {
     if (!q) {
       body.classList.add('hidden');
       const chevron = group.querySelector('.cat-chevron');
-      if (chevron) chevron.style.transform = '';
+      if (chevron) cspSetStyle(chevron, 'transform', '');
       return;
     }
     const hasVisible = Array.from(body.querySelectorAll('.collection-item')).some(
@@ -1186,7 +1191,7 @@ function filterCollection() {
     );
     body.classList.toggle('hidden', !hasVisible);
     const chevron = group.querySelector('.cat-chevron');
-    if (chevron) chevron.style.transform = hasVisible ? 'rotate(90deg)' : '';
+    if (chevron) cspSetStyle(chevron, 'transform', hasVisible ? 'rotate(90deg)' : '');
   });
 }
 

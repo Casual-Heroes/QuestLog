@@ -4,14 +4,14 @@
 {% block title %}My Groups - QuestLog{% endblock %}
 
 {% block web_content %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   const CSRF_TOKEN = '{{ csrf_token }}';
 </script>
 
 <!-- Header -->
 <div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-6 mb-6">
   <div class="max-w-7xl mx-auto">
-    <div class="flex items-center justify-between">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h1 class="text-3xl font-bold text-white flex items-center gap-3">
           <i class="fas fa-user-friends text-blue-400"></i>
@@ -19,9 +19,17 @@
         </h1>
         <p class="text-gray-400 mt-1">Groups you've created or joined</p>
       </div>
-      <a href="{% url 'questlog_web_lfg_create' %}" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
-        <i class="fas fa-plus mr-2"></i>Create Group
-      </a>
+      <div class="flex flex-wrap gap-2">
+        <a href="{% url 'questlog_web_lfg_browse' %}" class="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-200 px-4 py-2 rounded-lg font-medium transition text-sm">
+          <i class="fas fa-users mr-2 text-emerald-400"></i>Browse Groups
+        </a>
+        <a href="{% url 'questlog_web_lfg_calendar' %}" class="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-200 px-4 py-2 rounded-lg font-medium transition text-sm">
+          <i class="fas fa-calendar-alt mr-2 text-purple-400"></i>Calendar
+        </a>
+        <a href="{% url 'questlog_web_lfg_create' %}" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+          <i class="fas fa-plus mr-2"></i>Create Group
+        </a>
+      </div>
     </div>
   </div>
 </div>
@@ -29,10 +37,10 @@
 <div class="max-w-7xl mx-auto px-4">
   <!-- Tabs -->
   <div class="flex gap-4 mb-5 border-b border-neutral-800">
-    <button id="tabCreated" onclick="switchTab('created')" class="pb-3 px-1 text-sm font-medium border-b-2 border-green-500 text-white transition">
+    <button id="tabCreated" data-csp-click="switchTab('created')" class="pb-3 px-1 text-sm font-medium border-b-2 border-green-500 text-white transition">
       <i class="fas fa-crown mr-1 text-yellow-400"></i>Groups I Created
     </button>
-    <button id="tabJoined" onclick="switchTab('joined')" class="pb-3 px-1 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-white transition">
+    <button id="tabJoined" data-csp-click="switchTab('joined')" class="pb-3 px-1 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-white transition">
       <i class="fas fa-sign-in-alt mr-1"></i>Groups I Joined
     </button>
   </div>
@@ -41,25 +49,25 @@
   <div class="flex flex-wrap gap-3 mb-5 items-center">
     <!-- Status -->
     <div class="flex gap-2">
-      <button onclick="setFilter('status', '')" id="fStatus_" class="filter-btn active text-xs px-3 py-1.5 rounded-full border border-neutral-700 bg-neutral-800 text-white transition">All</button>
-      <button onclick="setFilter('status', 'open')" id="fStatus_open" class="filter-btn text-xs px-3 py-1.5 rounded-full border border-neutral-700 bg-neutral-900 text-gray-400 hover:text-white transition">
+      <button data-csp-click="setFilter('status', '')" id="fStatus_" class="filter-btn active text-xs px-3 py-1.5 rounded-full border border-neutral-700 bg-neutral-800 text-white transition">All</button>
+      <button data-csp-click="setFilter('status', 'open')" id="fStatus_open" class="filter-btn text-xs px-3 py-1.5 rounded-full border border-neutral-700 bg-neutral-900 text-gray-400 hover:text-white transition">
         <span class="inline-block w-2 h-2 rounded-full bg-green-400 mr-1"></span>Active
       </button>
-      <button onclick="setFilter('status', 'full')" id="fStatus_full" class="filter-btn text-xs px-3 py-1.5 rounded-full border border-neutral-700 bg-neutral-900 text-gray-400 hover:text-white transition">
+      <button data-csp-click="setFilter('status', 'full')" id="fStatus_full" class="filter-btn text-xs px-3 py-1.5 rounded-full border border-neutral-700 bg-neutral-900 text-gray-400 hover:text-white transition">
         <span class="inline-block w-2 h-2 rounded-full bg-yellow-400 mr-1"></span>Full
       </button>
-      <button onclick="setFilter('status', 'cancelled')" id="fStatus_cancelled" class="filter-btn text-xs px-3 py-1.5 rounded-full border border-neutral-700 bg-neutral-900 text-gray-400 hover:text-white transition">
+      <button data-csp-click="setFilter('status', 'cancelled')" id="fStatus_cancelled" class="filter-btn text-xs px-3 py-1.5 rounded-full border border-neutral-700 bg-neutral-900 text-gray-400 hover:text-white transition">
         <span class="inline-block w-2 h-2 rounded-full bg-gray-500 mr-1"></span>Cancelled
       </button>
     </div>
 
     <!-- Game filter -->
-    <select id="filterGame" onchange="applyFilters()" class="text-xs bg-neutral-800 border border-neutral-700 text-gray-300 rounded-full px-3 py-1.5 focus:outline-none focus:border-blue-500">
+    <select id="filterGame" data-csp-change="applyFilters()" class="text-xs bg-neutral-800 border border-neutral-700 text-gray-300 rounded-full px-3 py-1.5 focus:outline-none focus:border-blue-500">
       <option value="">All Games</option>
     </select>
 
     <!-- Date filter -->
-    <select id="filterDate" onchange="applyFilters()" class="text-xs bg-neutral-800 border border-neutral-700 text-gray-300 rounded-full px-3 py-1.5 focus:outline-none focus:border-blue-500">
+    <select id="filterDate" data-csp-change="applyFilters()" class="text-xs bg-neutral-800 border border-neutral-700 text-gray-300 rounded-full px-3 py-1.5 focus:outline-none focus:border-blue-500">
       <option value="">Any Date</option>
       <option value="today">Today</option>
       <option value="week">This Week</option>
@@ -67,12 +75,12 @@
     </select>
 
     <!-- Activity filter -->
-    <select id="filterActivity" onchange="applyFilters()" class="text-xs bg-neutral-800 border border-neutral-700 text-gray-300 rounded-full px-3 py-1.5 focus:outline-none focus:border-blue-500">
+    <select id="filterActivity" data-csp-change="applyFilters()" class="text-xs bg-neutral-800 border border-neutral-700 text-gray-300 rounded-full px-3 py-1.5 focus:outline-none focus:border-blue-500">
       <option value="">All Activities</option>
     </select>
 
     <!-- Clear -->
-    <button onclick="clearFilters()" id="clearFiltersBtn" class="hidden text-xs text-gray-500 hover:text-white transition px-2">
+    <button data-csp-click="clearFilters()" id="clearFiltersBtn" class="hidden text-xs text-gray-500 hover:text-white transition px-2">
       <i class="fas fa-times mr-1"></i>Clear filters
     </button>
 
@@ -89,7 +97,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 let myCreatedGroups = [];
 let myJoinedGroups = [];
 let activeTab = 'created';
@@ -251,7 +259,7 @@ function renderMyGroups() {
         <p class="text-xl mb-2">${emptyMsg}</p>
         <div class="flex gap-3 justify-center mt-4">
           ${isFiltered ? `
-            <button onclick="clearFilters()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-6 py-2 rounded-lg font-medium transition">
+            <button data-csp-click="clearFilters()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-6 py-2 rounded-lg font-medium transition">
               <i class="fas fa-times mr-2"></i>Clear Filters
             </button>
           ` : activeTab === 'created' ? `
@@ -310,7 +318,7 @@ function renderMyGroups() {
               <i class="fas fa-eye mr-1"></i>View
             </a>
             ${activeTab === 'joined' && group.platform !== 'fluxer_guild' ? `
-              <button onclick="leaveGroup(${group.id})" class="bg-red-600/20 hover:bg-red-600/30 text-red-400 px-4 py-2 rounded-lg text-sm font-medium transition">
+              <button data-csp-click="leaveGroup(${group.id})" class="bg-red-600/20 hover:bg-red-600/30 text-red-400 px-4 py-2 rounded-lg text-sm font-medium transition">
                 <i class="fas fa-sign-out-alt mr-1"></i>Leave
               </button>
             ` : ''}

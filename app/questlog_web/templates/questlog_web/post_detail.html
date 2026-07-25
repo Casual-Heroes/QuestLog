@@ -34,7 +34,7 @@
 
 
   {{ post_json|json_script:"post-detail-data" }}
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
   // Runs after base.html scripts (which define renderPostCard, csrfFetch, etc.)
   window._postDetailData = JSON.parse(document.getElementById('post-detail-data').textContent);
   window._postDetailId = window._postDetailData.id;
@@ -53,7 +53,7 @@
 {% block extra_js %}
 {{ block.super }}
 {% if post_json %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   const container = document.getElementById('post-container');
   if (container && window._postDetailData) {

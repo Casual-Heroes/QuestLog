@@ -16,15 +16,15 @@
     <div class="flex gap-3 items-center">
       <div class="flex items-center gap-2 bg-neutral-800 px-3 py-2 rounded-lg border border-neutral-700">
         <label class="relative inline-flex items-center cursor-pointer">
-          <input type="checkbox" id="mod_enabled_toggle" class="sr-only peer" {% if settings.mod_enabled %}checked{% endif %} onchange="saveModEnabled()">
+          <input type="checkbox" id="mod_enabled_toggle" class="sr-only peer" {% if settings.mod_enabled %}checked{% endif %} data-csp-change="saveModEnabled()">
           <div class="w-11 h-6 bg-neutral-700 rounded-full peer peer-checked:bg-red-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
         </label>
         <span class="text-sm text-gray-200">Enable moderation</span>
       </div>
-      <button onclick="openSettingsModal()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="openSettingsModal()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-cog mr-2"></i>Settings
       </button>
-      <button onclick="refreshWarnings()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="refreshWarnings()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-sync-alt mr-2"></i>Refresh
       </button>
     </div>
@@ -61,11 +61,11 @@
           <input type="checkbox" id="activeOnly" class="w-4 h-4 rounded border-neutral-600 bg-neutral-700 text-red-600">
           Active only
         </label>
-        <button onclick="applyFilters()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+        <button data-csp-click="applyFilters()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
           <i class="fas fa-filter mr-2"></i>Filter
         </button>
       </div>
-      <button onclick="openIssueWarningModal()" class="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="openIssueWarningModal()" class="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-exclamation-triangle mr-2"></i>Issue Warning
       </button>
     </div>
@@ -99,14 +99,14 @@
 
 <!-- Issue Warning Modal -->
 <div id="issueWarningModal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeIssueWarningModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeIssueWarningModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-exclamation-triangle text-red-400 mr-2"></i>Issue Warning
         </h3>
-        <button onclick="closeIssueWarningModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeIssueWarningModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -138,8 +138,8 @@
         </div>
         <div id="issue-warn-msg" class="hidden text-sm px-3 py-2 rounded-lg"></div>
         <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-          <button onclick="closeIssueWarningModal()" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
-          <button onclick="submitWarning()" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-medium transition">
+          <button data-csp-click="closeIssueWarningModal()" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
+          <button data-csp-click="submitWarning()" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-medium transition">
             <i class="fas fa-gavel mr-2"></i>Issue Warning
           </button>
         </div>
@@ -150,14 +150,14 @@
 
 <!-- Moderation Settings Modal -->
 <div id="settingsModal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeSettingsModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeSettingsModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-cog text-red-400 mr-2"></i>Moderation Settings
         </h3>
-        <button onclick="closeSettingsModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeSettingsModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -199,9 +199,9 @@
         </div>
 
         <div class="flex justify-end gap-3 pt-4 border-t border-neutral-800">
-          <button onclick="closeSettingsModal()"
+          <button data-csp-click="closeSettingsModal()"
                   class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
-          <button onclick="saveModalSettings()"
+          <button data-csp-click="saveModalSettings()"
                   class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-medium transition">
             <i class="fas fa-save mr-2"></i>Save Settings
           </button>
@@ -211,7 +211,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild_id }}';
 const SETTINGS = JSON.parse('{{ settings_json|escapejs }}');
 const CHANNELS = JSON.parse('{{ channels_json|escapejs }}');
@@ -281,7 +281,7 @@ function renderWarnings(warnings) {
           : '<span class="px-2 py-1 bg-neutral-700 text-gray-400 rounded text-xs font-medium">Pardoned</span>'}
       </td>
       <td class="px-6 py-4">
-        ${w.is_active ? `<button onclick="pardonWarning(${w.id})" class="text-yellow-400 hover:text-yellow-300 text-sm font-medium">
+        ${w.is_active ? `<button data-csp-click="pardonWarning(${w.id})" class="text-yellow-400 hover:text-yellow-300 text-sm font-medium">
           <i class="fas fa-hand-paper mr-1"></i>Pardon
         </button>` : '<span class="text-gray-600 text-sm">-</span>'}
       </td>

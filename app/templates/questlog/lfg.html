@@ -15,10 +15,10 @@
       <p class="text-gray-400 mt-1">Set up LFG for any game with IGDB integration</p>
     </div>
     <div class="flex gap-3">
-      <button onclick="openSearchModal()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="openSearchModal()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-search mr-2"></i>Search IGDB
       </button>
-      <button onclick="openCustomGameModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="openCustomGameModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-plus mr-2"></i>Custom Game
       </button>
     </div>
@@ -90,7 +90,7 @@
         <p class="text-gray-400 text-sm mb-3">When enabled, LFG groups posted on the QuestLog Network from any server will appear in the selected channel. No slash command needed.</p>
         <div class="flex items-center gap-3 mb-4">
           <label class="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" id="discordNetworkLfgEnabled" class="sr-only peer" onchange="onDiscordNetworkLfgToggle()">
+            <input type="checkbox" id="discordNetworkLfgEnabled" class="sr-only peer" data-csp-change="onDiscordNetworkLfgToggle()">
             <div class="w-11 h-6 bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-yellow-500"></div>
           </label>
           <span class="text-white text-sm font-medium">Receive Network LFG Posts</span>
@@ -99,7 +99,7 @@
         <div id="discordNetworkLfgChannelRow" class="hidden">
           <label class="block text-sm text-gray-400 mb-2">Post to channel</label>
           <div id="cs-discord-network-lfg-ch" class="max-w-xs mb-3"></div>
-          <button onclick="saveDiscordNetworkLfg()" class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+          <button data-csp-click="saveDiscordNetworkLfg()" class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
             <i class="fas fa-save mr-2"></i>Save
           </button>
         </div>
@@ -109,21 +109,21 @@
 
   <!-- Tab Navigation -->
   <div class="flex gap-2 mb-6 border-b border-neutral-800 pb-4">
-    <button onclick="showTab('games')" id="tab-games" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-green-600 text-white">
+    <button data-csp-click="showTab('games')" id="tab-games" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-green-600 text-white">
       <i class="fas fa-gamepad mr-2"></i>Games
     </button>
     {% if is_admin_or_manager %}
-    <button onclick="showTab('audit-logs')" id="tab-audit-logs" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-neutral-700 text-gray-300 hover:bg-neutral-600">
+    <button data-csp-click="showTab('audit-logs')" id="tab-audit-logs" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-neutral-700 text-gray-300 hover:bg-neutral-600">
       <i class="fas fa-history mr-2"></i>Audit Logs
     </button>
     {% endif %}
-    <button onclick="showTab('config')" id="tab-config" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-neutral-700 text-gray-300 hover:bg-neutral-600">
+    <button data-csp-click="showTab('config')" id="tab-config" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-neutral-700 text-gray-300 hover:bg-neutral-600">
       <i class="fas fa-cog mr-2"></i>Attendance Config
     </button>
-    <button onclick="showTab('stats')" id="tab-stats" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-neutral-700 text-gray-300 hover:bg-neutral-600">
+    <button data-csp-click="showTab('stats')" id="tab-stats" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-neutral-700 text-gray-300 hover:bg-neutral-600">
       <i class="fas fa-chart-bar mr-2"></i>Reliability Stats
     </button>
-    <button onclick="showTab('blacklist')" id="tab-blacklist" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-neutral-700 text-gray-300 hover:bg-neutral-600">
+    <button data-csp-click="showTab('blacklist')" id="tab-blacklist" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-neutral-700 text-gray-300 hover:bg-neutral-600">
       <i class="fas fa-ban mr-2"></i>Blacklist
     </button>
   </div>
@@ -200,10 +200,10 @@
 
         <!-- Actions -->
         <div class="flex gap-2 flex-shrink-0">
-          <button onclick="editGame({{ game.id }})" class="bg-neutral-700 hover:bg-neutral-600 text-white px-3 py-2 rounded-lg transition text-sm">
+          <button data-csp-click="editGame({{ game.id }})" class="bg-neutral-700 hover:bg-neutral-600 text-white px-3 py-2 rounded-lg transition text-sm">
             <i class="fas fa-cog"></i>
           </button>
-          <button onclick="removeGame({{ game.id }}, this.dataset.name)" data-name="{{ game.game_name|escapejs }}" class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white px-3 py-2 rounded-lg transition text-sm">
+          <button data-csp-click="removeGame({{ game.id }}, this.dataset.name)" data-name="{{ game.game_name|escapejs }}" class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white px-3 py-2 rounded-lg transition text-sm">
             <i class="fas fa-trash"></i>
           </button>
         </div>
@@ -228,7 +228,7 @@
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-history text-blue-400 mr-2"></i>LFG Group Audit Logs
         </h3>
-        <button onclick="loadAuditLogs()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+        <button data-csp-click="loadAuditLogs()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
           <i class="fas fa-sync-alt mr-2"></i>Refresh
         </button>
       </div>
@@ -241,7 +241,7 @@
       <div class="bg-neutral-800 rounded-lg p-4 mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
           <label class="block text-sm text-gray-400 mb-2">Filter by Action</label>
-          <select id="auditActionFilter" onchange="loadAuditLogs()" class="w-full bg-neutral-700 border border-neutral-600 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
+          <select id="auditActionFilter" data-csp-change="loadAuditLogs()" class="w-full bg-neutral-700 border border-neutral-600 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
             <option value="">All Actions</option>
             <option value="create">Create</option>
             <option value="update">Update</option>
@@ -250,7 +250,7 @@
         </div>
         <div>
           <label class="block text-sm text-gray-400 mb-2">Limit</label>
-          <select id="auditLimit" onchange="loadAuditLogs()" class="w-full bg-neutral-700 border border-neutral-600 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
+          <select id="auditLimit" data-csp-change="loadAuditLogs()" class="w-full bg-neutral-700 border border-neutral-600 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
             <option value="50">50 entries</option>
             <option value="100">100 entries</option>
             <option value="200">200 entries</option>
@@ -336,7 +336,7 @@
     </div>
 
     <div class="mt-6 pt-6 border-t border-neutral-700">
-      <button onclick="saveConfig()" class="bg-purple-600 hover:bg-purple-700 text-white px-6 py-2 rounded-lg font-medium transition">
+      <button data-csp-click="saveConfig()" class="bg-purple-600 hover:bg-purple-700 text-white px-6 py-2 rounded-lg font-medium transition">
         <i class="fas fa-save mr-2"></i>Save Configuration
       </button>
     </div>
@@ -351,7 +351,7 @@
         <i class="fas fa-chart-bar text-blue-400 mr-2"></i>Member Reliability Stats
       </h3>
       <div class="flex gap-2">
-        <select id="statsSort" onchange="loadStats()" class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm">
+        <select id="statsSort" data-csp-change="loadStats()" class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm">
           <option value="reliability">Most Reliable</option>
           <option value="active">Most Active</option>
           <option value="flaky">Flakiest</option>
@@ -392,7 +392,7 @@
       <div class="flex gap-3 mb-6">
         <input type="text" id="searchQuery" placeholder="Search for a game..."
                class="flex-grow bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-3 text-white focus:border-green-500 focus:outline-none">
-        <button onclick="searchGames()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg font-medium transition">
+        <button data-csp-click="searchGames()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg font-medium transition">
           Search
         </button>
       </div>
@@ -401,7 +401,7 @@
       </div>
     </div>
     <div class="p-4 bg-neutral-800 border-t border-neutral-700 flex justify-end">
-      <button onclick="closeSearchModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg transition">
+      <button data-csp-click="closeSearchModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg transition">
         Close
       </button>
     </div>
@@ -453,10 +453,10 @@
       </div>
     </div>
     <div class="p-4 bg-neutral-800 border-t border-neutral-700 flex justify-end gap-3">
-      <button onclick="closeAddGameModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg transition">
+      <button data-csp-click="closeAddGameModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg transition">
         Cancel
       </button>
-      <button onclick="submitAddGame()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition">
+      <button data-csp-click="submitAddGame()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition">
         Add Game
       </button>
     </div>
@@ -736,10 +736,10 @@
       </div>
     </div>
     <div class="p-4 bg-neutral-800 border-t border-neutral-700 flex justify-end gap-3">
-      <button onclick="closeEditGameModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg transition">
+      <button data-csp-click="closeEditGameModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg transition">
         Cancel
       </button>
-      <button onclick="submitEditGame()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition">
+      <button data-csp-click="submitEditGame()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition">
         Save Changes
       </button>
     </div>
@@ -780,17 +780,17 @@
       </div>
     </div>
     <div class="p-4 bg-neutral-800 border-t border-neutral-700 flex justify-end gap-3">
-      <button onclick="closeCustomGameModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg transition">
+      <button data-csp-click="closeCustomGameModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg transition">
         Cancel
       </button>
-      <button onclick="submitCustomGame()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg transition">
+      <button data-csp-click="submitCustomGame()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg transition">
         Add Custom Game
       </button>
     </div>
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const guildId = "{{ guild.id }}";
 const csrfToken = "{{ csrf_token }}";
 
@@ -1316,7 +1316,7 @@ async function searchGames() {
       window._lfgSearchResults = data.games;
       resultsDiv.innerHTML = data.games.map((game, idx) => `
         <div class="bg-neutral-800 rounded-lg p-4 flex items-center gap-4 cursor-pointer hover:bg-neutral-700 transition"
-             onclick="selectGameByIdx(${idx})">
+             data-csp-click="selectGameByIdx(${idx})">
           <div class="w-12 h-16 bg-neutral-700 rounded overflow-hidden flex-shrink-0">
             ${game.cover_url ?
               `<img src="${escapeHtml(game.cover_url)}" alt="${escapeHtml(game.name)}" class="w-full h-full object-cover">` :
@@ -1333,7 +1333,7 @@ async function searchGames() {
       resultsDiv.innerHTML = `
         <div class="text-center py-8">
           <p class="text-gray-400">No games found for "${escapeHtml(query)}"</p>
-          <button onclick="closeSearchModal(); openCustomGameModal();" class="mt-4 text-indigo-400 hover:text-indigo-300">
+          <button data-csp-click="closeSearchModal(); openCustomGameModal();" class="mt-4 text-indigo-400 hover:text-indigo-300">
             <i class="fas fa-plus mr-2"></i>Add as custom game instead
           </button>
         </div>
@@ -1834,7 +1834,7 @@ async function loadBlacklist() {
           <span class="text-red-400 font-bold">${m.reliability_score}%</span>
           <p class="text-gray-500 text-xs">${m.total_no_shows} no-shows</p>
         </div>
-        <button onclick="removeFromBlacklist('${escapeHtml(m.user_id)}')" class="bg-green-600/20 hover:bg-green-600 text-green-400 hover:text-white px-3 py-2 rounded-lg transition text-sm">
+        <button data-csp-click="removeFromBlacklist('${escapeHtml(m.user_id)}')" class="bg-green-600/20 hover:bg-green-600 text-green-400 hover:text-white px-3 py-2 rounded-lg transition text-sm">
           <i class="fas fa-user-check"></i>
         </button>
       </div>

@@ -2,7 +2,7 @@
 {% block title %}Souls Leaderboards | QuestLog{% endblock %}
 
 {% block web_content %}
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .lb-tab { padding:0.5rem 1rem; font-size:0.7rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#6b7280; border-bottom:2px solid transparent; cursor:pointer; transition:all 0.15s; background:none; border-top:none; border-left:none; border-right:none; white-space:nowrap; }
 .lb-tab.active { color:#d97706; border-bottom-color:#d97706; }
 .cat-btn { padding:0.3rem 0.65rem; font-size:0.62rem; font-weight:700; border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:#6b7280; cursor:pointer; background:transparent; transition:all 0.15s; white-space:nowrap; }
@@ -22,6 +22,8 @@
 .tourn-card { background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius:14px; overflow:hidden; transition:all 0.15s; }
 .tourn-card:hover { border-color:rgba(255,255,255,0.15); }
 .tourn-active { border-color:rgba(217,119,6,0.4) !important; box-shadow:0 0 20px rgba(217,119,6,0.08); }
+.ql-scrollbar-hidden { scrollbar-width:none; }
+.lb-grid-cols { grid-template-columns:2rem 1fr 7rem 6rem 6rem 5rem; }
 </style>
 
 <div class="max-w-4xl mx-auto px-3 py-4">
@@ -40,18 +42,18 @@
       <p class="text-xs text-gray-500 mt-0.5">Track your progress and compete with the community.</p>
     </div>
     <div class="flex gap-2">
-      <button class="cat-btn active" data-game="elden_ring" onclick="setGame(this)">Elden Ring</button>
-      <button class="cat-btn" data-game="err" onclick="setGame(this)">ERR</button>
+      <button class="cat-btn active" data-lb-action="game" data-game="elden_ring">Elden Ring</button>
+      <button class="cat-btn" data-lb-action="game" data-game="err">ERR</button>
     </div>
   </div>
 
   <!-- Main tabs: My Records / Community / Tournaments -->
-  <div class="flex border-b border-white/5 mb-5 overflow-x-auto" style="scrollbar-width:none">
+  <div class="flex border-b border-white/5 mb-5 overflow-x-auto ql-scrollbar-hidden">
     {% if web_user %}
-    <button class="lb-tab active" data-scope="personal" onclick="setScope(this)">My Records</button>
+    <button class="lb-tab active" data-lb-action="scope" data-scope="personal">My Records</button>
     {% endif %}
-    <button class="lb-tab {% if not web_user %}active{% endif %}" data-scope="community" onclick="setScope(this)">Community</button>
-    <button class="lb-tab" data-scope="tournaments" onclick="setScope(this)"><i class="fas fa-medal mr-1"></i>Tournaments</button>
+    <button class="lb-tab {% if not web_user %}active{% endif %}" data-lb-action="scope" data-scope="community">Community</button>
+    <button class="lb-tab" data-lb-action="scope" data-scope="tournaments"><i class="fas fa-medal mr-1"></i>Tournaments</button>
   </div>
 
   <!-- LEADERBOARD VIEW (personal + community) -->
@@ -61,14 +63,14 @@
     <div class="mb-2">
       <div class="cat-section-label mb-1.5">Per-Session</div>
       <div class="flex flex-wrap gap-1.5">
-        <button class="cat-btn active" data-cat="longest_life"       onclick="setCat(this)"><i class="fas fa-shield-alt mr-1"></i>Iron Tarnished</button>
-        <button class="cat-btn" data-cat="true_grit"                 onclick="setCat(this)"><i class="fas fa-crosshairs mr-1"></i>True Grit</button>
-        <button class="cat-btn" data-cat="death_machine"             onclick="setCat(this)"><i class="fas fa-skull mr-1"></i>Death Machine</button>
-        <button class="cat-btn" data-cat="hollow_lord"               onclick="setCat(this)"><i class="fas fa-fire mr-1"></i>Hollow Lord</button>
-        <button class="cat-btn" data-cat="hollow_depth"              onclick="setCat(this)"><i class="fas fa-ghost mr-1"></i>Hollow Depth</button>
-        <button class="cat-btn" data-cat="boss_slayer"               onclick="setCat(this)"><i class="fas fa-dragon mr-1"></i>Boss Slayer</button>
-        <button class="cat-btn" data-cat="glass_cannon"              onclick="setCat(this)"><i class="fas fa-bolt mr-1"></i>Glass Cannon</button>
-        <button class="cat-btn" data-cat="from_hollow_rising"        onclick="setCat(this)"><i class="fas fa-arrow-up mr-1"></i>From Hollow, Rising</button>
+        <button class="cat-btn active" data-lb-action="category" data-cat="longest_life"><i class="fas fa-shield-alt mr-1"></i>Iron Tarnished</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="true_grit"><i class="fas fa-crosshairs mr-1"></i>True Grit</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="death_machine"><i class="fas fa-skull mr-1"></i>Death Machine</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="hollow_lord"><i class="fas fa-fire mr-1"></i>Hollow Lord</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="hollow_depth"><i class="fas fa-ghost mr-1"></i>Hollow Depth</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="boss_slayer"><i class="fas fa-dragon mr-1"></i>Boss Slayer</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="glass_cannon"><i class="fas fa-bolt mr-1"></i>Glass Cannon</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="from_hollow_rising"><i class="fas fa-arrow-up mr-1"></i>From Hollow, Rising</button>
       </div>
     </div>
 
@@ -76,11 +78,11 @@
     <div class="mb-2">
       <div class="cat-section-label mb-1.5">Lifetime</div>
       <div class="flex flex-wrap gap-1.5">
-        <button class="cat-btn" data-cat="tarnished_legend"   onclick="setCat(this)"><i class="fas fa-crown mr-1"></i>Tarnished Legend</button>
-        <button class="cat-btn" data-cat="undying"            onclick="setCat(this)"><i class="fas fa-heart mr-1"></i>Undying</button>
-        <button class="cat-btn" data-cat="veteran"            onclick="setCat(this)"><i class="fas fa-star mr-1"></i>Veteran</button>
-        <button class="cat-btn" data-cat="the_grind"          onclick="setCat(this)"><i class="fas fa-clock mr-1"></i>The Grind</button>
-        <button class="cat-btn" data-cat="sisyphus"           onclick="setCat(this)"><i class="fas fa-redo mr-1"></i>Sisyphus</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="tarnished_legend"><i class="fas fa-crown mr-1"></i>Tarnished Legend</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="undying"><i class="fas fa-heart mr-1"></i>Undying</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="veteran"><i class="fas fa-star mr-1"></i>Veteran</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="the_grind"><i class="fas fa-clock mr-1"></i>The Grind</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="sisyphus"><i class="fas fa-redo mr-1"></i>Sisyphus</button>
       </div>
     </div>
 
@@ -88,9 +90,9 @@
     <div class="mb-4">
       <div class="cat-section-label mb-1.5 text-red-700">Hardcore</div>
       <div class="flex flex-wrap gap-1.5">
-        <button class="cat-btn border-red-900/40" data-cat="hc_score"       onclick="setCat(this)"><i class="fas fa-fire text-red-500 mr-1"></i>HC Score</button>
-        <button class="cat-btn border-red-900/40" data-cat="hc_completions" onclick="setCat(this)"><i class="fas fa-trophy text-red-500 mr-1"></i>HC Completions</button>
-        <button class="cat-btn border-red-900/40" data-cat="hc_perma"       onclick="setCat(this)"><i class="fas fa-skull text-red-500 mr-1"></i>Perma Deaths</button>
+        <button class="cat-btn border-red-900/40" data-lb-action="category" data-cat="hc_score"><i class="fas fa-fire text-red-500 mr-1"></i>HC Score</button>
+        <button class="cat-btn border-red-900/40" data-lb-action="category" data-cat="hc_completions"><i class="fas fa-trophy text-red-500 mr-1"></i>HC Completions</button>
+        <button class="cat-btn border-red-900/40" data-lb-action="category" data-cat="hc_perma"><i class="fas fa-skull text-red-500 mr-1"></i>Perma Deaths</button>
       </div>
     </div>
 
@@ -99,8 +101,8 @@
 
     <!-- Table -->
     <div class="bg-neutral-900 rounded-xl overflow-hidden border border-neutral-800">
-      <div class="grid px-4 py-2 border-b border-white/5 text-[10px] font-bold uppercase tracking-widest text-gray-600"
-           id="table-header" style="grid-template-columns: 2rem 1fr 7rem 6rem 6rem 5rem">
+      <div class="grid lb-grid-cols px-4 py-2 border-b border-white/5 text-[10px] font-bold uppercase tracking-widest text-gray-600"
+           id="table-header">
         <span>#</span><span>Player</span>
         <span class="text-right" id="col1">Longest Life</span>
         <span class="text-right" id="col2">Deaths</span>
@@ -121,9 +123,9 @@
   <div id="view-tournaments" class="hidden">
     <div class="flex items-center justify-between mb-4">
       <div class="flex gap-2">
-        <button class="cat-btn active" data-tstatus="active"   onclick="setTournStatus(this)">Active</button>
-        <button class="cat-btn"        data-tstatus="upcoming" onclick="setTournStatus(this)">Upcoming</button>
-        <button class="cat-btn"        data-tstatus="past"     onclick="setTournStatus(this)">Past</button>
+        <button class="cat-btn active" data-lb-action="tournament-status" data-tstatus="active">Active</button>
+        <button class="cat-btn" data-lb-action="tournament-status" data-tstatus="upcoming">Upcoming</button>
+        <button class="cat-btn" data-lb-action="tournament-status" data-tstatus="past">Past</button>
       </div>
     </div>
     <div id="tourn-list">
@@ -141,7 +143,7 @@
   <div class="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto">
     <div class="flex items-center justify-between p-4 border-b border-neutral-800">
       <h2 class="text-white font-bold" id="tourn-modal-title">Tournament</h2>
-      <button onclick="closeTournModal()" class="text-gray-600 hover:text-white text-lg">&times;</button>
+      <button type="button" data-lb-action="close-tournament" class="text-gray-600 hover:text-white text-lg">&times;</button>
     </div>
     <div id="tourn-modal-body" class="p-4">
       <div class="text-gray-600 text-xs text-center py-8">Loading...</div>
@@ -149,7 +151,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 var currentCat    = 'longest_life';
 var currentGame   = 'elden_ring';
 var currentScope  = '{% if web_user %}personal{% else %}community{% endif %}';
@@ -248,7 +250,7 @@ function load() {
         var c1 = isLifetime ? (e.run_count!=null?e.run_count:'') : (e.session_deaths!=null?e.session_deaths:'');
         var c2 = isLifetime ? (e.total_deaths!=null?e.total_deaths:'') : (e.true_death_rate!=null?e.true_death_rate+'/hr':'');
         var c3 = isLifetime ? '' : (e.bosses_defeated!=null?e.bosses_defeated:'');
-        return '<div class="lb-row" style="grid-template-columns:2rem 1fr 7rem 6rem 6rem 5rem">' +
+        return '<div class="lb-row lb-grid-cols">' +
           '<span class="rank'+rankCls+'">'+e.rank+'</span>' +
           '<div><span class="text-sm font-bold text-white">'+esc(e.username)+'</span>'+badge+'</div>' +
           '<span class="text-right text-sm font-bold text-amber-400">'+esc(String(mainVal))+'</span>' +
@@ -320,7 +322,7 @@ function loadTournaments() {
         var catName = getCatName(t.category);
         var borderCls = isActive ? ' tourn-active' : '';
         return '<div class="tourn-card'+borderCls+' mb-3">' +
-          '<div class="flex items-center gap-0 h-1.5" style="background:'+esc(t.banner_color||'#d97706')+'"></div>' +
+          '<div class="flex items-center gap-0 h-1.5 bg-amber-600"></div>' +
           '<div class="p-4">' +
             '<div class="flex items-start justify-between gap-3">' +
               '<div class="flex-1 min-w-0">' +
@@ -331,16 +333,16 @@ function loadTournaments() {
                 '</div>' +
                 '<h3 class="text-white font-bold text-sm mb-0.5">'+esc(t.name)+'</h3>' +
                 '<div class="flex items-center gap-3 text-[10px] text-gray-500">' +
-                  '<span><i class="fas fa-trophy mr-0.5" style="color:'+esc(t.banner_color||'#d97706')+'"></i>'+esc(catName)+'</span>' +
+                  '<span><i class="fas fa-trophy mr-0.5 text-amber-500"></i>'+esc(catName)+'</span>' +
                   '<span><i class="fas fa-users mr-0.5"></i>'+t.participant_count+' joined</span>' +
                   '<span>'+esc(t.time_str)+'</span>' +
                 '</div>' +
               '</div>' +
               '<div class="flex flex-col gap-1.5 flex-shrink-0">' +
-                '<button onclick="openTournament('+t.id+')" class="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-300 text-xs font-bold rounded-lg transition">View</button>' +
+                '<button type="button" data-lb-action="open-tournament" data-tournament-id="'+t.id+'" class="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-300 text-xs font-bold rounded-lg transition">View</button>' +
                 {% if web_user %}
                 (isActive && !t.is_finalized ?
-                  '<button onclick="toggleJoin('+t.id+','+joined+')" id="join-btn-'+t.id+'" class="px-3 py-1.5 text-xs font-bold rounded-lg transition '+(joined?'bg-red-900/30 border border-red-800/50 text-red-400 hover:bg-red-900/50':'bg-amber-700 hover:bg-amber-600 text-white')+'">'+(joined?'Leave':'Join')+'</button>' :
+                  '<button type="button" data-lb-action="toggle-join" data-tournament-id="'+t.id+'" data-joined="'+joined+'" id="join-btn-'+t.id+'" class="px-3 py-1.5 text-xs font-bold rounded-lg transition '+(joined?'bg-red-900/30 border border-red-800/50 text-red-400 hover:bg-red-900/50':'bg-amber-700 hover:bg-amber-600 text-white')+'">'+(joined?'Leave':'Join')+'</button>' :
                   ''
                 ) +
                 {% endif %}
@@ -400,7 +402,7 @@ function openTournament(id) {
 
     document.getElementById('tourn-modal-body').innerHTML =
       '<div class="flex items-center gap-3 mb-3 text-xs text-gray-500">' +
-        '<span><i class="fas fa-trophy mr-0.5" style="color:'+esc(t.banner_color)+'"></i>'+esc(getCatName(t.category))+'</span>' +
+        '<span><i class="fas fa-trophy mr-0.5 text-amber-500"></i>'+esc(getCatName(t.category))+'</span>' +
         '<span><i class="fas fa-users mr-0.5"></i>'+t.participant_count+' participants</span>' +
         '<span class="text-amber-400">'+esc(t.time_str)+'</span>' +
       '</div>' +
@@ -425,6 +427,18 @@ document.addEventListener('DOMContentLoaded', function() {
   var meta = CAT_META[currentCat];
   if (meta) document.getElementById('cat-desc').textContent = meta.desc;
   load();
+});
+document.addEventListener('click', function(event) {
+  var button = event.target.closest('[data-lb-action]');
+  if (!button) return;
+  var action = button.dataset.lbAction;
+  if (action === 'game') setGame(button);
+  if (action === 'scope') setScope(button);
+  if (action === 'category') setCat(button);
+  if (action === 'tournament-status') setTournStatus(button);
+  if (action === 'close-tournament') closeTournModal();
+  if (action === 'open-tournament') openTournament(Number(button.dataset.tournamentId));
+  if (action === 'toggle-join') toggleJoin(Number(button.dataset.tournamentId), button.dataset.joined === 'true');
 });
 </script>
 {% endblock %}

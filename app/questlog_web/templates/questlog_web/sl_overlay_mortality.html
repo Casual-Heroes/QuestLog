@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<style>
+<style nonce="{{ request.csp_nonce }}">
 * { margin:0; padding:0; box-sizing:border-box; }
 html, body {
   background: transparent;
@@ -285,6 +285,10 @@ html, body {
 .fill-cursed  { background: linear-gradient(90deg, #991b1b, #ef4444); }
 .fill-hollow  { background: linear-gradient(90deg, #7f1d1d, #dc2626); animation: pulse-bar 0.8s ease-in-out infinite; }
 @keyframes pulse-bar { 0%,100%{opacity:1} 50%{opacity:0.6} }
+
+[data-csp-style-5225e5b7d763] { width:0% }
+[data-csp-style-6aa34d7432e7] { display:none }
+[data-csp-style-036a8dab7c30] { color:#374151 }
 </style>
 </head>
 <body>
@@ -320,22 +324,22 @@ html, body {
       <span class="rage-name rage-calm" id="rage-name">Maiden's Grace</span>
     </div>
     <div class="rage-track">
-      <div class="rage-fill fill-calm" id="rage-fill" style="width:0%"></div>
+      <div class="rage-fill fill-calm" id="rage-fill" data-csp-style-5225e5b7d763></div>
     </div>
   </div>
 
   <div class="hollow-banner" id="hollow-banner">Gone Hollow <span id="hollow-x"></span></div>
 
-  <div class="boss-section" id="boss-section" style="display:none">
+  <div class="boss-section" id="boss-section" data-csp-style-6aa34d7432e7>
     <div class="boss-header">
       <span class="boss-label">Boss Progress</span>
       <span class="boss-count" id="boss-count">0 / 0</span>
     </div>
     <div class="boss-track">
-      <div class="boss-fill" id="boss-fill" style="width:0%"></div>
+      <div class="boss-fill" id="boss-fill" data-csp-style-5225e5b7d763></div>
     </div>
     <div class="boss-recent" id="boss-recent"></div>
-    <button class="boss-show-btn" onclick="toggleBossList()" id="boss-btn">Show Full List</button>
+    <button class="boss-show-btn" data-csp-click="toggleBossList()" id="boss-btn">Show Full List</button>
     <div class="boss-full" id="boss-full"></div>
   </div>
 
@@ -345,7 +349,7 @@ html, body {
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 var POLL_URL = '{{ poll_url|escapejs }}';
 var showFull = false;
 var lastHollow = false;
@@ -401,31 +405,31 @@ function load() {
       rn.className = 'rage-name ' + (RAGE_CLASSES[rageName] ? RAGE_CLASSES[rageName][0] : 'rage-calm');
       rf.className = 'rage-fill '  + (RAGE_CLASSES[rageName] ? RAGE_CLASSES[rageName][1] : 'fill-calm');
       rn.textContent = rageName;
-      rf.style.width = Math.min(100, ragePct) + '%';
+      cspSetStyle(rf, 'width', Math.min(100, ragePct) + '%');
 
       // Hollow banner
       var banner = document.getElementById('hollow-banner');
       if (isHollow) {
-        banner.style.display = 'block';
+        cspSetStyle(banner, 'display', 'block');
         document.getElementById('hollow-x').textContent = streak > 0 ? '×' + (streak + 1) : '';
       } else {
-        banner.style.display = 'none';
+        cspSetStyle(banner, 'display', 'none');
       }
 
       // Boss progress
       var bossSection = document.getElementById('boss-section');
       if (d.bosses_total > 0) {
-        bossSection.style.display = 'block';
+        cspSetStyle(bossSection, 'display', 'block');
         var bPct = Math.round((d.bosses_defeated / d.bosses_total) * 100);
         document.getElementById('boss-count').textContent = d.bosses_defeated + ' / ' + d.bosses_total;
-        document.getElementById('boss-fill').style.width = bPct + '%';
+        cspSetStyle(document.getElementById('boss-fill'), 'width', bPct + '%');
 
         // Recent kills (last 3 defeated)
         var defeated = (d.bosses || []).filter(function(b){ return b.defeated; }).slice(-3).reverse();
         var recentHtml = defeated.map(function(b) {
           return '<div class="boss-item"><div class="boss-dot"></div>' + esc(b.name) + '</div>';
         }).join('');
-        if (!recentHtml) recentHtml = '<div class="boss-item" style="color:#374151">No bosses defeated yet</div>';
+        if (!recentHtml) recentHtml = '<div class="boss-item" data-csp-style-036a8dab7c30>No bosses defeated yet</div>';
         document.getElementById('boss-recent').innerHTML = recentHtml;
 
         // Full list
@@ -469,8 +473,8 @@ function toggleBossList() {
   var full = document.getElementById('boss-full');
   var recent = document.getElementById('boss-recent');
   var btn = document.getElementById('boss-btn');
-  full.style.display   = showFull ? 'block' : 'none';
-  recent.style.display = showFull ? 'none'  : 'flex';
+  cspSetStyle(full, 'display', showFull ? 'block' : 'none');
+  cspSetStyle(recent, 'display', showFull ? 'none' : 'flex');
   btn.textContent = showFull ? 'Show Recent' : 'Show Full List';
 }
 

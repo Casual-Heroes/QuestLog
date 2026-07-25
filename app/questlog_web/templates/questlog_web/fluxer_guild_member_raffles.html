@@ -68,12 +68,12 @@
     <div class="mb-4">
       <label class="block text-sm text-gray-400 mb-2">Number of tickets</label>
       <div class="flex items-center gap-3">
-        <button onclick="adjustTickets(-1)" class="w-10 h-10 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg flex items-center justify-center transition">
+        <button data-csp-click="adjustTickets(-1)" class="w-10 h-10 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg flex items-center justify-center transition">
           <i class="fas fa-minus"></i>
         </button>
         <input type="number" id="ticket-count" value="1" min="1"
                class="flex-1 bg-neutral-800 border border-neutral-700 text-white text-center rounded-lg px-3 py-2 focus:outline-none focus:border-yellow-500">
-        <button onclick="adjustTickets(1)" class="w-10 h-10 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg flex items-center justify-center transition">
+        <button data-csp-click="adjustTickets(1)" class="w-10 h-10 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg flex items-center justify-center transition">
           <i class="fas fa-plus"></i>
         </button>
       </div>
@@ -83,10 +83,10 @@
     <p id="modal-error" class="text-red-400 text-sm mb-3 hidden"></p>
 
     <div class="flex gap-3">
-      <button onclick="closeModal()" class="flex-1 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-300 transition">
+      <button data-csp-click="closeModal()" class="flex-1 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-300 transition">
         Cancel
       </button>
-      <button onclick="submitEntry()" id="enter-btn"
+      <button data-csp-click="submitEntry()" id="enter-btn"
               class="flex-1 py-2 rounded-lg bg-yellow-500 hover:bg-yellow-400 text-black font-bold transition">
         <i class="fas fa-ticket-alt mr-2"></i>Enter
       </button>
@@ -94,7 +94,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild_id }}';
 let currentRaffleId = null;
 let currentCostPer = 0;
@@ -161,7 +161,7 @@ async function loadRaffles() {
           </div>` : ''}
         </div>
         ${r.my_tickets > 0 ? `<p class="text-green-400 text-sm mb-3"><i class="fas fa-check-circle mr-1"></i>You have ${r.my_tickets} ticket(s)</p>` : ''}
-        <button onclick="openModal(${r.id}, ${JSON.stringify(escapeHtml(r.title))}, ${JSON.stringify(escapeHtml(r.prize || ''))}, ${r.cost_hp}, ${r.max_entries_per_user}, ${r.my_tickets})"
+        <button data-csp-click="openModal(${r.id}, ${JSON.stringify(escapeHtml(r.title))}, ${JSON.stringify(escapeHtml(r.prize || ''))}, ${r.cost_hp}, ${r.max_entries_per_user}, ${r.my_tickets})"
                 class="w-full py-2 bg-yellow-500 hover:bg-yellow-400 text-black font-bold rounded-lg transition">
           <i class="fas fa-ticket-alt mr-2"></i>${r.my_tickets > 0 ? 'Buy More Tickets' : 'Enter Giveaway'}
         </button>

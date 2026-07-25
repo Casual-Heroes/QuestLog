@@ -129,7 +129,7 @@
 
   <!-- Lodestone News -->
   <div class="mb-12 bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-    <button onclick="toggleNews(this)" class="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-neutral-800/50 transition group">
+    <button type="button" data-toggle-ffxiv-news class="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-neutral-800/50 transition group">
       <h2 class="text-xl font-bold text-white"><i class="fas fa-newspaper text-indigo-400 mr-2"></i>Latest News</h2>
       <i class="fas fa-chevron-down text-gray-500 group-hover:text-gray-300 transition-transform duration-200" id="news-chevron"></i>
     </button>
@@ -195,7 +195,7 @@
 
 </section>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
 
   // ---- Reset Timers ----
@@ -278,7 +278,7 @@ document.addEventListener('DOMContentLoaded', function() {
           const summary = summaryParts.join('<span class="text-gray-600"> · </span>');
 
           html += `<div class="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-            <button onclick="toggleDC('${id}', this)"
+            <button type="button" data-ffxiv-dc-target="${id}"
               class="w-full flex items-center justify-between p-4 text-left hover:bg-neutral-800/50 transition group">
               <div>
                 <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">${escapeHtml(region.name)}</p>
@@ -353,22 +353,35 @@ document.addEventListener('DOMContentLoaded', function() {
         '<p class="text-gray-500 text-sm">Could not load news.</p>';
     });
 
+  document.addEventListener('click', event => {
+    const newsButton = event.target.closest('[data-toggle-ffxiv-news]');
+    if (newsButton) {
+      toggleNews();
+      return;
+    }
+
+    const dcButton = event.target.closest('[data-ffxiv-dc-target]');
+    if (dcButton) {
+      toggleDC(dcButton.dataset.ffxivDcTarget);
+    }
+  });
+
 });
 
-function toggleNews(btn) {
+function toggleNews() {
   const body = document.getElementById('ffxiv-news-body');
   const chevron = document.getElementById('news-chevron');
   const open = !body.classList.contains('hidden');
   body.classList.toggle('hidden', open);
-  chevron.style.transform = open ? '' : 'rotate(180deg)';
+  chevron.classList.toggle('rotate-180', !open);
 }
 
-function toggleDC(id, btn) {
+function toggleDC(id) {
   const list = document.getElementById(id);
   const chevron = document.getElementById(id + '-chevron');
   const open = !list.classList.contains('hidden');
   list.classList.toggle('hidden', open);
-  chevron.style.transform = open ? '' : 'rotate(180deg)';
+  chevron.classList.toggle('rotate-180', !open);
 }
 </script>
 {% endblock web_content %}

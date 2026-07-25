@@ -1,3 +1,7 @@
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-d0466aa33fa8] { display:none; }
+</style>
 {% extends 'questlog/base_guild.html' %}
 {% load static %}
 
@@ -8,7 +12,7 @@
 {% include 'questlog/partials/custom_select.html' %}
 
 <!-- CSRF Token for AJAX requests -->
-<div style="display:none;">{% csrf_token %}</div>
+<div data-csp-style-d0466aa33fa8>{% csrf_token %}</div>
 
 <div class="space-y-6">
   <!-- Header -->
@@ -19,7 +23,7 @@
     </div>
     <div class="flex items-center gap-3">
       <span id="feedCountBadge" class="px-3 py-1 bg-neutral-800 rounded-full text-sm text-gray-400"></span>
-      <button onclick="openCreateFeedModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition">
+      <button data-csp-click="openCreateFeedModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition">
         <i class="fas fa-plus mr-2"></i>Add Feed
       </button>
     </div>
@@ -41,7 +45,7 @@
     </div>
     <h3 class="text-lg font-medium text-white mb-2">No RSS Feeds Yet</h3>
     <p class="text-gray-400 mb-6">Add RSS feeds to automatically post updates to your Discord channels.</p>
-    <button onclick="openCreateFeedModal()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition">
+    <button data-csp-click="openCreateFeedModal()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition">
       <i class="fas fa-plus mr-2"></i>Add Your First RSS Feed
     </button>
   </div>
@@ -53,7 +57,7 @@
   <div class="bg-neutral-900 border border-neutral-700 rounded-lg p-6 w-full max-w-2xl mx-4 max-h-[calc(100vh-4rem)] overflow-y-auto">
     <div class="flex justify-between items-center mb-6">
       <h3 id="modalTitle" class="text-xl font-bold text-white">Add RSS Feed</h3>
-      <button onclick="closeFeedModal()" class="text-gray-400 hover:text-white">
+      <button data-csp-click="closeFeedModal()" class="text-gray-400 hover:text-white">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
         </svg>
@@ -82,7 +86,7 @@
             <input type="url" id="feedUrl" maxlength="500" required
               class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500"
               placeholder="https://example.com/feed.xml">
-            <button type="button" onclick="validateFeedUrl()" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition">
+            <button type="button" data-csp-click="validateFeedUrl()" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition">
               Validate
             </button>
           </div>
@@ -200,11 +204,11 @@
 
       <!-- Form Actions -->
       <div class="flex justify-between items-center pt-4 border-t border-neutral-700">
-        <button type="button" id="testFeedBtn" onclick="testFeed()" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition hidden">
+        <button type="button" id="testFeedBtn" data-csp-click="testFeed()" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition hidden">
           <i class="fas fa-eye mr-2"></i>Preview
         </button>
         <div class="flex space-x-3 ml-auto">
-          <button type="button" onclick="closeFeedModal()" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition">
+          <button type="button" data-csp-click="closeFeedModal()" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition">
             Cancel
           </button>
           <button type="submit" class="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition">
@@ -221,7 +225,7 @@
   <div class="bg-neutral-900 border border-neutral-700 rounded-lg p-6 w-full max-w-lg mx-4">
     <div class="flex justify-between items-center mb-4">
       <h3 class="text-lg font-bold text-white">Embed Preview</h3>
-      <button onclick="closePreviewModal()" class="text-gray-400 hover:text-white">
+      <button data-csp-click="closePreviewModal()" class="text-gray-400 hover:text-white">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
         </svg>
@@ -232,7 +236,7 @@
       <!-- Discord embed preview will be inserted here -->
     </div>
     <div class="mt-4 flex justify-end">
-      <button onclick="closePreviewModal()" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition">
+      <button data-csp-click="closePreviewModal()" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition">
         Close
       </button>
     </div>
@@ -245,17 +249,17 @@
     <h3 class="text-lg font-bold text-white mb-4">Delete RSS Feed</h3>
     <p class="text-gray-400 mb-6">Are you sure you want to delete "<span id="deleteFeedName" class="text-white"></span>"? This action cannot be undone.</p>
     <div class="flex justify-end space-x-3">
-      <button onclick="closeDeleteModal()" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition">
+      <button data-csp-click="closeDeleteModal()" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition">
         Cancel
       </button>
-      <button onclick="confirmDeleteFeed()" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition">
+      <button data-csp-click="confirmDeleteFeed()" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition">
         Delete Feed
       </button>
     </div>
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // Guild ID for API calls
 const GUILD_ID = '{{ guild.id }}';
 
@@ -550,16 +554,16 @@ function renderFeeds() {
         </div>
         ${errorHtml}
         <div class="flex justify-end space-x-2 mt-3 pt-3 border-t border-neutral-700">
-          <button onclick="sendTestToDiscord(${feed.id})" class="px-3 py-1.5 text-sm bg-indigo-900 hover:bg-indigo-800 text-indigo-400 rounded transition" title="Send test to Discord">
+          <button data-csp-click="sendTestToDiscord(${feed.id})" class="px-3 py-1.5 text-sm bg-indigo-900 hover:bg-indigo-800 text-indigo-400 rounded transition" title="Send test to Discord">
             <i class="fas fa-paper-plane"></i>
           </button>
-          <button onclick="testFeedById(${feed.id})" class="px-3 py-1.5 text-sm bg-neutral-700 hover:bg-neutral-600 text-white rounded transition" title="Preview embed">
+          <button data-csp-click="testFeedById(${feed.id})" class="px-3 py-1.5 text-sm bg-neutral-700 hover:bg-neutral-600 text-white rounded transition" title="Preview embed">
             <i class="fas fa-eye"></i>
           </button>
-          <button onclick="editFeed(${feed.id})" class="px-3 py-1.5 text-sm bg-neutral-700 hover:bg-neutral-600 text-white rounded transition" title="Edit feed">
+          <button data-csp-click="editFeed(${feed.id})" class="px-3 py-1.5 text-sm bg-neutral-700 hover:bg-neutral-600 text-white rounded transition" title="Edit feed">
             <i class="fas fa-edit"></i>
           </button>
-          <button onclick="showDeleteModal(${feed.id}, '${escapeHtml(feed.name).replace(/'/g, "\\'")}'')" class="px-3 py-1.5 text-sm bg-red-900 hover:bg-red-800 text-red-400 rounded transition" title="Delete feed">
+          <button data-csp-click="showDeleteModal(${feed.id}, '${escapeHtml(feed.name).replace(/'/g, "\\'")}'')" class="px-3 py-1.5 text-sm bg-red-900 hover:bg-red-800 text-red-400 rounded transition" title="Delete feed">
             <i class="fas fa-trash"></i>
           </button>
         </div>
@@ -871,7 +875,7 @@ function showPreview(preview, feedInfo) {
 
   let html = `
     <div class="flex">
-      <div class="w-1 rounded-l" style="background-color: ${escapeHtml(preview.color)}"></div>
+      <div class="w-1 rounded-l bg-indigo-500"></div>
       <div class="flex-1 p-4">
         ${preview.author ? `<p class="text-xs text-gray-400 mb-1">${escapeHtml(preview.author)}</p>` : ''}
         <a href="${escapeHtml(preview.url)}" class="text-[#00aff4] font-semibold hover:underline" target="_blank">${escapeHtml(preview.title)}</a>

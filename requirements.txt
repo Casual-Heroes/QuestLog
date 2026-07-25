@@ -62,8 +62,6 @@ optional-django==0.1.0
 orjson==3.11.9
 packageurl-python==0.17.6
 packaging==25.0
-palooz @ file:///tmp/claude-1000/-srv-ch-webserver/f34d60c9-00ea-47ce-ae81-d7f9e8b4409a/scratchpad/PalworldSaveTools/src/palsav/palooz
-palsav-flex @ file:///tmp/claude-1000/-srv-ch-webserver/f34d60c9-00ea-47ce-ae81-d7f9e8b4409a/scratchpad/PalworldSaveTools/src/palsav
 palworld-save-tools==0.24.0
 pandas==2.3.1
 pillow==12.3.0

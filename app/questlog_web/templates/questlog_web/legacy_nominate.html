@@ -52,7 +52,7 @@
   <p class="text-center text-xs text-gray-600 mt-8">Winners announced on the last day of the month. Permanent flair trophy awarded.</p>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   const MY_NOMINATIONS = JSON.parse('{{ my_nominations_json|escapejs }}');
 
@@ -85,7 +85,7 @@ document.addEventListener('DOMContentLoaded', function() {
           if (!users.length) { sugg.classList.add('hidden'); return; }
           sugg.innerHTML = users.slice(0, 6).map(u =>
             `<button type="button" class="w-full text-left px-3 py-2 hover:bg-neutral-700 flex items-center gap-2"
-               onclick="selectUser('${key}', '${escapeHtml(u.username)}')">
+               data-csp-click="selectUser('${key}', '${escapeHtml(u.username)}')">
               ${u.avatar_url
                 ? `<img src="${escapeHtml(u.avatar_url)}" class="w-6 h-6 rounded-full object-cover">`
                 : `<div class="w-6 h-6 rounded-full bg-neutral-600 flex items-center justify-center text-[10px] text-gray-300">${escapeHtml((u.username||'').slice(0,2).toUpperCase())}</div>`}

@@ -5,9 +5,16 @@
 {% block og_description %}Best Pals leaderboard, top catchers, highest levels, and guild rosters for our Palworld server.{% endblock %}
 
 {% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-c7a00692b885] { height:240px }
+[data-csp-style-a4756f3e6cbd] { text-shadow:0 2px 20px rgba(0,0,0,0.8) }
+[data-csp-style-ddaa10973f58] { text-shadow:0 1px 8px rgba(0,0,0,0.9) }
+</style>
+
 
 <!-- Hero -->
-<div class="relative w-full overflow-hidden" style="height:240px">
+<div class="relative w-full overflow-hidden" data-csp-style-c7a00692b885>
   <img src="{% static 'img/games/survivalgames/headerpic.jpg' %}" alt="Palworld"
        class="w-full h-full object-cover object-center">
   <div class="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/50 to-transparent"></div>
@@ -17,12 +24,12 @@
         <a href="/survival/" class="inline-flex items-center gap-2 text-xs text-neutral-400 hover:text-neutral-200 transition mb-3">
           <i class="fas fa-chevron-left text-[10px]"></i>Survival Hub
         </a>
-        <h1 class="text-3xl sm:text-4xl font-black text-white leading-tight flex items-center gap-3" style="text-shadow:0 2px 20px rgba(0,0,0,0.8)">
+        <h1 class="text-3xl sm:text-4xl font-black text-white leading-tight flex items-center gap-3" data-csp-style-a4756f3e6cbd>
           <span>🐾</span>Palworld
         </h1>
       </div>
       {% if snapshot %}
-      <span class="text-xs text-gray-300" style="text-shadow:0 1px 8px rgba(0,0,0,0.9)">Last updated {{ snapshot.snapshot_date }}</span>
+      <span class="text-xs text-gray-300" data-csp-style-ddaa10973f58>Last updated {{ snapshot.snapshot_date }}</span>
       {% endif %}
     </div>
   </div>
@@ -40,19 +47,19 @@
 
   <!-- Tab Bar -->
   <div class="flex gap-1 mb-6 bg-gradient-to-br from-neutral-800 to-neutral-900 border border-neutral-700 ring-1 ring-white/5 rounded-xl p-1 flex-wrap">
-    <button onclick="switchPalworldTab('best-pals')" id="pw-tab-best-pals"
+    <button data-csp-click="switchPalworldTab('best-pals')" id="pw-tab-best-pals"
       class="pw-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all bg-emerald-500/20 text-emerald-300">
       <i class="fas fa-trophy mr-1.5"></i>Best Pals
     </button>
-    <button onclick="switchPalworldTab('top-catchers')" id="pw-tab-top-catchers"
+    <button data-csp-click="switchPalworldTab('top-catchers')" id="pw-tab-top-catchers"
       class="pw-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
       <i class="fas fa-circle-dot mr-1.5"></i>Top Catchers
     </button>
-    <button onclick="switchPalworldTab('top-levels')" id="pw-tab-top-levels"
+    <button data-csp-click="switchPalworldTab('top-levels')" id="pw-tab-top-levels"
       class="pw-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
       <i class="fas fa-ranking-star mr-1.5"></i>Highest Level
     </button>
-    <button onclick="switchPalworldTab('community')" id="pw-tab-community"
+    <button data-csp-click="switchPalworldTab('community')" id="pw-tab-community"
       class="pw-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
       <i class="fas fa-heart-pulse mr-1.5"></i>Community Health
     </button>
@@ -177,7 +184,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 function switchPalworldTab(tab) {
   document.querySelectorAll('.pw-tab-content').forEach(c => c.classList.add('hidden'));
   document.querySelectorAll('.pw-tab').forEach(b => {

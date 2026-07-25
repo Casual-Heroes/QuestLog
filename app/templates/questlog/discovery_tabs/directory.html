@@ -49,7 +49,7 @@
 
     <!-- Filter Actions -->
     <div class="flex justify-between items-center mt-4">
-      <button onclick="clearFilters()" class="text-gray-400 hover:text-white text-sm">
+      <button data-csp-click="clearFilters()" class="text-gray-400 hover:text-white text-sm">
         Clear Filters
       </button>
       <div class="text-sm text-gray-400">
@@ -79,20 +79,20 @@
 
   <!-- Pagination -->
   <div id="pagination" class="flex justify-center items-center space-x-2 mt-6">
-    <button onclick="previousPage()" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+    <button data-csp-click="previousPage()" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded disabled:opacity-50 disabled:cursor-not-allowed" disabled>
       Previous
     </button>
     <div class="flex space-x-1" id="pageNumbers">
       <!-- Page numbers will be populated here -->
     </div>
-    <button onclick="nextPage()" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded disabled:opacity-50 disabled:cursor-not-allowed">
+    <button data-csp-click="nextPage()" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded disabled:opacity-50 disabled:cursor-not-allowed">
       Next
     </button>
   </div>
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // XSS Protection: HTML escape function
 // Server directory state
 let currentPage = 1;
@@ -278,8 +278,8 @@ function renderPagination() {
   const pageNumbers = document.getElementById('pageNumbers');
 
   // Update prev/next buttons
-  document.querySelector('button[onclick="previousPage()"]').disabled = currentPage === 1;
-  document.querySelector('button[onclick="nextPage()"]').disabled = currentPage === totalPages || totalPages === 0;
+  document.querySelector('button[data-csp-click="previousPage()"]').disabled = currentPage === 1;
+  document.querySelector('button[data-csp-click="nextPage()"]').disabled = currentPage === totalPages || totalPages === 0;
 
   // Render page numbers
   let pages = [];
@@ -297,7 +297,7 @@ function renderPagination() {
     }
     return `
       <button
-        onclick="goToPage(${page})"
+        data-csp-click="goToPage(${page})"
         class="px-3 py-2 rounded ${page === currentPage ? 'bg-indigo-600 text-white' : 'bg-neutral-800 hover:bg-neutral-700 text-white'}"
       >
         ${page}

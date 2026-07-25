@@ -4,9 +4,15 @@
 {% block title %}Group Details - QuestLog{% endblock %}
 
 {% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-81534aac04d7] { height:88px }
+[data-csp-style-44ef92906bbb] { vertical-align:-3px }
+</style>
+
 {% include 'questlog/partials/custom_select.html' %}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
   const CSRF_TOKEN = '{{ csrf_token }}';
 </script>
 
@@ -35,7 +41,7 @@
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
       <div class="flex items-start gap-4 mb-4">
         <div id="gameCoverWrap" class="hidden flex-shrink-0">
-          <img id="gameCover" src="" alt="" class="w-16 rounded object-cover" style="height:88px">
+          <img id="gameCover" src="" alt="" class="w-16 rounded object-cover" data-csp-style-81534aac04d7>
         </div>
         <div class="flex-1">
           <p id="groupDescription" class="text-gray-300 mb-4 hidden"></p>
@@ -82,7 +88,7 @@
         <h3 class="text-lg font-semibold text-white">
           <i class="fas fa-users text-blue-400 mr-2"></i>Members
         </h3>
-        <button id="coLeaderBtn" onclick="openCoLeaderModal()" class="hidden text-sm text-purple-400 hover:text-purple-300 transition">
+        <button id="coLeaderBtn" data-csp-click="openCoLeaderModal()" class="hidden text-sm text-purple-400 hover:text-purple-300 transition">
           <i class="fas fa-star mr-1"></i>Manage Co-leaders
         </button>
       </div>
@@ -102,50 +108,50 @@
         <div class="px-4 pt-4 pb-2">
           <textarea id="lfgPostInput" rows="2" maxlength="1000" placeholder="Say something to the group..."
             class="w-full bg-transparent border-0 text-sm text-white placeholder-gray-600 focus:outline-none resize-none leading-relaxed"
-            oninput="lfgUpdatePost()"></textarea>
+            data-csp-input="lfgUpdatePost()"></textarea>
         </div>
         <div id="lfgMediaPreview" class="hidden px-4 pb-3"></div>
         <div id="lfgGameTagDisplay" class="hidden px-4 pb-2">
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-500/20 text-indigo-300 rounded-full text-xs font-medium">
             <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg>
             <span id="lfgGameTagName"></span>
-            <button onclick="lfgClearGameTag()" class="ml-0.5 hover:text-red-400"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button>
+            <button data-csp-click="lfgClearGameTag()" class="ml-0.5 hover:text-red-400"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button>
           </span>
         </div>
         <div class="px-4 py-2.5 border-t border-neutral-800">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-0.5">
-              <button type="button" onmousedown="event.preventDefault();lfgFmt('bold')" title="Bold" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">B</button>
-              <button type="button" onmousedown="event.preventDefault();lfgFmt('italic')" title="Italic" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">I</button>
-              <button type="button" onmousedown="event.preventDefault();lfgFmt('underline')" title="Underline" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">U</button>
+              <button type="button" data-prevent-mousedown-default data-csp-mousedown="lfgFmt('bold')" title="Bold" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">B</button>
+              <button type="button" data-prevent-mousedown-default data-csp-mousedown="lfgFmt('italic')" title="Italic" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">I</button>
+              <button type="button" data-prevent-mousedown-default data-csp-mousedown="lfgFmt('underline')" title="Underline" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">U</button>
               <div class="w-px h-4 bg-neutral-700 mx-1"></div>
               <label class="cursor-pointer flex items-center gap-1.5 text-gray-500 hover:text-green-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-medium transition" title="Photo">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                 <span class="hidden sm:inline">Photo</span>
-                <input type="file" id="lfgImageInput" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" onchange="lfgHandleImage(this)">
+                <input type="file" id="lfgImageInput" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" data-csp-change="lfgHandleImage(this)">
               </label>
-              <button onclick="lfgToggleGif()" class="flex items-center gap-1.5 text-gray-500 hover:text-purple-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-bold transition">GIF</button>
-              <button onclick="lfgToggleEmoji()" class="flex items-center gap-1.5 text-gray-500 hover:text-yellow-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition">
+              <button data-csp-click="lfgToggleGif()" class="flex items-center gap-1.5 text-gray-500 hover:text-purple-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-bold transition">GIF</button>
+              <button data-csp-click="lfgToggleEmoji()" class="flex items-center gap-1.5 text-gray-500 hover:text-yellow-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <span class="hidden sm:inline ml-0.5">Emoji</span>
               </button>
-              <button onclick="lfgToggleGame()" class="flex items-center gap-1.5 text-gray-500 hover:text-indigo-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition">
+              <button data-csp-click="lfgToggleGame()" class="flex items-center gap-1.5 text-gray-500 hover:text-indigo-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition">
                 <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg>
                 <span class="hidden sm:inline ml-0.5">Game</span>
               </button>
             </div>
-            <button id="lfgPostBtn" onclick="submitLfgPost()" disabled
+            <button id="lfgPostBtn" data-csp-click="submitLfgPost()" disabled
               class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg transition">Post</button>
           </div>
           <!-- Emoji picker -->
           <div id="lfgEmojiPicker" class="hidden mt-2 bg-neutral-800 border border-neutral-700 rounded-xl p-3 max-h-52 overflow-y-auto">
             <div class="flex gap-1 mb-2 border-b border-neutral-700 pb-2 flex-wrap">
-              <button onclick="lfgShowEmojiCat('gaming',event)" class="lfg-emoji-cat text-xs px-2 py-1 rounded bg-neutral-700 text-white">🎮 Gaming</button>
-              <button onclick="lfgShowEmojiCat('smileys',event)" class="lfg-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">😀 Faces</button>
-              <button onclick="lfgShowEmojiCat('hands',event)" class="lfg-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">👍 Hands</button>
-              <button onclick="lfgShowEmojiCat('hearts',event)" class="lfg-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">❤️ React</button>
-              <button onclick="lfgShowEmojiCat('objects',event)" class="lfg-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">⚡ Misc</button>
-              <button onclick="lfgShowEmojiCat('custom',event)" id="lfgCustomEmojiTabBtn" class="lfg-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">✨ Custom</button>
+              <button data-csp-click="lfgShowEmojiCat('gaming',event)" class="lfg-emoji-cat text-xs px-2 py-1 rounded bg-neutral-700 text-white">🎮 Gaming</button>
+              <button data-csp-click="lfgShowEmojiCat('smileys',event)" class="lfg-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">😀 Faces</button>
+              <button data-csp-click="lfgShowEmojiCat('hands',event)" class="lfg-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">👍 Hands</button>
+              <button data-csp-click="lfgShowEmojiCat('hearts',event)" class="lfg-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">❤️ React</button>
+              <button data-csp-click="lfgShowEmojiCat('objects',event)" class="lfg-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">⚡ Misc</button>
+              <button data-csp-click="lfgShowEmojiCat('custom',event)" id="lfgCustomEmojiTabBtn" class="lfg-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">✨ Custom</button>
             </div>
             <div id="lfgEmojiGrid" class="grid grid-cols-10 gap-0.5"></div>
             <div id="lfgCustomEmojiGrid" class="hidden grid grid-cols-8 gap-1"></div>
@@ -155,7 +161,7 @@
             <div class="p-2 border-b border-neutral-700">
               <input type="text" id="lfgGifSearch" placeholder="Search GIFs..."
                 class="w-full bg-neutral-900 border border-neutral-600 rounded-lg px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
-                oninput="lfgSearchGifs(this.value)">
+                data-csp-input="lfgSearchGifs(this.value)">
             </div>
             <div id="lfgGifResults" class="grid grid-cols-3 gap-1 p-2 max-h-56 overflow-y-auto">
               <p class="col-span-3 text-gray-500 text-xs text-center py-4">Search or browse trending GIFs</p>
@@ -166,7 +172,7 @@
           <div id="lfgGameSearch" class="hidden mt-2">
             <input type="text" id="lfgGameSearchInput" placeholder="Search for a game to tag..."
               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500"
-              oninput="lfgSearchGame(this.value)">
+              data-csp-input="lfgSearchGame(this.value)">
           </div>
           <div id="lfgGameResults" class="hidden bg-neutral-900 border border-neutral-700 rounded-lg mt-1 max-h-48 overflow-y-auto z-50"></div>
         </div>
@@ -185,7 +191,7 @@
         <p class="text-gray-500 text-sm">No discussion yet. Be the first to post!</p>
       </div>
       <div id="lfgLoadMore" class="hidden text-center mt-3">
-        <button onclick="loadLfgPosts(true)" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Load more</button>
+        <button data-csp-click="loadLfgPosts(true)" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Load more</button>
       </div>
     </div>
   </div>
@@ -204,14 +210,14 @@
   <div class="bg-neutral-900 border border-neutral-700 rounded-xl shadow-2xl w-full max-w-md">
     <div class="flex items-center justify-between p-5 border-b border-neutral-800">
       <h3 id="joinUpdateTitle" class="text-lg font-bold text-white">Join Group</h3>
-      <button onclick="closeJoinUpdateModal()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button data-csp-click="closeJoinUpdateModal()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
     <div id="joinUpdateContent" class="p-5 space-y-3"></div>
     <div class="flex gap-3 p-5 border-t border-neutral-800">
-      <button onclick="submitJoinUpdate()" class="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-lg py-2 font-semibold transition">
+      <button data-csp-click="submitJoinUpdate()" class="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-lg py-2 font-semibold transition">
         <i class="fas fa-check mr-2"></i><span id="joinUpdateSubmitLabel">Join</span>
       </button>
-      <button onclick="closeJoinUpdateModal()" class="px-5 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 font-semibold transition">Cancel</button>
+      <button data-csp-click="closeJoinUpdateModal()" class="px-5 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 font-semibold transition">Cancel</button>
     </div>
   </div>
 </div>
@@ -221,7 +227,7 @@
   <div class="bg-neutral-900 border border-neutral-700 rounded-xl shadow-2xl w-full max-w-lg">
     <div class="flex items-center justify-between p-5 border-b border-neutral-800">
       <h3 class="text-lg font-bold text-white">Edit Group</h3>
-      <button onclick="closeEditModal()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button data-csp-click="closeEditModal()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
     <div class="p-5 space-y-4">
       <div>
@@ -252,10 +258,10 @@
       </div>
     </div>
     <div class="flex gap-3 p-5 border-t border-neutral-800">
-      <button onclick="submitEdit()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg py-2 font-semibold transition">
+      <button data-csp-click="submitEdit()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg py-2 font-semibold transition">
         <i class="fas fa-save mr-2"></i>Save Changes
       </button>
-      <button onclick="closeEditModal()" class="px-5 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 font-semibold transition">Cancel</button>
+      <button data-csp-click="closeEditModal()" class="px-5 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 font-semibold transition">Cancel</button>
     </div>
   </div>
 </div>
@@ -265,20 +271,20 @@
   <div class="bg-neutral-900 border border-neutral-700 rounded-xl shadow-2xl w-full max-w-md">
     <div class="flex items-center justify-between p-5 border-b border-neutral-800">
       <h3 class="text-lg font-bold text-white"><i class="fas fa-star text-yellow-400 mr-2"></i>Co-leaders</h3>
-      <button onclick="closeCoLeaderModal()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button data-csp-click="closeCoLeaderModal()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
     <div class="p-5">
       <p class="text-sm text-gray-400 mb-4">Co-leaders can kick members but cannot delete the group.</p>
       <div id="coLeaderList" class="space-y-2 max-h-64 overflow-y-auto"></div>
     </div>
     <div class="flex gap-3 p-5 border-t border-neutral-800">
-      <button onclick="submitCoLeaders()" class="flex-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg py-2 font-semibold transition">Save</button>
-      <button onclick="closeCoLeaderModal()" class="px-5 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 font-semibold transition">Cancel</button>
+      <button data-csp-click="submitCoLeaders()" class="flex-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg py-2 font-semibold transition">Save</button>
+      <button data-csp-click="closeCoLeaderModal()" class="px-5 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 font-semibold transition">Cancel</button>
     </div>
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const groupId = {{ group_id }};
 const isLoggedIn = {{ web_user|yesno:"true,false" }};
 const currentUserId = {{ web_user.id|default:"null" }};
@@ -395,33 +401,33 @@ function renderActions() {
         <span class="bg-neutral-800 text-gray-500 px-4 py-2 rounded-lg text-sm font-medium cursor-not-allowed opacity-50">
           <i class="fas fa-edit mr-2"></i>Edit Group
         </span>
-        <button onclick="confirmDelete()" class="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+        <button data-csp-click="confirmDelete()" class="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
           <i class="fas fa-trash mr-2"></i>Delete Group
         </button>`;
     } else {
       el.innerHTML = `
-        <button onclick="openUpdateModal()" class="bg-indigo-600/60 hover:bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+        <button data-csp-click="openUpdateModal()" class="bg-indigo-600/60 hover:bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
           <i class="fas fa-pencil-alt mr-2"></i>Edit Class
         </button>
-        <button onclick="openEditModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+        <button data-csp-click="openEditModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
           <i class="fas fa-edit mr-2"></i>Edit Group
         </button>
-        <button onclick="confirmDelete()" class="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+        <button data-csp-click="confirmDelete()" class="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
           <i class="fas fa-trash mr-2"></i>Delete Group
         </button>`;
       document.getElementById('coLeaderBtn').classList.remove('hidden');
     }
   } else if (g.viewer_is_member) {
     el.innerHTML = isCancelled ? '' : `
-      <button onclick="openUpdateModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="openUpdateModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-pencil-alt mr-2"></i>Edit Class
       </button>
-      <button onclick="confirmLeave()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="confirmLeave()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-sign-out-alt mr-2"></i>Leave Group
       </button>`;
   } else if (isLoggedIn && g.status === 'open' && g.current_size < g.group_size) {
     el.innerHTML = `
-      <button onclick="openJoinModalDetail()" class="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded-lg text-sm font-semibold transition">
+      <button data-csp-click="openJoinModalDetail()" class="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded-lg text-sm font-semibold transition">
         <i class="fas fa-sign-in-alt mr-2"></i>Join Group
       </button>`;
   } else if (!isLoggedIn && g.status === 'open') {
@@ -521,7 +527,7 @@ function renderMembers() {
       const leaderIcon = m.is_creator   ? '<i class="fas fa-crown text-yellow-400 mr-1"></i>'
                        : m.is_co_leader ? '<i class="fas fa-star text-blue-400 mr-1"></i>' : '';
       const removeBtn = canManage && !m.is_creator && m.user_id !== currentUserId ? `
-        <button onclick="confirmKick(${m.user_id}, '${escapeHtml(m.display_name).replace(/'/g, '&#39;')}')"
+        <button data-csp-click="confirmKick(${m.user_id}, '${escapeHtml(m.display_name).replace(/'/g, '&#39;')}')"
                 class="ml-auto text-red-400 hover:text-red-300 transition opacity-0 group-hover:opacity-100" title="Kick">
           <i class="fas fa-times text-xs"></i>
         </button>` : '';
@@ -644,7 +650,7 @@ function renderMembers() {
       const leaderIcon = me.is_creator   ? '<i class="fas fa-crown text-yellow-400 text-xs mr-1"></i>'
                        : me.is_co_leader ? '<i class="fas fa-star text-blue-400 text-xs mr-1"></i>' : '';
       const removeBtn = canManage && !me.is_creator && me.user_id !== currentUserId ? `
-        <button onclick="confirmKick(${me.user_id}, '${escapeHtml(me.display_name).replace(/'/g, '&#39;')}')"
+        <button data-csp-click="confirmKick(${me.user_id}, '${escapeHtml(me.display_name).replace(/'/g, '&#39;')}')"
                 class="ml-auto text-red-400 hover:text-red-300 transition" title="Kick">
           <i class="fas fa-times text-xs"></i>
         </button>` : '';
@@ -729,7 +735,7 @@ function renderMembers() {
         .join('');
 
       const kickBtn = canManage && !m.is_creator && m.user_id !== currentUserId
-        ? `<button onclick="confirmKick(${m.user_id}, '${escapeHtml(m.username).replace(/'/g, '&#39;')}')" class="ml-auto text-red-500 hover:text-red-400 transition flex-shrink-0" title="Kick member"><i class="fas fa-times-circle text-lg"></i></button>`
+        ? `<button data-csp-click="confirmKick(${m.user_id}, '${escapeHtml(m.username).replace(/'/g, '&#39;')}')" class="ml-auto text-red-500 hover:text-red-400 transition flex-shrink-0" title="Kick member"><i class="fas fa-times-circle text-lg"></i></button>`
         : '';
 
       return `
@@ -1325,7 +1331,7 @@ async function submitEdit() {
   const timeVal = document.getElementById('editTime').value;
   const scheduledTime = timeVal ? Math.floor(new Date(timeVal).getTime() / 1000) : null;
 
-  const saveBtn = document.querySelector('#editModal button[onclick="submitEdit()"]');
+  const saveBtn = document.querySelector('#editModal button[data-csp-click="submitEdit()"]');
   const origHTML = saveBtn.innerHTML;
   saveBtn.disabled = true;
   saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Saving…';
@@ -1364,7 +1370,7 @@ function showToast(msg) {
   t.textContent = msg;
   t.className = 'fixed bottom-6 right-6 bg-green-600 text-white px-5 py-3 rounded-lg shadow-lg text-sm font-medium z-50 transition-opacity duration-300';
   document.body.appendChild(t);
-  setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 2500);
+  setTimeout(() => { cspSetStyle(t, 'opacity', '0'); setTimeout(() => t.remove(), 300); }, 2500);
 }
 
 // ─── Delete ───────────────────────────────────────────────────────────────────
@@ -1518,7 +1524,7 @@ function renderLfgPostContent(p) {
     // Render custom emoji :shortcode:
     text = text.replace(/:([a-zA-Z0-9_]+):/g, function(match, code) {
       const url = window._customEmojiMap && window._customEmojiMap[code];
-      if (url) return '<img src="' + escapeHtml(url) + '" alt=":' + escapeHtml(code) + ':" class="inline-block w-5 h-5 object-contain align-middle" style="vertical-align:-3px">';
+      if (url) return '<img src="' + escapeHtml(url) + '" alt=":' + escapeHtml(code) + ':" class="inline-block w-5 h-5 object-contain align-middle" data-csp-style-44ef92906bbb>';
       return match;
     });
     // Render inline markdown then @mentions
@@ -1573,14 +1579,14 @@ function buildLfgReplyComposerHtml(postId) {
       + '<div class="px-3 pt-3 pb-1.5">'
         + '<textarea id="lfg-reply-input-' + postId + '" rows="2" maxlength="500" placeholder="Write a reply..."'
           + ' class="w-full bg-transparent border-0 text-sm text-white placeholder-gray-600 focus:outline-none resize-none leading-relaxed"'
-          + ' oninput="lfgReplyUpdateBtn(' + postId + ')"></textarea>'
+          + ' data-csp-input="lfgReplyUpdateBtn(' + postId + ')"></textarea>'
       + '</div>'
       + '<div id="lfg-reply-media-preview-' + postId + '" class="hidden px-3 pb-2"></div>'
       + '<div id="lfg-reply-game-tag-' + postId + '" class="hidden px-3 pb-1.5">'
         + '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 bg-indigo-500/20 text-indigo-300 rounded-full text-xs font-medium">'
           + '<svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg>'
           + '<span id="lfg-reply-game-tag-name-' + postId + '"></span>'
-          + '<button onclick="lfgReplyClearGameTag(' + postId + ')" class="ml-0.5 hover:text-red-400"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button>'
+          + '<button data-csp-click="lfgReplyClearGameTag(' + postId + ')" class="ml-0.5 hover:text-red-400"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button>'
         + '</span>'
       + '</div>'
       + '<div class="px-3 py-2 border-t border-neutral-700">'
@@ -1588,40 +1594,40 @@ function buildLfgReplyComposerHtml(postId) {
           + '<div class="flex items-center gap-0">'
             + '<label class="cursor-pointer flex items-center text-gray-500 hover:text-green-400 p-1.5 rounded-lg hover:bg-neutral-700 transition" title="Photo">'
               + '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>'
-              + '<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" onchange="lfgReplyHandleImage(this,' + postId + ')">'
+              + '<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" data-csp-change="lfgReplyHandleImage(this,' + postId + ')">'
             + '</label>'
-            + '<button onclick="lfgReplyToggleGif(' + postId + ')" class="text-gray-500 hover:text-purple-400 p-1.5 rounded-lg hover:bg-neutral-700 text-xs font-bold transition">GIF</button>'
-            + '<button onclick="lfgReplyToggleEmoji(' + postId + ')" class="text-gray-500 hover:text-yellow-400 p-1.5 rounded-lg hover:bg-neutral-700 transition">'
+            + '<button data-csp-click="lfgReplyToggleGif(' + postId + ')" class="text-gray-500 hover:text-purple-400 p-1.5 rounded-lg hover:bg-neutral-700 text-xs font-bold transition">GIF</button>'
+            + '<button data-csp-click="lfgReplyToggleEmoji(' + postId + ')" class="text-gray-500 hover:text-yellow-400 p-1.5 rounded-lg hover:bg-neutral-700 transition">'
               + '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
             + '</button>'
-            + '<button onclick="lfgReplyToggleGame(' + postId + ')" class="text-gray-500 hover:text-indigo-400 p-1.5 rounded-lg hover:bg-neutral-700 transition">'
+            + '<button data-csp-click="lfgReplyToggleGame(' + postId + ')" class="text-gray-500 hover:text-indigo-400 p-1.5 rounded-lg hover:bg-neutral-700 transition">'
               + '<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg>'
             + '</button>'
           + '</div>'
           + '<div class="flex items-center gap-2">'
-            + '<button onclick="lfgToggleReplyBox(' + postId + ')" class="px-3 py-1 text-xs text-gray-400 hover:text-white rounded-lg hover:bg-neutral-700 transition">Cancel</button>'
-            + '<button id="lfg-reply-submit-' + postId + '" onclick="lfgSubmitReply(' + postId + ')" disabled'
+            + '<button data-csp-click="lfgToggleReplyBox(' + postId + ')" class="px-3 py-1 text-xs text-gray-400 hover:text-white rounded-lg hover:bg-neutral-700 transition">Cancel</button>'
+            + '<button id="lfg-reply-submit-' + postId + '" data-csp-click="lfgSubmitReply(' + postId + ')" disabled'
               + ' class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg transition">Reply</button>'
           + '</div>'
         + '</div>'
         + '<div id="lfg-reply-emoji-' + postId + '" class="hidden mt-2 bg-neutral-800 border border-neutral-700 rounded-xl p-3 max-h-52 overflow-y-auto">'
           + '<div class="flex gap-1 mb-2 border-b border-neutral-700 pb-2 flex-wrap">'
-            + '<button onclick="lfgReplyShowEmojiCat(\'gaming\',' + postId + ',event)" class="lfg-reply-emoji-cat-' + postId + ' text-xs px-2 py-1 rounded bg-neutral-700 text-white">🎮 Gaming</button>'
-            + '<button onclick="lfgReplyShowEmojiCat(\'smileys\',' + postId + ',event)" class="lfg-reply-emoji-cat-' + postId + ' text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">😀 Faces</button>'
-            + '<button onclick="lfgReplyShowEmojiCat(\'hands\',' + postId + ',event)" class="lfg-reply-emoji-cat-' + postId + ' text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">👍 Hands</button>'
-            + '<button onclick="lfgReplyShowEmojiCat(\'hearts\',' + postId + ',event)" class="lfg-reply-emoji-cat-' + postId + ' text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">❤️ React</button>'
-            + '<button onclick="lfgReplyShowEmojiCat(\'objects\',' + postId + ',event)" class="lfg-reply-emoji-cat-' + postId + ' text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">⚡ Misc</button>'
-            + '<button onclick="lfgReplyShowEmojiCat(\'custom\',' + postId + ',event)" class="lfg-reply-emoji-cat-' + postId + ' text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">✨ Custom</button>'
+            + '<button data-csp-click="lfgReplyShowEmojiCat(\'gaming\',' + postId + ',event)" class="lfg-reply-emoji-cat-' + postId + ' text-xs px-2 py-1 rounded bg-neutral-700 text-white">🎮 Gaming</button>'
+            + '<button data-csp-click="lfgReplyShowEmojiCat(\'smileys\',' + postId + ',event)" class="lfg-reply-emoji-cat-' + postId + ' text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">😀 Faces</button>'
+            + '<button data-csp-click="lfgReplyShowEmojiCat(\'hands\',' + postId + ',event)" class="lfg-reply-emoji-cat-' + postId + ' text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">👍 Hands</button>'
+            + '<button data-csp-click="lfgReplyShowEmojiCat(\'hearts\',' + postId + ',event)" class="lfg-reply-emoji-cat-' + postId + ' text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">❤️ React</button>'
+            + '<button data-csp-click="lfgReplyShowEmojiCat(\'objects\',' + postId + ',event)" class="lfg-reply-emoji-cat-' + postId + ' text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">⚡ Misc</button>'
+            + '<button data-csp-click="lfgReplyShowEmojiCat(\'custom\',' + postId + ',event)" class="lfg-reply-emoji-cat-' + postId + ' text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">✨ Custom</button>'
           + '</div>'
           + '<div id="lfg-reply-emoji-grid-' + postId + '" class="grid grid-cols-10 gap-0.5"></div>'
           + '<div id="lfg-reply-custom-emoji-grid-' + postId + '" class="hidden grid grid-cols-8 gap-1"></div>'
         + '</div>'
         + '<div id="lfg-reply-gif-' + postId + '" class="hidden mt-2 bg-neutral-900 border border-neutral-700 rounded-xl overflow-hidden">'
-          + '<div class="p-2 border-b border-neutral-700"><input type="text" placeholder="Search GIFs..." class="w-full bg-neutral-800 border border-neutral-600 rounded-lg px-2 py-1 text-xs text-white placeholder-gray-500 focus:outline-none" oninput="lfgReplySearchGifs(this.value,' + postId + ')"></div>'
+          + '<div class="p-2 border-b border-neutral-700"><input type="text" placeholder="Search GIFs..." class="w-full bg-neutral-800 border border-neutral-600 rounded-lg px-2 py-1 text-xs text-white placeholder-gray-500 focus:outline-none" data-csp-input="lfgReplySearchGifs(this.value,' + postId + ')"></div>'
           + '<div id="lfg-reply-gif-results-' + postId + '" class="grid grid-cols-3 gap-1 p-2 max-h-40 overflow-y-auto"><p class="col-span-3 text-gray-500 text-xs text-center py-3">Search GIFs...</p></div>'
           + '<div class="px-2 py-1 border-t border-neutral-700 text-right"><span class="text-gray-600 text-[10px]">Powered by GIPHY</span></div>'
         + '</div>'
-        + '<div id="lfg-reply-game-search-' + postId + '" class="hidden mt-2"><input type="text" placeholder="Search for a game..." class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none" oninput="lfgReplySearchGame(this.value,' + postId + ')"></div>'
+        + '<div id="lfg-reply-game-search-' + postId + '" class="hidden mt-2"><input type="text" placeholder="Search for a game..." class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none" data-csp-input="lfgReplySearchGame(this.value,' + postId + ')"></div>'
         + '<div id="lfg-reply-game-results-' + postId + '" class="hidden bg-neutral-900 border border-neutral-700 rounded-lg mt-1 max-h-40 overflow-y-auto z-50"></div>'
       + '</div>'
     + '</div>'
@@ -1642,10 +1648,10 @@ function buildLfgPostEl(p, depth) {
   const actionGap = isTop ? 'gap-4 mt-3' : 'gap-3 mt-1.5';
 
   const delBtn = p.can_delete
-    ? '<button onclick="lfgPostAction(' + p.id + ',\'delete\')" class="text-xs text-gray-600 hover:text-red-400 transition">Delete</button>'
+    ? '<button data-csp-click="lfgPostAction(' + p.id + ',\'delete\')" class="text-xs text-gray-600 hover:text-red-400 transition">Delete</button>'
     : '';
   const replyBtn = lfgCanPost
-    ? '<button onclick="lfgToggleReplyBox(' + p.id + ')" class="flex items-center gap-1 text-xs text-gray-600 hover:text-indigo-400 transition"><svg class="' + iconSize + '" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg><span id="lfg-reply-count-' + p.id + '">' + (p.reply_count > 0 ? p.reply_count + ' Repl' + (p.reply_count === 1 ? 'y' : 'ies') : 'Reply') + '</span></button>'
+    ? '<button data-csp-click="lfgToggleReplyBox(' + p.id + ')" class="flex items-center gap-1 text-xs text-gray-600 hover:text-indigo-400 transition"><svg class="' + iconSize + '" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg><span id="lfg-reply-count-' + p.id + '">' + (p.reply_count > 0 ? p.reply_count + ' Repl' + (p.reply_count === 1 ? 'y' : 'ies') : 'Reply') + '</span></button>'
     : (p.reply_count > 0 ? '<span class="text-xs text-gray-600">' + p.reply_count + ' repl' + (p.reply_count === 1 ? 'y' : 'ies') + '</span>' : '');
 
   const childrenHtml = (p.replies || []).map(function(r) {
@@ -1672,7 +1678,7 @@ function buildLfgPostEl(p, depth) {
       + '</div>'
       + renderLfgPostContent(p)
       + '<div class="flex items-center ' + actionGap + '">'
-        + '<button id="lfg-like-btn-' + p.id + '" onclick="lfgPostAction(' + p.id + ',\'' + (p.liked ? 'unlike' : 'like') + '\')" class="flex items-center gap-1 text-xs ' + (p.liked ? 'text-indigo-400' : 'text-gray-600 hover:text-indigo-400') + ' transition">'
+        + '<button id="lfg-like-btn-' + p.id + '" data-csp-click="lfgPostAction(' + p.id + ',\'' + (p.liked ? 'unlike' : 'like') + '\')" class="flex items-center gap-1 text-xs ' + (p.liked ? 'text-indigo-400' : 'text-gray-600 hover:text-indigo-400') + ' transition">'
           + '<svg class="' + iconSize + '" fill="' + (p.liked ? 'currentColor' : 'none') + '" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>'
           + '<span id="lfg-like-count-' + p.id + '">' + p.like_count + '</span>'
         + '</button>'
@@ -1903,7 +1909,7 @@ window.lfgReplyShowEmojiCat = function(cat, postId, evt) {
       customGrid.innerHTML = '<p class="col-span-8 text-center text-gray-500 text-xs py-3">No custom emoji yet.</p>';
     } else {
       customGrid.innerHTML = cache.map(function(e) {
-        return '<button onclick="lfgReplyInsertEmoji(\':' + escapeHtml(e.shortcode) + ':\',' + postId + ')" title=":' + escapeHtml(e.shortcode) + ':" class="p-1 rounded hover:bg-neutral-700 transition flex items-center justify-center"><img src="' + escapeHtml(e.image_url) + '" class="w-6 h-6 object-contain"></button>';
+        return '<button data-csp-click="lfgReplyInsertEmoji(\':' + escapeHtml(e.shortcode) + ':\',' + postId + ')" title=":' + escapeHtml(e.shortcode) + ':" class="p-1 rounded hover:bg-neutral-700 transition flex items-center justify-center"><img src="' + escapeHtml(e.image_url) + '" class="w-6 h-6 object-contain"></button>';
       }).join('');
     }
   } else {
@@ -1911,7 +1917,7 @@ window.lfgReplyShowEmojiCat = function(cat, postId, evt) {
     grid.classList.remove('hidden');
     const emojis = LFG_EMOJIS[cat] || [];
     grid.innerHTML = emojis.map(function(e) {
-      return '<button onclick="lfgReplyInsertEmoji(\'' + e + '\',' + postId + ')" class="w-7 h-7 flex items-center justify-center text-lg rounded hover:bg-neutral-700 transition">' + e + '</button>';
+      return '<button data-csp-click="lfgReplyInsertEmoji(\'' + e + '\',' + postId + ')" class="w-7 h-7 flex items-center justify-center text-lg rounded hover:bg-neutral-700 transition">' + e + '</button>';
     }).join('');
   }
 };
@@ -1953,7 +1959,7 @@ function lfgReplyFetchGifs(q, postId) {
     if (!gifs.length) { container.innerHTML = '<p class="col-span-3 text-gray-500 text-xs text-center py-3">No results</p>'; return; }
     container.innerHTML = gifs.map(function(g) {
       const preview = g.preview || g.url;
-      return '<img src="' + escapeHtml(preview) + '" class="w-full h-16 object-cover rounded cursor-pointer hover:opacity-80 transition" onclick="lfgReplySelectGif(\'' + escapeHtml(g.url) + '\',\'' + escapeHtml(preview) + '\',' + postId + ')" loading="lazy">';
+      return '<img src="' + escapeHtml(preview) + '" class="w-full h-16 object-cover rounded cursor-pointer hover:opacity-80 transition" data-csp-click="lfgReplySelectGif(\'' + escapeHtml(g.url) + '\',\'' + escapeHtml(preview) + '\',' + postId + ')" loading="lazy">';
     }).join('');
   }).catch(function() {});
 }
@@ -1964,7 +1970,7 @@ window.lfgReplySelectGif = function(url, preview, postId) {
   document.getElementById('lfg-reply-gif-' + postId).classList.add('hidden');
   const mp = document.getElementById('lfg-reply-media-preview-' + postId);
   mp.classList.remove('hidden');
-  mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(preview) + '" class="max-h-28 rounded-lg"><button onclick="lfgReplyClearMedia(' + postId + ')" class="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
+  mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(preview) + '" class="max-h-28 rounded-lg"><button data-csp-click="lfgReplyClearMedia(' + postId + ')" class="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
   lfgReplyUpdateBtn(postId);
 };
 
@@ -1980,7 +1986,7 @@ window.lfgReplyHandleImage = async function(input, postId) {
       rs.image = d;
       const mp = document.getElementById('lfg-reply-media-preview-' + postId);
       mp.classList.remove('hidden');
-      mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(d.image_url) + '" class="max-h-28 rounded-lg"><button onclick="lfgReplyClearMedia(' + postId + ')" class="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
+      mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(d.image_url) + '" class="max-h-28 rounded-lg"><button data-csp-click="lfgReplyClearMedia(' + postId + ')" class="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
       lfgReplyUpdateBtn(postId);
     }
   } catch(e) {}
@@ -2078,7 +2084,7 @@ window.lfgShowEmojiCat = function(cat, evt) {
       customGrid.innerHTML = '<p class="col-span-8 text-center text-gray-500 text-xs py-3">No custom emoji yet.</p>';
     } else {
       customGrid.innerHTML = cache.map(function(e) {
-        return '<button onclick="lfgInsertEmoji(\':' + escapeHtml(e.shortcode) + ':\')" title=":' + escapeHtml(e.shortcode) + ':" class="p-1 rounded hover:bg-neutral-700 transition flex items-center justify-center"><img src="' + escapeHtml(e.image_url) + '" class="w-6 h-6 object-contain"></button>';
+        return '<button data-csp-click="lfgInsertEmoji(\':' + escapeHtml(e.shortcode) + ':\')" title=":' + escapeHtml(e.shortcode) + ':" class="p-1 rounded hover:bg-neutral-700 transition flex items-center justify-center"><img src="' + escapeHtml(e.image_url) + '" class="w-6 h-6 object-contain"></button>';
       }).join('');
     }
   } else {
@@ -2086,7 +2092,7 @@ window.lfgShowEmojiCat = function(cat, evt) {
     grid.classList.remove('hidden');
     const emojis = LFG_EMOJIS[cat] || [];
     grid.innerHTML = emojis.map(function(e) {
-      return '<button onclick="lfgInsertEmoji(\'' + e + '\')" class="w-7 h-7 flex items-center justify-center text-lg rounded hover:bg-neutral-700 transition">' + e + '</button>';
+      return '<button data-csp-click="lfgInsertEmoji(\'' + e + '\')" class="w-7 h-7 flex items-center justify-center text-lg rounded hover:bg-neutral-700 transition">' + e + '</button>';
     }).join('');
   }
 };
@@ -2126,7 +2132,7 @@ function lfgFetchGifs(q) {
     if (!gifs.length) { container.innerHTML = '<p class="col-span-3 text-gray-500 text-xs text-center py-4">No results</p>'; return; }
     container.innerHTML = gifs.map(function(g) {
       const preview = g.preview || g.url;
-      return '<img src="' + escapeHtml(preview) + '" class="w-full h-20 object-cover rounded cursor-pointer hover:opacity-80 transition" onclick="lfgSelectGif(\'' + escapeHtml(g.url) + '\',\'' + escapeHtml(preview) + '\')" loading="lazy">';
+      return '<img src="' + escapeHtml(preview) + '" class="w-full h-20 object-cover rounded cursor-pointer hover:opacity-80 transition" data-csp-click="lfgSelectGif(\'' + escapeHtml(g.url) + '\',\'' + escapeHtml(preview) + '\')" loading="lazy">';
     }).join('');
   }).catch(function() {
     container.innerHTML = '<p class="col-span-3 text-gray-500 text-xs text-center py-4">Failed to load GIFs</p>';
@@ -2139,7 +2145,7 @@ window.lfgSelectGif = function(url, preview) {
   document.getElementById('lfgGifPicker').classList.add('hidden');
   const mp = document.getElementById('lfgMediaPreview');
   mp.classList.remove('hidden');
-  mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(preview) + '" class="max-h-40 rounded-lg"><button onclick="lfgClearMedia()" class="absolute top-1 right-1 bg-black/60 rounded-full p-1 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
+  mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(preview) + '" class="max-h-40 rounded-lg"><button data-csp-click="lfgClearMedia()" class="absolute top-1 right-1 bg-black/60 rounded-full p-1 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
   lfgUpdatePost();
 };
 
@@ -2164,7 +2170,7 @@ window.lfgHandleImage = async function(input) {
       lfgUploadedImage = d;
       const mp = document.getElementById('lfgMediaPreview');
       mp.classList.remove('hidden');
-      mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(d.image_url) + '" class="max-h-40 rounded-lg"><button onclick="lfgClearMedia()" class="absolute top-1 right-1 bg-black/60 rounded-full p-1 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
+      mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(d.image_url) + '" class="max-h-40 rounded-lg"><button data-csp-click="lfgClearMedia()" class="absolute top-1 right-1 bg-black/60 rounded-full p-1 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
       lfgUpdatePost();
     }
   } catch(e) {}

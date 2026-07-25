@@ -40,7 +40,7 @@
       <p id="equipped-name" class="text-white font-semibold text-lg"></p>
       <p id="equipped-desc" class="text-gray-400 text-sm"></p>
     </div>
-    <button onclick="unequipFlair(1)" class="ml-auto bg-neutral-700 hover:bg-neutral-600 text-white text-sm px-4 py-2 rounded-lg transition">
+    <button data-csp-click="unequipFlair(1)" class="ml-auto bg-neutral-700 hover:bg-neutral-600 text-white text-sm px-4 py-2 rounded-lg transition">
       <i class="fas fa-times mr-1"></i>Unequip
     </button>
   </div>
@@ -53,7 +53,7 @@
       <p id="equipped-name-2" class="text-white font-semibold text-lg"></p>
       <p id="equipped-desc-2" class="text-gray-400 text-sm"></p>
     </div>
-    <button onclick="unequipFlair(2)" class="ml-auto bg-neutral-700 hover:bg-neutral-600 text-white text-sm px-4 py-2 rounded-lg transition">
+    <button data-csp-click="unequipFlair(2)" class="ml-auto bg-neutral-700 hover:bg-neutral-600 text-white text-sm px-4 py-2 rounded-lg transition">
       <i class="fas fa-times mr-1"></i>Unequip
     </button>
   </div>
@@ -61,23 +61,23 @@
 
   <!-- Filter Tabs -->
   <div class="flex items-center gap-2 mb-5 flex-wrap">
-    <button onclick="filterFlairs('all')" id="tab-all"
+    <button data-csp-click="filterFlairs('all')" id="tab-all"
       class="tab-btn active px-4 py-2 rounded-lg text-sm font-medium transition bg-indigo-600 text-white">
       All
     </button>
-    <button onclick="filterFlairs('normal')" id="tab-normal"
+    <button data-csp-click="filterFlairs('normal')" id="tab-normal"
       class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-neutral-800 text-gray-400 hover:text-white hover:bg-neutral-700">
       Standard
     </button>
-    <button onclick="filterFlairs('seasonal')" id="tab-seasonal"
+    <button data-csp-click="filterFlairs('seasonal')" id="tab-seasonal"
       class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-neutral-800 text-gray-400 hover:text-white hover:bg-neutral-700">
       <i class="fas fa-snowflake text-blue-400 mr-1"></i>Seasonal
     </button>
-    <button onclick="filterFlairs('exclusive')" id="tab-exclusive"
+    <button data-csp-click="filterFlairs('exclusive')" id="tab-exclusive"
       class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-neutral-800 text-gray-400 hover:text-white hover:bg-neutral-700">
       <i class="fas fa-crown text-purple-400 mr-1"></i>Exclusive
     </button>
-    <button onclick="filterFlairs('owned')" id="tab-owned"
+    <button data-csp-click="filterFlairs('owned')" id="tab-owned"
       class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-neutral-800 text-gray-400 hover:text-white hover:bg-neutral-700">
       <i class="fas fa-check-circle text-green-400 mr-1"></i>Owned
     </button>
@@ -131,7 +131,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
 (function() {
   let allFlairs = [];
   let currentFilter = 'all';
@@ -233,15 +233,15 @@
              </button>`;
     } else if (equipped || equipped2) {
       const unequipBtns = [];
-      if (equipped) unequipBtns.push(`<button onclick="doUnequip(1)" class="flex-1 py-2 bg-neutral-700 hover:bg-neutral-600 text-white text-xs rounded-lg transition font-medium"><i class="fas fa-times mr-1"></i>S1</button>`);
-      if (equipped2) unequipBtns.push(`<button onclick="doUnequip(2)" class="flex-1 py-2 bg-neutral-700 hover:bg-neutral-600 text-white text-xs rounded-lg transition font-medium"><i class="fas fa-times mr-1"></i>S2</button>`);
+      if (equipped) unequipBtns.push(`<button data-csp-click="doUnequip(1)" class="flex-1 py-2 bg-neutral-700 hover:bg-neutral-600 text-white text-xs rounded-lg transition font-medium"><i class="fas fa-times mr-1"></i>S1</button>`);
+      if (equipped2) unequipBtns.push(`<button data-csp-click="doUnequip(2)" class="flex-1 py-2 bg-neutral-700 hover:bg-neutral-600 text-white text-xs rounded-lg transition font-medium"><i class="fas fa-times mr-1"></i>S2</button>`);
       btn = `<div class="flex gap-1 w-full">${unequipBtns.join('')}</div>`;
     } else if (owned) {
-      const equipBtns = [`<button onclick="doEquip(${f.id}, 1)" class="flex-1 py-2 bg-yellow-600 hover:bg-yellow-500 text-black text-xs rounded-lg transition font-semibold"><i class="fas fa-check mr-1"></i>Slot 1</button>`];
-      if (isChampion) equipBtns.push(`<button onclick="doEquip(${f.id}, 2)" class="flex-1 py-2 bg-amber-700 hover:bg-amber-600 text-white text-xs rounded-lg transition font-semibold"><i class="fas fa-crown mr-1"></i>Slot 2</button>`);
+      const equipBtns = [`<button data-csp-click="doEquip(${f.id}, 1)" class="flex-1 py-2 bg-yellow-600 hover:bg-yellow-500 text-black text-xs rounded-lg transition font-semibold"><i class="fas fa-check mr-1"></i>Slot 1</button>`];
+      if (isChampion) equipBtns.push(`<button data-csp-click="doEquip(${f.id}, 2)" class="flex-1 py-2 bg-amber-700 hover:bg-amber-600 text-white text-xs rounded-lg transition font-semibold"><i class="fas fa-crown mr-1"></i>Slot 2</button>`);
       btn = `<div class="flex gap-1 w-full">${equipBtns.join('')}</div>`;
     } else if (canAfford) {
-      btn = `<button onclick="doBuy(${f.id}, ${f.hp_cost})" class="w-full py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs rounded-lg transition font-medium">
+      btn = `<button data-csp-click="doBuy(${f.id}, ${f.hp_cost})" class="w-full py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs rounded-lg transition font-medium">
                <i class="fas fa-gem mr-1"></i>${f.hp_cost > 0 ? f.hp_cost + ' HP' : 'Free'}
              </button>`;
     } else {

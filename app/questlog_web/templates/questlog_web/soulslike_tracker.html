@@ -49,7 +49,7 @@
           <i class="fas fa-download text-amber-400 text-sm"></i> Download
         </h2>
         <div class="flex flex-col sm:flex-row gap-3">
-          <button onclick="triggerDownload()"
+          <button type="button" data-tracker-download
                   class="flex-1 flex items-center justify-center gap-3 p-4 bg-amber-700 hover:bg-amber-600 text-white font-bold rounded-xl transition">
             <i class="fab fa-windows text-2xl"></i>
             <div class="text-left">
@@ -294,17 +294,18 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 function triggerDownload() {
   fetch('/ql/api/tracker/download/?platform=windows', {method: 'GET'}).catch(() => {});
   const link = document.createElement('a');
-  link.href = '/static/downloads/EldenTracker-1.0.2c.zip';
-  link.download = 'EldenTracker-1.0.2c.zip';
+  link.href = '/static/downloads/EldenTracker-latest-1.0.2.zip';
+  link.download = 'EldenTracker-latest-1.0.2.zip';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
   const s = document.getElementById('download-status');
   if (s) { s.classList.remove('hidden'); setTimeout(() => s.classList.add('hidden'), 6000); }
 }
+document.querySelector('[data-tracker-download]')?.addEventListener('click', triggerDownload);
 </script>
 {% endblock %}

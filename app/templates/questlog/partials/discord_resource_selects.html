@@ -10,7 +10,7 @@ Usage:
      <input type="text" data-discord-select="member" id="user_id" name="user_id">
 {% endcomment %}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // Global Discord Resources Cache
 window.DiscordResources = {
   channels: [],

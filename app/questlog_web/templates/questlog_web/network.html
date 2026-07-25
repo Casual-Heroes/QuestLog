@@ -4,6 +4,11 @@
 {% block title %}QuestLog Network - Community Discovery{% endblock %}
 
 {% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-7ba6737cc625] { width:1.25rem;height:1.25rem;object-fit:contain;vertical-align:middle; }
+</style>
+
 <!-- Header -->
 <div class="bg-gradient-to-br from-indigo-900/30 to-purple-900/30 border-b border-neutral-800 p-8 mb-6">
   <div class="max-w-4xl mx-auto text-center">
@@ -168,7 +173,7 @@
   <div class="flex flex-wrap justify-center gap-4">
 
     <div class="flex items-center gap-2 px-4 py-2 bg-neutral-800 rounded-lg">
-      <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1.25rem;height:1.25rem;object-fit:contain;vertical-align:middle;" alt="Fluxer">
+      <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-7ba6737cc625 alt="Fluxer">
       <span class="text-gray-300">Fluxer</span>
     </div>
     <div class="flex items-center gap-2 px-4 py-2 bg-neutral-800 rounded-lg">
@@ -190,7 +195,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', async () => {
   // Load stats
   try {

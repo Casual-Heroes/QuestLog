@@ -1,0 +1,62 @@
+<div class="auth-promise">
+  <a href="{% url 'questlog_web_discover' %}" class="auth-back-link">
+    <i class="fas fa-arrow-left text-[10px]"></i>
+    Explore QuestLog
+  </a>
+
+  <div class="auth-promise-copy">
+    <p class="auth-eyebrow">QuestLog for adult gamers</p>
+    <h1>
+      {% if auth_mode == 'login' %}
+      Your games are waiting.
+      {% else %}
+      Make your gaming time count.
+      {% endif %}
+    </h1>
+    <p class="auth-lead">
+      Tell QuestLog what you play. We will connect you to useful tools, welcoming people, communities, and hosted servers, then remember where you left off.
+    </p>
+    <p class="auth-life-note"><i class="fas fa-clock"></i>Game when life allows. No pressure to be online every night.</p>
+  </div>
+
+  <div class="auth-preview">
+    <div class="auth-preview-heading">
+      <span>
+        <small>Your QuestLog</small>
+        <strong>Built around your games</strong>
+      </span>
+      <span class="auth-preview-live"><i class="fas fa-circle"></i>READY</span>
+    </div>
+
+    <div class="auth-preview-game">
+      <span class="auth-preview-game-icon"><i class="fas fa-gamepad"></i></span>
+      <span>
+        <small>Start with what you play</small>
+        <strong>Choose a game</strong>
+      </span>
+      <i class="fas fa-arrow-right auth-preview-arrow"></i>
+    </div>
+
+    <div class="auth-preview-actions">
+      <span><i class="fas fa-route text-amber-400"></i><small>Track</small></span>
+      <span><i class="fas fa-users text-emerald-400"></i><small>Find people</small></span>
+      <span><i class="fas fa-shield-alt text-violet-400"></i><small>Join</small></span>
+      <span><i class="fas fa-toolbox text-indigo-400"></i><small>Use tools</small></span>
+    </div>
+  </div>
+
+  <div class="auth-benefits">
+    <div>
+      <span class="auth-benefit-icon auth-benefit-amber"><i class="fas fa-skull"></i></span>
+      <p><strong>Track the journey</strong><small>Builds, runs, deaths, bosses, and collections.</small></p>
+    </div>
+    <div>
+      <span class="auth-benefit-icon auth-benefit-emerald"><i class="fas fa-people-group"></i></span>
+      <p><strong>Find your pace</strong><small>Casual, focused, social, or challenge-driven.</small></p>
+    </div>
+    <div>
+      <span class="auth-benefit-icon auth-benefit-violet"><i class="fas fa-house-user"></i></span>
+      <p><strong>Find your home</strong><small>Communities and servers built around real games.</small></p>
+    </div>
+  </div>
+</div>

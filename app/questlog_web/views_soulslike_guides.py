@@ -1,5 +1,6 @@
 """SoulsLike community guides - list, detail, create, edit, like, comment."""
 import json
+import logging
 import re
 import time
 
@@ -16,6 +17,8 @@ from .helpers import (
     sanitize_text, sanitize_article_html,
     award_xp, safe_int,
 )
+
+logger = logging.getLogger(__name__)
 
 GUIDE_TYPES = {
     'boss':       'Boss Strategy',
@@ -77,30 +80,38 @@ def sl_guides(request):
         filters += " AND (g.title LIKE :q OR g.summary LIKE :q)"
         params['q'] = f'%{q}%'
 
-    with get_db_session() as db:
-        total = db.execute(text(
-            f"SELECT COUNT(*) FROM sl_guides g {filters}"
-        ), params).scalar() or 0
+    total = 0
+    rows = []
+    liked_ids = set()
+    try:
+        with get_db_session() as db:
+            total = db.execute(text(
+                f"SELECT COUNT(*) FROM sl_guides g {filters}"
+            ), params).scalar() or 0
 
-        rows = db.execute(text(f"""
-            SELECT g.id, g.title, g.slug, g.summary, g.game, g.game_mode,
-                   g.guide_type, g.game_tag_name, g.game_tag_steam_id,
-                   g.like_count, g.comment_count, g.view_count,
-                   g.created_at, g.is_pinned,
-                   u.username, u.avatar_url
-            FROM sl_guides g
-            JOIN web_users u ON u.id = g.author_id
-            {filters}
-            ORDER BY g.is_pinned DESC, g.created_at DESC
-            LIMIT :limit OFFSET :offset
-        """), {**params, 'limit': per_page, 'offset': offset}).fetchall()
+            rows = db.execute(text(f"""
+                SELECT g.id, g.title, g.slug, g.summary, g.game, g.game_mode,
+                       g.guide_type, g.game_tag_name, g.game_tag_steam_id,
+                       g.like_count, g.comment_count, g.view_count,
+                       g.created_at, g.is_pinned,
+                       u.username, u.avatar_url
+                FROM sl_guides g
+                JOIN web_users u ON u.id = g.author_id
+                {filters}
+                ORDER BY g.is_pinned DESC, g.created_at DESC
+                LIMIT :limit OFFSET :offset
+            """), {**params, 'limit': per_page, 'offset': offset}).fetchall()
 
-        liked_ids = set()
-        if uid:
-            lrows = db.execute(text(
-                "SELECT guide_id FROM sl_guide_likes WHERE user_id=:uid"
-            ), {'uid': uid}).fetchall()
-            liked_ids = {r[0] for r in lrows}
+            if uid:
+                lrows = db.execute(text(
+                    "SELECT guide_id FROM sl_guide_likes WHERE user_id=:uid"
+                ), {'uid': uid}).fetchall()
+                liked_ids = {r[0] for r in lrows}
+    except Exception:
+        # A newly provisioned TEST environment may not have the optional
+        # community-guide tables yet. The public directory must still render
+        # its empty state instead of exposing a Django 500/debug page.
+        logger.exception("SoulsLike guide directory data is unavailable")
 
     guides = [
         {

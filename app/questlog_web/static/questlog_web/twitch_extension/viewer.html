@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>QuestLog Live Journey</title>
+  <link rel="stylesheet" href="styles.css">
+  <script nonce="{{ request.csp_nonce }}" src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
+  <script nonce="{{ request.csp_nonce }}" src="viewer.js" defer></script>
+</head>
+<body>
+  <main class="panel-shell" aria-live="polite">
+    <header class="panel-header">
+      <div class="brand-mark">Q</div>
+      <a id="panel-profile-link" class="brand-copy" href="https://questlog.casual-heroes.com" target="_blank" rel="noopener noreferrer" aria-label="Open this QuestLog profile">
+        <span class="brand-name">QuestLog</span>
+        <span id="live-pill" class="live-pill is-hidden">Live</span>
+      </a>
+      <span class="panel-label">Journey</span>
+    </header>
+
+    <section id="loading-state" class="state-card">
+      <div class="spinner"></div>
+      <strong>Loading QuestLog…</strong>
+    </section>
+
+    <section id="error-state" class="state-card is-hidden">
+      <div class="state-icon">!</div>
+      <strong id="error-title">Panel unavailable</strong>
+      <p id="error-copy">Try again in a moment.</p>
+    </section>
+
+    <section id="profile-state" class="is-hidden">
+      <div class="profile-block">
+        <div id="profile-initials" class="profile-avatar">QL</div>
+        <div>
+          <span class="eyebrow">Playing with QuestLog</span>
+          <h1 id="profile-name">Player</h1>
+          <p id="profile-game">Public gaming profile</p>
+        </div>
+      </div>
+      <div class="empty-run">
+        <span class="empty-icon">↝</span>
+        <h2 id="empty-title">Choose a journey</h2>
+        <p id="empty-copy">The broadcaster has not featured a public run yet.</p>
+      </div>
+      <a id="profile-link-empty" class="panel-button" href="#" target="_blank" rel="noopener noreferrer">View QuestLog profile</a>
+    </section>
+
+    <section id="run-state" class="is-hidden">
+      <div class="run-heading">
+        <span id="run-mode" class="eyebrow">Elden Ring</span>
+        <h1 id="run-name">Current journey</h1>
+        <p id="current-boss" class="boss-line">Exploring the Lands Between</p>
+      </div>
+
+      <div class="hero-stat">
+        <span id="death-count">0</span>
+        <small>Total deaths</small>
+      </div>
+
+      <div class="stat-grid">
+        <div><strong id="session-deaths">0</strong><small>This session</small></div>
+        <div><strong id="session-time">00:00</strong><small>Session time</small></div>
+        <div><strong id="boss-progress">0/0</strong><small>Bosses</small></div>
+        <div><strong id="item-progress">0/0</strong><small>Items</small></div>
+      </div>
+
+      <div class="fury-block">
+        <div class="fury-copy">
+          <span>Tarnished Fury</span>
+          <strong id="fury-name">Maiden's Grace</strong>
+        </div>
+        <div class="fury-track"><span id="fury-bar"></span></div>
+        <small id="hollow-copy"></small>
+      </div>
+
+      <div class="panel-footer">
+        <span>Current streak</span>
+        <strong id="current-streak">00:00</strong>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -32,7 +32,7 @@
          class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm flex items-center gap-2">
         <i class="fas fa-cog"></i><span>LFG Settings</span>
       </a>
-      <button onclick="openCreateModal()"
+      <button data-csp-click="openCreateModal()"
               class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm flex items-center gap-2">
         <i class="fas fa-plus"></i><span>Create Group</span>
       </button>
@@ -59,7 +59,7 @@
       <div id="statusFilterContainer"></div>
     </div>
     <div class="flex items-end">
-      <button onclick="applyFilters()"
+      <button data-csp-click="applyFilters()"
               class="w-full bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-filter mr-2"></i>Apply Filters
       </button>
@@ -79,7 +79,7 @@
   <div class="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto mx-4">
     <div class="flex items-center justify-between p-5 border-b border-neutral-800">
       <h2 class="text-xl font-bold text-white"><i class="fas fa-plus text-green-400 mr-2"></i>Create LFG Group</h2>
-      <button onclick="closeCreateModal()" class="text-gray-400 hover:text-white text-2xl leading-none">&times;</button>
+      <button data-csp-click="closeCreateModal()" class="text-gray-400 hover:text-white text-2xl leading-none">&times;</button>
     </div>
     <div class="p-5 space-y-4">
 
@@ -117,7 +117,7 @@
       <!-- Enable Role Composition (shown when game supports roles - MMO or survival) -->
       <div id="createRoleToggle" class="hidden">
         <label class="flex items-start gap-3 cursor-pointer bg-neutral-800/40 border border-neutral-700/60 rounded-lg px-3 py-3">
-          <input type="checkbox" id="createRoleEnabled" onchange="onRoleCompositionToggle()"
+          <input type="checkbox" id="createRoleEnabled" data-csp-change="onRoleCompositionToggle()"
                  class="mt-0.5 rounded border-neutral-600 cursor-pointer">
           <div>
             <span class="text-sm text-gray-200 flex items-center gap-2">
@@ -208,8 +208,8 @@
 
     </div>
     <div class="flex gap-3 p-5 border-t border-neutral-800">
-      <button onclick="closeCreateModal()" class="flex-1 bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm">Cancel</button>
-      <button onclick="submitCreateGroup()" id="createSubmitBtn"
+      <button data-csp-click="closeCreateModal()" class="flex-1 bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm">Cancel</button>
+      <button data-csp-click="submitCreateGroup()" id="createSubmitBtn"
               class="flex-1 bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-plus mr-2"></i>Create Group
       </button>
@@ -224,7 +224,7 @@
   <div class="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto mx-4">
     <div class="flex items-center justify-between p-5 border-b border-neutral-800">
       <h2 class="text-xl font-bold text-white"><i class="fas fa-edit text-indigo-400 mr-2"></i>Edit Group</h2>
-      <button onclick="closeEditModal()" class="text-gray-400 hover:text-white text-2xl leading-none">&times;</button>
+      <button data-csp-click="closeEditModal()" class="text-gray-400 hover:text-white text-2xl leading-none">&times;</button>
     </div>
     <div class="p-5 space-y-4">
       <input type="hidden" id="editGroupId">
@@ -246,7 +246,7 @@
           <label class="text-sm text-gray-300 mb-1 block">Scheduled Time (optional)</label>
           <input id="editScheduled" type="datetime-local"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 transition">
-          <button type="button" onclick="document.getElementById('editScheduled').value=''" class="text-xs text-gray-500 hover:text-gray-300 mt-1">Clear time</button>
+          <button type="button" data-set-value-target="editScheduled" data-set-value="" class="text-xs text-gray-500 hover:text-gray-300 mt-1">Clear time</button>
         </div>
         <div>
           <label class="text-sm text-gray-300 mb-1 block">Recurrence</label>
@@ -265,7 +265,7 @@
       <!-- Role Composition (MMO groups) -->
       <div id="editRoleCompSection" class="hidden border border-neutral-700/60 rounded-xl p-4 bg-neutral-800/30">
         <label class="flex items-center gap-2 cursor-pointer mb-3">
-          <input type="checkbox" id="editRoleEnabled" class="accent-purple-500 w-4 h-4" onchange="toggleEditRoleInputs()">
+          <input type="checkbox" id="editRoleEnabled" class="accent-purple-500 w-4 h-4" data-csp-change="toggleEditRoleInputs()">
           <span class="text-sm font-semibold text-white"><i class="fas fa-users-cog text-purple-400 mr-1"></i>Enable Role Composition</span>
         </label>
         <p class="text-xs text-gray-500 mb-3 -mt-2">Set specific Tank / Healer / DPS / Support slots for this group</p>
@@ -316,8 +316,8 @@
       <div id="editError" class="hidden text-red-400 text-sm bg-red-900/20 border border-red-700/30 rounded-lg px-3 py-2"></div>
     </div>
     <div class="flex gap-3 p-5 border-t border-neutral-800">
-      <button onclick="closeEditModal()" class="flex-1 bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm">Cancel</button>
-      <button onclick="submitEditGroup()" id="editSubmitBtn"
+      <button data-csp-click="closeEditModal()" class="flex-1 bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm">Cancel</button>
+      <button data-csp-click="submitEditGroup()" id="editSubmitBtn"
               class="flex-1 bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-save mr-2"></i>Save Changes
       </button>
@@ -332,7 +332,7 @@
   <div class="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-md mx-4">
     <div class="flex items-center justify-between p-5 border-b border-neutral-800">
       <h2 class="text-xl font-bold text-white"><i class="fas fa-pencil-alt text-indigo-400 mr-2"></i>Edit Class / Role</h2>
-      <button onclick="closeEditClassModal()" class="text-gray-400 hover:text-white text-2xl leading-none">&times;</button>
+      <button data-csp-click="closeEditClassModal()" class="text-gray-400 hover:text-white text-2xl leading-none">&times;</button>
     </div>
     <div class="p-5">
       <input type="hidden" id="editClassGroupId">
@@ -348,8 +348,8 @@
       <div id="editClassError" class="hidden mt-3 text-red-400 text-sm bg-red-900/20 border border-red-700/30 rounded-lg px-3 py-2"></div>
     </div>
     <div class="flex gap-3 p-5 border-t border-neutral-800">
-      <button onclick="closeEditClassModal()" class="flex-1 bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm">Cancel</button>
-      <button onclick="submitEditClass()" id="editClassSubmitBtn"
+      <button data-csp-click="closeEditClassModal()" class="flex-1 bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm">Cancel</button>
+      <button data-csp-click="submitEditClass()" id="editClassSubmitBtn"
               class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-save mr-2"></i>Save
       </button>
@@ -357,7 +357,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild_id }}';
 const GROUPS_API = '/api/dashboard/fluxer/' + GUILD_ID + '/lfg/groups/';
 const LFG_PUBLISH_DEFAULT = JSON.parse(document.getElementById('lfg-publish-default').textContent);
@@ -465,12 +465,12 @@ function renderMemberItem(m, groupId, showSpec) {
   else if (m.is_co_leader || m.role === 'co_leader') { icon = 'fa-star'; color = 'text-blue-300'; }
 
   const kickBtn = !m.is_creator
-    ? `<button onclick="kickMember(${groupId},${m.id},'${escapeHtml(m.username).replace(/'/g, "\\'")}')" ` +
+    ? `<button data-csp-click="kickMember(${groupId},${m.id},'${escapeHtml(m.username).replace(/'/g, "\\'")}')" ` +
       `class="text-red-400 hover:text-red-300 transition" title="Remove">` +
       `<i class="fas fa-times text-xs"></i></button>`
     : '';
 
-  const editClassBtn = `<button onclick="openEditClassModal(${groupId},${m.id})" ` +
+  const editClassBtn = `<button data-csp-click="openEditClassModal(${groupId},${m.id})" ` +
     `class="text-indigo-400 hover:text-indigo-300 transition" title="Edit class/role">` +
     `<i class="fas fa-pencil-alt text-xs"></i></button>`;
 
@@ -765,9 +765,9 @@ function renderGroupCard(g) {
       `<div class="flex gap-2 flex-wrap">` +
         `<span class="px-4 py-2 bg-yellow-600/20 text-yellow-400 rounded-lg text-sm font-medium">` +
           `<i class="fas fa-crown mr-2"></i>Leader: ${escapeHtml(g.creator_name)}</span>` +
-        `<button onclick="openEditModal(${g.id})" class="px-4 py-2 bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white rounded-lg text-sm font-medium transition">` +
+        `<button data-csp-click="openEditModal(${g.id})" class="px-4 py-2 bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white rounded-lg text-sm font-medium transition">` +
           `<i class="fas fa-edit mr-2"></i>Edit Group</button>` +
-        `<button onclick="closeGroup(${g.id})" class="px-4 py-2 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white rounded-lg text-sm font-medium">` +
+        `<button data-csp-click="closeGroup(${g.id})" class="px-4 py-2 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white rounded-lg text-sm font-medium">` +
           `<i class="fas fa-trash mr-2"></i>Delete</button>` +
       `</div>` +
     `</div>` +

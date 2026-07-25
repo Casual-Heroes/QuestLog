@@ -31,7 +31,7 @@
       </h1>
       <p class="text-gray-400 mt-1">Configure how level-up achievements are announced</p>
     </div>
-    <button onclick="saveConfig()" id="saveBtn" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+    <button data-csp-click="saveConfig()" id="saveBtn" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
       <i class="fas fa-save mr-2"></i>Save Changes
     </button>
   </div>
@@ -109,19 +109,19 @@
         <div class="flex items-center justify-between mb-2">
           <label class="block text-sm text-gray-400">Level-Up Message</label>
           <div class="flex gap-2 text-xs">
-            <button type="button" onclick="insertVariable('message', '{user}')"
+            <button type="button" data-csp-click="insertVariable('message', '{user}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
               +{user}
             </button>
-            <button type="button" onclick="insertVariable('message', '{level}')"
+            <button type="button" data-csp-click="insertVariable('message', '{level}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
               +{level}
             </button>
-            <button type="button" onclick="insertVariable('message', '{xp}')"
+            <button type="button" data-csp-click="insertVariable('message', '{xp}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
               +{xp}
             </button>
-            <button type="button" onclick="insertVariable('message', '{tokens}')"
+            <button type="button" data-csp-click="insertVariable('message', '{tokens}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
               +{tokens}
             </button>
@@ -195,15 +195,15 @@
       <div class="flex items-center justify-between mb-2">
         <label class="block text-sm text-gray-400">Role Reward Message</label>
         <div class="flex gap-2 text-xs">
-          <button type="button" onclick="insertVariable('role_reward_message', '{user}')"
+          <button type="button" data-csp-click="insertVariable('role_reward_message', '{user}')"
                   class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
             +{user}
           </button>
-          <button type="button" onclick="insertVariable('role_reward_message', '{role}')"
+          <button type="button" data-csp-click="insertVariable('role_reward_message', '{role}')"
                   class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
             +{role}
           </button>
-          <button type="button" onclick="insertVariable('role_reward_message', '{level}')"
+          <button type="button" data-csp-click="insertVariable('role_reward_message', '{level}')"
                   class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
             +{level}
           </button>
@@ -293,7 +293,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const guildId = '{{ guild.id }}';
 const csrfToken = '{{ csrf_token }}';
 

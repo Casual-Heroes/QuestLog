@@ -55,7 +55,7 @@
         {% if r.boss_pct > 0 %}
         <div class="flex items-center gap-1">
           <div class="w-16 h-1 bg-neutral-700 rounded-full overflow-hidden">
-            <div class="h-full bg-amber-600 rounded-full" style="width:{{ r.boss_pct }}%"></div>
+            <div class="h-full bg-amber-600 rounded-full csp-width-{{ r.boss_pct }}"></div>
           </div>
           <span class="text-[10px] text-gray-600">{{ r.boss_pct }}%</span>
         </div>

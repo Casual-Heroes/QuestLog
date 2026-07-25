@@ -92,6 +92,7 @@ from .views_pages import (
     api_admin_feedback_settings,
     page_feedback,
     api_discover_steam_widgets,
+    api_member_home_interaction,
 )
 from .views_r2 import (
     r2_hub, r2_builder, r2_my_builds, r2_runs, r2_run_detail,
@@ -204,6 +205,7 @@ from .views_matrix_dashboard import (
     api_matrix_propagate_audit,
     api_matrix_bridges, api_matrix_bridge_detail,
 )
+from .views_stream_panel import api_stream_panel_data, stream_panel_setup
 from .views_admin import (
     admin_verify_pin, admin_panel,
     api_admin_stats,
@@ -430,6 +432,8 @@ urlpatterns = [
     path('auth/twitch/link/',     twitch_oauth_initiate, name='questlog_web_twitch_link'),
     path('auth/twitch/callback/', twitch_oauth_callback, name='questlog_web_twitch_callback'),
     path('auth/twitch/unlink/',   twitch_disconnect,     name='questlog_web_twitch_unlink'),
+    path('stream-tools/twitch-panel/', stream_panel_setup, name='questlog_web_stream_panel'),
+    path('api/stream-panel/data/', api_stream_panel_data, name='questlog_web_api_stream_panel_data'),
 
     # YouTube OAuth - creator profile integration
     path('auth/youtube/link/',     youtube_oauth_initiate, name='questlog_web_youtube_link'),
@@ -492,6 +496,7 @@ urlpatterns = [
 
     # Discovery
     path('discover/', discover, name='questlog_web_discover'),
+    path('api/discover/interaction/', api_member_home_interaction, name='questlog_web_api_member_home_interaction'),
     path('network/', network, name='questlog_web_network'),
     path('leaderboard/', network_leaderboard, name='questlog_web_leaderboard'),
     path('api/leaderboard/top/', api_leaderboard_top, name='questlog_web_api_leaderboard_top'),

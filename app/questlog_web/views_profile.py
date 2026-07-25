@@ -25,7 +25,7 @@ from .helpers import (
     web_login_required, web_verified_required, add_web_user_context,
     check_banned, is_blocked,
     sanitize_text, parse_embed_url,
-    serialize_post, award_hero_points,
+    serialize_post, award_hero_points, _sanitize_url,
 )
 
 logger = logging.getLogger(__name__)
@@ -392,8 +392,32 @@ def public_profile(request, username):
         )
 
         creator_profile = db.query(WebCreatorProfile).filter_by(user_id=profile_user.id).first()
+        creator_categories = []
+        creator_games = []
         if creator_profile:
+            try:
+                creator_categories = json.loads(creator_profile.categories or '[]')
+                if not isinstance(creator_categories, list):
+                    creator_categories = []
+            except (TypeError, ValueError):
+                creator_categories = []
+            try:
+                creator_games = json.loads(creator_profile.games or '[]')
+                if not isinstance(creator_games, list):
+                    creator_games = []
+            except (TypeError, ValueError):
+                creator_games = []
             db.expunge(creator_profile)
+            for field in (
+                'twitch_url', 'youtube_url', 'kick_url', 'twitter_url',
+                'bluesky_url', 'tiktok_url', 'instagram_url', 'facebook_url',
+                'website_url', 'discord_url', 'matrix_url', 'valor_url',
+                'fluxer_url', 'kloak_url', 'teamspeak_url', 'revolt_url',
+                'root_url',
+            ):
+                value = getattr(creator_profile, field, None)
+                safe_value = _sanitize_url(value) if value else None
+                setattr(creator_profile, field, None if safe_value == '#' else safe_value)
 
         from .helpers import get_user_flair_and_title as _get_flair
         flair_emoji, flair_name, rank_title = _get_flair(profile_user)
@@ -461,6 +485,8 @@ def public_profile(request, username):
         'gaming_platforms': platforms,
         'playstyle_list': playstyle_list,
         'creator_profile': creator_profile,
+        'creator_categories': creator_categories,
+        'creator_games': creator_games,
         'ffxiv_char': ffxiv_char,
         'ffxiv_rewards': ffxiv_rewards,
         'flair_emoji': flair_emoji,

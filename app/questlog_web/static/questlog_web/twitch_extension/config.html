@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Configure QuestLog</title>
+  <link rel="stylesheet" href="styles.css">
+  <script nonce="{{ request.csp_nonce }}" src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
+  <script nonce="{{ request.csp_nonce }}" src="config.js" defer></script>
+</head>
+<body class="config-page">
+  <main class="config-shell">
+    <div class="brand-lockup"><span class="brand-mark">Q</span><strong>QuestLog Twitch Panel</strong></div>
+    <h1>Feature a public journey</h1>
+    <p>Choose one active public run. QuestLog will never guess when you have multiple journeys.</p>
+    <label for="config-run">Featured run</label>
+    <select id="config-run"><option value="">Loading your public runs…</option></select>
+    <p id="config-help" class="config-help"></p>
+    <button id="config-save" type="button" disabled>Save panel</button>
+    <p id="config-status" class="config-status"></p>
+  </main>
+</body>
+</html>
