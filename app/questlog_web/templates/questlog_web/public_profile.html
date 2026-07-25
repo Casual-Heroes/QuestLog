@@ -11,6 +11,25 @@
 {% block twitter_description %}{% if og_desc %}{{ og_desc }}{% else %}View this profile on QuestLog{% endif %}{% endblock %}
 {% block twitter_image %}{% if og_image %}{{ og_image }}{% else %}https://dashboard.casual-heroes.com/static/img/siteassets/homepage/CHLogoFinal.png{% endif %}{% endblock %}
 
+<style nonce="{{ request.csp_nonce }}">
+.active-shelf-tab {
+  background: #fff !important;
+  color: #111827 !important;
+  border-color: #fff !important;
+}
+[data-csp-style-b322e0b561ad] {
+  width: 1em;
+  height: 1em;
+  object-fit: contain;
+}
+[data-csp-style-a13003aa01d9] {
+  height: 4.5rem;
+}
+[data-csp-style-6aa34d7432e7] {
+  display: none;
+}
+</style>
+
 {% block web_content %}
 {% include "questlog_web/partials/post_card.html" %}
 
@@ -851,13 +870,6 @@ function loadGameShelf() {
       });
     }).catch(function() {});
 }
-
-/* shelf tab style injected here */
-document.head.insertAdjacentHTML('beforeend', '<style nonce="{{ request.csp_nonce }}">.active-shelf-tab{background:#fff!important;color:#111827!important;border-color:#fff!important;}
-[data-csp-style-b322e0b561ad] { width:1em;height:1em;object-fit:contain; }
-[data-csp-style-a13003aa01d9] { height:4.5rem }
-[data-csp-style-6aa34d7432e7] { display:none }
-</style>');
 
 function activateInCommonTab() {
   pubTab('library');
