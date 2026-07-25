@@ -1,0 +1,35 @@
+{% extends "questlog_web/base_web.html" %}
+
+{% block title %}Refresh Required | QuestLog{% endblock %}
+
+{% block extra_css %}
+{% include "questlog_web/partials/auth_shared_styles.html" %}
+{% endblock %}
+
+{% block web_content %}
+<main class="auth-shell">
+  <div class="auth-layout">
+    {% include "questlog_web/partials/auth_promise.html" with auth_mode="login" %}
+
+    <section class="auth-card" aria-labelledby="csrf-heading">
+      <div class="auth-card-mark">
+        <i class="fas fa-rotate" aria-hidden="true"></i>
+      </div>
+      <h2 id="csrf-heading">Refresh required</h2>
+      <p class="auth-card-subtitle">
+        This form expired or no longer matches your browser session.
+      </p>
+
+      <a class="auth-primary" href="{{ request.get_full_path }}">
+        <i class="fas fa-rotate" aria-hidden="true"></i>
+        Reload this page
+      </a>
+
+      <div class="auth-secondary-action">
+        <p>Your account and password were not changed.</p>
+        <a href="{% url 'questlog_web_login' %}">Return to sign in</a>
+      </div>
+    </section>
+  </div>
+</main>
+{% endblock %}

@@ -58,24 +58,24 @@
       <!-- Markdown editor + preview tabs -->
       <div>
         <div class="flex items-center gap-1 mb-2 flex-wrap">
-          <button id="tab-write" onclick="switchEditorTab('write')"
+          <button id="tab-write" data-csp-click="switchEditorTab('write')"
                   class="px-3 py-1.5 text-sm rounded-t-lg font-medium transition-colors bg-neutral-800 text-white border-b-2 border-violet-500">
             Write
           </button>
-          <button id="tab-preview" onclick="switchEditorTab('preview')"
+          <button id="tab-preview" data-csp-click="switchEditorTab('preview')"
                   class="px-3 py-1.5 text-sm rounded-t-lg font-medium transition-colors text-gray-400 hover:text-white border-b-2 border-transparent">
             Preview
           </button>
           <!-- Formatting toolbar -->
           <div class="ml-auto flex items-center gap-1 flex-wrap">
-            <button onclick="insertMd('**','**')" title="Bold" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded transition font-bold">B</button>
-            <button onclick="insertMd('*','*')" title="Italic" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded transition italic">I</button>
-            <button onclick="insertMd('`','`')" title="Code" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded transition font-mono">&#96;</button>
-            <button onclick="insertMdLine('## ')" title="Heading" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded transition">H</button>
-            <button onclick="insertMdLine('- ')" title="Bullet list" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded transition">&#8226;</button>
-            <button onclick="insertMdLine('> ')" title="Quote" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded transition">"</button>
-            <button onclick="insertMdLine('---')" title="Divider" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded transition">&#8212;</button>
-            <button onclick="openImageInsert()" title="Insert Image or GIF" class="px-2 py-1 text-xs bg-violet-700 hover:bg-violet-600 text-white rounded transition flex items-center gap-1">
+            <button data-csp-click="insertMd('**','**')" title="Bold" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded transition font-bold">B</button>
+            <button data-csp-click="insertMd('*','*')" title="Italic" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded transition italic">I</button>
+            <button data-csp-click="insertMd('`','`')" title="Code" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded transition font-mono">&#96;</button>
+            <button data-csp-click="insertMdLine('## ')" title="Heading" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded transition">H</button>
+            <button data-csp-click="insertMdLine('- ')" title="Bullet list" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded transition">&#8226;</button>
+            <button data-csp-click="insertMdLine('> ')" title="Quote" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded transition">"</button>
+            <button data-csp-click="insertMdLine('---')" title="Divider" class="px-2 py-1 text-xs bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded transition">&#8212;</button>
+            <button data-csp-click="openImageInsert()" title="Insert Image or GIF" class="px-2 py-1 text-xs bg-violet-700 hover:bg-violet-600 text-white rounded transition flex items-center gap-1">
               <i class="fas fa-image text-[10px]"></i> Image/GIF
             </button>
           </div>
@@ -83,20 +83,20 @@
 
         <!-- Inline image insert modal -->
         <div id="img-insert-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div class="absolute inset-0 bg-black/70" onclick="closeImageInsert()"></div>
+          <div class="absolute inset-0 bg-black/70" data-csp-click="closeImageInsert()"></div>
           <div class="relative bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-md p-5 shadow-2xl space-y-4">
             <h3 class="text-white font-semibold text-sm">Insert Image or GIF</h3>
             <!-- Upload tab -->
             <div class="flex gap-2 mb-3">
-              <button onclick="imgInsertTab('upload')" id="img-tab-upload" class="px-3 py-1.5 text-xs rounded-lg bg-violet-600 text-white font-medium transition">Upload File</button>
-              <button onclick="imgInsertTab('url')" id="img-tab-url" class="px-3 py-1.5 text-xs rounded-lg bg-neutral-800 text-gray-300 hover:bg-neutral-700 font-medium transition">Paste URL</button>
+              <button data-csp-click="imgInsertTab('upload')" id="img-tab-upload" class="px-3 py-1.5 text-xs rounded-lg bg-violet-600 text-white font-medium transition">Upload File</button>
+              <button data-csp-click="imgInsertTab('url')" id="img-tab-url" class="px-3 py-1.5 text-xs rounded-lg bg-neutral-800 text-gray-300 hover:bg-neutral-700 font-medium transition">Paste URL</button>
             </div>
             <div id="img-panel-upload" class="space-y-3">
               <label class="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-neutral-600 rounded-xl cursor-pointer hover:border-violet-500 transition bg-neutral-800/50">
                 <i class="fas fa-cloud-upload-alt text-2xl text-gray-500 mb-2"></i>
                 <span class="text-xs text-gray-400">Click to upload image or GIF</span>
                 <span class="text-xs text-gray-600 mt-1">PNG, JPG, WEBP, GIF up to 10MB</span>
-                <input type="file" id="img-file-input" accept="image/*,.gif" class="hidden" onchange="handleImageUpload(this)">
+                <input type="file" id="img-file-input" accept="image/*,.gif" class="hidden" data-csp-change="handleImageUpload(this)">
               </label>
               <div id="img-upload-status" class="hidden text-xs text-center py-2"></div>
             </div>
@@ -105,9 +105,9 @@
                      class="w-full px-3 py-2 bg-neutral-800 border border-neutral-700 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-violet-500">
               <input type="text" id="img-alt-input" placeholder="Alt text (optional)"
                      class="w-full px-3 py-2 bg-neutral-800 border border-neutral-700 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-violet-500">
-              <button onclick="insertImageFromUrl()" class="w-full py-2 bg-violet-600 hover:bg-violet-500 text-white text-sm rounded-lg transition">Insert</button>
+              <button data-csp-click="insertImageFromUrl()" class="w-full py-2 bg-violet-600 hover:bg-violet-500 text-white text-sm rounded-lg transition">Insert</button>
             </div>
-            <button onclick="closeImageInsert()" class="absolute top-3 right-3 text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
+            <button data-csp-click="closeImageInsert()" class="absolute top-3 right-3 text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
           </div>
         </div>
 
@@ -178,13 +178,13 @@ print('hello')
 
         <div id="status-banner" class="hidden mb-3 px-3 py-2 rounded-lg text-sm"></div>
 
-        <button id="save-btn" onclick="saveArticle()"
+        <button id="save-btn" data-csp-click="saveArticle()"
                 class="w-full py-2 bg-violet-600 hover:bg-violet-500 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50">
           {% if article %}Save Changes{% else %}Create Article{% endif %}
         </button>
 
         {% if article %}
-        <button onclick="confirmDelete()"
+        <button data-csp-click="confirmDelete()"
                 class="w-full mt-2 py-2 bg-neutral-800 hover:bg-red-900/40 text-red-400 text-sm rounded-lg transition-colors border border-neutral-700 hover:border-red-800">
           Delete Article
         </button>
@@ -211,7 +211,7 @@ print('hello')
         <h3 class="text-sm font-semibold text-white mb-2">Cover Image</h3>
         <div id="cover-preview" class="mb-3 {% if not article or not article.cover_url %}hidden{% endif %} relative group">
           <img id="cover-preview-img" src="{% if article %}{{ article.cover_url }}{% endif %}" alt="Cover" class="w-full rounded-lg max-h-40 object-cover">
-          <button onclick="removeCover()" class="absolute top-2 right-2 w-6 h-6 bg-black/60 hover:bg-red-600 text-white rounded-full text-xs hidden group-hover:flex items-center justify-center transition">
+          <button data-csp-click="removeCover()" class="absolute top-2 right-2 w-6 h-6 bg-black/60 hover:bg-red-600 text-white rounded-full text-xs hidden group-hover:flex items-center justify-center transition">
             <i class="fas fa-times text-[10px]"></i>
           </button>
         </div>
@@ -219,7 +219,7 @@ print('hello')
         <label class="flex items-center justify-center gap-2 w-full py-2.5 border-2 border-dashed border-neutral-600 rounded-xl cursor-pointer hover:border-violet-500 transition bg-neutral-800/50 text-sm text-gray-400 hover:text-white">
           <i class="fas fa-cloud-upload-alt"></i>
           <span id="cover-upload-label">{% if article and article.cover_url %}Replace Cover Image{% else %}Upload Cover Image{% endif %}</span>
-          <input type="file" id="cover-file-input" accept="image/*" class="hidden" onchange="handleCoverUpload(this)">
+          <input type="file" id="cover-file-input" accept="image/*" class="hidden" data-csp-change="handleCoverUpload(this)">
         </label>
         <div id="cover-upload-status" class="hidden text-xs text-center py-1 mt-1"></div>
       </div>
@@ -248,7 +248,7 @@ print('hello')
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const ARTICLE_ID = {% if article %}{{ article.id }}{% else %}null{% endif %};
 let previewDebounceTimer = null;
 

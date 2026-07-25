@@ -6,42 +6,67 @@
 {% block og_description %}Recognising the security researchers who have helped keep Casual Heroes safe.{% endblock %}
 
 {% block content %}
-<div style="max-width: 760px; margin: 0 auto; padding: 80px 24px 100px;">
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-16ba4b74f857] { max-width: 760px; margin: 0 auto; padding: 80px 24px 100px; }
+[data-csp-style-2a9982091e2c] { text-align: center; margin-bottom: 56px; }
+[data-csp-style-3dbf04f73278] { font-size: 3rem; margin-bottom: 16px; }
+[data-csp-style-926e4f74eec9] { font-size: 2rem; font-weight: 900; color: #fff; margin: 0 0 12px; }
+[data-csp-style-cac513d530ee] { color: #6b7280; font-size: 0.95rem; max-width: 520px; margin: 0 auto 24px; }
+[data-csp-style-0fcc60c86392] { display: inline-flex; align-items: center; gap: 6px; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); color: #34d399; font-size: 0.82rem; font-weight: 600; padding: 8px 18px; border-radius: 8px; text-decoration: none; }
+[data-csp-style-18809276c4d1] { display: flex; flex-direction: column; gap: 12px; }
+[data-csp-style-546646fbb5ef] { background: #0f0f1a; border: 1px solid #1e1e3a; border-radius: 12px; padding: 20px 24px; display: flex; align-items: center; gap: 16px; }
+[data-csp-style-4af48b6870b1] { font-size: 1.8rem; flex-shrink: 0; }
+[data-csp-style-396e68aca83e] { flex: 1; min-width: 0; }
+[data-csp-style-d31999a97252] { font-size: 1rem; font-weight: 700; color: #fff; }
+[data-csp-style-52cffad9b34b] { font-size: 0.82rem; color: #6b7280; margin-top: 2px; }
+[data-csp-style-3d1ac698bd9d] { text-align: right; flex-shrink: 0; }
+[data-csp-style-489caf36a271] { font-size: 0.72rem; color: #4b5563; margin-top: 4px; }
+[data-csp-style-9638aba278f8] { background: #0f0f1a; border: 1px solid #1e1e3a; border-radius: 16px; padding: 60px 40px; text-align: center; }
+[data-csp-style-55949a658a06] { font-size: 2.5rem; margin-bottom: 16px; }
+[data-csp-style-eec2185ec0ec] { color: #fff; font-weight: 700; font-size: 1rem; margin: 0 0 8px; }
+[data-csp-style-55bd40e8c325] { color: #4b5563; font-size: 0.85rem; margin: 0 0 24px; }
+[data-csp-style-5041d3be3a9c] { display: inline-flex; align-items: center; gap: 6px; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); color: #34d399; font-size: 0.85rem; font-weight: 600; padding: 10px 20px; border-radius: 8px; text-decoration: none; }
+[data-csp-style-1119667b5363] { text-align: center; color: #374151; font-size: 0.78rem; margin-top: 40px; }
+[data-csp-style-41fd5170edd6] { color: #6b7280; }
+.security-severity { display: inline-block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 10px; border-radius: 999px; }
+.security-severity-critical { background: rgba(220,38,38,0.15); color: #fca5a5; border: 1px solid rgba(220,38,38,0.3); }
+.security-severity-high { background: rgba(245,158,11,0.12); color: #fcd34d; border: 1px solid rgba(245,158,11,0.25); }
+.security-severity-medium { background: rgba(99,102,241,0.12); color: #a5b4fc; border: 1px solid rgba(99,102,241,0.25); }
+.security-severity-default { background: rgba(107,114,128,0.12); color: #9ca3af; border: 1px solid rgba(107,114,128,0.2); }
+</style>
+
+<div data-csp-style-16ba4b74f857>
 
   <!-- Header -->
-  <div style="text-align: center; margin-bottom: 56px;">
-    <div style="font-size: 3rem; margin-bottom: 16px;">🏆</div>
-    <h1 style="font-size: 2rem; font-weight: 900; color: #fff; margin: 0 0 12px;">Security Hall of Fame</h1>
-    <p style="color: #6b7280; font-size: 0.95rem; max-width: 520px; margin: 0 auto 24px;">
+  <div data-csp-style-2a9982091e2c>
+    <div data-csp-style-3dbf04f73278>🏆</div>
+    <h1 data-csp-style-926e4f74eec9>Security Hall of Fame</h1>
+    <p data-csp-style-cac513d530ee>
       We're grateful to the security researchers who have responsibly disclosed vulnerabilities and helped us keep Casual Heroes safe for everyone.
     </p>
-    <a href="/security/" style="display: inline-flex; align-items: center; gap: 6px; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); color: #34d399; font-size: 0.82rem; font-weight: 600; padding: 8px 18px; border-radius: 8px; text-decoration: none;">
+    <a href="/security/" data-csp-style-0fcc60c86392>
       <i class="fas fa-shield-halved"></i> View Security Policy
     </a>
   </div>
 
   {% if researchers %}
   <!-- Researcher list -->
-  <div style="display: flex; flex-direction: column; gap: 12px;">
+  <div data-csp-style-18809276c4d1>
     {% for r in researchers %}
-    <div style="background: #0f0f1a; border: 1px solid #1e1e3a; border-radius: 12px; padding: 20px 24px; display: flex; align-items: center; gap: 16px;">
-      <div style="font-size: 1.8rem; flex-shrink: 0;">{{ r.badge_emoji }}</div>
-      <div style="flex: 1; min-width: 0;">
-        <div style="font-size: 1rem; font-weight: 700; color: #fff;">{{ r.display_name }}</div>
+    <div data-csp-style-546646fbb5ef>
+      <div data-csp-style-4af48b6870b1>{{ r.badge_emoji }}</div>
+      <div data-csp-style-396e68aca83e>
+        <div data-csp-style-d31999a97252>{{ r.display_name }}</div>
         {% if r.finding %}
-        <div style="font-size: 0.82rem; color: #6b7280; margin-top: 2px;">{{ r.finding }}</div>
+        <div data-csp-style-52cffad9b34b>{{ r.finding }}</div>
         {% endif %}
       </div>
-      <div style="text-align: right; flex-shrink: 0;">
-        <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 10px; border-radius: 999px;
-          {% if r.severity == 'Critical' %}background: rgba(220,38,38,0.15); color: #fca5a5; border: 1px solid rgba(220,38,38,0.3);
-          {% elif r.severity == 'High' %}background: rgba(245,158,11,0.12); color: #fcd34d; border: 1px solid rgba(245,158,11,0.25);
-          {% elif r.severity == 'Medium' %}background: rgba(99,102,241,0.12); color: #a5b4fc; border: 1px solid rgba(99,102,241,0.25);
-          {% else %}background: rgba(107,114,128,0.12); color: #9ca3af; border: 1px solid rgba(107,114,128,0.2);
-          {% endif %}">
+      <div data-csp-style-3d1ac698bd9d>
+        <span class="security-severity {% if r.severity == 'Critical' %}security-severity-critical{% elif r.severity == 'High' %}security-severity-high{% elif r.severity == 'Medium' %}security-severity-medium{% else %}security-severity-default{% endif %}">
           {{ r.severity }}
         </span>
-        <div style="font-size: 0.72rem; color: #4b5563; margin-top: 4px;">{{ r.disclosed_date }}</div>
+        <div data-csp-style-489caf36a271>{{ r.disclosed_date }}</div>
       </div>
     </div>
     {% endfor %}
@@ -49,19 +74,19 @@
 
   {% else %}
   <!-- Empty state -->
-  <div style="background: #0f0f1a; border: 1px solid #1e1e3a; border-radius: 16px; padding: 60px 40px; text-align: center;">
-    <div style="font-size: 2.5rem; margin-bottom: 16px;">🔍</div>
-    <p style="color: #fff; font-weight: 700; font-size: 1rem; margin: 0 0 8px;">No entries yet</p>
-    <p style="color: #4b5563; font-size: 0.85rem; margin: 0 0 24px;">Be the first researcher to responsibly disclose a vulnerability and earn your spot here.</p>
-    <a href="mailto:security@casual-heroes.com" style="display: inline-flex; align-items: center; gap: 6px; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); color: #34d399; font-size: 0.85rem; font-weight: 600; padding: 10px 20px; border-radius: 8px; text-decoration: none;">
+  <div data-csp-style-9638aba278f8>
+    <div data-csp-style-55949a658a06>🔍</div>
+    <p data-csp-style-eec2185ec0ec>No entries yet</p>
+    <p data-csp-style-55bd40e8c325>Be the first researcher to responsibly disclose a vulnerability and earn your spot here.</p>
+    <a href="mailto:security@casual-heroes.com" data-csp-style-5041d3be3a9c>
       <i class="fas fa-envelope"></i> Report a Vulnerability
     </a>
   </div>
   {% endif %}
 
   <!-- Footer note -->
-  <p style="text-align: center; color: #374151; font-size: 0.78rem; margin-top: 40px;">
-    Listings are published with the researcher's consent. <a href="/security/" style="color: #6b7280;">Read our security policy.</a>
+  <p data-csp-style-1119667b5363>
+    Listings are published with the researcher's consent. <a href="/security/" data-csp-style-41fd5170edd6>Read our security policy.</a>
   </p>
 
 </div>

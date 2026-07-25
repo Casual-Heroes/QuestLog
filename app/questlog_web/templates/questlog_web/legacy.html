@@ -3,6 +3,11 @@
 {% block title %}Legacy Mark | QuestLog{% endblock %}
 
 {% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-3a2a84d2b764] { top: 0px; left: 0; }
+</style>
+
 <div class="max-w-3xl mx-auto px-4 py-8">
 
   <!-- Header -->
@@ -34,8 +39,7 @@
         <span class="{{ next_mark.color }} font-semibold">{{ next_mark.name }} in {{ points_to_next }} pts</span>
       </div>
       <div class="w-full bg-neutral-700 rounded-full h-2.5">
-        <div class="h-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-700"
-             style="width: {{ progress_pct }}%"></div>
+        <div class="h-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-700 csp-width-{{ progress_pct }}"></div>
       </div>
       {% else %}
       <div class="text-sm text-yellow-400 font-semibold flex items-center gap-2">
@@ -81,7 +85,7 @@
 
       <!-- Avatar position indicator -->
       {% if web_user %}
-      <div id="legacy-avatar-pin" class="absolute z-20 flex flex-col items-center pointer-events-none" style="top: 0px; left: 0;">
+      <div id="legacy-avatar-pin" class="absolute z-20 flex flex-col items-center pointer-events-none" data-csp-style-3a2a84d2b764>
         <a href="{% url 'questlog_web_public_profile' web_user.username %}"
            class="pointer-events-auto flex flex-col items-center gap-0.5 group"
            title="View your public Legacy profile">
@@ -103,7 +107,7 @@
   </div>
 
   {% if web_user %}
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
   function positionLegacyPin() {
     var tier = {{ current_tier }};
     var pct  = {{ progress_pct }};
@@ -126,7 +130,7 @@
       pinX = curCenterX + (nxtCenterX - curCenterX) * (pct / 100);
     }
 
-    pin.style.left = (pinX - pin.offsetWidth / 2) + 'px';
+    cspSetStyle(pin, 'left', (pinX - pin.offsetWidth / 2) + 'px');
   }
 
   // Run after all images have loaded so getBoundingClientRect() is accurate

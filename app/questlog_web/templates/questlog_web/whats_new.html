@@ -6,7 +6,7 @@
 {% block og_description %}Platform updates, feature releases, and announcements from the Casual Heroes team.{% endblock %}
 
 {% block web_content %}
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .ann-body h1,.ann-body h2,.ann-body h3,.ann-body h4 { color:#fff; font-weight:600; margin-top:1.1em; margin-bottom:.3em; }
 .ann-body h1 { font-size:1.25rem; }
 .ann-body h2 { font-size:1.1rem; }
@@ -23,6 +23,8 @@
 .ann-body blockquote { border-left:3px solid #6366f1; padding-left:12px; color:#9ca3af; margin:.75em 0; }
 .ann-body hr { border:none; border-top:1px solid #404040; margin:1em 0; }
 .ann-body strong,.ann-body b { color:#f3f4f6; font-weight:600; }
+
+[data-csp-style-9256b18f47d1] { font-size:9px }
 </style>
 <div class="max-w-4xl mx-auto px-4 lg:px-6">
 
@@ -36,7 +38,7 @@
         <p class="text-gray-400 mt-1 text-sm">Platform updates, features, and announcements from the Casual Heroes team.</p>
       </div>
       {% if web_user and web_user.is_admin %}
-      <button onclick="openNewAnnouncement()"
+      <button data-csp-click="openNewAnnouncement()"
               class="flex items-center gap-2 px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white text-sm font-medium rounded-lg transition-colors">
         <i class="fas fa-bullhorn"></i> Post Announcement
       </button>
@@ -84,8 +86,8 @@
         </div>
         {% if web_user and web_user.is_admin %}
         <div class="flex items-center gap-1 flex-shrink-0">
-          <button onclick="editAnnouncement({{ ann.id }})" class="p-1.5 text-gray-600 hover:text-white rounded-lg hover:bg-neutral-800 transition text-xs"><i class="fas fa-edit"></i></button>
-          <button onclick="deleteAnnouncement({{ ann.id }})" class="p-1.5 text-gray-600 hover:text-red-400 rounded-lg hover:bg-neutral-800 transition text-xs"><i class="fas fa-trash"></i></button>
+          <button data-csp-click="editAnnouncement({{ ann.id }})" class="p-1.5 text-gray-600 hover:text-white rounded-lg hover:bg-neutral-800 transition text-xs"><i class="fas fa-edit"></i></button>
+          <button data-csp-click="deleteAnnouncement({{ ann.id }})" class="p-1.5 text-gray-600 hover:text-red-400 rounded-lg hover:bg-neutral-800 transition text-xs"><i class="fas fa-trash"></i></button>
         </div>
         {% endif %}
       </div>
@@ -100,7 +102,7 @@
         {% if ann.media_items %}
         <div class="mt-3 {% if ann.media_items|length == 1 %}block{% else %}grid grid-cols-2 gap-2{% endif %}">
           {% for item in ann.media_items %}
-          <img src="{{ item.url }}" class="rounded-xl w-full {% if ann.media_items|length == 1 %}max-h-96{% else %}max-h-52{% endif %} object-contain bg-neutral-800 cursor-pointer hover:opacity-90 transition" alt="" loading="lazy" onclick="openLightbox(this.src)">
+          <img src="{{ item.url }}" class="rounded-xl w-full {% if ann.media_items|length == 1 %}max-h-96{% else %}max-h-52{% endif %} object-contain bg-neutral-800 cursor-pointer hover:opacity-90 transition" alt="" loading="lazy" data-csp-click="openLightbox(this.src)">
           {% endfor %}
         </div>
         {% endif %}
@@ -134,7 +136,7 @@
   <div class="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
     <div class="flex items-center justify-between p-5 border-b border-neutral-800">
       <h3 id="annModalTitle" class="text-lg font-semibold text-white">Post Announcement</h3>
-      <button onclick="closeAnnModal()" class="text-gray-500 hover:text-white"><i class="fas fa-times"></i></button>
+      <button data-csp-click="closeAnnModal()" class="text-gray-500 hover:text-white"><i class="fas fa-times"></i></button>
     </div>
     <div class="p-5 space-y-4">
       <!-- Title -->
@@ -166,22 +168,22 @@
         <label class="block text-xs font-medium text-gray-400 mb-1">Body <span class="text-gray-500">(Markdown - **bold**, *italic*, _underline_, ## Heading, - list)</span></label>
         <!-- Formatting toolbar -->
         <div class="flex items-center gap-0.5 mb-1 bg-neutral-800 border border-neutral-700 rounded-t-lg px-2 py-1.5 border-b-0">
-          <button type="button" onclick="annFmt('bold')" title="Bold (**text**)" class="px-2 py-1 text-sm font-bold text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition"><b>B</b></button>
-          <button type="button" onclick="annFmt('italic')" title="Italic (*text*)" class="px-2 py-1 text-sm italic text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition"><i>I</i></button>
-          <button type="button" onclick="annFmt('underline')" title="Underline (<u>text</u>)" class="px-2 py-1 text-sm underline text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition">U</button>
+          <button type="button" data-csp-click="annFmt('bold')" title="Bold (**text**)" class="px-2 py-1 text-sm font-bold text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition"><b>B</b></button>
+          <button type="button" data-csp-click="annFmt('italic')" title="Italic (*text*)" class="px-2 py-1 text-sm italic text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition"><i>I</i></button>
+          <button type="button" data-csp-click="annFmt('underline')" title="Underline (<u>text</u>)" class="px-2 py-1 text-sm underline text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition">U</button>
           <div class="w-px h-4 bg-neutral-700 mx-1"></div>
-          <button type="button" onclick="annFmt('h2')" title="Heading" class="px-2 py-1 text-xs font-bold text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition">H2</button>
-          <button type="button" onclick="annFmt('h3')" title="Subheading" class="px-2 py-1 text-xs font-bold text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition">H3</button>
+          <button type="button" data-csp-click="annFmt('h2')" title="Heading" class="px-2 py-1 text-xs font-bold text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition">H2</button>
+          <button type="button" data-csp-click="annFmt('h3')" title="Subheading" class="px-2 py-1 text-xs font-bold text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition">H3</button>
           <div class="w-px h-4 bg-neutral-700 mx-1"></div>
-          <button type="button" onclick="annFmt('ul')" title="Bullet list" class="px-2 py-1 text-xs text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition"><i class="fas fa-list-ul"></i></button>
-          <button type="button" onclick="annFmt('ol')" title="Numbered list" class="px-2 py-1 text-xs text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition"><i class="fas fa-list-ol"></i></button>
+          <button type="button" data-csp-click="annFmt('ul')" title="Bullet list" class="px-2 py-1 text-xs text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition"><i class="fas fa-list-ul"></i></button>
+          <button type="button" data-csp-click="annFmt('ol')" title="Numbered list" class="px-2 py-1 text-xs text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition"><i class="fas fa-list-ol"></i></button>
           <div class="w-px h-4 bg-neutral-700 mx-1"></div>
-          <button type="button" onclick="annFmt('code')" title="Inline code" class="px-2 py-1 text-xs font-mono text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition">&lt;/&gt;</button>
-          <button type="button" onclick="annFmt('link')" title="Link" class="px-2 py-1 text-xs text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition"><i class="fas fa-link"></i></button>
+          <button type="button" data-csp-click="annFmt('code')" title="Inline code" class="px-2 py-1 text-xs font-mono text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition">&lt;/&gt;</button>
+          <button type="button" data-csp-click="annFmt('link')" title="Link" class="px-2 py-1 text-xs text-gray-300 hover:text-white hover:bg-neutral-700 rounded transition"><i class="fas fa-link"></i></button>
         </div>
         <textarea id="annBody" rows="10" placeholder="Write your announcement..."
                   class="w-full bg-neutral-800 border border-neutral-700 rounded-b-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 resize-y"
-                  oninput="annCheckPost()" onpaste="annHandlePaste(event)"></textarea>
+                  data-csp-input="annCheckPost()" data-csp-paste="annHandlePaste(event)"></textarea>
       </div>
       <!-- Multi-media preview grid -->
       <div id="annMediaGrid" class="flex flex-wrap gap-2"></div>
@@ -190,28 +192,28 @@
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-500/15 text-indigo-300 rounded-full text-xs font-medium">
           <i class="fas fa-gamepad text-xs"></i>
           <span id="annGameTagName"></span>
-          <button onclick="annClearGameTag()" class="ml-0.5 hover:text-red-400"><i class="fas fa-times text-xs"></i></button>
+          <button data-csp-click="annClearGameTag()" class="ml-0.5 hover:text-red-400"><i class="fas fa-times text-xs"></i></button>
         </span>
       </div>
       <!-- GIF picker -->
       <div id="annGifPicker" class="hidden bg-neutral-800 border border-neutral-700 rounded-xl p-3">
-        <input id="annGifSearch" type="text" placeholder="Search GIFs..." oninput="annSearchGifs(this.value)"
+        <input id="annGifSearch" type="text" placeholder="Search GIFs..." data-csp-input="annSearchGifs(this.value)"
                class="w-full bg-neutral-700 border-0 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none mb-2">
         <div id="annGifResults" class="grid grid-cols-3 gap-2 max-h-48 overflow-y-auto"></div>
       </div>
       <!-- Emoji picker -->
       <div id="annEmojiPicker" class="hidden bg-neutral-800 border border-neutral-700 rounded-xl p-3 max-h-52 overflow-y-auto">
         <div class="flex gap-1 mb-2 border-b border-neutral-700 pb-2 flex-wrap">
-          <button onclick="annShowEmojiCat('gaming',event)" class="ann-emoji-cat text-xs px-2 py-1 rounded bg-neutral-700 text-white">🎮 Gaming</button>
-          <button onclick="annShowEmojiCat('faces',event)" class="ann-emoji-cat text-xs px-2 py-1 rounded text-gray-400">😀 Faces</button>
-          <button onclick="annShowEmojiCat('symbols',event)" class="ann-emoji-cat text-xs px-2 py-1 rounded text-gray-400">❤ Symbols</button>
-          <button onclick="annShowEmojiCat('custom',event)" class="ann-emoji-cat text-xs px-2 py-1 rounded text-gray-400">✨ Custom</button>
+          <button data-csp-click="annShowEmojiCat('gaming',event)" class="ann-emoji-cat text-xs px-2 py-1 rounded bg-neutral-700 text-white">🎮 Gaming</button>
+          <button data-csp-click="annShowEmojiCat('faces',event)" class="ann-emoji-cat text-xs px-2 py-1 rounded text-gray-400">😀 Faces</button>
+          <button data-csp-click="annShowEmojiCat('symbols',event)" class="ann-emoji-cat text-xs px-2 py-1 rounded text-gray-400">❤ Symbols</button>
+          <button data-csp-click="annShowEmojiCat('custom',event)" class="ann-emoji-cat text-xs px-2 py-1 rounded text-gray-400">✨ Custom</button>
         </div>
         <div id="annEmojiGrid" class="grid grid-cols-8 gap-1"></div>
       </div>
       <!-- Game search -->
       <div id="annGameSearch" class="hidden bg-neutral-800 border border-neutral-700 rounded-xl p-3">
-        <input id="annGameSearchInput" type="text" placeholder="Search games..." oninput="annSearchGames(this.value)"
+        <input id="annGameSearchInput" type="text" placeholder="Search games..." data-csp-input="annSearchGames(this.value)"
                class="w-full bg-neutral-700 border-0 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none mb-2">
         <div id="annGameResults" class="space-y-1 max-h-40 overflow-y-auto"></div>
       </div>
@@ -222,15 +224,15 @@
         <div class="flex items-center gap-0">
           <label class="cursor-pointer flex items-center text-gray-500 hover:text-green-400 p-1.5 rounded-lg hover:bg-neutral-700 transition" title="Upload photo">
             <i class="fas fa-image text-sm"></i>
-            <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" onchange="annHandleImageUpload(this)">
+            <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" data-csp-change="annHandleImageUpload(this)">
           </label>
-          <button type="button" onclick="annToggleGif()" title="GIF" class="text-gray-500 hover:text-purple-400 p-1.5 rounded-lg hover:bg-neutral-700 text-xs font-bold transition">GIF</button>
-          <button type="button" onclick="annToggleEmoji()" title="Emoji" class="text-gray-500 hover:text-yellow-400 p-1.5 rounded-lg hover:bg-neutral-700 transition"><i class="fas fa-smile text-sm"></i></button>
-          <button type="button" onclick="annToggleGame()" title="Tag a game" class="text-gray-500 hover:text-indigo-400 p-1.5 rounded-lg hover:bg-neutral-700 transition"><i class="fas fa-gamepad text-sm"></i></button>
+          <button type="button" data-csp-click="annToggleGif()" title="GIF" class="text-gray-500 hover:text-purple-400 p-1.5 rounded-lg hover:bg-neutral-700 text-xs font-bold transition">GIF</button>
+          <button type="button" data-csp-click="annToggleEmoji()" title="Emoji" class="text-gray-500 hover:text-yellow-400 p-1.5 rounded-lg hover:bg-neutral-700 transition"><i class="fas fa-smile text-sm"></i></button>
+          <button type="button" data-csp-click="annToggleGame()" title="Tag a game" class="text-gray-500 hover:text-indigo-400 p-1.5 rounded-lg hover:bg-neutral-700 transition"><i class="fas fa-gamepad text-sm"></i></button>
         </div>
         <div class="flex items-center gap-3">
-          <button onclick="closeAnnModal()" class="px-4 py-2 text-sm text-gray-400 hover:text-white rounded-lg hover:bg-neutral-800 transition">Cancel</button>
-          <button id="annSaveBtn" onclick="saveAnnouncement()" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition">Post</button>
+          <button data-csp-click="closeAnnModal()" class="px-4 py-2 text-sm text-gray-400 hover:text-white rounded-lg hover:bg-neutral-800 transition">Cancel</button>
+          <button id="annSaveBtn" data-csp-click="saveAnnouncement()" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition">Post</button>
         </div>
       </div>
     </div>
@@ -238,7 +240,7 @@
 </div>
 {% endif %}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('.ann-ts').forEach(function(el) {
     const ts = parseInt(el.dataset.ts);
@@ -379,7 +381,7 @@ function annRenderMediaGrid() {
     const rm = document.createElement('button');
     rm.type = 'button';
     rm.className = 'absolute top-1 right-1 bg-black/70 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs hover:bg-red-600 transition';
-    rm.innerHTML = '<i class="fas fa-times" style="font-size:9px"></i>';
+    rm.innerHTML = '<i class="fas fa-times" data-csp-style-9256b18f47d1></i>';
     rm.onclick = function() { _annMediaItems.splice(idx, 1); annRenderMediaGrid(); annCheckPost(); };
     wrap.appendChild(img); wrap.appendChild(rm);
     grid.appendChild(wrap);

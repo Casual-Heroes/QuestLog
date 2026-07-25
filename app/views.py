@@ -1,31 +1,25 @@
+import os
+
+
 def home(request):
-    if request.get_host().split(':')[0].lower() == 'questlog.casual-heroes.com':
+    host = request.get_host().split(':')[0].lower()
+    environment = os.getenv('QUESTLOG_ENVIRONMENT', 'production').strip().lower()
+    preview_questlog = (
+        environment != 'production'
+        and os.getenv('QUESTLOG_PREVIEW_DOMAIN', '').strip() == '1'
+    )
+    if host == 'questlog.casual-heroes.com' or preview_questlog:
         from app.questlog_web.helpers import get_web_user
-        from app.questlog_web.models import WebCommunity
-        from app.db import get_db_session as _gds
+        from app.questlog_web.landing_context import build_public_landing_context
         web_user = get_web_user(request)
-        primary_community = None
-        try:
-            with _gds() as db:
-                c = db.query(WebCommunity).filter_by(
-                    is_primary=True, network_status='approved',
-                    is_active=True, owner_id=1,
-                ).first()
-                if c:
-                    plat = c.platform.value if hasattr(c.platform, 'value') else str(c.platform)
-                    primary_community = {
-                        'name': c.name, 'platform': plat,
-                        'icon_url': c.icon_url or '',
-                        'invite_url': c.invite_url or '',
-                        'short_description': c.short_description or '',
-                    }
-        except Exception:
-            pass
-        return render(request, 'questlog_web/landing.html', {
+        if web_user:
+            return redirect('/discover/')
+        context = {
             'web_user': web_user,
             'active_page': 'home',
-            'primary_community': primary_community,
-        })
+        }
+        context.update(build_public_landing_context())
+        return render(request, 'questlog_web/landing.html', context)
     return render(request, 'index.html')
 
 def ql_legacy_redirect(request, rest):
@@ -41,7 +35,6 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
 from dotenv import load_dotenv
-import os
 import asyncio
 import logging
 
@@ -23780,7 +23773,7 @@ def clear_network_creator_of_month(request):
 
 @csrf_exempt
 @require_http_methods(["POST"])
-@ratelimit(key='ip', rate='30/m', method='POST', block=True)
+@ratelimit(key='ip', rate='30/m', method='POST', block=False)
 def csp_violation_report(request):
     """
     Endpoint to receive CSP violation reports.
@@ -23788,6 +23781,12 @@ def csp_violation_report(request):
     Rate limited to 30/minute per IP to prevent log spam attacks.
     """
     import json as json_lib
+    if getattr(request, 'limited', False):
+        # Browsers can emit a burst of duplicate reports while a page loads.
+        # Silently accept reports over the logging budget so CSP telemetry
+        # never creates a second wave of visible 403 errors.
+        return HttpResponse(status=204)
+
     try:
         # Parse CSP violation report
         report = json_lib.loads(request.body.decode('utf-8'))
@@ -23806,7 +23805,9 @@ def csp_violation_report(request):
             f"source={source_file}:{line_number}"
         )
 
-        return JsonResponse({'status': 'ok'}, status=204)
+        # A 204 response cannot contain a body. Returning JsonResponse here
+        # caused browsers to report ERR_INVALID_HTTP_RESPONSE.
+        return HttpResponse(status=204)
 
     except Exception as e:
         logger.error(f"Error processing CSP violation report: {e}", exc_info=True)

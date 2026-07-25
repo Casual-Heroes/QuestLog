@@ -4,7 +4,12 @@
 {% block title %}Creator Profile - QuestLog{% endblock %}
 
 {% block web_content %}
-<script>
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-642fb0646901] { width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block; }
+</style>
+
+<script nonce="{{ request.csp_nonce }}">
   const CSRF_TOKEN = '{{ csrf_token }}';
   async function disconnectPlatform(url, name) {
     if (!confirm('Disconnect ' + name + '? You can reconnect anytime.')) return;
@@ -81,7 +86,7 @@
           {% if profile and profile.twitch_user_id %}
           <div class="flex items-center gap-3">
             <span class="text-green-400 text-sm"><i class="fas fa-check-circle mr-1"></i>Connected</span>
-            <button type="button" onclick="disconnectPlatform('{% url 'questlog_web_twitch_unlink' %}', 'Twitch')" class="text-red-400 hover:text-red-300 text-xs font-medium transition">Disconnect</button>
+            <button type="button" data-csp-click="disconnectPlatform('{% url 'questlog_web_twitch_unlink' %}', 'Twitch')" class="text-red-400 hover:text-red-300 text-xs font-medium transition">Disconnect</button>
           </div>
           {% elif twitch_configured %}
           <div class="flex items-center gap-3">
@@ -117,7 +122,7 @@
           {% if profile and profile.kick_user_id %}
           <div class="flex items-center gap-3">
             <span class="text-green-400 text-sm"><i class="fas fa-check-circle mr-1"></i>Connected</span>
-            <button type="button" onclick="disconnectPlatform('{% url 'questlog_web_kick_unlink' %}', 'Kick')" class="text-red-400 hover:text-red-300 text-xs font-medium transition">Disconnect</button>
+            <button type="button" data-csp-click="disconnectPlatform('{% url 'questlog_web_kick_unlink' %}', 'Kick')" class="text-red-400 hover:text-red-300 text-xs font-medium transition">Disconnect</button>
           </div>
           {% elif kick_configured %}
           <a href="{% url 'questlog_web_kick_link' %}" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
@@ -144,7 +149,7 @@
           {% if profile and profile.youtube_channel_id %}
           <div class="flex items-center gap-3">
             <span class="text-green-400 text-sm"><i class="fas fa-check-circle mr-1"></i>Connected</span>
-            <button type="button" onclick="disconnectPlatform('{% url 'questlog_web_youtube_unlink' %}', 'YouTube')" class="text-red-400 hover:text-red-300 text-xs font-medium transition">Disconnect</button>
+            <button type="button" data-csp-click="disconnectPlatform('{% url 'questlog_web_youtube_unlink' %}', 'YouTube')" class="text-red-400 hover:text-red-300 text-xs font-medium transition">Disconnect</button>
           </div>
           {% elif youtube_configured %}
           <div class="flex items-center gap-3">
@@ -193,7 +198,7 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-red-500 focus:outline-none">
           {% if profile and profile.banner_url %}
           <div class="mt-2 rounded-lg overflow-hidden h-16 bg-neutral-800">
-            <img src="{{ profile.banner_url }}" class="w-full h-full object-cover" onerror="this.parentElement.style.display='none'">
+            <img src="{{ profile.banner_url }}" class="w-full h-full object-cover" data-hide-parent-on-error>
           </div>
           {% endif %}
         </div>
@@ -203,6 +208,36 @@
         <textarea id="bio" name="bio" rows="10"
                   placeholder="Tell people about yourself, what you stream/create, etc."
                   class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-red-500 focus:outline-none resize-y">{{ profile.bio|default:"" }}</textarea>
+      </div>
+    </div>
+
+    <!-- Creator focus -->
+    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+      <h2 class="text-lg font-semibold text-white mb-2">
+        <i class="fas fa-bullseye text-emerald-400 mr-2"></i>Help Viewers Find You
+      </h2>
+      <p class="text-sm text-gray-400 mb-5">Choose what you create and list the games you cover. QuestLog uses this to match your profile with players who share those games.</p>
+
+      <div>
+        <label class="text-sm text-gray-300 mb-2 block">Creator types</label>
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
+          {% for value, icon in creator_type_choices %}
+          <label class="flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-800/60 px-3 py-2.5 cursor-pointer hover:border-emerald-500/40 transition">
+            <input type="checkbox" class="creator-category rounded bg-neutral-700 border-neutral-600 text-emerald-500 focus:ring-emerald-500"
+                   value="{{ value }}" {% if value in creator_categories %}checked{% endif %}>
+            <i class="{{ icon }} w-4 text-center text-gray-500"></i>
+            <span class="text-xs font-medium text-gray-300">{{ value }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="mt-5">
+        <label class="text-sm text-gray-300 mb-2 block" for="creatorGames">Games you create content for</label>
+        <input type="text" id="creatorGames" value="{{ creator_games_text }}"
+               placeholder="Elden Ring, Final Fantasy XIV, Palworld"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-emerald-500 focus:outline-none">
+        <p class="mt-1.5 text-xs text-gray-500">Separate games with commas. Add up to 12. These power game matching and creator filters.</p>
       </div>
     </div>
 
@@ -227,7 +262,7 @@
       <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Community Servers</p>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
         <div>
-          <label class="text-sm text-gray-300 mb-2 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block;" alt="Fluxer">Fluxer</label>
+          <label class="text-sm text-gray-300 mb-2 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer">Fluxer</label>
           <input type="url" id="fluxerUrl" name="fluxer_url" value="{{ profile.fluxer_url|default:'' }}"
                  placeholder="https://fluxer.gg/yourinvite"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-yellow-500 focus:outline-none">
@@ -280,6 +315,12 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-blue-500 focus:outline-none">
         </div>
         <div>
+          <label class="text-sm text-gray-300 mb-2 block"><i class="fas fa-cloud text-sky-400 mr-1"></i>Bluesky</label>
+          <input type="url" id="blueskyUrl" name="bluesky_url" value="{{ profile.bluesky_url|default:'' }}"
+                 placeholder="https://bsky.app/profile/yourhandle"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-sky-500 focus:outline-none">
+        </div>
+        <div>
           <label class="text-sm text-gray-300 mb-2 block"><i class="fab fa-tiktok text-pink-400 mr-1"></i>TikTok</label>
           <input type="url" id="tiktokUrl" name="tiktok_url" value="{{ profile.tiktok_url|default:'' }}"
                  placeholder="https://tiktok.com/@yourhandle"
@@ -316,7 +357,10 @@
           <input type="checkbox" id="allowDiscovery" name="allow_discovery"
                  {% if not profile or profile.allow_discovery %}checked{% endif %}
                  class="rounded bg-neutral-700 border-neutral-600 text-red-500 focus:ring-red-500">
-          <span class="text-sm text-gray-300">Show my creator profile in the Featured Creators directory</span>
+          <div>
+            <span class="text-sm text-gray-300">Show my profile in Creator Discovery and include me in creator spotlights</span>
+            <p class="text-xs text-gray-500 mt-0.5">Spotlights use discoverable profiles with connected creator links, then favor creators who have been featured least recently.</p>
+          </div>
         </label>
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="showSteamOnProfile" name="show_steam_on_profile"
@@ -372,7 +416,7 @@
       </div>
 
       <div id="scheduleSlots" class="space-y-2 mb-3"></div>
-      <button type="button" onclick="addScheduleSlot()"
+      <button type="button" data-csp-click="addScheduleSlot()"
               class="flex items-center gap-2 text-sm text-indigo-400 hover:text-indigo-300 transition">
         <i class="fas fa-plus-circle"></i> Add Time Slot
       </button>
@@ -390,7 +434,7 @@
   </form>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.getElementById('creatorForm').addEventListener('submit', async (e) => {
   e.preventDefault();
 
@@ -404,7 +448,10 @@ document.getElementById('creatorForm').addEventListener('submit', async (e) => {
     avatar_url: document.getElementById('avatarUrl').value || null,
     banner_url: document.getElementById('bannerUrl') ? (document.getElementById('bannerUrl').value || null) : undefined,
     bio: document.getElementById('bio').value || null,
+    categories: Array.from(document.querySelectorAll('.creator-category:checked')).map((el) => el.value),
+    games: document.getElementById('creatorGames').value.split(',').map((value) => value.trim()).filter(Boolean),
     twitter_url: val('twitterUrl'),
+    bluesky_url: val('blueskyUrl'),
     tiktok_url: val('tiktokUrl'),
     instagram_url: val('instagramUrl'),
     facebook_url: val('facebookUrl'),
@@ -478,7 +525,7 @@ function addScheduleSlot(day, start, end) {
     <input type="time" value="${s}" class="sch-start bg-neutral-800 border border-neutral-700 rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none">
     <span class="text-gray-500 text-xs">to</span>
     <input type="time" value="${e}" class="sch-end bg-neutral-800 border border-neutral-700 rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none">
-    <button type="button" onclick="this.closest('.flex').remove()" class="text-gray-600 hover:text-red-400 transition"><i class="fas fa-trash text-sm"></i></button>
+    <button type="button" data-remove-closest=".flex" class="text-gray-600 hover:text-red-400 transition"><i class="fas fa-trash text-sm"></i></button>
   `;
   container.appendChild(row);
 }

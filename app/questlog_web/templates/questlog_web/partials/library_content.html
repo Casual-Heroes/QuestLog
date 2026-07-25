@@ -14,6 +14,24 @@
   </div>
   {% else %}
 
+  <div class="mb-5 flex flex-col gap-4 rounded-2xl border border-indigo-500/20 bg-gradient-to-br from-indigo-950/35 via-neutral-900 to-neutral-950 p-5 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-400">My games</p>
+      <h1 class="mt-1 text-2xl font-black text-white">Your library, organized around how you play.</h1>
+      <p class="mt-1 max-w-2xl text-sm text-gray-400">Track favorites, choose what is next, and tell QuestLog when you want people to join you.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="{% url 'questlog_web_steamquest' %}"
+         class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-500">
+        <i class="fas fa-dice"></i>Choose for me
+      </a>
+      <a href="{% url 'questlog_web_games' %}"
+         class="inline-flex items-center gap-2 rounded-xl border border-neutral-700 bg-neutral-800 px-4 py-2.5 text-sm font-semibold text-gray-200 transition hover:bg-neutral-700 hover:text-white">
+        <i class="fas fa-compass text-emerald-400"></i>Discover games
+      </a>
+    </div>
+  </div>
+
   <!-- SECTION 1: Favorites -->
   <div class="bg-neutral-900 border border-yellow-700/30 rounded-2xl p-5 mb-5">
     <div class="flex items-center justify-between mb-1">
@@ -82,11 +100,11 @@
       </div>
       <div class="flex items-center gap-2">
         {% if web_user and web_user.steam_id %}
-        <button id="steam-import-btn" onclick="syncSteamLibrary()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-700 hover:bg-neutral-600 text-gray-200 transition flex items-center gap-1.5">
+        <button id="steam-import-btn" data-csp-click="syncSteamLibrary()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-700 hover:bg-neutral-600 text-gray-200 transition flex items-center gap-1.5">
           <i class="fab fa-steam"></i> Sync Steam
         </button>
         {% endif %}
-        <button onclick="openAddModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition flex items-center gap-1.5">
+        <button data-csp-click="openAddModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition flex items-center gap-1.5">
           <i class="fas fa-plus"></i> Add Game
         </button>
       </div>
@@ -96,17 +114,17 @@
     <div class="relative mb-4">
       <input id="lib-search" type="text" placeholder="Search your library..." autocomplete="off"
              class="w-full bg-neutral-800 border border-neutral-700 text-white rounded-xl px-4 py-2 pr-9 text-sm focus:outline-none focus:border-indigo-500 placeholder-gray-600"
-             oninput="filterLibrary(this.value)">
+             data-csp-input="filterLibrary(this.value)">
       <i class="fas fa-search absolute right-3 top-2.5 text-gray-500 text-sm pointer-events-none"></i>
     </div>
 
     <!-- Status filter tabs -->
     <div class="flex gap-2 flex-wrap mb-5">
-      <button id="tab-all" class="lib-tab-btn active-tab px-3 py-1.5 rounded-lg text-xs font-semibold border transition" onclick="switchTab('')">All (<span id="cnt-all">0</span>)</button>
-      <button id="tab-playing" class="lib-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 text-gray-400 border border-neutral-700 hover:border-green-500/50 hover:text-green-300 transition flex items-center gap-1.5" onclick="switchTab('playing')"><span class="w-2 h-2 rounded-full bg-green-500 inline-block"></span> Playing (<span id="cnt-playing">0</span>)</button>
-      <button id="tab-played" class="lib-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 text-gray-400 border border-neutral-700 hover:border-blue-500/50 hover:text-blue-300 transition flex items-center gap-1.5" onclick="switchTab('played')"><i class="fas fa-check text-[10px]"></i> Played (<span id="cnt-played">0</span>)</button>
-      <button id="tab-backlog" class="lib-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 text-gray-400 border border-neutral-700 hover:border-purple-500/50 hover:text-purple-300 transition flex items-center gap-1.5" onclick="switchTab('backlog')"><i class="fas fa-clock text-[10px]"></i> Backlog (<span id="cnt-backlog">0</span>)</button>
-      <button id="tab-play_together" class="lib-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 text-gray-400 border border-neutral-700 hover:border-orange-500/50 hover:text-orange-300 transition flex items-center gap-1.5" onclick="switchTab('play_together')"><i class="fas fa-users text-[10px]"></i> Want to Play (<span id="cnt-play_together">0</span>)</button>
+      <button id="tab-all" class="lib-tab-btn active-tab px-3 py-1.5 rounded-lg text-xs font-semibold border transition" data-csp-click="switchTab('')">All (<span id="cnt-all">0</span>)</button>
+      <button id="tab-playing" class="lib-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 text-gray-400 border border-neutral-700 hover:border-green-500/50 hover:text-green-300 transition flex items-center gap-1.5" data-csp-click="switchTab('playing')"><span class="w-2 h-2 rounded-full bg-green-500 inline-block"></span> Playing (<span id="cnt-playing">0</span>)</button>
+      <button id="tab-played" class="lib-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 text-gray-400 border border-neutral-700 hover:border-blue-500/50 hover:text-blue-300 transition flex items-center gap-1.5" data-csp-click="switchTab('played')"><i class="fas fa-check text-[10px]"></i> Played (<span id="cnt-played">0</span>)</button>
+      <button id="tab-backlog" class="lib-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 text-gray-400 border border-neutral-700 hover:border-purple-500/50 hover:text-purple-300 transition flex items-center gap-1.5" data-csp-click="switchTab('backlog')"><i class="fas fa-clock text-[10px]"></i> Backlog (<span id="cnt-backlog">0</span>)</button>
+      <button id="tab-play_together" class="lib-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 text-gray-400 border border-neutral-700 hover:border-orange-500/50 hover:text-orange-300 transition flex items-center gap-1.5" data-csp-click="switchTab('play_together')"><i class="fas fa-users text-[10px]"></i> Want to Play (<span id="cnt-play_together">0</span>)</button>
     </div>
 
     <!-- Game grid -->
@@ -132,7 +150,7 @@
   <div class="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-md shadow-2xl">
     <div class="flex items-center justify-between px-6 py-4 border-b border-neutral-800">
       <h3 class="text-white font-bold text-lg">Add to Library</h3>
-      <button onclick="closeAddModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button data-csp-click="closeAddModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
     <div class="p-6 space-y-4">
       <div>
@@ -140,7 +158,7 @@
         <div class="relative">
           <input id="modal-search" type="text" placeholder="Type to search IGDB..."
                  class="w-full bg-neutral-800 border border-neutral-700 text-white rounded-xl px-4 py-2.5 pr-10 text-sm focus:outline-none focus:border-indigo-500 placeholder-gray-600"
-                 oninput="debounceSearch(this.value)">
+                 data-csp-input="debounceSearch(this.value)">
           <i id="search-spinner" class="fas fa-spinner fa-spin absolute right-3 top-3 text-indigo-400 hidden"></i>
         </div>
         <div id="search-results" class="hidden mt-1 bg-neutral-800 border border-neutral-700 rounded-xl overflow-hidden max-h-56 overflow-y-auto"></div>
@@ -151,7 +169,7 @@
           <p id="preview-name" class="text-white font-medium text-sm truncate"></p>
           <p id="preview-meta" class="text-gray-500 text-xs"></p>
         </div>
-        <button onclick="clearSelection()" class="text-gray-600 hover:text-red-400 transition text-sm flex-shrink-0"><i class="fas fa-times-circle"></i></button>
+        <button data-csp-click="clearSelection()" class="text-gray-600 hover:text-red-400 transition text-sm flex-shrink-0"><i class="fas fa-times-circle"></i></button>
       </div>
       <div id="manual-name-row">
         <label class="text-xs text-gray-400 uppercase tracking-wide mb-1.5 block">Or Enter Name Manually</label>
@@ -169,21 +187,21 @@
       </div>
     </div>
     <div class="px-6 pb-6 flex gap-3">
-      <button onclick="closeAddModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-gray-300 font-medium px-4 py-2.5 rounded-xl text-sm transition">Cancel</button>
-      <button onclick="submitAdd()" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition"><i class="fas fa-plus mr-1.5"></i>Add Game</button>
+      <button data-csp-click="closeAddModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-gray-300 font-medium px-4 py-2.5 rounded-xl text-sm transition">Cancel</button>
+      <button data-csp-click="submitAdd()" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition"><i class="fas fa-plus mr-1.5"></i>Add Game</button>
     </div>
   </div>
 </div>
 {% endif %}
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .lib-tab-btn { color: #6b7280; }
 .lib-tab-btn.active-tab { background:#fff; color:#111827; border-color:#fff; }
 .status-pick.active-status { border-color:#6366f1; color:#a5b4fc; background:#1e1b4b; }
 </style>
 
 {% if web_user %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   loadLibrary('');
   document.querySelectorAll('.status-pick').forEach(b => {
@@ -333,7 +351,7 @@ function renderWTPPanel(games) {
           <span class="text-orange-300 text-[9px]">Create LFG</span>
         </div>
       </a>
-      <button onclick="removeFromWantToPlay(event, ${g.id})" title="Remove from Want to Play"
+      <button data-csp-click="removeFromWantToPlay(event, ${g.id})" title="Remove from Want to Play"
         class="absolute top-1 right-1 w-5 h-5 bg-black/70 hover:bg-red-600 text-white rounded-full text-[10px] items-center justify-center hidden group-hover:flex transition z-10">
         <i class="fas fa-times"></i>
       </button>
@@ -359,7 +377,7 @@ function renderGrid(games) {
   display.forEach(g => grid.insertAdjacentHTML('beforeend', buildCard(g)));
   if (!activeStatus && !libSearchTerm) {
     grid.insertAdjacentHTML('beforeend', `
-      <div onclick="openAddModal()" class="rounded-xl border-2 border-dashed border-neutral-700 hover:border-indigo-500/50 transition cursor-pointer flex items-center justify-center aspect-[2/3] text-neutral-600 hover:text-indigo-400">
+      <div data-csp-click="openAddModal()" class="rounded-xl border-2 border-dashed border-neutral-700 hover:border-indigo-500/50 transition cursor-pointer flex items-center justify-center aspect-[2/3] text-neutral-600 hover:text-indigo-400">
         <div class="text-center"><i class="fas fa-plus text-lg mb-1 block"></i><p class="text-[10px]">Add</p></div>
       </div>`);
   }
@@ -386,12 +404,11 @@ function buildCard(g) {
   const statusIcon  = {playing:'<span class="w-1.5 h-1.5 rounded-full bg-green-500 inline-block mr-1"></span>',played:'<i class="fas fa-check text-[8px] mr-1"></i>',backlog:'<i class="fas fa-clock text-[8px] mr-1"></i>',play_together:'<i class="fas fa-users text-[8px] mr-1"></i>'}[g.status] || '';
   const hrs = g.playtime_hours ? `<span class="text-cyan-400 text-[10px]">${Math.round(g.playtime_hours)} hrs</span>` : '';
   const fbUrl = '/api/library/cover-fallback/?name=' + encodeURIComponent(g.name) + (g.steam_app_id ? '&sid=' + g.steam_app_id : '');
-  const imgOnerror = `if(this._fb){this.onerror=null;this.parentElement.querySelector('.no-cover').style.display='flex';this.style.display='none';}else{this._fb=1;this.src='${fbUrl}';}`;
   const img = cover
-    ? `<img src="${esc(cover)}" class="w-full aspect-[2/3] object-cover ${grayscaleCls}" loading="lazy" alt="${esc(g.name)}" onerror="${imgOnerror}">`
+    ? `<img src="${esc(cover)}" class="w-full aspect-[2/3] object-cover ${grayscaleCls}" loading="lazy" alt="${esc(g.name)}" data-image-fallback="${esc(fbUrl)}" data-hide-on-error data-error-show-selector=".no-cover">`
     : '';
   return `
-  <div class="group relative rounded-xl overflow-hidden border ${borderCls} transition cursor-pointer ${opacityCls}" onclick="openCardMenu(${g.id},event)">
+  <div class="group relative rounded-xl overflow-hidden border ${borderCls} transition cursor-pointer ${opacityCls}" data-csp-click="openCardMenu(${g.id},event)">
     <div class="relative">
       ${img}
       <div class="no-cover w-full aspect-[2/3] bg-neutral-800 ${cover?'hidden':''} items-center justify-center flex">
@@ -400,14 +417,14 @@ function buildCard(g) {
       ${isCommon ? '<div class="absolute top-1.5 left-1.5 bg-indigo-600/90 rounded-md px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm z-20"><i class="fas fa-link text-[8px]"></i> Common</div>' : ''}
       <div class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${dotColor} border-2 border-neutral-900 shadow z-20"></div>
       ${isPT ? '<div class="absolute bottom-0 left-0 right-0 bg-orange-600/80 backdrop-blur-sm py-0.5 text-center z-20"><span class="text-white text-[9px] font-bold"><i class="fas fa-users text-[8px]"></i> Play Together</span></div>' : ''}
-      <a id="owner-badge-${g.id}" href="/ql/gamers/?game=${encodeURIComponent(g.name)}#by-game" onclick="event.stopPropagation()" class="hidden absolute ${isPT?'bottom-6':'bottom-1'} left-1 right-1 bg-black/70 backdrop-blur-sm rounded px-1 py-0.5 text-center text-[9px] text-indigo-300 font-semibold truncate hover:text-indigo-200 transition z-20"></a>
+      <a id="owner-badge-${g.id}" href="/ql/gamers/?game=${encodeURIComponent(g.name)}#by-game" data-stop-propagation class="hidden absolute ${isPT?'bottom-6':'bottom-1'} left-1 right-1 bg-black/70 backdrop-blur-sm rounded px-1 py-0.5 text-center text-[9px] text-indigo-300 font-semibold truncate hover:text-indigo-200 transition z-20"></a>
       <div class="absolute inset-0 bg-black/70 opacity-0 group-hover:opacity-100 transition flex flex-col items-center justify-center gap-1.5 p-2 z-10">
         <span class="text-white text-[10px] font-bold text-center leading-tight line-clamp-2">${esc(g.name)}</span>
         <span class="${statusColor} text-[10px] flex items-center">${statusIcon}${statusLabel}</span>
         ${hrs}
-        ${(function(){if(isPT)return '';var su=g.steam_app_id?'https://store.steampowered.com/app/'+g.steam_app_id+'/':'https://store.steampowered.com/search/?term='+encodeURIComponent(g.name);return '<a href="'+su+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="text-blue-400 hover:text-blue-300 text-[10px] flex items-center gap-0.5 mt-0.5"><i class="fab fa-steam text-xs"></i> Steam</a>';})()}
+        ${(function(){if(isPT)return '';var su=g.steam_app_id?'https://store.steampowered.com/app/'+g.steam_app_id+'/':'https://store.steampowered.com/search/?term='+encodeURIComponent(g.name);return '<a href="'+su+'" target="_blank" rel="noopener" data-stop-propagation class="text-blue-400 hover:text-blue-300 text-[10px] flex items-center gap-0.5 mt-0.5"><i class="fab fa-steam text-xs"></i> Steam</a>';})()}
       </div>
-      <button class="fav-btn absolute top-1 right-1 w-6 h-6 rounded-full flex items-center justify-center transition z-30 ${isFav ? 'bg-yellow-500/90 text-white shadow-lg' : 'bg-black/70 text-gray-400 opacity-0 group-hover:opacity-100'}" data-game-id="${g.id}" onclick="toggleFavorite(${g.id},event)" title="${isFav ? 'Remove from favorites' : 'Add to favorites'}">
+      <button class="fav-btn absolute top-1 right-1 w-6 h-6 rounded-full flex items-center justify-center transition z-30 ${isFav ? 'bg-yellow-500/90 text-white shadow-lg' : 'bg-black/70 text-gray-400 opacity-0 group-hover:opacity-100'}" data-game-id="${g.id}" data-csp-click="toggleFavorite(${g.id},event)" title="${isFav ? 'Remove from favorites' : 'Add to favorites'}">
         <i class="fas fa-star text-[9px]"></i>
       </button>
     </div>
@@ -463,8 +480,8 @@ function openCardMenu(gameId, e) {
   del.innerHTML = '<i class="fas fa-trash w-4 text-center text-xs"></i> Remove';
   del.onclick = () => { removeGame(gameId); menu.remove(); };
   menu.appendChild(del);
-  menu.style.top  = Math.min(e.clientY, window.innerHeight - 230) + 'px';
-  menu.style.left = Math.min(e.clientX, window.innerWidth - 190) + 'px';
+  cspSetStyle(menu, 'top', Math.min(e.clientY, window.innerHeight - 230) + 'px');
+  cspSetStyle(menu, 'left', Math.min(e.clientX, window.innerWidth - 190) + 'px');
   document.body.appendChild(menu);
   setTimeout(() => document.addEventListener('click', () => menu.remove(), {once:true}), 10);
 }

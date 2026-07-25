@@ -32,7 +32,7 @@
       </div>
       {% if run.total %}
       <div class="mt-1.5 h-1 bg-neutral-800 rounded-full overflow-hidden w-48">
-        <div class="h-full bg-green-600 rounded-full" style="width:{% widthratio run.collected run.total 100 %}%"></div>
+        <div class="h-full bg-green-600 rounded-full csp-width-{% widthratio run.collected run.total 100 %}"></div>
       </div>
       {% endif %}
     </div>

@@ -2099,16 +2099,25 @@ def api_admin_creator_action(request, creator_id):
 
 
 def _do_rotate_cotw(db):
-    """Pick a random COTW. Requires allow_discovery, 14-day cooldown, and not already COTM."""
-    import secrets
+    """Select a fair COTW from safe, discoverable creator profiles."""
     now = int(time.time())
     cooldown_ts = now - (14 * 24 * 60 * 60)
 
-    db.query(WebCreatorProfile).filter(WebCreatorProfile.is_current_cotw == True).update({'is_current_cotw': False})
-
-    eligible = db.query(WebCreatorProfile).filter(
+    eligible = db.query(WebCreatorProfile).join(
+        WebUser, WebUser.id == WebCreatorProfile.user_id
+    ).filter(
         WebCreatorProfile.allow_discovery == True,
         WebCreatorProfile.is_current_cotm == False,
+        WebUser.allow_discovery == True,
+        WebUser.is_banned == False,
+        WebUser.is_disabled == False,
+        WebUser.is_hidden == False,
+        or_(
+            WebCreatorProfile.twitch_url.isnot(None),
+            WebCreatorProfile.youtube_url.isnot(None),
+            WebCreatorProfile.kick_url.isnot(None),
+            WebCreatorProfile.website_url.isnot(None),
+        ),
         (WebCreatorProfile.cotw_last_featured == None) |
         (WebCreatorProfile.cotw_last_featured < cooldown_ts),
     ).all()
@@ -2116,7 +2125,14 @@ def _do_rotate_cotw(db):
     if not eligible:
         return None
 
-    winner = secrets.choice(eligible)
+    winner = min(eligible, key=lambda creator: (
+        0 if creator.is_verified else 1,
+        creator.times_featured or 0,
+        creator.cotw_last_featured or 0,
+        creator.created_at or 0,
+        creator.id,
+    ))
+    db.query(WebCreatorProfile).filter(WebCreatorProfile.is_current_cotw == True).update({'is_current_cotw': False})
     winner.is_current_cotw = True
     winner.cotw_last_featured = now
     winner.times_featured = (winner.times_featured or 0) + 1
@@ -2126,16 +2142,25 @@ def _do_rotate_cotw(db):
 
 
 def _do_rotate_cotm(db):
-    """Pick a random COTM. Requires allow_discovery, 60-day cooldown, and not already COTW."""
-    import secrets
+    """Select a fair COTM from safe, discoverable creator profiles."""
     now = int(time.time())
     cooldown_ts = now - (60 * 24 * 60 * 60)
 
-    db.query(WebCreatorProfile).filter(WebCreatorProfile.is_current_cotm == True).update({'is_current_cotm': False})
-
-    eligible = db.query(WebCreatorProfile).filter(
+    eligible = db.query(WebCreatorProfile).join(
+        WebUser, WebUser.id == WebCreatorProfile.user_id
+    ).filter(
         WebCreatorProfile.allow_discovery == True,
         WebCreatorProfile.is_current_cotw == False,
+        WebUser.allow_discovery == True,
+        WebUser.is_banned == False,
+        WebUser.is_disabled == False,
+        WebUser.is_hidden == False,
+        or_(
+            WebCreatorProfile.twitch_url.isnot(None),
+            WebCreatorProfile.youtube_url.isnot(None),
+            WebCreatorProfile.kick_url.isnot(None),
+            WebCreatorProfile.website_url.isnot(None),
+        ),
         (WebCreatorProfile.cotm_last_featured == None) |
         (WebCreatorProfile.cotm_last_featured < cooldown_ts),
     ).all()
@@ -2143,7 +2168,14 @@ def _do_rotate_cotm(db):
     if not eligible:
         return None
 
-    winner = secrets.choice(eligible)
+    winner = min(eligible, key=lambda creator: (
+        0 if creator.is_verified else 1,
+        creator.times_featured or 0,
+        creator.cotm_last_featured or 0,
+        creator.created_at or 0,
+        creator.id,
+    ))
+    db.query(WebCreatorProfile).filter(WebCreatorProfile.is_current_cotm == True).update({'is_current_cotm': False})
     winner.is_current_cotm = True
     winner.cotm_last_featured = now
     winner.times_featured = (winner.times_featured or 0) + 1
@@ -2819,6 +2851,15 @@ def api_admin_tracker_stats(request):
                 "GROUP BY day ORDER BY day DESC LIMIT 14"
             ), {'s': now - 14 * 86400}).fetchall()
 
+            interaction_rows = db.execute(_t(
+                "SELECT path, utm_campaign, COUNT(*) AS uses, "
+                "COUNT(DISTINCT user_id) AS members "
+                "FROM web_page_views "
+                "WHERE section='interaction' AND created_at >= :s "
+                "GROUP BY path, utm_campaign "
+                "ORDER BY uses DESC LIMIT 40"
+            ), {'s': since}).fetchall()
+
             # Tracker downloads
             total_dl = db.execute(_t("SELECT COUNT(*) FROM web_tracker_download_stats")).scalar() or 0
             dl_by_platform = {}
@@ -2851,6 +2892,15 @@ def api_admin_tracker_stats(request):
                 for r in internal_nav_rows
             ],
             'daily_trend': [{'day': str(r[0]), 'views': r[1]} for r in daily],
+            'interactions': [
+                {
+                    'event': (r[0] or '').replace('/interaction/', '', 1),
+                    'context': r[1] or 'none',
+                    'uses': r[2],
+                    'members': r[3],
+                }
+                for r in interaction_rows
+            ],
             'tracker': {
                 'total_downloads': total_dl,
                 'by_platform': dl_by_platform,

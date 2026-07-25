@@ -126,7 +126,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.getElementById('ampLoginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
 

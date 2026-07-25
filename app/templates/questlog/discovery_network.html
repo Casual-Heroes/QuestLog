@@ -1,3 +1,7 @@
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-d0466aa33fa8] { display:none; }
+</style>
 {% extends 'questlog/base_guild.html' %}
 {% load static %}
 
@@ -8,10 +12,10 @@
 {% include 'questlog/partials/custom_select.html' %}
 
 <!-- CSRF Token for AJAX requests -->
-<div style="display:none;">{% csrf_token %}</div>
+<div data-csp-style-d0466aa33fa8>{% csrf_token %}</div>
 
 <!-- Permission flags for JavaScript -->
-<script>
+<script nonce="{{ request.csp_nonce }}">
   const IS_DISCOVERY_APPROVER = {% if is_discovery_approver %}true{% else %}false{% endif %};
 </script>
 
@@ -31,7 +35,7 @@
           Network Member
         </span>
         {% if guild.owner %}
-        <button onclick="confirmLeaveNetwork()" class="block w-full px-4 py-2 bg-red-900 border border-red-700 hover:bg-red-800 rounded-lg text-red-400 hover:text-red-300 text-sm font-medium transition">
+        <button data-csp-click="confirmLeaveNetwork()" class="block w-full px-4 py-2 bg-red-900 border border-red-700 hover:bg-red-800 rounded-lg text-red-400 hover:text-red-300 text-sm font-medium transition">
           Leave Network <i class="fas fa-crown text-yellow-500 ml-1 text-xs"></i>
         </button>
         <p class="text-xs text-gray-500 mt-1">Server owner only</p>
@@ -55,7 +59,7 @@
         <span class="inline-flex items-center px-4 py-2 bg-gray-900 border border-gray-700 rounded-lg text-gray-400 mb-2">
           Previously Approved
         </span>
-        <button onclick="confirmRejoinNetwork()" class="block w-full px-4 py-2 bg-green-900 border border-green-700 hover:bg-green-800 rounded-lg text-green-400 hover:text-green-300 text-sm font-medium transition">
+        <button data-csp-click="confirmRejoinNetwork()" class="block w-full px-4 py-2 bg-green-900 border border-green-700 hover:bg-green-800 rounded-lg text-green-400 hover:text-green-300 text-sm font-medium transition">
           Rejoin Network
         </button>
       {% else %}
@@ -69,38 +73,38 @@
   <!-- Tabs -->
   <div class="border-b border-neutral-700">
     <nav class="flex space-x-8" aria-label="Tabs">
-      <button onclick="switchTab('overview')" id="tab-overview" class="tab-button tab-active border-b-2 border-indigo-500 py-4 px-1 text-sm font-medium text-indigo-400">
+      <button data-csp-click="switchTab('overview')" id="tab-overview" class="tab-button tab-active border-b-2 border-indigo-500 py-4 px-1 text-sm font-medium text-indigo-400">
         Overview
       </button>
       {% if user_network_status == 'approved' %}
         {% if enable_directory %}
-        <button onclick="switchTab('directory')" id="tab-directory" class="tab-button border-b-2 border-transparent py-4 px-1 text-sm font-medium text-gray-400 hover:text-gray-300">
+        <button data-csp-click="switchTab('directory')" id="tab-directory" class="tab-button border-b-2 border-transparent py-4 px-1 text-sm font-medium text-gray-400 hover:text-gray-300">
           Server Directory
         </button>
         {% endif %}
         {% if enable_lfg %}
-        <button onclick="switchTab('lfg')" id="tab-lfg" class="tab-button border-b-2 border-transparent py-4 px-1 text-sm font-medium text-gray-400 hover:text-gray-300">
+        <button data-csp-click="switchTab('lfg')" id="tab-lfg" class="tab-button border-b-2 border-transparent py-4 px-1 text-sm font-medium text-gray-400 hover:text-gray-300">
           Cross-Server LFG
         </button>
         {% endif %}
         {% if enable_games %}
-        <button onclick="switchTab('games')" id="tab-games" class="tab-button border-b-2 border-transparent py-4 px-1 text-sm font-medium text-gray-400 hover:text-gray-300">
+        <button data-csp-click="switchTab('games')" id="tab-games" class="tab-button border-b-2 border-transparent py-4 px-1 text-sm font-medium text-gray-400 hover:text-gray-300">
           Game Discovery
         </button>
         {% endif %}
         {% if enable_creators %}
-        <button onclick="switchTab('creators')" id="tab-creators" class="tab-button border-b-2 border-transparent py-4 px-1 text-sm font-medium text-gray-400 hover:text-gray-300">
+        <button data-csp-click="switchTab('creators')" id="tab-creators" class="tab-button border-b-2 border-transparent py-4 px-1 text-sm font-medium text-gray-400 hover:text-gray-300">
           Featured Creators
         </button>
         {% endif %}
-        <button onclick="switchTab('preferences')" id="tab-preferences" class="tab-button border-b-2 border-transparent py-4 px-1 text-sm font-medium text-gray-400 hover:text-gray-300">
+        <button data-csp-click="switchTab('preferences')" id="tab-preferences" class="tab-button border-b-2 border-transparent py-4 px-1 text-sm font-medium text-gray-400 hover:text-gray-300">
           My Preferences
         </button>
       {% endif %}
 
       {% if is_discovery_approver %}
       <!-- DISCOVERY APPROVER ADMIN TAB -->
-      <button onclick="switchTab('admin')" id="tab-admin" class="tab-button border-b-2 border-transparent py-4 px-1 text-sm font-medium text-red-400 hover:text-red-300">
+      <button data-csp-click="switchTab('admin')" id="tab-admin" class="tab-button border-b-2 border-transparent py-4 px-1 text-sm font-medium text-red-400 hover:text-red-300">
         🔒 Admin Panel
       </button>
       {% endif %}
@@ -150,7 +154,7 @@
   {% endif %}
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 function switchTab(tabName) {
   // Security check: Prevent non-approvers from accessing admin tab
   if (tabName === 'admin' && !IS_DISCOVERY_APPROVER) {

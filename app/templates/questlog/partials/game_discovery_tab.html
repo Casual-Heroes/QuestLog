@@ -2,17 +2,17 @@
     <!-- Action Buttons -->
     <div class="flex justify-between items-center mb-8">
       <div class="flex gap-3">
-        <button onclick="checkGamesNow()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+        <button data-csp-click="checkGamesNow()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
           <i class="fas fa-search mr-2"></i>Check for Games Now
         </button>
-        <button onclick="saveGameGlobalSettings()" id="saveGameBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+        <button data-csp-click="saveGameGlobalSettings()" id="saveGameBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
           <i class="fas fa-save mr-2"></i>Save Global Settings
         </button>
-        <button onclick="purgeDiscoveryNetworkGames()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+        <button data-csp-click="purgeDiscoveryNetworkGames()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
           <i class="fas fa-trash mr-2"></i>Purge Discovery Network
         </button>
       </div>
-      <button onclick="openAddSearchModal()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="openAddSearchModal()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-plus mr-2"></i>Add Search
       </button>
     </div>
@@ -146,10 +146,10 @@
                       <input type="checkbox" class="search-enabled-toggle sr-only peer" data-search-id="{{ search.id }}" {% if search.enabled %}checked{% endif %}>
                       <div class="w-11 h-6 bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
                     </label>
-                    <button onclick="editSearch({{ search.id }})" class="bg-neutral-700 hover:bg-neutral-600 text-white px-3 py-2 rounded-lg transition text-sm">
+                    <button data-csp-click="editSearch({{ search.id }})" class="bg-neutral-700 hover:bg-neutral-600 text-white px-3 py-2 rounded-lg transition text-sm">
                       <i class="fas fa-edit"></i>
                     </button>
-                    <button onclick="deleteSearch({{ search.id }}, '{{ search.name }}')" class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white px-3 py-2 rounded-lg transition text-sm">
+                    <button data-csp-click="deleteSearch({{ search.id }}, '{{ search.name }}')" class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white px-3 py-2 rounded-lg transition text-sm">
                       <i class="fas fa-trash"></i>
                     </button>
                   </div>
@@ -248,7 +248,7 @@
           <h3 class="text-xl font-bold text-white" id="searchModalTitle">
             <i class="fas fa-plus text-green-400 mr-2"></i>Add Game Search
           </h3>
-          <button onclick="closeSearchModal()" class="text-gray-400 hover:text-white transition">
+          <button data-csp-click="closeSearchModal()" class="text-gray-400 hover:text-white transition">
             <i class="fas fa-times text-xl"></i>
           </button>
         </div>
@@ -288,23 +288,23 @@
 
             <!-- Filter Tabs -->
             <div class="flex border-b border-neutral-700/50 overflow-x-auto">
-              <button type="button" onclick="switchFilterTab('genres')" id="tab_genres"
+              <button type="button" data-csp-click="switchFilterTab('genres')" id="tab_genres"
                       class="filter-tab px-4 py-3 text-sm font-medium whitespace-nowrap transition bg-purple-600 text-white">
                 <i class="fas fa-gamepad mr-1.5"></i>Genres
               </button>
-              <button type="button" onclick="switchFilterTab('themes')" id="tab_themes"
+              <button type="button" data-csp-click="switchFilterTab('themes')" id="tab_themes"
                       class="filter-tab px-4 py-3 text-sm font-medium whitespace-nowrap transition text-gray-400 hover:text-white hover:bg-neutral-700/50">
                 <i class="fas fa-paint-brush mr-1.5"></i>Themes
               </button>
-              <button type="button" onclick="switchFilterTab('keywords')" id="tab_keywords"
+              <button type="button" data-csp-click="switchFilterTab('keywords')" id="tab_keywords"
                       class="filter-tab px-4 py-3 text-sm font-medium whitespace-nowrap transition text-gray-400 hover:text-white hover:bg-neutral-700/50">
                 <i class="fas fa-tags mr-1.5"></i>Keywords
               </button>
-              <button type="button" onclick="switchFilterTab('modes')" id="tab_modes"
+              <button type="button" data-csp-click="switchFilterTab('modes')" id="tab_modes"
                       class="filter-tab px-4 py-3 text-sm font-medium whitespace-nowrap transition text-gray-400 hover:text-white hover:bg-neutral-700/50">
                 <i class="fas fa-users mr-1.5"></i>Modes
               </button>
-              <button type="button" onclick="switchFilterTab('platforms')" id="tab_platforms"
+              <button type="button" data-csp-click="switchFilterTab('platforms')" id="tab_platforms"
                       class="filter-tab px-4 py-3 text-sm font-medium whitespace-nowrap transition text-gray-400 hover:text-white hover:bg-neutral-700/50">
                 <i class="fas fa-desktop mr-1.5"></i>Platforms
               </button>
@@ -316,7 +316,7 @@
               <div id="panel_genres" class="filter-panel">
                 <div class="flex flex-wrap gap-2">
                   {% for genre in available_genres %}
-                  <button type="button" onclick="toggleFilterTag('genre', '{{ genre }}')"
+                  <button type="button" data-csp-click="toggleFilterTag('genre', '{{ genre }}')"
                           class="filter-tag filter-tag-genre px-3 py-1.5 rounded-full text-sm font-medium transition
                                  bg-neutral-700/50 text-gray-300 hover:bg-neutral-600 hover:text-white
                                  data-[selected=true]:bg-purple-600 data-[selected=true]:text-white"
@@ -331,7 +331,7 @@
               <div id="panel_themes" class="filter-panel hidden">
                 <div class="flex flex-wrap gap-2">
                   {% for theme in available_themes %}
-                  <button type="button" onclick="toggleFilterTag('theme', '{{ theme }}')"
+                  <button type="button" data-csp-click="toggleFilterTag('theme', '{{ theme }}')"
                           class="filter-tag filter-tag-theme px-3 py-1.5 rounded-full text-sm font-medium transition
                                  bg-neutral-700/50 text-gray-300 hover:bg-neutral-600 hover:text-white
                                  data-[selected=true]:bg-blue-600 data-[selected=true]:text-white"
@@ -373,7 +373,7 @@
               <div id="panel_modes" class="filter-panel hidden">
                 <div class="flex flex-wrap gap-2">
                   {% for mode in available_modes %}
-                  <button type="button" onclick="toggleFilterTag('mode', '{{ mode }}')"
+                  <button type="button" data-csp-click="toggleFilterTag('mode', '{{ mode }}')"
                           class="filter-tag filter-tag-mode px-3 py-1.5 rounded-full text-sm font-medium transition
                                  bg-neutral-700/50 text-gray-300 hover:bg-neutral-600 hover:text-white
                                  data-[selected=true]:bg-orange-600 data-[selected=true]:text-white"
@@ -388,7 +388,7 @@
               <div id="panel_platforms" class="filter-panel hidden">
                 <div class="flex flex-wrap gap-2">
                   {% for platform in available_platforms %}
-                  <button type="button" onclick="toggleFilterTag('platform', '{{ platform }}')"
+                  <button type="button" data-csp-click="toggleFilterTag('platform', '{{ platform }}')"
                           class="filter-tag filter-tag-platform px-3 py-1.5 rounded-full text-sm font-medium transition
                                  bg-neutral-700/50 text-gray-300 hover:bg-neutral-600 hover:text-white
                                  data-[selected=true]:bg-cyan-600 data-[selected=true]:text-white"
@@ -457,10 +457,10 @@
         </div>
 
         <div class="sticky bottom-0 bg-neutral-900 border-t border-neutral-800 p-6 flex justify-end gap-3">
-          <button onclick="closeSearchModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-6 py-2 rounded-lg font-medium transition">
+          <button data-csp-click="closeSearchModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-6 py-2 rounded-lg font-medium transition">
             Cancel
           </button>
-          <button onclick="saveSearch()" id="saveSearchBtn" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium transition">
+          <button data-csp-click="saveSearch()" id="saveSearchBtn" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium transition">
             <i class="fas fa-save mr-2"></i>Save Search
           </button>
         </div>

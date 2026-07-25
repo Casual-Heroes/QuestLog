@@ -4,7 +4,14 @@
 {% block title %}Register Community - QuestLog{% endblock %}
 
 {% block web_content %}
-<script>
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-642fb0646901] { width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block; }
+[data-csp-style-118894084204] { width:1rem;height:1rem;object-fit:contain; }
+[data-csp-style-f906f27f333a] { width:0.75rem;height:0.75rem;object-fit:contain; }
+</style>
+
+<script nonce="{{ request.csp_nonce }}">
   const CSRF_TOKEN = '{{ csrf_token }}';
 </script>
 
@@ -106,18 +113,18 @@
         <span class="px-2.5 py-1 bg-orange-500/20 border border-orange-500/40 text-orange-400 text-xs font-semibold rounded-lg">Pending</span>
         {% endif %}
         {% if not c.is_primary %}
-        <button onclick="setPrimary({{ c.id }})"
+        <button data-csp-click="setPrimary({{ c.id }})"
                 class="px-2.5 py-1 bg-neutral-700 hover:bg-purple-600/30 hover:border-purple-600/50 border border-neutral-600 text-gray-400 hover:text-purple-300 text-xs rounded-lg transition">
           Set Primary
         </button>
         {% endif %}
         {% if c.network_status == 'approved' %}
-        <button onclick="leaveNetwork({{ c.id }})"
+        <button data-csp-click="leaveNetwork({{ c.id }})"
                 class="px-2.5 py-1 bg-red-900/20 hover:bg-red-900/40 border border-red-700/40 text-red-400 text-xs rounded-lg transition">
           Leave
         </button>
         {% else %}
-        <button onclick="leaveNetwork({{ c.id }})"
+        <button data-csp-click="leaveNetwork({{ c.id }})"
                 class="px-2.5 py-1 bg-red-900/20 hover:bg-red-900/40 border border-red-700/40 text-red-400 text-xs rounded-lg transition">
           Withdraw
         </button>
@@ -141,7 +148,7 @@
       </div>
       <div class="flex items-center gap-2 flex-shrink-0">
         <span class="px-2.5 py-1 bg-neutral-700 text-gray-400 text-xs font-semibold rounded-lg">Left</span>
-        <button onclick="rejoinNetwork({{ c.id }})"
+        <button data-csp-click="rejoinNetwork({{ c.id }})"
                 class="px-2.5 py-1 bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-600/40 text-indigo-300 text-xs font-semibold rounded-lg transition">
           Rejoin
         </button>
@@ -158,7 +165,7 @@
      class="flex items-center gap-2 bg-purple-600 hover:bg-purple-500 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition">
     <i class="fas fa-compass"></i>View Directory
   </a>
-  <button onclick="document.getElementById('addPlatformSection').classList.toggle('hidden')"
+  <button data-toggle-hidden="addPlatformSection"
           class="flex items-center gap-2 bg-neutral-700 hover:bg-neutral-600 border border-neutral-600 text-gray-300 px-5 py-2.5 rounded-lg text-sm font-medium transition">
     <i class="fas fa-plus"></i>Add Platform
   </button>
@@ -175,10 +182,10 @@
     <!-- Fluxer servers -->
     <div id="addFluxerPickerSection" class="hidden mb-5">
       <p class="text-xs text-cyan-400 font-semibold uppercase tracking-wider mb-3">
-        <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block;" alt="Fluxer">Fluxer Servers
+        <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer">Fluxer Servers
       </p>
       <div id="addFluxerPickerGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-      <button type="button" id="addClearFluxerBtn" onclick="addClearFluxer()" class="hidden mt-2 text-xs text-gray-500 hover:text-gray-300 underline transition">Clear selection</button>
+      <button type="button" id="addClearFluxerBtn" data-csp-click="addClearFluxer()" class="hidden mt-2 text-xs text-gray-500 hover:text-gray-300 underline transition">Clear selection</button>
     </div>
 
     <!-- Discord servers -->
@@ -187,7 +194,7 @@
         <i class="fab fa-discord mr-1"></i>Discord Servers
       </p>
       <div id="addDiscordPickerGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-      <button type="button" id="addClearDiscordBtn" onclick="addClearDiscord()" class="hidden mt-2 text-xs text-gray-500 hover:text-gray-300 underline transition">Clear selection</button>
+      <button type="button" id="addClearDiscordBtn" data-csp-click="addClearDiscord()" class="hidden mt-2 text-xs text-gray-500 hover:text-gray-300 underline transition">Clear selection</button>
     </div>
 
     <!-- Matrix spaces -->
@@ -196,7 +203,7 @@
         <i class="fas fa-comments mr-1"></i>Matrix Spaces
       </p>
       <div id="addMatrixPickerGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-      <button type="button" id="addClearMatrixBtn" onclick="addClearMatrix()" class="hidden mt-2 text-xs text-gray-500 hover:text-gray-300 underline transition">Clear selection</button>
+      <button type="button" id="addClearMatrixBtn" data-csp-click="addClearMatrix()" class="hidden mt-2 text-xs text-gray-500 hover:text-gray-300 underline transition">Clear selection</button>
     </div>
 
     <div id="addPlatformError" class="hidden bg-red-900/20 border border-red-700/40 rounded-lg p-4 text-red-400 text-sm mb-4"></div>
@@ -217,7 +224,7 @@
                class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-green-500 focus:outline-none">
       </div>
     </div>
-    <button id="addPlatformBtn" onclick="submitAddPlatform()" class="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white px-6 py-2.5 rounded-lg font-semibold text-sm transition">
+    <button id="addPlatformBtn" data-csp-click="submitAddPlatform()" class="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white px-6 py-2.5 rounded-lg font-semibold text-sm transition">
       <i class="fas fa-link"></i>Link Platform
     </button>
   </div>
@@ -232,7 +239,7 @@
 {{ registered_fluxer_ids_json|json_script:"reg-fluxer-data" }}
 {{ registered_discord_ids_json|json_script:"reg-discord-data" }}
 {{ registered_matrix_ids_json|json_script:"reg-matrix-data" }}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   const FLUXER_GUILDS = JSON.parse(document.getElementById('fluxer-guilds-data').textContent);
   const DISCORD_GUILDS = JSON.parse(document.getElementById('discord-guilds-data').textContent);
   const MATRIX_SPACES = JSON.parse(document.getElementById('matrix-spaces-data').textContent);
@@ -277,7 +284,7 @@
       <div id="discordPickerSection" class="hidden mt-4">
         <p class="text-xs text-indigo-400 font-semibold uppercase tracking-wider mb-3">Select your Discord server</p>
         <div id="discordPickerGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-        <button type="button" id="clearDiscordBtn" onclick="clearDiscordSelection()"
+        <button type="button" id="clearDiscordBtn" data-csp-click="clearDiscordSelection()"
                 class="hidden mt-2 text-xs text-gray-500 hover:text-gray-300 underline transition">Clear selection</button>
       </div>
       {% elif has_discord and discord_guilds_json == '[]' %}
@@ -285,14 +292,14 @@
       <div class="mt-3">
         <label class="text-xs text-gray-400 mb-1.5 block">Discord Invite URL <span class="text-gray-600">(manual)</span></label>
         <input type="url" id="manualDiscordUrl" placeholder="https://discord.gg/..."
-               oninput="updatePlatformLink()"
+               data-csp-input="updatePlatformLink()"
                class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none">
       </div>
       {% else %}
       <div class="mt-3">
         <label class="text-xs text-gray-400 mb-1.5 block">Discord Invite URL</label>
         <input type="url" id="manualDiscordUrl" placeholder="https://discord.gg/..."
-               oninput="updatePlatformLink()"
+               data-csp-input="updatePlatformLink()"
                class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none">
       </div>
       {% endif %}
@@ -303,7 +310,7 @@
       <div class="flex items-center justify-between gap-3 flex-wrap">
         <div class="flex items-center gap-3">
           <div class="w-8 h-8 bg-cyan-500/20 rounded-lg flex items-center justify-center flex-shrink-0">
-            <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1rem;height:1rem;object-fit:contain;" alt="Fluxer">
+            <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-118894084204 alt="Fluxer">
           </div>
           <div>
             <p class="text-sm font-semibold text-white">Fluxer</p>
@@ -317,7 +324,7 @@
         {% if not has_fluxer %}
         <a href="{% url 'questlog_web_fluxer_link' %}?next={% url 'questlog_web_community_register' %}"
            class="flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-1.5 rounded-lg text-xs font-semibold transition">
-          <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block;" alt="Fluxer">Connect Fluxer
+          <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer">Connect Fluxer
         </a>
         {% endif %}
       </div>
@@ -325,14 +332,14 @@
       <div id="fluxerPickerSection" class="hidden mt-4">
         <p class="text-xs text-cyan-400 font-semibold uppercase tracking-wider mb-3">Select your Fluxer server</p>
         <div id="fluxerPickerGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-        <button type="button" id="clearFluxerBtn" onclick="clearFluxerSelection()"
+        <button type="button" id="clearFluxerBtn" data-csp-click="clearFluxerSelection()"
                 class="hidden mt-2 text-xs text-gray-500 hover:text-gray-300 underline transition">Clear selection</button>
       </div>
       {% else %}
       <div class="mt-3">
         <label class="text-xs text-gray-400 mb-1.5 block">Fluxer Invite URL</label>
         <input type="url" id="manualFluxerUrl" placeholder="https://fluxer.gg/invite/..."
-               oninput="updatePlatformLink()"
+               data-csp-input="updatePlatformLink()"
                class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-cyan-500 focus:outline-none">
       </div>
       {% endif %}
@@ -365,7 +372,7 @@
       <div id="matrixPickerSection" class="hidden mt-4">
         <p class="text-xs text-green-400 font-semibold uppercase tracking-wider mb-3">Select your Matrix space</p>
         <div id="matrixPickerGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-        <button type="button" id="clearMatrixBtn" onclick="clearMatrixSelection()"
+        <button type="button" id="clearMatrixBtn" data-csp-click="clearMatrixSelection()"
                 class="hidden mt-2 text-xs text-gray-500 hover:text-gray-300 underline transition">Clear selection</button>
       </div>
       {% endif %}
@@ -383,7 +390,7 @@
         </div>
       </div>
       <input type="url" id="manualStoatUrl" placeholder="https://stoat.gg/invite/..."
-             oninput="updatePlatformLink(); saveStoatRoot()"
+             data-csp-input="updatePlatformLink(); saveStoatRoot()"
              value="{{ existing_revolt_url }}"
              class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-orange-500 focus:outline-none">
       <p class="text-xs text-green-400 mt-1 {% if not existing_revolt_url %}hidden{% endif %}" id="stoatSavedMsg"><i class="fas fa-check-circle mr-1"></i>Saved to your profile</p>
@@ -401,7 +408,7 @@
         </div>
       </div>
       <input type="url" id="manualRootUrl" placeholder="https://root.gg/invite/..."
-             oninput="updatePlatformLink(); saveStoatRoot()"
+             data-csp-input="updatePlatformLink(); saveStoatRoot()"
              value="{{ existing_root_url }}"
              class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-rose-500 focus:outline-none">
       {% if existing_root_url %}<p class="text-xs text-green-400 mt-1" id="rootSavedMsg"><i class="fas fa-check-circle mr-1"></i>Saved to your profile</p>{% else %}<p class="text-xs text-gray-600 mt-1 hidden" id="rootSavedMsg"><i class="fas fa-check-circle mr-1"></i>Saved to your profile</p>{% endif %}
@@ -419,7 +426,7 @@
   <div id="selectionSummary" class="bg-neutral-800/50 rounded-lg border border-neutral-700 p-4 flex flex-wrap gap-3 items-center">
     <span class="text-xs text-gray-500 uppercase tracking-wider font-semibold">Linking:</span>
     <span id="summaryFluxer" class="hidden items-center gap-2 bg-cyan-900/30 border border-cyan-700/50 text-cyan-300 text-xs px-3 py-1 rounded-full">
-      <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:0.75rem;height:0.75rem;object-fit:contain;" alt="Fluxer">
+      <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-f906f27f333a alt="Fluxer">
       <span id="summaryFluxerName"></span>
     </span>
     <span id="summaryDiscord" class="hidden items-center gap-2 bg-indigo-900/30 border border-indigo-700/50 text-indigo-300 text-xs px-3 py-1 rounded-full">
@@ -454,7 +461,7 @@
         <label class="text-sm text-gray-300 mb-1.5 block">About Your Community <span class="text-red-400">*</span></label>
         <textarea id="fullDescription" rows="5" minlength="100" maxlength="1000"
                   placeholder="Tell us about your community, what you play, what kind of gamers you're looking for... (100-1000 characters)"
-                  oninput="updateCharCount()"
+                  data-csp-input="updateCharCount()"
                   class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none resize-none"></textarea>
         <p id="charCount" class="text-xs text-gray-500 mt-1">0 / 1000 characters (minimum 100)</p>
       </div>
@@ -511,7 +518,7 @@
 
     <!-- Platform invite + member count (shown when server selected) -->
     <div id="fluxerInviteField" class="hidden mt-4 pt-4 border-t border-neutral-800">
-      <p class="text-xs text-cyan-400 font-semibold uppercase tracking-wider mb-3"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block;" alt="Fluxer">Fluxer</p>
+      <p class="text-xs text-cyan-400 font-semibold uppercase tracking-wider mb-3"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer">Fluxer</p>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label class="text-sm text-gray-300 mb-1.5 block">Fluxer Invite URL</label>
@@ -560,7 +567,7 @@
 
     <!-- Platform invite + member count (shown when server selected) -->
     <div id="fluxerInviteField" class="hidden mt-4 pt-4 border-t border-neutral-800">
-      <p class="text-xs text-cyan-400 font-semibold uppercase tracking-wider mb-3"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block;" alt="Fluxer">Fluxer</p>
+      <p class="text-xs text-cyan-400 font-semibold uppercase tracking-wider mb-3"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer">Fluxer</p>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label class="text-sm text-gray-300 mb-1.5 block">Fluxer Invite URL</label>
@@ -717,7 +724,7 @@
 
   <!-- Submit -->
   <div class="flex justify-end">
-    <button id="submitBtn" onclick="submitForm()" disabled
+    <button id="submitBtn" data-csp-click="submitForm()" disabled
             class="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-8 py-3 rounded-lg font-semibold text-sm transition">
       <i class="fas fa-paper-plane"></i>Submit Application
     </button>
@@ -726,7 +733,7 @@
 
 </div><!-- end #formSection -->
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // ── Server pickers ──────────────────────────────────────────────────────────
 let selectedFluxerId = null, selectedFluxerName = null;
 let selectedDiscordId = null, selectedDiscordName = null;
@@ -745,7 +752,7 @@ function buildPickerGrid(guilds, registeredIds, gridId, sectionId, onSelectFn, a
         data-guild-name="${escapeHtml(g.name)}"
         data-member-count="${parseInt(g.member_count) || 0}"
         data-already-reg="${alreadyReg ? '1' : ''}"
-        onclick="${onSelectFn}(this)"
+        data-csp-click="${onSelectFn}(this)"
         ${alreadyReg ? 'disabled' : ''}
         class="picker-card-${accentColor} flex items-center gap-3 p-3 rounded-lg border text-left transition
                ${alreadyReg
@@ -1044,7 +1051,7 @@ const selectedTags = new Set();
 function buildTagGrid() {
   const grid = document.getElementById('tagGrid');
   grid.innerHTML = TAGS.map(t => `
-    <button type="button" data-tag="${t.label}" onclick="toggleTag(this)"
+    <button type="button" data-tag="${t.label}" data-csp-click="toggleTag(this)"
       class="tag-btn flex items-center gap-2 px-3 py-2 rounded-lg border border-neutral-700 bg-neutral-800 text-gray-300 text-sm hover:border-purple-500/50 transition text-left">
       <input type="checkbox" class="rounded pointer-events-none flex-shrink-0">
       <i class="${t.icon} text-xs w-4 text-center"></i>
@@ -1172,7 +1179,7 @@ async function submitForm() {
 
 {% endif %}{# end status block #}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // ── Add Platform (status page) ───────────────────────────────────────────────
 function _parseJsonScript(id, fallback) {
   var el = document.getElementById(id);
@@ -1203,7 +1210,7 @@ function buildAddPickerGrid(guilds, registeredIds, gridId, sectionId, onSelectFn
         data-guild-name="${escapeHtml(g.name)}"
         data-member-count="${parseInt(g.member_count) || 0}"
         data-already-reg="${alreadyReg ? '1' : ''}"
-        onclick="${onSelectFn}(this)"
+        data-csp-click="${onSelectFn}(this)"
         ${alreadyReg ? 'disabled' : ''}
         class="add-picker-${accentColor} flex items-center gap-3 p-3 rounded-lg border text-left transition
                ${alreadyReg

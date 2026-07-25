@@ -4,6 +4,12 @@
 {% block og_title %}SteamQuest - Explore Your Library | Casual Heroes{% endblock %}
 {% block og_description %}A community for working adults, parents, and gamers who grew up but never quite left Neverland.{% endblock %}
 {% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-6aa34d7432e7] { display:none }
+[data-csp-style-5225e5b7d763] { width:0% }
+</style>
+
 
 <div class="max-w-5xl mx-auto px-4 py-8">
 
@@ -33,7 +39,7 @@
   <div id="search-summary-bar" class="hidden mb-4 bg-neutral-800/60 border border-neutral-700/50 rounded-xl px-4 py-2.5 flex flex-wrap items-center gap-2">
     <span class="text-gray-500 text-xs uppercase tracking-wide">Current Search:</span>
     <div id="search-tags" class="flex flex-wrap gap-1.5 flex-1"></div>
-    <button onclick="clearAll()" class="text-xs text-gray-500 hover:text-red-400 transition ml-auto flex items-center gap-1">
+    <button data-csp-click="clearAll()" class="text-xs text-gray-500 hover:text-red-400 transition ml-auto flex items-center gap-1">
       <i class="fas fa-times"></i> Reset
     </button>
   </div>
@@ -70,14 +76,14 @@
         </div>
         <div class="text-right">
           <p class="text-xs text-gray-600 mb-1" id="pool-count">Loading...</p>
-          <button onclick="clearAll()" class="text-xs text-gray-600 hover:text-gray-300 transition">Reset all</button>
+          <button data-csp-click="clearAll()" class="text-xs text-gray-600 hover:text-gray-300 transition">Reset all</button>
         </div>
       </div>
     </div>
 
     <!-- Feature filters - collapsible -->
     <div class="border-b border-neutral-800">
-      <button onclick="toggleSection('sec-features', this)"
+      <button data-csp-click="toggleSection('sec-features', this)"
               class="w-full flex items-center justify-between px-5 py-3 text-left hover:bg-neutral-800/40 transition">
         <span class="text-xs text-gray-500 uppercase tracking-wide">Player Mode &amp; Features</span>
         <i class="fas fa-chevron-down text-gray-600 text-xs transition-transform duration-200"></i>
@@ -89,26 +95,26 @@
 
     <!-- Presets - collapsible -->
     <div class="border-b border-neutral-800">
-      <button onclick="toggleSection('sec-presets', this)"
+      <button data-csp-click="toggleSection('sec-presets', this)"
               class="w-full flex items-center justify-between px-5 py-3 text-left hover:bg-neutral-800/40 transition">
         <span class="text-xs text-gray-500 uppercase tracking-wide">Presets</span>
         <i class="fas fa-chevron-down text-gray-600 text-xs transition-transform duration-200"></i>
       </button>
       <div id="sec-presets" class="hidden px-5 pb-3">
         <div class="flex flex-wrap gap-2">
-          <button onclick="applyPreset('backlog')"     data-preset="backlog"     title="Never-played games only" class="preset-btn text-xs px-3 py-1.5 rounded-lg font-medium bg-neutral-800 border border-neutral-700 text-gray-300 hover:bg-blue-900/40 hover:border-blue-700/50 hover:text-blue-300 transition">Backlog Buster</button>
-          <button onclick="applyPreset('chill')"       data-preset="chill"       title="Any playtime, Single-player only" class="preset-btn text-xs px-3 py-1.5 rounded-lg font-medium bg-neutral-800 border border-neutral-700 text-gray-300 hover:bg-blue-900/40 hover:border-blue-700/50 hover:text-blue-300 transition">Chill Solo</button>
-          <button onclick="applyPreset('couch')"       data-preset="couch"       title="Local Multiplayer games" class="preset-btn text-xs px-3 py-1.5 rounded-lg font-medium bg-neutral-800 border border-neutral-700 text-gray-300 hover:bg-blue-900/40 hover:border-blue-700/50 hover:text-blue-300 transition">Couch Co-op</button>
-          <button onclick="applyPreset('achievement')" data-preset="achievement" title="Games with Achievements" class="preset-btn text-xs px-3 py-1.5 rounded-lg font-medium bg-neutral-800 border border-neutral-700 text-gray-300 hover:bg-blue-900/40 hover:border-blue-700/50 hover:text-blue-300 transition">Achievement Hunter</button>
-          <button onclick="applyPreset('controller')"  data-preset="controller"  title="Controller-supported games" class="preset-btn text-xs px-3 py-1.5 rounded-lg font-medium bg-neutral-800 border border-neutral-700 text-gray-300 hover:bg-blue-900/40 hover:border-blue-700/50 hover:text-blue-300 transition">Controller Night</button>
-          <button onclick="applyPreset('random')"      data-preset="random"      title="Clear all filters, pick anything" class="preset-btn text-xs px-3 py-1.5 rounded-lg font-medium bg-neutral-800 border border-neutral-700 text-gray-300 hover:bg-blue-900/40 hover:border-blue-700/50 hover:text-blue-300 transition">Pure Random</button>
+          <button data-csp-click="applyPreset('backlog')"     data-preset="backlog"     title="Never-played games only" class="preset-btn text-xs px-3 py-1.5 rounded-lg font-medium bg-neutral-800 border border-neutral-700 text-gray-300 hover:bg-blue-900/40 hover:border-blue-700/50 hover:text-blue-300 transition">Backlog Buster</button>
+          <button data-csp-click="applyPreset('chill')"       data-preset="chill"       title="Any playtime, Single-player only" class="preset-btn text-xs px-3 py-1.5 rounded-lg font-medium bg-neutral-800 border border-neutral-700 text-gray-300 hover:bg-blue-900/40 hover:border-blue-700/50 hover:text-blue-300 transition">Chill Solo</button>
+          <button data-csp-click="applyPreset('couch')"       data-preset="couch"       title="Local Multiplayer games" class="preset-btn text-xs px-3 py-1.5 rounded-lg font-medium bg-neutral-800 border border-neutral-700 text-gray-300 hover:bg-blue-900/40 hover:border-blue-700/50 hover:text-blue-300 transition">Couch Co-op</button>
+          <button data-csp-click="applyPreset('achievement')" data-preset="achievement" title="Games with Achievements" class="preset-btn text-xs px-3 py-1.5 rounded-lg font-medium bg-neutral-800 border border-neutral-700 text-gray-300 hover:bg-blue-900/40 hover:border-blue-700/50 hover:text-blue-300 transition">Achievement Hunter</button>
+          <button data-csp-click="applyPreset('controller')"  data-preset="controller"  title="Controller-supported games" class="preset-btn text-xs px-3 py-1.5 rounded-lg font-medium bg-neutral-800 border border-neutral-700 text-gray-300 hover:bg-blue-900/40 hover:border-blue-700/50 hover:text-blue-300 transition">Controller Night</button>
+          <button data-csp-click="applyPreset('random')"      data-preset="random"      title="Clear all filters, pick anything" class="preset-btn text-xs px-3 py-1.5 rounded-lg font-medium bg-neutral-800 border border-neutral-700 text-gray-300 hover:bg-blue-900/40 hover:border-blue-700/50 hover:text-blue-300 transition">Pure Random</button>
         </div>
       </div>
     </div>
 
     <!-- Genre tiles - collapsible -->
     <div class="border-b border-neutral-800">
-      <button onclick="toggleSection('sec-genres', this)"
+      <button data-csp-click="toggleSection('sec-genres', this)"
               class="w-full flex items-center justify-between px-5 py-3 text-left hover:bg-neutral-800/40 transition">
         <div class="flex items-center gap-2">
           <span class="text-xs text-gray-500 uppercase tracking-wide">Genres</span>
@@ -123,7 +129,7 @@
 
     <!-- Theme tiles - collapsible -->
     <div class="border-b border-neutral-800">
-      <button onclick="toggleSection('sec-themes', this)"
+      <button data-csp-click="toggleSection('sec-themes', this)"
               class="w-full flex items-center justify-between px-5 py-3 text-left hover:bg-neutral-800/40 transition">
         <div class="flex items-center gap-2">
           <span class="text-xs text-gray-500 uppercase tracking-wide">Themes</span>
@@ -139,11 +145,11 @@
     <!-- View toggle (always visible) -->
     <div class="px-5 py-3 flex items-center gap-3">
       <span class="text-xs text-gray-500 uppercase tracking-wide">View:</span>
-      <button id="btn-single" onclick="setView('single')"
+      <button id="btn-single" data-csp-click="setView('single')"
               class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-700 text-white border border-blue-600 transition">
         <i class="fas fa-square mr-1"></i>Single
       </button>
-      <button id="btn-list" onclick="setView('list')"
+      <button id="btn-list" data-csp-click="setView('list')"
               class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 text-gray-400 border border-neutral-700 hover:border-blue-700/50 transition">
         <i class="fas fa-list mr-1"></i>List (10)
       </button>
@@ -160,8 +166,8 @@
 
 
   <!-- Spin Button -->
-  <div class="text-center mb-6" id="spin-area" style="display:none">
-    <button onclick="spin()" id="spin-btn" disabled
+  <div class="text-center mb-6" id="spin-area" data-csp-style-6aa34d7432e7>
+    <button data-csp-click="spin()" id="spin-btn" disabled
             class="inline-flex items-center gap-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold px-12 py-4 rounded-2xl transition text-lg shadow-lg shadow-blue-900/30">
       <i class="fas fa-dice text-xl"></i>
       <span id="spin-label">Pick a Random Game</span>
@@ -173,7 +179,7 @@
   <div id="list-view" class="hidden mb-8">
     <div id="list-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
     <div class="text-center mt-4">
-      <button onclick="spin()" class="text-sm text-blue-400 hover:text-blue-300 transition">
+      <button data-csp-click="spin()" class="text-sm text-blue-400 hover:text-blue-300 transition">
         <i class="fas fa-random mr-1"></i>Pick 10 more
       </button>
     </div>
@@ -185,16 +191,14 @@
 
       <!-- Header image -->
       <div class="relative">
-        <img id="result-bg" src="" alt="" class="w-full h-44 object-cover object-center hidden"
-             onerror="this.classList.add('hidden')">
+        <img id="result-bg" src="" alt="" class="w-full h-44 object-cover object-center hidden" data-hide-on-error>
         <div class="absolute inset-0 bg-gradient-to-b from-transparent to-neutral-900 pointer-events-none"></div>
       </div>
 
       <!-- Name + meta row -->
       <div class="flex flex-col sm:flex-row gap-0">
         <img id="result-header" src="" alt=""
-             class="w-full sm:w-60 h-32 object-cover flex-shrink-0"
-             onerror="this.classList.add('hidden')">
+             class="w-full sm:w-60 h-32 object-cover flex-shrink-0" data-hide-on-error>
         <div class="p-5 flex-1">
           <div id="result-name-wrap">
             <h2 id="result-name" class="text-2xl font-extrabold text-white mb-1"></h2>
@@ -232,7 +236,7 @@
           <div class="flex-1">
             <p class="text-white text-sm font-semibold" id="r-ach-text"></p>
             <div class="w-full h-1.5 bg-neutral-800 rounded-full mt-1.5">
-              <div id="r-ach-bar" class="h-1.5 bg-yellow-400 rounded-full transition-all duration-700" style="width:0%"></div>
+              <div id="r-ach-bar" class="h-1.5 bg-yellow-400 rounded-full transition-all duration-700" data-csp-style-5225e5b7d763></div>
             </div>
           </div>
         </div>
@@ -250,17 +254,17 @@
       <!-- Media tabs -->
       <div id="r-media" class="hidden border-t border-neutral-800">
         <div class="flex gap-1.5 px-5 pt-3 mb-3">
-          <button onclick="switchMedia('screenshots')" id="tab-ss"
+          <button data-csp-click="switchMedia('screenshots')" id="tab-ss"
                   class="px-3 py-1 rounded-lg text-xs font-semibold bg-blue-700 text-white border border-blue-600 transition">
             <i class="fas fa-images mr-1"></i>Screenshots
           </button>
-          <button onclick="switchMedia('trailer')" id="tab-tr"
+          <button data-csp-click="switchMedia('trailer')" id="tab-tr"
                   class="hidden px-3 py-1 rounded-lg text-xs font-semibold bg-neutral-800 text-gray-400 border border-neutral-700 transition">
             <i class="fas fa-play mr-1"></i>Trailer
           </button>
         </div>
         <div id="media-ss" class="px-5 pb-4">
-          <img id="ss-big" src="" alt="" class="w-full rounded-xl mb-2 cursor-pointer" onclick="nextSS()">
+          <img id="ss-big" src="" alt="" class="w-full rounded-xl mb-2 cursor-pointer" data-csp-click="nextSS()">
           <div id="ss-thumbs" class="flex gap-2 overflow-x-auto pb-1"></div>
         </div>
         <div id="media-tr" class="hidden px-5 pb-4">
@@ -289,11 +293,11 @@
            class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
           <i class="fab fa-steam"></i> Open in Steam
         </a>
-        <button onclick="spin()"
+        <button data-csp-click="spin()"
                 class="inline-flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
           <i class="fas fa-random"></i> Next Random
         </button>
-        <button onclick="document.getElementById('filters-panel').scrollIntoView({behavior:'smooth'})"
+        <button data-scroll-target="filters-panel"
                 class="inline-flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
           <i class="fas fa-sliders-h"></i> Change Search
         </button>
@@ -312,7 +316,7 @@
 </div>
 
 {% if has_steam %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
 
   // ---- Genre/Theme data ----
@@ -411,7 +415,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const icon = btn.querySelector('i.fa-chevron-down');
     const isHidden = el.classList.contains('hidden');
     el.classList.toggle('hidden', !isHidden);
-    if (icon) icon.style.transform = isHidden ? 'rotate(180deg)' : '';
+    if (icon) cspSetStyle(icon, 'transform', isHidden ? 'rotate(180deg)' : '');
   };
 
   function setSectionBadge(badgeId, active) {
@@ -425,7 +429,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const el = document.getElementById(containerId);
     el.innerHTML = items.map(item => `
       <button data-id="${item.id || item.key}"
-              onclick="${onClick}('${item.id || item.key}')"
+              data-csp-click="${onClick}('${item.id || item.key}')"
               class="tile-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-800 border border-neutral-700 text-gray-300 hover:bg-blue-900/40 hover:border-blue-600/50 hover:text-blue-300 transition">
         <i class="fas ${item.icon} text-[10px] text-gray-500"></i>
         ${escapeHtml(item.label)}
@@ -443,7 +447,7 @@ document.addEventListener('DOMContentLoaded', function() {
     .then(r => r.json())
     .then(data => {
       document.getElementById('loading-overlay').classList.add('hidden');
-      document.getElementById('spin-area').style.display = '';
+      cspSetStyle(document.getElementById('spin-area'), 'display', '');
       if (!data.ok) {
         document.getElementById('spin-label').textContent = data.error || 'Error loading library';
         document.getElementById('pool-count').textContent = data.error || '';
@@ -455,7 +459,7 @@ document.addEventListener('DOMContentLoaded', function() {
     })
     .catch(() => {
       document.getElementById('loading-overlay').classList.add('hidden');
-      document.getElementById('spin-area').style.display = '';
+      cspSetStyle(document.getElementById('spin-area'), 'display', '');
       document.getElementById('spin-label').textContent = 'Failed to load library';
     });
 
@@ -783,9 +787,9 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('list-container').innerHTML = shuffled.map(g => {
       const hrs = g.playtime_hours || 0;
       const pt = hrs === 0 ? 'Never played' : hrs < 1 ? `${g.playtime_minutes}m played` : `${hrs}h played`;
-      return `<button onclick="pickFromList(${g.app_id})"
+      return `<button data-csp-click="pickFromList(${g.app_id})"
               class="flex items-center gap-3 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 hover:border-blue-700/40 rounded-xl p-3 text-left group w-full transition">
-        <img src="${escapeHtml(g.icon_url||'')}" class="w-10 h-10 rounded-lg flex-shrink-0 bg-neutral-800" onerror="this.style.display='none'">
+        <img src="${escapeHtml(g.icon_url||'')}" class="w-10 h-10 rounded-lg flex-shrink-0 bg-neutral-800" data-hide-on-error>
         <div class="flex-1 min-w-0">
           <p class="text-white text-sm font-semibold truncate group-hover:text-blue-300 transition">${escapeHtml(g.name)}</p>
           <p class="text-gray-500 text-xs">${escapeHtml(pt)}</p>
@@ -986,11 +990,11 @@ document.addEventListener('DOMContentLoaded', function() {
       const total = d.user_achievements_total;
       const pct = Math.round(earned/total*100);
       document.getElementById('r-ach-text').textContent = `${earned} / ${total} achievements (${pct}%)`;
-      document.getElementById('r-ach-bar').style.width = pct + '%';
+      cspSetStyle(document.getElementById('r-ach-bar'), 'width', pct + '%');
       document.getElementById('r-ach-row').classList.remove('hidden');
     } else if (d.achievements_total > 0) {
       document.getElementById('r-ach-text').textContent = `${d.achievements_total} achievements`;
-      document.getElementById('r-ach-bar').style.width = '0%';
+      cspSetStyle(document.getElementById('r-ach-bar'), 'width', '0%');
       document.getElementById('r-ach-row').classList.remove('hidden');
     }
     if (d.metacritic_score) {
@@ -1012,7 +1016,7 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('ss-thumbs').innerHTML = currentSS.map((s,i) =>
           `<img src="${escapeHtml(s.replace('1920x1080','600x338'))}"
                 class="h-12 rounded-lg cursor-pointer flex-shrink-0 border-2 ${i===0?'border-blue-500':'border-transparent'} hover:border-blue-400 transition"
-                onclick="selectSS(${i})">`).join('');
+                data-csp-click="selectSS(${i})">`).join('');
       }
       if (hasTrailer) {
         document.getElementById('tab-tr').classList.remove('hidden');
@@ -1079,7 +1083,7 @@ document.addEventListener('DOMContentLoaded', function() {
                      title="${escapeHtml(o.display_name || o.username)} - ${pt} played"
                      class="flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 hover:border-blue-700/50 rounded-xl px-3 py-2 transition group">
             ${avatar
-              ? `<img src="${avatar}" class="w-7 h-7 rounded-full flex-shrink-0 bg-neutral-700" onerror="this.style.display='none'">`
+              ? `<img src="${avatar}" class="w-7 h-7 rounded-full flex-shrink-0 bg-neutral-700" data-hide-on-error>`
               : `<div class="w-7 h-7 rounded-full bg-blue-800 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">${initials}</div>`
             }
             <div>

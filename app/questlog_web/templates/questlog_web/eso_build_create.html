@@ -114,7 +114,7 @@
         <label class="block text-xs text-gray-400 mb-1">Difficulty (1 = easy to play, 5 = complex rotation)</label>
         <div class="flex items-center gap-2">
           {% for i in "12345" %}
-          <button type="button" onclick="setDifficulty({{ forloop.counter }})" id="diff-star-{{ forloop.counter }}"
+          <button type="button" data-csp-click="setDifficulty({{ forloop.counter }})" id="diff-star-{{ forloop.counter }}"
             class="text-xl transition hover:scale-110 {% if editing and build.difficulty >= forloop.counter %}text-amber-400{% else %}text-neutral-700{% endif %}">
             <i class="fas fa-star"></i>
           </button>
@@ -243,7 +243,7 @@
   </form>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 let difficultyVal = {% if editing and build.difficulty %}{{ build.difficulty }}{% else %}0{% endif %};
 
 function setDifficulty(val) {

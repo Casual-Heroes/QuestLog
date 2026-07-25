@@ -1,6 +1,19 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 {% block title %}LFG Calendar - QuestLog{% endblock %}
+{% block extra_css %}
+<style nonce="{{ request.csp_nonce }}">
+  .calendar-progress {
+    appearance: none;
+    border: 0;
+    border-radius: 9999px;
+    overflow: hidden;
+  }
+  .calendar-progress::-webkit-progress-bar { background: #404040; }
+  .calendar-progress::-webkit-progress-value { background: #a855f7; }
+  .calendar-progress::-moz-progress-bar { background: #a855f7; }
+</style>
+{% endblock %}
 
 {% block web_content %}
 <!-- Header -->
@@ -15,11 +28,17 @@
       </h1>
       <p class="text-gray-400 mt-1 ml-13">Schedule sessions, plan raids, coordinate across every community</p>
     </div>
-    <div class="flex gap-3 flex-shrink-0">
+    <div class="flex flex-wrap gap-2 flex-shrink-0">
       <a href="{% url 'questlog_web_lfg_browse' %}"
          class="flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-white px-4 py-2 rounded-xl font-medium transition text-sm">
         <i class="fas fa-users text-purple-400"></i>Browse Groups
       </a>
+      {% if web_user %}
+      <a href="{% url 'questlog_web_lfg_my_groups' %}"
+         class="flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-white px-4 py-2 rounded-xl font-medium transition text-sm">
+        <i class="fas fa-user-friends text-blue-400"></i>My Groups
+      </a>
+      {% endif %}
       <a href="{% url 'questlog_web_lfg_create' %}"
          class="flex items-center gap-2 bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-xl font-medium transition text-sm">
         <i class="fas fa-plus"></i>Create Group
@@ -78,16 +97,16 @@
       <div class="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
         <!-- Month nav -->
         <div class="flex items-center justify-between px-6 py-4 border-b border-neutral-800 bg-neutral-900/80">
-          <button onclick="prevMonth()" class="w-9 h-9 rounded-xl hover:bg-neutral-800 text-gray-400 hover:text-white transition flex items-center justify-center">
+          <button type="button" data-calendar-action="previous-month" class="w-9 h-9 rounded-xl hover:bg-neutral-800 text-gray-400 hover:text-white transition flex items-center justify-center">
             <i class="fas fa-chevron-left text-sm"></i>
           </button>
           <div class="flex items-center gap-4">
             <h2 id="cal-month-label" class="text-lg font-bold text-white"></h2>
-            <button onclick="goToday()" class="text-xs bg-purple-600/20 hover:bg-purple-600/40 text-purple-300 px-3 py-1 rounded-full border border-purple-600/30 transition">
+            <button type="button" data-calendar-action="today" class="text-xs bg-purple-600/20 hover:bg-purple-600/40 text-purple-300 px-3 py-1 rounded-full border border-purple-600/30 transition">
               Today
             </button>
           </div>
-          <button onclick="nextMonth()" class="w-9 h-9 rounded-xl hover:bg-neutral-800 text-gray-400 hover:text-white transition flex items-center justify-center">
+          <button type="button" data-calendar-action="next-month" class="w-9 h-9 rounded-xl hover:bg-neutral-800 text-gray-400 hover:text-white transition flex items-center justify-center">
             <i class="fas fa-chevron-right text-sm"></i>
           </button>
         </div>
@@ -111,7 +130,7 @@
           <h3 id="sidebar-title" class="text-sm font-bold text-white flex items-center gap-2">
             <i class="fas fa-clock text-purple-400"></i>Upcoming
           </h3>
-          <button id="sidebar-back-btn" onclick="showUpcomingPanel()" class="hidden text-xs text-gray-400 hover:text-purple-400 transition flex items-center gap-1">
+          <button type="button" id="sidebar-back-btn" data-calendar-action="show-upcoming" class="hidden text-xs text-gray-400 hover:text-purple-400 transition flex items-center gap-1">
             <i class="fas fa-arrow-left"></i>All
           </button>
         </div>
@@ -160,20 +179,20 @@
       <div id="modal-badges" class="flex items-center gap-2 flex-wrap"></div>
       <div class="flex items-center gap-2 ml-auto">
         <div id="modal-owner-btns" class="hidden flex items-center gap-2">
-          <button id="modal-edit-toggle" onclick="toggleEditPanel()"
+          <button type="button" id="modal-edit-toggle" data-calendar-action="toggle-edit"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-300 text-xs font-semibold transition">
             <i class="fas fa-edit text-indigo-400"></i>Edit
           </button>
-          <button onclick="calCancelEvent(false)"
+          <button type="button" data-calendar-action="cancel-event"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700 text-gray-400 hover:text-red-400 text-xs font-semibold transition">
             <i class="fas fa-trash"></i>Cancel Event
           </button>
-          <button id="modal-cancel-series-btn" onclick="calCancelEvent(true)"
+          <button type="button" id="modal-cancel-series-btn" data-calendar-action="cancel-series"
             class="hidden flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700 text-gray-400 hover:text-red-500 text-xs font-semibold transition">
             <i class="fas fa-ban"></i>Cancel Series
           </button>
         </div>
-        <button onclick="closeEventModal()" class="w-8 h-8 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-400 hover:text-white transition flex items-center justify-center">
+        <button type="button" data-calendar-action="close-modal" class="w-8 h-8 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-400 hover:text-white transition flex items-center justify-center">
           <i class="fas fa-times text-sm"></i>
         </button>
       </div>
@@ -216,15 +235,15 @@
       <div id="modal-rsvp-strip" class="hidden">
         <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2.5">Are you going?</p>
         <div class="grid grid-cols-3 gap-2">
-          <button id="rsvp-going" onclick="calRsvp('going')"
+          <button type="button" id="rsvp-going" data-calendar-rsvp="going"
             class="py-2.5 rounded-xl border text-sm font-semibold transition flex items-center justify-center gap-1.5 bg-neutral-900 border-neutral-700 text-gray-300">
             <i class="fas fa-check text-xs"></i>Going
           </button>
-          <button id="rsvp-maybe" onclick="calRsvp('maybe')"
+          <button type="button" id="rsvp-maybe" data-calendar-rsvp="maybe"
             class="py-2.5 rounded-xl border text-sm font-semibold transition flex items-center justify-center gap-1.5 bg-neutral-900 border-neutral-700 text-gray-300">
             <i class="fas fa-question text-xs"></i>Maybe
           </button>
-          <button id="rsvp-decline" onclick="calRsvp('not_going')"
+          <button type="button" id="rsvp-decline" data-calendar-rsvp="not_going"
             class="py-2.5 rounded-xl border text-sm font-semibold transition flex items-center justify-center gap-1.5 bg-neutral-900 border-neutral-700 text-gray-300">
             <i class="fas fa-times text-xs"></i>Can't Go
           </button>
@@ -269,8 +288,8 @@
             class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-indigo-500 transition resize-none"></textarea>
         </div>
         <div class="flex gap-2">
-          <button onclick="calSaveEdit()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Save Changes</button>
-          <button onclick="toggleEditPanel()" class="px-5 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Cancel</button>
+          <button type="button" data-calendar-action="save-edit" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Save Changes</button>
+          <button type="button" data-calendar-action="toggle-edit" class="px-5 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Cancel</button>
         </div>
         <div id="modal-edit-error" class="hidden text-xs text-red-400"></div>
       </div>
@@ -287,7 +306,7 @@
         <div class="flex gap-2 items-end">
           <textarea id="modal-comment-text" rows="2" maxlength="500" placeholder="Post a game night announcement, tip, or update..."
             class="flex-1 bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-indigo-500 transition resize-none"></textarea>
-          <button onclick="calPostComment()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition flex-shrink-0">
+          <button type="button" data-calendar-action="post-comment" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition flex-shrink-0">
             <i class="fas fa-bullhorn text-xs mr-1"></i>Post
           </button>
         </div>
@@ -306,7 +325,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const EVENTS = JSON.parse('{{ events_json|escapejs }}');
 const CURRENT_USER_ID = {{ web_user.id|default:"null" }};
 
@@ -442,14 +461,14 @@ function renderCalendar() {
                    data-eid="${eid}">${nightIcon}${recurIcon}${escapeHtmlLocal(e.game_name || e.title)}</div>`;
     }).join('');
     const more = dayEvents.length > 3
-      ? `<div class="text-[10px] text-purple-400 font-medium mt-0.5 pl-1 cursor-pointer hover:text-purple-300" onclick="calDayClick(${_curYear},${_curMonth},${d})">+${dayEvents.length - 3} more</div>` : '';
+      ? `<div class="text-[10px] text-purple-400 font-medium mt-0.5 pl-1 cursor-pointer hover:text-purple-300">+${dayEvents.length - 3} more</div>` : '';
     const hasDot = dayEvents.length > 0;
-    const dayOnclick = dayEvents.length === 1
-      ? `calChipClick('${String(dayEvents[0].id)}')`
-      : (dayEvents.length > 1 ? `calDayClick(${_curYear},${_curMonth},${d})` : '');
+    const dayData = dayEvents.length
+      ? `data-calendar-day="${_curYear},${_curMonth},${d}"`
+      : '';
     cells += `
       <div class="min-h-24 border-b border-r border-neutral-800/60 p-1.5 ${todayCls} ${hasFuture ? 'cursor-pointer hover:bg-purple-900/10' : ''} transition"
-           onclick="${dayOnclick}">
+           ${dayData}>
         <div class="flex items-start justify-between mb-1">
           <span class="${isToday
             ? 'bg-purple-600 text-white w-6 h-6 flex items-center justify-center rounded-full text-xs font-bold'
@@ -473,7 +492,7 @@ function renderCalendar() {
 let _modalEvent = null;  // current event data from ALL_EVENTS
 let _modalDetail = null; // full detail fetched from API
 
-function _sidebarItem(e, onclick) {
+function _sidebarItem(e) {
   const isGN = e.type === 'game_night';
   const s = isGN ? STATUS_CHIP.game_night : (STATUS_CHIP[e.status] || STATUS_CHIP.closed);
   const statusBadge = isGN
@@ -483,22 +502,22 @@ function _sidebarItem(e, onclick) {
     ? `<span class="text-indigo-400 text-[10px]"><i class="fas fa-redo mr-0.5"></i>${RECUR_LABELS[e.recurrence]}</span>` : '';
   const communityUrl = isGN && e.community_slug ? `/ql/communities/${e.community_slug}/#wall` : null;
   const myRsvp = e.my_rsvp || null;
-  const safeEid = "'" + String(e.id).replace(/'/g, "\\'") + "'";
+  const safeEid = escapeHtmlLocal(String(e.id));
   const wallLink = communityUrl
-    ? '<a href="' + communityUrl + '" onclick="event.stopPropagation()" class="ml-auto text-[10px] text-indigo-400 hover:underline">View wall</a>'
+    ? '<a href="' + communityUrl + '" class="ml-auto text-[10px] text-indigo-400 hover:underline">View wall</a>'
     : '';
   const isLFG = e.type === 'lfg';
   const gnRsvpRow = isGN && !e.is_past
-    ? '<div class="flex items-center gap-1.5 mt-2" onclick="event.stopPropagation()">'
-        + '<button onclick="sidebarRsvp(' + safeEid + ',\'' + (myRsvp === 'going' ? 'remove' : 'going') + '\')" class="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium transition ' + (myRsvp === 'going' ? 'bg-green-600 text-white' : 'bg-neutral-800 hover:bg-green-600/20 text-gray-400 hover:text-green-400') + '"><i class="fas fa-check text-[9px]"></i>Going <span id="gngoing-' + e.id + '">(' + (e.rsvp_going || 0) + ')</span></button>'
-        + '<button onclick="sidebarRsvp(' + safeEid + ',\'' + (myRsvp === 'maybe' ? 'remove' : 'maybe') + '\')" class="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium transition ' + (myRsvp === 'maybe' ? 'bg-yellow-600/80 text-white' : 'bg-neutral-800 hover:bg-yellow-600/20 text-gray-400 hover:text-yellow-400') + '">Maybe <span id="gnmaybe-' + e.id + '">(' + (e.rsvp_maybe || 0) + ')</span></button>'
+    ? '<div class="flex items-center gap-1.5 mt-2">'
+        + '<button type="button" data-sidebar-rsvp-event="' + safeEid + '" data-sidebar-rsvp-status="' + (myRsvp === 'going' ? 'remove' : 'going') + '" class="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium transition ' + (myRsvp === 'going' ? 'bg-green-600 text-white' : 'bg-neutral-800 hover:bg-green-600/20 text-gray-400 hover:text-green-400') + '"><i class="fas fa-check text-[9px]"></i>Going <span id="gngoing-' + e.id + '">(' + (e.rsvp_going || 0) + ')</span></button>'
+        + '<button type="button" data-sidebar-rsvp-event="' + safeEid + '" data-sidebar-rsvp-status="' + (myRsvp === 'maybe' ? 'remove' : 'maybe') + '" class="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium transition ' + (myRsvp === 'maybe' ? 'bg-yellow-600/80 text-white' : 'bg-neutral-800 hover:bg-yellow-600/20 text-gray-400 hover:text-yellow-400') + '">Maybe <span id="gnmaybe-' + e.id + '">(' + (e.rsvp_maybe || 0) + ')</span></button>'
         + wallLink
       + '</div>'
     : (isGN && communityUrl
-        ? '<div class="mt-1.5" onclick="event.stopPropagation()"><a href="' + communityUrl + '" class="text-xs text-indigo-400 hover:text-indigo-300 hover:underline transition">' + escapeHtmlLocal(e.community_name || '') + '</a></div>'
+        ? '<div class="mt-1.5"><a href="' + communityUrl + '" class="text-xs text-indigo-400 hover:text-indigo-300 hover:underline transition">' + escapeHtmlLocal(e.community_name || '') + '</a></div>'
         : (isLFG && !e.is_past && e.status === 'open' && e.creator_id !== CURRENT_USER_ID
-            ? '<div class="flex items-center gap-1.5 mt-2" onclick="event.stopPropagation()">'
-                + '<button onclick="sidebarRsvp(' + safeEid + ',\'going\')" class="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium transition bg-neutral-800 hover:bg-purple-600/20 text-gray-400 hover:text-purple-400"><i class="fas fa-user-plus text-[9px]"></i>Join</button>'
+            ? '<div class="flex items-center gap-1.5 mt-2">'
+                + '<button type="button" data-sidebar-rsvp-event="' + safeEid + '" data-sidebar-rsvp-status="going" class="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium transition bg-neutral-800 hover:bg-purple-600/20 text-gray-400 hover:text-purple-400"><i class="fas fa-user-plus text-[9px]"></i>Join</button>'
                 + '<span class="text-[10px] text-gray-500">' + (e.current_size || 0) + '/' + (e.max_size || 0) + ' members</span>'
               + '</div>'
             : ''));
@@ -506,7 +525,7 @@ function _sidebarItem(e, onclick) {
     ? `<span class="text-xs text-indigo-400">${escapeHtmlLocal(e.community_name || '')}</span>`
     : `<span class="text-xs text-gray-500">${e.current_size}/${e.max_size} <i class="fas fa-user ml-0.5 text-[10px]"></i></span>${recurTag}`;
   return `
-    <div class="px-4 py-3 cursor-pointer hover:bg-neutral-800/60 transition" onclick="${onclick}">
+    <div class="px-4 py-3 cursor-pointer hover:bg-neutral-800/60 transition" data-calendar-event="${safeEid}" data-calendar-jump="true">
       <div class="flex items-start justify-between gap-2 mb-1">
         <span class="text-[11px] text-gray-400 font-medium">${fmtRelative(e.ts)}</span>
         ${statusBadge}
@@ -521,18 +540,18 @@ function _sidebarItem(e, onclick) {
 function _sidebarDayItem(e) {
   const isGN = e.type === 'game_night';
   const s = isGN ? STATUS_CHIP.game_night : (STATUS_CHIP[e.status] || STATUS_CHIP.closed);
-  const eid = "'" + String(e.id).replace(/'/g, "\\'") + "'";
+  const eid = escapeHtmlLocal(String(e.id));
   const statusBadge = isGN
     ? `<span class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full border ${s.chip} flex-shrink-0"><i class="fas fa-moon text-indigo-400 text-[9px]"></i>Game Night</span>`
     : `<span class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full border ${s.chip} flex-shrink-0"><span class="w-1 h-1 rounded-full ${s.dot}"></span>${e.status}</span>`;
   const communityUrl2 = isGN && e.community_slug ? `/ql/communities/${e.community_slug}/` : null;
   const bottomRow = isGN
     ? (communityUrl2
-        ? `<a href="${communityUrl2}" onclick="event.stopPropagation()" class="text-xs text-indigo-400 hover:text-indigo-300 hover:underline transition">${escapeHtmlLocal(e.community_name || '')}</a>`
+        ? `<a href="${communityUrl2}" class="text-xs text-indigo-400 hover:text-indigo-300 hover:underline transition">${escapeHtmlLocal(e.community_name || '')}</a>`
         : `<span class="text-xs text-indigo-400">${escapeHtmlLocal(e.community_name || '')}</span>`)
     : `<span class="text-xs text-gray-500">${e.current_size}/${e.max_size} <i class="fas fa-user ml-0.5 text-[10px]"></i></span>`;
   return `
-    <div class="px-4 py-3 cursor-pointer hover:bg-neutral-800/60 transition" onclick="showEventModal(${eid})">
+    <div class="px-4 py-3 cursor-pointer hover:bg-neutral-800/60 transition" data-calendar-event="${eid}">
       <div class="flex items-start justify-between gap-2 mb-1">
         <span class="text-[11px] text-gray-400">${fmtTs(e.ts)}</span>
         ${statusBadge}
@@ -556,7 +575,7 @@ function _refreshRsvpButtons(myRsvp) {
     if (!btn) return;
     const isActive = myRsvp === key;
     btn.className = `${_RSVP_BASE} ${isActive ? cfg.active : cfg.inactive}`;
-    btn.onclick = () => calRsvp(isActive ? 'remove' : key);
+    btn.dataset.calendarRsvp = isActive ? 'remove' : key;
   });
 }
 
@@ -631,7 +650,7 @@ function showEventModal(eventId) {
     const filled = e.current_size, total = e.max_size, pct = total > 0 ? Math.round((filled / total) * 100) : 0;
     document.getElementById('modal-size').innerHTML =
       `<div class="flex items-center gap-2"><span class="text-lg font-bold">${filled}<span class="text-gray-500 font-normal text-sm"> / ${total}</span></span>` +
-      `<div class="flex-1 bg-neutral-700 rounded-full h-1.5"><div class="h-1.5 rounded-full bg-purple-500" style="width:${pct}%"></div></div></div>`;
+      `<progress class="calendar-progress flex-1 h-1.5" max="100" value="${pct}" aria-label="${pct}% full"></progress></div>`;
   }
 
   // Description
@@ -667,7 +686,7 @@ function showEventModal(eventId) {
   _renderModalActions(e, null);
 
   document.getElementById('cal-event-modal').classList.remove('hidden');
-  document.body.style.overflow = 'hidden';
+  document.body.classList.add('overflow-hidden');
 
   // Async: fetch full detail
   _fetchModalDetail(e);
@@ -1043,7 +1062,7 @@ async function calCancelEvent(cancelSeries) {
 
 function closeEventModal() {
   document.getElementById('cal-event-modal').classList.add('hidden');
-  document.body.style.overflow = '';
+  document.body.classList.remove('overflow-hidden');
   _modalEvent = null;
   _modalDetail = null;
   history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -1058,8 +1077,7 @@ function renderUpcoming() {
   const container = document.getElementById('upcoming-list');
   if (!upcoming.length) { container.innerHTML = '<p class="text-gray-500 text-sm p-4">No upcoming events</p>'; return; }
   container.innerHTML = upcoming.map(e => {
-    const eid = "'" + String(e.id).replace(/'/g, "\\'") + "'";
-    return _sidebarItem(e, `showEventModal(${eid}); jumpToEvent(${eid})`);
+    return _sidebarItem(e);
   }).join('');
 }
 
@@ -1103,13 +1121,63 @@ function jumpToEvent(eventId) {
 
 document.addEventListener('DOMContentLoaded', function() {
   init();
-  // Chip clicks: stop propagation so multi-event day cell onclick doesn't fire
-  document.getElementById('cal-grid').addEventListener('click', function(ev) {
+  document.addEventListener('click', function(ev) {
+    const action = ev.target.closest('[data-calendar-action]');
+    if (action) {
+      const handlers = {
+        'previous-month': prevMonth,
+        'today': goToday,
+        'next-month': nextMonth,
+        'show-upcoming': showUpcomingPanel,
+        'toggle-edit': toggleEditPanel,
+        'cancel-event': function() { calCancelEvent(false); },
+        'cancel-series': function() { calCancelEvent(true); },
+        'close-modal': closeEventModal,
+        'save-edit': calSaveEdit,
+        'post-comment': calPostComment,
+      };
+      const handler = handlers[action.dataset.calendarAction];
+      if (handler) handler();
+      return;
+    }
+
+    const rsvp = ev.target.closest('[data-calendar-rsvp]');
+    if (rsvp) {
+      calRsvp(rsvp.dataset.calendarRsvp);
+      return;
+    }
+
+    const sidebarRsvpButton = ev.target.closest('[data-sidebar-rsvp-event]');
+    if (sidebarRsvpButton) {
+      sidebarRsvp(
+        sidebarRsvpButton.dataset.sidebarRsvpEvent,
+        sidebarRsvpButton.dataset.sidebarRsvpStatus
+      );
+      return;
+    }
+
     const chip = ev.target.closest('.cal-chip');
-    if (!chip) return;
-    ev.stopPropagation();
-    const eid = chip.dataset.eid;
-    if (eid) showEventModal(eid);
+    if (chip) {
+      const eid = chip.dataset.eid;
+      if (eid) showEventModal(eid);
+      return;
+    }
+
+    if (ev.target.closest('a, button')) return;
+
+    const eventCard = ev.target.closest('[data-calendar-event]');
+    if (eventCard) {
+      const eventId = eventCard.dataset.calendarEvent;
+      showEventModal(eventId);
+      if (eventCard.dataset.calendarJump === 'true') jumpToEvent(eventId);
+      return;
+    }
+
+    const dayCell = ev.target.closest('[data-calendar-day]');
+    if (dayCell) {
+      const parts = dayCell.dataset.calendarDay.split(',').map(Number);
+      calDayClick(parts[0], parts[1], parts[2]);
+    }
   });
   // Deep-link: #event-gn-123 or #event-123 opens the modal directly
   const hash = window.location.hash;

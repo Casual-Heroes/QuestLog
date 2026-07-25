@@ -6,7 +6,7 @@
 {% block web_content %}
 {% include 'questlog/partials/custom_select.html' %}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
   const CSRF_TOKEN = '{{ csrf_token }}';
   // XSS protection - was missing, causing silent autocomplete failure
 </script>
@@ -53,7 +53,7 @@
               <input type="text" id="gameSearch" autocomplete="off"
                      placeholder="Search IGDB for a game..."
                      class="flex-1 bg-transparent text-white text-sm focus:outline-none placeholder-gray-500">
-              <button type="button" id="gameSearchClear" onclick="clearGameSelection()" class="hidden text-gray-500 hover:text-white transition ml-2">
+              <button type="button" id="gameSearchClear" data-csp-click="clearGameSelection()" class="hidden text-gray-500 hover:text-white transition ml-2">
                 <i class="fas fa-times"></i>
               </button>
             </div>
@@ -210,7 +210,7 @@
 </div>
 
 {{ profile_games|json_script:"profile-games-lfg-data" }}
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // ─────────────────────────────────────────────────────────────────────────────
 // Built-in game templates (mirrors views.py _get_builtin_game_templates)
 // Used to show Class/Spec/Job options when a known game is selected.
@@ -805,7 +805,7 @@ async function searchGames(q) {
     const data = await res.json();
     renderGameResults(data.games || [], q);
   } catch {
-    container.innerHTML = `<div class="px-4 py-3 text-gray-400 text-sm">Search failed - <button type="button" onclick="setCustomGameName('${escapeHtml(q)}')" class="text-green-400 underline">use "${escapeHtml(q)}"</button></div>`;
+    container.innerHTML = `<div class="px-4 py-3 text-gray-400 text-sm">Search failed - <button type="button" data-csp-click="setCustomGameName('${escapeHtml(q)}')" class="text-green-400 underline">use "${escapeHtml(q)}"</button></div>`;
   }
 }
 
@@ -816,7 +816,7 @@ function renderGameResults(games, query) {
   if (games.length === 0) {
     container.innerHTML = `
       <div class="px-4 py-3 text-gray-400 text-sm">No IGDB results for "${escapeHtml(query)}" -
-        <button type="button" onclick="setCustomGameName('${escapeHtml(query)}')"
+        <button type="button" data-csp-click="setCustomGameName('${escapeHtml(query)}')"
           class="text-green-400 hover:text-green-300 underline ml-1">use this name</button>
       </div>`;
   } else {
@@ -840,7 +840,7 @@ function renderGameResults(games, query) {
 
     const custom = document.createElement('div');
     custom.className = 'border-t border-neutral-700 px-4 py-2 text-xs text-gray-500';
-    custom.innerHTML = `Not listed? <button type="button" onclick="setCustomGameName(document.getElementById('gameSearch').value.trim())" class="text-green-400 hover:text-green-300 underline">Use typed name</button>`;
+    custom.innerHTML = `Not listed? <button type="button" data-csp-click="setCustomGameName(document.getElementById('gameSearch').value.trim())" class="text-green-400 hover:text-green-300 underline">Use typed name</button>`;
     container.appendChild(custom);
   }
 
@@ -939,7 +939,7 @@ function _ffxivCollapsibleShell(field) {
     ? `<div id="opt_wrapper_${id}"></div>`
     : `<div id="opt_wrapper_${id}"><div id="opt_cs_container_${id}"></div></div>`;
   return `<div class="rounded-lg border border-neutral-800">
-    <button type="button" onclick="_toggleCollapse('ffxiv_${id}')"
+    <button type="button" data-csp-click="_toggleCollapse('ffxiv_${id}')"
       class="w-full flex items-center justify-between px-4 py-3 bg-neutral-800/60 hover:bg-neutral-800 rounded-lg transition text-left">
       <span class="text-sm font-semibold text-white flex items-center gap-2">
         <i class="fas ${meta.icon} ${meta.color} text-xs"></i>${escapeHtml(meta.label)}
@@ -1006,7 +1006,7 @@ function updateGameSpecificOptions(gameName) {
   if (!templateHasActivity) {
     if (currentGameType === 'ffxiv') {
       html += `<div class="rounded-lg border border-neutral-800">
-        <button type="button" onclick="_toggleCollapse('ffxiv_activity')"
+        <button type="button" data-csp-click="_toggleCollapse('ffxiv_activity')"
           class="w-full flex items-center justify-between px-4 py-3 bg-neutral-800/60 hover:bg-neutral-800 rounded-lg transition text-left">
           <span class="text-sm font-semibold text-white flex items-center gap-2">
             <i class="fas fa-list text-purple-400 text-xs"></i>Activity
@@ -1020,7 +1020,7 @@ function updateGameSpecificOptions(gameName) {
       </div>`;
     } else if (currentGameType === 'eso') {
       html += `<div class="rounded-lg border border-neutral-800">
-        <button type="button" onclick="_toggleCollapse('eso_activity')"
+        <button type="button" data-csp-click="_toggleCollapse('eso_activity')"
           class="w-full flex items-center justify-between px-4 py-3 bg-neutral-800/60 hover:bg-neutral-800 rounded-lg transition text-left">
           <span class="text-sm font-semibold text-white flex items-center gap-2">
             <i class="fas fa-list text-amber-400 text-xs"></i>Activity
@@ -1151,8 +1151,7 @@ function renderFFXIVJobPicker(wrapper) {
         class="ffxiv-job-btn flex flex-col items-center gap-1 w-16 py-2 px-1 rounded-lg border border-neutral-700 bg-neutral-800/60 hover:border-${group.color}-400 hover:bg-${group.color}-950/40 transition-all"
         data-job-value="${escapeHtml(job.label)}" data-job-color="${group.color}">
         <img src="${escapeHtml(iconUrl)}" alt="${escapeHtml(job.abbr)}"
-             class="w-9 h-9 rounded object-contain" loading="lazy"
-             onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+             class="w-9 h-9 rounded object-contain" loading="lazy" data-fallback-on-error>
         <div class="w-9 h-9 rounded bg-neutral-700 items-center justify-center text-xs text-gray-400 font-bold hidden">${escapeHtml(job.abbr)}</div>
         <span class="text-xs text-gray-300 leading-tight text-center font-medium">${escapeHtml(job.abbr)}</span>
       </button>`;
@@ -1284,7 +1283,7 @@ function _renderDutyBrowser(container) {
           <div id="dutySelectedName" class="text-sm font-semibold text-white truncate"></div>
           <div id="dutySelectedType" class="text-xs text-gray-400"></div>
         </div>
-        <button type="button" onclick="_ffxivClearDuty()" class="text-gray-500 hover:text-white flex-shrink-0">
+        <button type="button" data-csp-click="_ffxivClearDuty()" class="text-gray-500 hover:text-white flex-shrink-0">
           <i class="fas fa-times text-xs"></i>
         </button>
       </div>
@@ -1318,7 +1317,7 @@ function _renderDutyBrowser(container) {
         <div class="relative">
           <img src="${escapeHtml(d.banner)}" alt="${escapeHtml(d.name)}"
                class="w-full h-14 object-cover" loading="lazy"
-               onerror="this.parentElement.classList.add('bg-neutral-800');this.style.display='none'">
+               data-hide-on-error data-parent-error-class="bg-neutral-800">
           ${isSel ? `<div class="absolute inset-0 bg-green-500/20 flex items-center justify-center">
             <i class="fas fa-check-circle text-green-400 text-xl"></i>
           </div>` : ''}
@@ -1403,6 +1402,13 @@ function _ffxivClearDuty() {
 
 let _esoSelectedActivity = null;
 
+function clearESOActivitySelection() {
+  _esoSelectedActivity = null;
+  _setDataField('Activity', '');
+  document.getElementById('eso_activity_summary').textContent = 'none selected';
+  renderESOActivityPicker();
+}
+
 function renderESOActivityPicker() {
   const container = document.getElementById('activitySelectContainer');
   if (!container) return;
@@ -1448,7 +1454,7 @@ function renderESOActivityPicker() {
         </div>
       </div>
     `).join('') + (_esoSelectedActivity ? `
-      <button type="button" onclick="(function(){_esoSelectedActivity=null;_setDataField('Activity','');document.getElementById('eso_activity_summary').textContent='none selected';renderESOActivityPicker();})()"
+      <button type="button" data-csp-click="clearESOActivitySelection()"
         class="text-xs text-gray-500 hover:text-white mt-1"><i class="fas fa-times mr-1"></i>Clear selection</button>
     ` : '');
 
@@ -1514,7 +1520,7 @@ function _buildCustomSelectForField(field, templates) {
         <label class="block text-sm font-medium text-gray-400 mb-2">${escapeHtml(field.name)}</label>
         <input type="text" id="opt_freetext_${fid}" placeholder="Enter ${field.name.toLowerCase()}..."
                class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:border-green-500 focus:outline-none"
-               oninput="_setDataField('${field.name}', this.value)">
+               data-csp-input="_setDataField('${field.name}', this.value)">
       </div>`;
     return;
   }

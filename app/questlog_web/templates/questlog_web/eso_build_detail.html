@@ -3,7 +3,7 @@
 {% block title %}{{ build.title }} | ESO Builds | Casual Heroes{% endblock %}
 
 {% block extra_head %}
-<script async src="https://www.elderscrollsbote.de/esodb/tooltips.js"></script>
+<script nonce="{{ request.csp_nonce }}" async src="https://www.elderscrollsbote.de/esodb/tooltips.js"></script>
 {% endblock %}
 
 {% block web_content %}
@@ -108,12 +108,12 @@
         <div class="flex flex-row sm:flex-col items-center sm:items-end gap-2 shrink-0">
           <!-- Vote -->
           <div class="flex items-center gap-1 bg-neutral-800 rounded-xl p-1">
-            <button id="btn-upvote" onclick="castVote(1)"
+            <button id="btn-upvote" data-csp-click="castVote(1)"
               class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition
               {% if vote == 1 %}bg-emerald-600 text-white{% else %}text-gray-400 hover:text-emerald-400 hover:bg-neutral-700{% endif %}">
               <i class="fas fa-arrow-up"></i> <span id="upvote-count">{{ build.upvotes }}</span>
             </button>
-            <button id="btn-downvote" onclick="castVote(-1)"
+            <button id="btn-downvote" data-csp-click="castVote(-1)"
               class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition
               {% if vote == -1 %}bg-rose-700 text-white{% else %}text-gray-400 hover:text-rose-400 hover:bg-neutral-700{% endif %}">
               <i class="fas fa-arrow-down"></i> <span id="downvote-count">{{ build.downvotes }}</span>
@@ -121,14 +121,14 @@
           </div>
 
           <!-- Bookmark -->
-          <button id="btn-bookmark" onclick="toggleBookmark()"
+          <button id="btn-bookmark" data-csp-click="toggleBookmark()"
             class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold transition
             {% if bookmarked %}bg-amber-600/20 text-amber-400 border border-amber-600/30{% else %}bg-neutral-800 text-gray-400 hover:text-amber-400 border border-neutral-700{% endif %}">
             <i class="fas fa-bookmark"></i>
           </button>
 
           <!-- Share -->
-          <button onclick="copyShareLink(this)" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm bg-neutral-800 text-gray-400 hover:text-white border border-neutral-700 transition">
+          <button data-csp-click="copyShareLink(this)" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm bg-neutral-800 text-gray-400 hover:text-white border border-neutral-700 transition">
             <i class="fas fa-share-alt"></i>
           </button>
 
@@ -136,11 +136,11 @@
           <a href="/eso/builds/{{ build.slug }}/edit/" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm bg-neutral-800 text-gray-400 hover:text-white border border-neutral-700 transition">
             <i class="fas fa-pencil-alt"></i> Edit
           </a>
-          <button onclick="deleteBuild()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm bg-rose-900/40 text-rose-400 hover:bg-rose-800/50 border border-rose-800/40 transition">
+          <button data-csp-click="deleteBuild()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm bg-rose-900/40 text-rose-400 hover:bg-rose-800/50 border border-rose-800/40 transition">
             <i class="fas fa-trash-alt"></i> Delete
           </button>
           {% elif web_user.is_admin %}
-          <button onclick="deleteBuild()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm bg-rose-900/40 text-rose-400 hover:bg-rose-800/50 border border-rose-800/40 transition">
+          <button data-csp-click="deleteBuild()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm bg-rose-900/40 text-rose-400 hover:bg-rose-800/50 border border-rose-800/40 transition">
             <i class="fas fa-trash-alt"></i> Delete
           </button>
           {% endif %}
@@ -203,19 +203,19 @@
       <div class="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
         <div class="flex border-b border-neutral-800" id="tab-bar">
           {% if build.how_it_works %}
-          <button onclick="switchTab('how-it-works')" id="tab-btn-how-it-works"
+          <button data-csp-click="switchTab('how-it-works')" id="tab-btn-how-it-works"
             class="tab-btn px-4 py-3 text-sm font-semibold border-b-2 transition text-white border-amber-500">
             How It Works
           </button>
           {% endif %}
           {% if build.champion_points %}
-          <button onclick="switchTab('champion-points')" id="tab-btn-champion-points"
+          <button data-csp-click="switchTab('champion-points')" id="tab-btn-champion-points"
             class="tab-btn px-4 py-3 text-sm font-semibold border-b-2 border-transparent transition text-gray-400 hover:text-white">
             Champion Points
           </button>
           {% endif %}
           {% if build.rotation %}
-          <button onclick="switchTab('rotation')" id="tab-btn-rotation"
+          <button data-csp-click="switchTab('rotation')" id="tab-btn-rotation"
             class="tab-btn px-4 py-3 text-sm font-semibold border-b-2 border-transparent transition text-gray-400 hover:text-white">
             Rotation
           </button>
@@ -254,7 +254,7 @@
             <textarea id="comment-input" rows="2" placeholder="Share your thoughts, ask questions, suggest improvements..."
               class="w-full bg-neutral-800 border border-neutral-700 text-white text-sm rounded-xl px-3 py-2 resize-none focus:outline-none focus:border-indigo-500 transition"></textarea>
             <div class="flex justify-end mt-2">
-              <button onclick="submitComment()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-1.5 rounded-lg transition">Post Comment</button>
+              <button data-csp-click="submitComment()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-1.5 rounded-lg transition">Post Comment</button>
             </div>
           </div>
         </div>
@@ -350,7 +350,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const BUILD_ID = {{ build.id }};
 const BUILD_SKILLS = {{ build.skills_json|safe }};
 const BUILD_GEAR = {{ build.gear_json|safe }};

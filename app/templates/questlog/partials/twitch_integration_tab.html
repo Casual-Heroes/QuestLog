@@ -1,3 +1,7 @@
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-d0466aa33fa8] { display:none; }
+</style>
 <!-- Twitch Integration Tab Content -->
 <div id="twitchContent" class="hidden">
 
@@ -5,7 +9,7 @@
 {% include 'questlog/partials/custom_select.html' %}
 
 <!-- CSRF Token -->
-<div style="display:none;">{% csrf_token %}</div>
+<div data-csp-style-d0466aa33fa8>{% csrf_token %}</div>
 
 <div class="space-y-6">
   <!-- Header -->
@@ -87,11 +91,11 @@
 
     <!-- Action Buttons -->
     <div class="flex gap-3 pt-4 border-t border-neutral-700">
-      <button onclick="saveTwitchConfiguration()"
+      <button data-csp-click="saveTwitchConfiguration()"
               class="px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition font-medium">
         <i class="fas fa-save mr-2"></i>Save Configuration
       </button>
-      <button onclick="sendTwitchTestNotification()"
+      <button data-csp-click="sendTwitchTestNotification()"
               class="px-6 py-3 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition font-medium">
         <i class="fas fa-bell mr-2"></i>Send Test Notification
       </button>
@@ -164,7 +168,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // Custom select instances
 let twitchChannelSelect = null;
 let twitchRoleSelect = null;
@@ -427,7 +431,7 @@ async function loadTwitchApprovedStreamers() {
             <span>• Approved ${new Date(streamer.approved_at * 1000).toLocaleDateString()}</span>
           </div>
         </div>
-        <button onclick="revokeTwitchStreamer(${streamer.creator_profile_id})" class="px-4 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-400 rounded-lg text-sm font-medium transition border border-red-600/30">
+        <button data-csp-click="revokeTwitchStreamer(${streamer.creator_profile_id})" class="px-4 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-400 rounded-lg text-sm font-medium transition border border-red-600/30">
           <i class="fas fa-times mr-2"></i>Revoke
         </button>
       </div>
@@ -488,7 +492,7 @@ async function loadTwitchAllCreators() {
             ${creator.twitch_follower_count ? `<span>• ${creator.twitch_follower_count.toLocaleString()} followers</span>` : ''}
           </div>
         </div>
-        <button onclick="approveTwitchStreamer(${creator.creator_profile_id})" class="px-4 py-2 bg-green-600/20 hover:bg-green-600/30 text-green-400 rounded-lg text-sm font-medium transition border border-green-600/30">
+        <button data-csp-click="approveTwitchStreamer(${creator.creator_profile_id})" class="px-4 py-2 bg-green-600/20 hover:bg-green-600/30 text-green-400 rounded-lg text-sm font-medium transition border border-green-600/30">
           <i class="fas fa-check mr-2"></i>Approve
         </button>
       </div>

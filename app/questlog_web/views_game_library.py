@@ -357,7 +357,7 @@ def api_play_together(request):
         elif igdb_id:
             q = q.filter_by(igdb_id=igdb_id)
         elif name:
-            q = q.filter(WebUserGame.name.ilike(f'%{name}%'))
+            q = q.filter(WebUserGame.name.ilike(name))
         else:
             return JsonResponse({'error': 'Provide steam_app_id, igdb_id, or name.'}, status=400)
 
@@ -369,7 +369,9 @@ def api_play_together(request):
         users = {u.id: u for u in db.query(WebUser).filter(
             WebUser.id.in_(user_ids),
             WebUser.is_banned == False,
+            WebUser.is_disabled == False,
             WebUser.is_hidden == False,
+            WebUser.allow_discovery == True,
         ).all()}
 
         # Check mutual follow + allow_messages for the current viewer
@@ -421,13 +423,21 @@ def api_game_community_stats(request):
 
     with get_db_session() as db:
         def _count(status):
-            q = db.query(WebUserGame).filter_by(status=status)
+            q = db.query(WebUserGame).join(
+                WebUser, WebUser.id == WebUserGame.web_user_id
+            ).filter(
+                WebUserGame.status == status,
+                WebUser.is_banned == False,
+                WebUser.is_disabled == False,
+                WebUser.is_hidden == False,
+                WebUser.allow_discovery == True,
+            )
             if steam_app_id:
-                q = q.filter_by(steam_app_id=steam_app_id)
+                q = q.filter(WebUserGame.steam_app_id == steam_app_id)
             elif igdb_id:
-                q = q.filter_by(igdb_id=igdb_id)
+                q = q.filter(WebUserGame.igdb_id == igdb_id)
             elif name:
-                q = q.filter(WebUserGame.name.ilike(f'%{name}%'))
+                q = q.filter(WebUserGame.name.ilike(name))
             return q.count()
 
         playing      = _count('playing')
@@ -477,7 +487,7 @@ def api_find_players(request):
         elif igdb_id:
             q = q.filter_by(igdb_id=igdb_id)
         else:
-            q = q.filter(WebUserGame.name.ilike(f'%{name}%'))
+            q = q.filter(WebUserGame.name.ilike(name))
         if play_together_only:
             q = q.filter_by(status='play_together')
         else:
@@ -491,7 +501,9 @@ def api_find_players(request):
         users = {u.id: u for u in db.query(WebUser).filter(
             WebUser.id.in_(user_ids),
             WebUser.is_banned == False,
+            WebUser.is_disabled == False,
             WebUser.is_hidden == False,
+            WebUser.allow_discovery == True,
         ).all()}
 
         # Build one entry per user (take most relevant status)
@@ -675,7 +687,9 @@ def api_library_game_owners(request):
             ).filter(
                 WebUserGame.name.ilike(name),
                 WebUser.is_banned == False,
+                WebUser.is_disabled == False,
                 WebUser.is_hidden == False,
+                WebUser.allow_discovery == True,
             )
             if current_uid:
                 q = q.filter(WebUserGame.web_user_id != current_uid)
@@ -704,6 +718,8 @@ def api_library_game_communities(request):
     with get_db_session() as db:
         communities = db.query(WebCommunity).filter(
             WebCommunity.allow_discovery == True,
+            WebCommunity.is_active == True,
+            WebCommunity.is_banned == False,
             WebCommunity.games != None,
             WebCommunity.games != '[]',
         ).all()
@@ -714,7 +730,7 @@ def api_library_game_communities(request):
                 games_list = json.loads(c.games or '[]')
             except (ValueError, TypeError):
                 continue
-            if any(name_lower in g.lower() for g in games_list if isinstance(g, str)):
+            if any(name_lower == g.strip().lower() for g in games_list if isinstance(g, str)):
                 matched.append({
                     'id': c.id,
                     'name': c.name,

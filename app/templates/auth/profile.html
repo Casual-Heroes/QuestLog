@@ -194,7 +194,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // Main Server functionality
 let currentMainServer = null;
 let allGuilds = [];
@@ -236,7 +236,7 @@ function renderMainServerSection(data) {
     section.innerHTML = `
       <div>
         ${message}
-        <button onclick="showMainServerSelector()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-medium transition">
+        <button data-csp-click="showMainServerSelector()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-medium transition">
           <i class="fas fa-server mr-2"></i>Select Main Server
         </button>
       </div>
@@ -258,7 +258,7 @@ function renderMainServerSection(data) {
                 : `<i class="fas fa-clock text-yellow-400 mr-1"></i>Change available in ${data.days_remaining} days`}
             </p>
           </div>
-          <button onclick="showMainServerSelector()" ${!data.can_change ? 'disabled' : ''}
+          <button data-csp-click="showMainServerSelector()" ${!data.can_change ? 'disabled' : ''}
                   class="${canChangeClass} text-white px-5 py-2.5 rounded-lg font-medium transition text-sm">
             <i class="fas fa-exchange-alt mr-2"></i>${canChangeText}
           </button>
@@ -289,7 +289,7 @@ async function showMainServerSelector() {
         <p class="text-gray-400 text-sm mb-4">Select which server is your main server:</p>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-96 overflow-y-auto">
           ${guilds.map(guild => `
-            <button onclick="setMainServer('${guild.id}', '${escapeHtml(guild.name)}')"
+            <button data-csp-click="setMainServer('${guild.id}', '${escapeHtml(guild.name)}')"
                     class="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 hover:border-indigo-500 rounded-lg p-4 text-left transition group">
               <div class="flex items-center gap-3">
                 ${guild.icon
@@ -304,7 +304,7 @@ async function showMainServerSelector() {
           `).join('')}
         </div>
         <div class="mt-4">
-          <button onclick="loadMainServerSettings()" class="text-gray-400 hover:text-white transition text-sm">
+          <button data-csp-click="loadMainServerSettings()" class="text-gray-400 hover:text-white transition text-sm">
             <i class="fas fa-times mr-1"></i>Cancel
           </button>
         </div>
@@ -361,7 +361,7 @@ function showMainServerError(message) {
     <div class="bg-red-900/20 border border-red-800 rounded-lg p-4 text-center">
       <i class="fas fa-exclamation-circle text-red-400 text-2xl mb-2"></i>
       <p class="text-red-400">${message}</p>
-      <button onclick="loadMainServerSettings()" class="mt-3 text-sm text-gray-400 hover:text-white transition">
+      <button data-csp-click="loadMainServerSettings()" class="mt-3 text-sm text-gray-400 hover:text-white transition">
         <i class="fas fa-redo mr-1"></i>Try Again
       </button>
     </div>

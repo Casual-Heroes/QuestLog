@@ -1,10 +1,10 @@
 <!-- Sync Button Component -->
-<button id="syncButton" onclick="forceGuildSync()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+<button id="syncButton" data-csp-click="forceGuildSync()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
   <i id="syncIcon" class="fas fa-sync-alt mr-2"></i>
   <span id="syncText">Sync Data</span>
 </button>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // Only define forceGuildSync if it doesn't already exist
 if (typeof forceGuildSync === 'undefined') {
   window.forceGuildSync = async function() {

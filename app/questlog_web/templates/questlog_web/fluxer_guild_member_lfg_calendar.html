@@ -25,14 +25,14 @@
   <div class="xl:col-span-3">
     <div class="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
       <div class="flex items-center justify-between px-6 py-4 border-b border-neutral-800">
-        <button onclick="prevMonth()" class="p-2 rounded-lg hover:bg-neutral-800 text-gray-400 hover:text-white transition">
+        <button data-csp-click="prevMonth()" class="p-2 rounded-lg hover:bg-neutral-800 text-gray-400 hover:text-white transition">
           <i class="fas fa-chevron-left"></i>
         </button>
         <div class="flex items-center gap-4">
           <h2 id="cal-month-label" class="text-lg font-bold text-white"></h2>
-          <button onclick="goToday()" class="text-xs bg-purple-600/20 hover:bg-purple-600/40 text-purple-300 px-3 py-1 rounded-full border border-purple-600/30 transition">Today</button>
+          <button data-csp-click="goToday()" class="text-xs bg-purple-600/20 hover:bg-purple-600/40 text-purple-300 px-3 py-1 rounded-full border border-purple-600/30 transition">Today</button>
         </div>
-        <button onclick="nextMonth()" class="p-2 rounded-lg hover:bg-neutral-800 text-gray-400 hover:text-white transition">
+        <button data-csp-click="nextMonth()" class="p-2 rounded-lg hover:bg-neutral-800 text-gray-400 hover:text-white transition">
           <i class="fas fa-chevron-right"></i>
         </button>
       </div>
@@ -56,7 +56,7 @@
         <h3 id="sidebar-title" class="text-base font-bold text-white">
           <i class="fas fa-clock text-purple-400 mr-2"></i>Upcoming Events
         </h3>
-        <button id="sidebar-back-btn" onclick="showUpcomingPanel()" class="hidden text-xs text-gray-400 hover:text-white transition">
+        <button id="sidebar-back-btn" data-csp-click="showUpcomingPanel()" class="hidden text-xs text-gray-400 hover:text-white transition">
           <i class="fas fa-arrow-left mr-1"></i>All
         </button>
       </div>
@@ -73,7 +73,7 @@
   <div class="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
     <div class="flex items-center justify-between p-5 border-b border-neutral-800">
       <div id="modal-badges" class="flex items-center gap-2 flex-wrap"></div>
-      <button onclick="closeEventModal()" class="text-gray-400 hover:text-white text-2xl leading-none ml-4">&times;</button>
+      <button data-csp-click="closeEventModal()" class="text-gray-400 hover:text-white text-2xl leading-none ml-4">&times;</button>
     </div>
     <div class="p-5 space-y-4">
       <div>
@@ -99,7 +99,7 @@
 
 </div><!-- /p-6 -->
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild_id }}';
 const JOIN_API  = 'api/fluxer/' + GUILD_ID + '/lfg/';   // + groupId + '/join/'
 const LEAVE_API = 'api/fluxer/' + GUILD_ID + '/lfg/';   // + groupId + '/leave/'
@@ -193,11 +193,11 @@ function renderCalendar() {
       const ri = e.recurrence && e.recurrence !== 'none' ? '<i class="fas fa-redo text-xs opacity-70 mr-0.5"></i>' : '';
       const isMine = MY_GROUP_IDS.has(e.is_virtual ? e.original_id : e.id) || MY_GROUP_IDS.has(String(e.is_virtual ? e.original_id : e.id));
       const joinedDot = isMine ? '<span class="inline-block w-1.5 h-1.5 bg-green-400 rounded-full mr-0.5 align-middle"></span>' : '';
-      return '<div class="text-xs px-1.5 py-0.5 rounded border ' + cc + ' truncate cursor-pointer hover:opacity-80 transition" onclick="event.stopPropagation();showEventModal(\'' + String(e.id) + '\')">' + joinedDot + ri + escapeHtml(e.title) + '</div>';
+      return '<div class="text-xs px-1.5 py-0.5 rounded border ' + cc + ' truncate cursor-pointer hover:opacity-80 transition" data-stop-propagation data-csp-click="showEventModal(\'' + String(e.id) + '\')">' + joinedDot + ri + escapeHtml(e.title) + '</div>';
     }).join('');
     const more = dayEvents.length > 3 ? '<div class="text-xs text-gray-500 mt-0.5">+' + (dayEvents.length - 3) + ' more</div>' : '';
     cells += '<div class="min-h-20 border-b border-r border-neutral-800 p-1.5 ' + todayCls + (dayEvents.length ? ' cursor-pointer hover:bg-neutral-800/30' : '') + '"' +
-      (dayEvents.length ? ' onclick="showDayPanel(' + _curYear + ',' + _curMonth + ',' + d + ')"' : '') + '>' +
+      (dayEvents.length ? ' data-csp-click="showDayPanel(' + _curYear + ',' + _curMonth + ',' + d + ')"' : '') + '>' +
       '<div class="flex justify-end mb-1"><span class="text-xs ' + (isToday ? 'bg-purple-600 text-white w-5 h-5 flex items-center justify-center rounded-full font-bold' : 'text-gray-500') + '">' + d + '</span></div>' +
       '<div class="space-y-0.5">' + chips + more + '</div></div>';
   }
@@ -251,12 +251,12 @@ function showEventModal(eventId) {
   let actions = '';
   if (!e.is_virtual) {
     if (!isMember && !isFull) {
-      actions += '<button onclick="joinGroup(' + realId + ')" id="modal-join-btn" class="flex-1 text-sm bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg transition font-medium"><i class="fas fa-plus mr-1"></i>Join Group</button>';
+      actions += '<button data-csp-click="joinGroup(' + realId + ')" id="modal-join-btn" class="flex-1 text-sm bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg transition font-medium"><i class="fas fa-plus mr-1"></i>Join Group</button>';
     } else if (!isMember && isFull) {
       actions += '<button disabled class="flex-1 text-sm bg-neutral-700 text-gray-500 px-4 py-2 rounded-lg font-medium cursor-not-allowed"><i class="fas fa-lock mr-1"></i>Group Full</button>';
     }
     if (isMember && !isCreator) {
-      actions += '<button onclick="leaveGroup(' + realId + ')" id="modal-leave-btn" class="flex-1 text-sm bg-red-700/80 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition font-medium"><i class="fas fa-sign-out-alt mr-1"></i>Leave</button>';
+      actions += '<button data-csp-click="leaveGroup(' + realId + ')" id="modal-leave-btn" class="flex-1 text-sm bg-red-700/80 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition font-medium"><i class="fas fa-sign-out-alt mr-1"></i>Leave</button>';
     }
     if (isMember && isCreator) {
       actions += '<span class="text-xs text-yellow-400 self-center"><i class="fas fa-crown mr-1"></i>You are the leader</span>';
@@ -329,7 +329,7 @@ function showDayPanel(year, month, day) {
     const isMine = MY_GROUP_IDS.has(e.is_virtual ? e.original_id : e.id) || MY_GROUP_IDS.has(String(e.is_virtual ? e.original_id : e.id));
     const recurTag = e.recurrence && e.recurrence !== 'none' ? '<span class="text-xs text-indigo-400"><i class="fas fa-redo mr-0.5"></i>' + RECUR_LABELS[e.recurrence] + '</span>' : '';
     const joinedBadge = isMine ? '<span class="text-xs text-green-400"><i class="fas fa-check-circle mr-0.5"></i>Joined</span>' : '';
-    return '<div class="bg-neutral-800/50 rounded-lg p-3 cursor-pointer hover:bg-neutral-800 transition" onclick="showEventModal(\'' + String(e.id) + '\')">' +
+    return '<div class="bg-neutral-800/50 rounded-lg p-3 cursor-pointer hover:bg-neutral-800 transition" data-csp-click="showEventModal(\'' + String(e.id) + '\')">' +
       '<div class="flex items-start justify-between gap-2 mb-1"><span class="text-xs text-gray-400">' + fmtTs(e.ts) + '</span><span class="text-xs px-1.5 py-0.5 rounded border ' + cc + ' flex-shrink-0">' + e.status + '</span></div>' +
       '<p class="text-sm text-white font-medium truncate">' + escapeHtml(e.title) + '</p>' +
       '<p class="text-xs text-purple-300">' + escapeHtml(e.game_name) + '</p>' +
@@ -357,7 +357,7 @@ function renderUpcoming() {
     const statusBadge = isMine
       ? '<span class="text-xs text-green-400"><i class="fas fa-check-circle mr-0.5"></i>Joined</span>'
       : (isFull ? '<span class="text-xs text-yellow-400"><i class="fas fa-lock mr-0.5"></i>Full</span>' : '<span class="text-xs text-green-500">Open</span>');
-    return '<div class="bg-neutral-800/50 rounded-lg p-3 cursor-pointer hover:bg-neutral-800 transition" onclick="showEventModal(\'' + String(e.id) + '\');jumpToEvent(\'' + String(e.id) + '\')">' +
+    return '<div class="bg-neutral-800/50 rounded-lg p-3 cursor-pointer hover:bg-neutral-800 transition" data-csp-click="showEventModal(\'' + String(e.id) + '\');jumpToEvent(\'' + String(e.id) + '\')">' +
       '<div class="flex items-start justify-between gap-2 mb-1"><span class="text-xs text-gray-400">' + fmtRelative(e.ts) + '</span><span class="text-xs px-1.5 py-0.5 rounded border ' + cc + ' flex-shrink-0">' + e.status + '</span></div>' +
       '<p class="text-sm text-white font-medium truncate">' + escapeHtml(e.title) + recurTag + '</p>' +
       '<p class="text-xs text-purple-300">' + escapeHtml(e.game_name) + '</p>' +

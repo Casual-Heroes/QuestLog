@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<style>
+<style nonce="{{ request.csp_nonce }}">
 * { margin:0; padding:0; box-sizing:border-box; }
 html, body {
   background: transparent;
@@ -126,6 +126,8 @@ html, body {
   font-size: 10px;
   color: #374151;
 }
+
+[data-csp-style-5225e5b7d763] { width:0% }
 </style>
 </head>
 <body>
@@ -134,12 +136,12 @@ html, body {
     <span class="build-name" id="bname">Loading...</span>
     <span class="progress-text" id="prog">-/-</span>
   </div>
-  <div class="progress-bar"><div class="progress-fill" id="bar" style="width:0%"></div></div>
+  <div class="progress-bar"><div class="progress-fill" id="bar" data-csp-style-5225e5b7d763></div></div>
   <div id="list"></div>
   <div class="footer">questlog.casual-heroes.com</div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 var POLL_URL = '{{ poll_url|escapejs }}';
 
 function esc(s) {
@@ -220,7 +222,7 @@ function load() {
       document.getElementById('bname').textContent = d.build_name || 'Collection Run';
       document.getElementById('prog').textContent  = d.progress || '0/0';
       var pct = d.total ? Math.round(d.collected / d.total * 100) : 0;
-      document.getElementById('bar').style.width = pct + '%';
+      cspSetStyle(document.getElementById('bar'), 'width', pct + '%');
 
       renderItems(d.items || []);
     })

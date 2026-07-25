@@ -80,7 +80,7 @@
       <span class="text-xs text-gray-600 ml-2" id="sync-stale-note"></span>
     </div>
     {% if web_user and web_user.is_admin %}
-    <button id="sync-btn" onclick="syncWorld()"
+    <button id="sync-btn" type="button" data-housing-action="sync"
             class="flex items-center gap-2 bg-teal-700 hover:bg-teal-600 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">
       <i class="fas fa-sync-alt"></i> Sync from PaissaDB
     </button>
@@ -144,7 +144,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
 
   const dcSelect       = document.getElementById('dc-select');
@@ -402,6 +402,10 @@ document.addEventListener('DOMContentLoaded', function() {
     if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
     return `${Math.floor(diff / 86400)}d ago`;
   }
+
+  document.addEventListener('click', event => {
+    if (event.target.closest('[data-housing-action="sync"]')) syncWorld();
+  });
 
 });
 </script>

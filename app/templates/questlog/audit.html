@@ -16,13 +16,13 @@
       <p class="text-gray-400 mt-1">Track all server events and moderation actions</p>
     </div>
     <div class="flex gap-3">
-      <button onclick="openAuditSettings()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="openAuditSettings()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-sliders-h mr-2"></i>Settings
       </button>
-      <button onclick="refreshLogs()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="refreshLogs()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-sync-alt mr-2"></i>Refresh
       </button>
-      <button onclick="exportLogs()" class="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="exportLogs()" class="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-download mr-2"></i>Export
       </button>
     </div>
@@ -38,7 +38,7 @@
           </h3>
           <p class="text-gray-400 text-sm">Choose which events are captured. Toggle off to stop logging specific actions.</p>
         </div>
-        <button onclick="closeAuditSettings()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeAuditSettings()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -71,8 +71,8 @@
       </div>
 
       <div class="flex justify-end gap-3 pt-4">
-        <button onclick="closeAuditSettings()" class="px-4 py-2 text-gray-400 hover:text-white">Cancel</button>
-        <button onclick="saveAuditSettings()" class="bg-cyan-600 hover:bg-cyan-700 text-white px-6 py-2 rounded-lg font-medium transition">
+        <button data-csp-click="closeAuditSettings()" class="px-4 py-2 text-gray-400 hover:text-white">Cancel</button>
+        <button data-csp-click="saveAuditSettings()" class="bg-cyan-600 hover:bg-cyan-700 text-white px-6 py-2 rounded-lg font-medium transition">
           <i class="fas fa-save mr-2"></i>Save Settings
         </button>
       </div>
@@ -95,7 +95,7 @@
           <span class="text-sm text-gray-300">Enable audit logging</span>
         </div>
       </div>
-      <button onclick="saveAuditConfig()" id="saveAuditConfigBtn" class="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="saveAuditConfig()" id="saveAuditConfigBtn" class="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-save mr-2"></i>Save Channel
       </button>
     </div>
@@ -344,7 +344,7 @@
     {% if total_count > audit_logs|length %}
     <!-- Load More -->
     <div class="p-4 bg-neutral-800/30 border-t border-neutral-800 text-center" id="loadMoreContainer">
-      <button onclick="loadMore()" id="loadMoreBtn" class="text-cyan-400 hover:text-cyan-300 font-medium text-sm transition">
+      <button data-csp-click="loadMore()" id="loadMoreBtn" class="text-cyan-400 hover:text-cyan-300 font-medium text-sm transition">
         <i class="fas fa-chevron-down mr-2"></i>Load More (<span id="remainingCount">{{ total_count }}</span> remaining)
       </button>
     </div>
@@ -376,7 +376,7 @@
 
 <div id="auditEventConfigData" data-config="{{ audit_event_config|default:'{}'|escapejs }}"></div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const guildId = '{{ guild.id }}';
 const auditEventConfigDataEl = document.getElementById('auditEventConfigData');
 const auditEventConfigData = auditEventConfigDataEl ? auditEventConfigDataEl.dataset.config : '{}';
@@ -451,7 +451,7 @@ async function loadMore() {
   if (isLoadingMore || !hasMorePages) return;
 
   isLoadingMore = true;
-  const loadMoreBtn = document.querySelector('[onclick="loadMore()"]');
+  const loadMoreBtn = document.querySelector('[data-csp-click="loadMore()"]');
   const originalText = loadMoreBtn.innerHTML;
   loadMoreBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Loading...';
   loadMoreBtn.disabled = true;

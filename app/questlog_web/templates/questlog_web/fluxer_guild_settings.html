@@ -15,7 +15,7 @@
       <p class="text-gray-400 mt-1">Configure bot behavior for {{ guild_name }}</p>
     </div>
     <div class="flex gap-3 items-center">
-      <button onclick="saveSettings()" id="saveBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="saveSettings()" id="saveBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-save mr-2"></i>Save Changes
       </button>
     </div>
@@ -200,7 +200,7 @@
           <p class="text-white font-medium">Reset All Settings</p>
           <p class="text-gray-400 text-sm">Reset all Fluxer settings for this server to defaults</p>
         </div>
-        <button onclick="confirmReset()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm whitespace-nowrap">
+        <button data-csp-click="confirmReset()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm whitespace-nowrap">
           Reset Settings
         </button>
       </div>
@@ -209,14 +209,14 @@
           <p class="text-white font-medium">Remove All Guild Data</p>
           <p class="text-gray-400 text-sm">Permanently delete all Fluxer data for this server (XP, settings, warnings, etc.)</p>
         </div>
-        <button onclick="confirmRemove()" class="bg-red-800 hover:bg-red-900 text-white px-4 py-2 rounded-lg font-medium transition text-sm whitespace-nowrap">
+        <button data-csp-click="confirmRemove()" class="bg-red-800 hover:bg-red-900 text-white px-4 py-2 rounded-lg font-medium transition text-sm whitespace-nowrap">
           Remove Data
         </button>
       </div>
     </div>
   </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild_id }}';
 const SETTINGS = JSON.parse('{{ settings_json|escapejs }}');
 const CHANNELS = JSON.parse('{{ channels_json|escapejs }}');

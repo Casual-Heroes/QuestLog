@@ -15,7 +15,7 @@ from sqlalchemy import or_, and_, func, case, text
 from .models import (
     WebUser, WebFollow, WebPost, WebPostEdit, WebPostImage, WebLike,
     WebComment, WebCommentLike, WebNotification, WebUserBlock,
-    WebFoundGame, WebCreatorProfile,
+    WebFoundGame, WebCreatorProfile, WebUserGame,
     WebGiveaway, WebGiveawayEntry,
     WebLFGGroup, WebLFGMember, WebCommunity, WebCommunityMember,
     WebCommunityPost, WebCommunityEvent,
@@ -740,6 +740,7 @@ def api_global_posts(request):
     per_page = safe_int(request.GET.get('per_page', 20), default=20, min_val=1, max_val=50)
     offset = (page - 1) * per_page
     game_filter = (request.GET.get('game') or '').strip()[:200]
+    feed_mode = (request.GET.get('mode') or 'for_you').strip().lower()
 
     with get_db_session() as db:
         # Always exclude posts from banned or non-discoverable authors
@@ -754,7 +755,17 @@ def api_global_posts(request):
             query = query.filter(~WebPost.author_id.in_(hidden_ids))
         if game_filter:
             query = query.filter(WebPost.game_tag_name.ilike(f'%{game_filter}%'))
+        if feed_mode == 'newcomers':
+            newcomer_cutoff = int(time.time()) - (30 * 86400)
+            query = query.join(WebUser, WebUser.id == WebPost.author_id).filter(
+                WebUser.created_at >= newcomer_cutoff,
+                WebUser.is_banned == False,
+                WebUser.is_disabled == False,
+                WebUser.is_hidden == False,
+                WebUser.allow_discovery == True,
+            )
 
+        following_id_values = []
         if request.web_user:
             blocked_ids = set()
             blocks = db.query(WebUserBlock).filter(
@@ -767,17 +778,49 @@ def api_global_posts(request):
                 blocked_ids.add(b.blocker_id if b.blocked_id == request.web_user.id else b.blocked_id)
             if blocked_ids:
                 query = query.filter(~WebPost.author_id.in_(blocked_ids))
+            following_id_values = [
+                row[0] for row in db.query(WebFollow.following_id).filter_by(
+                    follower_id=request.web_user.id
+                ).all()
+            ]
 
         total = query.count()
-        posts = query.order_by(WebPost.is_pinned.desc(), WebPost.created_at.desc()).offset(offset).limit(per_page).all()
+        ordering = [WebPost.is_pinned.desc()]
+        if feed_mode == 'for_you' and request.web_user:
+            personalization_cutoff = int(time.time()) - (30 * 86400)
+            library_names = [
+                row[0].strip().lower()
+                for row in db.query(WebUserGame.name).filter(
+                    WebUserGame.web_user_id == request.web_user.id,
+                    WebUserGame.status.in_(('playing', 'play_together', 'backlog')),
+                ).all()
+                if row[0] and row[0].strip()
+            ]
+            personalized_rank = case(
+                (
+                    and_(
+                        WebPost.created_at >= personalization_cutoff,
+                        WebPost.author_id.in_(following_id_values or [-1]),
+                    ),
+                    2,
+                ),
+                (
+                    and_(
+                        WebPost.created_at >= personalization_cutoff,
+                        func.lower(WebPost.game_tag_name).in_(library_names or ['']),
+                    ),
+                    1,
+                ),
+                else_=0,
+            )
+            ordering.append(personalized_rank.desc())
+        ordering.append(WebPost.created_at.desc())
+        posts = query.order_by(*ordering).offset(offset).limit(per_page).all()
 
         current_uid = request.web_user.id if request.web_user else None
         global_following_ids = None
         if request.web_user:
-            follows = db.query(WebFollow.following_id).filter_by(
-                follower_id=request.web_user.id
-            ).all()
-            global_following_ids = frozenset(f[0] for f in follows) | {request.web_user.id}
+            global_following_ids = frozenset(following_id_values) | {request.web_user.id}
         data = [serialize_post(p, current_uid, db, following_ids=global_following_ids) for p in posts]
 
     return JsonResponse({

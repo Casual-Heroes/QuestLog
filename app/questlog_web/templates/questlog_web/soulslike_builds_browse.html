@@ -5,7 +5,7 @@
 {% block og_description %}Browse Elden Ring builds shared by the QuestLog community. PvE, PvP, challenge runs, and beginner-friendly setups.{% endblock %}
 
 {% block web_content %}
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .sl-tag-btn {
   padding: 0.3rem 0.7rem; border-radius: 4px; font-size: 0.72rem; font-weight: 600;
   border: 1px solid rgba(255,255,255,0.1); cursor: pointer; transition: all 0.15s;
@@ -49,24 +49,24 @@
   <div class="flex flex-col sm:flex-row gap-3 mb-4">
     <input type="text" id="search-input" placeholder="Search builds..."
            class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-amber-600 focus:outline-none"
-           oninput="onSearchInput()">
+           data-build-filter="search">
     <div class="flex gap-1.5 flex-wrap" id="tag-filters">
       {% for tag, label in playstyle_tags %}
-      <button class="sl-tag-btn {% if forloop.first %}active{% endif %}" data-tag="{{ tag }}" onclick="setTagFilter('{{ tag }}')">{{ label }}</button>
+      <button type="button" class="sl-tag-btn {% if forloop.first %}active{% endif %}" data-build-filter="tag" data-tag="{{ tag }}">{{ label }}</button>
       {% endfor %}
     </div>
   </div>
 
   <div class="flex items-center gap-2 mb-3 flex-wrap">
     <span class="text-xs text-gray-500">Game:</span>
-    <button class="sl-tag-btn active" data-game="elden_ring" onclick="setGame('elden_ring')">Elden Ring</button>
-    <button class="sl-tag-btn" data-game="err" onclick="setGame('err')">ERR</button>
+    <button type="button" class="sl-tag-btn active" data-build-filter="game" data-game="elden_ring">Elden Ring</button>
+    <button type="button" class="sl-tag-btn" data-build-filter="game" data-game="err">ERR</button>
   </div>
   <div class="flex items-center gap-2 mb-4 flex-wrap">
     <span class="text-xs text-gray-500">Sort:</span>
-    <button class="sl-tag-btn active" data-sort="recent" onclick="setSort('recent')">Recent</button>
-    <button class="sl-tag-btn" data-sort="popular" onclick="setSort('popular')">Popular</button>
-    <button class="sl-tag-btn" data-sort="level" onclick="setSort('level')">Highest Level</button>
+    <button type="button" class="sl-tag-btn active" data-build-filter="sort" data-sort="recent">Recent</button>
+    <button type="button" class="sl-tag-btn" data-build-filter="sort" data-sort="popular">Popular</button>
+    <button type="button" class="sl-tag-btn" data-build-filter="sort" data-sort="level">Highest Level</button>
   </div>
 
   <!-- Build grid -->
@@ -75,7 +75,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 let currentTag = '';
 let currentSort = 'recent';
 let currentGame = 'elden_ring';
@@ -89,6 +89,14 @@ function setGame(game) {
 }
 
 document.addEventListener('DOMContentLoaded', loadBuilds);
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-build-filter]');
+  if (!button) return;
+  if (button.dataset.buildFilter === 'tag') setTagFilter(button.dataset.tag);
+  if (button.dataset.buildFilter === 'game') setGame(button.dataset.game);
+  if (button.dataset.buildFilter === 'sort') setSort(button.dataset.sort);
+});
+document.querySelector('[data-build-filter="search"]')?.addEventListener('input', onSearchInput);
 
 function onSearchInput() {
   clearTimeout(searchDebounce);

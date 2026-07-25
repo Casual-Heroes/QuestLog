@@ -4,7 +4,12 @@
 {% block title %}{{ guide.title }} - {{ guide.job_abbr }} Guide - QuestLog{% endblock %}
 
 {% block web_content %}
-<script>
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-e971a2a2ae6c] { padding-top:56.25% }
+</style>
+
+<script nonce="{{ request.csp_nonce }}">
 const CSRF_TOKEN = '{{ csrf_token }}';
 const GUIDE_ID   = {{ guide.id }};
 const GUIDE_SLUG = '{{ guide.slug }}';
@@ -31,8 +36,7 @@ const INITIAL_COMMENTS = {{ comments|safe }};
 
     <div class="flex items-start justify-between gap-4 flex-wrap">
       <div class="flex items-start gap-4">
-        <img src="{{ job_icon_url }}" alt="{{ job.abbr }}" class="w-12 h-12 rounded-xl object-contain flex-shrink-0"
-             onerror="this.style.display='none'">
+        <img src="{{ job_icon_url }}" alt="{{ job.abbr }}" class="js-hide-on-error w-12 h-12 rounded-xl object-contain flex-shrink-0">
         <div>
           <div class="flex items-center gap-2 flex-wrap mb-1">
             {% if guide.is_pinned %}
@@ -66,7 +70,7 @@ const INITIAL_COMMENTS = {{ comments|safe }};
       <!-- Actions -->
       <div class="flex items-center gap-2 flex-wrap">
         {% if web_user %}
-        <button id="likeBtn" onclick="toggleLike()"
+        <button id="likeBtn" data-csp-click="toggleLike()"
                 class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition border {% if guide.liked %}bg-rose-600/20 border-rose-500/50 text-rose-300{% else %}bg-neutral-800 border-neutral-700 text-gray-400 hover:text-rose-300 hover:border-rose-500/50{% endif %}">
           <i class="fas fa-heart"></i>
           <span id="likeBtnLabel">{% if guide.liked %}Liked{% else %}Like{% endif %}</span>
@@ -74,7 +78,7 @@ const INITIAL_COMMENTS = {{ comments|safe }};
         {% endif %}
         <a href="{{ fluxer_channel }}" target="_blank" rel="noopener"
            class="flex items-center gap-2 px-3 py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg text-sm hover:bg-indigo-600/30 transition">
-          <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;" alt="Fluxer">
+          <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" class="w-4 h-4 object-contain" alt="Fluxer">
           Discuss in Fluxer
         </a>
         {% if is_author or is_admin %}
@@ -84,13 +88,13 @@ const INITIAL_COMMENTS = {{ comments|safe }};
         </a>
         {% endif %}
         {% if is_admin %}
-        <button onclick="toggleHide()"
+        <button data-csp-click="toggleHide()"
                 class="px-3 py-2 bg-neutral-800 hover:bg-red-600/20 text-gray-400 hover:text-red-400 rounded-lg text-sm transition" title="Admin: toggle visibility">
           <i class="fas fa-eye-slash"></i>
         </button>
         {% endif %}
         {% if is_author or is_admin %}
-        <button onclick="deleteGuide()"
+        <button data-csp-click="deleteGuide()"
                 class="px-3 py-2 bg-neutral-800 hover:bg-red-600/20 text-red-400 rounded-lg text-sm transition">
           <i class="fas fa-trash"></i>
         </button>
@@ -120,7 +124,7 @@ const INITIAL_COMMENTS = {{ comments|safe }};
 
     {% elif block.type == 'video' %}
     <div class="bg-neutral-900/40 rounded-xl border border-neutral-800 overflow-hidden">
-      <div class="relative w-full" style="padding-top:56.25%">
+      <div class="relative w-full" data-csp-style-e971a2a2ae6c>
         <iframe id="videoFrame{{ forloop.counter }}" class="absolute inset-0 w-full h-full"
                 src="" frameborder="0" allowfullscreen></iframe>
       </div>
@@ -128,7 +132,7 @@ const INITIAL_COMMENTS = {{ comments|safe }};
       <p class="text-xs text-gray-500 text-center py-2 px-4">{{ block.caption }}</p>
       {% endif %}
     </div>
-    <script>
+    <script nonce="{{ request.csp_nonce }}">
     (function() {
       var url = '{{ block.content|escapejs }}';
       var frame = document.getElementById('videoFrame{{ forloop.counter }}');
@@ -185,7 +189,7 @@ const INITIAL_COMMENTS = {{ comments|safe }};
                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-3 text-white text-sm focus:border-indigo-500 focus:outline-none resize-none placeholder-gray-600"></textarea>
       <div class="flex justify-between items-center mt-2">
         <p class="text-xs text-gray-600">Max 2000 characters</p>
-        <button onclick="submitComment(null)"
+        <button data-csp-click="submitComment(null)"
                 class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition">
           Post Comment
         </button>
@@ -209,14 +213,14 @@ const INITIAL_COMMENTS = {{ comments|safe }};
     </div>
     <a href="{{ fluxer_channel }}" target="_blank" rel="noopener"
        class="flex-shrink-0 flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold transition">
-      <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;" alt="Fluxer">
+      <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" class="w-4 h-4 object-contain" alt="Fluxer">
       Open in Fluxer
     </a>
   </div>
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   renderComments(INITIAL_COMMENTS);
 });
@@ -289,12 +293,12 @@ function renderComment(c, replies) {
             <p class="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap">${escapeHtml(c.body)}</p>
           </div>
           <div class="flex items-center gap-3 mt-1 px-1">
-            <button onclick="likeComment(${c.id})" class="flex items-center gap-1 text-xs ${c.liked ? 'text-rose-400' : 'text-gray-500 hover:text-rose-400'} transition" id="commentLike-${c.id}">
+            <button data-csp-click="likeComment(${c.id})" class="flex items-center gap-1 text-xs ${c.liked ? 'text-rose-400' : 'text-gray-500 hover:text-rose-400'} transition" id="commentLike-${c.id}">
               <i class="fas fa-heart text-[10px]"></i>
               <span id="commentLikeCount-${c.id}">${c.like_count}</span>
             </button>
-            ${WEB_USER_ID ? `<button onclick="setReply(${c.id}, '${escapeHtml(c.author.username)}')" class="text-xs text-gray-500 hover:text-indigo-400 transition">Reply</button>` : ''}
-            ${(WEB_USER_ID === c.author.id || IS_ADMIN) ? `<button onclick="deleteComment(${c.id})" class="text-xs text-gray-600 hover:text-red-400 transition">Delete</button>` : ''}
+            ${WEB_USER_ID ? `<button data-csp-click="setReply(${c.id}, '${escapeHtml(c.author.username)}')" class="text-xs text-gray-500 hover:text-indigo-400 transition">Reply</button>` : ''}
+            ${(WEB_USER_ID === c.author.id || IS_ADMIN) ? `<button data-csp-click="deleteComment(${c.id})" class="text-xs text-gray-600 hover:text-red-400 transition">Delete</button>` : ''}
           </div>
           ${childReplies.length ? `<div class="mt-3 ml-4 space-y-3 border-l border-neutral-700 pl-4">${childReplies.map(r => renderComment(r, [])).join('')}</div>` : ''}
           <div id="replyBox-${c.id}" class="hidden mt-3 ml-4">
@@ -302,8 +306,8 @@ function renderComment(c, replies) {
                       class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none resize-none"
                       id="replyText-${c.id}"></textarea>
             <div class="flex gap-2 mt-1">
-              <button onclick="submitComment(${c.id})" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-medium transition">Reply</button>
-              <button onclick="cancelReply(${c.id})" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded-lg text-xs transition">Cancel</button>
+              <button data-csp-click="submitComment(${c.id})" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-medium transition">Reply</button>
+              <button data-csp-click="cancelReply(${c.id})" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded-lg text-xs transition">Cancel</button>
             </div>
           </div>
         </div>

@@ -4,13 +4,19 @@
 {% block title %}Bot Installed Successfully{% endblock %}
 
 {% block content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-234f31b4ee67] { font-size: 4rem; }
+[data-csp-style-0f6ba93d4aac] { max-width: 500px; }
+</style>
+
 <div class="container mt-5">
     <div class="row justify-content-center">
         <div class="col-md-8">
             <div class="card shadow-sm">
                 <div class="card-body text-center py-5">
                     <div class="mb-4">
-                        <i class="bi bi-check-circle-fill text-success" style="font-size: 4rem;"></i>
+                        <i class="bi bi-check-circle-fill text-success" data-csp-style-234f31b4ee67></i>
                     </div>
                     <h1 class="mb-3">Success!</h1>
                     <p class="lead mb-4">
@@ -20,7 +26,7 @@
                     <hr class="my-4">
 
                     <h4 class="mb-3">Next Steps</h4>
-                    <div class="text-start mx-auto" style="max-width: 500px;">
+                    <div class="text-start mx-auto" data-csp-style-0f6ba93d4aac>
                         <ol class="mb-4">
                             <li class="mb-2">Go to your Discord server</li>
                             <li class="mb-2">Type <code>/warden setup</code> to configure the bot</li>

@@ -1,11 +1,12 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Casual Heroes | Maintenance</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
+  <link href="{% static 'questlog_web/css/tailwind.min.css' %}" rel="stylesheet">
+  <style nonce="{{ request.csp_nonce }}">
     body { background-color: #0a0a0a; }
     @keyframes pulse-slow { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
     .pulse-slow { animation: pulse-slow 3s ease-in-out infinite; }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<style>
+<style nonce="{{ request.csp_nonce }}">
 * { margin:0; padding:0; box-sizing:border-box; }
 html, body {
   background: transparent;
@@ -89,7 +89,7 @@ html, body {
   <div class="alert-bar"><div class="alert-bar-fill" id="bar-fill"></div></div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 var POLL_URL = '{{ poll_url|escapejs }}';
 var lastHollow = false;
 var lastStreak = -1;
@@ -131,9 +131,9 @@ function showAlert(streak) {
   streakEl.textContent = streak > 0 ? 'Gone Hollow ×' + (streak + 1) : '';
   alert.classList.remove('show');
   // Reset bar animation by removing and re-adding
-  bar.style.animation = 'none';
+  cspSetStyle(bar, 'animation', 'none');
   void bar.offsetWidth;
-  bar.style.animation = 'countdown 4s linear forwards';
+  cspSetStyle(bar, 'animation', 'countdown 4s linear forwards');
 
   requestAnimationFrame(function() {
     requestAnimationFrame(function() {

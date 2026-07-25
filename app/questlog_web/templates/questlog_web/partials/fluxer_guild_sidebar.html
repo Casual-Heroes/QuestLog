@@ -3,7 +3,7 @@
        class="fixed inset-y-0 left-0 z-50 w-64 bg-neutral-900 border-r border-neutral-800 flex flex-col transition-all duration-300 -translate-x-full lg:translate-x-0">
 
   <!-- Mobile toggle -->
-  <button onclick="toggleFluxerSidebar()"
+  <button data-csp-click="toggleFluxerSidebar()"
           class="lg:hidden absolute top-4 -right-12 bg-neutral-800 p-2 rounded-r-lg border border-l-0 border-neutral-700 z-10">
     <i class="fas fa-bars text-gray-400"></i>
   </button>
@@ -11,7 +11,7 @@
   <!-- Server Selector -->
   <div class="p-3 border-b border-neutral-800">
     <div class="relative" id="fl-server-selector">
-      <button onclick="toggleFluxerServerDropdown()"
+      <button data-csp-click="toggleFluxerServerDropdown()"
               class="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-neutral-800 transition group">
         <div class="w-10 h-10 bg-purple-700/30 rounded-xl flex items-center justify-center flex-shrink-0 border border-purple-700/40">
           <span class="text-purple-300 font-bold text-sm fl-sidebar-label">{{ guild_name|slice:":2"|upper }}</span>
@@ -127,7 +127,7 @@
       <div class="space-y-0.5">
         <!-- XP System (collapsible) -->
         <div>
-          <button onclick="toggleXpSection()"
+          <button data-csp-click="toggleXpSection()"
                   class="fl-nav-item {% if active_section == 'xp' %}active{% endif %} w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition group">
             <i class="fas fa-star text-gray-400 group-hover:text-yellow-400 w-4 text-center flex-shrink-0"></i>
             <span class="fl-sidebar-label flex-1 text-left">XP &amp; Leveling</span>
@@ -135,19 +135,19 @@
           </button>
           <div id="xp-submenu" class="hidden pl-6 space-y-0.5 mt-0.5">
             <a href="/dashboard/fluxer/{{ guild_id }}/xp/#settings"
-               onclick="if(typeof switchXpTab==='function'){event.preventDefault();switchXpTab('settings',true);}"
+               data-prevent-default data-csp-click="switchXpTab('settings',true)"
                class="fl-nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition group">
               <i class="fas fa-cog text-gray-500 group-hover:text-yellow-400 w-3 text-center"></i>
               <span class="fl-sidebar-label">XP Settings</span>
             </a>
             <a href="/dashboard/fluxer/{{ guild_id }}/xp/#levelup"
-               onclick="if(typeof switchXpTab==='function'){event.preventDefault();switchXpTab('levelup',true);}"
+               data-prevent-default data-csp-click="switchXpTab('levelup',true)"
                class="fl-nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition group">
               <i class="fas fa-comment text-gray-500 group-hover:text-blue-400 w-3 text-center"></i>
               <span class="fl-sidebar-label">Level-Up Messages</span>
             </a>
             <a href="/dashboard/fluxer/{{ guild_id }}/xp/#boosts"
-               onclick="if(typeof switchXpTab==='function'){event.preventDefault();switchXpTab('boosts',true);}"
+               data-prevent-default data-csp-click="switchXpTab('boosts',true)"
                class="fl-nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition group">
               <i class="fas fa-bolt text-gray-500 group-hover:text-orange-400 w-3 text-center"></i>
               <span class="fl-sidebar-label">XP Boost Events</span>
@@ -156,7 +156,7 @@
         </div>
         <!-- LFG System (collapsible) -->
         <div>
-          <button onclick="toggleLfgSection()"
+          <button data-csp-click="toggleLfgSection()"
                   class="fl-nav-item {% if active_section in 'lfg,lfg_attendance,lfg_calendar' %}active{% endif %} w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition group">
             <i class="fas fa-users text-gray-400 group-hover:text-green-400 w-4 text-center flex-shrink-0"></i>
             <span class="fl-sidebar-label flex-1 text-left">LFG System</span>
@@ -182,7 +182,7 @@
         </div>
         <!-- Discovery System (collapsible) -->
         <div>
-          <button onclick="toggleDiscoverySection()"
+          <button data-csp-click="toggleDiscoverySection()"
                   class="fl-nav-item {% if active_section == 'discovery' %}active{% endif %} w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition group">
             <i class="fas fa-bullhorn text-gray-400 group-hover:text-orange-400 w-4 text-center flex-shrink-0"></i>
             <span class="fl-sidebar-label flex-1 text-left">Discovery</span>
@@ -356,7 +356,7 @@
       <i class="fas fa-th-large text-xs w-4 text-center"></i>
       <span class="fl-sidebar-label">All Servers</span>
     </a>
-    <button onclick="toggleFluxerSidebarCollapse()"
+    <button data-csp-click="toggleFluxerSidebarCollapse()"
             class="hidden lg:flex items-center gap-2 w-full px-3 py-2 rounded-lg hover:bg-neutral-800 transition text-sm text-gray-500 hover:text-white">
       <i class="fas fa-compress-alt text-xs w-4 text-center" id="fl-collapse-icon"></i>
       <span class="fl-sidebar-label">Collapse</span>
@@ -365,16 +365,16 @@
 </aside>
 
 <!-- Mobile overlay -->
-<div id="fl-sidebar-overlay" onclick="toggleFluxerSidebar()"
+<div id="fl-sidebar-overlay" data-csp-click="toggleFluxerSidebar()"
      class="lg:hidden fixed inset-0 bg-black/60 z-40 hidden"></div>
 
 <!-- Mobile open button -->
-<button onclick="toggleFluxerSidebar()"
+<button data-csp-click="toggleFluxerSidebar()"
         class="lg:hidden fixed top-4 left-4 z-30 bg-neutral-800 p-2 rounded-lg border border-neutral-700 shadow-lg">
   <i class="fas fa-bars text-gray-300"></i>
 </button>
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .fl-nav-item {
   color: #9ca3af;
   display: flex;
@@ -432,7 +432,7 @@
 }
 </style>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 function toggleFluxerSidebar() {
   const sidebar = document.getElementById('fl-sidebar');
   const overlay = document.getElementById('fl-sidebar-overlay');
@@ -452,7 +452,7 @@ function toggleFluxerSidebarCollapse() {
   const main = document.getElementById('fl-main-content');
   const icon = document.getElementById('fl-collapse-icon');
   const isCollapsed = sidebar.classList.toggle('collapsed');
-  if (main) main.style.marginLeft = isCollapsed ? '4rem' : '';
+  if (main) cspSetStyle(main, 'marginLeft', isCollapsed ? '4rem' : '');
   if (icon) icon.className = isCollapsed
     ? 'fas fa-expand-alt text-xs w-4 text-center'
     : 'fas fa-compress-alt text-xs w-4 text-center';

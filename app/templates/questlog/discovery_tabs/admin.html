@@ -18,7 +18,7 @@
       <div class="bg-neutral-900 border border-yellow-600 rounded-lg p-4">
         <div class="flex items-center justify-between mb-3">
           <h4 class="text-sm font-semibold text-yellow-400">⭐ Network Creator of the Week</h4>
-          <button onclick="clearNetworkCOTW()" class="text-xs px-2 py-1 bg-red-600 hover:bg-red-700 text-white rounded">
+          <button data-csp-click="clearNetworkCOTW()" class="text-xs px-2 py-1 bg-red-600 hover:bg-red-700 text-white rounded">
             Clear
           </button>
         </div>
@@ -33,7 +33,7 @@
       <div class="bg-neutral-900 border border-purple-600 rounded-lg p-4">
         <div class="flex items-center justify-between mb-3">
           <h4 class="text-sm font-semibold text-purple-400">👑 Network Creator of the Month</h4>
-          <button onclick="clearNetworkCOTM()" class="text-xs px-2 py-1 bg-red-600 hover:bg-red-700 text-white rounded">
+          <button data-csp-click="clearNetworkCOTM()" class="text-xs px-2 py-1 bg-red-600 hover:bg-red-700 text-white rounded">
             Clear
           </button>
         </div>
@@ -54,7 +54,7 @@
           <label class="block text-sm text-gray-400 mb-2">Set Network COTW</label>
           <div class="flex gap-2">
             <div id="networkCotwSelectContainer" class="flex-1"></div>
-            <button onclick="setNetworkCOTW()" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-700 text-white rounded-lg text-sm font-medium whitespace-nowrap">
+            <button data-csp-click="setNetworkCOTW()" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-700 text-white rounded-lg text-sm font-medium whitespace-nowrap">
               Set COTW
             </button>
           </div>
@@ -65,7 +65,7 @@
           <label class="block text-sm text-gray-400 mb-2">Set Network COTM</label>
           <div class="flex gap-2">
             <div id="networkCotmSelectContainer" class="flex-1"></div>
-            <button onclick="setNetworkCOTM()" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium whitespace-nowrap">
+            <button data-csp-click="setNetworkCOTM()" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium whitespace-nowrap">
               Set COTM
             </button>
           </div>
@@ -98,10 +98,10 @@
   <!-- Main Admin Tabs -->
   <div class="border-b border-neutral-700 mb-6">
     <nav class="flex space-x-8">
-      <button onclick="switchAdminSection('applications')" id="admin-section-applications" class="admin-section-btn admin-section-active px-4 py-3 text-sm font-medium border-b-2 border-indigo-500 text-indigo-400">
+      <button data-csp-click="switchAdminSection('applications')" id="admin-section-applications" class="admin-section-btn admin-section-active px-4 py-3 text-sm font-medium border-b-2 border-indigo-500 text-indigo-400">
         <i class="fas fa-file-alt mr-2"></i>Applications
       </button>
-      <button onclick="switchAdminSection('servers')" id="admin-section-servers" class="admin-section-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-gray-300">
+      <button data-csp-click="switchAdminSection('servers')" id="admin-section-servers" class="admin-section-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-gray-300">
         <i class="fas fa-server mr-2"></i>Approved Servers
       </button>
     </nav>
@@ -112,16 +112,16 @@
     <!-- Filter Tabs -->
     <div class="border-b border-neutral-700">
       <nav class="flex space-x-4">
-        <button onclick="filterApplications('pending')" id="filter-pending" class="admin-filter-btn admin-filter-active px-4 py-2 text-sm font-medium border-b-2 border-yellow-500 text-yellow-400">
+        <button data-csp-click="filterApplications('pending')" id="filter-pending" class="admin-filter-btn admin-filter-active px-4 py-2 text-sm font-medium border-b-2 border-yellow-500 text-yellow-400">
           Pending Review
         </button>
-        <button onclick="filterApplications('approved')" id="filter-approved" class="admin-filter-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-gray-300">
+        <button data-csp-click="filterApplications('approved')" id="filter-approved" class="admin-filter-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-gray-300">
           Approved
         </button>
-        <button onclick="filterApplications('denied')" id="filter-denied" class="admin-filter-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-gray-300">
+        <button data-csp-click="filterApplications('denied')" id="filter-denied" class="admin-filter-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-gray-300">
           Denied
         </button>
-        <button onclick="filterApplications('banned')" id="filter-banned" class="admin-filter-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-gray-300">
+        <button data-csp-click="filterApplications('banned')" id="filter-banned" class="admin-filter-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-gray-300">
           Banned
         </button>
       </nav>
@@ -158,7 +158,7 @@
     <!-- Search -->
     <div class="mb-4">
       <input type="text" id="serverSearchInput" placeholder="Search servers by name..."
-             onkeyup="filterServers()"
+             data-csp-keyup="filterServers()"
              class="w-full md:w-96 bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white focus:border-indigo-500 focus:outline-none">
     </div>
 
@@ -174,7 +174,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // CSRF fetch helper
 let currentFilter = 'pending';
 let allApplications = [];
@@ -525,13 +525,13 @@ function renderApplications() {
         <!-- Actions -->
         ${app.status === 'pending' && !isBanned ? `
           <div class="flex gap-2">
-            <button onclick="approveApplication(${app.id})" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium">
+            <button data-csp-click="approveApplication(${app.id})" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium">
               Approve
             </button>
-            <button onclick="showDenyModal(${app.id})" class="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-sm font-medium">
+            <button data-csp-click="showDenyModal(${app.id})" class="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-sm font-medium">
               Deny
             </button>
-            <button onclick="showBanModal(${app.id})" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium">
+            <button data-csp-click="showBanModal(${app.id})" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium">
               Ban User
             </button>
           </div>
@@ -832,16 +832,16 @@ function renderAdminServers() {
         <!-- Actions -->
         ${!isKicked ? `
           <div class="flex gap-2 pt-4 border-t border-neutral-700">
-            <button onclick="kickServer('${server.guild_id}', '${server.name.replace(/'/g, "\\'")}')" class="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-sm font-medium">
+            <button data-csp-click="kickServer('${server.guild_id}', '${server.name.replace(/'/g, "\\'")}')" class="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-sm font-medium">
               <i class="fas fa-user-slash mr-2"></i>Remove from Network
             </button>
-            <button onclick="banServerOwner('${server.owner_id}', '${server.owner_name ? server.owner_name.replace(/'/g, "\\'") : 'Unknown'}')" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium">
+            <button data-csp-click="banServerOwner('${server.owner_id}', '${server.owner_name ? server.owner_name.replace(/'/g, "\\'") : 'Unknown'}')" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium">
               <i class="fas fa-ban mr-2"></i>Ban Owner
             </button>
           </div>
         ` : `
           <div class="flex gap-2 pt-4 border-t border-neutral-700">
-            <button onclick="reinstateServer('${server.guild_id}', '${server.name.replace(/'/g, "\\'")}')" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium">
+            <button data-csp-click="reinstateServer('${server.guild_id}', '${server.name.replace(/'/g, "\\'")}')" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium">
               <i class="fas fa-undo mr-2"></i>Reinstate Server
             </button>
           </div>
@@ -948,7 +948,7 @@ if (document.getElementById('applicationsList')) {
 }
 </script>
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .admin-filter-active {
   font-weight: 600;
 }

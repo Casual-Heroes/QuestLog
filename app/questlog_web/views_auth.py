@@ -62,6 +62,22 @@ _FLUXER_TOKEN_URL       = 'https://api.fluxer.app/v1/oauth2/token'
 _FLUXER_USERINFO_URL    = 'https://api.fluxer.app/v1/oauth2/userinfo'
 
 
+def csrf_failure(request, reason=''):
+    """Render a CSP-compatible recovery page for expired or mismatched forms."""
+    logger.warning(
+        "CSRF validation failed for %s: %s",
+        request.path,
+        reason or 'unspecified reason',
+    )
+    response = render(
+        request,
+        'questlog_web/csrf_failure.html',
+        status=403,
+    )
+    response['Cache-Control'] = 'no-store'
+    return response
+
+
 def _get_remote_ip(request):
     """Return the real client IP, honouring Cloudflare headers."""
     xff = request.META.get('HTTP_CF_CONNECTING_IP') or request.META.get('HTTP_X_FORWARDED_FOR')
@@ -186,8 +202,11 @@ def _maybe_award_founding_flair(user, db):
 @ratelimit(key='ip', rate='20/m', block=True)
 def ql_login(request, early_access_bypass=False):
     """Site login - username + password via Django auth."""
-    if request.session.get('web_user_id') and request.web_user:
-        return redirect(safe_redirect_url(request.GET.get('next', '/discover/')))
+    if request.session.get('web_user_id'):
+        web_user = getattr(request, 'web_user', None) or get_web_user(request)
+        if web_user:
+            request.web_user = web_user
+            return redirect(safe_redirect_url(request.GET.get('next', '/discover/')))
 
     if not early_access_bypass:
         with get_db_session() as db:
@@ -941,7 +960,7 @@ def discord_sso(request):
     state = secrets.token_urlsafe(32)
     request.session['ql_discord_sso_state'] = state
     request.session['ql_discord_sso_ts'] = int(time.time())
-    next_url = request.GET.get('next', '')
+    next_url = safe_redirect_url(request.GET.get('next', ''), default='')
     if next_url:
         request.session['ql_discord_sso_next'] = next_url
     request.session.modified = True
@@ -1029,7 +1048,7 @@ def discord_sso_callback(request):
         if existing:
             _sso_login(request, existing)
             messages.success(request, f"Welcome back, {existing.display_name or existing.username}!")
-            return redirect(safe_redirect_url(request, next_url) or '/discover/')
+            return redirect(safe_redirect_url(next_url) or '/discover/')
 
         # 2. No Discord-linked account - check if email matches an existing account
         if discord_email:
@@ -1044,7 +1063,7 @@ def discord_sso_callback(request):
                 db.commit()
                 _sso_login(request, email_match)
                 messages.success(request, f"Welcome back, {email_match.display_name or email_match.username}! Your Discord account has been linked.")
-                return redirect(safe_redirect_url(request, next_url) or '/discover/')
+                return redirect(safe_redirect_url(next_url) or '/discover/')
 
         # 3. Brand new user - create account
         # Store a hint in session so they can link their old account later from Settings
@@ -1086,7 +1105,7 @@ def discord_sso_callback(request):
 
     messages.success(request, f"Welcome to QuestLog, {discord_username}! Your account has been created.")
     messages.info(request, "Already had an account with a different email? Sign in with that account then link Discord in Settings to merge them.")
-    return redirect(safe_redirect_url(request, next_url) or '/discover/')
+    return redirect(safe_redirect_url(next_url) or '/discover/')
 
 
 # ── Fluxer SSO: create-or-login with Fluxer ──────────────────────────────────
@@ -1099,7 +1118,7 @@ def fluxer_sso(request):
     state = secrets.token_urlsafe(32)
     request.session['ql_fluxer_sso_state'] = state
     request.session['ql_fluxer_sso_ts'] = int(time.time())
-    next_url = request.GET.get('next', '')
+    next_url = safe_redirect_url(request.GET.get('next', ''), default='')
     if next_url:
         request.session['ql_fluxer_sso_next'] = next_url
     request.session.modified = True
@@ -1179,7 +1198,7 @@ def fluxer_sso_callback(request):
         if existing:
             _sso_login(request, existing)
             messages.success(request, f"Welcome back, {existing.display_name or existing.username}!")
-            return redirect(safe_redirect_url(request, next_url) or '/discover/')
+            return redirect(safe_redirect_url(next_url) or '/discover/')
 
         # 2. Email matches existing account - merge
         if fluxer_email:
@@ -1193,7 +1212,7 @@ def fluxer_sso_callback(request):
                 db.commit()
                 _sso_login(request, email_match)
                 messages.success(request, f"Welcome back, {email_match.display_name or email_match.username}! Your Fluxer account has been linked.")
-                return redirect(safe_redirect_url(request, next_url) or '/discover/')
+                return redirect(safe_redirect_url(next_url) or '/discover/')
 
         # 3. Brand new user - create account
         request.session['sso_new_account_hint'] = 'fluxer'
@@ -1234,7 +1253,7 @@ def fluxer_sso_callback(request):
 
     messages.success(request, f"Welcome to QuestLog, {fluxer_username}! Your account has been created.")
     messages.info(request, "Already had an account with a different email? Sign in with that account then link Fluxer in Settings to merge them.")
-    return redirect(safe_redirect_url(request, next_url) or '/discover/')
+    return redirect(safe_redirect_url(next_url) or '/discover/')
 
 
 def _unique_username(db, base):

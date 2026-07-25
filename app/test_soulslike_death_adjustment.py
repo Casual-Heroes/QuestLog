@@ -196,6 +196,7 @@ class SoulslikeDeathAdjustmentTests(SimpleTestCase):
         request.resolver_match = resolve(
             '/api/soulslike/session/test/subtract-death/'
         )
+        request.session = {'web_user_id': 7}
         db = _UndoDb()
         with patch(
             'app.questlog_web.views_soulslike.get_db_session',

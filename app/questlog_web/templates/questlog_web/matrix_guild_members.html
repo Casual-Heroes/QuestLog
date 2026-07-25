@@ -14,7 +14,7 @@
       <p class="text-gray-400 mt-1">All members across all rooms in {{ space_name }}. Individual room member counts are shown on the Rooms page.</p>
     </div>
     <div class="flex items-center gap-3">
-      <button onclick="loadAllMembers()"
+      <button data-csp-click="loadAllMembers()"
               class="bg-teal-600 hover:bg-teal-500 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-sync-alt mr-2"></i>Load All Members
       </button>
@@ -44,7 +44,7 @@
         <div class="relative flex-1 w-full">
           <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm"></i>
           <input type="text" id="memberSearch" placeholder="Search by Matrix ID or display name..."
-                 oninput="filterMembers(this.value)"
+                 data-csp-input="filterMembers(this.value)"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-teal-600">
         </div>
       </div>
@@ -53,16 +53,16 @@
       <div id="bulkBar" class="hidden p-3 bg-teal-900/20 border-b border-teal-800/30 flex items-center gap-3">
         <span id="bulkCount" class="text-teal-300 text-sm font-medium">0 selected</span>
         <div class="flex items-center gap-2 ml-2">
-          <button onclick="bulkKick()"
+          <button data-csp-click="bulkKick()"
                   class="bg-neutral-800 hover:bg-red-600/20 text-red-400 border border-neutral-700 hover:border-red-600/40 text-xs px-3 py-1.5 rounded-lg transition">
             <i class="fas fa-user-times mr-1"></i>Kick from All Rooms
           </button>
-          <button onclick="bulkBan()"
+          <button data-csp-click="bulkBan()"
                   class="bg-neutral-800 hover:bg-red-700/20 text-red-500 border border-neutral-700 hover:border-red-700/40 text-xs px-3 py-1.5 rounded-lg transition">
             <i class="fas fa-ban mr-1"></i>Ban from Space
           </button>
         </div>
-        <button onclick="clearSelection()" class="ml-auto text-gray-500 hover:text-white text-xs transition">
+        <button data-csp-click="clearSelection()" class="ml-auto text-gray-500 hover:text-white text-xs transition">
           <i class="fas fa-times mr-1"></i>Clear
         </button>
       </div>
@@ -70,7 +70,7 @@
       <!-- Select all row (shown when members loaded) -->
       <div id="selectAllRow" class="hidden p-3 border-b border-neutral-800 flex items-center gap-3">
         <label class="flex items-center gap-2 cursor-pointer text-sm text-gray-400 hover:text-white transition">
-          <input type="checkbox" id="selectAllChk" onchange="toggleSelectAll(this.checked)"
+          <input type="checkbox" id="selectAllChk" data-csp-change="toggleSelectAll(this.checked)"
                  class="w-4 h-4 rounded accent-teal-500 cursor-pointer">
           Select all
         </label>
@@ -94,7 +94,7 @@
         <i class="fas fa-history text-teal-400 text-sm"></i>
         Recent Actions
       </h3>
-      <button onclick="loadActionHistory()" class="text-gray-400 hover:text-teal-400 text-sm transition">
+      <button data-csp-click="loadActionHistory()" class="text-gray-400 hover:text-teal-400 text-sm transition">
         <i class="fas fa-sync-alt mr-1"></i>Refresh
       </button>
     </div>
@@ -107,12 +107,12 @@
 
 <!-- Kick All Rooms Modal -->
 <div id="kickAllModal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="document.getElementById('kickAllModal').classList.add('hidden')"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-close-modal="kickAllModal"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h2 class="text-lg font-bold text-white">Kick from All Rooms</h2>
-        <button onclick="document.getElementById('kickAllModal').classList.add('hidden')" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-close-modal="kickAllModal" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-3">
         <p id="kickAllModalDesc" class="text-gray-400 text-sm">The user(s) will be removed from every room in the space.</p>
@@ -129,8 +129,8 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-red-600">
         </div>
         <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-          <button onclick="document.getElementById('kickAllModal').classList.add('hidden')" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
-          <button onclick="submitKickAll()"
+          <button data-close-modal="kickAllModal" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
+          <button data-csp-click="submitKickAll()"
                   class="bg-red-600 hover:bg-red-500 text-white text-sm font-semibold px-5 py-2 rounded-xl transition">
             Kick from All Rooms
           </button>
@@ -142,12 +142,12 @@
 
 <!-- Ban Modal -->
 <div id="banModal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="document.getElementById('banModal').classList.add('hidden')"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-close-modal="banModal"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h2 class="text-lg font-bold text-white">Ban from Space</h2>
-        <button onclick="document.getElementById('banModal').classList.add('hidden')" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-close-modal="banModal" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-3">
         <p id="banModalDesc" class="text-gray-400 text-sm">User will be banned from all rooms and the space itself.</p>
@@ -164,8 +164,8 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-red-600">
         </div>
         <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-          <button onclick="document.getElementById('banModal').classList.add('hidden')" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
-          <button onclick="submitBan()"
+          <button data-close-modal="banModal" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
+          <button data-csp-click="submitBan()"
                   class="bg-red-700 hover:bg-red-600 text-white text-sm font-semibold px-5 py-2 rounded-xl transition">
             Ban User
           </button>
@@ -177,12 +177,12 @@
 
 <!-- Power Level Modal -->
 <div id="powerLevelModal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="document.getElementById('powerLevelModal').classList.add('hidden')"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-close-modal="powerLevelModal"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h2 class="text-lg font-bold text-white">Set Power Level</h2>
-        <button onclick="document.getElementById('powerLevelModal').classList.add('hidden')" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-close-modal="powerLevelModal" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-3">
         <p class="text-gray-400 text-sm">Change a user's power level in a specific room.</p>
@@ -201,8 +201,8 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-teal-600">
         </div>
         <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-          <button onclick="document.getElementById('powerLevelModal').classList.add('hidden')" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
-          <button onclick="submitPowerLevel()"
+          <button data-close-modal="powerLevelModal" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
+          <button data-csp-click="submitPowerLevel()"
                   class="bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold px-5 py-2 rounded-xl transition">
             Set Level
           </button>
@@ -214,12 +214,12 @@
 
 <!-- DM Modal -->
 <div id="dmModal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="document.getElementById('dmModal').classList.add('hidden')"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-close-modal="dmModal"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h2 class="text-lg font-bold text-white">Send DM</h2>
-        <button onclick="document.getElementById('dmModal').classList.add('hidden')" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-close-modal="dmModal" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-3">
         <p class="text-gray-400 text-sm">The bot will open a DM room with the user and send the message.</p>
@@ -234,8 +234,8 @@
                     class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-blue-600 resize-none"></textarea>
         </div>
         <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-          <button onclick="document.getElementById('dmModal').classList.add('hidden')" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
-          <button onclick="submitDm()"
+          <button data-close-modal="dmModal" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
+          <button data-csp-click="submitDm()"
                   class="bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold px-5 py-2 rounded-xl transition">
             Send DM
           </button>
@@ -252,7 +252,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const SPACE_ID_URL = '{{ space_id_url }}';
 const ROOMS = JSON.parse('{{ rooms_json|escapejs }}');
 
@@ -352,7 +352,7 @@ function renderMembers(members) {
     html += `<div class="flex items-center gap-4 p-4 hover:bg-neutral-800/40 transition member-row${isSelected ? ' bg-teal-900/10' : ''}" data-id="${escapeHtml(m.matrix_id)}">
       <input type="checkbox" class="member-chk w-4 h-4 rounded accent-teal-500 cursor-pointer flex-shrink-0"
              value="${escapeHtml(m.matrix_id)}" ${isSelected ? 'checked' : ''}
-             onchange="toggleMember(this.value, this.checked)">
+             data-csp-change="toggleMember(this.value, this.checked)">
       <div class="w-9 h-9 bg-blue-700/20 rounded-full flex items-center justify-center flex-shrink-0 border border-blue-800/20">
         <i class="fas fa-user text-blue-400 text-sm"></i>
       </div>
@@ -363,19 +363,19 @@ function renderMembers(members) {
       </div>
       <div class="flex items-center gap-3 flex-shrink-0">
         <span class="text-xs ${plColor}">PL: ${pl}${plBadge ? ' <span class="text-gray-600">('+plBadge+')</span>' : ''}</span>
-        <button onclick="prefillKick('${escapeHtml(m.matrix_id)}')"
+        <button data-csp-click="prefillKick('${escapeHtml(m.matrix_id)}')"
                 class="text-gray-500 hover:text-red-400 transition p-1.5 rounded-lg hover:bg-red-600/10 text-xs" title="Kick from all rooms">
           <i class="fas fa-user-times"></i>
         </button>
-        <button onclick="prefillBan('${escapeHtml(m.matrix_id)}')"
+        <button data-csp-click="prefillBan('${escapeHtml(m.matrix_id)}')"
                 class="text-gray-500 hover:text-red-600 transition p-1.5 rounded-lg hover:bg-red-600/10 text-xs" title="Ban">
           <i class="fas fa-ban"></i>
         </button>
-        <button onclick="prefillPL('${escapeHtml(m.matrix_id)}')"
+        <button data-csp-click="prefillPL('${escapeHtml(m.matrix_id)}')"
                 class="text-gray-500 hover:text-teal-400 transition p-1.5 rounded-lg hover:bg-teal-600/10 text-xs" title="Set power level">
           <i class="fas fa-bolt"></i>
         </button>
-        <button onclick="prefillDm('${escapeHtml(m.matrix_id)}')"
+        <button data-csp-click="prefillDm('${escapeHtml(m.matrix_id)}')"
                 class="text-gray-500 hover:text-blue-400 transition p-1.5 rounded-lg hover:bg-blue-600/10 text-xs" title="Send DM">
           <i class="fas fa-envelope"></i>
         </button>

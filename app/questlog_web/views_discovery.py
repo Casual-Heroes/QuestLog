@@ -1,6 +1,7 @@
 # QuestLog Web - public browse APIs
 
 import json
+import os
 import re
 import time
 import asyncio
@@ -23,13 +24,129 @@ from .models import (
     WebFluxerLfgMember, WebFluxerGuildSettings, WebFluxerLfgGame,
     WebPost, WebFollow, WebCommunityPost, WebCommunityPostLike,
     WebCommunityMember, WebCommunityEvent, WebCommunityEventRSVP,
-    WebCommunityConnection, WebUnifiedLeaderboard,
+    WebCommunityConnection, WebUnifiedLeaderboard, WebUserGame,
+    WebSteamAppTag,
 )
 from app.db import get_db_session
 from .helpers import add_web_user_context, web_login_required, web_verified_required, safe_int, EXCLUDED_USER_IDS, generate_post_public_id, create_notification
 from .fluxer_webhooks import notify_lfg_post as _fluxer_lfg_post, build_lfg_embed_data as _build_lfg_embed_data
 
 logger = logging.getLogger(__name__)
+
+
+_QUESTLOG_SUPPORTED_GAME_FALLBACK = (
+    'Elden Ring',
+    'Elden Ring Nightreign',
+    'Dark Souls III',
+    'Lies of P',
+    'Lords of the Fallen',
+    'Final Fantasy XIV Online',
+    'Palworld',
+    'Enshrouded',
+    'Minecraft',
+    'Valheim',
+    '7 Days to Die',
+    'Voyagers of Nera',
+)
+
+
+def _local_game_search(query, limit):
+    """Search durable QuestLog catalogs when the optional IGDB service is unavailable."""
+    from app.models import SiteActivityGame
+
+    normalized = (query or '').strip().lower()
+    if len(normalized) < 2:
+        return []
+
+    results = []
+    seen = set()
+
+    def add_game(name, *, igdb_id=None, steam_id=None, cover_url=None, platforms=''):
+        clean_name = (name or '').strip()
+        key = clean_name.lower()
+        if not clean_name or key in seen or normalized not in key or len(results) >= limit:
+            return
+        seen.add(key)
+        results.append({
+            'id': igdb_id,
+            'name': clean_name,
+            'cover_url': cover_url or '',
+            'platforms': platforms or '',
+            'release_year': None,
+            'steam_id': steam_id,
+            'game_modes': [],
+        })
+
+    try:
+        with get_db_session() as db:
+            try:
+                found_games = db.query(WebFoundGame).filter(
+                    WebFoundGame.is_hidden == False,
+                    WebFoundGame.name.ilike(f'%{normalized}%'),
+                ).order_by(WebFoundGame.is_featured.desc(), WebFoundGame.name).limit(limit).all()
+                for game in found_games:
+                    try:
+                        platform_values = json.loads(game.platforms or '[]')
+                    except (TypeError, ValueError):
+                        platform_values = []
+                    add_game(
+                        game.name,
+                        igdb_id=game.igdb_id,
+                        steam_id=game.steam_app_id,
+                        cover_url=game.cover_url,
+                        platforms=', '.join(platform_values[:3]),
+                    )
+            except Exception:
+                pass
+
+            try:
+                lfg_games = db.query(WebLFGGameConfig).filter(
+                    WebLFGGameConfig.enabled == True,
+                    WebLFGGameConfig.game_name.ilike(f'%{normalized}%'),
+                ).order_by(WebLFGGameConfig.sort_order, WebLFGGameConfig.game_name).limit(limit).all()
+                for game in lfg_games:
+                    add_game(
+                        game.game_name,
+                        steam_id=game.steam_app_id,
+                        cover_url=game.cover_url,
+                    )
+            except Exception:
+                pass
+
+            try:
+                user_games = db.query(WebUserGame).filter(
+                    WebUserGame.name.ilike(f'%{normalized}%'),
+                ).order_by(WebUserGame.updated_at.desc()).limit(limit).all()
+                for game in user_games:
+                    add_game(
+                        game.name,
+                        igdb_id=game.igdb_id,
+                        steam_id=game.steam_app_id,
+                        cover_url=game.cover_url,
+                        platforms=game.platform or '',
+                    )
+            except Exception:
+                pass
+
+            try:
+                hosted_games = db.query(SiteActivityGame).filter(
+                    SiteActivityGame.is_active == True,
+                    SiteActivityGame.display_name.ilike(f'%{normalized}%'),
+                ).order_by(SiteActivityGame.sort_order, SiteActivityGame.display_name).limit(limit).all()
+                for game in hosted_games:
+                    add_game(
+                        game.display_name,
+                        steam_id=safe_int(game.steam_appid, None),
+                        cover_url=game.steam_header_url or game.custom_img,
+                    )
+            except Exception:
+                pass
+    except Exception as exc:
+        logger.debug('Local game search database fallback unavailable: %s', exc)
+
+    for game_name in _QUESTLOG_SUPPORTED_GAME_FALLBACK:
+        add_game(game_name)
+    return results[:limit]
 
 
 def _calc_activity_level(db, community):
@@ -702,6 +819,29 @@ def _validate_social_url(url):
     return url
 
 
+def _validate_creator_url(value, allowed_domains=None, allow_media=False):
+    """Validate a public creator link before it is stored or returned."""
+    if not value or not isinstance(value, str):
+        return None
+    value = value.strip()[:500]
+    if allow_media and value.startswith('/media/'):
+        return value
+    try:
+        from urllib.parse import urlparse
+        parsed = urlparse(value)
+        if parsed.scheme.lower() != 'https' or not parsed.netloc or parsed.username or parsed.password:
+            return None
+        host = (parsed.hostname or '').lower().lstrip('www.')
+        if allowed_domains and not any(
+            host == domain or host.endswith('.' + domain)
+            for domain in allowed_domains
+        ):
+            return None
+    except (TypeError, ValueError):
+        return None
+    return value
+
+
 @ratelimit(key='user_or_ip', rate='20/h', method='POST', block=True)
 @add_web_user_context
 @require_http_methods(["GET", "POST"])
@@ -943,17 +1083,26 @@ def api_lfg_list(request):
         # Merge active Fluxer LFG posts (bot-created) when not in ?mine mode
         if not mine:
             try:
-                now_ts = int(time.time())
-                fluxer_rows = db.execute(
-                    text(
-                        "SELECT id, user_id, username, game, game_cover_url, description, "
-                        "group_size, scheduled_time, created_at, expires_at, guild_id "
-                        "FROM fluxer_lfg_posts "
-                        "WHERE is_active = 1 AND expires_at > :now "
-                        "ORDER BY created_at DESC LIMIT 25"
-                    ),
-                    {"now": now_ts},
-                ).fetchall()
+                has_fluxer_posts = bool(db.execute(text("""
+                    SELECT 1
+                    FROM information_schema.TABLES
+                    WHERE TABLE_SCHEMA=DATABASE()
+                      AND TABLE_NAME='fluxer_lfg_posts'
+                    LIMIT 1
+                """)).fetchone())
+                fluxer_rows = []
+                if has_fluxer_posts:
+                    now_ts = int(time.time())
+                    fluxer_rows = db.execute(
+                        text(
+                            "SELECT id, user_id, username, game, game_cover_url, description, "
+                            "group_size, scheduled_time, created_at, expires_at, guild_id "
+                            "FROM fluxer_lfg_posts "
+                            "WHERE is_active = 1 AND expires_at > :now "
+                            "ORDER BY created_at DESC LIMIT 25"
+                        ),
+                        {"now": now_ts},
+                    ).fetchall()
 
                 # Determine the current user's fluxer_id for can_manage check
                 my_fluxer_id = None
@@ -3327,6 +3476,7 @@ def api_community_search(request):
         ]})
 
 
+@ratelimit(key='user_or_ip', rate='30/h', method='POST', block=True)
 @add_web_user_context
 def api_creators(request):
     """API: List creators (GET) or save creator profile (POST).
@@ -3345,6 +3495,32 @@ def api_creators(request):
         if not display_name or len(display_name) > 100:
             return JsonResponse({'error': 'Display name is required (max 100 chars)'}, status=400)
 
+        allowed_categories = {
+            'Streamer', 'Video Creator', 'Guide Maker', 'Build Creator',
+            'Mod Creator', 'Community Host', 'Variety Creator',
+        }
+        categories = data.get('categories') or []
+        if not isinstance(categories, list):
+            return JsonResponse({'error': 'Creator types must be a list'}, status=400)
+        categories = [
+            str(value).strip() for value in categories
+            if str(value).strip() in allowed_categories
+        ][:7]
+
+        games = data.get('games') or []
+        if not isinstance(games, list):
+            return JsonResponse({'error': 'Games must be a list'}, status=400)
+        clean_games = []
+        seen_games = set()
+        for value in games:
+            game = ' '.join(str(value).strip().split())[:100]
+            key = game.casefold()
+            if game and key not in seen_games:
+                clean_games.append(game)
+                seen_games.add(key)
+            if len(clean_games) >= 12:
+                break
+
         now = int(time.time())
         with get_db_session() as db:
             profile = db.query(WebCreatorProfile).filter_by(user_id=request.web_user.id).first()
@@ -3362,33 +3538,49 @@ def api_creators(request):
                 profile.updated_at = now
 
             profile.bio = (data.get('bio') or '')[:2000]
-            profile.avatar_url = (data.get('avatar_url') or '')[:500] or None
-            profile.banner_url = (data.get('banner_url') or '')[:500] or None
+            profile.avatar_url = _validate_creator_url(data.get('avatar_url'), allow_media=True)
+            profile.banner_url = _validate_creator_url(data.get('banner_url'), allow_media=True)
+            profile.categories = json.dumps(categories)
+            profile.games = json.dumps(clean_games)
             # Only update social URLs if not OAuth-connected (OAuth sets these automatically)
             if not profile.twitch_user_id:
-                twitch_url_val = (data.get('twitch_url') or '')[:500] or None
-                profile.twitch_url = twitch_url_val
-                # Keep web_users.twitch_username in sync so live detection works
-                if twitch_url_val:
-                    extracted = twitch_url_val.rstrip('/').split('/')[-1]
-                    db.query(WebUser).filter_by(id=profile.user_id).update({'twitch_username': extracted})
-                else:
-                    db.query(WebUser).filter_by(id=profile.user_id).update({'twitch_username': None})
+                if 'twitch_url' in data:
+                    twitch_url_val = _validate_creator_url(data.get('twitch_url'), ('twitch.tv',))
+                    profile.twitch_url = twitch_url_val
+                    # Keep web_users.twitch_username in sync so live detection works
+                    if twitch_url_val:
+                        extracted = twitch_url_val.rstrip('/').split('/')[-1]
+                        db.query(WebUser).filter_by(id=profile.user_id).update({'twitch_username': extracted})
+                    else:
+                        db.query(WebUser).filter_by(id=profile.user_id).update({'twitch_username': None})
+                elif not profile.twitch_url:
+                    inherited_twitch = (request.web_user.twitch_username or '').strip()
+                    if re.fullmatch(r'[A-Za-z0-9_]{1,25}', inherited_twitch):
+                        profile.twitch_url = f'https://twitch.tv/{inherited_twitch}'
             if not profile.youtube_channel_id:
-                profile.youtube_url = (data.get('youtube_url') or '')[:500] or None
-            profile.kick_url = (data.get('kick_url') or '')[:500] or None
-            profile.twitter_url = (data.get('twitter_url') or '')[:500] or None
-            profile.tiktok_url = (data.get('tiktok_url') or '')[:500] or None
-            profile.instagram_url = (data.get('instagram_url') or '')[:500] or None
-            profile.facebook_url = (data.get('facebook_url') or '')[:500] or None
-            profile.website_url = (data.get('website_url') or '')[:500] or None
-            profile.discord_url = (data.get('discord_url') or '')[:500] or None
-            profile.matrix_url = (data.get('matrix_url') or '')[:500] or None
-            profile.valor_url = (data.get('valor_url') or '')[:500] or None
-            profile.fluxer_url = (data.get('fluxer_url') or '')[:500] or None
-            profile.kloak_url = (data.get('kloak_url') or '')[:500] or None
-            profile.teamspeak_url = (data.get('teamspeak_url') or '')[:500] or None
-            profile.revolt_url = (data.get('revolt_url') or '')[:500] or None
+                if 'youtube_url' in data:
+                    profile.youtube_url = _validate_creator_url(data.get('youtube_url'), ('youtube.com', 'youtu.be'))
+                elif not profile.youtube_url:
+                    inherited_youtube = (request.web_user.youtube_channel_name or '').strip().lstrip('@')
+                    if re.fullmatch(r'[A-Za-z0-9._-]{1,100}', inherited_youtube):
+                        profile.youtube_url = f'https://youtube.com/@{inherited_youtube}'
+            profile.kick_url = _validate_creator_url(data.get('kick_url'), ('kick.com',))
+            profile.twitter_url = _validate_creator_url(data.get('twitter_url'), ('twitter.com', 'x.com'))
+            profile.bluesky_url = _validate_creator_url(data.get('bluesky_url'), ('bsky.app', 'bsky.social', 'bluesky.social'))
+            profile.tiktok_url = _validate_creator_url(data.get('tiktok_url'), ('tiktok.com',))
+            profile.instagram_url = _validate_creator_url(data.get('instagram_url'), ('instagram.com',))
+            profile.facebook_url = _validate_creator_url(data.get('facebook_url'), ('facebook.com',))
+            profile.website_url = _validate_creator_url(data.get('website_url'))
+            profile.discord_url = _validate_creator_url(data.get('discord_url'), ('discord.gg', 'discord.com'))
+            profile.matrix_url = _validate_creator_url(data.get('matrix_url'), ('matrix.to',))
+            profile.valor_url = _validate_creator_url(
+                data.get('valor_url') or data.get('valour_url'),
+                ('valour.gg', 'valor.gg'),
+            )
+            profile.fluxer_url = _validate_creator_url(data.get('fluxer_url'), ('fluxer.gg',))
+            profile.kloak_url = _validate_creator_url(data.get('kloak_url'), ('kloak.app',))
+            profile.teamspeak_url = _validate_creator_url(data.get('teamspeak_url'), ('teamspeak.com',))
+            profile.revolt_url = _validate_creator_url(data.get('revolt_url'), ('stoat.chat', 'stoat.gg', 'revolt.chat'))
             # Extract kick slug from URL for live status checks
             kick_url = profile.kick_url or ''
             if kick_url and 'kick.com/' in kick_url:
@@ -3435,12 +3627,24 @@ def api_creators(request):
     with get_db_session() as db:
         from sqlalchemy.orm import aliased
         Community = aliased(WebCommunity)
+        viewer_games = set()
+        if request.web_user:
+            viewer_game_rows = db.query(WebUserGame.name).filter(
+                WebUserGame.web_user_id == request.web_user.id,
+            ).all()
+            viewer_games = {
+                row[0].strip().casefold() for row in viewer_game_rows if row[0]
+            }
         rows = db.query(WebCreatorProfile, WebUser, Community).join(
             WebUser, WebUser.id == WebCreatorProfile.user_id
         ).outerjoin(
             Community, Community.id == WebUser.primary_community_id
         ).filter(
-            WebCreatorProfile.allow_discovery == True
+            WebCreatorProfile.allow_discovery == True,
+            WebUser.allow_discovery == True,
+            WebUser.is_banned == False,
+            WebUser.is_disabled == False,
+            WebUser.is_hidden == False,
         ).order_by(
             WebUser.is_live.desc(),
             WebCreatorProfile.is_current_cotm.desc(),
@@ -3461,30 +3665,49 @@ def api_creators(request):
                 return user_avatar
             return None
 
-        data = [{
+        data = []
+        for c, u, comm in rows:
+            try:
+                creator_categories = json.loads(c.categories or '[]')
+                if not isinstance(creator_categories, list):
+                    creator_categories = []
+            except (TypeError, ValueError):
+                creator_categories = []
+            try:
+                creator_games = json.loads(c.games or '[]')
+                if not isinstance(creator_games, list):
+                    creator_games = []
+            except (TypeError, ValueError):
+                creator_games = []
+            shared_games = [
+                game for game in creator_games
+                if str(game).strip().casefold() in viewer_games
+            ]
+            data.append({
             'id': c.id,
             'username': u.username,
             'display_name': c.display_name,
             'bio': c.bio,
             'avatar_url': _resolve_avatar(c.avatar_url, u.avatar_url),
-            'banner_url': c.banner_url,
-            'twitch_url': c.twitch_url,
-            'youtube_url': c.youtube_url,
-            'kick_url': c.kick_url,
-            'tiktok_url': c.tiktok_url,
-            'twitter_url': c.twitter_url,
-            'instagram_url': c.instagram_url,
-            'facebook_url': c.facebook_url,
-            'bluesky_url': c.bluesky_url,
-            'website_url': c.website_url,
-            'discord_url': c.discord_url,
-            'matrix_url': c.matrix_url,
-            'fluxer_url': c.fluxer_url,
+            'banner_url': _validate_creator_url(c.banner_url, allow_media=True),
+            'twitch_url': _validate_creator_url(c.twitch_url, ('twitch.tv',)),
+            'youtube_url': _validate_creator_url(c.youtube_url, ('youtube.com', 'youtu.be')),
+            'kick_url': _validate_creator_url(c.kick_url, ('kick.com',)),
+            'tiktok_url': _validate_creator_url(c.tiktok_url, ('tiktok.com',)),
+            'twitter_url': _validate_creator_url(c.twitter_url, ('twitter.com', 'x.com')),
+            'instagram_url': _validate_creator_url(c.instagram_url, ('instagram.com',)),
+            'facebook_url': _validate_creator_url(c.facebook_url, ('facebook.com',)),
+            'bluesky_url': _validate_creator_url(c.bluesky_url, ('bsky.app', 'bsky.social', 'bluesky.social')),
+            'website_url': _validate_creator_url(c.website_url),
+            'discord_url': _validate_creator_url(c.discord_url, ('discord.gg', 'discord.com')),
+            'matrix_url': _validate_creator_url(c.matrix_url, ('matrix.to',)),
+            'fluxer_url': _validate_creator_url(c.fluxer_url, ('fluxer.gg',)),
             'kick_follower_count': c.kick_follower_count or 0,
-            'categories': json.loads(c.categories or '[]'),
-            'games': json.loads(c.games or '[]'),
+            'categories': creator_categories,
+            'games': creator_games,
+            'shared_games': shared_games,
             'is_verified': c.is_verified,
-            'follower_count': c.follower_count,
+            'follower_count': u.follower_count or c.follower_count or 0,
             'twitch_follower_count': c.twitch_follower_count or 0,
             'youtube_subscriber_count': c.youtube_subscriber_count or 0,
             'is_current_cotw': c.is_current_cotw,
@@ -3492,7 +3715,7 @@ def api_creators(request):
             'is_live': bool(u.is_live),
             'live_platform': u.live_platform or '',
             'live_title': u.live_title or '',
-            'live_url': u.live_url or '',
+            'live_url': _validate_creator_url(u.live_url) or '',
             # Rich card extras
             'current_game': u.current_game or '',
             'current_game_appid': u.current_game_appid or 0,
@@ -3510,20 +3733,27 @@ def api_creators(request):
             'latest_stream_thumbnail_url': c.latest_stream_thumbnail_url or '',
             'latest_stream_platform': c.latest_stream_platform or '',
             'latest_stream_ended_at': c.latest_stream_ended_at or 0,
-        } for c, u, comm in rows]
+        })
 
     return JsonResponse({'creators': data})
 
 
 @add_web_user_context
 def api_games(request):
-    """API: List/search found games. Returns full data for client-side filtering.
-    Intentionally public - no login required (read-only discovery endpoint)."""
+    """Return the game catalog plus privacy-safe QuestLog activity signals.
+
+    Steam discovery is one source, not the catalog boundary. A game explicitly
+    added by a discoverable member must also be able to appear in Play Together.
+    """
     with get_db_session() as db:
-        ADULT_TAGS = ['Sexual Content', 'Adult Only Sexual Content', 'Frequent Nudity or Sexual Content', 'Hentai', 'Eroge', 'Explicit Sexual Content']
+        ADULT_TAGS = [
+            'Sexual Content', 'Adult Only Sexual Content',
+            'Frequent Nudity or Sexual Content', 'Hentai', 'Eroge',
+            'Explicit Sexual Content',
+        ]
         from sqlalchemy import and_
         tag_filters = [~WebFoundGame.genres.ilike(f'%{tag}%') for tag in ADULT_TAGS]
-        games = (
+        found_games = (
             db.query(WebFoundGame)
             .filter(WebFoundGame.is_hidden == False)
             .filter(and_(*tag_filters))
@@ -3531,26 +3761,259 @@ def api_games(request):
             .all()
         )
 
-        data = [{
-            'id': g.id,
-            'name': g.name,
-            'cover_url': g.cover_url,
-            'header_url': g.header_url,
-            'steam_app_id': g.steam_app_id,
-            'steam_url': g.steam_url,
-            'igdb_url': getattr(g, 'igdb_url', None),
-            'summary': g.summary,
-            'release_date': g.release_date,
-            'developer': g.developer,
-            'price': g.price,
-            'review_score': g.review_score,
-            'review_count': g.review_count,
-            'genres': json.loads(g.genres or '[]'),
-            'platforms': json.loads(g.platforms or '[]'),
-            'console_platforms': json.loads(getattr(g, 'console_platforms', None) or '[]'),
-            'is_featured': g.is_featured,
-            'found_at': g.found_at,
-        } for g in games]
+        def normalized_name(value):
+            return re.sub(r'\s+', ' ', (value or '').strip()).casefold()
+
+        def identity(steam_app_id, igdb_id, name):
+            if steam_app_id:
+                return f'steam:{steam_app_id}'
+            if igdb_id:
+                return f'igdb:{igdb_id}'
+            return f'name:{normalized_name(name)}'
+
+        catalog = {}
+        steam_keys = {}
+        igdb_keys = {}
+        name_keys = {}
+
+        for game in found_games:
+            key = identity(game.steam_app_id, game.igdb_id, game.name)
+            catalog[key] = {
+                'id': f'found-{game.id}',
+                'catalog_key': key,
+                'name': game.name,
+                'cover_url': game.cover_url,
+                'header_url': game.header_url,
+                'steam_app_id': game.steam_app_id,
+                'igdb_id': game.igdb_id,
+                'steam_url': game.steam_url,
+                'igdb_url': getattr(game, 'igdb_url', None),
+                'summary': game.summary,
+                'release_date': game.release_date,
+                'developer': game.developer,
+                'price': game.price,
+                'review_score': game.review_score,
+                'review_count': game.review_count,
+                'steam_tags': json.loads(game.steam_tags or '[]'),
+                'genres': json.loads(game.genres or '[]'),
+                'platforms': json.loads(game.platforms or '[]'),
+                'console_platforms': json.loads(
+                    getattr(game, 'console_platforms', None) or '[]'
+                ),
+                'is_featured': bool(game.is_featured),
+                'is_fresh_find': True,
+                'search_config_id': game.search_config_id,
+                'found_at': game.found_at,
+            }
+            if game.steam_app_id:
+                steam_keys[game.steam_app_id] = key
+            if game.igdb_id:
+                igdb_keys[game.igdb_id] = key
+            name_keys[normalized_name(game.name)] = key
+
+        adult_app_ids = {
+            row[0] for row in db.query(WebSteamAppTag.app_id).filter(
+                WebSteamAppTag.tag_name.in_(ADULT_TAGS),
+            ).distinct().all()
+        }
+
+        public_users = db.query(WebUser).filter(
+            WebUser.is_banned == False,
+            WebUser.is_disabled == False,
+            WebUser.is_hidden == False,
+            WebUser.allow_discovery == True,
+        ).all()
+        public_user_map = {user.id: user for user in public_users}
+        public_user_ids = list(public_user_map)
+        library_rows = (
+            db.query(WebUserGame)
+            .filter(WebUserGame.web_user_id.in_(public_user_ids))
+            .all()
+            if public_user_ids else []
+        )
+
+        viewer_rows = []
+        viewer_id = request.web_user.id if request.web_user else None
+        if viewer_id:
+            viewer_rows = db.query(WebUserGame).filter(
+                WebUserGame.web_user_id == viewer_id,
+            ).all()
+
+        def resolve_key(row):
+            if row.steam_app_id and row.steam_app_id in steam_keys:
+                return steam_keys[row.steam_app_id]
+            if row.igdb_id and row.igdb_id in igdb_keys:
+                return igdb_keys[row.igdb_id]
+            name_key = normalized_name(row.name)
+            if name_key in name_keys:
+                return name_keys[name_key]
+            return identity(row.steam_app_id, row.igdb_id, row.name)
+
+        def ensure_member_game(row):
+            key = resolve_key(row)
+            if key in catalog:
+                return key
+            if row.steam_app_id and row.steam_app_id in adult_app_ids:
+                return None
+            catalog[key] = {
+                'id': f'library-{row.id}',
+                'catalog_key': key,
+                'name': row.name,
+                'cover_url': row.cover_url,
+                'header_url': None,
+                'steam_app_id': row.steam_app_id,
+                'igdb_id': row.igdb_id,
+                'steam_url': (
+                    f'https://store.steampowered.com/app/{row.steam_app_id}/'
+                    if row.steam_app_id else None
+                ),
+                'igdb_url': None,
+                'summary': None,
+                'release_date': None,
+                'developer': None,
+                'price': None,
+                'review_score': None,
+                'review_count': 0,
+                'steam_tags': [],
+                'genres': [],
+                'platforms': [row.platform] if row.platform else [],
+                'console_platforms': [],
+                'is_featured': False,
+                'is_fresh_find': False,
+                'search_config_id': None,
+                'found_at': row.updated_at or row.added_at,
+            }
+            if row.steam_app_id:
+                steam_keys[row.steam_app_id] = key
+            if row.igdb_id:
+                igdb_keys[row.igdb_id] = key
+            name_keys[normalized_name(row.name)] = key
+            return key
+
+        status_users = {}
+        play_together_members = {}
+        for row in library_rows:
+            key = ensure_member_game(row)
+            if not key:
+                continue
+            status_users.setdefault(key, {}).setdefault(row.status, set()).add(
+                row.web_user_id
+            )
+            if row.status == 'play_together':
+                play_together_members.setdefault(key, {})[row.web_user_id] = (
+                    public_user_map[row.web_user_id]
+                )
+
+        viewer_by_key = {}
+        for row in viewer_rows:
+            key = ensure_member_game(row)
+            if key:
+                viewer_by_key[key] = row
+
+        lfg_by_name = {}
+        for group in db.query(WebLFGGroup).filter(
+            WebLFGGroup.status.in_(['open', 'full']),
+            WebLFGGroup.allow_network_discovery == True,
+        ).order_by(WebLFGGroup.created_at.desc()).all():
+            lfg_by_name.setdefault(normalized_name(group.game_name), []).append(group)
+
+        communities_by_name = {}
+        communities = db.query(WebCommunity).filter(
+            WebCommunity.allow_discovery == True,
+            WebCommunity.is_active == True,
+            WebCommunity.is_banned == False,
+        ).all()
+        for community in communities:
+            try:
+                community_games = json.loads(community.games or '[]')
+            except (TypeError, ValueError):
+                community_games = []
+            for community_game in community_games:
+                if isinstance(community_game, dict):
+                    community_game = (
+                        community_game.get('name') or community_game.get('title')
+                    )
+                if not isinstance(community_game, str):
+                    continue
+                communities_by_name.setdefault(
+                    normalized_name(community_game), []
+                ).append(community)
+
+        hosted_by_name = {}
+        try:
+            from app.models import SiteActivityGame
+            hosted_games = db.query(SiteActivityGame).filter(
+                SiteActivityGame.is_active == True,
+                SiteActivityGame.display_on.in_(['hosted', 'both']),
+            ).all()
+            for hosted_game in hosted_games:
+                hosted_by_name.setdefault(
+                    normalized_name(hosted_game.display_name), []
+                ).append(hosted_game)
+        except Exception as exc:
+            logger.debug('Discovery hosted-game signals unavailable: %s', exc)
+
+        data = []
+        for key, game in catalog.items():
+            status_map = status_users.get(key, {})
+            members = list(play_together_members.get(key, {}).values())
+            members.sort(key=lambda user: (user.display_name or user.username).casefold())
+            game_name_key = normalized_name(game['name'])
+            groups = lfg_by_name.get(game_name_key, [])
+            game_communities = communities_by_name.get(game_name_key, [])
+            hosted_games = hosted_by_name.get(game_name_key, [])
+            viewer_game = viewer_by_key.get(key)
+            all_member_ids = set()
+            for ids in status_map.values():
+                all_member_ids.update(ids)
+
+            game.update({
+                'playing_count': len(status_map.get('playing', set())),
+                'played_count': len(status_map.get('played', set())),
+                'backlog_count': len(status_map.get('backlog', set())),
+                'play_together_count': len(
+                    status_map.get('play_together', set())
+                ),
+                'questlog_member_count': len(all_member_ids),
+                'play_together_members': [{
+                    'username': user.username,
+                    'display_name': user.display_name or user.username,
+                    'avatar_url': user.avatar_url or '',
+                    'profile_url': f'/u/{user.username}/',
+                } for user in members[:4]],
+                'lfg_count': len(groups),
+                'lfg_groups': [{
+                    'title': group.title,
+                    'current_size': group.current_size or 0,
+                    'group_size': group.group_size or 0,
+                    'url': (
+                        f'/lfg/{group.share_token}/'
+                        if group.share_token else f'/lfg/{group.id}/'
+                    ),
+                } for group in groups[:2]],
+                'community_count': len(game_communities),
+                'communities': [{
+                    'name': community.name,
+                    'member_count': community.member_count or 0,
+                    'icon_url': community.icon_url or '',
+                    'url': f'/communities/{_community_slug(community.name)}/',
+                } for community in game_communities[:2]],
+                'hosted_server_count': len(hosted_games),
+                'hosted_server_url': '/hosted-games/' if hosted_games else None,
+                'viewer_game_id': viewer_game.id if viewer_game else None,
+                'viewer_status': viewer_game.status if viewer_game else None,
+            })
+            data.append(game)
+
+        data.sort(
+            key=lambda game: (
+                game['play_together_count'] + game['playing_count'],
+                game['lfg_count'],
+                game['community_count'],
+                game['found_at'] or 0,
+            ),
+            reverse=True,
+        )
 
     return JsonResponse({'games': data})
 
@@ -3665,6 +4128,11 @@ def api_igdb_search(request):
 
     limit = safe_int(request.GET.get('limit', 8) or 8, default=8, min_val=1, max_val=10)
 
+    # Staging and offline development deliberately run without production IGDB
+    # credentials. Use QuestLog's own catalogs directly in that environment.
+    if not os.getenv('IGDB_CLIENT_ID') or not os.getenv('IGDB_CLIENT_SECRET'):
+        return JsonResponse({'games': _local_game_search(q, limit)})
+
     try:
         from app.utils.igdb import search_games
 
@@ -3674,6 +4142,9 @@ def api_igdb_search(request):
         finally:
             loop.close()
             asyncio.set_event_loop(None)
+
+        if not games:
+            return JsonResponse({'games': _local_game_search(q, limit)})
 
         # Enrich steam_id for games IGDB doesn't have a Steam mapping for.
         # Priority: IGDB external_games > web_found_games > web_lfg_game_configs > web_users.current_game_appid
@@ -3789,7 +4260,7 @@ def api_igdb_search(request):
 
     except Exception as e:
         logger.error(f"IGDB search error: {e}", exc_info=True)
-        return JsonResponse({'games': []})
+        return JsonResponse({'games': _local_game_search(q, limit)})
 
 
 @add_web_user_context

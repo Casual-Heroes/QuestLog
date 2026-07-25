@@ -16,7 +16,7 @@
 </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // Restore sidebar collapse state on load
 (function() {
   if (localStorage.getItem('matrixSidebarCollapsed') === 'true') {
@@ -24,7 +24,7 @@
     const main = document.getElementById('mx-main-content');
     const icon = document.getElementById('mx-collapse-icon');
     if (sidebar) sidebar.classList.add('collapsed');
-    if (main) main.style.marginLeft = '4rem';
+    if (main) cspSetStyle(main, 'marginLeft', '4rem');
     if (icon) icon.className = 'fas fa-expand-alt text-xs';
   }
 })();

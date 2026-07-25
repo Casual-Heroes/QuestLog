@@ -24,7 +24,7 @@
           <i class="fas fa-gamepad text-neutral-700 text-5xl absolute"></i>
           <img id="gameTagBanner" src="" alt="" class="w-full h-full object-cover opacity-90 relative z-10">
           <div class="absolute inset-0 bg-gradient-to-t from-neutral-900 via-neutral-900/40 to-transparent z-20"></div>
-          <button type="button" onclick="clearGameTag()" class="absolute top-2 right-2 text-gray-400 hover:text-white bg-neutral-900/70 rounded-full w-6 h-6 flex items-center justify-center text-xs transition z-30">
+          <button type="button" data-csp-click="clearGameTag()" class="absolute top-2 right-2 text-gray-400 hover:text-white bg-neutral-900/70 rounded-full w-6 h-6 flex items-center justify-center text-xs transition z-30">
             <i class="fas fa-times"></i>
           </button>
         </div>
@@ -82,11 +82,11 @@
 
   <div id="successMessage" class="hidden mt-6 bg-green-900/30 border border-green-700/40 text-green-400 text-center text-sm font-medium px-4 py-3 rounded-lg space-y-3">
     <p>Suggestion submitted - thanks! Our team will see it shortly.</p>
-    <button type="button" onclick="resetForm()" class="text-xs text-green-300 hover:text-white underline transition">Suggest another game</button>
+    <button type="button" data-csp-click="resetForm()" class="text-xs text-green-300 hover:text-white underline transition">Suggest another game</button>
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   const form = document.getElementById('suggestionForm');
   const submitBtn = document.getElementById('submitBtn');

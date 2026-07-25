@@ -1,0 +1,176 @@
+import json
+import re
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from django.test import RequestFactory, SimpleTestCase
+from django.template.loader import render_to_string
+
+from app.questlog_web.views_pages import (
+    api_member_home_interaction,
+    _questlog_destination_card,
+    _questlog_game_destination,
+)
+
+
+class MemberHomeDestinationTests(SimpleTestCase):
+    def test_supported_games_route_to_the_right_home_destination(self):
+        cases = {
+            'Elden Ring Reforged': 'soulslike',
+            'Final Fantasy XIV': 'ffxiv',
+            'Palworld': 'survival',
+            'Helldivers 2': 'generic',
+        }
+        for game_name, expected in cases.items():
+            with self.subTest(game_name=game_name):
+                self.assertEqual(
+                    _questlog_game_destination(game_name),
+                    expected,
+                )
+
+    def test_personalized_cards_keep_the_member_game_name(self):
+        card = _questlog_destination_card({
+            'name': 'Enshrouded',
+            'destination': 'survival',
+        })
+        self.assertEqual(card['title'], 'Enshrouded')
+        self.assertEqual(card['destination'], 'survival')
+        self.assertEqual(card['href'], '/survival/')
+
+    def test_generic_card_prioritizes_finding_people(self):
+        card = _questlog_destination_card({
+            'name': 'Helldivers 2',
+            'destination': 'generic',
+        })
+        self.assertEqual(card['action'], 'Find people to play with')
+        self.assertEqual(card['href'], '/lfg/')
+
+
+class MemberHomeInteractionTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.view = api_member_home_interaction
+        while hasattr(self.view, '__wrapped__'):
+            self.view = self.view.__wrapped__
+
+    def test_allowlisted_home_action_is_recorded_without_ip_data(self):
+        request = self.factory.post(
+            '/api/discover/interaction/',
+            data=json.dumps({
+                'event': 'destination_action',
+                'context': 'soulslike',
+            }),
+            content_type='application/json',
+        )
+        request.web_user = SimpleNamespace(id=42)
+
+        with patch('app.pageview_middleware.record_product_interaction') as record:
+            response = self.view(request)
+
+        self.assertEqual(response.status_code, 200)
+        record.assert_called_once_with(
+            'destination_action',
+            user_id=42,
+            context='soulslike',
+        )
+
+    def test_unknown_home_action_is_rejected(self):
+        request = self.factory.post(
+            '/api/discover/interaction/',
+            data=json.dumps({
+                'event': 'arbitrary_event',
+                'context': 'generic',
+            }),
+            content_type='application/json',
+        )
+        request.web_user = SimpleNamespace(id=42)
+
+        response = self.view(request)
+
+        self.assertEqual(response.status_code, 400)
+
+
+class GuestHomeTests(SimpleTestCase):
+    def assert_csp_safe_home_markup(self, html):
+        inline_scripts = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>', html)
+        self.assertTrue(inline_scripts)
+        self.assertTrue(all(' nonce=' in tag for tag in inline_scripts))
+        self.assertNotRegex(html, r'\son(?:click|input|keydown|change|error)=')
+        self.assertNotIn(' style=', html)
+
+    def test_logged_out_discover_uses_the_game_first_guest_home(self):
+        html = render_to_string('questlog_web/discover.html', {
+            'web_user': None,
+            'active_page': 'discover',
+            'lfg_groups': [],
+            'live_streamers': [],
+            'recently_streamed': [],
+            'featured_communities': [],
+            'server_indie_spotlight': None,
+        })
+
+        self.assertIn('Built for adults who still game', html)
+        self.assertIn('What are you playing?', html)
+        self.assertIn('QuestLog turns a game into a useful home.', html)
+        self.assertNotIn('No Algorithm', html)
+        self.assert_csp_safe_home_markup(html)
+
+    def test_logged_in_discover_uses_nonce_safe_interactions(self):
+        html = render_to_string('questlog_web/discover.html', {
+            'web_user': SimpleNamespace(
+                id=1,
+                username='tester',
+                display_name='Tester',
+                avatar_url='',
+                is_admin=False,
+                is_mod=False,
+                is_live=False,
+            ),
+            'active_page': 'discover',
+            'member_home': {
+                'home_mode': 'default',
+                'profile_ready': True,
+                'recent_games': [],
+                'personalized_destinations': [],
+            },
+            'member_signals': [],
+            'member_lfg_groups': [],
+            'member_people': {},
+            'live_streamers': [],
+            'recently_streamed': [],
+            'server_indie_spotlight': None,
+        })
+
+        self.assertIn('QuestLog starts with your game.', html)
+        self.assertIn('data-questlog-game-name="Elden Ring"', html)
+        self.assert_csp_safe_home_markup(html)
+
+
+class MarketingLandingTests(SimpleTestCase):
+    def test_landing_combines_brand_product_and_community_promises(self):
+        html = render_to_string('questlog_web/landing.html', {
+            'web_user': None,
+            'active_page': 'home',
+            'landing_gamers': [],
+            'landing_stats': {
+                'gamers': 0,
+                'groups': 0,
+                'communities': 0,
+            },
+            'lfg_groups': [],
+            'live_streamers': [],
+            'recently_streamed': [],
+            'featured_communities': [],
+            'server_indie_spotlight': None,
+        })
+
+        self.assertIn('Aging, But Still Looting.', html)
+        self.assertIn('Your games finally have a home.', html)
+        self.assertIn('What are you playing?', html)
+        self.assertIn('Meet gamers, not an algorithm.', html)
+        self.assertIn('Bring your QuestLog to your stream.', html)
+        self.assertIn('We live on Discord', html)
+        self.assertIn('Indie Heroes', html)
+        self.assertNotIn('Early Access', html)
+        self.assertNotIn('Explore the Network', html)
+        self.assertNotIn('We live on Fluxer', html)

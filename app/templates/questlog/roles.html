@@ -18,35 +18,35 @@
       </p>
     </div>
     <div class="relative ml-auto">
-      <button onclick="toggleRoleActions()" id="roleActionsBtn"
+      <button data-csp-click="toggleRoleActions()" id="roleActionsBtn"
               class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg border border-neutral-700 flex items-center gap-2">
         <i class="fas fa-ellipsis-h"></i>
         <span>Role Actions</span>
         <i class="fas fa-chevron-down text-xs"></i>
       </button>
       <div id="roleActionsMenu" class="hidden absolute right-0 mt-2 w-60 bg-neutral-900 border border-neutral-800 rounded-lg shadow-xl z-20">
-        <button onclick="openSingleRoleModal(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
+        <button data-csp-click="openSingleRoleModal(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
           <i class="fas fa-user-plus text-gray-300"></i><span>Single Assignment</span>
         </button>
-        <button onclick="openCreateRoleModal(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
+        <button data-csp-click="openCreateRoleModal(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
           <i class="fas fa-plus-circle text-green-300"></i><span>Create Role</span>
         </button>
-        <button onclick="openInteractiveBulkAssignModal(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
+        <button data-csp-click="openInteractiveBulkAssignModal(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
           <i class="fas fa-users-cog text-indigo-300"></i><span>Bulk Assign</span>
         </button>
-        <button onclick="exportTemplate(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
+        <button data-csp-click="exportTemplate(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
           <i class="fas fa-download text-gray-300"></i><span>Export Template</span>
         </button>
-        <button onclick="exportCurrentRoles(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
+        <button data-csp-click="exportCurrentRoles(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
           <i class="fas fa-file-export text-gray-300"></i><span>Export Roles</span>
         </button>
-        <button onclick="openBulkImportModal(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
+        <button data-csp-click="openBulkImportModal(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
           <i class="fas fa-file-excel text-purple-300"></i><span>Import XLSX</span>
         </button>
-        <button onclick="openBulkCreateModal(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2 border-b border-neutral-800">
+        <button data-csp-click="openBulkCreateModal(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2 border-b border-neutral-800">
           <i class="fas fa-layer-group text-green-300"></i><span>Bulk Create</span>
         </button>
-        <button onclick="triggerSync(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
+        <button data-csp-click="triggerSync(); toggleRoleActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
           <i class="fas fa-sync-alt text-gray-300"></i><span>Sync Data</span>
         </button>
       </div>
@@ -217,7 +217,7 @@
           <div class="p-8 text-center">
             <i class="fas fa-file-excel text-4xl text-gray-600 mb-3"></i>
             <p class="text-gray-400">No bulk imports yet</p>
-            <button onclick="openBulkImportModal()" class="text-indigo-400 hover:text-indigo-300 text-sm mt-2">
+            <button data-csp-click="openBulkImportModal()" class="text-indigo-400 hover:text-indigo-300 text-sm mt-2">
               <i class="fas fa-upload mr-1"></i>Import your first XLSX
             </button>
           </div>
@@ -228,14 +228,14 @@
 
 <!-- Single Role Assignment Modal -->
 <div id="single-role-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeSingleRoleModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeSingleRoleModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-user-plus text-indigo-400 mr-2"></i>Assign Role to User
         </h3>
-        <button onclick="closeSingleRoleModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeSingleRoleModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -261,7 +261,7 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white">
         </div>
         <div class="flex justify-end gap-3 pt-4">
-          <button type="button" onclick="closeSingleRoleModal()"
+          <button type="button" data-csp-click="closeSingleRoleModal()"
                   class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
           <button type="submit"
                   class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium transition">
@@ -275,14 +275,14 @@
 
 <!-- Interactive Bulk Assign Modal -->
 <div id="interactive-bulk-assign-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeInteractiveBulkAssignModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeInteractiveBulkAssignModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between sticky top-0 bg-neutral-900 z-10">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-users-cog text-indigo-400 mr-2"></i>Interactive Bulk Role Assignment
         </h3>
-        <button onclick="closeInteractiveBulkAssignModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeInteractiveBulkAssignModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -334,7 +334,7 @@
         <div id="interactive-bulk-result" class="hidden mt-4 p-3 rounded-lg text-sm"></div>
 
         <div class="flex justify-end gap-3 pt-6 mt-6 border-t border-neutral-800">
-          <button type="button" onclick="closeInteractiveBulkAssignModal()"
+          <button type="button" data-csp-click="closeInteractiveBulkAssignModal()"
                   class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
           <button type="submit" id="interactive-bulk-submit-btn"
                   class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium transition disabled:opacity-50 disabled:cursor-not-allowed"
@@ -349,24 +349,23 @@
 
 <!-- Bulk Import Modal -->
 <div id="bulk-import-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeBulkImportModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeBulkImportModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-file-excel text-indigo-400 mr-2"></i>Bulk Role Import
         </h3>
-        <button onclick="closeBulkImportModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeBulkImportModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
       <form id="bulk-import-form" class="p-5 space-y-4" enctype="multipart/form-data">
         <div>
           <label class="text-gray-400 text-sm block mb-1">XLSX File</label>
-          <div class="border-2 border-dashed border-neutral-700 rounded-lg p-6 text-center hover:border-indigo-500 transition cursor-pointer"
-               onclick="document.getElementById('csv-file').click()">
+          <div class="border-2 border-dashed border-neutral-700 rounded-lg p-6 text-center hover:border-indigo-500 transition cursor-pointer" data-open-file-input="csv-file">
             <input type="file" name="file" id="csv-file" accept=".xlsx" class="hidden"
-                   onchange="updateFileName(this)">
+                   data-csp-change="updateFileName(this)">
             <i class="fas fa-cloud-upload-alt text-3xl text-gray-500 mb-2"></i>
             <p id="file-name" class="text-gray-400">Click to select XLSX file</p>
             <p class="text-gray-500 text-xs mt-1">Max 10,000 rows</p>
@@ -386,7 +385,7 @@
         </div>
         <div id="import-result" class="hidden p-3 rounded-lg text-sm"></div>
         <div class="flex justify-end gap-3 pt-4">
-          <button type="button" onclick="closeBulkImportModal()"
+          <button type="button" data-csp-click="closeBulkImportModal()"
                   class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
           <button type="submit" id="import-btn"
                   class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium transition">
@@ -400,14 +399,14 @@
 
 <!-- Create Role Modal -->
 <div id="create-role-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeCreateRoleModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeCreateRoleModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between sticky top-0 bg-neutral-900 z-10">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-plus-circle text-green-400 mr-2"></i>Create New Role
         </h3>
-        <button onclick="closeCreateRoleModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeCreateRoleModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -465,16 +464,16 @@
 
           <!-- Quick Actions -->
           <div class="flex gap-2 flex-wrap">
-            <button type="button" onclick="selectAllPermissions()" class="px-3 py-1 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-xs rounded transition">
+            <button type="button" data-csp-click="selectAllPermissions()" class="px-3 py-1 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-xs rounded transition">
               <i class="fas fa-check-double mr-1"></i>Select All
             </button>
-            <button type="button" onclick="clearAllPermissions()" class="px-3 py-1 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-xs rounded transition">
+            <button type="button" data-csp-click="clearAllPermissions()" class="px-3 py-1 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-xs rounded transition">
               <i class="fas fa-times mr-1"></i>Clear All
             </button>
-            <button type="button" onclick="selectModeratorPermissions()" class="px-3 py-1 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 text-xs rounded transition border border-blue-500/30">
+            <button type="button" data-csp-click="selectModeratorPermissions()" class="px-3 py-1 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 text-xs rounded transition border border-blue-500/30">
               <i class="fas fa-shield-alt mr-1"></i>Moderator Preset
             </button>
-            <button type="button" onclick="selectAdminPermissions()" class="px-3 py-1 bg-red-600/20 hover:bg-red-600/30 text-red-300 text-xs rounded transition border border-red-500/30">
+            <button type="button" data-csp-click="selectAdminPermissions()" class="px-3 py-1 bg-red-600/20 hover:bg-red-600/30 text-red-300 text-xs rounded transition border border-red-500/30">
               <i class="fas fa-crown mr-1"></i>Admin Preset
             </button>
           </div>
@@ -483,7 +482,7 @@
           <div class="space-y-3 max-h-[400px] overflow-y-auto pr-2">
             <!-- General Server Permissions -->
             <div class="bg-neutral-800 rounded-lg p-3">
-              <div class="flex items-center justify-between mb-2 cursor-pointer" onclick="togglePermissionCategory('general')">
+              <div class="flex items-center justify-between mb-2 cursor-pointer" data-csp-click="togglePermissionCategory('general')">
                 <h5 class="text-white text-sm font-semibold flex items-center gap-2">
                   <i class="fas fa-server text-purple-400"></i>General Server Permissions
                   <i id="general-chevron" class="fas fa-chevron-down text-gray-500 text-xs"></i>
@@ -535,7 +534,7 @@
 
             <!-- Membership Permissions -->
             <div class="bg-neutral-800 rounded-lg p-3">
-              <div class="flex items-center justify-between mb-2 cursor-pointer" onclick="togglePermissionCategory('membership')">
+              <div class="flex items-center justify-between mb-2 cursor-pointer" data-csp-click="togglePermissionCategory('membership')">
                 <h5 class="text-white text-sm font-semibold flex items-center gap-2">
                   <i class="fas fa-users text-blue-400"></i>Membership Permissions
                   <i id="membership-chevron" class="fas fa-chevron-down text-gray-500 text-xs"></i>
@@ -571,7 +570,7 @@
 
             <!-- Text Channel Permissions -->
             <div class="bg-neutral-800 rounded-lg p-3">
-              <div class="flex items-center justify-between mb-2 cursor-pointer" onclick="togglePermissionCategory('text')">
+              <div class="flex items-center justify-between mb-2 cursor-pointer" data-csp-click="togglePermissionCategory('text')">
                 <h5 class="text-white text-sm font-semibold flex items-center gap-2">
                   <i class="fas fa-comment text-green-400"></i>Text Channel Permissions
                   <i id="text-chevron" class="fas fa-chevron-down text-gray-500 text-xs"></i>
@@ -647,7 +646,7 @@
 
             <!-- Voice Channel Permissions -->
             <div class="bg-neutral-800 rounded-lg p-3">
-              <div class="flex items-center justify-between mb-2 cursor-pointer" onclick="togglePermissionCategory('voice')">
+              <div class="flex items-center justify-between mb-2 cursor-pointer" data-csp-click="togglePermissionCategory('voice')">
                 <h5 class="text-white text-sm font-semibold flex items-center gap-2">
                   <i class="fas fa-microphone text-yellow-400"></i>Voice Channel Permissions
                   <i id="voice-chevron" class="fas fa-chevron-down text-gray-500 text-xs"></i>
@@ -699,7 +698,7 @@
 
             <!-- Stage & Events -->
             <div class="bg-neutral-800 rounded-lg p-3">
-              <div class="flex items-center justify-between mb-2 cursor-pointer" onclick="togglePermissionCategory('events')">
+              <div class="flex items-center justify-between mb-2 cursor-pointer" data-csp-click="togglePermissionCategory('events')">
                 <h5 class="text-white text-sm font-semibold flex items-center gap-2">
                   <i class="fas fa-calendar text-pink-400"></i>Stage & Events
                   <i id="events-chevron" class="fas fa-chevron-down text-gray-500 text-xs"></i>
@@ -723,7 +722,7 @@
 
             <!-- Advanced Permissions -->
             <div class="bg-neutral-800 rounded-lg p-3">
-              <div class="flex items-center justify-between mb-2 cursor-pointer" onclick="togglePermissionCategory('advanced')">
+              <div class="flex items-center justify-between mb-2 cursor-pointer" data-csp-click="togglePermissionCategory('advanced')">
                 <h5 class="text-white text-sm font-semibold flex items-center gap-2">
                   <i class="fas fa-cog text-orange-400"></i>Advanced Permissions
                   <i id="advanced-chevron" class="fas fa-chevron-down text-gray-500 text-xs"></i>
@@ -749,8 +748,8 @@
             <div class="flex items-center gap-2">
               <input type="number" id="manual-permission-input" placeholder="Paste permission number here"
                      class="flex-1 bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-white text-xs"
-                     onchange="applyManualPermissions(this.value)">
-              <button type="button" onclick="applyManualPermissions(document.getElementById('manual-permission-input').value)"
+                     data-csp-change="applyManualPermissions(this.value)">
+              <button type="button" data-csp-click="applyManualPermissions(document.getElementById('manual-permission-input').value)"
                       class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs">
                 Apply
               </button>
@@ -760,7 +759,7 @@
 
         <div id="create-result" class="hidden p-3 rounded-lg text-sm"></div>
         <div class="flex justify-end gap-3 pt-4 border-t border-neutral-800">
-          <button type="button" onclick="closeCreateRoleModal()"
+          <button type="button" data-csp-click="closeCreateRoleModal()"
                   class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
           <button type="submit" id="create-role-btn"
                   class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium transition">
@@ -774,24 +773,23 @@
 
 <!-- Bulk Create Modal -->
 <div id="bulk-create-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeBulkCreateModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeBulkCreateModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-layer-group text-purple-400 mr-2"></i>Bulk Role Creation
         </h3>
-        <button onclick="closeBulkCreateModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeBulkCreateModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
       <form id="bulk-create-form" class="p-5 space-y-4" enctype="multipart/form-data">
         <div>
           <label class="text-gray-400 text-sm block mb-1">XLSX File</label>
-          <div class="border-2 border-dashed border-neutral-700 rounded-lg p-6 text-center hover:border-purple-500 transition cursor-pointer"
-               onclick="document.getElementById('bulk-create-file').click()">
+          <div class="border-2 border-dashed border-neutral-700 rounded-lg p-6 text-center hover:border-purple-500 transition cursor-pointer" data-open-file-input="bulk-create-file">
             <input type="file" name="file" id="bulk-create-file" accept=".xlsx" class="hidden"
-                   onchange="updateBulkCreateFileName(this)">
+                   data-csp-change="updateBulkCreateFileName(this)">
             <i class="fas fa-cloud-upload-alt text-3xl text-gray-500 mb-2"></i>
             <p id="bulk-create-file-name" class="text-gray-400">Click to select XLSX file</p>
             <p class="text-gray-500 text-xs mt-1">Max 100 roles per import</p>
@@ -811,9 +809,9 @@
 
         <div id="bulk-create-result" class="hidden p-3 rounded-lg text-sm"></div>
         <div class="flex justify-end gap-3 pt-4">
-          <button type="button" onclick="closeBulkCreateModal()"
+          <button type="button" data-csp-click="closeBulkCreateModal()"
                   class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
-          <button type="button" onclick="exportBulkCreateTemplate()"
+          <button type="button" data-csp-click="exportBulkCreateTemplate()"
                   class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition">
             <i class="fas fa-download mr-2"></i>Download Template
           </button>
@@ -827,7 +825,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // XSS Protection: HTML escape function
 const GUILD_ID = '{{ guild.id }}';
 const API_BASE = `/api/guild/${GUILD_ID}/roles`;
@@ -911,7 +909,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 {% include 'questlog/partials/discord_resource_selects.html' %}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 
 // Single Role Modal
 function openSingleRoleModal() {
@@ -1008,10 +1006,9 @@ function renderMembers(members) {
 
   list.innerHTML = members.map(member => `
     <div class="flex items-center gap-3 p-3 hover:bg-neutral-700 cursor-pointer border-b border-neutral-700 last:border-0 ${selectedMembers.has(member.user_id) ? 'bg-indigo-900/30' : ''}"
-         onclick="toggleMember('${escapeHtml(member.user_id)}', '${escapeHtml((member.display_name || member.username)).replace(/'/g, "\\'")}')">
+         data-csp-click="toggleMember('${escapeHtml(member.user_id)}', '${escapeHtml((member.display_name || member.username)).replace(/'/g, "\\'")}')">
       <input type="checkbox" ${selectedMembers.has(member.user_id) ? 'checked' : ''}
-             class="w-4 h-4 text-indigo-600 bg-neutral-800 border-neutral-600 rounded focus:ring-indigo-500"
-             onclick="event.stopPropagation()">
+             class="w-4 h-4 text-indigo-600 bg-neutral-800 border-neutral-600 rounded focus:ring-indigo-500" data-stop-propagation>
       <div class="flex-1">
         <p class="text-white text-sm font-medium">${escapeHtml(member.display_name || member.username)}</p>
         <p class="text-gray-500 text-xs">${escapeHtml(member.user_id)}</p>
@@ -1029,12 +1026,11 @@ function renderRoles(roles) {
 
   list.innerHTML = roles.map(role => `
     <div class="flex items-center gap-3 p-3 hover:bg-neutral-700 cursor-pointer border-b border-neutral-700 last:border-0 ${selectedRoles.has(role.id) ? 'bg-purple-900/30' : ''}"
-         onclick="toggleRole('${escapeHtml(role.id)}', '${escapeHtml(role.name).replace(/'/g, "\\'")}')">
+         data-csp-click="toggleRole('${escapeHtml(role.id)}', '${escapeHtml(role.name).replace(/'/g, "\\'")}')">
       <input type="checkbox" ${selectedRoles.has(role.id) ? 'checked' : ''}
-             class="w-4 h-4 text-purple-600 bg-neutral-800 border-neutral-600 rounded focus:ring-purple-500"
-             onclick="event.stopPropagation()">
+             class="w-4 h-4 text-purple-600 bg-neutral-800 border-neutral-600 rounded focus:ring-purple-500" data-stop-propagation>
       <div class="flex-1 flex items-center gap-2">
-        <div class="w-3 h-3 rounded-full" style="background-color: ${role.color ? '#' + role.color.toString(16).padStart(6, '0') : '#99AAB5'}"></div>
+        <div class="w-3 h-3 rounded-full bg-indigo-400"></div>
         <p class="text-white text-sm font-medium">${escapeHtml(role.name)}</p>
       </div>
     </div>

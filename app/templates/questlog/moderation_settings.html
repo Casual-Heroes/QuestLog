@@ -92,7 +92,7 @@
 
       <!-- Save Button -->
       <div class="flex justify-end gap-3">
-        <button type="button" onclick="window.history.back()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-6 py-3 rounded-lg font-medium transition">
+        <button type="button" data-history-back class="bg-neutral-700 hover:bg-neutral-600 text-white px-6 py-3 rounded-lg font-medium transition">
           Cancel
         </button>
         <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-lg font-medium transition">
@@ -120,7 +120,7 @@
     </div>
   </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const guildId = '{{ guild.id }}';
 const csrfToken = '{{ csrf_token }}';
 

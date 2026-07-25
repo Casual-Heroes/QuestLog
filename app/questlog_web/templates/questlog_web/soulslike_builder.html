@@ -5,7 +5,7 @@
 {% block og_description %}Plan your Elden Ring build. Calculate stats, pick weapons, talismans, spells. Share your build with the community.{% endblock %}
 
 {% block web_content %}
-<style>
+<style nonce="{{ request.csp_nonce }}">
 /* Souls aesthetic */
 .sl-panel {
   background: rgba(10,8,6,0.95);
@@ -216,6 +216,12 @@
   #mob-col-character, #mob-col-equipment, #mob-col-summary { display: none; }
   #mob-col-character.mob-active, #mob-col-equipment.mob-active, #mob-col-summary.mob-active { display: block; }
 }
+
+[data-csp-style-19444601523b] { padding-top:0.6rem;padding-bottom:0.6rem }
+[data-csp-style-027c8a554b1c] { width:10% }
+[data-csp-style-6aa34d7432e7] { display:none }
+[data-csp-style-e1216539a9a7] { cursor:default; display:block; padding:8px }
+[data-csp-style-9dde263258a5] { display:block; padding:6px 8px 4px }
 </style>
 
 <div class="max-w-7xl mx-auto px-3 sm:px-4 py-4">
@@ -244,15 +250,15 @@
     <div class="flex items-center gap-2 flex-wrap">
       <!-- Game selector -->
       <div class="relative" id="game-selector-wrap">
-        <button onclick="toggleGameMenu()" class="flex items-center gap-1.5 text-xs font-semibold text-gray-300 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 hover:border-amber-700/50 px-3 py-1.5 rounded transition" id="game-selector-btn">
+        <button data-builder-action="toggle-game-menu" class="flex items-center gap-1.5 text-xs font-semibold text-gray-300 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 hover:border-amber-700/50 px-3 py-1.5 rounded transition" id="game-selector-btn">
           <span id="game-selector-label">Elden Ring</span>
           <i class="fas fa-chevron-down text-gray-500 text-[10px]"></i>
         </button>
         <div id="game-menu" class="hidden absolute top-full left-0 mt-1 bg-neutral-900 border border-neutral-700 rounded shadow-xl z-50 min-w-[180px]">
-          <button onclick="selectGame('elden_ring','Elden Ring')" class="w-full text-left px-3 py-2 text-xs text-gray-200 hover:bg-amber-900/30 hover:text-amber-300 transition flex items-center justify-between">
+          <button data-builder-action="select-game" data-game="elden_ring" data-game-label="Elden Ring" class="w-full text-left px-3 py-2 text-xs text-gray-200 hover:bg-amber-900/30 hover:text-amber-300 transition flex items-center justify-between">
             Elden Ring <i class="fas fa-check text-amber-500 text-[10px] hidden" id="check-elden_ring"></i>
           </button>
-          <button onclick="selectGame('err','Elden Ring Reforged')" class="w-full text-left px-3 py-2 text-xs text-gray-200 hover:bg-amber-900/30 hover:text-amber-300 transition flex items-center justify-between border-t border-neutral-800">
+          <button data-builder-action="select-game" data-game="err" data-game-label="Elden Ring Reforged" class="w-full text-left px-3 py-2 text-xs text-gray-200 hover:bg-amber-900/30 hover:text-amber-300 transition flex items-center justify-between border-t border-neutral-800">
             Elden Ring Reforged <i class="fas fa-check text-amber-500 text-[10px] hidden" id="check-err"></i>
           </button>
           <div class="w-full text-left px-3 py-2 text-xs text-gray-600 flex items-center justify-between border-t border-neutral-800" title="Temporarily offline while image assets are replaced">
@@ -262,14 +268,14 @@
       </div>
 
       <div class="flex items-center gap-1.5 ml-auto">
-        <button onclick="resetBuild()" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700/60 text-gray-400 hover:text-red-400 text-xs font-bold rounded transition" title="Reset build">
+        <button data-builder-action="reset-build" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700/60 text-gray-400 hover:text-red-400 text-xs font-bold rounded transition" title="Reset build">
           <i class="fas fa-rotate-left sm:mr-1"></i><span class="hidden sm:inline">Reset</span>
         </button>
         {% if web_user %}
-        <button onclick="saveBuild()" class="px-2.5 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-white text-xs font-bold rounded transition">
+        <button data-builder-action="save-build" class="px-2.5 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-white text-xs font-bold rounded transition">
           <i class="fas fa-save sm:mr-1"></i><span class="hidden sm:inline">Save</span>
         </button>
-        <button onclick="startCollectionRun()" class="px-2.5 py-1.5 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded transition">
+        <button data-builder-action="start-run" class="px-2.5 py-1.5 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded transition">
           <i class="fas fa-play sm:mr-1"></i><span class="hidden sm:inline">Start Run</span>
         </button>
         {% else %}
@@ -292,15 +298,15 @@
 
   <!-- Mobile column tabs - hidden on desktop -->
   <div class="flex lg:hidden border border-neutral-700 rounded-lg overflow-hidden mb-3">
-    <button onclick="switchMobileCol('character')" id="mob-tab-character"
+    <button data-builder-action="mobile-column" data-column="character" id="mob-tab-character"
       class="mob-col-tab active flex-1 py-2.5 text-xs font-bold uppercase tracking-wider transition">
       <i class="fas fa-user mr-1"></i>Character
     </button>
-    <button onclick="switchMobileCol('equipment')" id="mob-tab-equipment"
+    <button data-builder-action="mobile-column" data-column="equipment" id="mob-tab-equipment"
       class="mob-col-tab flex-1 py-2.5 text-xs font-bold uppercase tracking-wider transition border-l border-neutral-700">
       <i class="fas fa-shield-alt mr-1"></i>Equipment
     </button>
-    <button onclick="switchMobileCol('summary')" id="mob-tab-summary"
+    <button data-builder-action="mobile-column" data-column="summary" id="mob-tab-summary"
       class="mob-col-tab flex-1 py-2.5 text-xs font-bold uppercase tracking-wider transition border-l border-neutral-700">
       <i class="fas fa-chart-bar mr-1"></i>Summary
     </button>
@@ -314,10 +320,10 @@
       <!-- Class + Optimizer tabbed panel -->
       <div class="sl-panel">
         <div class="sl-panel-title flex items-center gap-0 border-b border-white/5 pb-0 mb-0">
-          <button onclick="switchLeftTab('class')" id="left-tab-class"
-            class="sl-section-tab active" style="padding-top:0.6rem;padding-bottom:0.6rem">Class</button>
-          <button onclick="switchLeftTab('optimizer')" id="left-tab-optimizer"
-            class="sl-section-tab" style="padding-top:0.6rem;padding-bottom:0.6rem">Optimizer</button>
+          <button data-builder-action="left-tab" data-tab="class" id="left-tab-class"
+            class="sl-section-tab active" data-csp-style-19444601523b>Class</button>
+          <button data-builder-action="left-tab" data-tab="optimizer" id="left-tab-optimizer"
+            class="sl-section-tab" data-csp-style-19444601523b>Optimizer</button>
         </div>
 
         <!-- Starting Class tab -->
@@ -337,7 +343,7 @@
                 <span class="text-[10px] text-gray-400 w-20 shrink-0">{{ label }}</span>
                 <input type="number" min="0" max="99" value="0"
                        id="opt-{{ stat }}"
-                       oninput="runOptimizer()"
+                       data-builder-input="optimizer"
                        class="w-14 bg-neutral-800 border border-neutral-700 focus:border-amber-600 rounded px-2 py-0.5 text-xs text-white focus:outline-none text-center">
               </div>
               {% endfor %}
@@ -356,7 +362,7 @@
             <span>Attributes</span>
             <span class="text-[10px] text-amber-600 ml-2 font-normal normal-case tracking-normal" id="attr-class-label"></span>
           </div>
-          <button onclick="resetToClass()" class="text-[10px] text-gray-500 hover:text-amber-500 transition normal-case font-normal tracking-normal">Reset to Class</button>
+          <button data-builder-action="reset-class" class="text-[10px] text-gray-500 hover:text-amber-500 transition normal-case font-normal tracking-normal">Reset to Class</button>
         </div>
         <div id="stats-panel">
           {% for stat, label, color in stats_list %}
@@ -364,9 +370,9 @@
             <span class="sl-stat-label">{{ label }}</span>
             <input type="number" class="sl-stat-input" id="stat-{{ stat }}"
                    value="10"
-                   onchange="onStatChange('{{ stat }}')" oninput="onStatPreview('{{ stat }}')">
+                   data-builder-change="stat" data-stat="{{ stat }}" data-builder-input="stat" data-stat="{{ stat }}">
             <div class="sl-stat-bar-wrap">
-              <div class="sl-stat-bar under" id="bar-{{ stat }}" style="width:10%"></div>
+              <div class="sl-stat-bar under" id="bar-{{ stat }}" data-csp-style-027c8a554b1c></div>
             </div>
             <span class="sl-cap-badge ok" id="cap-{{ stat }}">-</span>
           </div>
@@ -377,9 +383,9 @@
             <label for="level-override" class="text-xs text-gray-500">Current rune level</label>
             <div class="flex items-center gap-1.5">
               <input type="number" min="1" max="713" id="level-override"
-                     readonly oninput="onLevelOverride(this.value)"
+                     readonly data-builder-input="level-override"
                      class="w-20 bg-neutral-900 border border-neutral-700 focus:border-amber-600 rounded px-2 py-1 text-xs text-white focus:outline-none text-center">
-              <button type="button" id="level-override-toggle" onclick="toggleLevelOverride()"
+              <button type="button" id="level-override-toggle" data-builder-action="toggle-level-override"
                       title="Unlock the stored/current level for a manual correction"
                       class="text-[10px] text-gray-500 hover:text-amber-500 transition">Override</button>
             </div>
@@ -419,14 +425,14 @@
 
         <!-- Equipment tabs -->
         <div class="sl-panel-title flex items-center gap-0 border-b border-white/5 pb-0 mb-0 flex-wrap">
-          <button onclick="switchEquipTab('armament')" id="equip-tab-armament" class="sl-section-tab active" style="padding-top:0.6rem;padding-bottom:0.6rem">Armament</button>
-          <button onclick="switchEquipTab('armor')" id="equip-tab-armor" class="sl-section-tab" style="padding-top:0.6rem;padding-bottom:0.6rem">Armor</button>
-          <button onclick="switchEquipTab('talismans')" id="equip-tab-talismans" class="sl-section-tab" style="padding-top:0.6rem;padding-bottom:0.6rem">Talismans</button>
-          <button onclick="switchEquipTab('spirit')" id="equip-tab-spirit" class="sl-section-tab" style="padding-top:0.6rem;padding-bottom:0.6rem">Spirit</button>
-          <button onclick="switchEquipTab('physick')" id="equip-tab-physick" class="sl-section-tab" style="padding-top:0.6rem;padding-bottom:0.6rem">Physick</button>
-          <button onclick="switchEquipTab('curios')" id="equip-tab-curios" class="sl-section-tab hidden" style="padding-top:0.6rem;padding-bottom:0.6rem">Curios</button>
-          <button onclick="switchEquipTab('fortunes')" id="equip-tab-fortunes" class="sl-section-tab hidden" style="padding-top:0.6rem;padding-bottom:0.6rem">Fortunes</button>
-          <button onclick="switchEquipTab('runes')" id="equip-tab-runes" class="sl-section-tab hidden" style="padding-top:0.6rem;padding-bottom:0.6rem">Binding Runes</button>
+          <button data-builder-action="equip-tab" data-tab="armament" id="equip-tab-armament" class="sl-section-tab active" data-csp-style-19444601523b>Armament</button>
+          <button data-builder-action="equip-tab" data-tab="armor" id="equip-tab-armor" class="sl-section-tab" data-csp-style-19444601523b>Armor</button>
+          <button data-builder-action="equip-tab" data-tab="talismans" id="equip-tab-talismans" class="sl-section-tab" data-csp-style-19444601523b>Talismans</button>
+          <button data-builder-action="equip-tab" data-tab="spirit" id="equip-tab-spirit" class="sl-section-tab" data-csp-style-19444601523b>Spirit</button>
+          <button data-builder-action="equip-tab" data-tab="physick" id="equip-tab-physick" class="sl-section-tab" data-csp-style-19444601523b>Physick</button>
+          <button data-builder-action="equip-tab" data-tab="curios" id="equip-tab-curios" class="sl-section-tab hidden" data-csp-style-19444601523b>Curios</button>
+          <button data-builder-action="equip-tab" data-tab="fortunes" id="equip-tab-fortunes" class="sl-section-tab hidden" data-csp-style-19444601523b>Fortunes</button>
+          <button data-builder-action="equip-tab" data-tab="runes" id="equip-tab-runes" class="sl-section-tab hidden" data-csp-style-19444601523b>Binding Runes</button>
         </div>
 
         <!-- Armament tab -->
@@ -437,7 +443,7 @@
           <div class="space-y-1">
           {% for wslot, wlabel, wicon, wside in weapon_slots %}{% if wside == 'right' %}
           <div class="border border-dashed border-amber-900/30 rounded-lg overflow-hidden" id="weapon-row-{{ wslot }}">
-            <div class="sl-equip-slot group border-0 rounded-none" id="slot-{{ wslot }}" onclick="openPicker('weapon','{{ wslot }}')">
+            <div class="sl-equip-slot group border-0 rounded-none" id="slot-{{ wslot }}" data-builder-action="open-picker" data-picker-type="weapon" data-slot="{{ wslot }}">
               <div class="w-7 h-9 bg-neutral-800 rounded flex items-center justify-center flex-shrink-0">
                 <i class="{{ wicon }} text-gray-600 text-xs"></i>
               </div>
@@ -446,29 +452,29 @@
                 <div class="sl-slot-empty truncate" id="slot-{{ wslot }}-name">Empty</div>
                 <div class="text-[10px] text-amber-500 font-bold hidden" id="slot-{{ wslot }}-ar"></div>
               </div>
-              <button onclick="event.stopPropagation(); clearSlot('{{ wslot }}')"
+              <button data-builder-action="clear-slot" data-slot="{{ wslot }}"
                       class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-xs flex-shrink-0 px-1"
-                      id="clear-{{ wslot }}" style="display:none" title="Clear weapon">
+                      id="clear-{{ wslot }}" data-csp-style-6aa34d7432e7 title="Clear weapon">
                 <i class="fas fa-times"></i>
               </button>
             </div>
             <div id="upgrade-row-{{ wslot }}" class="hidden border-t border-neutral-700/30 px-2 py-1 flex items-center gap-2 bg-neutral-950/50">
               <i class="fas fa-hammer text-sky-700 text-[10px] flex-shrink-0"></i>
               <label for="upgrade-{{ wslot }}" class="text-[10px] text-gray-500 uppercase tracking-wider flex-1">Upgrade</label>
-              <select id="upgrade-{{ wslot }}" onchange="setWeaponUpgradeLevel('{{ wslot }}', this.value)"
+              <select id="upgrade-{{ wslot }}" data-builder-change="weapon-upgrade" data-slot="{{ wslot }}"
                       class="w-20 bg-neutral-900 border border-neutral-700 rounded text-[11px] text-sky-400 px-1 py-0.5 outline-none focus:border-sky-600"></select>
             </div>
             <div id="aow-row-{{ wslot }}" class="hidden border-t border-amber-900/20 px-2 py-1 flex items-center gap-2 bg-neutral-950/50 cursor-pointer hover:bg-amber-900/10 transition"
-                 onclick="openAowPicker('{{ wslot }}')">
+                 data-builder-action="open-aow-picker" data-slot="{{ wslot }}">
               <i class="fas fa-fire text-amber-700 text-[10px] flex-shrink-0"></i>
               <span class="text-[10px] text-gray-500 uppercase tracking-wider flex-shrink-0">AoW</span>
               <span class="text-[11px] text-amber-600 flex-1 truncate" id="aow-{{ wslot }}-name">None equipped</span>
-              <button onclick="event.stopPropagation(); clearAow('{{ wslot }}')"
+              <button data-builder-action="clear-aow" data-slot="{{ wslot }}"
                       class="text-gray-600 hover:text-red-400 transition text-[10px] flex-shrink-0"
-                      id="clear-aow-{{ wslot }}" style="display:none"><i class="fas fa-times"></i></button>
+                      id="clear-aow-{{ wslot }}" data-csp-style-6aa34d7432e7><i class="fas fa-times"></i></button>
             </div>
             <div id="affinity-row-{{ wslot }}" class="hidden border-t border-neutral-700/30 px-2 py-1 flex items-center gap-2 bg-neutral-950/50 cursor-pointer hover:bg-purple-900/10 transition"
-                 onclick="openAffinityPicker('{{ wslot }}')">
+                 data-builder-action="open-affinity-picker" data-slot="{{ wslot }}">
               <i class="fas fa-flask text-purple-700 text-[10px] flex-shrink-0"></i>
               <span class="text-[10px] text-gray-500 uppercase tracking-wider flex-shrink-0">Affinity</span>
               <span class="text-[11px] text-purple-400 flex-1 truncate" id="affinity-{{ wslot }}-name">Standard</span>
@@ -477,11 +483,11 @@
               <i class="fas fa-star text-yellow-600 text-[10px] flex-shrink-0"></i>
               <span class="text-[10px] text-gray-500 uppercase tracking-wider flex-shrink-0">Enkindle</span>
               <select class="flex-1 min-w-0 bg-neutral-900 border border-neutral-700 rounded text-[11px] text-yellow-500 px-1 py-0.5 outline-none focus:border-yellow-600"
-                      id="enkindle-affix-{{ wslot }}" onchange="onEnkindleChange('{{ wslot }}')">
+                      id="enkindle-affix-{{ wslot }}" data-builder-change="enkindle" data-slot="{{ wslot }}">
                 <option value="">No Enkindling</option>
               </select>
               <select class="w-20 flex-shrink-0 bg-neutral-900 border border-neutral-700 rounded text-[10px] text-yellow-500 px-1 py-0.5 outline-none focus:border-yellow-600 hidden"
-                      id="enkindle-rarity-{{ wslot }}" onchange="onEnkindleChange('{{ wslot }}')">
+                      id="enkindle-rarity-{{ wslot }}" data-builder-change="enkindle" data-slot="{{ wslot }}">
                 <option value="common">Common</option>
                 <option value="rare">Rare</option>
                 <option value="legendary">Legendary</option>
@@ -496,7 +502,7 @@
           <div class="space-y-1">
           {% for wslot, wlabel, wicon, wside in weapon_slots %}{% if wside == 'left' %}
           <div class="border border-dashed border-neutral-700/40 rounded-lg overflow-hidden" id="weapon-row-{{ wslot }}">
-            <div class="sl-equip-slot group border-0 rounded-none" id="slot-{{ wslot }}" onclick="openPicker('weapon','{{ wslot }}')">
+            <div class="sl-equip-slot group border-0 rounded-none" id="slot-{{ wslot }}" data-builder-action="open-picker" data-picker-type="weapon" data-slot="{{ wslot }}">
               <div class="w-7 h-9 bg-neutral-800 rounded flex items-center justify-center flex-shrink-0">
                 <i class="{{ wicon }} text-gray-600 text-xs"></i>
               </div>
@@ -505,29 +511,29 @@
                 <div class="sl-slot-empty truncate" id="slot-{{ wslot }}-name">Empty</div>
                 <div class="text-[10px] text-amber-500 font-bold hidden" id="slot-{{ wslot }}-ar"></div>
               </div>
-              <button onclick="event.stopPropagation(); clearSlot('{{ wslot }}')"
+              <button data-builder-action="clear-slot" data-slot="{{ wslot }}"
                       class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-xs flex-shrink-0 px-1"
-                      id="clear-{{ wslot }}" style="display:none" title="Clear weapon">
+                      id="clear-{{ wslot }}" data-csp-style-6aa34d7432e7 title="Clear weapon">
                 <i class="fas fa-times"></i>
               </button>
             </div>
             <div id="upgrade-row-{{ wslot }}" class="hidden border-t border-neutral-700/30 px-2 py-1 flex items-center gap-2 bg-neutral-950/50">
               <i class="fas fa-hammer text-sky-700 text-[10px] flex-shrink-0"></i>
               <label for="upgrade-{{ wslot }}" class="text-[10px] text-gray-500 uppercase tracking-wider flex-1">Upgrade</label>
-              <select id="upgrade-{{ wslot }}" onchange="setWeaponUpgradeLevel('{{ wslot }}', this.value)"
+              <select id="upgrade-{{ wslot }}" data-builder-change="weapon-upgrade" data-slot="{{ wslot }}"
                       class="w-20 bg-neutral-900 border border-neutral-700 rounded text-[11px] text-sky-400 px-1 py-0.5 outline-none focus:border-sky-600"></select>
             </div>
             <div id="aow-row-{{ wslot }}" class="hidden border-t border-neutral-700/30 px-2 py-1 flex items-center gap-2 bg-neutral-950/50 cursor-pointer hover:bg-amber-900/10 transition"
-                 onclick="openAowPicker('{{ wslot }}')">
+                 data-builder-action="open-aow-picker" data-slot="{{ wslot }}">
               <i class="fas fa-fire text-amber-700 text-[10px] flex-shrink-0"></i>
               <span class="text-[10px] text-gray-500 uppercase tracking-wider flex-shrink-0">AoW</span>
               <span class="text-[11px] text-amber-600 flex-1 truncate" id="aow-{{ wslot }}-name">None equipped</span>
-              <button onclick="event.stopPropagation(); clearAow('{{ wslot }}')"
+              <button data-builder-action="clear-aow" data-slot="{{ wslot }}"
                       class="text-gray-600 hover:text-red-400 transition text-[10px] flex-shrink-0"
-                      id="clear-aow-{{ wslot }}" style="display:none"><i class="fas fa-times"></i></button>
+                      id="clear-aow-{{ wslot }}" data-csp-style-6aa34d7432e7><i class="fas fa-times"></i></button>
             </div>
             <div id="affinity-row-{{ wslot }}" class="hidden border-t border-neutral-700/30 px-2 py-1 flex items-center gap-2 bg-neutral-950/50 cursor-pointer hover:bg-purple-900/10 transition"
-                 onclick="openAffinityPicker('{{ wslot }}')">
+                 data-builder-action="open-affinity-picker" data-slot="{{ wslot }}">
               <i class="fas fa-flask text-purple-700 text-[10px] flex-shrink-0"></i>
               <span class="text-[10px] text-gray-500 uppercase tracking-wider flex-shrink-0">Affinity</span>
               <span class="text-[11px] text-purple-400 flex-1 truncate" id="affinity-{{ wslot }}-name">Standard</span>
@@ -536,11 +542,11 @@
               <i class="fas fa-star text-yellow-600 text-[10px] flex-shrink-0"></i>
               <span class="text-[10px] text-gray-500 uppercase tracking-wider flex-shrink-0">Enkindle</span>
               <select class="flex-1 min-w-0 bg-neutral-900 border border-neutral-700 rounded text-[11px] text-yellow-500 px-1 py-0.5 outline-none focus:border-yellow-600"
-                      id="enkindle-affix-{{ wslot }}" onchange="onEnkindleChange('{{ wslot }}')">
+                      id="enkindle-affix-{{ wslot }}" data-builder-change="enkindle" data-slot="{{ wslot }}">
                 <option value="">No Enkindling</option>
               </select>
               <select class="w-20 flex-shrink-0 bg-neutral-900 border border-neutral-700 rounded text-[10px] text-yellow-500 px-1 py-0.5 outline-none focus:border-yellow-600 hidden"
-                      id="enkindle-rarity-{{ wslot }}" onchange="onEnkindleChange('{{ wslot }}')">
+                      id="enkindle-rarity-{{ wslot }}" data-builder-change="enkindle" data-slot="{{ wslot }}">
                 <option value="common">Common</option>
                 <option value="rare">Rare</option>
                 <option value="legendary">Legendary</option>
@@ -555,15 +561,15 @@
         <div id="equip-panel-armor" class="hidden">
           <div class="p-2 grid grid-cols-2 gap-1.5">
             {% for slot, label, icon in armor_slots %}
-            <div class="sl-equip-slot group" id="slot-{{ slot }}" onclick="openPicker('armor','{{ slot }}')">
+            <div class="sl-equip-slot group" id="slot-{{ slot }}" data-builder-action="open-picker" data-picker-type="armor" data-slot="{{ slot }}">
               <i class="{{ icon }} text-gray-600 text-xs flex-shrink-0"></i>
               <div class="flex-1 min-w-0">
                 <div class="sl-slot-name">{{ label }}</div>
                 <div class="sl-slot-empty truncate" id="slot-{{ slot }}-name">Empty</div>
               </div>
-              <button onclick="event.stopPropagation(); clearSlot('{{ slot }}')"
+              <button data-builder-action="clear-slot" data-slot="{{ slot }}"
                       class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-[10px] flex-shrink-0 px-0.5"
-                      id="clear-{{ slot }}" style="display:none" title="Clear slot">
+                      id="clear-{{ slot }}" data-csp-style-6aa34d7432e7 title="Clear slot">
                 <i class="fas fa-times"></i>
               </button>
             </div>
@@ -596,7 +602,7 @@
         <div id="equip-panel-talismans" class="hidden p-2">
           <div class="grid grid-cols-2 gap-1.5">
             {% for i in talisman_slots %}
-            <div class="sl-equip-slot group" id="slot-talisman{{ i }}" onclick="openPicker('talisman','talisman{{ i }}')">
+            <div class="sl-equip-slot group" id="slot-talisman{{ i }}" data-builder-action="open-picker" data-picker-type="talisman" data-slot="talisman{{ i }}">
               <div class="w-6 h-6 rounded bg-neutral-800 flex items-center justify-center flex-shrink-0">
                 <i class="fas fa-gem text-gray-600 text-[10px]"></i>
               </div>
@@ -604,9 +610,9 @@
                 <div class="sl-slot-name">Slot {{ i }}</div>
                 <div class="sl-slot-empty truncate" id="slot-talisman{{ i }}-name">Empty</div>
               </div>
-              <button onclick="event.stopPropagation(); clearSlot('talisman{{ i }}')"
+              <button data-builder-action="clear-slot" data-slot="talisman{{ i }}"
                       class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-[10px] flex-shrink-0 px-0.5"
-                      id="clear-talisman{{ i }}" style="display:none" title="Clear slot">
+                      id="clear-talisman{{ i }}" data-csp-style-6aa34d7432e7 title="Clear slot">
                 <i class="fas fa-times"></i>
               </button>
             </div>
@@ -618,7 +624,7 @@
         <div id="equip-panel-spirit" class="hidden p-3 space-y-3">
           <div>
             <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-1.5">Spirit Ash</div>
-            <div class="sl-equip-slot group" id="slot-spirit-ash" onclick="openPicker('spirit_ash','spirit-ash')">
+            <div class="sl-equip-slot group" id="slot-spirit-ash" data-builder-action="open-picker" data-picker-type="spirit_ash" data-slot="spirit-ash">
               <div class="w-7 h-9 bg-neutral-800 rounded flex items-center justify-center flex-shrink-0">
                 <i class="fas fa-ghost text-gray-600 text-xs"></i>
               </div>
@@ -626,9 +632,9 @@
                 <div class="sl-slot-name">Spirit Ash</div>
                 <div class="sl-slot-empty truncate" id="slot-spirit-ash-name">None</div>
               </div>
-              <button onclick="event.stopPropagation(); clearSpiritAsh()"
+              <button data-builder-action="clear-spirit-ash"
                       class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-xs flex-shrink-0 px-1"
-                      id="clear-spirit-ash" style="display:none">
+                      id="clear-spirit-ash" data-csp-style-6aa34d7432e7>
                 <i class="fas fa-times"></i>
               </button>
             </div>
@@ -643,7 +649,7 @@
               <span class="text-[10px] text-gray-500">+</span>
               <input type="number" min="0" max="10" value="0" id="spirit-ash-upgrade"
                      class="w-12 bg-neutral-800 border border-neutral-700 text-gray-300 text-xs text-center rounded px-1 py-0.5 focus:outline-none focus:border-amber-600"
-                     oninput="onSpiritAshUpgrade(this.value)">
+                     data-builder-input="spirit-upgrade">
               <span class="text-[10px] text-gray-600" id="spirit-ash-upgrade-label"></span>
             </div>
           </div>
@@ -654,7 +660,7 @@
           <p class="text-[10px] text-gray-500">The Wondrous Physick flask holds up to 2 Crystal Tears which combine their effects when consumed.</p>
           <div>
             <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-1.5">Crystal Tear 1</div>
-            <div class="sl-equip-slot group" id="slot-tear-1" onclick="openTearPicker(1)">
+            <div class="sl-equip-slot group" id="slot-tear-1" data-builder-action="open-tear" data-tear-slot="1">
               <div class="w-7 h-9 bg-neutral-800 rounded flex items-center justify-center flex-shrink-0">
                 <i class="fas fa-tint text-blue-700 text-xs"></i>
               </div>
@@ -662,14 +668,14 @@
                 <div class="sl-slot-name">Tear 1</div>
                 <div class="sl-slot-empty truncate" id="slot-tear-1-name">Empty</div>
               </div>
-              <button onclick="event.stopPropagation(); clearTear(1)"
+              <button data-builder-action="clear-tear" data-tear-slot="1"
                       class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-xs flex-shrink-0 px-1"
-                      id="clear-tear-1" style="display:none"><i class="fas fa-times"></i></button>
+                      id="clear-tear-1" data-csp-style-6aa34d7432e7><i class="fas fa-times"></i></button>
             </div>
           </div>
           <div>
             <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-1.5">Crystal Tear 2</div>
-            <div class="sl-equip-slot group" id="slot-tear-2" onclick="openTearPicker(2)">
+            <div class="sl-equip-slot group" id="slot-tear-2" data-builder-action="open-tear" data-tear-slot="2">
               <div class="w-7 h-9 bg-neutral-800 rounded flex items-center justify-center flex-shrink-0">
                 <i class="fas fa-tint text-blue-700 text-xs"></i>
               </div>
@@ -677,9 +683,9 @@
                 <div class="sl-slot-name">Tear 2</div>
                 <div class="sl-slot-empty truncate" id="slot-tear-2-name">Empty</div>
               </div>
-              <button onclick="event.stopPropagation(); clearTear(2)"
+              <button data-builder-action="clear-tear" data-tear-slot="2"
                       class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-xs flex-shrink-0 px-1"
-                      id="clear-tear-2" style="display:none"><i class="fas fa-times"></i></button>
+                      id="clear-tear-2" data-csp-style-6aa34d7432e7><i class="fas fa-times"></i></button>
             </div>
           </div>
           <div id="physick-combined-effect" class="hidden bg-neutral-800/40 rounded p-2">
@@ -700,7 +706,7 @@
           <div id="fortune-selected-display" class="hidden mb-2 p-2.5 bg-amber-950/30 border border-amber-800/30 rounded-lg">
             <div class="flex items-center justify-between mb-1">
               <span class="text-xs font-bold text-amber-400" id="fortune-selected-name"></span>
-              <button onclick="clearFortune()" class="text-gray-600 hover:text-red-400 text-[10px] transition">
+              <button data-builder-action="clear-fortune" class="text-gray-600 hover:text-red-400 text-[10px] transition">
                 <i class="fas fa-times mr-0.5"></i>Clear
               </button>
             </div>
@@ -715,7 +721,7 @@
           <div id="minor-fortune-selected-display" class="hidden mb-2 p-2.5 bg-purple-950/30 border border-purple-800/30 rounded-lg">
             <div class="flex items-center justify-between mb-1">
               <span class="text-xs font-bold text-purple-400" id="minor-fortune-selected-name"></span>
-              <button onclick="clearMinorFortune()" class="text-gray-600 hover:text-red-400 text-[10px] transition">
+              <button data-builder-action="clear-minor-fortune" class="text-gray-600 hover:text-red-400 text-[10px] transition">
                 <i class="fas fa-times mr-0.5"></i>Clear
               </button>
             </div>
@@ -723,9 +729,9 @@
           </div>
           <!-- Fortune list - switches between main and minor mode -->
           <div class="flex gap-1.5 mb-2">
-            <button onclick="setFortuneMode('main')" id="fortune-mode-main"
+            <button data-builder-action="fortune-mode" data-mode="main" id="fortune-mode-main"
                     class="flex-1 text-[10px] py-1 rounded border border-amber-700/50 text-amber-400 bg-amber-900/20 font-bold">Main</button>
-            <button onclick="setFortuneMode('minor')" id="fortune-mode-minor"
+            <button data-builder-action="fortune-mode" data-mode="minor" id="fortune-mode-minor"
                     class="flex-1 text-[10px] py-1 rounded border border-neutral-700 text-gray-500 hover:text-white transition">Minor</button>
           </div>
           <div id="fortune-panel-list"><div class="text-xs text-gray-600 text-center py-3">Loading Fortunes...</div></div>
@@ -737,7 +743,7 @@
             <div class="text-xs text-gray-600 text-center py-3">No Binding Runes in inventory</div>
           </div>
           <div class="px-2 pb-2 border-t border-white/5">
-            <button onclick="openRunePicker()"
+            <button data-builder-action="open-rune-picker"
               class="w-full text-[11px] text-amber-700 hover:text-amber-400 border border-amber-900/30 hover:border-amber-700/50 rounded py-1.5 transition">
               <i class="fas fa-plus mr-1"></i>Browse Binding Runes
             </button>
@@ -765,22 +771,22 @@
       <div class="sl-panel" id="picker-panel">
         <div class="sl-panel-title flex items-center justify-between">
           <span id="picker-title">Select an equipment slot</span>
-          <button onclick="closePicker()" class="text-gray-500 hover:text-white transition text-xs hidden" id="picker-close">
+          <button data-builder-action="close-picker" class="text-gray-500 hover:text-white transition text-xs hidden" id="picker-close">
             <i class="fas fa-times"></i> Clear
           </button>
         </div>
         <div class="flex border-b border-white/5 flex-wrap" id="picker-tabs">
-          <button class="sl-section-tab active" onclick="switchPickerTab('weapons')" id="tab-weapons">Weapons</button>
-          <button class="sl-section-tab" onclick="switchPickerTab('armor')" id="tab-armor">Armor</button>
-          <button class="sl-section-tab" onclick="switchPickerTab('spells')" id="tab-spells">Spells</button>
-          <button class="sl-section-tab" onclick="switchPickerTab('talismans')" id="tab-talismans">Talismans</button>
-          <button class="sl-section-tab hidden" onclick="switchPickerTab('aow')" id="tab-aow">AoW</button>
-          <button class="sl-section-tab hidden" onclick="switchPickerTab('runeforging')" id="tab-runeforging">Runeforging</button>
-          <button class="sl-section-tab" onclick="switchPickerTab('affinities')" id="tab-affinities">Affinities</button>
+          <button class="sl-section-tab active" data-builder-action="picker-tab" data-tab="weapons" id="tab-weapons">Weapons</button>
+          <button class="sl-section-tab" data-builder-action="picker-tab" data-tab="armor" id="tab-armor">Armor</button>
+          <button class="sl-section-tab" data-builder-action="picker-tab" data-tab="spells" id="tab-spells">Spells</button>
+          <button class="sl-section-tab" data-builder-action="picker-tab" data-tab="talismans" id="tab-talismans">Talismans</button>
+          <button class="sl-section-tab hidden" data-builder-action="picker-tab" data-tab="aow" id="tab-aow">AoW</button>
+          <button class="sl-section-tab hidden" data-builder-action="picker-tab" data-tab="runeforging" id="tab-runeforging">Runeforging</button>
+          <button class="sl-section-tab" data-builder-action="picker-tab" data-tab="affinities" id="tab-affinities">Affinities</button>
         </div>
         <div class="p-2">
           <input type="text" id="picker-search" class="sl-search-input" placeholder="Search..."
-                 oninput="onPickerSearch()" autocomplete="off">
+                 data-builder-input="picker-search" autocomplete="off">
           <div class="flex flex-wrap gap-1 mt-2" id="picker-type-filters"></div>
         </div>
         <div class="sl-item-list" id="picker-results">
@@ -800,7 +806,7 @@
           <div class="text-gray-600 text-xs text-center py-3">No spells equipped</div>
         </div>
         <div class="px-2 pb-2">
-          <button onclick="openPicker('spell','spells')" class="w-full text-xs text-amber-600 hover:text-amber-500 border border-dashed border-amber-900/40 hover:border-amber-700/60 rounded py-1.5 transition">
+          <button data-builder-action="open-picker" data-picker-type="spell" data-slot="spells" class="w-full text-xs text-amber-600 hover:text-amber-500 border border-dashed border-amber-900/40 hover:border-amber-700/60 rounded py-1.5 transition">
             <i class="fas fa-plus mr-1"></i>Add Spell
           </button>
         </div>
@@ -814,7 +820,7 @@
         </div>
         <div class="p-3 space-y-2">
           <input type="range" min="0" max="20" value="0" step="1"
-                 id="scadu-slider" oninput="onScaduChange(this.value)"
+                 id="scadu-slider" data-builder-input="scadu"
                  class="w-full accent-amber-500 cursor-pointer">
           <div class="flex justify-between text-[10px] text-gray-600">
             <span>0</span><span>5</span><span>10</span><span>15</span><span>20</span>
@@ -838,7 +844,7 @@
       <div class="sl-panel">
         <div class="sl-panel-title flex items-center justify-between">
           <a href="/soulslike/my-builds/" class="hover:text-amber-400 transition">My Builds</a>
-          <button onclick="loadMyBuilds()" class="text-[10px] text-gray-500 hover:text-amber-400 transition normal-case font-normal tracking-normal">
+          <button data-builder-action="load-builds" class="text-[10px] text-gray-500 hover:text-amber-400 transition normal-case font-normal tracking-normal">
             <i class="fas fa-refresh mr-1"></i>Refresh
           </button>
         </div>
@@ -861,7 +867,7 @@
             <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-1.5">Playstyle</div>
             <div class="flex flex-wrap gap-1.5" id="playstyle-tags">
               {% for tag, label in playstyle_tags %}
-              <button class="sl-tag-btn {% if tag == 'pve' %}active{% endif %}" data-tag="{{ tag }}" onclick="setTag('{{ tag }}')">{{ label }}</button>
+              <button class="sl-tag-btn {% if tag == 'pve' %}active{% endif %}" data-tag="{{ tag }}" data-builder-action="set-tag" data-tag="{{ tag }}">{{ label }}</button>
               {% endfor %}
             </div>
           </div>
@@ -957,7 +963,7 @@
       <h2 class="text-white font-bold flex items-center gap-2">
         <i class="fas fa-skull text-amber-500 text-sm"></i> Start Run
       </h2>
-      <button onclick="closeRunModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button data-builder-action="close-run-modal" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
     <div class="p-5 space-y-4">
 
@@ -971,8 +977,8 @@
       <div>
         <label class="text-xs text-gray-400 uppercase tracking-wider block mb-1">Game Mode</label>
         <div class="flex gap-2">
-          <button class="run-gmode-btn sl-tag-btn active" data-mode="vanilla" onclick="setGameMode('vanilla')">Vanilla + DLC</button>
-          <button class="run-gmode-btn sl-tag-btn" data-mode="err" onclick="setGameMode('err')">ERR</button>
+          <button class="run-gmode-btn sl-tag-btn active" data-mode="vanilla" data-builder-action="game-mode" data-mode="vanilla">Vanilla + DLC</button>
+          <button class="run-gmode-btn sl-tag-btn" data-mode="err" data-builder-action="game-mode" data-mode="err">ERR</button>
         </div>
         <p class="text-[10px] text-gray-600 mt-1.5">Loads the full boss list for your selected mode.</p>
       </div>
@@ -981,13 +987,13 @@
       <div>
         <label class="text-xs text-gray-400 uppercase tracking-wider block mb-1">Spoiler Mode</label>
         <div class="flex gap-2">
-          <button class="run-spoiler-btn sl-tag-btn active" data-mode="blind" onclick="setSpoilerMode('blind')">
+          <button class="run-spoiler-btn sl-tag-btn active" data-mode="blind" data-builder-action="spoiler-mode" data-mode="blind">
             <i class="fas fa-eye-slash mr-1"></i>Blind
           </button>
-          <button class="run-spoiler-btn sl-tag-btn" data-mode="region" onclick="setSpoilerMode('region')">
+          <button class="run-spoiler-btn sl-tag-btn" data-mode="region" data-builder-action="spoiler-mode" data-mode="region">
             <i class="fas fa-map-marker-alt mr-1"></i>Region Hints
           </button>
-          <button class="run-spoiler-btn sl-tag-btn" data-mode="full" onclick="setSpoilerMode('full')">
+          <button class="run-spoiler-btn sl-tag-btn" data-mode="full" data-builder-action="spoiler-mode" data-mode="full">
             <i class="fas fa-map mr-1"></i>Full Guide
           </button>
         </div>
@@ -1001,7 +1007,7 @@
 
       <!-- Hardcore toggle -->
       <div class="border border-neutral-700 rounded-lg overflow-hidden">
-        <button id="hc-toggle-btn" onclick="toggleHardcore()" class="w-full flex items-center justify-between p-3 text-left hover:bg-neutral-800 transition">
+        <button id="hc-toggle-btn" data-builder-action="toggle-hardcore" class="w-full flex items-center justify-between p-3 text-left hover:bg-neutral-800 transition">
           <div class="flex items-center gap-2">
             <i class="fas fa-fire text-red-500 text-sm"></i>
             <div>
@@ -1025,8 +1031,8 @@
       </div>
 
       <div class="flex gap-2 justify-end">
-        <button onclick="closeRunModal()" class="px-4 py-2 text-xs text-gray-400 hover:text-white transition">Cancel</button>
-        <button id="start-run-btn" onclick="confirmStartRun()" class="px-5 py-2 bg-amber-700 hover:bg-amber-600 text-white text-xs font-bold rounded-lg transition">
+        <button data-builder-action="close-run-modal" class="px-4 py-2 text-xs text-gray-400 hover:text-white transition">Cancel</button>
+        <button id="start-run-btn" data-builder-action="confirm-run" class="px-5 py-2 bg-amber-700 hover:bg-amber-600 text-white text-xs font-bold rounded-lg transition">
           <i class="fas fa-skull mr-1"></i>Start Run
         </button>
       </div>
@@ -1049,7 +1055,7 @@
       <a id="go-to-run" href="#" class="px-5 py-2 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded-lg transition">
         <i class="fas fa-external-link-alt mr-1"></i>Open Web Tracker
       </a>
-      <button onclick="closeRunStarted()" class="px-4 py-2 text-xs text-gray-400 hover:text-white border border-neutral-700 rounded-lg transition">Close</button>
+      <button data-builder-action="close-run-started" class="px-4 py-2 text-xs text-gray-400 hover:text-white border border-neutral-700 rounded-lg transition">Close</button>
     </div>
   </div>
 </div>
@@ -1057,7 +1063,7 @@
 <!-- Item detail tooltip -->
 <div id="item-tooltip" class="hidden fixed z-50 bg-neutral-900 border border-amber-700/40 rounded-lg p-3 shadow-2xl max-w-xs text-xs pointer-events-none"></div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   document.getElementById('check-' + BUILD.game)?.classList.remove('hidden');
   // Initialize mobile column - show character tab by default
@@ -1443,7 +1449,7 @@ function renderFortunePanel() {
       <div class="space-y-1">
         ${byType[type].map(f => `
           <div class="sl-equip-slot group cursor-pointer rounded-lg px-2 py-1.5 ${selectedName === f.name ? selectedColor : ''}"
-               onclick="${isMinorMode ? 'selectMinorFortune' : 'selectFortune'}(${JSON.stringify(f).replace(/"/g,'&quot;').replace(/'/g,'&#39;')})">
+               data-builder-action="${isMinorMode ? 'select-minor-fortune' : 'select-fortune'}" data-item="${encodeURIComponent(JSON.stringify(f))}">
             <div class="flex-1 min-w-0">
               <div class="sl-slot-name text-xs">${escapeHtml(f.name)}</div>
               ${isMinorMode && f.minor_effects ? `<div class="text-[10px] text-green-600 truncate">${escapeHtml(f.minor_effects)}</div>` :
@@ -1748,7 +1754,7 @@ function updateWeaponAR(slot) {
       arEl.textContent = arText + reqSuffix;
       arEl.title = reqTitle;
     }
-    arEl.style.color = result.ineffective?.length ? '#f87171' : '';  // red if req not met
+    cspSetStyle(arEl, 'color', result.ineffective?.length ? '#f87171' : '');
     arEl.classList.remove('hidden');
     // Affinity variants can change actual equipped weight (notably
     // Gravitational and a handful of Fated weapons).
@@ -1932,11 +1938,11 @@ function loadMyBuilds() {
       }
       el.innerHTML = builds.map(b => `
         <div class="flex items-center justify-between px-1 py-1.5 rounded hover:bg-white/5 group">
-          <div class="flex-1 min-w-0 cursor-pointer" onclick="loadBuild('${b.share_token}')">
+          <div class="flex-1 min-w-0 cursor-pointer" data-builder-action="load-build" data-token="${escapeHtml(b.share_token)}">
             <div class="text-xs text-gray-200 truncate font-medium">${escapeHtml(b.name)}</div>
             <div class="text-[10px] text-gray-500">Lv ${b.level} · ${escapeHtml(b.tag || 'pve')} · ${b.is_public ? '<span class="text-green-600">Public</span>' : 'Private'}</div>
           </div>
-          <button onclick="deleteBuild(${b.id})" title="Delete build"
+          <button type="button" data-builder-action="delete-build" data-build-id="${b.id}" title="Delete build"
                   class="flex-shrink-0 ml-2 text-gray-700 hover:text-red-400 transition opacity-0 group-hover:opacity-100 text-xs px-1">
             <i class="fas fa-trash"></i>
           </button>
@@ -2020,7 +2026,7 @@ function applyViewOnlyBuild(d) {
       by <a href="/ql/u/${encodeURIComponent(d.author_username || d.author || '')}/" class="text-amber-400 hover:text-amber-300 transition mx-1">${escapeHtml(d.author || 'Unknown')}</a>
       <span class="text-gray-500 mx-2">·</span>
       {% if web_user %}
-      <button onclick="forkBuild()" class="text-green-400 hover:text-green-300 transition font-semibold">
+      <button type="button" data-builder-action="fork-build" class="text-green-400 hover:text-green-300 transition font-semibold">
         <i class="fas fa-code-branch mr-1"></i>Fork to My Builds
       </button>
       {% else %}
@@ -2320,7 +2326,7 @@ function renderSpiritAshPicker() {
   el.innerHTML = items.map(a => {
     const enrageInfo = a.enrage_fp_cost ? ` · Enrage ${a.enrage_fp_cost} FP` : '';
     const glovewort = a.summon_type === 'ghost' ? 'Ghost Glovewort' : 'Grave Glovewort';
-    return `<div class="sl-item-row" onclick="equipSpiritAsh(${JSON.stringify(a).replace(/"/g,'&quot;')})">
+    return `<div class="sl-item-row" data-builder-action="equip-spirit-ash" data-item="${encodeURIComponent(JSON.stringify(a))}">
       <div class="flex-1">
         <div class="sl-item-name flex items-center gap-1">
           ${escapeHtml(a.name)}
@@ -2346,7 +2352,7 @@ function equipSpiritAsh(ash) {
     document.getElementById('spirit-ash-hp').textContent = ash.hp_cost || '-';
     document.getElementById('spirit-ash-desc').textContent = (ash.passive_behavior || ash.description || '');
   }
-  if (clearBtn) clearBtn.style.display = '';
+  if (clearBtn) cspSetStyle(clearBtn, 'display', '');
   document.getElementById('slot-spirit-ash')?.classList.add('filled');
   closePicker();
 }
@@ -2359,7 +2365,7 @@ function clearSpiritAsh() {
   document.getElementById('spirit-ash-detail')?.classList.add('hidden');
   document.getElementById('slot-spirit-ash')?.classList.remove('filled');
   const clearBtn = document.getElementById('clear-spirit-ash');
-  if (clearBtn) clearBtn.style.display = 'none';
+  if (clearBtn) cspSetStyle(clearBtn, 'display', 'none');
   const upg = document.getElementById('spirit-ash-upgrade');
   if (upg) upg.value = 0;
   document.getElementById('spirit-ash-upgrade-label').textContent = '';
@@ -2400,7 +2406,7 @@ function renderTearPicker() {
   const q = (document.getElementById('picker-search')?.value || '').toLowerCase();
   const items = ALL_CRYSTAL_TEARS.filter(t => !q || t.name.toLowerCase().includes(q));
   el.innerHTML = items.map(t => `
-    <div class="sl-item-row" onclick="equipTear(${activeTearSlot}, ${JSON.stringify(t).replace(/"/g,'&quot;')})">
+    <div class="sl-item-row" data-builder-action="equip-tear" data-tear-slot="${activeTearSlot}" data-item="${encodeURIComponent(JSON.stringify(t))}">
       <div class="flex-1">
         <div class="sl-item-name">${escapeHtml(t.name)}</div>
         <div class="text-[10px] text-gray-400 mt-0.5 leading-relaxed">${escapeHtml(t.effect || '')}</div>
@@ -2413,7 +2419,7 @@ function equipTear(slot, tear) {
   const nameEl = document.getElementById('slot-tear-' + slot + '-name');
   const clearBtn = document.getElementById('clear-tear-' + slot);
   if (nameEl) { nameEl.textContent = tear.name; nameEl.className = 'sl-slot-item truncate'; }
-  if (clearBtn) clearBtn.style.display = '';
+  if (clearBtn) cspSetStyle(clearBtn, 'display', '');
   document.getElementById('slot-tear-' + slot)?.classList.add('filled');
   updatePhysickEffect();
   closePicker();
@@ -2424,7 +2430,7 @@ function clearTear(slot) {
   const nameEl = document.getElementById('slot-tear-' + slot + '-name');
   const clearBtn = document.getElementById('clear-tear-' + slot);
   if (nameEl) { nameEl.textContent = 'Empty'; nameEl.className = 'sl-slot-empty truncate'; }
-  if (clearBtn) clearBtn.style.display = 'none';
+  if (clearBtn) cspSetStyle(clearBtn, 'display', 'none');
   document.getElementById('slot-tear-' + slot)?.classList.remove('filled');
   updatePhysickEffect();
 }
@@ -2453,7 +2459,7 @@ function updatePhysickEffect() {
 function renderClassGrid() {
   const grid = document.getElementById('class-grid');
   grid.innerHTML = CLASSES.map(c => `
-    <button onclick="selectClass(${c.id})"
+    <button type="button" data-builder-action="select-class" data-class-id="${c.id}"
             id="class-btn-${c.id}"
             class="text-left px-2 py-1.5 rounded border transition text-xs
                    ${BUILD.class_id === c.id
@@ -2562,7 +2568,7 @@ function runOptimizer() {
     const extra    = s.rl - bestRL;
     return `<div class="flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer transition
                         ${isSelected ? 'bg-amber-900/20 border border-amber-700/40' : 'hover:bg-white/5 border border-transparent'}"
-                 onclick="selectClass(${s.c.id})">
+                 data-builder-action="select-class" data-class-id="${s.c.id}">
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-1.5 flex-wrap">
           <span class="text-xs font-bold ${isBest ? 'text-amber-400' : 'text-gray-300'}">${escapeHtml(s.c.name)}</span>
@@ -2648,10 +2654,10 @@ function updateStatBar(stat) {
       if (bonuses.physick !== 0) parts.push((bonuses.physick > 0 ? '+' : '') + bonuses.physick + ' Physick');
       const detail = `Base: ${base} | Displayed: ${val} | ${parts.join(', ')}`;
       input.title = detail;
-      input.style.color = bonus > 0 ? '#60a5fa' : '#f87171';
+      cspSetStyle(input, 'color', bonus > 0 ? '#60a5fa' : '#f87171');
     } else {
       input.title = '';
-      input.style.color = '';
+      cspSetStyle(input, 'color', '');
     }
   }
   const cap = STAT_CAPS[stat];
@@ -2660,7 +2666,7 @@ function updateStatBar(stat) {
   if (!bar || !badge) return;
 
   const pct = Math.round((val / 99) * 100);
-  bar.style.width = pct + '%';
+  cspSetStyle(bar, 'width', pct + '%');
 
   if (!cap) { bar.className = 'sl-stat-bar under'; badge.textContent = '-'; return; }
 
@@ -3270,14 +3276,14 @@ function clearSlot(slot) {
   const clearBtn = document.getElementById('clear-' + slot);
   if (nameEl)   { nameEl.textContent = 'Empty'; nameEl.className = 'sl-slot-empty truncate'; }
   if (slotEl)   slotEl.classList.remove('filled');
-  if (clearBtn) clearBtn.style.display = 'none';
+  if (clearBtn) cspSetStyle(clearBtn, 'display', 'none');
   // If it's a weapon slot, also hide and clear the AoW row, affinity row, and AR badge
   if (SLOT_CATEGORY[slot] === 'weapon') {
     BUILD.aow[slot] = null;
     const aowNameEl = document.getElementById('aow-' + slot + '-name');
     const aowClearBtn = document.getElementById('clear-aow-' + slot);
-    if (aowNameEl) { aowNameEl.textContent = 'None equipped'; aowNameEl.style.color = ''; }
-    if (aowClearBtn) aowClearBtn.style.display = 'none';
+    if (aowNameEl) { aowNameEl.textContent = 'None equipped'; cspSetStyle(aowNameEl, 'color', ''); }
+    if (aowClearBtn) cspSetStyle(aowClearBtn, 'display', 'none');
     const aowRow = document.getElementById('aow-row-' + slot);
     if (aowRow) aowRow.classList.add('hidden');
     const affinityRow = document.getElementById('affinity-row-' + slot);
@@ -4162,7 +4168,7 @@ function renderPickerResults() {
       const skillLine = w.default_skill
         ? `<div class="text-[10px] text-amber-700/80 truncate">Skill: ${escapeHtml(w.default_skill)}</div>`
         : '';
-      return `<div class="sl-item-row ${!met ? 'opacity-60' : ''}" onclick="equipItem('weapon', ${JSON.stringify(w).replace(/"/g,'&quot;')})">
+      return `<div class="sl-item-row ${!met ? 'opacity-60' : ''}" data-builder-action="equip-item" data-item-type="weapon" data-item="${encodeURIComponent(JSON.stringify(w))}">
         <div class="flex-1 min-w-0">
           <div class="sl-item-name flex items-center gap-1 flex-wrap">
             ${escapeHtml(w.name)}
@@ -4200,7 +4206,7 @@ function renderPickerResults() {
       if (sp.requirements.int) reqParts.push(`INT ${sp.requirements.int}`);
       if (sp.requirements.fai) reqParts.push(`FAI ${sp.requirements.fai}`);
       if (sp.requirements.arc) reqParts.push(`ARC ${sp.requirements.arc}`);
-      return `<div class="sl-item-row ${!met ? 'opacity-60' : ''}" onclick="equipSpell(${JSON.stringify(sp).replace(/"/g,'&quot;')})">
+      return `<div class="sl-item-row ${!met ? 'opacity-60' : ''}" data-builder-action="equip-spell" data-item="${encodeURIComponent(JSON.stringify(sp))}">
         <div class="flex-1">
           <div class="sl-item-name">${escapeHtml(sp.name)}</div>
           <div class="sl-item-meta">${escapeHtml(sp.type)} · FP ${sp.fp_cost} · ${sp.slots} slot${sp.slots!==1?'s':''}${reqParts.length ? ' · ' + reqParts.join(' ') : ''}</div>
@@ -4243,7 +4249,7 @@ function renderPickerResults() {
     }).sort((a, b) => b.weight - a.weight || a.name.localeCompare(b.name)).slice(0, 150);
 
     el.innerHTML = items.map(a => `
-      <div class="sl-item-row" onclick="equipItem('armor', ${JSON.stringify(a).replace(/"/g,'&quot;')})">
+      <div class="sl-item-row" data-builder-action="equip-item" data-item-type="armor" data-item="${encodeURIComponent(JSON.stringify(a))}">
         <div class="flex-1">
           <div class="sl-item-name">${escapeHtml(a.name)}</div>
           <div class="sl-item-meta flex gap-2">
@@ -4257,7 +4263,7 @@ function renderPickerResults() {
   } else if (activePickerTab === 'talismans') {
     items = ALL_TALISMANS.filter(t => !q || t.name.toLowerCase().includes(q)).slice(0, 100);
     el.innerHTML = items.map(t => `
-      <div class="sl-item-row" onclick="equipItem('talisman', ${JSON.stringify(t).replace(/"/g,'&quot;')})">
+      <div class="sl-item-row" data-builder-action="equip-item" data-item-type="talisman" data-item="${encodeURIComponent(JSON.stringify(t))}">
         <div class="flex-1">
           <div class="sl-item-name">${escapeHtml(t.name)}</div>
           <div class="text-[10px] text-gray-400 mt-0.5 leading-relaxed">${escapeHtml(t.effect || '')}</div>
@@ -4287,7 +4293,7 @@ function renderPickerResults() {
       const meta = BUILD.game === 'err'
         ? `${escapeHtml(a.affinity || '-')} · FP ${a.fp_cost > 0 ? a.fp_cost : '-'}`
         : `${escapeHtml(a.affinity || 'Standard')} · FP ${a.fp_cost > 0 ? a.fp_cost : '-'}`;
-      return `<div class="sl-item-row" onclick="equipAow(${JSON.stringify(a).replace(/"/g,'&quot;')})">
+      return `<div class="sl-item-row" data-builder-action="equip-aow" data-item="${encodeURIComponent(JSON.stringify(a))}">
         <div class="flex-1">
           <div class="sl-item-name">${escapeHtml(a.name)}</div>
           <div class="sl-item-meta">${meta}</div>
@@ -4302,7 +4308,7 @@ function renderPickerResults() {
     el.innerHTML = `<div class="text-[11px] text-amber-700/80 px-3 py-2 border-b border-white/5">
         Manage active/sealed state in the Curios panel below. Use this tab to find acquisition locations.
       </div>` + items.map(c => `
-      <div class="sl-item-row" style="cursor:default; display:block; padding:8px">
+      <div class="sl-item-row" data-csp-style-e1216539a9a7>
         <div class="sl-item-name mb-0.5">${escapeHtml(c.name)}</div>
         <div class="sl-item-meta">${escapeHtml(c.trigger)}</div>
         ${c.acquisition ? `<div class="text-[10px] text-amber-800 mt-1.5">${escapeHtml(c.acquisition)}</div>` : ''}
@@ -4317,7 +4323,7 @@ function renderPickerResults() {
     el.innerHTML = items.map(c => {
       const runes = (c.binding_runes || []).filter(r => !q || r.name.toLowerCase().includes(q));
       if (!runes.length) return '';
-      return `<div style="display:block; padding:6px 8px 4px">
+      return `<div data-csp-style-9dde263258a5>
         <div class="text-[10px] text-amber-700 font-bold uppercase tracking-wider mb-1">${escapeHtml(c.category)}
           <span class="text-gray-600 font-normal normal-case">&nbsp;·&nbsp;${c.cost_pieces || '?'} pieces/forge, max ${c.max_forges || '?'}</span>
         </div>
@@ -4332,7 +4338,7 @@ function renderPickerResults() {
             </div>
             <div class="flex items-center gap-1 flex-shrink-0">
               ${copies > 0 ? `<span class="text-[10px] text-amber-500">${copies}/${c.max_forges || 10}</span>` : ''}
-              <button onclick='addRune(JSON.parse(decodeURIComponent("${encodeURIComponent(JSON.stringify({name: r.name, category: c.category, effect: r.effect, max_forge_level: c.max_forges}))}")))'
+              <button type="button" data-builder-action="add-rune" data-item="${encodeURIComponent(JSON.stringify({name: r.name, category: c.category, effect: r.effect, max_forge_level: c.max_forges}))}"
                 class="text-[10px] text-amber-600 hover:text-amber-400 border border-amber-800/40 rounded px-1.5 py-0.5 transition">+</button>
             </div>
           </div>`;
@@ -4361,13 +4367,13 @@ function renderCurioPanel() {
     const collapsed = sel.collapsed !== false;  // undefined or true = collapsed, false = expanded
     const safeName = encodeURIComponent(c.name);
     return `<div class="rounded-lg border ${sel.active ? 'border-amber-700/40 bg-amber-950/10' : 'border-neutral-700/30 bg-neutral-900/30'} mb-1 overflow-hidden">
-      <div class="flex items-center justify-between px-2 py-1.5 cursor-pointer select-none" onclick="collapseCurio('${escapeHtml(c.name)}')">
+      <div class="flex items-center justify-between px-2 py-1.5 cursor-pointer select-none" data-builder-action="collapse-curio" data-curio-name="${encodeURIComponent(c.name)}">
         <div class="flex items-center gap-2">
           <i class="fas fa-chevron-${collapsed ? 'right' : 'down'} text-[9px] text-gray-600"></i>
           <span class="text-xs font-bold ${sel.active ? 'text-amber-400' : 'text-gray-200'}">${escapeHtml(c.name)}</span>
           ${sel.active ? '<span class="text-[9px] text-amber-500 uppercase tracking-wider">Unsealed</span>' : ''}
         </div>
-        <button onclick="event.stopPropagation(); toggleCurio('${escapeHtml(c.name)}')"
+        <button type="button" data-builder-action="toggle-curio" data-curio-name="${encodeURIComponent(c.name)}"
           class="text-[10px] px-2 py-0.5 rounded transition border ${sel.active
             ? 'border-amber-700/60 text-amber-500 hover:bg-red-900/20 hover:text-red-400 hover:border-red-700/40'
             : 'border-neutral-600 text-gray-500 hover:border-amber-700/40 hover:text-amber-400'}">
@@ -4379,7 +4385,7 @@ function renderCurioPanel() {
         <div class="text-[10px] text-gray-500 mt-1.5 mb-1">${escapeHtml(c.trigger)}</div>
         ${c.effects.map((e, idx) => `
           <div class="flex items-start gap-1.5 py-1 border-t border-white/5 cursor-pointer ${sel.effectIndex === idx ? 'opacity-100' : 'opacity-40'}"
-               onclick="selectCurioEffect('${escapeHtml(c.name)}', ${idx})">
+               data-builder-action="select-curio-effect" data-curio-name="${encodeURIComponent(c.name)}" data-effect-index="${idx}">
             <div class="mt-0.5 w-3 h-3 rounded-full border flex-shrink-0 flex items-center justify-center ${sel.effectIndex === idx ? 'border-amber-500 bg-amber-500/20' : 'border-neutral-600'}">
               ${sel.effectIndex === idx ? '<div class="w-1.5 h-1.5 rounded-full bg-amber-500"></div>' : ''}
             </div>
@@ -4518,10 +4524,10 @@ function renderRuneInventory() {
           <div class="text-[10px] text-gray-500">${escapeHtml(r.effect)}</div>
         </div>
         <div class="flex items-center gap-1 flex-shrink-0">
-          <button onclick="adjustRune(${i},-1)" class="w-5 h-5 rounded bg-neutral-700 hover:bg-neutral-600 text-center leading-5">-</button>
+          <button type="button" data-builder-action="adjust-rune" data-rune-index="${i}" data-delta="-1" class="w-5 h-5 rounded bg-neutral-700 hover:bg-neutral-600 text-center leading-5">-</button>
           <span class="text-amber-500 font-bold w-8 text-center">${r.copies}/${r.max_copies}</span>
-          <button onclick="adjustRune(${i},1)" class="w-5 h-5 rounded bg-neutral-700 hover:bg-neutral-600 text-center leading-5">+</button>
-          <button onclick="removeRune(${i})" class="text-gray-600 hover:text-red-400 text-[10px] ml-1"><i class="fas fa-times"></i></button>
+          <button type="button" data-builder-action="adjust-rune" data-rune-index="${i}" data-delta="1" class="w-5 h-5 rounded bg-neutral-700 hover:bg-neutral-600 text-center leading-5">+</button>
+          <button type="button" data-builder-action="remove-rune" data-rune-index="${i}" class="text-gray-600 hover:text-red-400 text-[10px] ml-1"><i class="fas fa-times"></i></button>
         </div>
       </div>`).join('');
   }
@@ -4562,14 +4568,14 @@ function renderWeaponAffinityRow(slot, weapon) {
     weapon.equippedAffinity = fixedAffinities[0];
     if (nameEl) nameEl.textContent = fixedAffinities.join(' / ');
     row.onclick = null;
-    row.style.cursor = 'default';
+    cspSetStyle(row, 'cursor', 'default');
     row.title = 'Fixed Elden Ring Reforged affinity';
     row.classList.remove('cursor-pointer', 'hover:bg-purple-900/10');
   } else {
     weapon.equippedAffinity = weapon.equippedAffinity || 'Standard';
     if (nameEl) nameEl.textContent = weapon.equippedAffinity;
     row.onclick = () => openAffinityPicker(slot);
-    row.style.cursor = '';
+    cspSetStyle(row, 'cursor', '');
     row.title = 'Choose weapon affinity';
     row.classList.add('cursor-pointer', 'hover:bg-purple-900/10');
   }
@@ -4643,7 +4649,7 @@ function renderAffinityPicker() {
 
     const resetBtn = current !== 'Standard'
       ? `<div class="px-2 pb-1">
-          <button onclick="resetAffinity()" class="w-full text-xs text-purple-400 hover:text-purple-300 border border-dashed border-purple-800/40 hover:border-purple-600/60 rounded py-1.5 transition">
+          <button type="button" data-builder-action="reset-affinity" class="w-full text-xs text-purple-400 hover:text-purple-300 border border-dashed border-purple-800/40 hover:border-purple-600/60 rounded py-1.5 transition">
             <i class="fas fa-undo mr-1"></i>Reset to Standard
           </button>
          </div>`
@@ -4657,7 +4663,7 @@ function renderAffinityPicker() {
       const isActive = name === current;
       const encoded = encodeURIComponent(JSON.stringify(a)).replace(/'/g, '%27');
       return `<div class="sl-item-row ${isActive ? 'border border-purple-700/50 bg-purple-950/20' : ''}"
-        onclick="equipAffinity(JSON.parse(decodeURIComponent('${encoded}')))">
+        data-builder-action="equip-affinity" data-item="${encoded}">
         <div class="flex-1">
           <div class="sl-item-name flex items-center gap-1">
             ${escapeHtml(name)}
@@ -4734,7 +4740,7 @@ function equipItem(category, item) {
   const clearBtn = document.getElementById('clear-' + slot);
   if (nameEl)   { nameEl.textContent = item.name; nameEl.className = 'sl-slot-item truncate'; }
   if (slotEl)   slotEl.classList.add('filled');
-  if (clearBtn) clearBtn.style.display = '';
+  if (clearBtn) cspSetStyle(clearBtn, 'display', '');
 
   // Show AoW sub-row when a weapon is equipped (not on somber weapons by default)
   if (category === 'weapon') {
@@ -4753,17 +4759,17 @@ function equipItem(category, item) {
       if (isLockedSkill) {
         // Unique/locked skill - show greyed, not clickable, no clear
         aowRow.onclick = null;
-        aowRow.style.cursor = 'default';
-        aowRow.style.opacity = '0.65';
-        if (aowName) { aowName.textContent = defaultSkillLabel; aowName.style.color = '#9ca3af'; }
-        if (clearAow) clearAow.style.display = 'none';
+        cspSetStyle(aowRow, 'cursor', 'default');
+        cspSetStyle(aowRow, 'opacity', '0.65');
+        if (aowName) { aowName.textContent = defaultSkillLabel; cspSetStyle(aowName, 'color', '#9ca3af'); }
+        if (clearAow) cspSetStyle(clearAow, 'display', 'none');
       } else {
         // Swappable - show default skill in amber, clickable
         aowRow.onclick = () => openAowPicker(slot);
-        aowRow.style.cursor = '';
-        aowRow.style.opacity = '';
-        if (aowName) { aowName.textContent = defaultSkillLabel; aowName.style.color = '#d97706'; }
-        if (clearAow) clearAow.style.display = 'none';  // hidden until custom AoW equipped
+        cspSetStyle(aowRow, 'cursor', '');
+        cspSetStyle(aowRow, 'opacity', '');
+        if (aowName) { aowName.textContent = defaultSkillLabel; cspSetStyle(aowName, 'color', '#d97706'); }
+        if (clearAow) cspSetStyle(clearAow, 'display', 'none');
       }
     }
 
@@ -4824,8 +4830,8 @@ function equipAow(aow) {
   if (BUILD.slots[slot]) BUILD.slots[slot].equippedAow = aow.name;
   const nameEl   = document.getElementById('aow-' + slot + '-name');
   const clearBtn = document.getElementById('clear-aow-' + slot);
-  if (nameEl) { nameEl.textContent = aow.name; nameEl.style.color = '#fbbf24'; }  // amber-400 = custom AoW
-  if (clearBtn) clearBtn.style.display = '';  // show clear so they can revert to default
+  if (nameEl) { nameEl.textContent = aow.name; cspSetStyle(nameEl, 'color', '#fbbf24'); }
+  if (clearBtn) cspSetStyle(clearBtn, 'display', '');
   document.getElementById('tab-aow')?.classList.add('hidden');
   closePicker();
   // A different AoW is equipped now - any prior Enkindling selection no longer
@@ -4842,8 +4848,8 @@ function clearAow(weaponSlot) {
   const clearBtn = document.getElementById('clear-aow-' + weaponSlot);
   // Revert to weapon's default skill
   const defaultSkill = weapon?.default_skill || 'No Skill';
-  if (nameEl) { nameEl.textContent = defaultSkill; nameEl.style.color = '#d97706'; }  // amber-600 = default
-  if (clearBtn) clearBtn.style.display = 'none';
+  if (nameEl) { nameEl.textContent = defaultSkill; cspSetStyle(nameEl, 'color', '#d97706'); }
+  if (clearBtn) cspSetStyle(clearBtn, 'display', 'none');
   clearEnkindle(weaponSlot);
   if (BUILD.game === 'err') refreshEnkindleOptions(weaponSlot);
 }
@@ -4965,7 +4971,7 @@ function renderEquippedSpells() {
         <div class="text-xs text-gray-200">${escapeHtml(s.name)}</div>
         <div class="text-[10px] text-gray-500">${s.fp_cost} FP · ${s.slots} slot${s.slots!==1?'s':''}</div>
       </div>
-      <button onclick="removeSpell(${s.id})" class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-xs">
+      <button type="button" data-builder-action="remove-spell" data-spell-id="${s.id}" class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-xs">
         <i class="fas fa-times"></i>
       </button>
     </div>`).join('');
@@ -5084,7 +5090,7 @@ function toggleHardcore() {
   if (_runHardcore) {
     indicator.classList.replace('bg-neutral-700', 'bg-red-700');
     knob.classList.replace('bg-neutral-500', 'bg-white');
-    knob.style.transform = 'translateX(20px)';
+    cspSetStyle(knob, 'transform', 'translateX(20px)');
     panel.classList.remove('hidden');
     btn.innerHTML = '<i class="fas fa-fire mr-1"></i>Start Hardcore Run';
     btn.classList.replace('bg-amber-700', 'bg-red-700');
@@ -5092,7 +5098,7 @@ function toggleHardcore() {
   } else {
     indicator.classList.replace('bg-red-700', 'bg-neutral-700');
     knob.classList.replace('bg-white', 'bg-neutral-500');
-    knob.style.transform = 'translateX(0)';
+    cspSetStyle(knob, 'transform', 'translateX(0)');
     panel.classList.add('hidden');
     btn.innerHTML = '<i class="fas fa-skull mr-1"></i>Start Run';
     btn.classList.replace('bg-red-700', 'bg-amber-700');
@@ -5137,7 +5143,7 @@ function startCollectionRun() {
   const ind = document.getElementById('hc-toggle-indicator');
   const knb = document.getElementById('hc-toggle-knob');
   if (ind) { ind.className = 'w-10 h-5 rounded-full bg-neutral-700 relative transition-colors duration-200 flex-shrink-0'; }
-  if (knb) { knb.style.transform = 'translateX(0)'; knb.className = 'absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-neutral-500 transition-transform duration-200'; }
+  if (knb) { cspSetStyle(knb, 'transform', 'translateX(0)'); knb.className = 'absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-neutral-500 transition-transform duration-200'; }
   document.getElementById('hc-info-panel')?.classList.add('hidden');
   const sbtn = document.getElementById('start-run-btn');
   if (sbtn) { sbtn.innerHTML = '<i class="fas fa-skull mr-1"></i>Start Run'; sbtn.className = 'px-5 py-2 bg-amber-700 hover:bg-amber-600 text-white text-xs font-bold rounded-lg transition'; }
@@ -5274,7 +5280,7 @@ function confirmStartRun() {
         <div class="text-[10px] text-amber-500 font-bold mb-1"><i class="fas fa-star mr-1"></i>Combined Overlay (deaths + bosses + items + rage)</div>
         <div class="flex items-center gap-2 bg-neutral-900 rounded px-3 py-1.5">
           <code class="text-amber-300 text-xs flex-1 truncate">${combUrl||''}</code>
-          <button onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent)" class="text-gray-500 hover:text-white transition text-xs"><i class="fas fa-copy"></i></button>
+          <button type="button" data-builder-action="copy-previous" class="text-gray-500 hover:text-white transition text-xs"><i class="fas fa-copy"></i></button>
         </div>
       </div>
       <div class="text-[10px] text-gray-600 font-bold uppercase tracking-widest pt-1">Individual Overlays</div>
@@ -5282,35 +5288,35 @@ function confirmStartRun() {
         <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-1"><i class="fas fa-chart-bar text-amber-400 mr-1"></i>Mortality Monitor</div>
         <div class="flex items-center gap-2 bg-neutral-800 rounded px-3 py-2">
           <code class="text-amber-300 text-xs flex-1 truncate">${safeSiteUrl(d.overlay_mortality)||''}</code>
-          <button onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent)" class="text-gray-500 hover:text-white transition text-xs"><i class="fas fa-copy"></i></button>
+          <button type="button" data-builder-action="copy-previous" class="text-gray-500 hover:text-white transition text-xs"><i class="fas fa-copy"></i></button>
         </div>
       </div>
       <div>
         <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-1"><i class="fas fa-list text-green-400 mr-1"></i>Collection / Item Checklist</div>
         <div class="flex items-center gap-2 bg-neutral-800 rounded px-3 py-2">
           <code class="text-green-300 text-xs flex-1 truncate">${safeSiteUrl(d.overlay_collection)||''}</code>
-          <button onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent)" class="text-gray-500 hover:text-white transition text-xs"><i class="fas fa-copy"></i></button>
+          <button type="button" data-builder-action="copy-previous" class="text-gray-500 hover:text-white transition text-xs"><i class="fas fa-copy"></i></button>
         </div>
       </div>
       <div>
         <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-1"><i class="fas fa-skull text-red-400 mr-1"></i>Gone Hollow Alert</div>
         <div class="flex items-center gap-2 bg-neutral-800 rounded px-3 py-2">
           <code class="text-red-300 text-xs flex-1 truncate">${hollUrl||''}</code>
-          <button onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent)" class="text-gray-500 hover:text-white transition text-xs"><i class="fas fa-copy"></i></button>
+          <button type="button" data-builder-action="copy-previous" class="text-gray-500 hover:text-white transition text-xs"><i class="fas fa-copy"></i></button>
         </div>
       </div>
       <div>
         <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-1"><i class="fas fa-crosshairs text-red-400 mr-1"></i>Death Counter only</div>
         <div class="flex items-center gap-2 bg-neutral-800 rounded px-3 py-2">
           <code class="text-red-300 text-xs flex-1 truncate">${dthUrl||''}</code>
-          <button onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent)" class="text-gray-500 hover:text-white transition text-xs"><i class="fas fa-copy"></i></button>
+          <button type="button" data-builder-action="copy-previous" class="text-gray-500 hover:text-white transition text-xs"><i class="fas fa-copy"></i></button>
         </div>
       </div>
       <div>
         <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-1"><i class="fas fa-mobile text-gray-400 mr-1"></i>Web Tracker (phone / tablet)</div>
         <div class="flex items-center gap-2 bg-neutral-800 rounded px-3 py-2">
           <code class="text-gray-300 text-xs flex-1 truncate">${manageUrl||''}</code>
-          <button onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent)" class="text-gray-500 hover:text-white transition text-xs"><i class="fas fa-copy"></i></button>
+          <button type="button" data-builder-action="copy-previous" class="text-gray-500 hover:text-white transition text-xs"><i class="fas fa-copy"></i></button>
         </div>
       </div>`;
 
@@ -5324,6 +5330,104 @@ function confirmStartRun() {
   window.location.href = '/register/?next=/soulslike/builder/';
 }
 {% endif %}
+
+function builderDataItem(element) {
+  try {
+    return JSON.parse(decodeURIComponent(element.dataset.item || ''));
+  } catch (error) {
+    console.error('Invalid builder item payload', error);
+    return null;
+  }
+}
+
+document.addEventListener('click', event => {
+  const control = event.target.closest('[data-builder-action]');
+  if (!control) return;
+  const action = control.dataset.builderAction;
+  const slot = control.dataset.slot;
+  const item = control.dataset.item ? builderDataItem(control) : null;
+
+  if (['clear-slot', 'clear-aow', 'clear-spirit-ash', 'clear-tear', 'toggle-curio'].includes(action)) {
+    event.stopPropagation();
+  }
+
+  if (action === 'toggle-game-menu') toggleGameMenu();
+  if (action === 'select-game') selectGame(control.dataset.game, control.dataset.gameLabel);
+  if (action === 'reset-build') resetBuild();
+  if (action === 'save-build') saveBuild();
+  if (action === 'start-run') startCollectionRun();
+  if (action === 'mobile-column') switchMobileCol(control.dataset.column);
+  if (action === 'left-tab') switchLeftTab(control.dataset.tab);
+  if (action === 'reset-class') resetToClass();
+  if (action === 'toggle-level-override') toggleLevelOverride();
+  if (action === 'equip-tab') switchEquipTab(control.dataset.tab);
+  if (action === 'open-picker') openPicker(control.dataset.pickerType, slot);
+  if (action === 'clear-slot') clearSlot(slot);
+  if (action === 'open-aow-picker') openAowPicker(slot);
+  if (action === 'clear-aow') clearAow(slot);
+  if (action === 'open-affinity-picker') openAffinityPicker(slot);
+  if (action === 'clear-spirit-ash') clearSpiritAsh();
+  if (action === 'open-tear') openTearPicker(Number(control.dataset.tearSlot));
+  if (action === 'clear-tear') clearTear(Number(control.dataset.tearSlot));
+  if (action === 'clear-fortune') clearFortune();
+  if (action === 'clear-minor-fortune') clearMinorFortune();
+  if (action === 'fortune-mode') setFortuneMode(control.dataset.mode);
+  if (action === 'open-rune-picker') openRunePicker();
+  if (action === 'close-picker') closePicker();
+  if (action === 'picker-tab') switchPickerTab(control.dataset.tab);
+  if (action === 'load-builds') loadMyBuilds();
+  if (action === 'set-tag') setTag(control.dataset.tag);
+  if (action === 'close-run-modal') closeRunModal();
+  if (action === 'game-mode') setGameMode(control.dataset.mode);
+  if (action === 'spoiler-mode') setSpoilerMode(control.dataset.mode);
+  if (action === 'toggle-hardcore') toggleHardcore();
+  if (action === 'confirm-run') confirmStartRun();
+  if (action === 'close-run-started') closeRunStarted();
+  if (action === 'select-fortune' && item) selectFortune(item);
+  if (action === 'select-minor-fortune' && item) selectMinorFortune(item);
+  if (action === 'load-build') loadBuild(control.dataset.token);
+  if (action === 'delete-build') deleteBuild(Number(control.dataset.buildId));
+  if (action === 'fork-build') forkBuild();
+  if (action === 'equip-spirit-ash' && item) equipSpiritAsh(item);
+  if (action === 'equip-tear' && item) equipTear(Number(control.dataset.tearSlot), item);
+  if (action === 'select-class') selectClass(Number(control.dataset.classId));
+  if (action === 'equip-item' && item) equipItem(control.dataset.itemType, item);
+  if (action === 'equip-spell' && item) equipSpell(item);
+  if (action === 'equip-aow' && item) equipAow(item);
+  if (action === 'add-rune' && item) addRune(item);
+  if (action === 'collapse-curio') collapseCurio(decodeURIComponent(control.dataset.curioName));
+  if (action === 'toggle-curio') toggleCurio(decodeURIComponent(control.dataset.curioName));
+  if (action === 'select-curio-effect') selectCurioEffect(decodeURIComponent(control.dataset.curioName), Number(control.dataset.effectIndex));
+  if (action === 'adjust-rune') adjustRune(Number(control.dataset.runeIndex), Number(control.dataset.delta));
+  if (action === 'remove-rune') removeRune(Number(control.dataset.runeIndex));
+  if (action === 'reset-affinity') resetAffinity();
+  if (action === 'equip-affinity' && item) equipAffinity(item);
+  if (action === 'remove-spell') removeSpell(Number(control.dataset.spellId));
+  if (action === 'copy-previous') {
+    navigator.clipboard.writeText(control.previousElementSibling?.textContent || '').catch(() => {});
+  }
+});
+
+document.addEventListener('input', event => {
+  const input = event.target;
+  const action = input.dataset.builderInput;
+  if (!action) return;
+  if (action === 'optimizer') runOptimizer();
+  if (action === 'stat') onStatPreview(input.dataset.stat);
+  if (action === 'level-override') onLevelOverride(input.value);
+  if (action === 'spirit-upgrade') onSpiritAshUpgrade(input.value);
+  if (action === 'picker-search') onPickerSearch();
+  if (action === 'scadu') onScaduChange(input.value);
+});
+
+document.addEventListener('change', event => {
+  const input = event.target;
+  const action = input.dataset.builderChange;
+  if (!action) return;
+  if (action === 'stat') onStatChange(input.dataset.stat);
+  if (action === 'weapon-upgrade') setWeaponUpgradeLevel(input.dataset.slot, input.value);
+  if (action === 'enkindle') onEnkindleChange(input.dataset.slot);
+});
 
 function escapeHtml(s) {
   if (!s) return '';

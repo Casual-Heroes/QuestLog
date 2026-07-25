@@ -227,7 +227,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // YouTube Integration JavaScript
 (function() {
   const youtubeTab = document.getElementById('youtubeContent');
@@ -262,7 +262,7 @@
     toast.innerHTML = `
       <i class="fas ${icon} text-lg"></i>
       <span class="font-medium">${message}</span>
-      <button onclick="this.parentElement.remove()" class="ml-2 hover:bg-white/20 rounded p-1">
+      <button data-remove-ancestor="1" class="ml-2 hover:bg-white/20 rounded p-1">
         <i class="fas fa-times text-sm"></i>
       </button>
     `;
@@ -476,7 +476,7 @@
                 <span>• Approved ${new Date(streamer.approved_at * 1000).toLocaleDateString()}</span>
               </div>
             </div>
-            <button onclick="revokeStreamer(${streamer.creator_profile_id})" class="px-4 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-400 rounded-lg text-sm font-medium transition border border-red-600/30">
+            <button data-csp-click="revokeStreamer(${streamer.creator_profile_id})" class="px-4 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-400 rounded-lg text-sm font-medium transition border border-red-600/30">
               <i class="fas fa-times mr-2"></i>Revoke
             </button>
           </div>
@@ -533,7 +533,7 @@
               ${creator.youtube_subscriber_count ? `<span>• ${creator.youtube_subscriber_count.toLocaleString()} subscribers</span>` : ''}
             </div>
           </div>
-          <button onclick="approveStreamer(${creator.creator_profile_id})" class="px-4 py-2 bg-green-600/20 hover:bg-green-600/30 text-green-400 rounded-lg text-sm font-medium transition border border-green-600/30">
+          <button data-csp-click="approveStreamer(${creator.creator_profile_id})" class="px-4 py-2 bg-green-600/20 hover:bg-green-600/30 text-green-400 rounded-lg text-sm font-medium transition border border-green-600/30">
             <i class="fas fa-check mr-2"></i>Approve
           </button>
         </div>

@@ -498,6 +498,10 @@ def api_sl_death(request, token):
         response['Retry-After'] = '10'
         return response
 
+    uid = _owner_uid_from_request(request)
+    if not uid:
+        return JsonResponse({'error': 'Authentication required'}, status=401)
+
     try:
         data = json.loads(request.body)
     except Exception:
@@ -515,9 +519,10 @@ def api_sl_death(request, token):
                    time_in_hollow_sec, hollow_entered_at, session_start_ts,
                    last_attempted_boss, is_hardcore, hc_score, session_death_count,
                    last_attempted_boss_key
-            FROM sl_collection_sessions WHERE session_token=:tok AND ended_at IS NULL
+            FROM sl_collection_sessions
+            WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL
             FOR UPDATE
-        """), {'tok': token}).fetchone()
+        """), {'tok': token, 'uid': uid}).fetchone()
         if not session:
             return JsonResponse({'error': 'Session not found'}, status=404)
 
@@ -1030,6 +1035,10 @@ def api_sl_heartbeat(request, token):
     - Always accumulates listener_session_sec (Listener is connected)
     - Only accumulates survival time when game_running=True (game process detected)
     """
+    uid = _owner_uid_from_request(request)
+    if not uid:
+        return JsonResponse({'error': 'Authentication required'}, status=401)
+
     now = int(time.time())
     try:
         body = json.loads(request.body) if request.body else {}
@@ -1057,8 +1066,8 @@ def api_sl_heartbeat(request, token):
             "SELECT id, listener_last_ping, listener_game_running, game_stopped_at, "
             "       death_count, session_death_count, app_session_sec "
             "FROM sl_collection_sessions "
-            "WHERE session_token=:tok AND ended_at IS NULL"
-        ), {'tok': token}).fetchone()
+            "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
+        ), {'tok': token, 'uid': uid}).fetchone()
         if not row:
             return JsonResponse({'error': 'Session not found'}, status=404)
         sid, last_ping, was_game_running, game_stopped_at, total_deaths, session_deaths, app_session_sec_prev = row
@@ -1192,7 +1201,7 @@ def api_sl_heartbeat(request, token):
 def api_sl_reset_deaths(request, token):
     """
     POST /api/soulslike/session/<token>/reset-deaths/
-    Auth: web session (user_id check) OR token-only (desktop app - token is the secret).
+    Auth: owner web session or desktop app listener key.
     Resets all death + timing stats to zero.
     """
     now = int(time.time())
@@ -1293,12 +1302,10 @@ def api_sl_set_deaths(request, token):
             "rage_pct, rage_name, hollow_streak, hollow_entered_at, "
             "time_in_hollow_sec, hollow_boss_kills "
             "FROM sl_collection_sessions "
-            "WHERE session_token=:tok AND ended_at IS NULL FOR UPDATE"
-        ), {'tok': token}).fetchone()
+            "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL FOR UPDATE"
+        ), {'tok': token, 'uid': uid}).fetchone()
         if not row:
             return JsonResponse({'error': 'Session not found or already ended'}, status=404)
-        if row[1] != uid:
-            return JsonResponse({'error': 'Forbidden'}, status=403)
 
         (sid, _, death_count, session_death_count, is_hardcore,
          rage_pct, rage_name, hollow_streak, hollow_entered,
@@ -1426,9 +1433,9 @@ def api_sl_set_session_deaths(request, token):
                    listener_session_sec, app_session_sec,
                    lifetime_playtime_sec, timing_mode, session_start_ts
             FROM sl_collection_sessions
-            WHERE session_token=:tok AND ended_at IS NULL
+            WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL
             FOR UPDATE
-        """), {'tok': token}).fetchone()
+        """), {'tok': token, 'uid': uid}).fetchone()
         if not row:
             return JsonResponse({
                 'error': 'Session not found or already ended'
@@ -1436,8 +1443,6 @@ def api_sl_set_session_deaths(request, token):
         (sid, owner_id, death_count, old_session_deaths, is_hardcore,
          listener_session_sec, app_session_sec, lifetime_playtime_sec,
          timing_mode, session_start_ts) = row
-        if owner_id != uid:
-            return JsonResponse({'error': 'Forbidden'}, status=403)
         if is_hardcore:
             return JsonResponse({
                 'error': 'Death adjustment is unavailable for Hardcore runs'
@@ -1499,10 +1504,15 @@ def api_sl_set_session_deaths(request, token):
 def api_sl_subtract_death(request, token):
     """
     POST /api/soulslike/session/<token>/subtract-death/
-    Removes the last death - decrements counter, adjusts rage, removes last death event.
+    Removes the last death, decrements the counter, adjusts rage, and removes
+    the last death event.
     Used by EldenTracker F10 undo and web tracker undo.
-    No auth required - token is the secret.
+    Requires the owner web session or the desktop app listener key.
     """
+    uid = _owner_uid_from_request(request)
+    if not uid:
+        return JsonResponse({'error': 'Authentication required'}, status=401)
+
     now = int(time.time())
     with get_db_session() as db:
         session = db.execute(text(
@@ -1510,8 +1520,8 @@ def api_sl_subtract_death(request, token):
             "last_attempted_boss, last_attempted_boss_key, listener_session_sec, "
             "app_session_sec, lifetime_playtime_sec, timing_mode, session_start_ts "
             "FROM sl_collection_sessions "
-            "WHERE session_token=:tok AND ended_at IS NULL FOR UPDATE"
-        ), {'tok': token}).fetchone()
+            "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL FOR UPDATE"
+        ), {'tok': token, 'uid': uid}).fetchone()
         if not session:
             return JsonResponse({'error': 'Session not found'}, status=404)
         (sid, death_count, rage_pct, hollow_streak, session_death_count,
@@ -1943,27 +1953,18 @@ def api_sl_set_focus(request, token):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
     boss_name = sanitize_text(str(data.get('boss_name', ''))[:200]) or None
     boss_key  = sanitize_text(str(data.get('boss_key', ''))[:200]) or None
-    # Require owner: web session OR API key
-    uid = request.session.get('web_user_id') if hasattr(request, 'session') else None
+    uid = _owner_uid_from_request(request)
     if not uid:
-        api_key = request.headers.get('X-Listener-Key', '').strip()
-        if api_key and api_key.startswith('ql_'):
-            with get_db_session() as _db:
-                _row = _db.execute(text(
-                    "SELECT id FROM web_users WHERE listener_api_key=:k AND is_banned=0"
-                ), {'k': api_key}).fetchone()
-                if _row:
-                    uid = _row[0]
+        return JsonResponse({'error': 'Authentication required'}, status=401)
+
     with get_db_session() as db:
-        # Include user_id guard if we resolved an owner; otherwise deny
-        if uid:
-            db.execute(text(
-                "UPDATE sl_collection_sessions SET last_attempted_boss=:name, "
-                "last_attempted_boss_key=:key "
-                "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
-            ), {'name': boss_name, 'key': boss_key, 'tok': token, 'uid': uid})
-        else:
-            return JsonResponse({'error': 'Authentication required'}, status=401)
+        result = db.execute(text(
+            "UPDATE sl_collection_sessions SET last_attempted_boss=:name, "
+            "last_attempted_boss_key=:key "
+            "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
+        ), {'name': boss_name, 'key': boss_key, 'tok': token, 'uid': uid})
+        if not result.rowcount:
+            return JsonResponse({'error': 'Session not found'}, status=404)
         db.commit()
     # Push to web tracker immediately so Fighting banner appears instantly
     sse_publish(token, {
@@ -1989,12 +1990,16 @@ def api_sl_seed_bosses(request, token):
     Called by the run page on load when loadBossRegistry() finds bosses in the
     registry but toggleBoss() would 404 (old pre-unified sessions).
     """
+    uid = _owner_uid_from_request(request)
+    if not uid:
+        return JsonResponse({'error': 'Authentication required'}, status=401)
+
     now = int(time.time())
     with get_db_session() as db:
         session = db.execute(text(
             "SELECT id, game, game_mode FROM sl_collection_sessions "
-            "WHERE session_token=:tok AND ended_at IS NULL"
-        ), {'tok': token}).fetchone()
+            "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
+        ), {'tok': token, 'uid': uid}).fetchone()
         if not session:
             return JsonResponse({'error': 'Session not found'}, status=404)
         sid, game, game_mode = session
@@ -2373,7 +2378,6 @@ def api_sl_checklist_auto_mark(request, token):
 
 # ── End session ───────────────────────────────────────────────────────────────
 
-@csrf_exempt
 @web_login_required
 @require_http_methods(['POST'])
 def api_sl_session_end(request, token):
@@ -2600,16 +2604,13 @@ def api_sl_hc_complete(request, token):
         session = db.execute(text("""
             SELECT id, is_hardcore, hc_score, hc_completed, death_count, user_id
             FROM sl_collection_sessions
-            WHERE session_token=:tok AND ended_at IS NULL
-        """), {'tok': token}).fetchone()
+            WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL
+        """), {'tok': token, 'uid': uid}).fetchone()
 
         if not session:
             return JsonResponse({'error': 'Session not found or already ended'}, status=404)
 
         sid, is_hc, hc_score, hc_completed, deaths, owner_id = session
-
-        if owner_id != uid:
-            return JsonResponse({'error': 'Forbidden'}, status=403)
 
         if not is_hc:
             return JsonResponse({'error': 'Not a hardcore session'}, status=400)
@@ -2674,6 +2675,28 @@ def sl_runs(request):
     archive_cutoff = int(time.time()) - (30 * 24 * 3600)  # 30 days ago
 
     with get_db_session() as db:
+        run_tracking_available = bool(db.execute(text("""
+            SELECT 1
+            FROM information_schema.tables
+            WHERE table_schema = DATABASE()
+              AND table_name = 'sl_collection_sessions'
+            LIMIT 1
+        """)).scalar())
+        if not run_tracking_available:
+            logger.warning(
+                "sl_runs unavailable because sl_collection_sessions is missing "
+                "from the current database"
+            )
+            return render(request, 'questlog_web/sl_runs.html', {
+                'web_user': request.web_user,
+                'active_page': 'questlog_web_sl_runs',
+                'runs': [],
+                'active_runs': [],
+                'completed_runs': [],
+                'idle_builds': [],
+                'run_tracking_available': False,
+            })
+
         # Archive completed runs older than 30 days.
         # ONLY runs where ended_at IS NOT NULL (completed) AND ended_at < cutoff.
         # Active runs (ended_at IS NULL) are NEVER archived regardless of age.
@@ -2776,6 +2799,7 @@ def sl_runs(request):
         'active_runs':  active_runs,
         'completed_runs': completed_runs,
         'idle_builds': idle_builds,
+        'run_tracking_available': True,
     })
 
 
@@ -2788,7 +2812,10 @@ def sl_community_runs(request):
     now      = int(time.time())
     cutoff   = now - (7 * 24 * 3600)  # last 7 days for completed runs
 
-    with get_db_session() as db:
+    rows = []
+    ready_build_rows = []
+    try:
+      with get_db_session() as db:
         filters = "WHERE s.is_public=1 AND u.is_banned=0 AND (s.is_archived=0 OR s.is_archived IS NULL)"
         params  = {}
         ALLOWED_GAME_FILTERS = {'elden_ring', 'err'}
@@ -2829,7 +2856,6 @@ def sl_community_runs(request):
 
         # Public builds without a currently active run are available for the
         # community to inspect before their owner starts the next journey.
-        ready_build_rows = []
         if game in ('', 'elden_ring'):
             ready_build_rows.extend(db.execute(text("""
                 SELECT b.id, b.name, b.playstyle_tag, b.total_level,
@@ -2866,6 +2892,11 @@ def sl_community_runs(request):
                 ORDER BY b.updated_at DESC
                 LIMIT 25
             """)).fetchall())
+    except Exception:
+        # Optional SoulsLike tracking tables can be absent while a fresh TEST
+        # database is being provisioned. Keep this public page available with
+        # its normal empty state instead of returning a debug 500 response.
+        logger.exception("Community run directory data is unavailable")
 
     def stream_url(row):
         if not row[17]: return None  # not live
@@ -3703,7 +3734,7 @@ def api_sl_stream(request, token):
     """
     GET /api/soulslike/session/<token>/stream/
     Server-Sent Events stream. Browser connects once, server pushes updates instantly.
-    No auth needed - token is the secret (same as all other session endpoints).
+    Public read-only feed for shared run pages and browser-source overlays.
     """
     import queue as _queue
 

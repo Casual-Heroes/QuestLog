@@ -61,6 +61,14 @@ from .questlog_web.views_bot_dashboard import (
 
 urlpatterns = [
     # SEO and crawlers
+    path(
+        'favicon.ico',
+        RedirectView.as_view(
+            url='/static/img/siteassets/homepage/CHLogofav.png',
+            permanent=False,
+        ),
+        name='favicon',
+    ),
     path('robots.txt', views.robots_txt, name='robots_txt'),
     path('sitemap.xml', views.sitemap_xml, name='sitemap_xml'),
 

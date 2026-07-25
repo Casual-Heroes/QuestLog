@@ -129,7 +129,7 @@
       <p class="text-gray-500 text-xs mb-4">Select all that apply - pick your whole journey if you want.</p>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" id="experience-cards">
         {% for val, label in experience_levels %}
-        <button type="button" onclick="toggleExperience('{{ val }}')" id="exp-{{ val }}"
+        <button type="button" data-apply-action="experience" data-value="{{ val }}" id="exp-{{ val }}"
           class="exp-card text-left p-3 rounded-xl border border-neutral-700 bg-neutral-800/50 hover:border-indigo-500/60 transition group">
           <p class="text-white text-xs font-bold group-hover:text-indigo-300 transition">
             {% if val == 'new' %}🌱 New to FFXIV
@@ -157,7 +157,7 @@
       <p class="text-gray-500 text-xs mb-4">Select everything that interests you.</p>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="interests-grid">
         {% for interest in content_interests %}
-        <button type="button" onclick="toggleInterest(this)" data-value="{{ interest }}"
+        <button type="button" data-apply-action="interest" data-value="{{ interest }}"
           class="interest-btn text-left px-3 py-2 rounded-lg border border-neutral-700 bg-neutral-800/50 text-gray-400 text-xs hover:border-green-500/50 hover:text-white transition">
           {{ interest }}
         </button>
@@ -173,7 +173,7 @@
       <p class="text-gray-500 text-xs mb-4">Select all days that apply - no commitment required.</p>
       <div class="flex flex-wrap gap-2">
         {% for day in availability_days %}
-        <button type="button" onclick="toggleDay(this)" data-value="{{ day }}"
+        <button type="button" data-apply-action="day" data-value="{{ day }}"
           class="avail-btn px-4 py-2 rounded-lg border border-neutral-700 bg-neutral-800/50 text-gray-400 text-xs font-semibold hover:border-purple-500/60 hover:text-white transition">
           {{ day }}
         </button>
@@ -193,7 +193,7 @@
           </label>
           <textarea id="why_join" rows="4" maxlength="2000" placeholder="Tell us about yourself, what you're looking for in an FC, what you enjoy in FFXIV..."
             class="w-full bg-neutral-800 border border-neutral-700 text-white placeholder-gray-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 resize-none"
-            oninput="updateCharCount(this, 'why-count', 2000)"></textarea>
+            data-count-target="why-count"></textarea>
           <p class="text-gray-600 text-[11px] mt-1 text-right"><span id="why-count">0</span>/2000</p>
         </div>
         <div>
@@ -202,7 +202,7 @@
           </label>
           <textarea id="about_me" rows="3" maxlength="1000" placeholder="Previous FC experience, goals, funny FFXIV story, etc."
             class="w-full bg-neutral-800 border border-neutral-700 text-white placeholder-gray-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 resize-none"
-            oninput="updateCharCount(this, 'about-count', 1000)"></textarea>
+            data-count-target="about-count"></textarea>
           <p class="text-gray-600 text-[11px] mt-1 text-right"><span id="about-count">0</span>/1000</p>
         </div>
         <div>
@@ -238,7 +238,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
 
 const selectedInterests = new Set();
@@ -342,6 +342,20 @@ window.updateCharCount = function(el, countId, max) {
   if (el2) el2.textContent = el.value.length;
 };
 
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-apply-action]');
+  if (!button) return;
+  const action = button.dataset.applyAction;
+  if (action === 'experience') toggleExperience(button.dataset.value);
+  if (action === 'interest') toggleInterest(button);
+  if (action === 'day') toggleDay(button);
+});
+
+document.addEventListener('input', event => {
+  const target = event.target.dataset.countTarget;
+  if (target) updateCharCount(event.target, target);
+});
+
 const form = document.getElementById('apply-form');
 if (form) {
   form.addEventListener('submit', async function(e) {
@@ -381,9 +395,9 @@ if (form) {
       if (data.success) {
         // Hide the entire form section and show a full application status block
         const wrapper = document.getElementById('apply-form-wrapper');
-        if (wrapper) wrapper.style.display = 'none';
+        if (wrapper) wrapper.classList.add('hidden');
         const aboutFc = document.getElementById('about-fc-block');
-        if (aboutFc) aboutFc.style.display = 'none';
+        if (aboutFc) aboutFc.classList.add('hidden');
         const statusBlock = document.getElementById('dynamic-status');
         if (statusBlock) {
           statusBlock.innerHTML = `

@@ -3,6 +3,11 @@
 {% block title %}Hosted Games | QuestLog{% endblock %}
 
 {% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-642fb0646901] { width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block; }
+</style>
+
 <div class="max-w-5xl px-4 py-6">
 
   <div class="mb-8">
@@ -66,7 +71,7 @@
           <div class="flex items-center gap-2">
             <span class="text-indigo-400 font-semibold w-6">IP</span>
             <span class="text-white font-mono text-xs flex-1">{{ game.ip }}</span>
-            <button onclick="copyText('{{ game.ip|escapejs }}')" class="text-gray-500 hover:text-indigo-400 transition" title="Copy IP">
+            <button data-csp-click="copyText('{{ game.ip|escapejs }}')" class="text-gray-500 hover:text-indigo-400 transition" title="Copy IP">
               <i class="fas fa-copy text-xs"></i>
             </button>
           </div>
@@ -74,7 +79,7 @@
           <div class="flex items-center gap-2">
             <span class="text-indigo-400 font-semibold w-6">PW</span>
             <span class="text-white font-mono text-xs flex-1">{{ game.connect_pw }}</span>
-            <button onclick="copyText('{{ game.connect_pw|escapejs }}')" class="text-gray-500 hover:text-indigo-400 transition" title="Copy password">
+            <button data-csp-click="copyText('{{ game.connect_pw|escapejs }}')" class="text-gray-500 hover:text-indigo-400 transition" title="Copy password">
               <i class="fas fa-copy text-xs"></i>
             </button>
           </div>
@@ -96,7 +101,7 @@
           </a>
           {% elif "fluxer" in url %}
           <a href="{{ url }}" target="_blank" class="flex items-center gap-1.5 text-xs font-semibold bg-yellow-600/20 hover:bg-yellow-600/30 border border-yellow-600/40 text-yellow-400 px-3 py-1.5 rounded-lg transition">
-            <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block;" alt="Fluxer">Fluxer
+            <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer">Fluxer
           </a>
           {% elif "matrix" in url or "element" in url %}
           <a href="{{ url }}" target="_blank" class="flex items-center gap-1.5 text-xs font-semibold bg-green-600/20 hover:bg-green-600/30 border border-green-600/40 text-green-400 px-3 py-1.5 rounded-lg transition">
@@ -166,7 +171,7 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-{% if active_poll.options|length > 2 %}{{ active_poll.options|length }}{% else %}2{% endif %} gap-3" id="poll-options">
       {% for opt in active_poll.options %}
       <button
-        onclick="castVote({{ active_poll.id }}, {{ opt.id }})"
+        data-csp-click="castVote({{ active_poll.id }}, {{ opt.id }})"
         data-option-id="{{ opt.id }}"
         class="poll-vote-btn text-left rounded-xl border transition-all duration-200 overflow-hidden
           {% if active_poll.user_vote_option_id == opt.id %}border-indigo-500 bg-indigo-900/30{% else %}border-neutral-700 bg-neutral-800/50 hover:border-indigo-500/60 hover:bg-neutral-800{% endif %}">
@@ -179,7 +184,7 @@
           {% elif opt.steam_appid %}
           <img src="https://cdn.cloudflare.steamstatic.com/steam/apps/{{ opt.steam_appid }}/header.jpg"
                alt="{{ opt.game_name }}" class="w-full h-full object-cover"
-               onerror="this.parentElement.classList.add('bg-neutral-800'); this.style.display='none'">
+               data-hide-on-error data-parent-error-class="bg-neutral-800">
           {% else %}
           <div class="w-full h-full bg-neutral-800 flex items-center justify-center">
             <i class="fas fa-gamepad text-neutral-600 text-3xl"></i>
@@ -204,8 +209,7 @@
           <div class="flex items-center gap-2">
             <div class="flex-1 bg-neutral-700 rounded-full h-1.5">
               <div id="bar-{{ opt.id }}"
-                   class="h-1.5 rounded-full transition-all duration-500 {% if active_poll.user_vote_option_id == opt.id %}bg-indigo-400{% else %}bg-indigo-600{% endif %}"
-                   style="width: {{ opt.pct }}%"></div>
+                   class="h-1.5 rounded-full transition-all duration-500 {% if active_poll.user_vote_option_id == opt.id %}bg-indigo-400{% else %}bg-indigo-600{% endif %} csp-width-{{ opt.pct }}"></div>
             </div>
             <span id="pct-{{ opt.id }}" class="text-xs text-gray-400 font-medium w-8 text-right flex-shrink-0">{{ opt.pct }}%</span>
           </div>
@@ -233,7 +237,7 @@
   Copied!
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
   function copyText(text) {
     navigator.clipboard.writeText(text).then(() => {
       const toast = document.getElementById('copy-toast');
@@ -299,7 +303,7 @@
           const pctEl = document.getElementById('pct-' + o.id);
           const votesEl = document.getElementById('votes-' + o.id);
           if (bar) {
-            bar.style.width = pct + '%';
+            cspSetStyle(bar, 'width', pct + '%');
             if (o.id === optionId) {
               bar.classList.remove('bg-indigo-600'); bar.classList.add('bg-indigo-400');
             } else {

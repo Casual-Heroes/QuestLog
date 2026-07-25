@@ -4,7 +4,7 @@
 {% block title %}Check Your Email - QuestLog{% endblock %}
 
 {% block extra_css %}
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .ql-login-page {
     min-height: calc(100vh - 200px);
     display: flex;
@@ -113,6 +113,10 @@
 @media (max-width: 480px) {
     .ql-login-card { padding: 36px 20px; }
 }
+
+[data-csp-style-3bfe52b8681e] { color: #9ca3af; font-size: 0.85rem; }
+[data-csp-style-8992c2350145] { color: #f59e0b; margin-right: 4px; }
+[data-csp-style-433e967d7254] { display: flex; flex-direction: column; gap: 12px; align-items: center; }
 </style>
 {% endblock %}
 
@@ -138,15 +142,15 @@
     <p class="ql-check-text">
       Click the link in the email to activate your account.
     </p>
-    <p class="ql-check-text" style="color: #9ca3af; font-size: 0.85rem;">
-      <i class="fas fa-exclamation-triangle" style="color: #f59e0b; margin-right: 4px;"></i>Don't see it? Check your <strong>spam or junk folder</strong> - our emails sometimes end up there.
+    <p class="ql-check-text" data-csp-style-3bfe52b8681e>
+      <i class="fas fa-exclamation-triangle" data-csp-style-8992c2350145></i>Don't see it? Check your <strong>spam or junk folder</strong> - our emails sometimes end up there.
     </p>
 
     <p class="ql-check-hint">
       Didn't get it? Check your spam folder, or click below to resend.
     </p>
 
-    <div style="display: flex; flex-direction: column; gap: 12px; align-items: center;">
+    <div data-csp-style-433e967d7254>
       <form method="post" action="{% url 'site_check_email' %}">
         {% csrf_token %}
         <button type="submit" class="ql-btn-primary">Resend Verification Email</button>

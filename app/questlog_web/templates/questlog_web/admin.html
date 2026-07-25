@@ -6,7 +6,7 @@
 {% block web_content %}
 {% include 'questlog/partials/custom_select.html' %}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
   const CSRF_TOKEN = '{{ csrf_token }}';
   const IS_MOD_ONLY = {{ is_mod_only|yesno:"true,false" }};
   function formatTimestamp(ts) {
@@ -39,7 +39,7 @@
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
     </svg>
     <span>⚠ MAINTENANCE MODE IS ACTIVE - Public pages are offline. Only admins can access the site.</span>
-    <button onclick="toggleMaintenance()" class="ml-auto px-3 py-1 bg-green-700 hover:bg-green-600 text-white text-xs rounded font-bold transition">BRING BACK ONLINE</button>
+    <button data-csp-click="toggleMaintenance()" class="ml-auto px-3 py-1 bg-green-700 hover:bg-green-600 text-white text-xs rounded font-bold transition">BRING BACK ONLINE</button>
   </div>
 
   {% if not is_mod_only %}
@@ -52,7 +52,7 @@
         <p class="text-xs text-neutral-500 truncate">Emergency kill switch - disables all public pages instantly.</p>
       </div>
     </div>
-    <button id="ohShitBtn" onclick="toggleMaintenance()"
+    <button id="ohShitBtn" data-csp-click="toggleMaintenance()"
       class="flex-shrink-0 px-5 py-2.5 rounded-lg font-bold text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-neutral-900 bg-red-700 hover:bg-red-600 text-white focus:ring-red-500 border border-red-600">
       🚨 OH SHIT - TAKE SITE OFFLINE
     </button>
@@ -67,7 +67,7 @@
         <p class="text-xs text-neutral-500 truncate">Blocks login + registration - use during traffic spikes or influx events.</p>
       </div>
     </div>
-    <button id="loginLockBtn" onclick="toggleLoginLock()"
+    <button id="loginLockBtn" data-csp-click="toggleLoginLock()"
       class="flex-shrink-0 px-5 py-2.5 rounded-lg font-bold text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-neutral-900 bg-yellow-700 hover:bg-yellow-600 text-white focus:ring-yellow-500 border border-yellow-600">
       🔒 LOCK LOGINS
     </button>
@@ -108,7 +108,7 @@
   <div class="mb-6">
     <!-- Mobile dropdown -->
     <div class="sm:hidden">
-      <select id="tabDropdown" onchange="switchTab(this.value)" class="w-full bg-neutral-900 border border-neutral-700 text-white rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-yellow-500">
+      <select id="tabDropdown" data-csp-change="switchTab(this.value)" class="w-full bg-neutral-900 border border-neutral-700 text-white rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-yellow-500">
         {% if not is_mod_only %}<option value="announcements">Announcements</option>{% endif %}
         <option value="audit">Audit Log</option>
         {% if not is_mod_only %}<option value="bot-network">Bot Network</option>{% endif %}
@@ -144,31 +144,31 @@
       <div class="flex flex-wrap gap-1 items-center">
         <span class="text-[10px] font-bold text-gray-600 uppercase tracking-widest w-20 flex-shrink-0">Community</span>
         <div class="flex flex-wrap gap-1">
-          <button onclick="switchTab('users')" id="tab-users" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('users')" id="tab-users" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-user-shield mr-1"></i>Members
           </button>
-          <button onclick="switchTab('communities')" id="tab-communities" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('communities')" id="tab-communities" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-server mr-1"></i>Communities
           </button>
-          <button onclick="switchTab('creators')" id="tab-creators" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('creators')" id="tab-creators" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-star mr-1"></i>Creators
           </button>
-          <button onclick="switchTab('posts')" id="tab-posts" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('posts')" id="tab-posts" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-scroll mr-1"></i>Content Mod
           </button>
-          <button onclick="switchTab('feedback')" id="tab-feedback" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('feedback')" id="tab-feedback" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-comment-dots mr-1"></i>Feedback
           </button>
-          <button onclick="switchTab('audit')" id="tab-audit" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('audit')" id="tab-audit" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-clipboard-list mr-1"></i>Audit Log
           </button>
-          <button onclick="switchTab('polls')" id="tab-polls" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('polls')" id="tab-polls" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-vote-yea mr-1"></i>Polls
           </button>
-          <button onclick="switchTab('giveaways')" id="tab-giveaways" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('giveaways')" id="tab-giveaways" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-gift mr-1"></i>Giveaways
           </button>
-          <button onclick="switchTab('testimonials')" id="tab-testimonials" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('testimonials')" id="tab-testimonials" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-quote-left mr-1"></i>Voices
           </button>
         </div>
@@ -179,10 +179,10 @@
       <div class="flex flex-wrap gap-1 items-center">
         <span class="text-[10px] font-bold text-gray-600 uppercase tracking-widest w-20 flex-shrink-0">Indie</span>
         <div class="flex flex-wrap gap-1">
-          <button onclick="switchTab('dev-applications')" id="tab-dev-applications" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('dev-applications')" id="tab-dev-applications" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-rocket mr-1 text-emerald-400"></i>Dev Apps
           </button>
-          <button onclick="switchTab('indie-submissions')" id="tab-indie-submissions" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('indie-submissions')" id="tab-indie-submissions" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-flag mr-1 text-amber-400"></i>Indie Claims
           </button>
         </div>
@@ -193,20 +193,20 @@
       <div class="flex flex-wrap gap-1 items-center">
         <span class="text-[10px] font-bold text-gray-600 uppercase tracking-widest w-20 flex-shrink-0">Games</span>
         <div class="flex flex-wrap gap-1">
-          <button onclick="switchTab('eso-applications')" id="tab-eso-applications" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('eso-applications')" id="tab-eso-applications" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-file-alt mr-1 text-amber-400"></i>ESO Apps
           </button>
-          <button onclick="switchTab('ffxiv-applications')" id="tab-ffxiv-applications" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('ffxiv-applications')" id="tab-ffxiv-applications" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-file-alt mr-1 text-rose-400"></i>FFXIV Apps
           </button>
           {% if not is_mod_only %}
-          <button onclick="switchTab('games')" id="tab-games" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('games')" id="tab-games" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-gamepad mr-1"></i>Found Games
           </button>
           <a href="/admin/games-tracker/" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition inline-flex items-center">
             <i class="fas fa-gamepad mr-1"></i>Games We Play
           </a>
-          <button onclick="switchTab('steam')" id="tab-steam" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('steam')" id="tab-steam" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fab fa-steam mr-1"></i>Steam
           </button>
           {% endif %}
@@ -223,37 +223,37 @@
       <div class="flex flex-wrap gap-1 items-center">
         <span class="text-[10px] font-bold text-gray-600 uppercase tracking-widest w-20 flex-shrink-0">Platform</span>
         <div class="flex flex-wrap gap-1">
-          <button onclick="switchTab('announcements')" id="tab-announcements" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('announcements')" id="tab-announcements" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-bullhorn mr-1"></i>Announcements
           </button>
-          <button onclick="switchTab('tournaments')" id="tab-tournaments" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('tournaments')" id="tab-tournaments" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-medal mr-1"></i>Tournaments
           </button>
-          <button onclick="switchTab('broadcasts')" id="tab-broadcasts" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('broadcasts')" id="tab-broadcasts" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-broadcast-tower mr-1"></i>Broadcasts
           </button>
-          <button onclick="switchTab('bot-network')" id="tab-bot-network" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('bot-network')" id="tab-bot-network" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-network-wired mr-1"></i>Bot Network
           </button>
-          <button onclick="switchTab('bot-stats')" id="tab-bot-stats" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('bot-stats')" id="tab-bot-stats" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-chart-bar mr-1"></i>Bot Stats
           </button>
-          <button onclick="switchTab('rss')" id="tab-rss" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('rss')" id="tab-rss" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-rss mr-1"></i>RSS
           </button>
-          <button onclick="switchTab('early-access')" id="tab-early-access" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('early-access')" id="tab-early-access" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-ticket-alt mr-1"></i>Early Access
           </button>
-          <button onclick="switchTab('hero-subs')" id="tab-hero-subs" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('hero-subs')" id="tab-hero-subs" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-crown mr-1"></i>Hero Subs
           </button>
-          <button onclick="switchTab('flairs')" id="tab-flairs" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('flairs')" id="tab-flairs" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-palette mr-1"></i>Flairs
           </button>
-          <button onclick="switchTab('emoji')" id="tab-emoji" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('emoji')" id="tab-emoji" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-smile mr-1"></i>Emoji
           </button>
-          <button onclick="switchTab('tracker-stats')" id="tab-tracker-stats" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+          <button data-csp-click="switchTab('tracker-stats')" id="tab-tracker-stats" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-crosshairs mr-1 text-red-400"></i>Tracker Stats
           </button>
         </div>
@@ -269,7 +269,7 @@
   <div id="panel-lfg" class="admin-panel hidden">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-lg font-semibold text-white"><i class="fas fa-users-cog text-blue-400 mr-2"></i>LFG Game Configurations</h2>
-      <button onclick="showAddLFGGameModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="showAddLFGGameModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-plus mr-1"></i>Add Game
       </button>
     </div>
@@ -308,7 +308,7 @@
         <h3 class="text-sm font-semibold text-white flex items-center gap-2">
           <i class="fas fa-star text-amber-400"></i> Current Spotlights
         </h3>
-        <button onclick="loadSpotlightStatus()" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-sync mr-1"></i>Refresh</button>
+        <button data-csp-click="loadSpotlightStatus()" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-sync mr-1"></i>Refresh</button>
       </div>
       <p class="text-xs text-gray-500 mb-5">QuestLog randomly picks spotlights each week and month. Hit Re-roll on any slot to pick a different random one.</p>
 
@@ -320,16 +320,16 @@
             <p class="text-[11px] text-gray-500 uppercase tracking-wide mb-1">Of the Week</p>
             <div id="sp-indie-week-display" class="text-sm text-white font-medium mb-2">Loading...</div>
             <div class="flex gap-1.5">
-              <button onclick="rerollSpotlight('indie','week')" class="flex-1 py-1.5 bg-neutral-700 hover:bg-emerald-800/50 border border-neutral-600 hover:border-emerald-700 text-gray-300 hover:text-emerald-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-dice mr-1"></i>Re-roll</button>
-              <button onclick="clearSpotlightSlot('indie','week')" class="px-3 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700 text-gray-500 hover:text-red-400 text-xs rounded-lg transition" title="Clear"><i class="fas fa-times"></i></button>
+              <button data-csp-click="rerollSpotlight('indie','week')" class="flex-1 py-1.5 bg-neutral-700 hover:bg-emerald-800/50 border border-neutral-600 hover:border-emerald-700 text-gray-300 hover:text-emerald-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-dice mr-1"></i>Re-roll</button>
+              <button data-csp-click="clearSpotlightSlot('indie','week')" class="px-3 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700 text-gray-500 hover:text-red-400 text-xs rounded-lg transition" title="Clear"><i class="fas fa-times"></i></button>
             </div>
           </div>
           <div>
             <p class="text-[11px] text-gray-500 uppercase tracking-wide mb-1">Of the Month</p>
             <div id="sp-indie-month-display" class="text-sm text-white font-medium mb-2">Loading...</div>
             <div class="flex gap-1.5">
-              <button onclick="rerollSpotlight('indie','month')" class="flex-1 py-1.5 bg-neutral-700 hover:bg-emerald-800/50 border border-neutral-600 hover:border-emerald-700 text-gray-300 hover:text-emerald-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-dice mr-1"></i>Re-roll</button>
-              <button onclick="clearSpotlightSlot('indie','month')" class="px-3 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700 text-gray-500 hover:text-red-400 text-xs rounded-lg transition" title="Clear"><i class="fas fa-times"></i></button>
+              <button data-csp-click="rerollSpotlight('indie','month')" class="flex-1 py-1.5 bg-neutral-700 hover:bg-emerald-800/50 border border-neutral-600 hover:border-emerald-700 text-gray-300 hover:text-emerald-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-dice mr-1"></i>Re-roll</button>
+              <button data-csp-click="clearSpotlightSlot('indie','month')" class="px-3 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700 text-gray-500 hover:text-red-400 text-xs rounded-lg transition" title="Clear"><i class="fas fa-times"></i></button>
             </div>
           </div>
         </div>
@@ -341,16 +341,16 @@
             <p class="text-[11px] text-gray-500 uppercase tracking-wide mb-1">Of the Week</p>
             <div id="sp-community-week-display" class="text-sm text-white font-medium mb-2">Loading...</div>
             <div class="flex gap-1.5">
-              <button onclick="rerollSpotlight('community','week')" class="flex-1 py-1.5 bg-neutral-700 hover:bg-purple-800/50 border border-neutral-600 hover:border-purple-700 text-gray-300 hover:text-purple-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-dice mr-1"></i>Re-roll</button>
-              <button onclick="clearSpotlightSlot('community','week')" class="px-3 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700 text-gray-500 hover:text-red-400 text-xs rounded-lg transition" title="Clear"><i class="fas fa-times"></i></button>
+              <button data-csp-click="rerollSpotlight('community','week')" class="flex-1 py-1.5 bg-neutral-700 hover:bg-purple-800/50 border border-neutral-600 hover:border-purple-700 text-gray-300 hover:text-purple-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-dice mr-1"></i>Re-roll</button>
+              <button data-csp-click="clearSpotlightSlot('community','week')" class="px-3 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700 text-gray-500 hover:text-red-400 text-xs rounded-lg transition" title="Clear"><i class="fas fa-times"></i></button>
             </div>
           </div>
           <div>
             <p class="text-[11px] text-gray-500 uppercase tracking-wide mb-1">Of the Month</p>
             <div id="sp-community-month-display" class="text-sm text-white font-medium mb-2">Loading...</div>
             <div class="flex gap-1.5">
-              <button onclick="rerollSpotlight('community','month')" class="flex-1 py-1.5 bg-neutral-700 hover:bg-purple-800/50 border border-neutral-600 hover:border-purple-700 text-gray-300 hover:text-purple-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-dice mr-1"></i>Re-roll</button>
-              <button onclick="clearSpotlightSlot('community','month')" class="px-3 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700 text-gray-500 hover:text-red-400 text-xs rounded-lg transition" title="Clear"><i class="fas fa-times"></i></button>
+              <button data-csp-click="rerollSpotlight('community','month')" class="flex-1 py-1.5 bg-neutral-700 hover:bg-purple-800/50 border border-neutral-600 hover:border-purple-700 text-gray-300 hover:text-purple-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-dice mr-1"></i>Re-roll</button>
+              <button data-csp-click="clearSpotlightSlot('community','month')" class="px-3 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700 text-gray-500 hover:text-red-400 text-xs rounded-lg transition" title="Clear"><i class="fas fa-times"></i></button>
             </div>
           </div>
         </div>
@@ -362,16 +362,16 @@
             <p class="text-[11px] text-gray-500 uppercase tracking-wide mb-1">Of the Week</p>
             <div id="sp-creator-week-display" class="text-sm text-white font-medium mb-2">Loading...</div>
             <div class="flex gap-1.5">
-              <button onclick="rerollSpotlight('creator','week')" class="flex-1 py-1.5 bg-neutral-700 hover:bg-red-800/50 border border-neutral-600 hover:border-red-700 text-gray-300 hover:text-red-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-dice mr-1"></i>Re-roll</button>
-              <button onclick="clearSpotlightSlot('creator','week')" class="px-3 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700 text-gray-500 hover:text-red-400 text-xs rounded-lg transition" title="Clear"><i class="fas fa-times"></i></button>
+              <button data-csp-click="rerollSpotlight('creator','week')" class="flex-1 py-1.5 bg-neutral-700 hover:bg-red-800/50 border border-neutral-600 hover:border-red-700 text-gray-300 hover:text-red-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-dice mr-1"></i>Re-roll</button>
+              <button data-csp-click="clearSpotlightSlot('creator','week')" class="px-3 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700 text-gray-500 hover:text-red-400 text-xs rounded-lg transition" title="Clear"><i class="fas fa-times"></i></button>
             </div>
           </div>
           <div>
             <p class="text-[11px] text-gray-500 uppercase tracking-wide mb-1">Of the Month</p>
             <div id="sp-creator-month-display" class="text-sm text-white font-medium mb-2">Loading...</div>
             <div class="flex gap-1.5">
-              <button onclick="rerollSpotlight('creator','month')" class="flex-1 py-1.5 bg-neutral-700 hover:bg-red-800/50 border border-neutral-600 hover:border-red-700 text-gray-300 hover:text-red-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-dice mr-1"></i>Re-roll</button>
-              <button onclick="clearSpotlightSlot('creator','month')" class="px-3 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700 text-gray-500 hover:text-red-400 text-xs rounded-lg transition" title="Clear"><i class="fas fa-times"></i></button>
+              <button data-csp-click="rerollSpotlight('creator','month')" class="flex-1 py-1.5 bg-neutral-700 hover:bg-red-800/50 border border-neutral-600 hover:border-red-700 text-gray-300 hover:text-red-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-dice mr-1"></i>Re-roll</button>
+              <button data-csp-click="clearSpotlightSlot('creator','month')" class="px-3 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700 text-gray-500 hover:text-red-400 text-xs rounded-lg transition" title="Clear"><i class="fas fa-times"></i></button>
             </div>
           </div>
         </div>
@@ -395,19 +395,19 @@
         <div class="flex-1 min-w-48 bg-yellow-900/20 border border-yellow-700/30 rounded-lg p-3">
           <p class="text-xs text-yellow-400 font-semibold mb-1"><i class="fas fa-star mr-1"></i>Creator of the Week</p>
           <p id="cotwStatus" class="text-xs text-gray-400 mb-2">Loading...</p>
-          <button onclick="rotateCOTW()" class="bg-yellow-600/20 hover:bg-yellow-600/30 text-yellow-400 text-xs px-3 py-1.5 rounded transition font-medium">
+          <button data-csp-click="rotateCOTW()" class="bg-yellow-600/20 hover:bg-yellow-600/30 text-yellow-400 text-xs px-3 py-1.5 rounded transition font-medium">
             <i class="fas fa-random mr-1"></i>Auto-Rotate COTW
           </button>
         </div>
         <div class="flex-1 min-w-48 bg-purple-900/20 border border-purple-700/30 rounded-lg p-3">
           <p class="text-xs text-purple-400 font-semibold mb-1"><i class="fas fa-crown mr-1"></i>Creator of the Month</p>
           <p id="cotmStatus" class="text-xs text-gray-400 mb-2">Loading...</p>
-          <button onclick="rotateCOTM()" class="bg-purple-600/20 hover:bg-purple-600/30 text-purple-400 text-xs px-3 py-1.5 rounded transition font-medium">
+          <button data-csp-click="rotateCOTM()" class="bg-purple-600/20 hover:bg-purple-600/30 text-purple-400 text-xs px-3 py-1.5 rounded transition font-medium">
             <i class="fas fa-random mr-1"></i>Auto-Rotate COTM
           </button>
         </div>
       </div>
-      <p class="text-xs text-gray-500 mt-2">Auto-rotate picks a random eligible creator. Anti-double-dip: can't hold both COTW and COTM simultaneously. You can also manually set/unset via each creator below.</p>
+      <p class="text-xs text-gray-500 mt-2">Auto-rotate checks account safety and creator links, prefers verified creators, then selects the eligible creator with the fewest and least-recent spotlights. A creator cannot hold COTW and COTM simultaneously. You can also manually set or unset each spotlight below.</p>
     </div>
 
     <div id="adminCreatorsList" class="space-y-3">
@@ -419,7 +419,7 @@
   <div id="panel-steam" class="admin-panel hidden">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-lg font-semibold text-white"><i class="fab fa-steam text-blue-400 mr-2"></i>Steam Search Configurations</h2>
-      <button onclick="showAddSteamSearchModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="showAddSteamSearchModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-plus mr-1"></i>Add Search
       </button>
     </div>
@@ -437,13 +437,13 @@
     </div>
     <p class="text-gray-400 text-sm mb-4">Manage discovered games. Feature, hide, or remove entries.</p>
     <div class="flex items-center gap-3 mb-4 flex-wrap">
-      <select id="foundGamesGenreFilter" onchange="foundGamesPage = 1; tabLoaded.games = false; loadFoundGames();"
+      <select id="foundGamesGenreFilter" data-csp-change="reloadFoundGamesFromStart()"
         class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-green-500 focus:outline-none">
         <option value="">All Genres</option>
       </select>
       <label class="flex items-center gap-2 cursor-pointer text-sm text-gray-400">
         <input type="checkbox" id="foundGamesHideNsfw" checked
-          onchange="foundGamesPage = 1; tabLoaded.games = false; loadFoundGames();" class="rounded bg-neutral-700">
+          data-csp-change="reloadFoundGamesFromStart()" class="rounded bg-neutral-700">
         Hide sexual/adult content
       </label>
     </div>
@@ -451,11 +451,11 @@
       <div class="text-center text-gray-500 py-8"><i class="fas fa-spinner fa-spin text-2xl"></i></div>
     </div>
     <div id="foundGamesPagination" class="flex justify-center items-center gap-2 mt-4 hidden">
-      <button id="foundGamesPagePrev" onclick="foundGamesPage -= 1; loadFoundGames();" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">
+      <button id="foundGamesPagePrev" data-csp-click="changeFoundGamesPage(-1)" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">
         <i class="fas fa-chevron-left"></i> Prev
       </button>
       <span id="foundGamesPageInfo" class="text-xs text-gray-400 px-3 py-1.5"></span>
-      <button id="foundGamesPageNext" onclick="foundGamesPage += 1; loadFoundGames();" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">
+      <button id="foundGamesPageNext" data-csp-click="changeFoundGamesPage(1)" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">
         Next <i class="fas fa-chevron-right"></i>
       </button>
     </div>
@@ -466,7 +466,7 @@
   <div id="panel-rss" class="admin-panel hidden">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-lg font-semibold text-white"><i class="fas fa-rss text-orange-400 mr-2"></i>RSS Feed Management</h2>
-      <button onclick="showAddRSSModal()" class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="showAddRSSModal()" class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-plus mr-1"></i>Add Feed
       </button>
     </div>
@@ -496,10 +496,10 @@
       <h2 class="text-lg font-semibold text-white"><i class="fas fa-scroll text-orange-400 mr-2"></i>Content Moderation</h2>
       <div class="flex items-center gap-2">
         <label class="flex items-center gap-2 cursor-pointer text-sm text-gray-400">
-          <input type="checkbox" id="showHiddenPosts" onchange="tabLoaded.posts = false; loadAdminPosts()" class="rounded bg-neutral-700">
+          <input type="checkbox" id="showHiddenPosts" data-csp-change="reloadAdminPosts()" class="rounded bg-neutral-700">
           Hidden only
         </label>
-        <button onclick="tabLoaded.posts = false; loadAdminPosts()" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">
+        <button data-csp-click="reloadAdminPosts()" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">
           <i class="fas fa-sync-alt mr-1"></i>Refresh
         </button>
       </div>
@@ -509,11 +509,11 @@
       <div class="text-center text-gray-500 py-8"><i class="fas fa-spinner fa-spin text-2xl"></i></div>
     </div>
     <div id="adminPostsPagination" class="flex justify-center gap-2 mt-4 hidden">
-      <button id="postsPagePrev" onclick="loadAdminPosts(-1)" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">
+      <button id="postsPagePrev" data-csp-click="loadAdminPosts(-1)" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">
         <i class="fas fa-chevron-left"></i> Prev
       </button>
       <span id="postsPageInfo" class="text-xs text-gray-400 px-3 py-1.5"></span>
-      <button id="postsPageNext" onclick="loadAdminPosts(1)" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">
+      <button id="postsPageNext" data-csp-click="loadAdminPosts(1)" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">
         Next <i class="fas fa-chevron-right"></i>
       </button>
     </div>
@@ -523,7 +523,7 @@
   <div id="panel-audit" class="admin-panel hidden">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-lg font-semibold text-white"><i class="fas fa-clipboard-list text-red-400 mr-2"></i>Admin Audit Log</h2>
-      <button onclick="tabLoaded.audit = false; loadAuditLog()" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">
+      <button data-csp-click="reloadAuditLog()" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">
         <i class="fas fa-sync-alt mr-1"></i>Refresh
       </button>
     </div>
@@ -539,7 +539,7 @@
     <div class="mb-8">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-lg font-semibold text-white"><i class="fas fa-trophy text-yellow-400 mr-2"></i>XP Leaderboard</h2>
-        <button onclick="loadXpLeaderboard()" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">
+        <button data-csp-click="loadXpLeaderboard()" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">
           <i class="fas fa-sync-alt mr-1"></i>Refresh
         </button>
       </div>
@@ -552,7 +552,7 @@
     <div class="mb-8">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-lg font-semibold text-white"><i class="fas fa-scroll text-amber-400 mr-2"></i>Rank Titles</h2>
-        <button onclick="showAddRankTitleModal()" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">
+        <button data-csp-click="showAddRankTitleModal()" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">
           <i class="fas fa-plus mr-1"></i>Add Title
         </button>
       </div>
@@ -566,7 +566,7 @@
     <div>
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-lg font-semibold text-white"><i class="fas fa-palette text-pink-400 mr-2"></i>Flairs</h2>
-        <button onclick="showAddFlairModal()" class="bg-pink-600 hover:bg-pink-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">
+        <button data-csp-click="showAddFlairModal()" class="bg-pink-600 hover:bg-pink-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">
           <i class="fas fa-plus mr-1"></i>Add Flair
         </button>
       </div>
@@ -581,7 +581,7 @@
   <div id="panel-polls" class="admin-panel hidden">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-lg font-semibold text-white"><i class="fas fa-vote-yea text-green-400 mr-2"></i>Server Rotation Polls</h2>
-      <button onclick="showCreatePollModal()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="showCreatePollModal()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-plus mr-1"></i>Create Poll
       </button>
     </div>
@@ -609,14 +609,14 @@
           <p class="text-xs text-gray-600 mt-1">Also posts to this Discord webhook if set.</p>
         </div>
       </div>
-      <button onclick="saveFeedbackSettings()" class="mt-4 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg transition">Save Settings</button>
+      <button data-csp-click="saveFeedbackSettings()" class="mt-4 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg transition">Save Settings</button>
       <span id="fbSettingsSaved" class="hidden ml-3 text-green-400 text-sm">Saved!</span>
     </div>
     <div class="bg-neutral-900 rounded-xl p-5 border border-neutral-800">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-lg font-semibold text-white">Feedback Submissions</h2>
         <div class="flex gap-2">
-          <select id="fbStatusFilter" onchange="loadFeedbackList()" class="bg-neutral-800 border border-neutral-700 text-white text-xs rounded-lg px-2 py-1.5 focus:outline-none">
+          <select id="fbStatusFilter" data-csp-change="loadFeedbackList()" class="bg-neutral-800 border border-neutral-700 text-white text-xs rounded-lg px-2 py-1.5 focus:outline-none">
             <option value="">All</option>
             <option value="new">New</option>
             <option value="in_review">In Review</option>
@@ -624,7 +624,7 @@
             <option value="completed">Completed</option>
             <option value="dismissed">Dismissed</option>
           </select>
-          <button onclick="loadFeedbackList()" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">Refresh</button>
+          <button data-csp-click="loadFeedbackList()" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-3 py-1.5 rounded transition">Refresh</button>
         </div>
       </div>
       <div id="feedbackList" class="space-y-3">
@@ -655,7 +655,7 @@
           <h2 class="text-lg font-semibold text-white"><i class="fas fa-quote-left text-violet-400 mr-2"></i>Voices from the Guild</h2>
           <p class="text-gray-400 text-sm mt-1">Member quotes shown on the landing page. Visible only when at least one is active.</p>
         </div>
-        <button onclick="openTestimonialModal(null)" class="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-sm rounded-lg transition">
+        <button data-csp-click="openTestimonialModal(null)" class="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-sm rounded-lg transition">
           <i class="fas fa-plus mr-1"></i>Add Quote
         </button>
       </div>
@@ -673,11 +673,11 @@
         <p class="text-gray-400 text-sm mt-1">Upload custom emoji (128x128, use as <code class="text-yellow-300">:shortcode:</code>) or stickers (512x512, larger fun images).</p>
       </div>
       <div class="flex gap-2">
-        <button onclick="openEmojiUploadModal(false)"
+        <button data-csp-click="openEmojiUploadModal(false)"
                 class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
           <i class="fas fa-plus mr-1"></i>Add Emoji
         </button>
-        <button onclick="openEmojiUploadModal(true)"
+        <button data-csp-click="openEmojiUploadModal(true)"
                 class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
           <i class="fas fa-plus mr-1"></i>Add Sticker
         </button>
@@ -686,9 +686,9 @@
 
     <!-- Tabs: Emoji / Stickers -->
     <div class="flex gap-2 mb-4 border-b border-neutral-800">
-      <button onclick="switchEmojiFilter('emoji')" id="ef-emoji"
+      <button data-csp-click="switchEmojiFilter('emoji')" id="ef-emoji"
               class="px-4 py-2 text-sm font-medium text-white border-b-2 border-yellow-500">Emoji</button>
-      <button onclick="switchEmojiFilter('sticker')" id="ef-sticker"
+      <button data-csp-click="switchEmojiFilter('sticker')" id="ef-sticker"
               class="px-4 py-2 text-sm font-medium text-gray-400 hover:text-white border-b-2 border-transparent transition">Stickers</button>
     </div>
 
@@ -705,20 +705,18 @@
           <h3 class="text-white font-bold" id="emojiModalTitle">Upload Emoji</h3>
           <p class="text-gray-500 text-xs mt-0.5" id="emojiModalHint">Drop multiple files - shortcodes auto-filled from filenames</p>
         </div>
-        <button onclick="closeEmojiModal()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-csp-click="closeEmojiModal()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
 
       <!-- Drop zone -->
       <div id="emojiDropZone"
-           class="flex-shrink-0 border-2 border-dashed border-neutral-700 hover:border-yellow-500 rounded-xl p-6 text-center cursor-pointer transition mb-4"
-           onclick="document.getElementById('emojiBulkFile').click()"
-           ondragover="event.preventDefault(); this.classList.add('border-yellow-500')"
-           ondragleave="this.classList.remove('border-yellow-500')"
-           ondrop="handleEmojiDrop(event)">
+           class="flex-shrink-0 border-2 border-dashed border-neutral-700 hover:border-yellow-500 rounded-xl p-6 text-center cursor-pointer transition mb-4" data-open-file-input="emojiBulkFile"
+           data-drop-highlight="border-yellow-500"
+           data-csp-drop="handleEmojiDrop(event)">
         <i class="fas fa-cloud-upload-alt text-2xl text-gray-500 mb-2"></i>
         <p class="text-gray-400 text-sm">Click or drag &amp; drop images here</p>
         <p class="text-gray-600 text-xs mt-1" id="emojiDropHint">PNG / GIF / WebP</p>
-        <input type="file" id="emojiBulkFile" multiple accept="image/png,image/gif,image/webp" class="hidden" onchange="handleEmojiFiles(this.files)">
+        <input type="file" id="emojiBulkFile" multiple accept="image/png,image/gif,image/webp" class="hidden" data-csp-change="handleEmojiFiles(this.files)">
       </div>
 
       <!-- Queue list -->
@@ -729,8 +727,8 @@
       <div class="flex justify-between items-center mt-4 flex-shrink-0">
         <span class="text-xs text-gray-500" id="emojiQueueCount"></span>
         <div class="flex gap-3">
-          <button onclick="closeEmojiModal()" class="px-4 py-2 text-gray-400 hover:text-white text-sm">Cancel</button>
-          <button onclick="submitAllEmoji()" id="emojiSubmitBtn"
+          <button data-csp-click="closeEmojiModal()" class="px-4 py-2 text-gray-400 hover:text-white text-sm">Cancel</button>
+          <button data-csp-click="submitAllEmoji()" id="emojiSubmitBtn"
                   class="bg-yellow-600 hover:bg-yellow-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition disabled:opacity-50">
             <i class="fas fa-upload mr-1"></i>Upload All
           </button>
@@ -787,7 +785,7 @@
           <input type="text" id="eacGenNotes" placeholder="e.g. March 2026 batch"
             class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
         </div>
-        <button onclick="generateInviteCodes()"
+        <button data-csp-click="generateInviteCodes()"
           class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg transition">
           <i class="fas fa-plus mr-1"></i>Generate
         </button>
@@ -797,17 +795,17 @@
     <!-- Bulk action toolbar -->
     <div class="flex flex-wrap items-center gap-2 mb-3">
       <label class="flex items-center gap-2 text-sm text-gray-400 cursor-pointer select-none">
-        <input type="checkbox" id="eacSelectAll" onchange="eacToggleAll(this.checked)"
+        <input type="checkbox" id="eacSelectAll" data-csp-change="eacToggleAll(this.checked)"
           class="w-4 h-4 rounded border-neutral-600 bg-neutral-800 accent-indigo-500">
         Select all unused
       </label>
       <span class="text-gray-700 text-xs hidden" id="eacSelectedCount"></span>
       <div class="ml-auto flex gap-2">
-        <button id="eacRevokeSelectedBtn" onclick="eacRevokeSelected()"
+        <button id="eacRevokeSelectedBtn" data-csp-click="eacRevokeSelected()"
           class="hidden px-3 py-1.5 bg-orange-700 hover:bg-orange-600 text-white text-xs font-semibold rounded-lg transition">
           <i class="fas fa-ban mr-1"></i>Revoke Selected
         </button>
-        <button onclick="eacRevokeAllUnused()"
+        <button data-csp-click="eacRevokeAllUnused()"
           class="px-3 py-1.5 bg-red-900/60 hover:bg-red-800 border border-red-700/40 text-red-300 text-xs font-semibold rounded-lg transition">
           <i class="fas fa-trash mr-1"></i>Revoke All Unused
         </button>
@@ -854,11 +852,11 @@
 
     <!-- Sub-tabs -->
     <div class="flex gap-2 mb-6 border-b border-neutral-700 pb-3">
-      <button onclick="showBotNetTab('discord')" id="bnt-discord" class="px-3 py-1.5 rounded text-sm font-medium bg-indigo-600 text-white">Discord Guilds</button>
-      <button onclick="showBotNetTab('fluxer')" id="bnt-fluxer" class="px-3 py-1.5 rounded text-sm font-medium text-gray-400 hover:text-white">Fluxer Guilds</button>
-      <button onclick="showBotNetTab('matrix')" id="bnt-matrix" class="px-3 py-1.5 rounded text-sm font-medium text-gray-400 hover:text-white">Matrix Spaces</button>
-      <button onclick="showBotNetTab('network')" id="bnt-network" class="px-3 py-1.5 rounded text-sm font-medium text-gray-400 hover:text-white">Network Subs</button>
-      <button onclick="showBotNetTab('bridge')" id="bnt-bridge" class="px-3 py-1.5 rounded text-sm font-medium text-gray-400 hover:text-white">Bridge</button>
+      <button data-csp-click="showBotNetTab('discord')" id="bnt-discord" class="px-3 py-1.5 rounded text-sm font-medium bg-indigo-600 text-white">Discord Guilds</button>
+      <button data-csp-click="showBotNetTab('fluxer')" id="bnt-fluxer" class="px-3 py-1.5 rounded text-sm font-medium text-gray-400 hover:text-white">Fluxer Guilds</button>
+      <button data-csp-click="showBotNetTab('matrix')" id="bnt-matrix" class="px-3 py-1.5 rounded text-sm font-medium text-gray-400 hover:text-white">Matrix Spaces</button>
+      <button data-csp-click="showBotNetTab('network')" id="bnt-network" class="px-3 py-1.5 rounded text-sm font-medium text-gray-400 hover:text-white">Network Subs</button>
+      <button data-csp-click="showBotNetTab('bridge')" id="bnt-bridge" class="px-3 py-1.5 rounded text-sm font-medium text-gray-400 hover:text-white">Bridge</button>
     </div>
 
     <!-- Discord guilds panel -->
@@ -901,7 +899,7 @@
             <p class="text-xs text-gray-500">Bidirectional Discord, Fluxer, and Matrix message bridges</p>
           </div>
         </div>
-        <button onclick="openBridgeModal()"
+        <button data-csp-click="openBridgeModal()"
                 class="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm rounded-lg font-medium transition">
           <i class="fas fa-plus"></i>New Bridge
         </button>
@@ -919,7 +917,7 @@
         <h3 id="bridgeAdminModalTitle" class="text-lg font-semibold text-white">
           <i class="fas fa-plus text-purple-400 mr-2"></i>New Bridge
         </h3>
-        <button onclick="closeBridgeModal()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times"></i></button>
+        <button data-csp-click="closeBridgeModal()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-4">
         <input type="hidden" id="br_edit_id" value="">
@@ -999,8 +997,8 @@
         <div id="brFormError" class="text-red-400 text-sm hidden"></div>
       </div>
       <div class="flex justify-end gap-3 p-5 border-t border-neutral-800">
-        <button onclick="closeBridgeModal()" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
-        <button id="br_save_btn" onclick="saveBridgeConfig()"
+        <button data-csp-click="closeBridgeModal()" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
+        <button id="br_save_btn" data-csp-click="saveBridgeConfig()"
                 class="px-6 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm rounded-lg font-medium transition">
           <i class="fas fa-save mr-2"></i>Save Bridge
         </button>
@@ -1012,7 +1010,7 @@
   <div id="panel-giveaways" class="admin-panel hidden">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-lg font-semibold text-white"><i class="fas fa-gift text-indigo-400 mr-2"></i>Giveaways</h2>
-      <button onclick="showCreateGiveawayModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="showCreateGiveawayModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-plus mr-1"></i>Create Giveaway
       </button>
     </div>
@@ -1029,21 +1027,31 @@
   <div class="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
     <div class="flex items-center justify-between p-4 border-b border-neutral-800">
       <h3 id="modalTitle" class="text-lg font-semibold text-white"></h3>
-      <button onclick="closeModal()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button data-csp-click="closeModal()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
     <div id="modalBody" class="p-4"></div>
     <div id="modalFooter" class="p-4 border-t border-neutral-800 flex justify-end gap-2"></div>
   </div>
 </div>
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
   .admin-tab { color: #9ca3af; }
   .admin-panel { overflow-x: auto; }
   .admin-tab:hover { color: #fff; background: rgba(255,255,255,0.05); }
   .admin-tab.active { color: #fbbf24; background: rgba(251,191,36,0.1); }
+
+[data-csp-style-8a93fffec053] { font-style:normal }
+[data-csp-style-d0466aa33fa8] { display:none; }
+[data-csp-style-642fb0646901] { width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block; }
+[data-csp-style-a8b2638bcf4f] { background:#d97706 }
+[data-csp-style-93aee68295f7] { background:#ef4444 }
+[data-csp-style-c478874604f9] { background:#22c55e }
+[data-csp-style-4792173e814e] { background:#818cf8 }
+[data-csp-style-2062c0ca86e3] { background:#f472b6 }
+[data-csp-style-dcc64e96038a] { background:#f97316 }
 </style>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // ============================================================
 // TAB MANAGEMENT
 // ============================================================
@@ -1298,8 +1306,8 @@ function renderLFGGames() {
         </div>
       </div>
       <div class="flex gap-2">
-        <button onclick="editLFGGame(${g.id})" class="text-gray-400 hover:text-yellow-400 transition text-sm"><i class="fas fa-edit"></i></button>
-        <button onclick="deleteLFGGame(${g.id}, '${escapeHtml(g.game_name)}')" class="text-gray-400 hover:text-red-400 transition text-sm"><i class="fas fa-trash"></i></button>
+        <button data-csp-click="editLFGGame(${g.id})" class="text-gray-400 hover:text-yellow-400 transition text-sm"><i class="fas fa-edit"></i></button>
+        <button data-csp-click="deleteLFGGame(${g.id}, '${escapeHtml(g.game_name)}')" class="text-gray-400 hover:text-red-400 transition text-sm"><i class="fas fa-trash"></i></button>
       </div>
     </div>
   `).join('');
@@ -1317,8 +1325,8 @@ function showAddLFGGameModal() {
     '</div>' +
     '<div class="mb-3"><label class="text-sm text-gray-300 mb-1 block">Role Mode</label><div id="lfgRoleModeContainer"></div></div>' +
     checkboxField('lfgEnabled', 'Enabled', true),
-    `<button onclick="closeModal()" class="px-4 py-2 text-gray-400 hover:text-white transition text-sm">Cancel</button>
-     <button onclick="saveLFGGame()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Save Game</button>`
+    `<button data-csp-click="closeModal()" class="px-4 py-2 text-gray-400 hover:text-white transition text-sm">Cancel</button>
+     <button data-csp-click="saveLFGGame()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Save Game</button>`
   );
   createCustomSelect({ container: '#lfgRoleModeContainer', name: 'lfgRoleMode', placeholder: 'None', items: [
     { value: 'none', label: 'None' }, { value: 'generic', label: 'Generic (Tank/Healer/DPS/Support)' }, { value: 'custom', label: 'Custom Roles' }
@@ -1412,11 +1420,11 @@ function renderAdminCommunities() {
               </div>
             </div>
             <div class="flex gap-2 flex-shrink-0">
-              <button onclick="communityAction(${comm.id}, 'approve')"
+              <button data-csp-click="communityAction(${comm.id}, 'approve')"
                 class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/40 border border-green-600/30 px-3 py-1.5 rounded transition font-medium">
                 <i class="fas fa-check mr-1"></i>Approve
               </button>
-              <button onclick="communityAction(${comm.id}, 'deny')"
+              <button data-csp-click="communityAction(${comm.id}, 'deny')"
                 class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/40 border border-red-600/30 px-3 py-1.5 rounded transition font-medium">
                 <i class="fas fa-times mr-1"></i>Deny
               </button>
@@ -1455,12 +1463,12 @@ function renderAdminCommunities() {
           <div class="text-xs text-gray-500 mt-1">${comm.member_count} members | Discovery: ${comm.allow_discovery ? 'On' : 'Off'} | Unified XP: ${comm.site_xp_to_guild ? '<span class="text-blue-400">On</span>' : 'Off'}${comm.site_xp_to_guild === false && comm.network_status === 'pending' ? ' <span class="text-yellow-400">(requested)</span>' : ''} | ${formatTimestamp(comm.created_at)}</div>
         </div>
         <div class="flex gap-1 flex-shrink-0">
-          ${comm.network_status === 'pending' ? `<button onclick="communityAction(${comm.id}, 'approve')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Approve</button><button onclick="communityAction(${comm.id}, 'deny')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition">Deny</button>` : ''}
-          ${comm.network_status === 'denied' ? `<button onclick="communityAction(${comm.id}, 'approve')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Re-approve</button>` : ''}
-          ${!comm.is_banned ? `<button onclick="communityAction(${comm.id}, 'ban')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition">Ban</button>` : `<button onclick="communityAction(${comm.id}, 'unban')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Unban</button>`}
-          <button onclick="communityAction(${comm.id}, 'toggle_discovery')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition">${comm.allow_discovery ? 'Hide' : 'Show'} Dir</button>
-          <button onclick="communityAction(${comm.id}, 'toggle_unified_xp')" class="text-xs ${comm.site_xp_to_guild ? 'bg-blue-600/20 text-blue-400 hover:bg-blue-600/30' : 'bg-neutral-700 text-gray-300 hover:bg-neutral-600'} px-2 py-1 rounded transition">${comm.site_xp_to_guild ? 'XP On' : 'XP Off'}</button>
-          <button onclick="if(confirm('Permanently delete this community?')) communityAction(${comm.id}, 'purge')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition"><i class="fas fa-trash"></i></button>
+          ${comm.network_status === 'pending' ? `<button data-csp-click="communityAction(${comm.id}, 'approve')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Approve</button><button data-csp-click="communityAction(${comm.id}, 'deny')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition">Deny</button>` : ''}
+          ${comm.network_status === 'denied' ? `<button data-csp-click="communityAction(${comm.id}, 'approve')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Re-approve</button>` : ''}
+          ${!comm.is_banned ? `<button data-csp-click="communityAction(${comm.id}, 'ban')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition">Ban</button>` : `<button data-csp-click="communityAction(${comm.id}, 'unban')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Unban</button>`}
+          <button data-csp-click="communityAction(${comm.id}, 'toggle_discovery')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition">${comm.allow_discovery ? 'Hide' : 'Show'} Dir</button>
+          <button data-csp-click="communityAction(${comm.id}, 'toggle_unified_xp')" class="text-xs ${comm.site_xp_to_guild ? 'bg-blue-600/20 text-blue-400 hover:bg-blue-600/30' : 'bg-neutral-700 text-gray-300 hover:bg-neutral-600'} px-2 py-1 rounded transition">${comm.site_xp_to_guild ? 'XP On' : 'XP Off'}</button>
+          <button data-confirm="Permanently delete this community?" data-csp-click="communityAction(${comm.id}, 'purge')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition"><i class="fas fa-trash"></i></button>
         </div>
       </div>
     </div>
@@ -1533,12 +1541,12 @@ function renderAdminCreators() {
         </div>
       </div>
       <div class="flex flex-wrap gap-1 flex-shrink-0">
-        ${!cr.is_verified ? `<button onclick="creatorAction(${cr.id}, 'verify')" class="text-xs bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 px-2 py-1 rounded transition">Verify</button>` : `<button onclick="creatorAction(${cr.id}, 'unverify')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition">Unverify</button>`}
-        ${cr.allow_discovery ? `<button onclick="creatorAction(${cr.id}, 'hide')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition" title="Hide from discovery">Hide</button>` : `<button onclick="creatorAction(${cr.id}, 'unhide')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition" title="Show in discovery">Unhide</button>`}
-        ${cr.times_featured > 0 ? `<button onclick="if(confirm('Reset featured count to 0?')) creatorAction(${cr.id}, 'reset_featured')" class="text-xs bg-orange-600/20 text-orange-400 hover:bg-orange-600/30 px-2 py-1 rounded transition" title="Reset featured count">Reset x${cr.times_featured}</button>` : ''}
-        ${!cr.is_current_cotw ? `<button onclick="creatorAction(${cr.id}, 'set_cotw')" class="text-xs bg-yellow-600/20 text-yellow-400 hover:bg-yellow-600/30 px-2 py-1 rounded transition" title="Set as COTW"><i class="fas fa-star"></i></button>` : `<button onclick="creatorAction(${cr.id}, 'unset_cotw')" class="text-xs bg-yellow-600/30 text-yellow-300 hover:bg-yellow-600/40 px-2 py-1 rounded transition" title="Remove COTW"><i class="fas fa-star"></i> Remove</button>`}
-        ${!cr.is_current_cotm ? `<button onclick="creatorAction(${cr.id}, 'set_cotm')" class="text-xs bg-purple-600/20 text-purple-400 hover:bg-purple-600/30 px-2 py-1 rounded transition" title="Set as COTM"><i class="fas fa-crown"></i></button>` : `<button onclick="creatorAction(${cr.id}, 'unset_cotm')" class="text-xs bg-purple-600/30 text-purple-300 hover:bg-purple-600/40 px-2 py-1 rounded transition" title="Remove COTM"><i class="fas fa-crown"></i> Remove</button>`}
-        <button onclick="if(confirm('Delete this creator profile?')) creatorAction(${cr.id}, 'delete')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition"><i class="fas fa-trash"></i></button>
+        ${!cr.is_verified ? `<button data-csp-click="creatorAction(${cr.id}, 'verify')" class="text-xs bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 px-2 py-1 rounded transition">Verify</button>` : `<button data-csp-click="creatorAction(${cr.id}, 'unverify')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition">Unverify</button>`}
+        ${cr.allow_discovery ? `<button data-csp-click="creatorAction(${cr.id}, 'hide')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition" title="Hide from discovery">Hide</button>` : `<button data-csp-click="creatorAction(${cr.id}, 'unhide')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition" title="Show in discovery">Unhide</button>`}
+        ${cr.times_featured > 0 ? `<button data-confirm="Reset featured count to 0?" data-csp-click="creatorAction(${cr.id}, 'reset_featured')" class="text-xs bg-orange-600/20 text-orange-400 hover:bg-orange-600/30 px-2 py-1 rounded transition" title="Reset featured count">Reset x${cr.times_featured}</button>` : ''}
+        ${!cr.is_current_cotw ? `<button data-csp-click="creatorAction(${cr.id}, 'set_cotw')" class="text-xs bg-yellow-600/20 text-yellow-400 hover:bg-yellow-600/30 px-2 py-1 rounded transition" title="Set as COTW"><i class="fas fa-star"></i></button>` : `<button data-csp-click="creatorAction(${cr.id}, 'unset_cotw')" class="text-xs bg-yellow-600/30 text-yellow-300 hover:bg-yellow-600/40 px-2 py-1 rounded transition" title="Remove COTW"><i class="fas fa-star"></i> Remove</button>`}
+        ${!cr.is_current_cotm ? `<button data-csp-click="creatorAction(${cr.id}, 'set_cotm')" class="text-xs bg-purple-600/20 text-purple-400 hover:bg-purple-600/30 px-2 py-1 rounded transition" title="Set as COTM"><i class="fas fa-crown"></i></button>` : `<button data-csp-click="creatorAction(${cr.id}, 'unset_cotm')" class="text-xs bg-purple-600/30 text-purple-300 hover:bg-purple-600/40 px-2 py-1 rounded transition" title="Remove COTM"><i class="fas fa-crown"></i> Remove</button>`}
+        <button data-confirm="Delete this creator profile?" data-csp-click="creatorAction(${cr.id}, 'delete')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition"><i class="fas fa-trash"></i></button>
       </div>
     </div>
   `).join('');
@@ -1552,7 +1560,7 @@ async function creatorAction(id, action) {
 }
 
 async function rotateCOTW() {
-  if (!confirm('Auto-rotate Creator of the Week? This will clear the current COTW and randomly select a new one.')) return;
+  if (!confirm('Auto-rotate Creator of the Week using the fair spotlight rules?')) return;
   try {
     const r = await csrfFetch('/api/admin/creators/rotate-cotw/', { method: 'POST', headers: {'Content-Type':'application/json'} });
     const d = await r.json();
@@ -1566,7 +1574,7 @@ async function rotateCOTW() {
 }
 
 async function rotateCOTM() {
-  if (!confirm('Auto-rotate Creator of the Month? This will clear the current COTM and randomly select a new one.')) return;
+  if (!confirm('Auto-rotate Creator of the Month using the fair spotlight rules?')) return;
   try {
     const r = await csrfFetch('/api/admin/creators/rotate-cotm/', { method: 'POST', headers: {'Content-Type':'application/json'} });
     const d = await r.json();
@@ -1621,19 +1629,19 @@ function renderSteamSearches() {
           <span class="text-xs text-gray-500">every ${_intervalLabel(s.fetch_interval)}</span>
         </div>
         <div class="flex gap-1">
-          <button onclick="runSteamSearchNow(${s.id})" id="ss-run-${s.id}"
+          <button data-csp-click="runSteamSearchNow(${s.id})" id="ss-run-${s.id}"
             class="text-gray-400 hover:text-green-400 transition text-sm px-2 py-1 rounded hover:bg-green-600/10" title="Run now">
             <i class="fas fa-play"></i>
           </button>
-          <button onclick="runSteamSearchNow(${s.id}, true)" id="ss-clear-${s.id}"
+          <button data-csp-click="runSteamSearchNow(${s.id}, true)" id="ss-clear-${s.id}"
             class="text-gray-400 hover:text-orange-400 transition text-sm px-2 py-1 rounded hover:bg-orange-600/10" title="Purge all games and re-run">
             <i class="fas fa-broom"></i>
           </button>
-          <button onclick="showEditSteamSearchModal(${s.id})"
+          <button data-csp-click="showEditSteamSearchModal(${s.id})"
             class="text-gray-400 hover:text-blue-400 transition text-sm px-2 py-1 rounded hover:bg-blue-600/10" title="Edit">
             <i class="fas fa-edit"></i>
           </button>
-          <button onclick="deleteSteamSearch(${s.id}, '${escapeHtml(s.name)}')"
+          <button data-csp-click="deleteSteamSearch(${s.id}, '${escapeHtml(s.name)}')"
             class="text-gray-400 hover:text-red-400 transition text-sm px-2 py-1 rounded hover:bg-red-600/10" title="Delete">
             <i class="fas fa-trash"></i>
           </button>
@@ -1767,8 +1775,8 @@ function _steamBodyFromForm() {
 
 function showAddSteamSearchModal() {
   showModal('Create Steam Search', _steamFormHtml(null),
-    `<button onclick="closeModal()" class="px-4 py-2 text-gray-400 hover:text-white transition text-sm">Cancel</button>
-     <button onclick="saveSteamSearch()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Create Search</button>`
+    `<button data-csp-click="closeModal()" class="px-4 py-2 text-gray-400 hover:text-white transition text-sm">Cancel</button>
+     <button data-csp-click="saveSteamSearch()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Create Search</button>`
   );
 }
 
@@ -1776,8 +1784,8 @@ function showEditSteamSearchModal(id) {
   const s = steamSearches.find(x => x.id === id);
   if (!s) return;
   showModal('Edit Steam Search', _steamFormHtml(s),
-    `<button onclick="closeModal()" class="px-4 py-2 text-gray-400 hover:text-white transition text-sm">Cancel</button>
-     <button onclick="updateSteamSearch(${id})" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Save Changes</button>`
+    `<button data-csp-click="closeModal()" class="px-4 py-2 text-gray-400 hover:text-white transition text-sm">Cancel</button>
+     <button data-csp-click="updateSteamSearch(${id})" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Save Changes</button>`
   );
 }
 
@@ -1910,9 +1918,9 @@ function renderFoundGames() {
         </div>
       </div>
       <div class="flex gap-1">
-        ${!g.is_featured ? `<button onclick="foundGameAction(${g.id}, 'feature')" class="text-xs bg-yellow-600/20 text-yellow-400 hover:bg-yellow-600/30 px-2 py-1 rounded transition"><i class="fas fa-star"></i></button>` : `<button onclick="foundGameAction(${g.id}, 'unfeature')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition"><i class="far fa-star"></i></button>`}
-        ${!g.is_hidden ? `<button onclick="foundGameAction(${g.id}, 'hide')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition"><i class="fas fa-eye-slash"></i></button>` : `<button onclick="foundGameAction(${g.id}, 'unhide')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition"><i class="fas fa-eye"></i></button>`}
-        <button onclick="if(confirm('Delete this game?')) foundGameAction(${g.id}, 'delete')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition"><i class="fas fa-trash"></i></button>
+        ${!g.is_featured ? `<button data-csp-click="foundGameAction(${g.id}, 'feature')" class="text-xs bg-yellow-600/20 text-yellow-400 hover:bg-yellow-600/30 px-2 py-1 rounded transition"><i class="fas fa-star"></i></button>` : `<button data-csp-click="foundGameAction(${g.id}, 'unfeature')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition"><i class="far fa-star"></i></button>`}
+        ${!g.is_hidden ? `<button data-csp-click="foundGameAction(${g.id}, 'hide')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition"><i class="fas fa-eye-slash"></i></button>` : `<button data-csp-click="foundGameAction(${g.id}, 'unhide')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition"><i class="fas fa-eye"></i></button>`}
+        <button data-confirm="Delete this game?" data-csp-click="foundGameAction(${g.id}, 'delete')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition"><i class="fas fa-trash"></i></button>
       </div>
     </div>
   `).join('');
@@ -1969,7 +1977,7 @@ function renderRSSFeeds() {
     <div class="bg-neutral-900/50 border border-neutral-800 rounded-lg p-4 flex items-center justify-between">
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2">
-          ${f.icon_url ? `<img src="${escapeHtml(f.icon_url)}" class="w-5 h-5 rounded object-cover" onerror="this.style.display='none'">` : ''}
+          ${f.icon_url ? `<img src="${escapeHtml(f.icon_url)}" class="w-5 h-5 rounded object-cover" data-hide-on-error>` : ''}
           <span class="text-white font-medium">${f.emoji_prefix ? escapeHtml(f.emoji_prefix) + ' ' : ''}${escapeHtml(f.name)}</span>
           <span class="text-xs ${f.is_active ? 'text-green-400' : 'text-red-400'}">${f.is_active ? 'Active' : 'Disabled'}</span>
           ${f.last_error ? '<span class="text-xs text-red-400">⚠ Error</span>' : ''}
@@ -1978,11 +1986,11 @@ function renderRSSFeeds() {
         <div class="text-xs text-gray-500 mt-0.5">${f.article_count} articles · every ${f.fetch_interval}min · last fetched: ${formatTimestamp(f.last_fetched_at)}</div>
       </div>
       <div class="flex gap-2 ml-3 flex-shrink-0">
-        <button onclick="fetchRSSFeedNow(${f.id})" id="rss-fetch-${f.id}" class="text-gray-400 hover:text-green-400 transition text-sm" title="Fetch new articles"><i class="fas fa-sync-alt"></i></button>
-        <button onclick="if(confirm('Clear all cached articles and re-fetch from scratch?')) fetchRSSFeedNow(${f.id}, true)" class="text-gray-400 hover:text-orange-400 transition text-sm" title="Clear &amp; re-fetch"><i class="fas fa-broom"></i></button>
-        <button onclick="showEditRSSModal(${f.id})" class="text-gray-400 hover:text-blue-400 transition text-sm" title="Edit"><i class="fas fa-edit"></i></button>
-        <button onclick="toggleRSSFeed(${f.id}, ${!f.is_active})" class="text-gray-400 hover:text-yellow-400 transition text-sm" title="${f.is_active ? 'Pause' : 'Enable'}"><i class="fas fa-${f.is_active ? 'pause' : 'play'}"></i></button>
-        <button onclick="if(confirm('Delete this feed and all its articles?')) deleteRSSFeed(${f.id})" class="text-gray-400 hover:text-red-400 transition text-sm" title="Delete"><i class="fas fa-trash"></i></button>
+        <button data-csp-click="fetchRSSFeedNow(${f.id})" id="rss-fetch-${f.id}" class="text-gray-400 hover:text-green-400 transition text-sm" title="Fetch new articles"><i class="fas fa-sync-alt"></i></button>
+        <button data-confirm="Clear all cached articles and re-fetch from scratch?" data-csp-click="fetchRSSFeedNow(${f.id}, true)" class="text-gray-400 hover:text-orange-400 transition text-sm" title="Clear &amp; re-fetch"><i class="fas fa-broom"></i></button>
+        <button data-csp-click="showEditRSSModal(${f.id})" class="text-gray-400 hover:text-blue-400 transition text-sm" title="Edit"><i class="fas fa-edit"></i></button>
+        <button data-csp-click="toggleRSSFeed(${f.id}, ${!f.is_active})" class="text-gray-400 hover:text-yellow-400 transition text-sm" title="${f.is_active ? 'Pause' : 'Enable'}"><i class="fas fa-${f.is_active ? 'pause' : 'play'}"></i></button>
+        <button data-confirm="Delete this feed and all its articles?" data-csp-click="deleteRSSFeed(${f.id})" class="text-gray-400 hover:text-red-400 transition text-sm" title="Delete"><i class="fas fa-trash"></i></button>
       </div>
     </div>
   `).join('');
@@ -2009,7 +2017,7 @@ function _rssFormHtml(f) {
         <div class="flex gap-2">
           <input type="text" id="rssUrl" value="${esc(v('url',''))}" placeholder="https://www.pcgamer.com/rss/"
             class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-yellow-500 focus:outline-none">
-          <button onclick="validateRSSUrl()" id="rssValidateBtn"
+          <button data-csp-click="validateRSSUrl()" id="rssValidateBtn"
             class="flex-shrink-0 bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1">
             <i class="fas fa-check-circle"></i> Validate
           </button>
@@ -2093,8 +2101,8 @@ async function validateRSSUrl() {
 
 function showAddRSSModal() {
   showModal('Add RSS Feed', _rssFormHtml(null),
-    `<button onclick="closeModal()" class="px-4 py-2 text-gray-400 hover:text-white transition text-sm">Cancel</button>
-     <button onclick="saveRSSFeed()" class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Add Feed</button>`
+    `<button data-csp-click="closeModal()" class="px-4 py-2 text-gray-400 hover:text-white transition text-sm">Cancel</button>
+     <button data-csp-click="saveRSSFeed()" class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Add Feed</button>`
   );
 }
 
@@ -2102,8 +2110,8 @@ function showEditRSSModal(id) {
   const f = adminRSSFeeds.find(x => x.id === id);
   if (!f) return;
   showModal('Edit RSS Feed', _rssFormHtml(f),
-    `<button onclick="closeModal()" class="px-4 py-2 text-gray-400 hover:text-white transition text-sm">Cancel</button>
-     <button onclick="updateRSSFeed(${id})" class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Save Changes</button>`
+    `<button data-csp-click="closeModal()" class="px-4 py-2 text-gray-400 hover:text-white transition text-sm">Cancel</button>
+     <button data-csp-click="updateRSSFeed(${id})" class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Save Changes</button>`
   );
 }
 
@@ -2221,45 +2229,45 @@ function renderUsers() {
       <!-- Action buttons - full width grid on mobile -->
       <div class="flex flex-wrap gap-1">
         ${!IS_MOD_ONLY ? (!u.is_ffxiv_member
-          ? `<button onclick="userAction(${u.id},'grant_ffxiv')" class="text-xs bg-blue-500/20 text-blue-300 hover:bg-blue-500/30 px-2 py-1 rounded transition">+FFXIV</button>`
-          : `<button onclick="userAction(${u.id},'revoke_ffxiv')" class="text-xs bg-neutral-700 text-gray-400 hover:bg-neutral-600 px-2 py-1 rounded transition">-FFXIV</button>`) : ''}
+          ? `<button data-csp-click="userAction(${u.id},'grant_ffxiv')" class="text-xs bg-blue-500/20 text-blue-300 hover:bg-blue-500/30 px-2 py-1 rounded transition">+FFXIV</button>`
+          : `<button data-csp-click="userAction(${u.id},'revoke_ffxiv')" class="text-xs bg-neutral-700 text-gray-400 hover:bg-neutral-600 px-2 py-1 rounded transition">-FFXIV</button>`) : ''}
         ${!IS_MOD_ONLY ? (!u.is_eso_member
-          ? `<button onclick="userAction(${u.id},'grant_eso')" class="text-xs bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 px-2 py-1 rounded transition">+ESO</button>`
-          : `<button onclick="userAction(${u.id},'revoke_eso')" class="text-xs bg-neutral-700 text-gray-400 hover:bg-neutral-600 px-2 py-1 rounded transition">-ESO</button>`) : ''}
-        ${!IS_MOD_ONLY && !u.email_verified ? `<button onclick="userAction(${u.id},'verify_email')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition"><i class="fas fa-envelope-open-text"></i> Verify</button>` : ''}
-        ${!IS_MOD_ONLY && u.indie_dev_pending && !u.is_indie_dev ? `<span class="text-xs bg-emerald-900/40 text-emerald-300 border border-emerald-700/40 px-2 py-1 rounded font-semibold"><i class="fas fa-rocket mr-1"></i>Dev App</span><button onclick="userAction(${u.id},'approve_dev')" class="text-xs bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600/30 px-2 py-1 rounded transition">Approve</button><button onclick="userAction(${u.id},'reject_dev')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition">Reject</button>` : ''}
+          ? `<button data-csp-click="userAction(${u.id},'grant_eso')" class="text-xs bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 px-2 py-1 rounded transition">+ESO</button>`
+          : `<button data-csp-click="userAction(${u.id},'revoke_eso')" class="text-xs bg-neutral-700 text-gray-400 hover:bg-neutral-600 px-2 py-1 rounded transition">-ESO</button>`) : ''}
+        ${!IS_MOD_ONLY && !u.email_verified ? `<button data-csp-click="userAction(${u.id},'verify_email')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition"><i class="fas fa-envelope-open-text"></i> Verify</button>` : ''}
+        ${!IS_MOD_ONLY && u.indie_dev_pending && !u.is_indie_dev ? `<span class="text-xs bg-emerald-900/40 text-emerald-300 border border-emerald-700/40 px-2 py-1 rounded font-semibold"><i class="fas fa-rocket mr-1"></i>Dev App</span><button data-csp-click="userAction(${u.id},'approve_dev')" class="text-xs bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600/30 px-2 py-1 rounded transition">Approve</button><button data-csp-click="userAction(${u.id},'reject_dev')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition">Reject</button>` : ''}
         ${!IS_MOD_ONLY ? (!u.is_contributor
-          ? `<button onclick="userAction(${u.id},'grant_contributor')" class="text-xs bg-violet-600/20 text-violet-300 hover:bg-violet-600/30 px-2 py-1 rounded transition">+Contrib</button>`
-          : `<button onclick="userAction(${u.id},'revoke_contributor')" class="text-xs bg-neutral-700 text-gray-400 hover:bg-neutral-600 px-2 py-1 rounded transition">-Contrib</button>`) : ''}
+          ? `<button data-csp-click="userAction(${u.id},'grant_contributor')" class="text-xs bg-violet-600/20 text-violet-300 hover:bg-violet-600/30 px-2 py-1 rounded transition">+Contrib</button>`
+          : `<button data-csp-click="userAction(${u.id},'revoke_contributor')" class="text-xs bg-neutral-700 text-gray-400 hover:bg-neutral-600 px-2 py-1 rounded transition">-Contrib</button>`) : ''}
         ${!IS_MOD_ONLY ? (!u.is_founder
-          ? `<button onclick="userAction(${u.id},'grant_founder')" class="text-xs bg-yellow-500/20 text-yellow-300 hover:bg-yellow-500/30 px-2 py-1 rounded transition">+Founder</button>`
-          : `<button onclick="userAction(${u.id},'revoke_founder')" class="text-xs bg-neutral-700 text-gray-400 hover:bg-neutral-600 px-2 py-1 rounded transition">-Founder</button>`) : ''}
+          ? `<button data-csp-click="userAction(${u.id},'grant_founder')" class="text-xs bg-yellow-500/20 text-yellow-300 hover:bg-yellow-500/30 px-2 py-1 rounded transition">+Founder</button>`
+          : `<button data-csp-click="userAction(${u.id},'revoke_founder')" class="text-xs bg-neutral-700 text-gray-400 hover:bg-neutral-600 px-2 py-1 rounded transition">-Founder</button>`) : ''}
         ${!IS_MOD_ONLY ? (!u.is_vip
-          ? `<button onclick="userAction(${u.id},'grant_vip')" class="text-xs bg-purple-600/20 text-purple-300 hover:bg-purple-600/30 px-2 py-1 rounded transition">+VIP</button>`
-          : `<button onclick="userAction(${u.id},'revoke_vip')" class="text-xs bg-neutral-700 text-gray-400 hover:bg-neutral-600 px-2 py-1 rounded transition">-VIP</button>`) : ''}
+          ? `<button data-csp-click="userAction(${u.id},'grant_vip')" class="text-xs bg-purple-600/20 text-purple-300 hover:bg-purple-600/30 px-2 py-1 rounded transition">+VIP</button>`
+          : `<button data-csp-click="userAction(${u.id},'revoke_vip')" class="text-xs bg-neutral-700 text-gray-400 hover:bg-neutral-600 px-2 py-1 rounded transition">-VIP</button>`) : ''}
         ${!IS_MOD_ONLY ? (!u.is_mod
-          ? `<button onclick="userAction(${u.id},'grant_mod')" class="text-xs bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 px-2 py-1 rounded transition">+Mod</button>`
-          : `<button onclick="userAction(${u.id},'revoke_mod')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition">-Mod</button>`) : ''}
+          ? `<button data-csp-click="userAction(${u.id},'grant_mod')" class="text-xs bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 px-2 py-1 rounded transition">+Mod</button>`
+          : `<button data-csp-click="userAction(${u.id},'revoke_mod')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition">-Mod</button>`) : ''}
         ${!IS_MOD_ONLY ? (!u.is_admin
-          ? `<button onclick="userAction(${u.id},'make_admin')" class="text-xs bg-yellow-600/20 text-yellow-400 hover:bg-yellow-600/30 px-2 py-1 rounded transition" title="Make Admin"><i class="fas fa-crown"></i></button>`
-          : `<button onclick="userAction(${u.id},'remove_admin')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition" title="Remove Admin"><i class="fas fa-crown text-yellow-400"></i></button>`) : ''}
-        ${!IS_MOD_ONLY ? `<button onclick="setHeroPoints(${u.id},${u.hero_points})" class="text-xs bg-purple-600/20 text-purple-400 hover:bg-purple-600/30 px-2 py-1 rounded transition" title="Set Hero Points"><i class="fas fa-gem"></i></button>` : ''}
-        ${!IS_MOD_ONLY && (window._adminFlairs||[]).length ? `<button onclick="openFlairPicker(${u.id})" class="text-xs bg-amber-600/20 text-amber-400 hover:bg-amber-600/30 px-2 py-1 rounded transition" title="Grant/Revoke Admin Flair"><i class="fas fa-rocket"></i></button>` : ''}
-        ${!IS_MOD_ONLY ? `<button onclick="awardMostHelpful(${u.id},'${escapeHtml(u.username)}')" class="text-xs bg-yellow-600/20 text-yellow-400 hover:bg-yellow-600/30 px-2 py-1 rounded transition" title="Award Most Helpful"><i class="fas fa-dragon"></i></button>` : ''}
+          ? `<button data-csp-click="userAction(${u.id},'make_admin')" class="text-xs bg-yellow-600/20 text-yellow-400 hover:bg-yellow-600/30 px-2 py-1 rounded transition" title="Make Admin"><i class="fas fa-crown"></i></button>`
+          : `<button data-csp-click="userAction(${u.id},'remove_admin')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition" title="Remove Admin"><i class="fas fa-crown text-yellow-400"></i></button>`) : ''}
+        ${!IS_MOD_ONLY ? `<button data-csp-click="setHeroPoints(${u.id},${u.hero_points})" class="text-xs bg-purple-600/20 text-purple-400 hover:bg-purple-600/30 px-2 py-1 rounded transition" title="Set Hero Points"><i class="fas fa-gem"></i></button>` : ''}
+        ${!IS_MOD_ONLY && (window._adminFlairs||[]).length ? `<button data-csp-click="openFlairPicker(${u.id})" class="text-xs bg-amber-600/20 text-amber-400 hover:bg-amber-600/30 px-2 py-1 rounded transition" title="Grant/Revoke Admin Flair"><i class="fas fa-rocket"></i></button>` : ''}
+        ${!IS_MOD_ONLY ? `<button data-csp-click="awardMostHelpful(${u.id},'${escapeHtml(u.username)}')" class="text-xs bg-yellow-600/20 text-yellow-400 hover:bg-yellow-600/30 px-2 py-1 rounded transition" title="Award Most Helpful"><i class="fas fa-dragon"></i></button>` : ''}
         ${!isTimedOut
-          ? `<button onclick="timeoutUser(${u.id})" class="text-xs bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 px-2 py-1 rounded transition" title="Timeout"><i class="fas fa-clock"></i></button>`
-          : `<button onclick="userAction(${u.id},'clear_timeout')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition"><i class="fas fa-clock"></i> Untimeout</button>`}
+          ? `<button data-csp-click="timeoutUser(${u.id})" class="text-xs bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 px-2 py-1 rounded transition" title="Timeout"><i class="fas fa-clock"></i></button>`
+          : `<button data-csp-click="userAction(${u.id},'clear_timeout')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition"><i class="fas fa-clock"></i> Untimeout</button>`}
         ${!u.is_hidden
-          ? `<button onclick="userAction(${u.id},'hide_user')" class="text-xs bg-neutral-600/40 text-gray-400 hover:bg-neutral-600/60 px-2 py-1 rounded transition" title="Hide from public pages"><i class="fas fa-eye-slash mr-1"></i>Hide</button>`
-          : `<button onclick="userAction(${u.id},'unhide_user')" class="text-xs bg-indigo-600/20 text-indigo-400 hover:bg-indigo-600/30 px-2 py-1 rounded transition" title="Make visible again"><i class="fas fa-eye mr-1"></i>Unhide</button>`}
+          ? `<button data-csp-click="userAction(${u.id},'hide_user')" class="text-xs bg-neutral-600/40 text-gray-400 hover:bg-neutral-600/60 px-2 py-1 rounded transition" title="Hide from public pages"><i class="fas fa-eye-slash mr-1"></i>Hide</button>`
+          : `<button data-csp-click="userAction(${u.id},'unhide_user')" class="text-xs bg-indigo-600/20 text-indigo-400 hover:bg-indigo-600/30 px-2 py-1 rounded transition" title="Make visible again"><i class="fas fa-eye mr-1"></i>Unhide</button>`}
         ${!u.is_disabled
-          ? `<button onclick="userAction(${u.id},'disable')" class="text-xs bg-orange-600/20 text-orange-400 hover:bg-orange-600/30 px-2 py-1 rounded transition">Disable</button>`
-          : `<button onclick="userAction(${u.id},'enable')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Enable</button>`}
+          ? `<button data-csp-click="userAction(${u.id},'disable')" class="text-xs bg-orange-600/20 text-orange-400 hover:bg-orange-600/30 px-2 py-1 rounded transition">Disable</button>`
+          : `<button data-csp-click="userAction(${u.id},'enable')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Enable</button>`}
         ${!IS_MOD_ONLY ? (!u.is_banned
-          ? `<button onclick="userAction(${u.id},'ban')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition">Ban</button>`
-          : `<button onclick="userAction(${u.id},'unban')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Unban</button>`) : ''}
-        <button onclick="if(confirm('Delete ALL posts by this user?')) userAction(${u.id},'delete_posts')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition" title="Delete All Posts"><i class="fas fa-trash-alt"></i></button>
-        ${!IS_MOD_ONLY ? `<button onclick="purgeUser(${u.id},'${escapeHtml(u.username)}')" class="text-xs bg-red-900/50 text-red-300 hover:bg-red-800/60 border border-red-800/50 px-2 py-1 rounded transition font-bold">PURGE</button>` : ''}
+          ? `<button data-csp-click="userAction(${u.id},'ban')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition">Ban</button>`
+          : `<button data-csp-click="userAction(${u.id},'unban')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Unban</button>`) : ''}
+        <button data-confirm="Delete ALL posts by this user?" data-csp-click="userAction(${u.id},'delete_posts')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition" title="Delete All Posts"><i class="fas fa-trash-alt"></i></button>
+        ${!IS_MOD_ONLY ? `<button data-csp-click="purgeUser(${u.id},'${escapeHtml(u.username)}')" class="text-xs bg-red-900/50 text-red-300 hover:bg-red-800/60 border border-red-800/50 px-2 py-1 rounded transition font-bold">PURGE</button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -2327,15 +2335,15 @@ function openFlairPicker(userId) {
     return `<div class="flex items-center justify-between py-2 border-b border-neutral-800 last:border-0">
       <span class="text-sm text-gray-200">${escapeHtml(f.emoji)} ${escapeHtml(f.name)}</span>
       ${owned
-        ? `<button onclick="adminFlairAction(${userId},${f.id},'revoke_flair',this)" class="text-xs bg-red-800/40 hover:bg-red-700/50 text-red-300 px-3 py-1 rounded transition">Revoke</button>`
-        : `<button onclick="adminFlairAction(${userId},${f.id},'grant_flair',this)" class="text-xs bg-green-700/30 hover:bg-green-600/40 text-green-300 px-3 py-1 rounded transition">Grant</button>`
+        ? `<button data-csp-click="adminFlairAction(${userId},${f.id},'revoke_flair',this)" class="text-xs bg-red-800/40 hover:bg-red-700/50 text-red-300 px-3 py-1 rounded transition">Revoke</button>`
+        : `<button data-csp-click="adminFlairAction(${userId},${f.id},'grant_flair',this)" class="text-xs bg-green-700/30 hover:bg-green-600/40 text-green-300 px-3 py-1 rounded transition">Grant</button>`
       }
     </div>`;
   }).join('');
   showModal(
     `Flairs - ${escapeHtml(user.display_name || user.username)}`,
     `<div class="divide-y divide-neutral-800">${rows}</div>`,
-    `<button onclick="closeModal()" class="bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-4 py-2 rounded-lg text-sm transition">Done</button>`
+    `<button data-csp-click="closeModal()" class="bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-4 py-2 rounded-lg text-sm transition">Done</button>`
   );
 }
 
@@ -2441,8 +2449,8 @@ function renderAdminPosts(posts, total) {
           <span class="text-xs px-1.5 py-0.5 rounded bg-neutral-700 text-gray-400">${p.post_type || 'text'}</span>
         </div>
         <div class="flex gap-1 flex-shrink-0">
-          ${!p.is_hidden ? `<button onclick="adminPostAction(${p.id}, 'hide')" class="text-xs bg-orange-600/20 text-orange-400 hover:bg-orange-600/30 px-2 py-1 rounded transition">Hide</button>` : `<button onclick="adminPostAction(${p.id}, 'unhide')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Unhide</button>`}
-          ${!p.is_deleted ? `<button onclick="if(confirm('Permanently delete this post?')) adminPostAction(${p.id}, 'delete')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition"><i class="fas fa-trash"></i></button>` : ''}
+          ${!p.is_hidden ? `<button data-csp-click="adminPostAction(${p.id}, 'hide')" class="text-xs bg-orange-600/20 text-orange-400 hover:bg-orange-600/30 px-2 py-1 rounded transition">Hide</button>` : `<button data-csp-click="adminPostAction(${p.id}, 'unhide')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Unhide</button>`}
+          ${!p.is_deleted ? `<button data-confirm="Permanently delete this post?" data-csp-click="adminPostAction(${p.id}, 'delete')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition"><i class="fas fa-trash"></i></button>` : ''}
         </div>
       </div>
       ${p.content ? `<p class="text-gray-300 text-sm line-clamp-3">${escapeHtml(p.content)}</p>` : ''}
@@ -2556,9 +2564,9 @@ async function loadRankTitles() {
         <span class="text-amber-400 w-16 text-sm font-bold">Lv.${t.level}</span>
         <span class="text-white text-sm flex-1">${escapeHtml(t.title)}</span>
         ${t.icon ? `<i class="${escapeHtml(t.icon)} text-gray-400"></i>` : ''}
-        <button onclick="editRankTitle(${t.id}, ${t.level}, '${escapeHtml(t.title)}', '${escapeHtml(t.icon)}')"
+        <button data-csp-click="editRankTitle(${t.id}, ${t.level}, '${escapeHtml(t.title)}', '${escapeHtml(t.icon)}')"
           class="text-xs bg-neutral-700 hover:bg-neutral-600 text-gray-300 px-2 py-1 rounded transition">Edit</button>
-        <button onclick="deleteRankTitle(${t.id})"
+        <button data-csp-click="deleteRankTitle(${t.id})"
           class="text-xs bg-red-900/40 hover:bg-red-800/60 text-red-400 px-2 py-1 rounded transition">Del</button>
       </div>`).join('');
   } catch(e) { el.innerHTML = '<p class="text-red-400 text-sm">Failed to load.</p>'; }
@@ -2591,9 +2599,9 @@ async function loadFlairs() {
         ${f.description ? `<p class="text-xs text-gray-400 mb-3 flex-1">${escapeHtml(f.description)}</p>` : ''}
         <p class="text-xs text-gray-600 mb-3">${f.owner_count} owner(s)</p>
         <div class="flex gap-2">
-          <button onclick="editFlairModal(${f.id}, ${JSON.stringify(f).replace(/"/g,'&quot;')})"
+          <button data-csp-click="editFlairModal(${f.id}, ${JSON.stringify(f).replace(/"/g,'&quot;')})"
             class="flex-1 text-xs bg-neutral-700 hover:bg-neutral-600 text-gray-300 py-1.5 rounded transition">Edit</button>
-          <button onclick="deleteFlair(${f.id})"
+          <button data-csp-click="deleteFlair(${f.id})"
             class="text-xs bg-red-900/40 hover:bg-red-800/60 text-red-400 px-3 py-1.5 rounded transition">Del</button>
         </div>
       </div>`).join('');
@@ -2634,8 +2642,8 @@ function showAddFlairModal() {
       </div>
       <div id="fm-error" class="text-red-400 text-sm hidden"></div>
     </div>`,
-    `<button onclick="closeModal()" class="bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-4 py-2 rounded-lg text-sm transition">Cancel</button>
-     <button onclick="saveFlair()" class="bg-pink-600 hover:bg-pink-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Create Flair</button>`);
+    `<button data-csp-click="closeModal()" class="bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-4 py-2 rounded-lg text-sm transition">Cancel</button>
+     <button data-csp-click="saveFlair()" class="bg-pink-600 hover:bg-pink-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Create Flair</button>`);
 }
 
 function editFlairModal(id, f) {
@@ -2672,8 +2680,8 @@ function editFlairModal(id, f) {
       </div>
       <div id="fm-error" class="text-red-400 text-sm hidden"></div>
     </div>`,
-    `<button onclick="closeModal()" class="bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-4 py-2 rounded-lg text-sm transition">Cancel</button>
-     <button onclick="saveFlair(true)" class="bg-pink-600 hover:bg-pink-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Save Changes</button>`);
+    `<button data-csp-click="closeModal()" class="bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-4 py-2 rounded-lg text-sm transition">Cancel</button>
+     <button data-csp-click="saveFlair(true)" class="bg-pink-600 hover:bg-pink-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Save Changes</button>`);
 }
 
 async function saveFlair(isEdit = false) {
@@ -2720,8 +2728,8 @@ function showAddRankTitleModal(id, level, title, icon) {
         <input id="rt-icon" type="text" maxlength="50" value="${escapeHtml(icon||'')}" class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white text-sm" placeholder="fas fa-fire"></div>
       <div id="rt-error" class="text-red-400 text-sm hidden"></div>
     </div>`,
-    `<button onclick="closeModal()" class="bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-4 py-2 rounded-lg text-sm transition">Cancel</button>
-     <button onclick="saveRankTitle(${isEdit})" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">${isEdit?'Save':'Create'}</button>`);
+    `<button data-csp-click="closeModal()" class="bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-4 py-2 rounded-lg text-sm transition">Cancel</button>
+     <button data-csp-click="saveRankTitle(${isEdit})" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">${isEdit?'Save':'Create'}</button>`);
 }
 
 function editRankTitle(id, level, title, icon) {
@@ -2798,14 +2806,14 @@ function renderPollsList() {
           <p class="text-gray-500 text-xs mt-1">${totalVotes} vote${totalVotes !== 1 ? 's' : ''} · ${p.options.length} option${p.options.length !== 1 ? 's' : ''}</p>
         </div>
         <div class="flex items-center gap-2 flex-shrink-0">
-          ${!p.is_ended ? `<button onclick="togglePollActive(${p.id}, ${!p.is_active})"
+          ${!p.is_ended ? `<button data-csp-click="togglePollActive(${p.id}, ${!p.is_active})"
             class="text-xs px-3 py-1.5 rounded font-medium transition ${p.is_active ? 'bg-yellow-700 hover:bg-yellow-600 text-white' : 'bg-green-700 hover:bg-green-600 text-white'}">
             ${p.is_active ? 'Pause' : 'Activate'}
           </button>` : ''}
-          <button onclick="showEditPollModal(${p.id})" class="text-xs px-3 py-1.5 rounded font-medium bg-neutral-700 hover:bg-neutral-600 text-gray-200 transition">
+          <button data-csp-click="showEditPollModal(${p.id})" class="text-xs px-3 py-1.5 rounded font-medium bg-neutral-700 hover:bg-neutral-600 text-gray-200 transition">
             Edit
           </button>
-          <button onclick="deletePoll(${p.id})" class="text-xs px-3 py-1.5 rounded font-medium bg-red-900/50 hover:bg-red-800 text-red-300 transition">
+          <button data-csp-click="deletePoll(${p.id})" class="text-xs px-3 py-1.5 rounded font-medium bg-red-900/50 hover:bg-red-800 text-red-300 transition">
             Delete
           </button>
         </div>
@@ -2819,21 +2827,21 @@ function renderPollsList() {
           const imgSrc = o.image_url || (o.steam_appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${o.steam_appid}/header.jpg` : '');
           return `
           <div class="flex items-center gap-3 bg-neutral-900/60 rounded-lg p-2">
-            ${imgSrc ? `<img src="${escapeHtml(imgSrc)}" class="w-14 h-9 object-cover rounded flex-shrink-0" onerror="this.style.display='none'">` : '<div class="w-14 h-9 bg-neutral-800 rounded flex-shrink-0 flex items-center justify-center"><i class="fas fa-gamepad text-neutral-600"></i></div>'}
+            ${imgSrc ? `<img src="${escapeHtml(imgSrc)}" class="w-14 h-9 object-cover rounded flex-shrink-0" data-hide-on-error>` : '<div class="w-14 h-9 bg-neutral-800 rounded flex-shrink-0 flex items-center justify-center"><i class="fas fa-gamepad text-neutral-600"></i></div>'}
             <div class="flex-1 min-w-0">
               <div class="flex items-center justify-between mb-1">
                 <span class="text-sm font-medium text-white truncate">${escapeHtml(o.game_name)} ${isWinner ? '🏆' : ''}</span>
                 <span class="text-xs text-gray-400 ml-2 flex-shrink-0">${o.vote_count} (${pct}%)</span>
               </div>
               <div class="w-full bg-neutral-700 rounded-full h-1.5">
-                <div class="h-1.5 rounded-full transition-all duration-500 ${isWinner ? 'bg-green-400' : 'bg-indigo-500'}" style="width:${pct}%"></div>
+                <div class="h-1.5 rounded-full transition-all duration-500 ${isWinner ? 'bg-green-400' : 'bg-indigo-500'} csp-width-${Math.round(pct)}"></div>
               </div>
             </div>
-            ${!p.is_ended ? `<button onclick="removePollOption(${p.id}, ${o.id})" class="text-red-500 hover:text-red-400 text-xs flex-shrink-0 ml-1" title="Remove option"><i class="fas fa-times"></i></button>` : ''}
-            ${!p.is_ended && !p.winner_option_id ? `<button onclick="declareWinner(${p.id}, ${o.id}, '${escapeHtml(o.game_name).replace(/'/g,"\\'")}') " class="text-green-500 hover:text-green-400 text-xs flex-shrink-0" title="Declare winner"><i class="fas fa-trophy"></i></button>` : ''}
+            ${!p.is_ended ? `<button data-csp-click="removePollOption(${p.id}, ${o.id})" class="text-red-500 hover:text-red-400 text-xs flex-shrink-0 ml-1" title="Remove option"><i class="fas fa-times"></i></button>` : ''}
+            ${!p.is_ended && !p.winner_option_id ? `<button data-csp-click="declareWinner(${p.id}, ${o.id}, '${escapeHtml(o.game_name).replace(/'/g,"\\'")}') " class="text-green-500 hover:text-green-400 text-xs flex-shrink-0" title="Declare winner"><i class="fas fa-trophy"></i></button>` : ''}
           </div>`;
         }).join('')}
-        ${!p.is_ended ? `<button onclick="showAddOptionModal(${p.id})" class="mt-1 text-xs text-indigo-400 hover:text-indigo-300 transition">
+        ${!p.is_ended ? `<button data-csp-click="showAddOptionModal(${p.id})" class="mt-1 text-xs text-indigo-400 hover:text-indigo-300 transition">
           <i class="fas fa-plus mr-1"></i>Add Option
         </button>` : ''}
       </div>
@@ -2867,13 +2875,13 @@ function showCreatePollModal() {
       <div>
         <label class="block text-xs text-gray-400 mb-1">Game Options (add up to 4)</label>
         <div id="pollOptionsList" class="space-y-2"></div>
-        <button onclick="addPollOptionRow()" class="mt-2 text-xs text-indigo-400 hover:text-indigo-300 transition">
+        <button data-csp-click="addPollOptionRow()" class="mt-2 text-xs text-indigo-400 hover:text-indigo-300 transition">
           <i class="fas fa-plus mr-1"></i>Add Game Option
         </button>
       </div>
     </div>`,
-    `<button onclick="closeModal()" class="px-4 py-2 rounded-lg bg-neutral-700 hover:bg-neutral-600 text-sm text-gray-200 transition">Cancel</button>
-     <button onclick="createPoll()" class="px-4 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-sm text-white font-medium transition">Create Poll</button>`
+    `<button data-csp-click="closeModal()" class="px-4 py-2 rounded-lg bg-neutral-700 hover:bg-neutral-600 text-sm text-gray-200 transition">Cancel</button>
+     <button data-csp-click="createPoll()" class="px-4 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-sm text-white font-medium transition">Create Poll</button>`
   );
   // Pre-add 3 option rows
   addPollOptionRow();
@@ -2917,7 +2925,7 @@ function addPollOptionRow() {
           <p class="text-neutral-600 text-[10px] mt-0.5">No Steam match found - enter App ID manually if you know it, or leave blank.</p>
         </div>
       </div>
-      <button onclick="this.closest('.poll-option-row').remove()" class="text-red-500 hover:text-red-400 mt-1.5 flex-shrink-0">
+      <button data-remove-closest=".poll-option-row" class="text-red-500 hover:text-red-400 mt-1.5 flex-shrink-0">
         <i class="fas fa-times"></i>
       </button>
     </div>`;
@@ -3059,8 +3067,8 @@ function showEditPollModal(pollId) {
         </label>
       </div>
     </div>`,
-    `<button onclick="closeModal()" class="px-4 py-2 rounded-lg bg-neutral-700 hover:bg-neutral-600 text-sm text-gray-200 transition">Cancel</button>
-     <button onclick="savePollEdit(${pollId})" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-sm text-white font-medium transition">Save</button>`
+    `<button data-csp-click="closeModal()" class="px-4 py-2 rounded-lg bg-neutral-700 hover:bg-neutral-600 text-sm text-gray-200 transition">Cancel</button>
+     <button data-csp-click="savePollEdit(${pollId})" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-sm text-white font-medium transition">Save</button>`
   );
 }
 
@@ -3125,8 +3133,8 @@ function showAddOptionModal(pollId) {
           class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none resize-none"></textarea>
       </div>
     </div>`,
-    `<button onclick="closeModal()" class="px-4 py-2 rounded-lg bg-neutral-700 hover:bg-neutral-600 text-sm text-gray-200 transition">Cancel</button>
-     <button onclick="addPollOption(${pollId})" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-sm text-white font-medium transition">Add Option</button>`
+    `<button data-csp-click="closeModal()" class="px-4 py-2 rounded-lg bg-neutral-700 hover:bg-neutral-600 text-sm text-gray-200 transition">Cancel</button>
+     <button data-csp-click="addPollOption(${pollId})" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-sm text-white font-medium transition">Add Option</button>`
   );
 }
 
@@ -3211,16 +3219,16 @@ async function loadAdminGiveaways() {
       const statusColor = {draft:'text-gray-400', active:'text-green-400', closed:'text-yellow-400', winner_selected:'text-indigo-300'}[g.status] || 'text-gray-400';
       const actions = [];
       if (g.status === 'draft') {
-        actions.push(`<button onclick="adminLaunchGiveaway(${g.id})" class="text-xs px-3 py-1 bg-green-600 hover:bg-green-700 text-white rounded-lg transition"><i class="fas fa-rocket mr-1"></i>Launch</button>`);
-        actions.push(`<button onclick="adminEditGiveaway(${g.id})" class="text-xs px-3 py-1 bg-yellow-600 hover:bg-yellow-700 text-white rounded-lg transition"><i class="fas fa-edit mr-1"></i>Edit</button>`);
-        actions.push(`<button onclick="adminDeleteGiveaway(${g.id})" class="text-xs px-3 py-1 bg-red-700 hover:bg-red-800 text-white rounded-lg transition"><i class="fas fa-trash mr-1"></i>Delete</button>`);
+        actions.push(`<button data-csp-click="adminLaunchGiveaway(${g.id})" class="text-xs px-3 py-1 bg-green-600 hover:bg-green-700 text-white rounded-lg transition"><i class="fas fa-rocket mr-1"></i>Launch</button>`);
+        actions.push(`<button data-csp-click="adminEditGiveaway(${g.id})" class="text-xs px-3 py-1 bg-yellow-600 hover:bg-yellow-700 text-white rounded-lg transition"><i class="fas fa-edit mr-1"></i>Edit</button>`);
+        actions.push(`<button data-csp-click="adminDeleteGiveaway(${g.id})" class="text-xs px-3 py-1 bg-red-700 hover:bg-red-800 text-white rounded-lg transition"><i class="fas fa-trash mr-1"></i>Delete</button>`);
       }
       if (g.status === 'active') {
-        actions.push(`<button onclick="adminCloseGiveaway(${g.id})" class="text-xs px-3 py-1 bg-yellow-600 hover:bg-yellow-700 text-white rounded-lg transition"><i class="fas fa-stop mr-1"></i>Close Entries</button>`);
+        actions.push(`<button data-csp-click="adminCloseGiveaway(${g.id})" class="text-xs px-3 py-1 bg-yellow-600 hover:bg-yellow-700 text-white rounded-lg transition"><i class="fas fa-stop mr-1"></i>Close Entries</button>`);
       }
       if (g.status === 'active' || g.status === 'closed') {
         const winnerLabel = g.max_winners > 1 ? `Pick ${g.max_winners} Winners` : 'Pick Winner';
-        actions.push(`<button onclick="adminPickWinner(${g.id})" class="text-xs px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition"><i class="fas fa-trophy mr-1"></i>${winnerLabel}</button>`);
+        actions.push(`<button data-csp-click="adminPickWinner(${g.id})" class="text-xs px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition"><i class="fas fa-trophy mr-1"></i>${winnerLabel}</button>`);
       }
       const winnersHtml = (g.winners && g.winners.length)
         ? g.winners.map((w, i) => `<span class="text-indigo-300 text-xs"><i class="fas fa-trophy text-yellow-400 mr-1"></i>${i > 0 ? ' ' : ''}${escapeHtml(w.display_name || w.username)}</span>`).join('')
@@ -3286,8 +3294,8 @@ function showCreateGiveawayModal(editId, prefill) {
         class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none hover:bg-neutral-700/50 transition-colors">
     </div>` +
     inputField('gEndsAt', 'Ends At (optional)', '', '', 'datetime-local'),
-    `<button onclick="closeModal()" class="px-4 py-2 text-sm text-gray-400 hover:text-white transition">Cancel</button>
-     <button onclick="submitCreateGiveaway(${editId || ''})" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition">${isEdit ? 'Save Changes' : 'Create Draft'}</button>`
+    `<button data-csp-click="closeModal()" class="px-4 py-2 text-sm text-gray-400 hover:text-white transition">Cancel</button>
+     <button data-csp-click="submitCreateGiveaway(${editId || ''})" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition">${isEdit ? 'Save Changes' : 'Create Draft'}</button>`
   );
   // Set end date if editing
   if (p.ends_at) {
@@ -3428,7 +3436,7 @@ async function loadInviteCodes() {
   list.innerHTML = data.codes.map(c => {
     const isUnused = !c.used_at && !c.is_revoked;
     const checkbox = isUnused
-      ? `<input type="checkbox" class="eac-checkbox w-4 h-4 rounded border-neutral-600 bg-neutral-800 accent-indigo-500 flex-shrink-0" data-id="${c.id}" onchange="eacUpdateSelected()">`
+      ? `<input type="checkbox" class="eac-checkbox w-4 h-4 rounded border-neutral-600 bg-neutral-800 accent-indigo-500 flex-shrink-0" data-id="${c.id}" data-csp-change="eacUpdateSelected()">`
       : `<span class="w-4 flex-shrink-0"></span>`;
 
     const statusBadge = c.used_at
@@ -3440,7 +3448,7 @@ async function loadInviteCodes() {
         : `<span class="text-[10px] bg-green-900/40 text-green-300 border border-green-700/40 px-2 py-0.5 rounded-full">Available</span>`;
 
     const revokeBtn = isUnused
-      ? `<button onclick="revokeInviteCode(${c.id}, this)" class="text-xs text-red-500 hover:text-red-400 transition flex-shrink-0" title="Revoke"><i class="fas fa-ban"></i></button>`
+      ? `<button data-csp-click="revokeInviteCode(${c.id}, this)" class="text-xs text-red-500 hover:text-red-400 transition flex-shrink-0" title="Revoke"><i class="fas fa-ban"></i></button>`
       : '';
     const platLabel = c.platform ? `<span class="${platformColor[c.platform] || 'text-gray-400'} text-xs font-medium capitalize">${escapeHtml(c.platform)}</span>` : '';
     return `<div class="flex items-center gap-3 bg-neutral-900/40 border border-neutral-800 rounded-lg px-3 py-2.5">
@@ -3565,7 +3573,7 @@ async function loadHeroSubs() {
     const exp = u.hero_expires_at ? new Date(u.hero_expires_at * 1000).toLocaleDateString() : '-';
     const expiredBadge = u.is_expired ? '<span class="text-red-400 text-xs ml-2">(Expired)</span>' : '';
     return '<div class="flex items-center gap-3 bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-3">' +
-      '<img src="' + esc(u.avatar_url || '') + '" class="w-8 h-8 rounded-full bg-neutral-700" onerror="this.src=\'\';">' +
+      '<img src="' + esc(u.avatar_url || '') + '" class="w-8 h-8 rounded-full bg-neutral-700" data-hide-on-error>' +
       '<div class="flex-1">' +
         '<div class="text-sm font-semibold text-white">' + esc(u.display_name) + ' <span class="text-gray-400 font-normal">@' + esc(u.username) + '</span></div>' +
         '<div class="text-xs text-gray-500">Stripe: ' + esc(u.stripe_customer_id || 'N/A') + '</div>' +
@@ -3649,7 +3657,7 @@ function renderMatrixSpaces() {
   }
   el.innerHTML = spaces.map(function(s) {
     return '<div class="flex items-center gap-3 bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-3">' +
-      '<i class="fas fa-matrix-org text-green-400 text-lg w-6" style="font-style:normal">&#91;m&#93;</i>' +
+      '<i class="fas fa-matrix-org text-green-400 text-lg w-6" data-csp-style-8a93fffec053>&#91;m&#93;</i>' +
       '<div class="flex-1"><div class="text-sm font-semibold text-white">' + esc(s.space_name || s.space_id) + '</div>' +
         '<div class="text-xs text-gray-500">ID: ' + esc(s.space_id) + ' | ' + (s.member_count || 0) + ' members</div>' +
       '</div>' +
@@ -3720,9 +3728,9 @@ function renderBridgeConfigs() {
           (dirs.length ? '<div class="flex items-center gap-3 text-xs">' + dirs.join('') + '</div>' : '') +
         '</div>' +
         '<div class="flex gap-2 flex-shrink-0">' +
-          '<button onclick="toggleBridgeEnabled(' + b.id + ',' + !b.enabled + ')" class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-800 hover:bg-neutral-700 text-gray-300 transition">' + (b.enabled ? 'Disable' : 'Enable') + '</button>' +
-          '<button onclick="editBridgeConfig(' + b.id + ')" class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-800 hover:bg-neutral-700 text-gray-300 transition"><i class="fas fa-edit"></i></button>' +
-          '<button onclick="deleteBridgeConfig(' + b.id + ')" class="text-xs px-3 py-1.5 rounded border border-red-800/50 bg-red-900/20 hover:bg-red-900/40 text-red-400 transition"><i class="fas fa-trash"></i></button>' +
+          '<button data-csp-click="toggleBridgeEnabled(' + b.id + ',' + !b.enabled + ')" class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-800 hover:bg-neutral-700 text-gray-300 transition">' + (b.enabled ? 'Disable' : 'Enable') + '</button>' +
+          '<button data-csp-click="editBridgeConfig(' + b.id + ')" class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-800 hover:bg-neutral-700 text-gray-300 transition"><i class="fas fa-edit"></i></button>' +
+          '<button data-csp-click="deleteBridgeConfig(' + b.id + ')" class="text-xs px-3 py-1.5 rounded border border-red-800/50 bg-red-900/20 hover:bg-red-900/40 text-red-400 transition"><i class="fas fa-trash"></i></button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -4017,7 +4025,7 @@ function renderEmojiGrid() {
            class="${e.is_sticker ? 'w-20 h-20' : 'w-12 h-12'} object-contain rounded">
       <p class="text-xs text-gray-300 font-mono text-center truncate w-full">:${escapeHtml(e.shortcode)}:</p>
       ${e.is_animated ? '<span class="text-[10px] text-cyan-400 font-semibold">GIF</span>' : ''}
-      <button onclick="deleteEmoji(${e.id}, '${escapeHtml(e.shortcode)}')"
+      <button data-csp-click="deleteEmoji(${e.id}, '${escapeHtml(e.shortcode)}')"
               class="absolute top-1.5 right-1.5 hidden group-hover:flex w-6 h-6 bg-red-700 hover:bg-red-600 rounded-full items-center justify-center transition">
         <i class="fas fa-times text-[10px] text-white"></i>
       </button>
@@ -4097,13 +4105,12 @@ function renderEmojiQueue() {
       <div class="flex items-center gap-3 bg-neutral-800 rounded-lg px-3 py-2">
         <img src="${item.objectUrl}" class="${_emojiIsSticker ? 'w-12 h-12' : 'w-8 h-8'} object-contain rounded flex-shrink-0" alt="">
         <input type="text" value="${escapeHtml(item.shortcode)}"
-               onchange="_emojiQueue[${idx}].shortcode = this.value.trim().toLowerCase()"
-               oninput="_emojiQueue[${idx}].shortcode = this.value.trim().toLowerCase()"
+               data-csp-input="updateEmojiQueueShortcode(${idx},this.value)"
                class="flex-1 bg-neutral-700 border border-neutral-600 text-white text-sm rounded px-2 py-1 font-mono focus:outline-none focus:border-yellow-500 min-w-0"
                placeholder="shortcode" ${item.status !== 'pending' ? 'disabled' : ''}>
         <div class="flex items-center gap-2 flex-shrink-0">
           ${statusIcon}
-          ${item.status === 'pending' ? `<button onclick="removeEmojiQueueItem(${idx})" class="text-gray-500 hover:text-red-400 transition"><i class="fas fa-times text-xs"></i></button>` : ''}
+          ${item.status === 'pending' ? `<button data-csp-click="removeEmojiQueueItem(${idx})" class="text-gray-500 hover:text-red-400 transition"><i class="fas fa-times text-xs"></i></button>` : ''}
         </div>
       </div>`;
   }).join('');
@@ -4188,14 +4195,14 @@ let _botStatsLoaded = false;
 function loadBotStats() {
   if (_botStatsLoaded) return;
   _botStatsLoaded = true;
-  document.getElementById('bot-stats-loading').style.display = 'block';
-  document.getElementById('bot-stats-content').style.display = 'none';
+  cspSetStyle(document.getElementById('bot-stats-loading'), 'display', 'block');
+  cspSetStyle(document.getElementById('bot-stats-content'), 'display', 'none');
   csrfFetch('/api/admin/bot-stats/')
     .then(r => r.json())
     .then(data => {
       renderBotStats(data);
-      document.getElementById('bot-stats-loading').style.display = 'none';
-      document.getElementById('bot-stats-content').style.display = 'block';
+      cspSetStyle(document.getElementById('bot-stats-loading'), 'display', 'none');
+      cspSetStyle(document.getElementById('bot-stats-content'), 'display', 'block');
     })
     .catch(() => {
       document.getElementById('bot-stats-loading').innerHTML = '<p class="text-red-400 text-sm">Failed to load stats.</p>';
@@ -4224,10 +4231,18 @@ function statCard(icon, label, value, sub, color) {
 }
 
 function featureRow(label, count, icon, color) {
-  color = color || '#818cf8';
+  const colorClass = {
+    '#818cf8': 'text-indigo-400',
+    '#22c55e': 'text-green-500',
+    '#ef4444': 'text-red-500',
+    '#f59e0b': 'text-amber-500',
+    '#3b82f6': 'text-blue-500',
+    '#ec4899': 'text-pink-500',
+    '#a855f7': 'text-purple-500',
+  }[String(color || '#818cf8').toLowerCase()] || 'text-indigo-400';
   return `<div class="flex items-center justify-between py-2 border-b border-neutral-800 last:border-0">
     <div class="flex items-center gap-2 text-sm text-gray-300">
-      <i class="${icon}" style="color:${color};width:16px;text-align:center;"></i>${escapeHtml(label)}
+      <i class="${icon} ${colorClass} w-4 text-center"></i>${escapeHtml(label)}
     </div>
     <span class="text-sm font-semibold text-white">${count.toLocaleString()}</span>
   </div>`;
@@ -4303,20 +4318,20 @@ function renderBotStats(d) {
 <div id="panel-bot-stats" class="admin-panel hidden max-w-7xl mx-auto px-4 pb-8">
   <div class="flex items-center justify-between mb-6">
     <h2 class="text-lg font-semibold text-white"><i class="fas fa-chart-bar text-indigo-400 mr-2"></i>Bot Usage Stats</h2>
-    <button onclick="_botStatsLoaded=false; loadBotStats();" class="text-xs text-gray-500 hover:text-gray-300 transition flex items-center gap-1">
+    <button data-csp-click="reloadBotStats()" class="text-xs text-gray-500 hover:text-gray-300 transition flex items-center gap-1">
       <i class="fas fa-rotate-right"></i> Refresh
     </button>
   </div>
 
-  <div id="bot-stats-loading" class="text-gray-400 text-sm py-8 text-center" style="display:none;">
+  <div id="bot-stats-loading" class="text-gray-400 text-sm py-8 text-center" data-csp-style-d0466aa33fa8>
     <i class="fas fa-spinner fa-spin mr-2"></i>Loading stats...
   </div>
 
-  <div id="bot-stats-content" style="display:none;">
+  <div id="bot-stats-content" data-csp-style-d0466aa33fa8>
 
     <!-- Fluxer -->
     <h3 class="text-sm font-semibold text-purple-400 uppercase tracking-wider mb-3 flex items-center gap-2">
-      <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block;" alt="Fluxer"> Fluxer Bot
+      <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer"> Fluxer Bot
     </h3>
     <div id="bs-fluxer-cards" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6"></div>
     <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 mb-6">
@@ -4370,9 +4385,9 @@ function renderBotStats(d) {
   <div class="flex items-center justify-between mb-6">
     <h2 class="text-lg font-semibold text-white"><i class="fas fa-file-alt text-amber-400 mr-2"></i>ESO Guild Applications</h2>
     <div class="flex gap-2">
-      <button onclick="esoAppFilter('pending')" id="eso-filter-pending" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-orange-600/20 text-orange-400 border border-orange-600/30 transition hover:bg-orange-600/30">Pending</button>
-      <button onclick="esoAppFilter('approved')" id="eso-filter-approved" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-700 text-gray-400 border border-neutral-600 transition hover:bg-neutral-600">Approved</button>
-      <button onclick="esoAppFilter('denied')" id="eso-filter-denied" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-700 text-gray-400 border border-neutral-600 transition hover:bg-neutral-600">Denied</button>
+      <button data-csp-click="esoAppFilter('pending')" id="eso-filter-pending" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-orange-600/20 text-orange-400 border border-orange-600/30 transition hover:bg-orange-600/30">Pending</button>
+      <button data-csp-click="esoAppFilter('approved')" id="eso-filter-approved" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-700 text-gray-400 border border-neutral-600 transition hover:bg-neutral-600">Approved</button>
+      <button data-csp-click="esoAppFilter('denied')" id="eso-filter-denied" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-700 text-gray-400 border border-neutral-600 transition hover:bg-neutral-600">Denied</button>
     </div>
   </div>
   <div id="eso-app-list" class="space-y-4">
@@ -4385,9 +4400,9 @@ function renderBotStats(d) {
   <div class="flex items-center justify-between mb-6">
     <h2 class="text-lg font-semibold text-white"><i class="fas fa-file-alt text-rose-400 mr-2"></i>FFXIV FC Applications</h2>
     <div class="flex gap-2">
-      <button onclick="ffxivAppFilter('pending')" id="ffxiv-filter-pending" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-orange-600/20 text-orange-400 border border-orange-600/30 transition hover:bg-orange-600/30">Pending</button>
-      <button onclick="ffxivAppFilter('approved')" id="ffxiv-filter-approved" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-700 text-gray-400 border border-neutral-600 transition hover:bg-neutral-600">Approved</button>
-      <button onclick="ffxivAppFilter('denied')" id="ffxiv-filter-denied" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-700 text-gray-400 border border-neutral-600 transition hover:bg-neutral-600">Denied</button>
+      <button data-csp-click="ffxivAppFilter('pending')" id="ffxiv-filter-pending" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-orange-600/20 text-orange-400 border border-orange-600/30 transition hover:bg-orange-600/30">Pending</button>
+      <button data-csp-click="ffxivAppFilter('approved')" id="ffxiv-filter-approved" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-700 text-gray-400 border border-neutral-600 transition hover:bg-neutral-600">Approved</button>
+      <button data-csp-click="ffxivAppFilter('denied')" id="ffxiv-filter-denied" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-700 text-gray-400 border border-neutral-600 transition hover:bg-neutral-600">Denied</button>
     </div>
   </div>
   <div id="ffxiv-app-list" class="space-y-4">
@@ -4399,7 +4414,7 @@ function renderBotStats(d) {
 <div id="panel-indie-submissions" class="admin-panel hidden max-w-4xl mx-auto px-4 pb-8">
   <div class="flex items-center justify-between mb-6">
     <h2 class="text-lg font-semibold text-white"><i class="fas fa-rocket text-amber-400 mr-2"></i>Indie Heroes - Dev Claim Requests</h2>
-    <button onclick="loadIndieSubmissions()" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-sync mr-1"></i>Refresh</button>
+    <button data-csp-click="loadIndieSubmissions()" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-sync mr-1"></i>Refresh</button>
   </div>
   <div id="indieSubmissionsList" class="space-y-4">
     <div class="text-gray-500 text-sm text-center py-8">Loading...</div>
@@ -4407,7 +4422,7 @@ function renderBotStats(d) {
 
   <!-- Reject note modal -->
   <div id="indieRejectModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
-    <div class="absolute inset-0 bg-black/70" onclick="document.getElementById('indieRejectModal').classList.add('hidden')"></div>
+    <div class="absolute inset-0 bg-black/70" data-close-modal="indieRejectModal"></div>
     <div class="relative bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
       <h3 class="text-base font-bold text-white"><i class="fas fa-times-circle text-red-400 mr-2"></i>Reject Submission</h3>
       <input type="hidden" id="indieRejectSlug">
@@ -4417,8 +4432,8 @@ function renderBotStats(d) {
       </div>
       <div id="indieRejectError" class="hidden text-xs text-red-400"></div>
       <div class="flex gap-3">
-        <button onclick="document.getElementById('indieRejectModal').classList.add('hidden')" class="flex-1 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-sm font-semibold rounded-xl transition">Cancel</button>
-        <button onclick="confirmIndieReject()" class="flex-1 py-2 bg-red-700 hover:bg-red-600 text-white text-sm font-semibold rounded-xl transition">Reject</button>
+        <button data-close-modal="indieRejectModal" class="flex-1 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-sm font-semibold rounded-xl transition">Cancel</button>
+        <button data-csp-click="confirmIndieReject()" class="flex-1 py-2 bg-red-700 hover:bg-red-600 text-white text-sm font-semibold rounded-xl transition">Reject</button>
       </div>
     </div>
   </div>
@@ -4429,7 +4444,7 @@ function renderBotStats(d) {
 <div id="panel-dev-applications" class="admin-panel hidden max-w-4xl mx-auto px-4 pb-8">
   <div class="flex items-center justify-between mb-6">
     <h2 class="text-lg font-semibold text-white"><i class="fas fa-rocket text-emerald-400 mr-2"></i>Dev Account Applications</h2>
-    <button onclick="loadDevApplications()" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-sync mr-1"></i>Refresh</button>
+    <button data-csp-click="loadDevApplications()" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-sync mr-1"></i>Refresh</button>
   </div>
   <p class="text-gray-500 text-sm mb-5">Users who toggled "I'm an indie dev" at registration or clicked Apply from the Indie Heroes page. Approve to grant them a dev account and let them submit games.</p>
   <div id="devApplicationsList" class="space-y-3"></div>
@@ -4440,13 +4455,13 @@ function renderBotStats(d) {
   <div class="flex items-center justify-between mb-4">
     <h2 class="text-lg font-semibold text-white"><i class="fas fa-chart-bar text-indigo-400 mr-2"></i>Site Analytics</h2>
     <div class="flex items-center gap-2">
-      <select id="ts-period" onchange="loadTrackerStats()" class="bg-neutral-800 border border-neutral-700 text-gray-300 text-xs rounded-lg px-2 py-1.5 focus:outline-none">
+      <select id="ts-period" data-csp-change="loadTrackerStats()" class="bg-neutral-800 border border-neutral-700 text-gray-300 text-xs rounded-lg px-2 py-1.5 focus:outline-none">
         <option value="7">Last 7 days</option>
         <option value="30" selected>Last 30 days</option>
         <option value="90">Last 90 days</option>
         <option value="365">Last year</option>
       </select>
-      <button onclick="loadTrackerStats()" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-sync mr-1"></i>Refresh</button>
+      <button data-csp-click="loadTrackerStats()" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-semibold rounded-lg transition"><i class="fas fa-sync mr-1"></i>Refresh</button>
     </div>
   </div>
 
@@ -4522,6 +4537,17 @@ function renderBotStats(d) {
     </div>
   </div>
 
+  <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 mb-4">
+    <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+      <div>
+        <h3 class="text-sm font-semibold text-white flex items-center gap-2"><i class="fas fa-hand-pointer text-indigo-400 text-xs"></i>QuestLog Home Actions</h3>
+        <p class="text-gray-600 text-xs mt-1">What signed-in members choose from the redesigned home page</p>
+      </div>
+      <span class="text-[10px] uppercase tracking-wider text-gray-600">Uses · Members</span>
+    </div>
+    <div id="ts-home-interactions" class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1"></div>
+  </div>
+
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
     <!-- Downloads by platform -->
     <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
@@ -4549,17 +4575,17 @@ function renderBotStats(d) {
       </h2>
       <p class="text-xs text-gray-500 mt-0.5">Create and manage SoulsLike tournaments. Players join, run ends = auto-entered.</p>
     </div>
-    <button onclick="openCreateTournament()" class="px-4 py-2 bg-amber-700 hover:bg-amber-600 text-white text-sm font-bold rounded-lg transition flex items-center gap-2">
+    <button data-csp-click="openCreateTournament()" class="px-4 py-2 bg-amber-700 hover:bg-amber-600 text-white text-sm font-bold rounded-lg transition flex items-center gap-2">
       <i class="fas fa-plus"></i> Create Tournament
     </button>
   </div>
 
   <!-- Filter tabs -->
   <div class="flex gap-2 mb-4">
-    <button onclick="loadAdminTournaments('active')"   id="tourn-admin-active"   class="px-3 py-1.5 text-xs font-bold rounded-lg bg-amber-700 text-white">Active</button>
-    <button onclick="loadAdminTournaments('upcoming')" id="tourn-admin-upcoming" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-neutral-800 text-gray-400 hover:text-white transition">Upcoming</button>
-    <button onclick="loadAdminTournaments('past')"     id="tourn-admin-past"     class="px-3 py-1.5 text-xs font-bold rounded-lg bg-neutral-800 text-gray-400 hover:text-white transition">Past</button>
-    <button onclick="loadAdminTournaments('all')"      id="tourn-admin-all"      class="px-3 py-1.5 text-xs font-bold rounded-lg bg-neutral-800 text-gray-400 hover:text-white transition">All</button>
+    <button data-csp-click="loadAdminTournaments('active')"   id="tourn-admin-active"   class="px-3 py-1.5 text-xs font-bold rounded-lg bg-amber-700 text-white">Active</button>
+    <button data-csp-click="loadAdminTournaments('upcoming')" id="tourn-admin-upcoming" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-neutral-800 text-gray-400 hover:text-white transition">Upcoming</button>
+    <button data-csp-click="loadAdminTournaments('past')"     id="tourn-admin-past"     class="px-3 py-1.5 text-xs font-bold rounded-lg bg-neutral-800 text-gray-400 hover:text-white transition">Past</button>
+    <button data-csp-click="loadAdminTournaments('all')"      id="tourn-admin-all"      class="px-3 py-1.5 text-xs font-bold rounded-lg bg-neutral-800 text-gray-400 hover:text-white transition">All</button>
   </div>
 
   <div id="tourn-admin-list">
@@ -4572,7 +4598,7 @@ function renderBotStats(d) {
   <div class="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
     <div class="flex items-center justify-between p-5 border-b border-neutral-800">
       <h3 class="text-white font-bold" id="tourn-modal-title">Create Tournament</h3>
-      <button onclick="closeCreateTournament()" class="text-gray-500 hover:text-white text-lg">&times;</button>
+      <button data-csp-click="closeCreateTournament()" class="text-gray-500 hover:text-white text-lg">&times;</button>
     </div>
     <div class="p-5 space-y-4">
 
@@ -4591,7 +4617,7 @@ function renderBotStats(d) {
       <div class="grid grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-bold text-gray-400 mb-1">Game</label>
-          <select id="tc-game" onchange="tcGameChanged()" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+          <select id="tc-game" data-csp-change="tcGameChanged()" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
             <option value="elden_ring">Elden Ring</option>
             <option value="err">Elden Ring (ERR)</option>
           </select>
@@ -4607,7 +4633,7 @@ function renderBotStats(d) {
 
       <div>
         <label class="block text-xs font-bold text-gray-400 mb-1">Category (what's tracked) *</label>
-        <select id="tc-cat" onchange="tcCatChanged()" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+        <select id="tc-cat" data-csp-change="tcCatChanged()" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
           <optgroup label="Per-Session">
             <option value="longest_life">Iron Tarnished - Longest single life</option>
             <option value="true_grit">True Grit - Lowest Deaths/Boss (min 5 deaths)</option>
@@ -4679,20 +4705,20 @@ function renderBotStats(d) {
         <div class="flex items-center gap-3">
           <input id="tc-color" type="color" value="#d97706" class="w-10 h-8 rounded cursor-pointer bg-neutral-800 border border-neutral-700">
           <div class="flex gap-2">
-            <button onclick="document.getElementById('tc-color').value='#d97706'" class="w-6 h-6 rounded-full cursor-pointer border-2 border-transparent hover:border-white transition" style="background:#d97706"></button>
-            <button onclick="document.getElementById('tc-color').value='#ef4444'" class="w-6 h-6 rounded-full cursor-pointer border-2 border-transparent hover:border-white transition" style="background:#ef4444"></button>
-            <button onclick="document.getElementById('tc-color').value='#22c55e'" class="w-6 h-6 rounded-full cursor-pointer border-2 border-transparent hover:border-white transition" style="background:#22c55e"></button>
-            <button onclick="document.getElementById('tc-color').value='#818cf8'" class="w-6 h-6 rounded-full cursor-pointer border-2 border-transparent hover:border-white transition" style="background:#818cf8"></button>
-            <button onclick="document.getElementById('tc-color').value='#f472b6'" class="w-6 h-6 rounded-full cursor-pointer border-2 border-transparent hover:border-white transition" style="background:#f472b6"></button>
-            <button onclick="document.getElementById('tc-color').value='#f97316'" class="w-6 h-6 rounded-full cursor-pointer border-2 border-transparent hover:border-white transition" style="background:#f97316"></button>
+            <button data-set-value-target="tc-color" data-set-value="#d97706" class="w-6 h-6 rounded-full cursor-pointer border-2 border-transparent hover:border-white transition" data-csp-style-a8b2638bcf4f></button>
+            <button data-set-value-target="tc-color" data-set-value="#ef4444" class="w-6 h-6 rounded-full cursor-pointer border-2 border-transparent hover:border-white transition" data-csp-style-93aee68295f7></button>
+            <button data-set-value-target="tc-color" data-set-value="#22c55e" class="w-6 h-6 rounded-full cursor-pointer border-2 border-transparent hover:border-white transition" data-csp-style-c478874604f9></button>
+            <button data-set-value-target="tc-color" data-set-value="#818cf8" class="w-6 h-6 rounded-full cursor-pointer border-2 border-transparent hover:border-white transition" data-csp-style-4792173e814e></button>
+            <button data-set-value-target="tc-color" data-set-value="#f472b6" class="w-6 h-6 rounded-full cursor-pointer border-2 border-transparent hover:border-white transition" data-csp-style-2062c0ca86e3></button>
+            <button data-set-value-target="tc-color" data-set-value="#f97316" class="w-6 h-6 rounded-full cursor-pointer border-2 border-transparent hover:border-white transition" data-csp-style-dcc64e96038a></button>
           </div>
         </div>
       </div>
 
     </div>
     <div class="flex gap-3 justify-end px-5 pb-5">
-      <button onclick="closeCreateTournament()" class="px-4 py-2 text-sm text-gray-400 hover:text-white transition">Cancel</button>
-      <button onclick="saveTournament()" id="tc-save-btn" class="px-5 py-2 bg-amber-700 hover:bg-amber-600 text-white text-sm font-bold rounded-lg transition">
+      <button data-csp-click="closeCreateTournament()" class="px-4 py-2 text-sm text-gray-400 hover:text-white transition">Cancel</button>
+      <button data-csp-click="saveTournament()" id="tc-save-btn" class="px-5 py-2 bg-amber-700 hover:bg-amber-600 text-white text-sm font-bold rounded-lg transition">
         <i class="fas fa-plus mr-1"></i>Create Tournament
       </button>
     </div>
@@ -4710,7 +4736,7 @@ function renderBotStats(d) {
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <!-- Fluxer -->
       <div>
-        <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block;" alt="Fluxer"> Fluxer Guild</label>
+        <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer"> Fluxer Guild</label>
         <div id="bc-guild-container" class="mb-2"></div>
         <label class="text-sm text-gray-300 mb-1 block">Fluxer Channel</label>
         <div id="bc-channel-container"></div>
@@ -4727,7 +4753,7 @@ function renderBotStats(d) {
     </div>
 
     <div class="flex items-center gap-3 mt-4">
-      <button onclick="bcSaveChannels()" class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="bcSaveChannels()" class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-save mr-1"></i>Save Channels
       </button>
       <label class="flex items-center gap-2 cursor-pointer">
@@ -4747,7 +4773,7 @@ function renderBotStats(d) {
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div>
-        <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block;" alt="Fluxer"> Fluxer Guild</label>
+        <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer"> Fluxer Guild</label>
         <div id="hunt-guild-container" class="mb-2"></div>
         <label class="text-sm text-gray-300 mb-1 block">Fluxer Channel</label>
         <div id="hunt-channel-container"></div>
@@ -4765,7 +4791,7 @@ function renderBotStats(d) {
     </div>
 
     <div class="flex items-center gap-3 mt-4">
-      <button onclick="huntSaveChannels()" class="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="huntSaveChannels()" class="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-save mr-1"></i>Save Hunt Config
       </button>
       <label class="flex items-center gap-2 cursor-pointer">
@@ -4785,7 +4811,7 @@ function renderBotStats(d) {
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div>
-        <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block;" alt="Fluxer"> Fluxer Guild</label>
+        <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer"> Fluxer Guild</label>
         <div id="guide-guild-container" class="mb-2"></div>
         <label class="text-sm text-gray-300 mb-1 block">Fluxer Channel</label>
         <div id="guide-channel-container"></div>
@@ -4803,7 +4829,7 @@ function renderBotStats(d) {
     </div>
 
     <div class="flex items-center gap-3 mt-4">
-      <button onclick="guideSaveChannels()" class="bg-indigo-700 hover:bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="guideSaveChannels()" class="bg-indigo-700 hover:bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-save mr-1"></i>Save Guide Config
       </button>
       <label class="flex items-center gap-2 cursor-pointer">
@@ -4822,7 +4848,7 @@ function renderBotStats(d) {
     <p class="text-gray-400 text-sm mb-4">Posts a warning before unspoiled/legendary nodes spawn in Eorzea time, then an active alert at spawn. Covers all 219 timed nodes (BTN/MIN/FSH).</p>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div>
-        <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block;" alt="Fluxer"> Fluxer Guild</label>
+        <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer"> Fluxer Guild</label>
         <div id="gathering-guild-container" class="mb-2"></div>
         <label class="text-sm text-gray-300 mb-1 block">Fluxer Channel</label>
         <div id="gathering-channel-container"></div>
@@ -4843,7 +4869,7 @@ function renderBotStats(d) {
       </div>
     </div>
     <div class="flex items-center gap-3 mt-4">
-      <button onclick="gatheringSaveChannels()" class="bg-green-700 hover:bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="gatheringSaveChannels()" class="bg-green-700 hover:bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-save mr-1"></i>Save Gathering Config
       </button>
       <label class="flex items-center gap-2 cursor-pointer">
@@ -4862,7 +4888,7 @@ function renderBotStats(d) {
     <p class="text-gray-400 text-sm mb-4">Posts when registration opens (45 min before departure) with route, stops, time-of-day, and blue/achievement fish info.</p>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div>
-        <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block;" alt="Fluxer"> Fluxer Guild</label>
+        <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer"> Fluxer Guild</label>
         <div id="ocean-guild-container" class="mb-2"></div>
         <label class="text-sm text-gray-300 mb-1 block">Fluxer Channel</label>
         <div id="ocean-channel-container"></div>
@@ -4875,7 +4901,7 @@ function renderBotStats(d) {
       </div>
     </div>
     <div class="flex items-center gap-3 mt-4">
-      <button onclick="oceanSaveChannels()" class="bg-blue-700 hover:bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="oceanSaveChannels()" class="bg-blue-700 hover:bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-save mr-1"></i>Save Ocean Config
       </button>
       <label class="flex items-center gap-2 cursor-pointer">
@@ -4894,7 +4920,7 @@ function renderBotStats(d) {
     <p class="text-gray-400 text-sm mb-4">Posts a reminder at daily reset (15:00 UTC) and/or weekly reset (Tuesday 08:00 UTC) listing what's available.</p>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div>
-        <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block;" alt="Fluxer"> Fluxer Guild</label>
+        <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer"> Fluxer Guild</label>
         <div id="resets-guild-container" class="mb-2"></div>
         <label class="text-sm text-gray-300 mb-1 block">Fluxer Channel</label>
         <div id="resets-channel-container"></div>
@@ -4916,7 +4942,7 @@ function renderBotStats(d) {
       </div>
     </div>
     <div class="flex items-center gap-3 mt-4">
-      <button onclick="resetsSaveChannels()" class="bg-purple-700 hover:bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="resetsSaveChannels()" class="bg-purple-700 hover:bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-save mr-1"></i>Save Resets Config
       </button>
       <label class="flex items-center gap-2 cursor-pointer">
@@ -4936,7 +4962,7 @@ function renderBotStats(d) {
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div>
-        <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block;" alt="Fluxer"> Fluxer Guild</label>
+        <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer"> Fluxer Guild</label>
         <div id="fcapp-guild-container" class="mb-2"></div>
         <label class="text-sm text-gray-300 mb-1 block">Fluxer Channel</label>
         <div id="fcapp-channel-container"></div>
@@ -4951,7 +4977,7 @@ function renderBotStats(d) {
     </div>
 
     <div class="flex items-center gap-3 mt-4">
-      <button onclick="fcappSaveChannels()" class="bg-rose-700 hover:bg-rose-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="fcappSaveChannels()" class="bg-rose-700 hover:bg-rose-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-save mr-1"></i>Save FC App Config
       </button>
       <label class="flex items-center gap-2 cursor-pointer">
@@ -4964,7 +4990,7 @@ function renderBotStats(d) {
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
 
 // ============================================================
@@ -5571,7 +5597,7 @@ function bcLoadUsers() {
               : `<div class="w-7 h-7 rounded-full bg-neutral-700 flex items-center justify-center text-xs text-gray-400">${escapeHtml(u.username[0].toUpperCase())}</div>`}
             <span class="text-white text-sm font-medium">${escapeHtml(u.username)}</span>
           </div>
-          <button onclick="bcRemoveUser(${u.user_id})" class="text-red-400 hover:text-red-300 text-xs transition">
+          <button data-csp-click="bcRemoveUser(${u.user_id})" class="text-red-400 hover:text-red-300 text-xs transition">
             <i class="fas fa-times mr-1"></i>Remove
           </button>
         </div>
@@ -5679,7 +5705,7 @@ async function loadFeedbackList() {
         <div class="mt-3 flex gap-2 items-start">
           <textarea id="fb-note-${f.id}" rows="2" placeholder="Message to user (optional - shown on their feedback page, notified on Completed/Dismissed)..."
             class="flex-1 bg-neutral-700 border border-neutral-600 text-white text-xs rounded px-2 py-1.5 resize-none focus:outline-none focus:border-indigo-500 placeholder-gray-500">${escapeHtml(f.admin_note || '')}</textarea>
-          <button onclick="saveFeedbackItem(${f.id})" class="flex-shrink-0 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs rounded transition">Save</button>
+          <button data-csp-click="saveFeedbackItem(${f.id})" class="flex-shrink-0 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs rounded transition">Save</button>
         </div>
         <div id="fb-saved-${f.id}" class="hidden text-green-400 text-xs mt-1">Saved.</div>
       </div>`;
@@ -5788,8 +5814,8 @@ function renderTestimonials() {
         <p class="text-gray-300 text-sm italic">"${escapeHtml(t.quote)}"</p>
       </div>
       <div class="flex gap-2 flex-shrink-0">
-        <button onclick="openTestimonialModal(${t.id})" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-white text-xs rounded-lg transition">Edit</button>
-        <button onclick="deleteTestimonial(${t.id})" class="px-3 py-1.5 bg-red-900/40 hover:bg-red-800/60 text-red-400 text-xs rounded-lg transition">Delete</button>
+        <button data-csp-click="openTestimonialModal(${t.id})" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-white text-xs rounded-lg transition">Edit</button>
+        <button data-csp-click="deleteTestimonial(${t.id})" class="px-3 py-1.5 bg-red-900/40 hover:bg-red-800/60 text-red-400 text-xs rounded-lg transition">Delete</button>
       </div>
     </div>`).join('');
 }
@@ -5805,10 +5831,10 @@ function openTestimonialModal(id) {
           <input id="tm-member-search" type="text" placeholder="Search by username..."
                  autocomplete="off"
                  class="w-full px-3 py-2 bg-neutral-800 border border-violet-500 rounded-lg text-sm text-white focus:outline-none"
-                 oninput="tmSearchMembers(this.value)">
+                 data-csp-input="tmSearchMembers(this.value)">
           <div id="tm-member-results" class="absolute z-50 w-full mt-1 bg-neutral-800 border border-neutral-700 rounded-lg shadow-xl hidden max-h-48 overflow-y-auto"></div>
         </div>
-        <button type="button" onclick="tmToggleManual()" class="text-xs text-violet-400 hover:text-violet-300 mt-1.5 block">
+        <button type="button" data-csp-click="tmToggleManual()" class="text-xs text-violet-400 hover:text-violet-300 mt-1.5 block">
           Not a member yet? Enter manually instead
         </button>
       </div>
@@ -5818,20 +5844,20 @@ function openTestimonialModal(id) {
           <p id="tm-sel-name" class="text-white text-sm font-semibold truncate"></p>
           <p id="tm-sel-handle" class="text-gray-400 text-xs truncate"></p>
         </div>
-        <button onclick="tmClearMember()" class="ml-auto text-gray-500 hover:text-white text-xs">Clear</button>
+        <button data-csp-click="tmClearMember()" class="ml-auto text-gray-500 hover:text-white text-xs">Clear</button>
       </div>
       <div id="tm-manual-fields" class="hidden space-y-3">
         <div>
           <label class="block text-xs text-gray-400 mb-1">Handle / Username <span class="text-gray-600">(optional)</span></label>
           <input id="tm-handle-manual" type="text" maxlength="100" placeholder="e.g. @Ryven"
                  class="w-full px-3 py-2 bg-neutral-800 border border-neutral-700 rounded-lg text-sm text-white focus:outline-none focus:border-violet-500"
-                 oninput="document.getElementById('tm-handle').value=this.value">
+                 data-mirror-value-target="tm-handle">
         </div>
         <div>
           <label class="block text-xs text-gray-400 mb-1">Avatar URL <span class="text-gray-600">(optional, must be HTTPS)</span></label>
           <input id="tm-avatar-manual" type="text" placeholder="https://..."
                  class="w-full px-3 py-2 bg-neutral-800 border border-neutral-700 rounded-lg text-sm text-white focus:outline-none focus:border-violet-500"
-                 oninput="document.getElementById('tm-avatar').value=this.value">
+                 data-mirror-value-target="tm-avatar">
         </div>
       </div>` : `<div id="tm-selected-member" class="flex items-center gap-3 bg-neutral-800 rounded-lg px-3 py-2">
         ${t.avatar_url ? `<img src="${escapeHtml(t.avatar_url)}" class="w-8 h-8 rounded-full object-cover flex-shrink-0">` : `<div class="w-8 h-8 rounded-full bg-violet-800 flex-shrink-0"></div>`}
@@ -5872,7 +5898,7 @@ function openTestimonialModal(id) {
         </div>
       </div>
     </div>`,
-    `<button onclick="saveTestimonial(${id || 'null'})"
+    `<button data-csp-click="saveTestimonial(${id || 'null'})"
              class="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-sm rounded-lg transition">
        ${t ? 'Save Changes' : 'Add Quote'}
      </button>`
@@ -5927,7 +5953,7 @@ function tmSearchMembers(q) {
     _tmUserCache = users;
     if (!users.length) { results.classList.add('hidden'); return; }
     results.innerHTML = users.map((u, i) => `
-      <button type="button" onclick="tmSelectMember(${i})"
+      <button type="button" data-csp-click="tmSelectMember(${i})"
               class="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-neutral-700 transition text-left">
         ${u.avatar_url ? `<img src="${escapeHtml(u.avatar_url)}" class="w-7 h-7 rounded-full object-cover flex-shrink-0">` : `<div class="w-7 h-7 rounded-full bg-violet-800 flex items-center justify-center flex-shrink-0 text-xs font-bold text-white">${escapeHtml((u.display_name || u.username).charAt(0).toUpperCase())}</div>`}
         <div class="min-w-0">
@@ -6091,13 +6117,13 @@ async function loadFfxivApplications(status) {
         </div>
         <div class="flex gap-2 flex-shrink-0">
           ${a.status === 'pending' ? `
-          <button onclick="ffxivReview(${a.id}, 'approved')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-green-600/20 text-green-400 border border-green-600/30 hover:bg-green-600/40 transition">
+          <button data-csp-click="ffxivReview(${a.id}, 'approved')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-green-600/20 text-green-400 border border-green-600/30 hover:bg-green-600/40 transition">
             <i class="fas fa-check mr-1.5"></i>Approve
           </button>
-          <button onclick="ffxivReview(${a.id}, 'denied')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600/20 text-red-400 border border-red-600/30 hover:bg-red-600/40 transition">
+          <button data-csp-click="ffxivReview(${a.id}, 'denied')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600/20 text-red-400 border border-red-600/30 hover:bg-red-600/40 transition">
             <i class="fas fa-times mr-1.5"></i>Deny
           </button>
-          ` : `<button onclick="ffxivReview(${a.id}, 'pending')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-neutral-700 text-gray-400 border border-neutral-600 hover:bg-neutral-600 transition">
+          ` : `<button data-csp-click="ffxivReview(${a.id}, 'pending')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-neutral-700 text-gray-400 border border-neutral-600 hover:bg-neutral-600 transition">
             <i class="fas fa-undo mr-1.5"></i>Re-open
           </button>`}
         </div>
@@ -6148,9 +6174,9 @@ async function loadFfxivApplications(status) {
           class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-2.5 text-sm text-white resize-none focus:outline-none focus:border-indigo-500 transition placeholder-neutral-600">${escapeHtml(a.admin_notes || '')}</textarea>
         ${a.status !== 'pending' ? `
         <div class="mt-3 flex gap-2">
-          <button onclick="ffxivReview(${a.id}, 'approved')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-green-600/20 text-green-400 border border-green-600/30 hover:bg-green-600/40 transition"><i class="fas fa-check mr-1"></i>Approve</button>
-          <button onclick="ffxivReview(${a.id}, 'denied')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600/20 text-red-400 border border-red-600/30 hover:bg-red-600/40 transition"><i class="fas fa-times mr-1"></i>Deny</button>
-          <button onclick="ffxivReview(${a.id}, 'pending')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-700 text-gray-400 border border-neutral-600 hover:bg-neutral-600 transition"><i class="fas fa-undo mr-1"></i>Re-open</button>
+          <button data-csp-click="ffxivReview(${a.id}, 'approved')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-green-600/20 text-green-400 border border-green-600/30 hover:bg-green-600/40 transition"><i class="fas fa-check mr-1"></i>Approve</button>
+          <button data-csp-click="ffxivReview(${a.id}, 'denied')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600/20 text-red-400 border border-red-600/30 hover:bg-red-600/40 transition"><i class="fas fa-times mr-1"></i>Deny</button>
+          <button data-csp-click="ffxivReview(${a.id}, 'pending')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-700 text-gray-400 border border-neutral-600 hover:bg-neutral-600 transition"><i class="fas fa-undo mr-1"></i>Re-open</button>
         </div>` : ''}
       </div>
     </div>`;
@@ -6267,9 +6293,9 @@ async function loadEsoApplications(status) {
         </div>
         <div class="flex gap-2 flex-shrink-0">
           ${a.status === 'pending' ? `
-          <button onclick="esoReview(${a.id}, 'approved')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-green-600/20 text-green-400 border border-green-600/30 hover:bg-green-600/40 transition"><i class="fas fa-check mr-1.5"></i>Approve</button>
-          <button onclick="esoReview(${a.id}, 'denied')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600/20 text-red-400 border border-red-600/30 hover:bg-red-600/40 transition"><i class="fas fa-times mr-1.5"></i>Deny</button>
-          ` : `<button onclick="esoReview(${a.id}, 'pending')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-neutral-700 text-gray-400 border border-neutral-600 hover:bg-neutral-600 transition"><i class="fas fa-undo mr-1.5"></i>Re-open</button>`}
+          <button data-csp-click="esoReview(${a.id}, 'approved')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-green-600/20 text-green-400 border border-green-600/30 hover:bg-green-600/40 transition"><i class="fas fa-check mr-1.5"></i>Approve</button>
+          <button data-csp-click="esoReview(${a.id}, 'denied')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600/20 text-red-400 border border-red-600/30 hover:bg-red-600/40 transition"><i class="fas fa-times mr-1.5"></i>Deny</button>
+          ` : `<button data-csp-click="esoReview(${a.id}, 'pending')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-neutral-700 text-gray-400 border border-neutral-600 hover:bg-neutral-600 transition"><i class="fas fa-undo mr-1.5"></i>Re-open</button>`}
         </div>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-4 divide-x divide-neutral-800 border-b border-neutral-800">
@@ -6314,9 +6340,9 @@ async function loadEsoApplications(status) {
           class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-2.5 text-sm text-white resize-none focus:outline-none focus:border-amber-500 transition placeholder-neutral-600">${escapeHtml(a.admin_notes || '')}</textarea>
         ${a.status !== 'pending' ? `
         <div class="mt-3 flex gap-2">
-          <button onclick="esoReview(${a.id}, 'approved')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-green-600/20 text-green-400 border border-green-600/30 hover:bg-green-600/40 transition"><i class="fas fa-check mr-1"></i>Approve</button>
-          <button onclick="esoReview(${a.id}, 'denied')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600/20 text-red-400 border border-red-600/30 hover:bg-red-600/40 transition"><i class="fas fa-times mr-1"></i>Deny</button>
-          <button onclick="esoReview(${a.id}, 'pending')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-700 text-gray-400 border border-neutral-600 hover:bg-neutral-600 transition"><i class="fas fa-undo mr-1"></i>Re-open</button>
+          <button data-csp-click="esoReview(${a.id}, 'approved')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-green-600/20 text-green-400 border border-green-600/30 hover:bg-green-600/40 transition"><i class="fas fa-check mr-1"></i>Approve</button>
+          <button data-csp-click="esoReview(${a.id}, 'denied')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600/20 text-red-400 border border-red-600/30 hover:bg-red-600/40 transition"><i class="fas fa-times mr-1"></i>Deny</button>
+          <button data-csp-click="esoReview(${a.id}, 'pending')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-700 text-gray-400 border border-neutral-600 hover:bg-neutral-600 transition"><i class="fas fa-undo mr-1"></i>Re-open</button>
         </div>` : ''}
       </div>
     </div>`;
@@ -6371,7 +6397,7 @@ async function loadTrackerStats() {
               <span class="text-emerald-500 text-xs w-10 text-right">${s.uniques.toLocaleString()}</span>
             </div>
             <div class="w-full bg-neutral-800 rounded-full h-1.5">
-              <div class="bg-indigo-500 h-1.5 rounded-full" style="width:${Math.round(s.views/maxViews*100)}%"></div>
+              <div class="bg-indigo-500 h-1.5 rounded-full csp-width-${Math.round(s.views/maxViews*100)}"></div>
             </div>
           </div>`).join('')
       : '<p class="text-gray-600 text-sm">No data yet - pages need to be visited first</p>';
@@ -6399,7 +6425,7 @@ async function loadTrackerStats() {
               <span class="text-emerald-500 text-xs w-10 text-right">${s.uniques.toLocaleString()}</span>
             </div>
             <div class="w-full bg-neutral-800 rounded-full h-1.5 ml-6">
-              <div class="bg-pink-500 h-1.5 rounded-full" style="width:${Math.round(s.views/maxSrc*100)}%"></div>
+              <div class="bg-pink-500 h-1.5 rounded-full csp-width-${Math.round(s.views/maxSrc*100)}"></div>
             </div>
           </div>`;
         }).join('')
@@ -6440,7 +6466,7 @@ async function loadTrackerStats() {
           <div class="flex items-center gap-2 text-xs">
             <span class="text-gray-600 w-20 flex-shrink-0">${row.day}</span>
             <div class="flex-1 bg-neutral-800 rounded-full h-1.5">
-              <div class="bg-emerald-500 h-1.5 rounded-full" style="width:${Math.round(row.views/maxDaily*100)}%"></div>
+              <div class="bg-emerald-500 h-1.5 rounded-full csp-width-${Math.round(row.views/maxDaily*100)}"></div>
             </div>
             <span class="text-gray-400 w-8 text-right">${row.views}</span>
           </div>`).join('')
@@ -6465,6 +6491,22 @@ async function loadTrackerStats() {
             <span class="text-gray-600">${new Date(row.created_at * 1000).toLocaleDateString()}</span>
           </div>`).join('')
       : '<p class="text-gray-600">No downloads recorded yet</p>';
+
+    // Member home actions
+    const interactions = d.interactions || [];
+    document.getElementById('ts-home-interactions').innerHTML = interactions.length
+      ? interactions.map(row => {
+          const label = String(row.event || 'unknown').replaceAll('_', ' ');
+          const context = row.context && row.context !== 'none'
+            ? `<span class="ml-2 rounded bg-neutral-800 px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-gray-600">${escapeHtml(row.context)}</span>`
+            : '';
+          return `<div class="flex items-center gap-3 border-b border-neutral-800/70 py-2">
+            <span class="min-w-0 flex-1 truncate text-xs capitalize text-gray-300">${escapeHtml(label)}${context}</span>
+            <span class="w-10 text-right text-xs font-semibold text-white">${Number(row.uses || 0).toLocaleString()}</span>
+            <span class="w-10 text-right text-xs font-semibold text-emerald-500">${Number(row.members || 0).toLocaleString()}</span>
+          </div>`;
+        }).join('')
+      : '<p class="text-gray-600 text-sm md:col-span-2">No member home actions recorded yet</p>';
 
   } catch(e) {
     document.getElementById('ts-total-views').textContent = 'Error';
@@ -6492,8 +6534,8 @@ async function loadDevApplications() {
         <p class="text-xs text-gray-500">@${escapeHtml(u.username)} &middot; ID ${u.id} &middot; Lv${u.web_level} &middot; ${u.post_count} posts</p>
       </div>
       <div class="flex gap-2 flex-shrink-0">
-        <button onclick="userAction(${u.id},'approve_dev',true)" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold rounded-lg transition"><i class="fas fa-check mr-1"></i>Approve</button>
-        <button onclick="userAction(${u.id},'reject_dev',true)" class="px-3 py-1.5 bg-red-800 hover:bg-red-700 text-white text-xs font-semibold rounded-lg transition"><i class="fas fa-times mr-1"></i>Reject</button>
+        <button data-csp-click="userAction(${u.id},'approve_dev',true)" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold rounded-lg transition"><i class="fas fa-check mr-1"></i>Approve</button>
+        <button data-csp-click="userAction(${u.id},'reject_dev',true)" class="px-3 py-1.5 bg-red-800 hover:bg-red-700 text-white text-xs font-semibold rounded-lg transition"><i class="fas fa-times mr-1"></i>Reject</button>
       </div>
     </div>`;
   }).join('');
@@ -6524,15 +6566,15 @@ async function loadIndieSubmissions() {
             ${coverImg}
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2 flex-wrap mb-1">
-                <a href="/ql/indie-heroes/${escapeHtml(c.slug)}/" target="_blank" class="text-white font-bold hover:text-amber-300 transition">${escapeHtml(c.name)}</a>
+                <a href="/indie-heroes/${escapeHtml(c.slug)}/" target="_blank" class="text-white font-bold hover:text-amber-300 transition">${escapeHtml(c.name)}</a>
                 <span class="text-[11px] font-bold text-amber-300 bg-amber-500/20 border border-amber-500/30 px-2 py-0.5 rounded-full"><i class="fas fa-flag mr-1"></i>Claim Request</span>
               </div>
               <p class="text-xs text-gray-500">Claim by <a href="/ql/u/${escapeHtml(c.claimant_name || '')}/" class="text-indigo-400 hover:underline">${escapeHtml(c.claimant_name || 'Unknown')}</a></p>
             </div>
           </div>
           <div class="flex gap-2 flex-shrink-0">
-            <button onclick="indieClaimReview('${escapeHtml(c.slug)}', 'approve')" class="px-3 py-1.5 bg-green-700 hover:bg-green-600 text-white text-xs font-semibold rounded-lg transition"><i class="fas fa-check mr-1"></i>Approve Claim</button>
-            <button onclick="indieClaimReview('${escapeHtml(c.slug)}', 'deny')" class="px-3 py-1.5 bg-red-800 hover:bg-red-700 text-white text-xs font-semibold rounded-lg transition"><i class="fas fa-times mr-1"></i>Deny</button>
+            <button data-csp-click="indieClaimReview('${escapeHtml(c.slug)}', 'approve')" class="px-3 py-1.5 bg-green-700 hover:bg-green-600 text-white text-xs font-semibold rounded-lg transition"><i class="fas fa-check mr-1"></i>Approve Claim</button>
+            <button data-csp-click="indieClaimReview('${escapeHtml(c.slug)}', 'deny')" class="px-3 py-1.5 bg-red-800 hover:bg-red-700 text-white text-xs font-semibold rounded-lg transition"><i class="fas fa-times mr-1"></i>Deny</button>
           </div>
         </div>
         ${c.claim_note ? `<div class="text-sm text-gray-300 leading-relaxed bg-neutral-800/50 rounded-lg px-3 py-2">${escapeHtml(c.claim_note)}</div>` : ''}
@@ -6756,8 +6798,8 @@ function loadAdminTournaments(status) {
           '</div>' +
           '<div class="flex gap-1.5 flex-shrink-0">' +
             (t.ends_at < now && !t.is_finalized ?
-              '<button onclick="finalizeTournament('+t.id+')" class="px-2.5 py-1.5 bg-amber-900/40 hover:bg-amber-700 text-amber-400 hover:text-white text-xs font-bold rounded-lg transition">Finalize</button>' : '') +
-            '<button onclick="deleteTournament('+t.id+',\''+esc(t.name)+'\')" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-red-900/40 text-gray-500 hover:text-red-400 text-xs font-bold rounded-lg transition"><i class="fas fa-trash"></i></button>' +
+              '<button data-csp-click="finalizeTournament('+t.id+')" class="px-2.5 py-1.5 bg-amber-900/40 hover:bg-amber-700 text-amber-400 hover:text-white text-xs font-bold rounded-lg transition">Finalize</button>' : '') +
+            '<button data-csp-click="deleteTournament('+t.id+',\''+esc(t.name)+'\')" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-red-900/40 text-gray-500 hover:text-red-400 text-xs font-bold rounded-lg transition"><i class="fas fa-trash"></i></button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -6898,6 +6940,30 @@ function deleteTournament(id, name) {
 }
 
 // Load when tab opens
+function reloadFoundGamesFromStart() {
+  foundGamesPage = 1;
+  tabLoaded.games = false;
+  loadFoundGames();
+}
+function changeFoundGamesPage(amount) {
+  foundGamesPage += amount;
+  loadFoundGames();
+}
+function reloadAdminPosts() {
+  tabLoaded.posts = false;
+  loadAdminPosts();
+}
+function reloadAuditLog() {
+  tabLoaded.audit = false;
+  loadAuditLog();
+}
+function reloadBotStats() {
+  _botStatsLoaded = false;
+  loadBotStats();
+}
+function updateEmojiQueueShortcode(index, value) {
+  if (_emojiQueue[index]) _emojiQueue[index].shortcode = value.trim().toLowerCase();
+}
 const _origSwitchTab = window.switchTab;
 window.switchTab = function(tab) {
   if (typeof _origSwitchTab === 'function') _origSwitchTab(tab);
