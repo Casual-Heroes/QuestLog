@@ -1,12 +1,12 @@
-<!-- csp-static-style-migration -->
-<style nonce="{{ request.csp_nonce }}">
-[data-csp-style-712f68360edd] { border-color: #8b5cf6; }
-</style>
 {% extends "questlog_web/fluxer_base_guild.html" %}
 {% load static %}
 {% block title %}Message Tools - {{ guild_name }} - QuestLog{% endblock %}
 
 {% block guild_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-712f68360edd] { border-color: #8b5cf6; }
+</style>
 {% include "questlog/partials/custom_select.html" %}
 <div class="p-6 max-w-4xl">
 

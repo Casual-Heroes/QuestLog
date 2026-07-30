@@ -3,6 +3,7 @@ import json
 import time
 import asyncio
 import logging
+import re
 
 from django.http import JsonResponse
 from django.shortcuts import render
@@ -13,6 +14,7 @@ from app.db import get_db_session
 from sqlalchemy import text
 from .models import WebUserGame, WebUser, WebNotification, WebCommunity, WebSteamAchievement, WebSteamAchievementShowcase, WebFollow
 from .helpers import web_login_required, add_web_user_context, api_login_required, safe_int
+from .game_artwork import normalize_game_artwork_url, steam_portrait_url
 
 logger = logging.getLogger(__name__)
 
@@ -34,9 +36,7 @@ NUDGE_WINDOW_DAYS = 7
 # ---------------------------------------------------------------------------
 
 def _steam_cover(steam_app_id):
-    if not steam_app_id:
-        return None
-    return f"https://shared.steamstatic.com/store_item_assets/steam/apps/{steam_app_id}/library_600x900.jpg"
+    return steam_portrait_url(steam_app_id) or None
 
 
 def _serialize_game(g):
@@ -45,7 +45,7 @@ def _serialize_game(g):
         'igdb_id':       g.igdb_id,
         'steam_app_id':  g.steam_app_id,
         'name':          g.name,
-        'cover_url':     g.cover_url or _steam_cover(g.steam_app_id),
+        'cover_url':     normalize_game_artwork_url(g.cover_url, g.steam_app_id),
         'status':        g.status,
         'status_label':  STATUS_LABELS.get(g.status, g.status),
         'playtime_hours': g.playtime_hours,
@@ -340,6 +340,7 @@ def api_library_toggle_favorite(request, game_id):
 # API: who wants to play together for a game
 # ---------------------------------------------------------------------------
 
+@add_web_user_context
 @require_http_methods(["GET"])
 def api_play_together(request):
     """GET /api/library/play-together/?steam_app_id=X&igdb_id=Y&name=Z
@@ -1136,6 +1137,25 @@ def api_steam_showcase_save(request):
 
 
 _cover_fallback_cache = {}  # simple in-memory cache: name -> url
+_GENERIC_COVER_FALLBACK = (
+    '/static/questlog_web/img/game-cover-placeholder.svg'
+)
+
+
+def _cover_search_names(name):
+    """Return useful IGDB queries for Steam test, demo, and beta titles."""
+    names = [name]
+    cleaned = re.sub(
+        r'\s*[\(\[]\s*(?:public\s+test\s+realm|ptr|playtest|'
+        r'public\s+test|technical\s+test|closed\s+beta|open\s+beta|'
+        r'beta|demo|test\s+server)\s*[\)\]]\s*$',
+        '',
+        name,
+        flags=re.IGNORECASE,
+    ).strip()
+    if cleaned and cleaned.casefold() != name.casefold():
+        names.append(cleaned)
+    return names
 
 
 @ratelimit(key='ip', rate='60/h', method='GET', block=True)
@@ -1151,21 +1171,31 @@ def api_cover_fallback(request):
     if not name:
         return JsonResponse({'error': 'name required'}, status=400)
 
-    cache_key = name.lower()
+    cache_key = f'{name.casefold()}:{steam_app_id or ""}'
     if cache_key in _cover_fallback_cache:
         url = _cover_fallback_cache[cache_key]
         if url:
             return HttpResponseRedirect(url)
-        return JsonResponse({'error': 'no cover'}, status=404)
+        return HttpResponseRedirect(_GENERIC_COVER_FALLBACK)
 
     url = None
     try:
         loop = asyncio.new_event_loop()
         from app.utils.igdb import search_games as _igdb_search
-        results = loop.run_until_complete(_igdb_search(name, limit=1))
-        loop.close()
-        if results and results[0].cover_url:
-            url = results[0].cover_url
+        try:
+            for search_name in _cover_search_names(name):
+                results = loop.run_until_complete(
+                    _igdb_search(search_name, limit=1)
+                )
+                if results and results[0].cover_url:
+                    url = normalize_game_artwork_url(
+                        results[0].cover_url,
+                        steam_app_id,
+                    )
+                    if url:
+                        break
+        finally:
+            loop.close()
     except Exception:
         pass
 
@@ -1177,13 +1207,13 @@ def api_cover_fallback(request):
             with get_db_session() as db:
                 db.execute(text(
                     "UPDATE web_user_games SET cover_url = :url WHERE LOWER(name) = :name AND (cover_url IS NULL OR cover_url NOT LIKE 'https://images.igdb.com%')"
-                ), {'url': url, 'name': cache_key})
+                ), {'url': url, 'name': name.casefold()})
                 db.commit()
         except Exception:
             pass
         return HttpResponseRedirect(url)
 
-    return JsonResponse({'error': 'no cover found'}, status=404)
+    return HttpResponseRedirect(_GENERIC_COVER_FALLBACK)
 
 
 def _emit_ticker(user_id, name, status, steam_app_id):

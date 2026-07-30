@@ -30,6 +30,7 @@ from .models import (
 from app.db import get_db_session
 from .helpers import add_web_user_context, web_login_required, web_verified_required, safe_int, EXCLUDED_USER_IDS, generate_post_public_id, create_notification
 from .fluxer_webhooks import notify_lfg_post as _fluxer_lfg_post, build_lfg_embed_data as _build_lfg_embed_data
+from .game_artwork import normalize_game_artwork_url
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +71,7 @@ def _local_game_search(query, limit):
         results.append({
             'id': igdb_id,
             'name': clean_name,
-            'cover_url': cover_url or '',
+            'cover_url': normalize_game_artwork_url(cover_url, steam_id),
             'platforms': platforms or '',
             'release_year': None,
             'steam_id': steam_id,
@@ -883,7 +884,9 @@ def api_lfg_list(request):
                 description=(data.get('description') or '')[:2000] or None,
                 game_name=game_name[:200],
                 game_id=(data.get('game_id') or '')[:50] or None,
-                game_image_url=_validate_voice_link(data.get('game_image_url')),
+                game_image_url=normalize_game_artwork_url(
+                    data.get('game_image_url')
+                ) or None,
                 group_size=group_size,
                 current_size=1,
                 use_roles=bool(data.get('use_roles', False)),
@@ -1054,7 +1057,7 @@ def api_lfg_list(request):
             'description': g.description,
             'game_name': g.game_name,
             'game_id': g.game_id,
-            'game_image_url': g.game_image_url,
+            'game_image_url': normalize_game_artwork_url(g.game_image_url) or None,
             'group_size': g.group_size,
             'current_size': g.current_size,
             'scheduled_time': g.scheduled_time,
@@ -1118,7 +1121,7 @@ def api_lfg_list(request):
                         'description': fdesc,
                         'game_name': fgame,
                         'game_id': None,
-                        'game_image_url': fcover,
+                        'game_image_url': normalize_game_artwork_url(fcover) or None,
                         'group_size': fsize or 4,
                         'current_size': 1,
                         'scheduled_time': fsched,
@@ -1253,7 +1256,10 @@ def api_lfg_list(request):
                             'description': g.description,
                             'game_name': g.game_name,
                             'game_id': g.game_id,
-                            'game_image_url': game_cover_map.get(g.game_id) if g.game_id else None,
+                            'game_image_url': normalize_game_artwork_url(
+                                game_cover_map.get(g.game_id)
+                                if g.game_id else None
+                            ) or None,
                             'group_size': g.max_size,
                             'current_size': g.current_size,
                             'scheduled_time': g.scheduled_time,
@@ -1334,7 +1340,9 @@ def api_lfg_detail(request, group_id):
             'description': group.description,
             'game_name': group.game_name,
             'game_id': group.game_id,
-            'game_image_url': group.game_image_url,
+            'game_image_url': normalize_game_artwork_url(
+                group.game_image_url
+            ) or None,
             'group_size': group.group_size,
             'current_size': group.current_size,
             'scheduled_time': group.scheduled_time,
@@ -3782,8 +3790,15 @@ def api_games(request):
                 'id': f'found-{game.id}',
                 'catalog_key': key,
                 'name': game.name,
-                'cover_url': game.cover_url,
-                'header_url': game.header_url,
+                'cover_url': normalize_game_artwork_url(
+                    game.cover_url,
+                    game.steam_app_id,
+                ),
+                'header_url': normalize_game_artwork_url(
+                    game.header_url,
+                    game.steam_app_id,
+                    landscape=True,
+                ),
                 'steam_app_id': game.steam_app_id,
                 'igdb_id': game.igdb_id,
                 'steam_url': game.steam_url,
@@ -3859,8 +3874,15 @@ def api_games(request):
                 'id': f'library-{row.id}',
                 'catalog_key': key,
                 'name': row.name,
-                'cover_url': row.cover_url,
-                'header_url': None,
+                'cover_url': normalize_game_artwork_url(
+                    row.cover_url,
+                    row.steam_app_id,
+                ),
+                'header_url': normalize_game_artwork_url(
+                    None,
+                    row.steam_app_id,
+                    landscape=True,
+                ),
                 'steam_app_id': row.steam_app_id,
                 'igdb_id': row.igdb_id,
                 'steam_url': (
@@ -3917,6 +3939,10 @@ def api_games(request):
         ).order_by(WebLFGGroup.created_at.desc()).all():
             lfg_by_name.setdefault(normalized_name(group.game_name), []).append(group)
 
+        # A community may have one row per connected platform. Treat rows in
+        # the same unified group as one community so Discord and Fluxer do not
+        # produce duplicate chips. Older ungrouped rows are deduplicated by
+        # normalized display name.
         communities_by_name = {}
         communities = db.query(WebCommunity).filter(
             WebCommunity.allow_discovery == True,
@@ -3935,9 +3961,18 @@ def api_games(request):
                     )
                 if not isinstance(community_game, str):
                     continue
-                communities_by_name.setdefault(
-                    normalized_name(community_game), []
-                ).append(community)
+                game_key = normalized_name(community_game)
+                community_key = (
+                    f'group:{community.community_group_id}'
+                    if community.community_group_id
+                    else f'name:{normalized_name(community.name)}'
+                )
+                community_bucket = communities_by_name.setdefault(game_key, {})
+                existing = community_bucket.get(community_key)
+                if existing is None or (
+                    bool(community.is_primary) and not bool(existing.is_primary)
+                ):
+                    community_bucket[community_key] = community
 
         hosted_by_name = {}
         try:
@@ -3960,7 +3995,13 @@ def api_games(request):
             members.sort(key=lambda user: (user.display_name or user.username).casefold())
             game_name_key = normalized_name(game['name'])
             groups = lfg_by_name.get(game_name_key, [])
-            game_communities = communities_by_name.get(game_name_key, [])
+            game_communities = list(
+                communities_by_name.get(game_name_key, {}).values()
+            )
+            game_communities.sort(key=lambda community: (
+                not bool(community.is_primary),
+                normalized_name(community.name),
+            ))
             hosted_games = hosted_by_name.get(game_name_key, [])
             viewer_game = viewer_by_key.get(key)
             all_member_ids = set()
@@ -4196,60 +4237,13 @@ def api_igdb_search(request):
                 except Exception:
                     pass
 
-        # Enrich steam_id for games IGDB doesn't have a Steam mapping for.
-        # Priority: IGDB external_games > web_found_games > web_lfg_game_configs > web_users.current_game_appid
-        game_names_no_steam = [g.name for g in games if not g.steam_id]
-        steam_id_by_name = {}
-        if game_names_no_steam:
-            with get_db_session() as db:
-                # 1. web_found_games (Steam-scraped, most reliable)
-                for row in db.query(WebFoundGame.name, WebFoundGame.steam_app_id).filter(
-                    WebFoundGame.name.in_(game_names_no_steam)
-                ).all():
-                    steam_id_by_name[row.name] = row.steam_app_id
-
-                # 2. web_lfg_game_configs (admin-configured LFG games with known Steam IDs)
-                still_missing = [n for n in game_names_no_steam if n not in steam_id_by_name]
-                if still_missing:
-                    for row in db.query(WebLFGGameConfig.game_name, WebLFGGameConfig.steam_app_id).filter(
-                        WebLFGGameConfig.game_name.in_(still_missing),
-                        WebLFGGameConfig.steam_app_id.isnot(None),
-                    ).all():
-                        steam_id_by_name[row.game_name] = row.steam_app_id
-
-                # 3. web_users.current_game_appid - players actively playing this game right now
-                still_missing = [n for n in game_names_no_steam if n not in steam_id_by_name]
-                if still_missing:
-                    for row in db.query(WebUser.current_game, WebUser.current_game_appid).filter(
-                        WebUser.current_game.in_(still_missing),
-                        WebUser.current_game_appid.isnot(None),
-                    ).distinct(WebUser.current_game).all():
-                        steam_id_by_name[row.current_game] = row.current_game_appid
-
-        # 4. Steam store search fallback for any still-missing steam_ids (exact name match only)
-        still_missing = [g.name for g in games if not (g.steam_id or steam_id_by_name.get(g.name))]
-        if still_missing:
-            import requests as _requests
-            for name in still_missing[:3]:  # cap at 3 to avoid slow searches
-                try:
-                    resp = _requests.get(
-                        'https://store.steampowered.com/api/storesearch/',
-                        params={'term': name, 'cc': 'US', 'l': 'english'},
-                        timeout=3,
-                    )
-                    if resp.status_code == 200:
-                        items = resp.json().get('items', [])
-                        for item in items:
-                            if item.get('name', '').lower() == name.lower() and item.get('id'):
-                                steam_id_by_name[name] = item['id']
-                                break
-                except Exception:
-                    pass
-
         data = [{
             'id': g.id,
             'name': g.name,
-            'cover_url': g.cover_url,
+            'cover_url': normalize_game_artwork_url(
+                g.cover_url,
+                g.steam_id or steam_id_by_name.get(g.name),
+            ),
             'platforms': ', '.join(g.platforms[:3]) if g.platforms else '',
             'release_year': g.release_year,
             'steam_id': g.steam_id or steam_id_by_name.get(g.name),
@@ -4874,7 +4868,9 @@ def api_lfg_fluxer_guild_my_closed(request):
                 'title': g.title or g.game_name,
                 'game_name': g.game_name,
                 'game_id': g.game_id,
-                'game_image_url': cover_map.get(g.game_id) if g.game_id else None,
+                'game_image_url': normalize_game_artwork_url(
+                    cover_map.get(g.game_id) if g.game_id else None
+                ) or None,
                 'group_size': g.max_size,
                 'current_size': g.current_size,
                 'scheduled_time': g.scheduled_time,
@@ -5113,6 +5109,7 @@ def api_top_posts(request):
             .filter(
                 WebPost.is_deleted == False,
                 WebPost.is_hidden == False,
+                WebPost.post_type != 'member_joined',
                 WebPost.created_at >= since,
                 WebUser.is_banned == False,
                 WebUser.is_disabled == False,

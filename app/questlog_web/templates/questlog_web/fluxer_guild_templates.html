@@ -1,13 +1,13 @@
-<!-- csp-static-style-migration -->
-<style nonce="{{ request.csp_nonce }}">
-[data-csp-style-0694d807b0ca] { min-height: 120px; }
-</style>
 {% extends "questlog_web/fluxer_base_guild.html" %}
 {% load static %}
 
 {% block title %}Templates - {{ guild_name }} - QuestLog{% endblock %}
 
 {% block guild_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-0694d807b0ca] { min-height: 120px; }
+</style>
 
 <div class="p-6">
 

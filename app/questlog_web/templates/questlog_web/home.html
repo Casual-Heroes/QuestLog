@@ -501,7 +501,8 @@ function renderFeedPosts(data) {
     container.insertAdjacentHTML('beforeend', renderPostCard(post, {
       showAuthor: true,
       currentUserId: CURRENT_USER_ID,
-      isAdmin: CURRENT_USER_IS_ADMIN
+      isAdmin: CURRENT_USER_IS_ADMIN,
+      editCharLimit: {% if web_user.is_admin %}6000{% elif web_user.is_hero %}3000{% else %}1000{% endif %}
     }));
   });
 
@@ -652,7 +653,7 @@ async function loadActivity() {
       document.getElementById('trending-games').innerHTML = data.trending_games.map(g => `
         <div class="flex items-center gap-2 p-1.5 rounded-lg hover:bg-neutral-800 transition">
           ${g.cover_url
-            ? `<img src="${esc(g.cover_url)}" alt="" class="w-8 h-8 rounded-lg object-cover">`
+            ? `<img src="${esc(g.cover_url)}" alt="" class="w-8 h-8 rounded-lg object-cover" data-hide-on-error>`
             : `<div class="w-8 h-8 bg-neutral-700 rounded-lg flex items-center justify-center"><i class="fas fa-gamepad text-gray-600 text-xs"></i></div>`}
           <div class="flex-1 min-w-0">
             <p class="text-white text-xs font-medium truncate">${esc(g.name)}</p>
@@ -723,24 +724,18 @@ async function loadActivity() {
 }
 
 async function sidebarFollow(userId, btn) {
+  btn.disabled = true;
   try {
     const res = await csrfFetch(`/api/follow/${userId}/`, { method: 'POST' });
     const data = await res.json();
     if (data.success) {
-      const card = btn.closest('.sidebar-gamer-card');
-      if (card) {
-        cspSetStyle(card, 'transition', 'opacity 0.2s');
-        cspSetStyle(card, 'opacity', '0');
-        setTimeout(() => {
-          card.remove();
-          const container = document.getElementById('suggested-gamers');
-          if (container && container.querySelectorAll('.sidebar-gamer-card').length === 0) {
-            container.innerHTML = '<p class="text-gray-600 text-xs text-center py-2">You are all caught up!</p>';
-          }
-        }, 200);
-      }
+      await loadActivity();
+      return;
     }
-  } catch(e) { console.error('Follow error:', e); }
+  } catch(e) {
+    console.error('Follow error:', e);
+  }
+  btn.disabled = false;
 }
 
 async function loadSidebarContent() {
@@ -1038,7 +1033,7 @@ function searchGames(query) {
           const platforms = g.platforms || '';
           return `
           <button data-csp-click="selectGameTag(${g.id}, '${esc(g.name).replace(/'/g, "\\'")}', ${g.steam_id || 'null'})" class="w-full flex items-center gap-2 px-3 py-2 hover:bg-neutral-800 transition text-left">
-            ${g.cover_url ? `<img src="${esc(g.cover_url)}" class="w-8 h-8 rounded object-cover">` : `<div class="w-8 h-8 bg-neutral-800 rounded flex items-center justify-center"><i class="fas fa-gamepad text-gray-600 text-xs"></i></div>`}
+            ${g.cover_url ? `<img src="${esc(g.cover_url)}" class="w-8 h-8 rounded object-cover" data-hide-on-error>` : `<div class="w-8 h-8 bg-neutral-800 rounded flex items-center justify-center"><i class="fas fa-gamepad text-gray-600 text-xs"></i></div>`}
             <div class="flex-1 min-w-0">
               <p class="text-white text-sm truncate">${esc(g.name)}</p>
               ${platforms ? `<p class="text-gray-500 text-xs truncate">${esc(platforms)}</p>` : ''}
@@ -1184,7 +1179,12 @@ async function submitPost() {
       const container = document.getElementById('feed-container');
       container.classList.remove('hidden');
       document.getElementById('empty-state').classList.add('hidden');
-      const newHtml = renderPostCard(data.post, { showAuthor: true, currentUserId: CURRENT_USER_ID, isAdmin: CURRENT_USER_IS_ADMIN });
+      const newHtml = renderPostCard(data.post, {
+        showAuthor: true,
+        currentUserId: CURRENT_USER_ID,
+        isAdmin: CURRENT_USER_IS_ADMIN,
+        editCharLimit: {% if web_user.is_admin %}6000{% elif web_user.is_hero %}3000{% else %}1000{% endif %}
+      });
       container.insertAdjacentHTML('afterbegin', newHtml);
       const newCard = container.firstElementChild;
       cspSetStyle(newCard, 'transition', 'background 0.4s');

@@ -1,12 +1,12 @@
-<!-- csp-static-style-migration -->
-<style nonce="{{ request.csp_nonce }}">
-[data-csp-style-6aa34d7432e7] { display:none }
-</style>
 {% extends "questlog_web/fluxer_base_guild.html" %}
 {% load static %}
 {% block title %}Live Alerts - {{ guild_name }}{% endblock %}
 
 {% block guild_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-6aa34d7432e7] { display:none }
+</style>
 {% include "questlog/partials/custom_select.html" %}
 
   <!-- Header -->

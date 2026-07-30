@@ -17,7 +17,7 @@ import time
 from datetime import datetime, timezone
 from sqlalchemy import text
 from app.db import get_db_session
-from app.questlog_web.models import WebFluxerWebhookConfig
+from app.questlog_web.models import WebFluxerWebhookConfig, WebSiteConfig
 
 logger = logging.getLogger(__name__)
 
@@ -524,20 +524,57 @@ def queue_lfg_embed_edit_for_group(group_id: int, group_platform: str = 'web',
         logger.error(f"queue_lfg_embed_edit_for_group failed for group {group_id}: {e}")
 
 
+_SIGNUP_LOG_CONFIG_KEYS = (
+    'signup_log_enabled',
+    'signup_log_fluxer_guild_id',
+    'signup_log_fluxer_channel_id',
+    'signup_log_discord_guild_id',
+    'signup_log_discord_channel_id',
+)
+
+
+def _signup_log_destinations(db):
+    """Resolve Admin-configured signup logs with a legacy environment fallback."""
+    rows = db.query(WebSiteConfig).filter(
+        WebSiteConfig.key.in_(_SIGNUP_LOG_CONFIG_KEYS)
+    ).all()
+    configured = {row.key: (row.value or '').strip() for row in rows}
+
+    if 'signup_log_enabled' in configured:
+        enabled = configured['signup_log_enabled'].lower() in (
+            '1', 'true', 'yes', 'on',
+        )
+        if not enabled:
+            return {}
+        destinations = {}
+        for platform in ('fluxer', 'discord'):
+            guild_id = configured.get(f'signup_log_{platform}_guild_id', '')
+            channel_id = configured.get(f'signup_log_{platform}_channel_id', '')
+            if guild_id.isdigit() and channel_id.isdigit():
+                destinations[platform] = {
+                    'guild_id': int(guild_id),
+                    'channel_id': int(channel_id),
+                }
+        return destinations
+
+    destinations = {}
+    for platform, env_key in (
+        ('fluxer', 'FLUXER_LOG_CHANNEL'),
+        ('discord', 'DISCORD_LOG_CHANNEL'),
+    ):
+        channel_id = os.environ.get(env_key, '').strip()
+        if channel_id.isdigit():
+            destinations[platform] = {
+                'guild_id': 0,
+                'channel_id': int(channel_id),
+            }
+        elif channel_id:
+            logger.error('%s in the environment is not a valid integer', env_key)
+    return destinations
+
+
 def notify_member_signup_log(username: str, profile_url: str):
-    """Post a staff-only audit log entry when a new QuestLog account is verified.
-    Queues to the private Fluxer and Discord staff log channels defined in warden.env.
-    """
-    _fluxer_ch = os.environ.get('FLUXER_LOG_CHANNEL', '').strip()
-    _discord_ch = os.environ.get('DISCORD_LOG_CHANNEL', '').strip()
-    if not _fluxer_ch and not _discord_ch:
-        return
-    try:
-        FLUXER_LOG_CHANNEL = int(_fluxer_ch) if _fluxer_ch else None
-        DISCORD_LOG_CHANNEL = int(_discord_ch) if _discord_ch else None
-    except ValueError:
-        logger.error("FLUXER_LOG_CHANNEL or DISCORD_LOG_CHANNEL in env is not a valid integer")
-        return
+    """Queue a private staff log when a QuestLog account is verified."""
 
     embed_data = {
         "title": "New QuestLog Member",
@@ -550,105 +587,31 @@ def notify_member_signup_log(username: str, profile_url: str):
 
     try:
         with get_db_session() as db:
-            if FLUXER_LOG_CHANNEL:
+            destinations = _signup_log_destinations(db)
+            fluxer = destinations.get('fluxer')
+            discord = destinations.get('discord')
+            if fluxer:
                 db.execute(text(
                     "INSERT INTO fluxer_pending_broadcasts (guild_id, channel_id, payload, created_at) "
                     "VALUES (:g, :c, :p, :t)"
-                ), {"g": 0, "c": FLUXER_LOG_CHANNEL, "p": payload_json, "t": now_ts})
-            if DISCORD_LOG_CHANNEL:
+                ), {
+                    "g": fluxer['guild_id'],
+                    "c": fluxer['channel_id'],
+                    "p": payload_json,
+                    "t": now_ts,
+                })
+            if discord:
                 db.execute(text(
                     "INSERT INTO discord_pending_broadcasts (guild_id, channel_id, payload, created_at) "
                     "VALUES (:g, :c, :p, :t)"
-                ), {"g": 0, "c": DISCORD_LOG_CHANNEL, "p": payload_json, "t": now_ts})
-            db.commit()
-    except Exception as e:
-        logger.error(f"Failed to queue member signup log: {e}")
-
-
-def queue_lfg_embed_edit_for_group(group_id: int, group_platform: str = 'web',
-                                   pin_state: str | None = None):
-    """
-    Rebuild the full LFG embed from DB and queue an in-place edit to every
-    channel/thread that has a stored message for this group.
-    Call this after any join, leave, or status change.
-    """
-    try:
-        from app.questlog_web.models import WebLFGGroup, WebUser as _WU
-        with get_db_session() as db:
-            if group_platform == 'web':
-                group = db.query(WebLFGGroup).filter_by(id=group_id).first()
-                if not group:
-                    return
-                creator_row = db.query(_WU).filter_by(id=group.creator_id).first()
-                creator_name = (creator_row.display_name or creator_row.username) if creator_row else 'Unknown'
-                lfg_url = f"https://questlog.casual-heroes.com/lfg/{group.share_token or group.id}/"
-                is_full = group.status == 'full'
-
-                from app.questlog_web.views_discovery import _parse_role_schema
-                embed_data = build_lfg_embed_data(
-                    creator=creator_name,
-                    game_name=group.game_name,
-                    title=group.title,
-                    description=group.description or '',
-                    group_size=group.group_size,
-                    current_size=group.current_size,
-                    scheduled_time=group.scheduled_time,
-                    lfg_url=lfg_url,
-                    game_image_url=group.game_image_url,
-                    use_roles=group.use_roles or False,
-                    tanks_needed=group.tanks_needed or 0,
-                    healers_needed=group.healers_needed or 0,
-                    dps_needed=group.dps_needed or 0,
-                    support_needed=group.support_needed or 0,
-                    role_schema=_parse_role_schema(group.role_schema),
-                    duration_hours=group.duration_hours,
-                    voice_link=group.voice_link,
-                    group_id=group_id,
-                    group_platform=group_platform,
-                    is_full=is_full,
-                )
-        queue_lfg_embed_edit(group_id, group_platform, embed_data, pin_state=pin_state)
-    except Exception as e:
-        logger.error(f"queue_lfg_embed_edit_for_group failed for group {group_id}: {e}")
-
-
-def notify_member_signup_log(username: str, profile_url: str):
-    """Post a staff-only audit log entry when a new QuestLog account is verified.
-    Queues to the private Fluxer and Discord staff log channels defined in warden.env.
-    """
-    _fluxer_ch = os.environ.get('FLUXER_LOG_CHANNEL', '').strip()
-    _discord_ch = os.environ.get('DISCORD_LOG_CHANNEL', '').strip()
-    if not _fluxer_ch and not _discord_ch:
-        return
-    try:
-        FLUXER_LOG_CHANNEL = int(_fluxer_ch) if _fluxer_ch else None
-        DISCORD_LOG_CHANNEL = int(_discord_ch) if _discord_ch else None
-    except ValueError:
-        logger.error("FLUXER_LOG_CHANNEL or DISCORD_LOG_CHANNEL in env is not a valid integer")
-        return
-
-    embed_data = {
-        "title": "New QuestLog Member",
-        "description": f"**{username}** just verified their account.\n[View Profile]({profile_url})",
-        "footer": "QuestLog signup log",
-        "color": BRAND_COLOR,
-    }
-    payload_json = json.dumps(embed_data)
-    now_ts = int(time.time())
-
-    try:
-        with get_db_session() as db:
-            if FLUXER_LOG_CHANNEL:
-                db.execute(text(
-                    "INSERT INTO fluxer_pending_broadcasts (guild_id, channel_id, payload, created_at) "
-                    "VALUES (:g, :c, :p, :t)"
-                ), {"g": 0, "c": FLUXER_LOG_CHANNEL, "p": payload_json, "t": now_ts})
-            if DISCORD_LOG_CHANNEL:
-                db.execute(text(
-                    "INSERT INTO discord_pending_broadcasts (guild_id, channel_id, payload, created_at) "
-                    "VALUES (:g, :c, :p, :t)"
-                ), {"g": 0, "c": DISCORD_LOG_CHANNEL, "p": payload_json, "t": now_ts})
-            db.commit()
+                ), {
+                    "g": discord['guild_id'],
+                    "c": discord['channel_id'],
+                    "p": payload_json,
+                    "t": now_ts,
+                })
+            if fluxer or discord:
+                db.commit()
     except Exception as e:
         logger.error(f"Failed to queue member signup log: {e}")
 

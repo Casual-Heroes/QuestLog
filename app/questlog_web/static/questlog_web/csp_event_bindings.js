@@ -304,6 +304,37 @@
     return window[functionName](...args);
   }
 
+  function trySteamArtworkFallback(image) {
+    if (!(image instanceof HTMLImageElement)) return false;
+    const original = image.dataset.artworkOriginal || image.currentSrc || image.src || '';
+    if (!image.dataset.artworkOriginal) image.dataset.artworkOriginal = original;
+
+    const sourceMatch = `${original} ${image.src || ''}`.match(
+      /steam(?:static|cdn-a)[^/]*\/(?:store_item_assets\/steam\/)?apps\/(\d+)\//
+    );
+    const explicitId = String(image.dataset.steamAppId || '').match(/^\d+$/);
+    const appId = explicitId ? explicitId[0] : (sourceMatch ? sourceMatch[1] : '');
+    if (!appId) return false;
+
+    const candidates = [
+      `https://shared.steamstatic.com/store_item_assets/steam/apps/${appId}/library_600x900.jpg`,
+      `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`,
+      `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`
+    ];
+    const attempted = new Set(
+      (image.dataset.artworkAttempts || '').split('|').filter(Boolean)
+    );
+    attempted.add(image.src);
+    const next = candidates.find(candidate => !attempted.has(candidate));
+    image.dataset.artworkAttempts = Array.from(attempted).join('|');
+    if (!next) {
+      image.dataset.artworkFallbackExhausted = 'true';
+      return false;
+    }
+    image.src = next;
+    return true;
+  }
+
   function handleEvent(event) {
     const dropZone = event.target.closest('[data-drop-highlight]');
     if (dropZone && event.type === 'dragover') {
@@ -390,7 +421,17 @@
       if (navigateButton) window.location.assign(navigateButton.dataset.navigate);
       const openUrlButton = event.target.closest('[data-open-url]');
       if (openUrlButton) window.open(openUrlButton.dataset.openUrl, openUrlButton.dataset.openTarget || '_blank');
-      if (event.target.closest('[data-history-back]')) window.history.back();
+      const historyBackButton = event.target.closest('[data-history-back]');
+      if (historyBackButton) {
+        event.preventDefault();
+        if (window.history.length > 1) {
+          window.history.back();
+        } else {
+          window.location.assign(
+            historyBackButton.dataset.historyBackFallback || '/feed/'
+          );
+        }
+      }
       if (event.target.closest('[data-reload-page]')) window.location.reload();
       const selfBackdrop = event.target.closest('[data-close-modal-self]');
       if (selfBackdrop && event.target === selfBackdrop) {
@@ -411,10 +452,21 @@
       if (mirror) mirror.value = event.target.value;
     }
     if (event.type === 'error') {
+      if (event.target instanceof HTMLImageElement &&
+          !event.target.dataset.artworkOriginal) {
+        event.target.dataset.artworkOriginal = event.target.currentSrc || event.target.src || '';
+      }
+      if (trySteamArtworkFallback(event.target)) {
+        return;
+      }
       if (event.target.dataset.imageFallback &&
-          event.target.src !== new URL(event.target.dataset.imageFallback, window.location.href).href) {
+          event.target.dataset.imageFallbackAttempted !== 'true') {
+        event.target.dataset.imageFallbackAttempted = 'true';
         event.target.src = event.target.dataset.imageFallback;
         return;
+      }
+      if (event.target.dataset.artworkFallbackExhausted === 'true') {
+        event.target.classList.add('hidden');
       }
       if (event.target.hasAttribute('data-hide-on-error')) {
         event.target.classList.add('hidden');
@@ -431,7 +483,10 @@
       }
       if (event.target.dataset.errorShowSelector && event.target.parentElement) {
         const fallback = event.target.parentElement.querySelector(event.target.dataset.errorShowSelector);
-        if (fallback) fallback.classList.remove('hidden');
+        if (fallback) {
+          fallback.classList.remove('hidden');
+          fallback.classList.add('flex');
+        }
       }
     }
     const attribute = EVENT_ATTRIBUTES[event.type];

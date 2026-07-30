@@ -1,13 +1,13 @@
-<!-- csp-static-style-migration -->
-<style nonce="{{ request.csp_nonce }}">
-[data-csp-style-29694768d028] { width:1em;height:1em;object-fit:contain;vertical-align:middle; }
-</style>
 {% extends "questlog_web/fluxer_member_base.html" %}
 {% load static %}
 
 {% block title %}Featured Creators - {{ guild_name }}{% endblock %}
 
 {% block guild_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-29694768d028] { width:1em;height:1em;object-fit:contain;vertical-align:middle; }
+</style>
 {% include 'questlog/partials/custom_select.html' %}
 
 <script nonce="{{ request.csp_nonce }}">

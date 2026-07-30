@@ -224,6 +224,18 @@ def require_verified(request):
     return None
 
 
+def _request_expects_json(request):
+    """Return True when an API/client request must receive JSON, never a redirect."""
+    path = getattr(request, 'path_info', '') or getattr(request, 'path', '')
+    accept = request.headers.get('Accept', '')
+    requested_with = request.headers.get('X-Requested-With', '')
+    return (
+        path.startswith('/api/')
+        or 'application/json' in accept
+        or requested_with == 'XMLHttpRequest'
+    )
+
+
 def web_verified_required(view_func):
     """Requires login AND email_verified=True. Returns 403 JSON for API calls, redirect for pages."""
     @wraps(view_func)
@@ -232,12 +244,15 @@ def web_verified_required(view_func):
         web_user = get_web_user(request)
         if not web_user:
             login_url = reverse('questlog_web_login')
-            if 'application/json' in request.headers.get('Accept', ''):
+            if _request_expects_json(request):
                 return _JsonResponse({'error': 'Login required.'}, status=401)
             return redirect(f'{login_url}?next={quote(request.get_full_path())}')
         if not web_user.email_verified:
-            if 'application/json' in request.headers.get('Accept', ''):
-                return _JsonResponse({'error': 'Please verify your email before using this feature.'}, status=403)
+            if _request_expects_json(request):
+                return _JsonResponse({
+                    'error': 'Please verify your email before using this feature.',
+                    'code': 'verify_email',
+                }, status=403)
             # Stay on current page - JS will show verify modal via ?verify_required=1
             current = request.get_full_path()
             sep = '&' if '?' in current else '?'

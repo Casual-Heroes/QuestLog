@@ -1,0 +1,65 @@
+<div id="member-people-suggestions" class="space-y-5">
+  <section>
+    <div class="mb-3 flex items-center justify-between gap-3">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-400">Gamer spotlight</p>
+        <h2 class="mt-1 text-base font-bold text-white">Meet someone new</h2>
+      </div>
+      <a href="{% url 'questlog_web_gamers' %}" class="text-[10px] font-semibold text-gray-600 hover:text-white transition">Browse gamers</a>
+    </div>
+    {% if member_people.featured_gamers %}
+      {% for gamer in member_people.featured_gamers|slice:":1" %}
+        {% include 'questlog_web/partials/member_gamer_spotlight.html' with member=gamer is_self_preview=False %}
+      {% endfor %}
+    {% elif member_people.self_preview %}
+      {% include 'questlog_web/partials/member_gamer_spotlight.html' with member=member_people.self_preview is_self_preview=True %}
+    {% else %}
+    <div class="rounded-2xl border border-dashed border-neutral-800 bg-neutral-900/60 p-6 text-center">
+      <i class="fas fa-users text-xl text-gray-700"></i>
+      <p class="mt-2 text-sm font-semibold text-white">The community is taking shape.</p>
+      <a href="{% url 'questlog_web_profile' %}#edit" class="mt-3 inline-flex text-xs font-bold text-indigo-300">Complete your profile</a>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-4">
+    <div class="mb-3 flex items-center justify-between">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-sky-400">New Players</p>
+        <h2 class="mt-1 text-sm font-bold text-white">New to QuestLog</h2>
+      </div>
+      <a href="{% url 'questlog_web_gamers' %}" class="text-[10px] font-semibold text-gray-600 hover:text-white">See everyone</a>
+    </div>
+    {% if member_people.newcomers %}
+    <div class="space-y-1.5">
+      {% for gamer in member_people.newcomers|slice:":3" %}
+      <div class="flex items-center gap-2.5 rounded-xl bg-neutral-950/60 p-2">
+        <a href="/u/{{ gamer.username }}/" class="shrink-0">
+          {% if gamer.avatar_url %}
+          <img src="{{ gamer.avatar_url }}" alt="" class="h-9 w-9 rounded-full object-cover">
+          {% else %}
+          <span class="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-800 text-[10px] font-bold text-white">{{ gamer.username|slice:":2"|upper }}</span>
+          {% endif %}
+        </a>
+        <a href="/u/{{ gamer.username }}/" class="min-w-0 flex-1">
+          <span class="block truncate text-xs font-semibold text-white">{{ gamer.display_name }}</span>
+          <span class="block truncate text-[9px] text-gray-600">@{{ gamer.username }}</span>
+        </a>
+        <button type="button"
+                data-following="false"
+                data-home-follow-user="{{ gamer.id }}"
+                aria-label="Follow {{ gamer.display_name }}"
+                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white hover:bg-indigo-500 transition">
+          <i class="fas fa-plus text-[9px]"></i>
+        </button>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <a href="{% url 'questlog_web_gamers' %}" class="block rounded-xl border border-dashed border-neutral-800 px-3 py-5 text-center transition hover:border-indigo-500/25">
+      <span class="block text-xs font-semibold text-gray-300">Meet people who share your games</span>
+      <span class="mt-1 block text-[10px] text-indigo-300">Browse public gamers</span>
+    </a>
+    {% endif %}
+  </section>
+</div>

@@ -142,7 +142,7 @@
                     data-questlog-game-cover="{{ game.cover_url|default:'' }}"
                     class="group flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/65 p-3 text-left hover:border-indigo-500/35 hover:bg-neutral-900 transition">
               {% if game.cover_url %}
-              <img src="{{ game.cover_url }}" alt="" class="h-12 w-10 shrink-0 rounded-md object-cover">
+              <img src="{{ game.cover_url }}" alt="" class="h-12 w-10 shrink-0 rounded-md object-cover" data-steam-app-id="{{ game.steam_app_id|default:'' }}" data-hide-on-error>
               {% else %}
               <span class="flex h-12 w-10 shrink-0 items-center justify-center rounded-md bg-neutral-800"><i class="fas fa-gamepad text-gray-600 text-xs"></i></span>
               {% endif %}
@@ -431,7 +431,7 @@
                 {% endif %}
                 <div class="min-w-0">
                   <h3 class="truncate text-lg font-bold text-white group-hover:text-rose-300 transition">{{ s.display_name }}</h3>
-                  <p class="truncate text-xs text-gray-400">{{ s.current_game|default:"QuestLog creator" }}</p>
+                  <p class="truncate text-xs text-gray-400">QuestLog creator</p>
                 </div>
               </div>
             </div>
@@ -888,7 +888,24 @@
       if (compact) {
         button.setAttribute('aria-label', isFollowing ? 'Unfollow gamer' : 'Follow gamer');
       }
-      if (isFollowing) trackHomeInteraction('person_followed', 'profile');
+      if (isFollowing) {
+        trackHomeInteraction('person_followed', 'profile');
+        var suggestions = document.getElementById('member-people-suggestions');
+        if (suggestions) {
+          var refresh = await fetch('{% url "questlog_web_member_people_suggestions" %}?fragment=1', {
+            credentials: 'same-origin',
+            cache: 'no-store'
+          });
+          if (refresh.ok) {
+            var replacementHtml = await refresh.text();
+            var replacement = document.createElement('template');
+            replacement.innerHTML = replacementHtml.trim();
+            if (replacement.content.firstElementChild) {
+              suggestions.replaceWith(replacement.content.firstElementChild);
+            }
+          }
+        }
+      }
     } catch (error) {
       button.dataset.following = wasFollowing ? 'true' : 'false';
       button.innerHTML = '<i class="fas ' + (wasFollowing ? 'fa-check' : 'fa-plus') + ' text-[10px]' +

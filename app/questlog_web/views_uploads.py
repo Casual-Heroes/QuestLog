@@ -89,7 +89,9 @@ def api_upload_banner(request):
 
     try:
         result = process_uploaded_image(
-            request.FILES['image'], dest_subdir='banners'
+            request.FILES['image'], dest_subdir='banners',
+            max_size_bytes=5 * 1024 * 1024,
+            max_gif_size=5 * 1024 * 1024,
         )
         with get_db_session() as db:
             user = db.query(WebUser).filter_by(id=request.web_user.id).first()

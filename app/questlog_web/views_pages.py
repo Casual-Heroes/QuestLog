@@ -738,13 +738,8 @@ def _questlog_game_destination(game_name):
 
 def _steam_library_cover(steam_app_id):
     """Return the trusted vertical Steam artwork URL for a known app ID."""
-    app_id = safe_int(steam_app_id, default=None, min_val=1)
-    if not app_id:
-        return ''
-    return (
-        'https://shared.steamstatic.com/store_item_assets/steam/apps/'
-        f'{app_id}/library_600x900.jpg'
-    )
+    from .game_artwork import steam_portrait_url
+    return steam_portrait_url(steam_app_id)
 
 
 def _questlog_destination_card(game):
@@ -951,14 +946,15 @@ def _build_member_home_state(web_user):
                         'game_mode': row[4],
                     }
 
+        from .game_artwork import normalize_game_artwork_url
         recent_games = [{
             'id': game.id,
             'igdb_id': game.igdb_id,
             'steam_app_id': game.steam_app_id,
             'name': game.name,
-            'cover_url': (
-                game.cover_url
-                or _steam_library_cover(game.steam_app_id)
+            'cover_url': normalize_game_artwork_url(
+                game.cover_url,
+                game.steam_app_id,
             ),
             'status': game.status,
             'destination': _questlog_game_destination(game.name),
@@ -1085,7 +1081,18 @@ def _build_member_people_state(web_user):
                     else block.blocked_id
                 )
 
-            excluded_ids = set(EXCLUDED_USER_IDS) | blocked_ids | {current_uid}
+            following_ids = {
+                row[0]
+                for row in db.query(WebFollow.following_id).filter(
+                    WebFollow.follower_id == current_uid,
+                ).all()
+            }
+            excluded_ids = (
+                set(EXCLUDED_USER_IDS)
+                | blocked_ids
+                | following_ids
+                | {current_uid}
+            )
             eligible = db.query(WebUser).filter(
                 WebUser.is_banned == False,
                 WebUser.is_disabled == False,
@@ -1098,7 +1105,14 @@ def _build_member_people_state(web_user):
                 WebUser.last_login_at.desc(),
                 WebUser.updated_at.desc(),
             ).limit(80).all()
-            newcomer_users = eligible.order_by(WebUser.created_at.desc()).limit(4).all()
+            recent_newcomer_pool = eligible.order_by(
+                WebUser.created_at.desc()
+            ).limit(24).all()
+            import random as _random
+            newcomer_users = _random.sample(
+                recent_newcomer_pool,
+                min(4, len(recent_newcomer_pool)),
+            )
 
             all_users = []
             seen_user_ids = set()
@@ -1111,7 +1125,6 @@ def _build_member_people_state(web_user):
 
             library_rows = []
             community_rows = []
-            following_ids = set()
             friend_counts = {}
             if context_user_ids:
                 library_rows = db.query(WebUserGame).filter(
@@ -1135,13 +1148,6 @@ def _build_member_people_state(web_user):
                     WebCommunity.network_status == 'approved',
                 ).all()
                 if user_ids:
-                    following_ids = {
-                        row[0]
-                        for row in db.query(WebFollow.following_id).filter(
-                            WebFollow.follower_id == current_uid,
-                            WebFollow.following_id.in_(user_ids),
-                        ).all()
-                    }
                     mutual_rows = db.execute(text("""
                         SELECT outgoing.follower_id, COUNT(*) AS friend_count
                         FROM web_follows outgoing
@@ -1187,20 +1193,27 @@ def _build_member_people_state(web_user):
                     return []
 
             def public_games_for(user, own_profile=False):
+                from .game_artwork import normalize_game_artwork_url
                 favorite_games = parse_json_list(user.favorite_games)
                 games = []
                 for game in favorite_games:
                     if isinstance(game, dict) and game.get('name'):
                         games.append({
                             'name': game['name'],
-                            'cover_url': game.get('cover_url') or '',
+                            'cover_url': normalize_game_artwork_url(
+                                game.get('cover_url'),
+                                game.get('steam_app_id') or game.get('steam_id'),
+                            ),
                         })
                     elif isinstance(game, str) and game.strip():
                         games.append({'name': game.strip(), 'cover_url': ''})
                 if not games and (own_profile or user.share_steam_library):
                     games = [{
                         'name': game.name,
-                        'cover_url': game.cover_url or '',
+                        'cover_url': normalize_game_artwork_url(
+                            game.cover_url,
+                            game.steam_app_id,
+                        ),
                     } for game in libraries.get(user.id, [])]
                 return games[:3]
 
@@ -1269,7 +1282,6 @@ def _build_member_people_state(web_user):
                     + len(matching_playstyle) * 6
                     + (15 if current_game_match else 0)
                     + (8 if user.is_live else 0)
-                    + (2 if user.id in following_ids else 0)
                 )
                 return {
                     'id': user.id,
@@ -1309,14 +1321,14 @@ def _build_member_people_state(web_user):
                     'recommendation_score': recommendation_score,
                 }
 
-            import random as _random
             ranked_members = [serialize_member(user) for user in candidate_users]
-            _random.shuffle(ranked_members)
             ranked_members.sort(
                 key=lambda member: member['recommendation_score'],
                 reverse=True,
             )
-            state['featured_gamers'] = ranked_members[:2]
+            spotlight_pool = ranked_members[:12]
+            _random.shuffle(spotlight_pool)
+            state['featured_gamers'] = spotlight_pool[:2]
             state['newcomers'] = [serialize_member(user) for user in newcomer_users]
             state['self_preview'] = serialize_member(web_user, own_profile=True)
     except Exception as e:
@@ -1347,6 +1359,23 @@ def _build_member_announcement_preview():
     except Exception as e:
         logger.warning('discover announcement preview failed: %s', e)
         return []
+
+
+@web_login_required
+@add_web_user_context
+@require_http_methods(['GET'])
+def member_people_suggestions(request):
+    """Refresh homepage people suggestions after the member follows someone."""
+    if request.GET.get('fragment') != '1':
+        return redirect('questlog_web_gamers')
+
+    response = render(
+        request,
+        'questlog_web/partials/member_people_suggestions.html',
+        {'member_people': _build_member_people_state(request.web_user)},
+    )
+    response['Cache-Control'] = 'no-store'
+    return response
 
 
 _MEMBER_HOME_INTERACTIONS = {
@@ -3021,6 +3050,8 @@ def network_leaderboard(request):
     offset = (page - 1) * per_page
 
     my_rank = None
+    soulslike_spotlight = []
+    survival_spotlight = []
     with get_db_session() as db:
         rows = db.execute(text(
             "SELECT wu.id, wu.username, wu.avatar_url, wu.web_xp, wu.web_level, wu.hero_points, "
@@ -3146,6 +3177,58 @@ def network_leaderboard(request):
                 LIMIT 3
             """)).fetchall()
 
+        available_tables = {
+            row[0]
+            for row in db.execute(text("""
+                SELECT TABLE_NAME
+                FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA=DATABASE()
+                  AND TABLE_NAME IN (
+                      'sl_leaderboard_entries',
+                      'palworld_snapshots',
+                      'palworld_player_snapshots'
+                  )
+            """)).fetchall()
+        }
+
+        if 'sl_leaderboard_entries' in available_tables:
+            souls_rows = db.execute(text("""
+                SELECT le.username, MAX(le.bosses_defeated) AS best_bosses
+                FROM sl_leaderboard_entries le
+                JOIN web_users wu ON wu.id = le.user_id
+                WHERE wu.is_banned=0 AND wu.is_disabled=0
+                  AND le.bosses_defeated > 0
+                GROUP BY le.user_id, le.username
+                ORDER BY best_bosses DESC, le.username ASC
+                LIMIT 3
+            """)).fetchall()
+            soulslike_spotlight = [
+                {'username': row[0], 'value': int(row[1] or 0)}
+                for row in souls_rows
+            ]
+
+        if {'palworld_snapshots', 'palworld_player_snapshots'} <= available_tables:
+            latest_snapshot_id = db.execute(text("""
+                SELECT id
+                FROM palworld_snapshots
+                WHERE parse_ok=1
+                ORDER BY snapshot_date DESC, taken_at DESC
+                LIMIT 1
+            """)).scalar()
+            if latest_snapshot_id:
+                survival_rows = db.execute(text("""
+                    SELECT player_name, total_captures
+                    FROM palworld_player_snapshots
+                    WHERE snapshot_id=:snapshot_id
+                      AND total_captures IS NOT NULL
+                    ORDER BY total_captures DESC, player_name ASC
+                    LIMIT 3
+                """), {'snapshot_id': latest_snapshot_id}).fetchall()
+                survival_spotlight = [
+                    {'username': row[0], 'value': int(row[1] or 0)}
+                    for row in survival_rows
+                ]
+
     entries = [
         {
             'rank': offset + i + 1,
@@ -3191,6 +3274,8 @@ def network_leaderboard(request):
         'has_prev': page > 1,
         'my_rank': my_rank,
         'top_communities': top_communities,
+        'soulslike_spotlight': soulslike_spotlight,
+        'survival_spotlight': survival_spotlight,
     }
     return render(request, 'questlog_web/leaderboard.html', context)
 
@@ -3747,12 +3832,19 @@ def profile(request):
             }
             for g in _pending_raw
         ]
+        from .profile_activity import build_profile_activity
+        profile_activity = build_profile_activity(
+            db,
+            wu.id,
+            include_private=True,
+        )
 
     context = {
         'web_user': wu,
         'active_page': 'profile',
         'indie_games': indie_games,
         'indie_pending': indie_pending,
+        'profile_activity': profile_activity,
         'gaming_platforms_list': _json.loads(wu.gaming_platforms) if wu.gaming_platforms else [],
         'favorite_genres_list':  _json.loads(wu.favorite_genres)  if wu.favorite_genres  else [],
         'favorite_games_list':   library_games_list,
@@ -4320,21 +4412,21 @@ def api_poll_vote(request, poll_id):
 
 LEGACY_MARKS = [
     {'tier': 1, 'name': 'Wanderer',   'img': 'Common.png',    'color': 'text-gray-400',   'border': 'border-gray-600',   'threshold': 0,
-     'perks': ['QuestLog account', 'Basic LFG access', 'Community access', 'Open game servers (Minecraft, DragonWilds, Valheim)', '7DTD - Project SYNAPSE access']},
+     'perks': ['Beginning your QuestLog journey', 'Building your game library, profile, and connections']},
     {'tier': 2, 'name': 'Ranger',     'img': 'Rare.png',      'color': 'text-blue-400',   'border': 'border-blue-600',   'threshold': 500,
-     'perks': ['Everything in Wanderer', 'Palworld server access', 'Soulmask server access', 'Hytale server access', 'Extra flair slots']},
+     'perks': ['A regular participant across QuestLog', 'Helping games, groups, and communities feel active']},
     {'tier': 3, 'name': 'Warden',     'img': 'Epic.png',      'color': 'text-purple-400', 'border': 'border-purple-600', 'threshold': 2000,
-     'perks': ['Everything in Ranger', 'Priority LFG placement', 'Extended posts (2,000 characters)', 'Warden role + exclusive channel on Fluxer and Discord', 'Community landing page (Coming Soon)']},
+     'perks': ['An established community contributor', 'Known for sustained participation and helpful activity']},
     {'tier': 4, 'name': 'Champion',   'img': 'Legendary.png', 'color': 'text-orange-400', 'border': 'border-orange-600', 'threshold': 7500,
-     'perks': ['Everything in Warden', 'Priority queue on all servers', 'Mod tools access', 'Restricted zones (In Development)']},
+     'perks': ['A high-impact member of the community', 'Recognized for long-term positive contribution']},
     {'tier': 5, 'name': 'Ascendant',  'img': 'Mythic.png',    'color': 'text-yellow-400', 'border': 'border-yellow-500', 'threshold': 25000,
-     'perks': ['Everything in Champion', 'Server mod by default', 'Co-host privileges', 'Top discovery placement']},
+     'perks': ['QuestLog highest community contribution rank', 'Represents exceptional, lasting community involvement']},
 ]
 
 
 @add_web_user_context
 def legacy_page(request):
-    """Legacy Mark page - shows current mark, progress, perks."""
+    """Legacy Rank page, backed by the existing legacy score fields."""
     MARKS = [dict(m) for m in LEGACY_MARKS]
 
     score = 0
@@ -4376,7 +4468,7 @@ def legacy_page(request):
 
 @add_web_user_context
 def public_legacy(request, username):
-    """Public Legacy Mark page for any user at u/<username>/legacy/."""
+    """Public Legacy Rank page for any user at u/<username>/legacy/."""
     from .models import WebUser
     from .helpers import LEGACY_TIERS, LEGACY_TIER_NAMES
 

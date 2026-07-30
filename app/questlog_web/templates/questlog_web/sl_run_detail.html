@@ -563,7 +563,7 @@
 <meta name="theme-color" content="#d97706">
 <script nonce="{{ request.csp_nonce }}">
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/static/sw-soulslike.js', {scope: '/'})
+  navigator.serviceWorker.register('/soulslike/sw.js', {scope: '/soulslike/'})
     .catch(function(e) { console.log('SW reg failed:', e); });
 }
 </script>

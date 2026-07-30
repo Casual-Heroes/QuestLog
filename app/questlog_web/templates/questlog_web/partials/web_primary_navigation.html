@@ -6,6 +6,12 @@
       <i class="fas fa-home w-4 text-center text-gray-400 group-hover:text-indigo-400"></i>
       <span>Home</span>
     </a>
+    <a href="{% url 'questlog_web_getting_started' %}"
+       {% if active_page == 'getting_started' %}aria-current="page"{% endif %}
+       class="nav-item {% if active_page == 'getting_started' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition group">
+      <i class="fas fa-question-circle w-4 text-center text-gray-400 group-hover:text-cyan-400"></i>
+      <span>Getting Started</span>
+    </a>
 
     {% if web_user %}
     <button type="button" data-questlog-create="post"
@@ -13,28 +19,39 @@
       <i class="fas fa-plus-circle text-xs"></i>
       <span>Create</span>
     </button>
-    <p class="px-3 pt-4 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-[0.16em]">My QuestLog</p>
-    <a href="{% url 'questlog_web_library' %}"
-       class="nav-item {% if active_page == 'game_library' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
-      <i class="fas fa-gamepad w-4 text-center text-gray-400 group-hover:text-indigo-400"></i>
-      <span>My Games</span>
-    </a>
-    <a href="{% url 'questlog_web_sl_runs' %}"
-       class="nav-item {% if active_page == 'questlog_web_sl_runs' or active_page == 'soulslike_run_detail' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
-      <i class="fas fa-route w-4 text-center text-gray-400 group-hover:text-amber-400"></i>
-      <span>My Runs</span>
-    </a>
-    <a href="{% url 'questlog_web_sl_my_builds' %}"
-       class="nav-item {% if active_page == 'sl_my_builds' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
-      <i class="fas fa-shield-halved w-4 text-center text-gray-400 group-hover:text-amber-400"></i>
-      <span>My Builds</span>
-    </a>
-    <a href="{% url 'questlog_web_lfg_my_groups' %}"
-       class="nav-item {% if active_page == 'lfg_my_groups' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
-      <i class="fas fa-people-group w-4 text-center text-gray-400 group-hover:text-emerald-400"></i>
-      <span>My Groups</span>
-    </a>
     {% endif %}
+
+    <p class="px-3 pt-4 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-[0.16em]">Community</p>
+    <a href="{% url 'questlog_web_feed' %}"
+       class="nav-item {% if active_page == 'feed' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
+      <i class="fas fa-stream w-4 text-center text-gray-400 group-hover:text-indigo-400"></i>
+      <span>Posts</span>
+    </a>
+    <a href="{% url 'questlog_web_leaderboard' %}"
+       class="nav-item {% if active_page == 'leaderboard' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
+      <i class="fas fa-trophy w-4 text-center text-gray-400 group-hover:text-amber-400"></i>
+      <span>Leaderboard</span>
+    </a>
+    <a href="{% url 'questlog_web_creators' %}"
+       class="nav-item {% if active_page == 'creators' or active_page == 'creator_register' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
+      <i class="fas fa-video w-4 text-center text-gray-400 group-hover:text-rose-400"></i>
+      <span>Creators</span>
+    </a>
+    <a href="{% url 'questlog_web_indie_heroes' %}"
+       class="nav-item {% if active_page == 'indie_heroes' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
+      <i class="fas fa-rocket w-4 text-center text-gray-400 group-hover:text-emerald-400"></i>
+      <span>Indie Heroes</span>
+    </a>
+    <a href="{% url 'questlog_web_games' %}"
+       class="nav-item {% if active_page == 'games' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
+      <i class="fas fa-compass w-4 text-center text-gray-400 group-hover:text-indigo-400"></i>
+      <span>Discover Games</span>
+    </a>
+    <a href="{% url 'questlog_web_whats_new' %}"
+       class="nav-item {% if active_page == 'whats_new' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
+      <i class="fas fa-bullhorn w-4 text-center text-gray-400 group-hover:text-amber-400"></i>
+      <span>What’s New</span>
+    </a>
 
     <p class="px-3 pt-4 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-[0.16em]">Find Players</p>
     <a href="{% url 'questlog_web_lfg_browse' %}"
@@ -240,32 +257,29 @@
       </div>
     </div>
 
-    <p class="px-3 pt-4 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-[0.16em]">Community</p>
-    <a href="{% url 'questlog_web_feed' %}"
-       class="nav-item {% if active_page == 'feed' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
-      <i class="fas fa-stream w-4 text-center text-gray-400 group-hover:text-indigo-400"></i>
-      <span>Posts</span>
+    {% if web_user %}
+    <p class="px-3 pt-4 pb-1 text-[10px] font-bold text-gray-600 uppercase tracking-[0.16em]">My QuestLog</p>
+    <a href="{% url 'questlog_web_library' %}"
+       class="nav-item {% if active_page == 'game_library' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
+      <i class="fas fa-gamepad w-4 text-center text-gray-400 group-hover:text-indigo-400"></i>
+      <span>My Games</span>
     </a>
-    <a href="{% url 'questlog_web_creators' %}"
-       class="nav-item {% if active_page == 'creators' or active_page == 'creator_register' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
-      <i class="fas fa-video w-4 text-center text-gray-400 group-hover:text-rose-400"></i>
-      <span>Creators</span>
+    <a href="{% url 'questlog_web_sl_runs' %}"
+       class="nav-item {% if active_page == 'questlog_web_sl_runs' or active_page == 'soulslike_run_detail' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
+      <i class="fas fa-route w-4 text-center text-gray-400 group-hover:text-amber-400"></i>
+      <span>My Runs</span>
     </a>
-    <a href="{% url 'questlog_web_indie_heroes' %}"
-       class="nav-item {% if active_page == 'indie_heroes' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
-      <i class="fas fa-rocket w-4 text-center text-gray-400 group-hover:text-emerald-400"></i>
-      <span>Indie Heroes</span>
+    <a href="{% url 'questlog_web_sl_my_builds' %}"
+       class="nav-item {% if active_page == 'sl_my_builds' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
+      <i class="fas fa-shield-halved w-4 text-center text-gray-400 group-hover:text-amber-400"></i>
+      <span>My Builds</span>
     </a>
-    <a href="{% url 'questlog_web_games' %}"
-       class="nav-item {% if active_page == 'games' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
-      <i class="fas fa-compass w-4 text-center text-gray-400 group-hover:text-indigo-400"></i>
-      <span>Discover Games</span>
+    <a href="{% url 'questlog_web_lfg_my_groups' %}"
+       class="nav-item {% if active_page == 'lfg_my_groups' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
+      <i class="fas fa-people-group w-4 text-center text-gray-400 group-hover:text-emerald-400"></i>
+      <span>My Groups</span>
     </a>
-    <a href="{% url 'questlog_web_whats_new' %}"
-       class="nav-item {% if active_page == 'whats_new' %}active{% endif %} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition group">
-      <i class="fas fa-bullhorn w-4 text-center text-gray-400 group-hover:text-amber-400"></i>
-      <span>What’s New</span>
-    </a>
+    {% endif %}
   </div>
 
   {% if web_user.is_admin or web_user.is_mod or request.session.web_user_is_admin %}

@@ -1,0 +1,178 @@
+{% with activity=profile_activity prefix=activity_prefix|default:"profile-activity" %}
+<section class="space-y-5" data-profile-activity="{{ prefix }}">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-400">
+        {% if manage_mode %}Your contributions{% else %}Community contributions{% endif %}
+      </p>
+      <h2 class="mt-1 text-xl font-bold text-white">
+        {% if manage_mode %}Manage what you have shared{% else %}Activity across QuestLog{% endif %}
+      </h2>
+      <p class="mt-1 text-sm text-gray-500">
+        {% if manage_mode %}
+        View public and private work, check its status, and open the right tool to make changes.
+        {% else %}
+        Posts, comments, groups, builds, runs, guides, and articles this player has contributed.
+        {% endif %}
+      </p>
+    </div>
+    {% if manage_mode %}
+    <a href="/u/{{ web_user.username }}/#activity"
+       class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 transition hover:border-indigo-500 hover:text-white">
+      <i class="fas fa-arrow-up-right-from-square"></i>
+      View public profile
+    </a>
+    {% endif %}
+  </div>
+
+  <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+    <div class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-3">
+      <p class="text-xl font-black text-white">{{ activity.summary.posts|default:0 }}</p>
+      <p class="mt-1 text-[10px] font-bold uppercase tracking-wider text-gray-500">Posts</p>
+    </div>
+    <div class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-3">
+      <p class="text-xl font-black text-white">{{ activity.summary.comments|default:0 }}</p>
+      <p class="mt-1 text-[10px] font-bold uppercase tracking-wider text-gray-500">Comments</p>
+    </div>
+    <div class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-3">
+      <p class="text-xl font-black text-white">{{ activity.summary.groups|default:0 }}</p>
+      <p class="mt-1 text-[10px] font-bold uppercase tracking-wider text-gray-500">Groups</p>
+    </div>
+    <div class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-3">
+      <p class="text-xl font-black text-white">{{ activity.summary.builds_runs|default:0 }}</p>
+      <p class="mt-1 text-[10px] font-bold uppercase tracking-wider text-gray-500">Builds &amp; runs</p>
+    </div>
+    <div class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-3">
+      <p class="text-xl font-black text-white">{{ activity.summary.guides|default:0 }}</p>
+      <p class="mt-1 text-[10px] font-bold uppercase tracking-wider text-gray-500">Guides &amp; articles</p>
+    </div>
+    <div class="rounded-xl border border-pink-500/20 bg-pink-950/10 p-3">
+      <p class="text-xl font-black text-pink-300">{{ activity.summary.likes_received|default:0 }}</p>
+      <p class="mt-1 text-[10px] font-bold uppercase tracking-wider text-gray-500">Likes earned</p>
+    </div>
+  </div>
+
+  <div class="flex gap-2 overflow-x-auto pb-1" data-activity-filters>
+    <button type="button" data-activity-kind="all"
+            class="activity-filter whitespace-nowrap rounded-full bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white transition">
+      All
+    </button>
+    <button type="button" data-activity-kind="posts"
+            class="activity-filter whitespace-nowrap rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-gray-400 transition hover:text-white">
+      Posts
+    </button>
+    <button type="button" data-activity-kind="comments"
+            class="activity-filter whitespace-nowrap rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-gray-400 transition hover:text-white">
+      Comments
+    </button>
+    <button type="button" data-activity-kind="groups"
+            class="activity-filter whitespace-nowrap rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-gray-400 transition hover:text-white">
+      Groups
+    </button>
+    <button type="button" data-activity-kind="builds,runs"
+            class="activity-filter whitespace-nowrap rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-gray-400 transition hover:text-white">
+      Builds &amp; runs
+    </button>
+    <button type="button" data-activity-kind="guides"
+            class="activity-filter whitespace-nowrap rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-gray-400 transition hover:text-white">
+      Guides &amp; articles
+    </button>
+    {% if manage_mode %}
+    <button type="button" data-activity-kind="likes"
+            class="activity-filter whitespace-nowrap rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-gray-400 transition hover:text-white">
+      Likes
+    </button>
+    {% endif %}
+  </div>
+
+  <div class="space-y-2" data-activity-list>
+    {% for entry in activity.items %}
+    <article data-activity-entry="{{ entry.kind }}"
+             class="rounded-xl border border-neutral-800 bg-neutral-900/55 p-4 transition hover:border-neutral-700">
+      <div class="flex items-start gap-3">
+        <div class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-neutral-800 {{ entry.color }}">
+          <i class="fas {{ entry.icon }}"></i>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span class="text-[10px] font-bold uppercase tracking-[0.14em] {{ entry.color }}">{{ entry.label }}</span>
+            {% if entry.game %}
+            <span class="rounded-full bg-neutral-800 px-2 py-0.5 text-[10px] font-medium text-gray-400">{{ entry.game }}</span>
+            {% endif %}
+            {% if manage_mode %}
+            <span class="rounded-full border border-neutral-700 px-2 py-0.5 text-[10px] font-semibold text-gray-400">{{ entry.status }}</span>
+            {% endif %}
+          </div>
+          <a href="{{ entry.url }}" class="mt-1 block truncate text-sm font-bold text-white transition hover:text-indigo-300">
+            {{ entry.title }}
+          </a>
+          {% if entry.excerpt %}
+          <p class="mt-1 text-sm leading-relaxed text-gray-400">{{ entry.excerpt }}</p>
+          {% endif %}
+          <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-gray-600">
+            {% if entry.date %}<span>{{ entry.date }}</span>{% endif %}
+            {% if entry.engagement %}<span>&middot;</span><span>{{ entry.engagement }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="flex flex-none items-center gap-2">
+          <a href="{{ entry.url }}" aria-label="View {{ entry.title }}"
+             class="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-700 bg-neutral-800 text-gray-400 transition hover:text-white">
+            <i class="fas fa-arrow-up-right-from-square text-xs"></i>
+          </a>
+          {% if manage_mode and entry.manage_url != entry.url %}
+          <a href="{{ entry.manage_url }}" aria-label="Manage {{ entry.title }}"
+             class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600/20 text-indigo-300 transition hover:bg-indigo-600 hover:text-white">
+            <i class="fas fa-pen text-xs"></i>
+          </a>
+          {% endif %}
+        </div>
+      </div>
+    </article>
+    {% empty %}
+    <div class="rounded-xl border border-dashed border-neutral-800 bg-neutral-900/30 px-5 py-12 text-center">
+      <i class="fas fa-seedling text-2xl text-gray-700"></i>
+      <h3 class="mt-3 text-sm font-bold text-white">Nothing shared yet</h3>
+      <p class="mt-1 text-sm text-gray-500">
+        {% if manage_mode %}Create a post, group, build, run, guide, or article to start your contribution history.{% else %}Their public contributions will appear here.{% endif %}
+      </p>
+    </div>
+    {% endfor %}
+  </div>
+
+  <p class="hidden rounded-xl border border-dashed border-neutral-800 bg-neutral-900/30 px-5 py-10 text-center text-sm text-gray-500"
+     data-activity-empty>
+    Nothing in this category yet.
+  </p>
+</section>
+
+<script nonce="{{ request.csp_nonce }}">
+(function() {
+  var root = document.querySelector('[data-profile-activity="{{ prefix|escapejs }}"]');
+  if (!root) return;
+  var buttons = root.querySelectorAll('[data-activity-kind]');
+  var entries = root.querySelectorAll('[data-activity-entry]');
+  var empty = root.querySelector('[data-activity-empty]');
+  buttons.forEach(function(button) {
+    button.addEventListener('click', function() {
+      var allowed = button.dataset.activityKind.split(',');
+      var visible = 0;
+      entries.forEach(function(entry) {
+        var show = allowed[0] === 'all' || allowed.indexOf(entry.dataset.activityEntry) !== -1;
+        entry.classList.toggle('hidden', !show);
+        if (show) visible += 1;
+      });
+      buttons.forEach(function(candidate) {
+        var active = candidate === button;
+        candidate.classList.toggle('bg-indigo-600', active);
+        candidate.classList.toggle('text-white', active);
+        candidate.classList.toggle('border', !active);
+        candidate.classList.toggle('border-neutral-700', !active);
+        candidate.classList.toggle('bg-neutral-900', !active);
+        candidate.classList.toggle('text-gray-400', !active);
+      });
+      if (empty) empty.classList.toggle('hidden', visible !== 0);
+    });
+  });
+})();
+</script>
+{% endwith %}

@@ -73,42 +73,43 @@
     {% endif %}
   </div>
     {% if web_user %}
-    <!-- Progress stays visible without competing with the user's primary navigation. -->
-    <div class="mx-3 mt-3 grid grid-cols-2 overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950/55">
+    <!-- Keep both progression systems readable at the sidebar's narrow width. -->
+    <div class="mx-3 mt-3 overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950/55">
       <a href="{% url 'questlog_web_shop' %}"
-         class="group min-w-0 border-r border-neutral-800 px-3 py-2.5 hover:bg-neutral-800/70 transition"
+         class="group block min-w-0 border-b border-neutral-800 px-3 py-2.5 hover:bg-neutral-800/70 transition"
          title="View XP progress and spend Hero Points">
         <div class="flex items-center justify-between gap-2">
-          <span class="truncate text-[11px] font-bold text-gray-300 group-hover:text-white">
-            <i class="fas fa-star mr-1 text-amber-400"></i>Lv.{{ web_user.web_level|default:1 }}
+          <span class="text-xs font-bold text-white group-hover:text-amber-300">
+            <i class="fas fa-star mr-1.5 text-amber-400"></i>Level {{ web_user.web_level|default:1 }}
           </span>
-          <span class="shrink-0 text-[10px] font-semibold text-purple-400">{{ web_user.hero_points|default:0 }} HP</span>
+          <span class="shrink-0 text-[10px] font-semibold text-purple-300">{{ web_user.hero_points|default:0 }} Hero Points</span>
         </div>
         <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-800">
           <progress id="sidebar-xp-compact-bar" class="ql-progress ql-progress-xp h-full w-full" value="0" max="100"></progress>
         </div>
-        <p class="mt-1 truncate text-[9px] text-gray-600">{{ web_user.web_xp|default:0 }} XP</p>
+        <p class="mt-1 text-[10px] text-gray-500">{{ web_user.web_xp|default:0 }} XP earned</p>
       </a>
 
       {% with t=web_user.legacy_tier|default:1 %}
       <a href="{% url 'questlog_web_legacy' %}"
-         class="group min-w-0 px-3 py-2.5 hover:bg-neutral-800/70 transition"
-         title="View Legacy Mark progress">
-        <div class="flex items-center gap-1.5">
-          {% if t == 1 %}<img src="{% static 'img/legacy/Common.png' %}" alt="" class="h-4 w-4 object-contain">
-          {% elif t == 2 %}<img src="{% static 'img/legacy/Rare.png' %}" alt="" class="h-4 w-4 object-contain">
-          {% elif t == 3 %}<img src="{% static 'img/legacy/Epic.png' %}" alt="" class="h-4 w-4 object-contain">
-          {% elif t == 4 %}<img src="{% static 'img/legacy/Legendary.png' %}" alt="" class="h-4 w-4 object-contain">
-          {% else %}<img src="{% static 'img/legacy/Mythic.png' %}" alt="" class="h-4 w-4 object-contain">
-          {% endif %}
-          <span class="truncate text-[11px] font-bold text-gray-300 group-hover:text-white">
-            {% if t == 1 %}Wanderer{% elif t == 2 %}Ranger{% elif t == 3 %}Warden{% elif t == 4 %}Champion{% else %}Ascendant{% endif %}
+         class="group block min-w-0 px-3 py-2.5 hover:bg-neutral-800/70 transition"
+         title="View Legacy Rank progress">
+        <div class="flex items-center justify-between gap-2">
+          <span class="flex min-w-0 items-center gap-1.5 text-xs font-bold text-gray-200 group-hover:text-cyan-300">
+            {% if t == 1 %}<img src="{% static 'img/legacy/Common.png' %}" alt="" class="h-5 w-5 shrink-0 object-contain">
+            {% elif t == 2 %}<img src="{% static 'img/legacy/Rare.png' %}" alt="" class="h-5 w-5 shrink-0 object-contain">
+            {% elif t == 3 %}<img src="{% static 'img/legacy/Epic.png' %}" alt="" class="h-5 w-5 shrink-0 object-contain">
+            {% elif t == 4 %}<img src="{% static 'img/legacy/Legendary.png' %}" alt="" class="h-5 w-5 shrink-0 object-contain">
+            {% else %}<img src="{% static 'img/legacy/Mythic.png' %}" alt="" class="h-5 w-5 shrink-0 object-contain">
+            {% endif %}
+            <span>{% if t == 1 %}Wanderer{% elif t == 2 %}Ranger{% elif t == 3 %}Warden{% elif t == 4 %}Champion{% else %}Ascendant{% endif %}</span>
           </span>
+          <span class="shrink-0 text-[10px] font-semibold text-cyan-400">{{ web_user.legacy_score|default:0 }} points</span>
         </div>
         <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-800">
           <progress id="sidebar-legacy-compact-bar" class="ql-progress ql-progress-legacy ql-progress-tier-{{ t }} h-full w-full" value="0" max="100"></progress>
         </div>
-        <p class="mt-1 truncate text-[9px] text-gray-600">{{ web_user.legacy_score|default:0 }} Legacy</p>
+        <p class="mt-1 text-[10px] text-gray-500">Legacy Rank</p>
       </a>
       {% endwith %}
     </div>
@@ -155,7 +156,7 @@
       <p class="text-xs text-gray-500 mt-1">{{ web_user.web_xp|default:0 }} XP · <span class="text-purple-400/80">Hero Shop →</span></p>
     </a>
 
-    <!-- Legacy Mark widget -->
+    <!-- Legacy Rank widget -->
     {% with t=web_user.legacy_tier|default:1 %}
     <a href="{% url 'questlog_web_legacy' %}" class="block mx-2 mb-1 rounded-lg px-3 py-2 transition group border
       {% if t == 1 %}bg-neutral-800/60 hover:bg-neutral-700/60 border-neutral-700/50
@@ -171,7 +172,7 @@
         {% elif t == 4 %}<img src="{% static 'img/legacy/Legendary.png' %}" alt="Champion"   class="w-5 h-5 object-contain flex-shrink-0 drop-shadow-[0_0_4px_#fb923c]"><span class="text-xs text-orange-400 font-semibold group-hover:text-white transition">Champion</span>
         {% elif t == 5 %}<img src="{% static 'img/legacy/Mythic.png' %}"    alt="Ascendant"  class="w-5 h-5 object-contain flex-shrink-0 drop-shadow-[0_0_6px_#facc15]"><span class="text-xs text-yellow-400 font-semibold group-hover:text-white transition">Ascendant</span>
         {% endif %}
-        <span class="text-xs text-gray-600 ml-auto font-medium">Legacy Mark</span>
+        <span class="text-xs text-gray-600 ml-auto font-medium">Legacy Rank</span>
       </div>
       <!-- Progress bar - width + color calculated by inline script below -->
       <div class="w-full bg-neutral-700 rounded-full h-1.5 mb-1">
@@ -567,7 +568,7 @@
         <a href="{% url 'questlog_web_legacy' %}"
            class="nav-item {% if active_page == 'legacy' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
           <i class="fas fa-dragon text-gray-400 group-hover:text-cyan-400"></i>
-          <span>Legacy Mark</span>
+          <span>Legacy Rank</span>
         </a>
         <a href="{% url 'questlog_web_legacy_nominate' %}"
            class="nav-item flex items-center gap-3 pl-8 pr-3 py-1.5 rounded-lg text-xs transition group text-gray-500 hover:text-yellow-300">

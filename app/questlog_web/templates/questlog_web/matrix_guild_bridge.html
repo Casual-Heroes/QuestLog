@@ -1,13 +1,13 @@
-<!-- csp-static-style-migration -->
-<style nonce="{{ request.csp_nonce }}">
-[data-csp-style-642fb0646901] { width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block; }
-[data-csp-style-ad56f0e88ce0] { width:0.85em;height:0.85em;object-fit:contain;vertical-align:middle;margin-right:0.25rem; }
-</style>
 {% extends "questlog_web/matrix_base_guild.html" %}
 {% load static %}
 {% block title %}Chat Bridge - {{ space_name }}{% endblock %}
 
 {% block guild_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-642fb0646901] { width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block; }
+[data-csp-style-ad56f0e88ce0] { width:0.85em;height:0.85em;object-fit:contain;vertical-align:middle;margin-right:0.25rem; }
+</style>
 {% include "questlog/partials/custom_select.html" %}
 <div class="p-6 max-w-3xl">
 

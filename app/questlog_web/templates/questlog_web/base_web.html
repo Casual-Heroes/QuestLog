@@ -37,6 +37,12 @@
           <i class="fas fa-bullhorn text-amber-400"></i>
           What’s New
         </a>
+        <a href="{% url 'questlog_web_getting_started' %}"
+           {% if active_page == 'getting_started' %}aria-current="page"{% endif %}
+           class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold {% if active_page == 'getting_started' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %} transition">
+          <i class="fas fa-question-circle text-cyan-400"></i>
+          Getting Started
+        </a>
 
         <div class="relative" data-ql-dropdown>
           <button type="button" data-ql-dropdown-trigger aria-expanded="false"
@@ -64,7 +70,6 @@
                 {% if web_user %}
                 <a href="{% url 'questlog_web_messages' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-envelope w-4 text-center text-sky-400"></i>Messages</a>
                 {% endif %}
-                <a href="{% url 'questlog_web_getting_started' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-question-circle w-4 text-center text-cyan-400"></i>Getting Started</a>
                 <a href="{% url 'questlog_web_feedback' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-comment-dots w-4 text-center text-purple-400"></i>Give Feedback</a>
               </div>
             </div>
@@ -153,12 +158,9 @@
             <a href="{% url 'questlog_web_profile' %}#edit" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-neutral-800 transition">
               <i class="fas fa-cog text-xs text-gray-500"></i> Settings
             </a>
-            <a href="{% url 'questlog_web_getting_started' %}" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-neutral-800 transition">
-              <i class="fas fa-question-circle text-xs text-cyan-400"></i> Getting Started
-            </a>
             <div class="border-t border-neutral-700 my-1"></div>
             <a href="{% url 'questlog_web_legacy' %}" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-neutral-800 transition">
-              <i class="fas fa-dragon text-xs text-cyan-400"></i> Legacy & XP
+              <i class="fas fa-dragon text-xs text-cyan-400"></i> Legacy Rank &amp; XP
             </a>
             <a href="{% url 'questlog_web_shop' %}" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-neutral-800 transition">
               <i class="fas fa-gem text-xs text-purple-400"></i> Hero Shop
@@ -469,10 +471,33 @@ document.addEventListener('error', event => {
   };
 })();
 
-// Inline markdown renderer: **bold**, *italic*, <u>underline</u>, `code`, bare URLs
+// Inline markdown renderer: **bold**, *italic*, <u>underline</u>, `code`,
+// [label](https://example.com), and bare URLs.
 // Call AFTER escapeHtml - input is already escaped (& -> &amp;, < -> &lt; etc.)
 window.renderInlineMarkdown = function(text) {
-  return text
+  const maskedLinks = [];
+  text = text.replace(
+    /\[([^\]\n]{1,120})\]\((https?:\/\/[^\s<>"']+)\)/g,
+    function(match, label, url) {
+      // URLs that end in punctuation are almost always followed by prose.
+      // Keep a closing parenthesis only when it is balanced inside the URL.
+      let cleanUrl = url;
+      while (cleanUrl.endsWith(')') &&
+             (cleanUrl.match(/\(/g) || []).length <
+             (cleanUrl.match(/\)/g) || []).length) {
+        cleanUrl = cleanUrl.slice(0, -1);
+      }
+      const index = maskedLinks.length;
+      maskedLinks.push(
+        '<a href="' + cleanUrl + '" target="_blank" ' +
+        'rel="noopener noreferrer nofollow ugc" ' +
+        'class="text-indigo-400 hover:underline">' + label + '</a>'
+      );
+      return '\uE000' + index + '\uE001';
+    }
+  );
+
+  text = text
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
     .replace(/&lt;u&gt;(.+?)&lt;\/u&gt;/g, '<u>$1</u>')
@@ -483,8 +508,12 @@ window.renderInlineMarkdown = function(text) {
       // Strip trailing punctuation that was likely not part of the URL
       var clean = url.replace(/[.,;:!?)]+$/, '');
       var trail = url.slice(clean.length);
-      return '<a href="' + clean + '" target="_blank" rel="noopener noreferrer" class="text-indigo-400 hover:underline break-all">' + clean + '</a>' + trail;
+      return '<a href="' + clean + '" target="_blank" rel="noopener noreferrer nofollow ugc" class="text-indigo-400 hover:underline break-all">' + clean + '</a>' + trail;
     });
+
+  return text.replace(/\uE000(\d+)\uE001/g, function(match, index) {
+    return maskedLinks[Number(index)] || match;
+  });
 };
 
 // Global formatting toolbar helper.
@@ -520,6 +549,57 @@ window.createFormatBar = function(ta) {
   ta.classList.add('rounded-t-none');
   return bar;
 };
+
+// Discord-style link paste:
+// select plain text in a composer, paste an HTTP(S) URL, and keep the
+// selected words as the clickable label.
+document.addEventListener('paste', function(event) {
+  const textarea = event.target;
+  if (!(textarea instanceof HTMLTextAreaElement)) return;
+
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  if (start === end) return;
+
+  const label = textarea.value.slice(start, end);
+  if (!label.trim() || label.includes('\n') || label.includes(']')) return;
+
+  const pasted = (event.clipboardData?.getData('text/plain') || '').trim();
+  if (!pasted || /\s/.test(pasted)) return;
+
+  let url;
+  try {
+    url = new URL(pasted);
+  } catch (error) {
+    return;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+  event.preventDefault();
+  textarea.setRangeText(
+    '[' + label + '](' + url.href + ')',
+    start,
+    end,
+    'end'
+  );
+  textarea.dispatchEvent(new Event('input', {bubbles: true}));
+});
+
+function renderStoredInlineMarkdown(root) {
+  (root || document).querySelectorAll('[data-inline-markdown]').forEach(
+    function(element) {
+      if (element.dataset.inlineMarkdownRendered === '1') return;
+      const escaped = document.createElement('div');
+      escaped.textContent = element.textContent || '';
+      element.innerHTML = window.renderInlineMarkdown(escaped.innerHTML);
+      element.dataset.inlineMarkdownRendered = '1';
+    }
+  );
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  renderStoredInlineMarkdown(document);
+});
 
 function platformIconHtml(platform, extraClasses) {
   const cls = extraClasses || '';

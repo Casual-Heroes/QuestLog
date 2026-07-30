@@ -405,7 +405,7 @@ function buildCard(g) {
   const hrs = g.playtime_hours ? `<span class="text-cyan-400 text-[10px]">${Math.round(g.playtime_hours)} hrs</span>` : '';
   const fbUrl = '/api/library/cover-fallback/?name=' + encodeURIComponent(g.name) + (g.steam_app_id ? '&sid=' + g.steam_app_id : '');
   const img = cover
-    ? `<img src="${esc(cover)}" class="w-full aspect-[2/3] object-cover ${grayscaleCls}" loading="lazy" alt="${esc(g.name)}" data-image-fallback="${esc(fbUrl)}" data-hide-on-error data-error-show-selector=".no-cover">`
+    ? `<img src="${esc(cover)}" class="w-full aspect-[2/3] object-cover ${grayscaleCls}" loading="lazy" alt="${esc(g.name)}" data-steam-app-id="${esc(g.steam_app_id || '')}" data-image-fallback="${esc(fbUrl)}" data-hide-on-error data-error-show-selector=".no-cover">`
     : '';
   return `
   <div class="group relative rounded-xl overflow-hidden border ${borderCls} transition cursor-pointer ${opacityCls}" data-csp-click="openCardMenu(${g.id},event)">

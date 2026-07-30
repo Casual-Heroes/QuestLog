@@ -69,24 +69,26 @@ function buildGameTagHtml(tagName, steamId, coverUrl) {
   </span>`;
 }
 
+function postTimeAgo(timestamp) {
+  const seconds = Math.floor(Date.now() / 1000) - timestamp;
+  if (seconds < 60) return 'just now';
+  if (seconds < 3600) return Math.floor(seconds / 60) + 'm ago';
+  if (seconds < 86400) return Math.floor(seconds / 3600) + 'h ago';
+  if (seconds < 604800) return Math.floor(seconds / 86400) + 'd ago';
+  return new Date(timestamp * 1000).toLocaleDateString();
+}
+
 function renderPostCard(post, options = {}) {
   const showAuthor = options.showAuthor !== false;
   const currentUserId = options.currentUserId || null;
+  const editCharLimit = Number(options.editCharLimit)
+    || (options.isAdmin ? 6000 : 1000);
 
   function escapePost(str) {
     if (!str) return '';
     const div = document.createElement('div');
     div.textContent = str;
     return div.innerHTML;
-  }
-
-  function timeAgo(timestamp) {
-    const seconds = Math.floor(Date.now() / 1000) - timestamp;
-    if (seconds < 60) return 'just now';
-    if (seconds < 3600) return Math.floor(seconds / 60) + 'm ago';
-    if (seconds < 86400) return Math.floor(seconds / 3600) + 'h ago';
-    if (seconds < 604800) return Math.floor(seconds / 86400) + 'd ago';
-    return new Date(timestamp * 1000).toLocaleDateString();
   }
 
   function renderEmbed(post) {
@@ -201,6 +203,9 @@ function renderPostCard(post, options = {}) {
     const avatarEl = a.avatar_url
       ? `<img src="${escapePost(a.avatar_url)}" alt="" class="w-10 h-10 rounded-full object-cover flex-shrink-0 ${avatarGlow}">`
       : `<div class="w-10 h-10 rounded-full bg-indigo-700 flex items-center justify-center text-white font-bold text-sm flex-shrink-0 select-none ${avatarGlow}">${escapePost((a.display_name || a.username || '?').charAt(0).toUpperCase())}</div>`;
+    const joinedLabel = post.post_type === 'member_joined'
+      ? '<span class="text-gray-300 text-sm font-medium">just joined QuestLog</span>'
+      : `${flairBadge}${rankBadge}${vipBadge}${ffxivBadge}`;
     return `
     <div class="flex items-center gap-3 mb-3">
       <a href="/u/${escapePost(a.username)}/">
@@ -210,9 +215,9 @@ function renderPostCard(post, options = {}) {
         <div class="flex items-center flex-wrap gap-x-1">
           <a href="/u/${escapePost(a.username)}/" class="text-white font-semibold text-sm hover:underline">
             ${escapePost(a.display_name || a.username)}
-          </a>${flairBadge}${rankBadge}${vipBadge}${ffxivBadge}
+          </a>${joinedLabel}
         </div>
-        <p class="text-gray-500 text-xs">@${escapePost(a.username)} &middot; ${timeAgo(post.created_at)}</p>
+        <p class="text-gray-500 text-xs">@${escapePost(a.username)} &middot; ${postTimeAgo(post.created_at)}</p>
         ${(playingBadge || liveBadge) ? `<div class="flex flex-col gap-0">${playingBadge}${liveBadge}</div>` : ''}
       </div>
       ${post.is_pinned ? '<span class="text-yellow-400 text-xs font-semibold"><i class="fas fa-thumbtack mr-0.5"></i>Pinned</span>' : ''}
@@ -245,7 +250,9 @@ function renderPostCard(post, options = {}) {
   const COLLAPSE_CHAR_THRESHOLD = 500; // chars before collapsing
   const _contentLines = (post.content || '').split('\n').length;
   const _contentLong = _contentLines > COLLAPSE_LINE_THRESHOLD || (post.content || '').length > COLLAPSE_CHAR_THRESHOLD;
-  const contentHtml = _showContent
+  const contentHtml = post.post_type === 'member_joined'
+    ? `<div class="rounded-lg border border-indigo-500/20 bg-indigo-950/20 px-4 py-3 text-sm text-indigo-100 mb-3"><i class="fas fa-gamepad mr-2 text-indigo-400"></i>${formatContent(post.content || 'Welcome to QuestLog.')}</div>`
+    : _showContent
     ? (_contentLong
       ? `<div class="post-content-collapse" data-expanded="false">
            <div class="post-content-text text-gray-200 text-sm whitespace-pre-wrap mb-1 post-content-clamp" data-csp-style-5eb730f2fb27>${formatContent(post.content)}</div>
@@ -294,12 +301,14 @@ function renderPostCard(post, options = {}) {
   const likedClass = post.liked_by_me ? 'text-red-400' : 'text-gray-500 hover:text-red-400';
   const likeIcon = post.liked_by_me ? 'fas fa-heart' : 'far fa-heart';
 
-  const isOwnerOrAdmin = currentUserId && (post.author && post.author.id === currentUserId || options.isAdmin);
+  const isOwnerOrAdmin = post.post_type !== 'member_joined'
+    && currentUserId
+    && (post.author && post.author.id === currentUserId || options.isAdmin);
 
   // "Edited" badge - shows timestamp of last edit, clickable to reveal history
   const editedBadge = post.edited_at
     ? `<button data-csp-click="showEditHistory(event, ${post.id})" class="text-gray-500 hover:text-gray-300 text-xs transition" title="View edit history">
-        <i class="fas fa-pencil-alt text-[10px] mr-0.5"></i>edited ${timeAgo(post.edited_at)}
+        <i class="fas fa-pencil-alt text-[10px] mr-0.5"></i>edited ${postTimeAgo(post.edited_at)}
        </button>`
     : '';
 
@@ -315,7 +324,7 @@ function renderPostCard(post, options = {}) {
       <div id="edit-area-${post.id}" class="hidden mb-3">
         <textarea id="edit-textarea-${post.id}"
           class="w-full bg-neutral-800 border border-indigo-500 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none resize-none"
-          rows="4" maxlength="3000"
+          rows="4" maxlength="${editCharLimit}"
           data-csp-input="autoExpandTextarea(this)">${escapePost(post.content || '')}</textarea>
         <!-- Edit toolbar - matches composer bar -->
         <div class="mt-2 border-t border-neutral-700 pt-2">
@@ -379,7 +388,7 @@ function renderPostCard(post, options = {}) {
               <button data-csp-click="toggleEditGameSearch(${post.id})" class="flex items-center gap-1.5 text-gray-500 hover:text-indigo-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition">
                 <i class="fas fa-gamepad"></i><span class="ml-1">Game</span>
               </button>
-              <span class="text-gray-600 text-xs ml-2" id="edit-char-count-${post.id}">${(post.content || '').length}/3000</span>
+              <span class="text-gray-600 text-xs ml-2" id="edit-char-count-${post.id}">${(post.content || '').length}/${editCharLimit}</span>
             </div>
             <div class="flex items-center gap-2">
               <button data-csp-click="cancelPostEdit(${post.id})" class="text-gray-400 hover:text-white text-xs px-3 py-1.5 rounded-lg transition">Cancel</button>
@@ -412,7 +421,7 @@ function renderPostCard(post, options = {}) {
         </button>` : ''}
         <span class="ml-auto flex items-center gap-2">
           <span class="edited-badge-slot">${editedBadge}</span>
-          <span class="text-gray-600 text-xs">${timeAgo(post.created_at)}</span>
+          <span class="text-gray-600 text-xs">${postTimeAgo(post.created_at)}</span>
         </span>
       </div>
       <div id="comments-${post.id}" class="hidden mt-3 border-t border-neutral-800 pt-3"></div>
@@ -422,9 +431,17 @@ function renderPostCard(post, options = {}) {
 // Post card click - navigate to permalink unless clicking a button/link/input
 function postCardClick(event, postId, publicId) {
   if (event.target.closest('button, a, input, textarea, [onclick]:not(.post-card)')) return;
+
+  // A mouse drag used to select post or comment text still produces a click
+  // event when the button is released. Do not treat that as permalink
+  // navigation or the browser will discard the selection and any active edit.
+  const selection = window.getSelection ? window.getSelection() : null;
+  if (selection && !selection.isCollapsed && selection.toString().trim()) return;
+
   const slug = publicId || postId;
-  if (window.location.pathname === `post/${slug}/`) return;
-  window.location.href = `/post/${slug}/`;
+  const postPath = `/post/${encodeURIComponent(String(slug))}/`;
+  if (window.location.pathname === postPath) return;
+  window.location.href = postPath;
 }
 
 // Pin toggle
@@ -467,16 +484,18 @@ function startPostEdit(event, postId, btn) {
   autoExpandTextarea(textarea);
   // char count - guard against stacking listeners on repeat opens
   const counter = document.getElementById(`edit-char-count-${postId}`);
-  if (counter) counter.textContent = `${textarea.value.length} / 3000`;
+  const maxLength = textarea.maxLength > 0 ? textarea.maxLength : 1000;
+  if (counter) counter.textContent = `${textarea.value.length} / ${maxLength}`;
   if (!textarea._charCountBound) {
     textarea._charCountBound = true;
     textarea.addEventListener('input', () => {
-      if (counter) counter.textContent = `${textarea.value.length} / 3000`;
+      if (counter) counter.textContent = `${textarea.value.length} / ${maxLength}`;
     });
   }
   // Pre-populate game tag from post data if present
   const state = _editStateFor(postId);
   state.gameTagCleared = false;
+  state.gameTagChanged = false;
   const postCard = card;
   const existingTagWrap = postCard.querySelector('.post-game-tag-wrap');
   const existingTagName = postCard.dataset.gameTagName || '';
@@ -689,7 +708,10 @@ function searchEditGames(postId, query) {
 }
 
 function selectEditGameTag(postId, id, name, steamId, coverUrl) {
-  _editStateFor(postId).gameTag = { id, name, steam_id: steamId, cover_url: coverUrl || null };
+  const state = _editStateFor(postId);
+  state.gameTag = { id, name, steam_id: steamId, cover_url: coverUrl || null };
+  state.gameTagChanged = true;
+  state.gameTagCleared = false;
   document.getElementById(`edit-game-tag-name-${postId}`).textContent = name;
   document.getElementById(`edit-game-tag-${postId}`).classList.remove('hidden');
   document.getElementById(`edit-game-search-${postId}`).classList.add('hidden');
@@ -698,6 +720,7 @@ function selectEditGameTag(postId, id, name, steamId, coverUrl) {
 function clearEditGameTag(postId) {
   const state = _editStateFor(postId);
   state.gameTag = null;
+  state.gameTagChanged = true;
   state.gameTagCleared = true;
   document.getElementById(`edit-game-tag-${postId}`).classList.add('hidden');
 }
@@ -729,11 +752,26 @@ async function savePostEdit(postId) {
   const newContent = textarea.value.trim();
   if (!newContent) return;
   const state = _editStateFor(postId);
-  const saveBtn = document.querySelector(`#edit-area-${postId} button[onclick^="savePostEdit"]`);
+  if (state.saving) return;
+  state.saving = true;
+  const saveBtn = document.querySelector(
+    `#edit-area-${postId} button[data-csp-click="savePostEdit(${postId})"]`
+  );
   if (saveBtn) { saveBtn.disabled = true; saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin text-xs"></i> Saving...'; }
   try {
+    const readEditResponse = async response => {
+      const responseType = response.headers.get('content-type') || '';
+      if (!responseType.includes('application/json')) {
+        throw new Error(`The server could not save this edit (HTTP ${response.status}).`);
+      }
+      const payload = await response.json();
+      if (!response.ok || !payload.success) {
+        throw new Error(payload.error || `The server could not save this edit (HTTP ${response.status}).`);
+      }
+      return payload;
+    };
     const body = { content: newContent };
-    if (state.gameTag) {
+    if (state.gameTagChanged && state.gameTag) {
       body.game_tag_id = state.gameTag.id;
       body.game_tag_name = state.gameTag.name;
       if (state.gameTag.steam_id) body.game_tag_steam_id = state.gameTag.steam_id;
@@ -747,15 +785,20 @@ async function savePostEdit(postId) {
       const fd = new FormData();
       fd.append('content', newContent);
       state.newImages.forEach(f => fd.append('images', f));
-      if (state.gameTag) { fd.append('game_tag_id', state.gameTag.id); fd.append('game_tag_name', state.gameTag.name); }
+      if (state.gameTagChanged && state.gameTag) {
+        fd.append('game_tag_id', state.gameTag.id);
+        fd.append('game_tag_name', state.gameTag.name);
+      } else if (state.gameTagCleared) {
+        fd.append('clear_game_tag', 'true');
+      }
       const uploadRes = await csrfFetch(`/api/posts/${postId}/edit/`, { method: 'PUT', body: fd });
-      const uploadData = await uploadRes.json();
-      if (uploadData.success && uploadData.post) {
+      const uploadData = await readEditResponse(uploadRes);
+      if (uploadData.post) {
         _finishEditUpdate(postId, uploadData.post);
         delete _editState[postId];
         cancelPostEdit(postId);
-      } else { showToast(uploadData.error || 'Save failed', true); }
-      if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = '<i class="fas fa-paper-plane text-xs"></i>Save'; }
+        showToast('Post updated');
+      }
       return;
     }
 
@@ -764,8 +807,8 @@ async function savePostEdit(postId) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    const data = await res.json();
-    if (data.success && data.post) {
+    const data = await readEditResponse(res);
+    if (data.post) {
       // Re-render just the content area and edited badge
       const card = document.querySelector(`.post-card[data-post-id="${postId}"]`);
       if (card) {
@@ -777,13 +820,16 @@ async function savePostEdit(postId) {
       delete _editState[postId];
       cancelPostEdit(postId);
       showToast('Post updated');
-    } else {
-      showToast(data.error || 'Failed to save', true);
-      if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = '<i class="fas fa-paper-plane text-xs"></i>Save'; }
     }
   } catch(e) {
-    showToast('Failed to save edit', true);
-    if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = '<i class="fas fa-paper-plane text-xs"></i>Save'; }
+    console.error('Post edit failed:', e);
+    showToast(e.message || 'Failed to save edit', true);
+  } finally {
+    state.saving = false;
+    if (saveBtn && document.contains(saveBtn)) {
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = '<i class="fas fa-paper-plane text-xs"></i>Save';
+    }
   }
 }
 
@@ -814,7 +860,7 @@ function _finishEditUpdate(postId, post) {
   card.dataset.gameTagId = post.game_tag_id || '';
   const badgeSlot = card.querySelector('.edited-badge-slot');
   if (badgeSlot && post.edited_at) {
-    badgeSlot.innerHTML = `<button data-csp-click="showEditHistory(event, ${postId})" class="text-gray-500 hover:text-gray-300 text-xs transition"><i class="fas fa-pencil-alt text-[10px] mr-0.5"></i>edited ${timeAgo(post.edited_at)}</button>`;
+    badgeSlot.innerHTML = `<button data-csp-click="showEditHistory(event, ${postId})" class="text-gray-500 hover:text-gray-300 text-xs transition"><i class="fas fa-pencil-alt text-[10px] mr-0.5"></i>edited ${postTimeAgo(post.edited_at)}</button>`;
   }
 }
 
@@ -1525,7 +1571,8 @@ async function quickFollow(userId, btn) {
 
 // Share / copy link
 function sharePost(publicId) {
-  const shareUrl = `${location.origin}post/${publicId}/`;
+  const postPath = `/post/${encodeURIComponent(String(publicId))}/`;
+  const shareUrl = new URL(postPath, location.origin).href;
 
   if (navigator.share) {
     navigator.share({ title: 'QuestLog Post', url: shareUrl }).catch(() => {});

@@ -1173,7 +1173,7 @@ function buildJoinUpdateContent(currentSelections) {
   document.getElementById('joinUpdateContent').innerHTML = `
     <div class="flex items-center gap-3">
       ${g.game_image_url
-        ? `<img src="${escapeHtml(g.game_image_url)}" alt="" class="w-10 h-14 rounded object-cover flex-shrink-0">`
+        ? `<img src="${escapeHtml(g.game_image_url)}" alt="" class="w-10 h-14 rounded object-cover flex-shrink-0" data-hide-on-error>`
         : `<div class="w-10 h-14 bg-neutral-700 rounded flex items-center justify-center flex-shrink-0"><i class="fas fa-gamepad text-gray-500"></i></div>`}
       <div>
         <p class="text-green-400 text-sm font-medium">${escapeHtml(g.game_name)}</p>
@@ -2025,7 +2025,7 @@ window.lfgReplySearchGame = function(q, postId) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'w-full flex items-center gap-2 px-3 py-1.5 hover:bg-neutral-800 text-left text-xs text-white transition';
-        btn.innerHTML = (g.cover_url ? '<img src="' + escapeHtml(g.cover_url) + '" class="w-5 h-7 object-cover rounded flex-shrink-0">' : '<div class="w-5 h-7 bg-neutral-700 rounded flex-shrink-0"></div>') + '<span class="truncate">' + escapeHtml(g.name) + '</span>';
+        btn.innerHTML = (g.cover_url ? '<img src="' + escapeHtml(g.cover_url) + '" class="w-5 h-7 object-cover rounded flex-shrink-0" data-steam-app-id="' + escapeHtml(g.steam_id || '') + '" data-hide-on-error>' : '<div class="w-5 h-7 bg-neutral-700 rounded flex-shrink-0"></div>') + '<span class="truncate">' + escapeHtml(g.name) + '</span>';
         btn.addEventListener('mousedown', function(e) {
           e.preventDefault();
           lfgReplySelectGame(g.name, g.steam_id || null, postId);
@@ -2205,7 +2205,7 @@ window.lfgSearchGame = function(q) {
         btn.className = 'w-full flex items-center gap-2.5 px-3 py-2 hover:bg-neutral-800 text-left text-sm text-white transition';
         btn.dataset.name = g.name;
         btn.dataset.steamId = g.steam_id || '';
-        btn.innerHTML = (g.cover_url ? '<img src="' + escapeHtml(g.cover_url) + '" class="w-6 h-8 object-cover rounded flex-shrink-0">' : '<div class="w-6 h-8 bg-neutral-700 rounded flex-shrink-0"></div>')
+        btn.innerHTML = (g.cover_url ? '<img src="' + escapeHtml(g.cover_url) + '" class="w-6 h-8 object-cover rounded flex-shrink-0" data-steam-app-id="' + escapeHtml(g.steam_id || '') + '" data-hide-on-error>' : '<div class="w-6 h-8 bg-neutral-700 rounded flex-shrink-0"></div>')
           + '<span class="truncate">' + escapeHtml(g.name) + '</span>';
         btn.addEventListener('mousedown', function(e) {
           e.preventDefault();
