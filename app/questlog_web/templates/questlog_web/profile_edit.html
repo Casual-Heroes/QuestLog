@@ -61,15 +61,26 @@
                    class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-blue-500 focus:outline-none">
           </div>
           <div class="md:col-span-2">
-            <label class="text-sm text-gray-300 mb-2 block">Profile Banner URL</label>
-            <input type="url" id="bannerUrl" value="{{ web_user.banner_url|default:'' }}"
-                   placeholder="Paste any image URL for your profile banner"
-                   class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-blue-500 focus:outline-none">
-            {% if web_user.banner_url %}
-            <div class="mt-2 rounded-lg overflow-hidden h-16 bg-neutral-800">
-              <img src="{{ web_user.banner_url }}" class="w-full h-full object-cover" data-hide-parent-on-error>
+            <label class="text-sm text-gray-300 mb-2 block">Profile Banner</label>
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+              <input type="file" id="profileBannerFileInput"
+                     accept="image/jpeg,image/png,image/gif,image/webp"
+                     class="hidden" data-csp-change="uploadProfileBanner(this)">
+              <button type="button" data-open-file-input="profileBannerFileInput"
+                      class="bg-neutral-700 hover:bg-neutral-600 text-white px-3 py-2 rounded text-sm transition">
+                <i class="fas fa-upload mr-1"></i>Upload Banner
+              </button>
+              <span class="text-xs text-gray-500">Maximum 5 MB.</span>
+              <span id="profileBannerStatus" class="text-xs text-gray-500"></span>
             </div>
-            {% endif %}
+            <input type="url" id="bannerUrl" value="{{ web_user.banner_url|default:'' }}"
+                   placeholder="Or paste a banner URL"
+                   class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-blue-500 focus:outline-none">
+            <div id="profileBannerPreviewWrap" class="mt-2 rounded-lg overflow-hidden h-20 bg-neutral-800">
+              {% if web_user.banner_url %}
+              <img src="{{ web_user.banner_url }}" class="w-full h-full object-cover" data-hide-parent-on-error>
+              {% endif %}
+            </div>
           </div>
         </div>
       </div>
@@ -379,6 +390,43 @@ async function executeDelete() {
     btn.disabled = false;
     btn.innerHTML = '<i class="fas fa-trash-alt mr-1"></i>Permanently Delete';
   }
+}
+
+async function uploadProfileBanner(input) {
+  if (!input.files || !input.files[0]) return;
+  const status = document.getElementById('profileBannerStatus');
+  status.textContent = 'Uploading...';
+  status.className = 'text-xs text-gray-400';
+  const formData = new FormData();
+  formData.append('image', input.files[0]);
+
+  try {
+    const response = await csrfFetch('/api/upload/banner/', {
+      method: 'POST',
+      headers: { 'Accept': 'application/json' },
+      body: formData,
+    });
+    const result = await response.json();
+    if (response.ok && result.success && result.banner_url) {
+      document.getElementById('bannerUrl').value = result.banner_url;
+      const previewWrap = document.getElementById('profileBannerPreviewWrap');
+      previewWrap.replaceChildren();
+      const preview = document.createElement('img');
+      preview.src = result.banner_url;
+      preview.alt = 'Profile banner';
+      preview.className = 'w-full h-full object-cover';
+      previewWrap.appendChild(preview);
+      status.textContent = 'Banner updated!';
+      status.className = 'text-xs text-green-400';
+    } else {
+      status.textContent = result.error || 'Banner upload failed.';
+      status.className = 'text-xs text-red-400';
+    }
+  } catch (error) {
+    status.textContent = 'Banner upload failed. Please try again.';
+    status.className = 'text-xs text-red-400';
+  }
+  input.value = '';
 }
 
 document.getElementById('editProfileForm').addEventListener('submit', async (e) => {

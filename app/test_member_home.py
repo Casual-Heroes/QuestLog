@@ -1,16 +1,25 @@
 import json
 import re
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.test import RequestFactory, SimpleTestCase
+from django.http import HttpResponse
 from django.template.loader import render_to_string
 
 from app.questlog_web.views_pages import (
     api_member_home_interaction,
+    member_people_suggestions,
     _questlog_destination_card,
     _questlog_game_destination,
     _steam_library_cover,
+)
+from app.questlog_web.game_artwork import normalize_game_artwork_url
+from app.questlog_web.views_game_library import (
+    _cover_fallback_cache,
+    _cover_search_names,
+    api_cover_fallback,
 )
 
 
@@ -53,6 +62,74 @@ class MemberHomeDestinationTests(SimpleTestCase):
             '1245620/library_600x900.jpg',
         )
         self.assertEqual(_steam_library_cover(None), '')
+
+    def test_artwork_normalization_keeps_igdb_and_repairs_steam_gaps(self):
+        igdb_url = (
+            'http://images.igdb.com/igdb/image/upload/'
+            't_cover_big/co1r7f.jpg'
+        )
+        self.assertEqual(
+            normalize_game_artwork_url(igdb_url),
+            igdb_url.replace('http://', 'https://'),
+        )
+        self.assertEqual(
+            normalize_game_artwork_url('', 1245620),
+            'https://shared.steamstatic.com/store_item_assets/steam/apps/'
+            '1245620/library_600x900.jpg',
+        )
+        self.assertEqual(
+            normalize_game_artwork_url('https://untrusted.example/game.jpg'),
+            '',
+        )
+        self.assertEqual(
+            normalize_game_artwork_url('/static/img/games/example.png'),
+            '/static/img/games/example.png',
+        )
+
+    def test_profile_library_fallback_starts_hidden(self):
+        template = (
+            Path(__file__).resolve().parent
+            / 'questlog_web'
+            / 'templates'
+            / 'questlog_web'
+            / 'public_profile.html'
+        ).read_text(encoding='utf-8')
+        self.assertIn(
+            'class="no-cover-ph hidden w-full h-full',
+            template,
+        )
+
+    def test_test_realm_names_retry_with_the_canonical_game_name(self):
+        self.assertEqual(
+            _cover_search_names(
+                'Pantheon: Rise of the Fallen (Public Test Realm)'
+            ),
+            [
+                'Pantheon: Rise of the Fallen (Public Test Realm)',
+                'Pantheon: Rise of the Fallen',
+            ],
+        )
+
+    def test_cached_cover_miss_redirects_to_a_clean_placeholder(self):
+        view = api_cover_fallback
+        while hasattr(view, '__wrapped__'):
+            view = view.__wrapped__
+        name = 'Missing Steam Test Title'
+        cache_key = f'{name.casefold()}:123'
+        _cover_fallback_cache[cache_key] = None
+        try:
+            response = view(RequestFactory().get(
+                '/api/library/cover-fallback/',
+                {'name': name, 'sid': '123'},
+            ))
+        finally:
+            _cover_fallback_cache.pop(cache_key, None)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response['Location'],
+            '/static/questlog_web/img/game-cover-placeholder.svg',
+        )
 
 
 class MemberHomeInteractionTests(SimpleTestCase):
@@ -97,6 +174,57 @@ class MemberHomeInteractionTests(SimpleTestCase):
         response = self.view(request)
 
         self.assertEqual(response.status_code, 400)
+
+
+class MemberPeopleSuggestionTests(SimpleTestCase):
+    def test_refresh_partial_is_not_cached(self):
+        view = member_people_suggestions
+        while hasattr(view, '__wrapped__'):
+            view = view.__wrapped__
+        request = RequestFactory().get(
+            '/discover/people-suggestions/?fragment=1'
+        )
+        request.web_user = SimpleNamespace(id=42)
+        state = {
+            'featured_gamers': [],
+            'newcomers': [],
+            'self_preview': None,
+        }
+
+        with patch(
+            'app.questlog_web.views_pages._build_member_people_state',
+            return_value=state,
+        ), patch(
+            'app.questlog_web.views_pages.render',
+            return_value=HttpResponse(
+                '<div id="member-people-suggestions"></div>'
+            ),
+        ) as render:
+            response = view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Cache-Control'], 'no-store')
+        self.assertIn(
+            'id="member-people-suggestions"',
+            response.content.decode('utf-8'),
+        )
+        render.assert_called_once_with(
+            request,
+            'questlog_web/partials/member_people_suggestions.html',
+            {'member_people': state},
+        )
+
+    def test_direct_navigation_redirects_to_full_find_players_page(self):
+        view = member_people_suggestions
+        while hasattr(view, '__wrapped__'):
+            view = view.__wrapped__
+        request = RequestFactory().get('/discover/people-suggestions/')
+        request.web_user = SimpleNamespace(id=42)
+
+        response = view(request)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], '/gamers/')
 
 
 class GuestHomeTests(SimpleTestCase):

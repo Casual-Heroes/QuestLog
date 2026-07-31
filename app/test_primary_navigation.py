@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 from types import SimpleNamespace
 
 from django.template.loader import render_to_string
@@ -110,3 +111,139 @@ class PrimaryNavigationHubTests(SimpleTestCase):
     def test_navigation_does_not_add_inline_event_handlers(self):
         html = self.render_navigation()
         self.assertIsNone(re.search(r'\son(?:click|change|keydown)=', html))
+
+    def test_community_is_first_group_and_my_questlog_is_last_group(self):
+        html = self.render_navigation()
+        community = html.index('>Community</p>')
+        find_players = html.index('>Find Players</p>')
+        game_hubs = html.index('>Game Hubs</p>')
+        my_questlog = html.index('>My QuestLog</p>')
+        self.assertLess(community, find_players)
+        self.assertLess(find_players, game_hubs)
+        self.assertLess(game_hubs, my_questlog)
+
+    def test_community_navigation_includes_network_leaderboard(self):
+        html = self.render_navigation(active_page='leaderboard')
+        self.assertIn('href="/leaderboard/"', html)
+        self.assertIn('>Leaderboard</span>', html)
+
+    def test_getting_started_is_a_top_level_mobile_navigation_item(self):
+        html = self.render_navigation(active_page='getting_started')
+        home_position = html.index('>Home</span>')
+        getting_started_position = html.index('>Getting Started</span>')
+        community_position = html.index('>Community</p>')
+
+        self.assertLess(home_position, getting_started_position)
+        self.assertLess(getting_started_position, community_position)
+        self.assertIn('href="/getting-started/"', html)
+        self.assertIn('aria-current="page"', html)
+
+
+class DesktopHeaderNavigationTests(SimpleTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.template = (
+            Path(__file__).resolve().parent
+            / 'questlog_web'
+            / 'templates'
+            / 'questlog_web'
+            / 'base_web.html'
+        ).read_text(encoding='utf-8')
+
+    def test_getting_started_is_visible_before_more(self):
+        shortcuts = self.template.split(
+            '<nav aria-label="QuestLog shortcuts"',
+            1,
+        )[1].split('</nav>', 1)[0]
+
+        self.assertIn("questlog_web_getting_started", shortcuts)
+        self.assertLess(
+            shortcuts.index('Getting Started'),
+            shortcuts.index('More'),
+        )
+        self.assertEqual(
+            shortcuts.count("questlog_web_getting_started"),
+            1,
+        )
+
+
+class FeedCreateExperienceTests(SimpleTestCase):
+    def feed_template(self):
+        return (
+            Path(__file__).resolve().parent
+            / 'questlog_web'
+            / 'templates'
+            / 'questlog_web'
+            / 'feed.html'
+        ).read_text(encoding='utf-8')
+
+    def test_feed_keeps_full_composer_visible_and_create_opens_menu(self):
+        template = self.feed_template()
+        self.assertIn(
+            'id="composer-card" class="overflow-hidden rounded-xl',
+            template,
+        )
+        self.assertIn(
+            'data-csp-click="openQuestlogCreate()"',
+            template,
+        )
+        self.assertNotIn(
+            'data-csp-click="openQuestlogCreate(\'post\')"',
+            template,
+        )
+
+    def test_feed_tabs_appear_before_the_composer(self):
+        template = self.feed_template()
+        self.assertLess(
+            template.index('data-feed-tab="global"'),
+            template.index('id="composer-card"'),
+        )
+
+    def test_new_players_replaces_newcomer_posts(self):
+        template = self.feed_template()
+        self.assertIn('data-feed-tab="new_players"', template)
+        self.assertIn('>New Players', template)
+        self.assertIn('mode=new_players', template)
+        self.assertNotIn('No newcomer posts yet', template)
+
+    def test_emoji_category_does_not_depend_on_global_event(self):
+        template = self.feed_template()
+        self.assertIn(
+            'function showEmojiCategory(cat, selectedButton = null)',
+            template,
+        )
+        self.assertIn('data-emoji-category="gaming"', template)
+        self.assertNotIn(
+            "event.target.closest('.emoji-cat-btn').className",
+            template,
+        )
+
+    def test_composer_pickers_have_direct_button_bindings(self):
+        template = self.feed_template()
+        for button_id, panel_id in (
+            ('feed-gif-picker-button', 'gif-picker'),
+            ('feed-emoji-picker-button', 'emoji-picker'),
+            ('feed-game-picker-button', 'game-search-row'),
+        ):
+            with self.subTest(button_id=button_id):
+                self.assertIn(f'id="{button_id}"', template)
+                self.assertIn(f'aria-controls="{panel_id}"', template)
+
+        self.assertIn('bindComposerPickerButtons();', template)
+        self.assertIn(
+            "button.addEventListener('click', event =>",
+            template,
+        )
+        self.assertNotIn(
+            'data-csp-click="toggleGifPicker()"',
+            template,
+        )
+        self.assertNotIn(
+            'data-csp-click="toggleEmojiPicker()"',
+            template,
+        )
+        self.assertNotIn(
+            'data-csp-click="toggleGameSearch()"',
+            template,
+        )

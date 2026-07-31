@@ -38,7 +38,8 @@
     {% if comment.is_deleted %}
     <p class="text-sm text-gray-600 italic">[deleted]</p>
     {% else %}
-    <p class="text-sm text-gray-300 whitespace-pre-wrap">{{ comment.content }}</p>
+    <p class="text-sm text-gray-300 whitespace-pre-wrap"
+       data-inline-markdown>{{ comment.content }}</p>
 
     {# Actions #}
     <div class="flex items-center gap-3 mt-2 text-xs text-gray-500">

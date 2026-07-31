@@ -744,7 +744,7 @@ _runOnReady(function() {
         ? `<span class="text-xs text-blue-400 font-medium flex-shrink-0">${count} member${count === 1 ? '' : 's'}</span>`
         : '';
       if (g.cover_url) {
-        btn.innerHTML = `<img src="${escapeHtml(g.cover_url)}" class="w-6 h-8 rounded object-cover flex-shrink-0"><span class="truncate max-w-[140px]">${escapeHtml(g.name)}</span>${badge}`;
+        btn.innerHTML = `<img src="${escapeHtml(g.cover_url)}" class="w-6 h-8 rounded object-cover flex-shrink-0" data-steam-app-id="${escapeHtml(g.steam_id || '')}" data-hide-on-error><span class="truncate max-w-[140px]">${escapeHtml(g.name)}</span>${badge}`;
       } else {
         btn.innerHTML = `<i class="fas fa-gamepad text-gray-500 text-sm flex-shrink-0"></i><span class="truncate max-w-[140px]">${escapeHtml(g.name)}</span>${badge}`;
       }
@@ -826,7 +826,7 @@ function renderGameResults(games, query) {
       item.className = 'w-full flex items-center gap-3 px-4 py-3 hover:bg-neutral-700 transition text-left border-b border-neutral-700/50 last:border-0';
       item.innerHTML = `
         ${game.cover_url
-          ? `<img src="${escapeHtml(game.cover_url)}" class="w-10 h-14 rounded object-cover flex-shrink-0">`
+          ? `<img src="${escapeHtml(game.cover_url)}" class="w-10 h-14 rounded object-cover flex-shrink-0" data-steam-app-id="${escapeHtml(game.steam_id || '')}" data-hide-on-error>`
           : `<div class="w-10 h-14 rounded bg-neutral-600 flex items-center justify-center flex-shrink-0"><i class="fas fa-gamepad text-gray-400 text-sm"></i></div>`
         }
         <div class="min-w-0">

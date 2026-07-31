@@ -66,16 +66,13 @@
     <div class="mt-3 flex flex-wrap gap-1.5 text-[9px]">
       <span class="rounded-full bg-amber-500/10 px-2 py-1 font-semibold text-amber-300"><i class="fas fa-star mr-1"></i>Lv {{ member.level }}</span>
       <span class="rounded-full bg-neutral-800 px-2 py-1 text-gray-400">{{ member.follower_count }} follower{{ member.follower_count|pluralize }}</span>
-      {% if member.common_games %}
-      <span class="rounded-full bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-300">{{ member.common_games }} in common</span>
-      {% endif %}
     </div>
 
     {% if member.top_games %}
     <div class="mt-3 flex flex-wrap gap-1.5 border-t border-neutral-800 pt-3">
       {% for game in member.top_games|slice:":3" %}
       <span class="inline-flex min-w-0 items-center gap-1.5 rounded-md bg-neutral-950/80 px-2 py-1 text-[10px] text-gray-300">
-        {% if game.cover_url %}<img src="{{ game.cover_url }}" alt="" class="h-3.5 w-3.5 rounded object-cover">{% else %}<i class="fas fa-gamepad text-[8px] text-gray-600"></i>{% endif %}
+        {% if game.cover_url %}<img src="{{ game.cover_url }}" alt="" class="h-3.5 w-3.5 rounded object-cover" data-hide-on-error>{% else %}<i class="fas fa-gamepad text-[8px] text-gray-600"></i>{% endif %}
         <span class="max-w-24 truncate">{{ game.name }}</span>
       </span>
       {% endfor %}

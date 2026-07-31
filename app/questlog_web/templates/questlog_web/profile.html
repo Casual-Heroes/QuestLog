@@ -10,7 +10,7 @@
 [data-csp-style-a13003aa01d9] { height:4.5rem }
 </style>
 
-<div x-data="{ tab: window.location.hash === '#library' ? 'library' : window.location.hash === '#connected' ? 'connected' : window.location.hash === '#edit' ? 'edit' : window.location.hash === '#achievements' ? 'achievements' : window.location.hash === '#dev' ? 'dev' : 'overview' }" class="max-w-4xl mx-auto px-4 pb-10">
+<div x-data="{ tab: window.location.hash === '#library' ? 'library' : window.location.hash === '#connected' ? 'connected' : window.location.hash === '#edit' ? 'edit' : window.location.hash === '#content' ? 'content' : window.location.hash === '#achievements' ? 'achievements' : window.location.hash === '#dev' ? 'dev' : 'overview' }" class="max-w-4xl mx-auto px-4 pb-10">
 
   <!-- ── Profile Header ─────────────────────────────────────────── -->
   <!-- Banner -->
@@ -61,14 +61,14 @@
       <span class="text-white font-semibold">{{ web_user.following_count|default:"0" }} <span class="text-gray-500 font-normal">Following</span></span>
       <span class="text-white font-semibold">{{ web_user.hero_points|default:"0" }} <span class="text-gray-500 font-normal">Hero Points</span></span>
       <span class="text-white font-semibold">Level {{ web_user.web_level|default:"1" }} <span class="text-gray-500 font-normal">/ {{ web_user.web_xp|default:"0" }} XP</span></span>
-      <!-- Legacy Mark badge -->
+      <!-- Legacy Rank badge -->
       {% with t=web_user.legacy_tier|default:1 s=web_user.legacy_score|default:0 %}
-      <a href="{% url 'questlog_web_legacy' %}" class="flex items-center gap-1.5 hover:opacity-80 transition" title="Your Legacy Mark">
-        {% if t == 1 %}<img src="{% static 'img/legacy/Common.png' %}"    alt="Common"    class="w-5 h-5 object-contain"><span class="font-semibold text-gray-400">{{ s }}</span><span class="text-gray-500 font-normal">Common</span>
-        {% elif t == 2 %}<img src="{% static 'img/legacy/Rare.png' %}"    alt="Rare"      class="w-5 h-5 object-contain"><span class="font-semibold text-blue-400">{{ s }}</span><span class="text-gray-500 font-normal">Rare</span>
-        {% elif t == 3 %}<img src="{% static 'img/legacy/Epic.png' %}"    alt="Epic"      class="w-5 h-5 object-contain"><span class="font-semibold text-purple-400">{{ s }}</span><span class="text-gray-500 font-normal">Epic</span>
-        {% elif t == 4 %}<img src="{% static 'img/legacy/Legendary.png' %}" alt="Legendary" class="w-5 h-5 object-contain"><span class="font-semibold text-orange-400">{{ s }}</span><span class="text-gray-500 font-normal">Legendary</span>
-        {% elif t == 5 %}<img src="{% static 'img/legacy/Mythic.png' %}"  alt="Mythic"    class="w-5 h-5 object-contain"><span class="font-semibold text-yellow-400">{{ s }}</span><span class="text-gray-500 font-normal">Mythic</span>
+      <a href="{% url 'questlog_web_legacy' %}" class="flex items-center gap-1.5 hover:opacity-80 transition" title="Your Legacy Rank">
+        {% if t == 1 %}<img src="{% static 'img/legacy/Common.png' %}"    alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-gray-400">{{ s }}</span><span class="text-gray-500 font-normal">Wanderer points</span>
+        {% elif t == 2 %}<img src="{% static 'img/legacy/Rare.png' %}"    alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-blue-400">{{ s }}</span><span class="text-gray-500 font-normal">Ranger points</span>
+        {% elif t == 3 %}<img src="{% static 'img/legacy/Epic.png' %}"    alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-purple-400">{{ s }}</span><span class="text-gray-500 font-normal">Warden points</span>
+        {% elif t == 4 %}<img src="{% static 'img/legacy/Legendary.png' %}" alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-orange-400">{{ s }}</span><span class="text-gray-500 font-normal">Champion points</span>
+        {% elif t == 5 %}<img src="{% static 'img/legacy/Mythic.png' %}"  alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-yellow-400">{{ s }}</span><span class="text-gray-500 font-normal">Ascendant points</span>
         {% endif %}
       </a>
       {% endwith %}
@@ -76,7 +76,7 @@
   </div>
 
   <!-- Tab bar -->
-  <div class="flex gap-1 mb-5 bg-neutral-900/50 border border-neutral-800 rounded-xl p-1">
+  <div class="flex gap-1 mb-5 overflow-x-auto bg-neutral-900/50 border border-neutral-800 rounded-xl p-1">
     <button @click="tab='overview'; history.replaceState(null,'',location.pathname)"
             :class="tab==='overview' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
             class="flex-1 py-2 rounded-lg text-sm font-semibold transition">
@@ -91,8 +91,12 @@
       <i class="fas fa-layer-group mr-1.5"></i>Library</button>
     <button @click="tab='connected'; history.replaceState(null,'',location.pathname+'#connected')"
             :class="tab==='connected' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
-            class="flex-1 py-2 rounded-lg text-sm font-semibold transition">
+            class="flex-1 min-w-24 py-2 rounded-lg text-sm font-semibold transition">
       <i class="fas fa-link mr-1.5"></i>Connected</button>
+    <button @click="tab='content'; history.replaceState(null,'',location.pathname+'#content')"
+            :class="tab==='content' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
+            class="flex-1 min-w-24 py-2 rounded-lg text-sm font-semibold transition">
+      <i class="fas fa-folder-open mr-1.5"></i>My Content</button>
     <button @click="tab='achievements'; history.replaceState(null,'',location.pathname+'#achievements')"
             :class="tab==='achievements' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
             class="flex-1 py-2 rounded-lg text-sm font-semibold transition">
@@ -286,6 +290,30 @@
                    class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-blue-500 focus:outline-none">
           </div>
         </div>
+      </div>
+      <div class="border-t border-neutral-800 pt-4">
+        <label class="text-xs text-gray-400 mb-2 block">Profile Banner</label>
+        <div id="bannerPreviewWrap" class="h-24 w-full overflow-hidden rounded-xl border border-neutral-700 bg-neutral-800 mb-3">
+          {% if web_user.banner_url %}
+          <img id="bannerPreview" src="{{ web_user.banner_url }}" alt="Profile banner" class="h-full w-full object-cover">
+          {% else %}
+          <div id="bannerPreview" class="h-full w-full bg-gradient-to-r from-indigo-950 via-neutral-900 to-purple-950"></div>
+          {% endif %}
+        </div>
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+          <input type="file" id="bannerFileInput" accept="image/jpeg,image/png,image/gif,image/webp"
+                 class="hidden" data-csp-change="uploadBannerFile(this)">
+          <button type="button" data-open-file-input="bannerFileInput"
+                  class="bg-neutral-700 hover:bg-neutral-600 text-white px-3 py-1.5 rounded-lg text-xs transition">
+            <i class="fas fa-upload mr-1"></i>Upload Banner
+          </button>
+          <span class="text-[11px] text-gray-600">JPEG, PNG, GIF, or WebP. Maximum 5 MB.</span>
+          <span id="bannerUploadStatus" class="text-xs text-gray-500"></span>
+        </div>
+        <input type="url" id="pe-bannerUrl" value="{{ web_user.banner_url|default:'' }}"
+               placeholder="Or paste a banner URL directly..."
+               data-csp-input="previewBanner(this.value)"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-blue-500 focus:outline-none">
       </div>
     </div>
 
@@ -852,6 +880,10 @@
   <!-- ══════════════════════════════════════════════════════════════ -->
   <!-- ACHIEVEMENTS TAB                                               -->
   <!-- ══════════════════════════════════════════════════════════════ -->
+  <div x-show="tab==='content'" class="space-y-5">
+    {% include "questlog_web/partials/profile_activity.html" with activity_prefix="owner-profile-activity" manage_mode=True %}
+  </div>
+
   <div x-show="tab==='achievements'" class="space-y-5">
 
     <!-- Site Achievements -->
@@ -870,7 +902,7 @@
           </div>
         </div>
 
-        <!-- Legacy Mark -->
+        <!-- Legacy Rank -->
         <div class="bg-neutral-800/60 rounded-lg p-4 flex items-center gap-3">
           <div class="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center flex-shrink-0">
             {% with t=web_user.legacy_tier|default:1 %}
@@ -888,7 +920,7 @@
               {% if t == 1 %}Wanderer{% elif t == 2 %}Ranger{% elif t == 3 %}Warden{% elif t == 4 %}Champion{% elif t == 5 %}Ascendant{% endif %}
             </p>
             {% endwith %}
-            <p class="text-gray-400 text-xs">{{ web_user.legacy_score|default:"0" }} Legacy Score</p>
+            <p class="text-gray-400 text-xs">{{ web_user.legacy_score|default:"0" }} Legacy Rank points</p>
           </div>
         </div>
 
@@ -931,7 +963,7 @@
           <span class="text-gray-300 text-sm truncate mr-3">{{ r.name }}</span>
           <div class="flex items-center gap-2 flex-shrink-0">
             {% if r.xp %}<span class="text-yellow-400 text-xs font-medium">+{{ r.xp }} XP</span>{% endif %}
-            {% if r.legacy %}<span class="text-purple-400 text-xs font-medium">+{{ r.legacy }} Legacy</span>{% endif %}
+            {% if r.legacy %}<span class="text-purple-400 text-xs font-medium">+{{ r.legacy }} Rank Points</span>{% endif %}
           </div>
         </div>
         {% endfor %}
@@ -1370,6 +1402,12 @@
     }
   };
 
+  window.previewBanner = function(url) {
+    if (!url || !url.startsWith('http')) return;
+    document.getElementById('bannerPreviewWrap').innerHTML =
+      `<img id="bannerPreview" src="${escapeHtml(url)}" alt="Profile banner" class="h-full w-full object-cover">`;
+  };
+
   // ── Save profile ──────────────────────────────────────────────
   window.saveProfile = async function() {
     const btn = document.getElementById('pe-save');
@@ -1382,6 +1420,7 @@
       username:         document.getElementById('pe-username').value.trim(),
       display_name:     document.getElementById('pe-displayName').value.trim(),
       avatar_url:       document.getElementById('pe-avatarUrl').value.trim() || null,
+      banner_url:       document.getElementById('pe-bannerUrl').value.trim() || null,
       bio:              document.getElementById('pe-bio').value.trim() || null,
       playstyle:        playstyleSelect.getValue(),
       gaming_platforms: platformSelect.getValue(),
@@ -1506,7 +1545,11 @@
     const formData = new FormData();
     formData.append('image', input.files[0]);
     try {
-      const res  = await csrfFetch('/api/upload/avatar/', { method: 'POST', body: formData });
+      const res  = await csrfFetch('/api/upload/avatar/', {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' },
+        body: formData,
+      });
       const data = await res.json();
       if (data.success && data.avatar_url) {
         document.getElementById('pe-avatarUrl').value = data.avatar_url;
@@ -1527,6 +1570,37 @@
       status.className   = 'text-xs text-red-400';
     }
     setTimeout(() => { status.textContent = ''; }, 3000);
+  };
+
+  // ── Upload profile banner file ───────────────────────────────
+  window.uploadBannerFile = async function(input) {
+    if (!input.files || !input.files[0]) return;
+    const status = document.getElementById('bannerUploadStatus');
+    status.textContent = 'Uploading...';
+    status.className = 'text-xs text-gray-400';
+    const formData = new FormData();
+    formData.append('image', input.files[0]);
+    try {
+      const res = await csrfFetch('/api/upload/banner/', {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' },
+        body: formData,
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.banner_url) {
+        document.getElementById('pe-bannerUrl').value = data.banner_url;
+        window.previewBanner(data.banner_url);
+        status.textContent = 'Banner updated!';
+        status.className = 'text-xs text-green-400';
+      } else {
+        status.textContent = data.error || 'Banner upload failed.';
+        status.className = 'text-xs text-red-400';
+      }
+    } catch (e) {
+      status.textContent = 'Banner upload failed. Please try again.';
+      status.className = 'text-xs text-red-400';
+    }
+    input.value = '';
   };
 
   // ── Pull avatar from Steam / Discord ─────────────────────────

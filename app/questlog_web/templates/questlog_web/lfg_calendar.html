@@ -12,15 +12,19 @@
   .calendar-progress::-webkit-progress-bar { background: #404040; }
   .calendar-progress::-webkit-progress-value { background: #a855f7; }
   .calendar-progress::-moz-progress-bar { background: #a855f7; }
+  .calendar-days { min-width: 700px; }
+  @media (min-width: 640px) {
+    .calendar-days { min-width: 0; }
+  }
 </style>
 {% endblock %}
 
 {% block web_content %}
 <!-- Header -->
-<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 px-6 py-6 mb-6">
+<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 px-4 py-5 sm:px-6 sm:py-6 mb-6">
   <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
     <div>
-      <h1 class="text-3xl font-bold text-white flex items-center gap-3">
+      <h1 class="text-2xl sm:text-3xl font-bold text-white flex items-center gap-3">
         <span class="w-10 h-10 bg-purple-600 rounded-xl flex items-center justify-center flex-shrink-0">
           <i class="fas fa-calendar-alt text-white"></i>
         </span>
@@ -47,11 +51,11 @@
   </div>
 </div>
 
-<div class="max-w-7xl mx-auto">
+<div class="max-w-7xl mx-auto px-4 sm:px-6">
 
   <!-- Quick stats bar -->
-  <div class="grid grid-cols-4 gap-4 mb-6" id="stats-bar">
-    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center gap-3">
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-6" id="stats-bar">
+    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-3 sm:p-4 flex items-center gap-2 sm:gap-3 min-w-0">
       <div class="w-10 h-10 bg-green-600/20 rounded-lg flex items-center justify-center">
         <i class="fas fa-door-open text-green-400"></i>
       </div>
@@ -60,7 +64,7 @@
         <p class="text-xs text-gray-500">Open Groups</p>
       </div>
     </div>
-    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center gap-3">
+    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-3 sm:p-4 flex items-center gap-2 sm:gap-3 min-w-0">
       <div class="w-10 h-10 bg-indigo-600/20 rounded-lg flex items-center justify-center">
         <i class="fas fa-moon text-indigo-400"></i>
       </div>
@@ -69,7 +73,7 @@
         <p class="text-xs text-gray-500">Game Nights</p>
       </div>
     </div>
-    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center gap-3">
+    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-3 sm:p-4 flex items-center gap-2 sm:gap-3 min-w-0">
       <div class="w-10 h-10 bg-purple-600/20 rounded-lg flex items-center justify-center">
         <i class="fas fa-calendar-week text-purple-400"></i>
       </div>
@@ -78,7 +82,7 @@
         <p class="text-xs text-gray-500">This Week</p>
       </div>
     </div>
-    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center gap-3">
+    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-3 sm:p-4 flex items-center gap-2 sm:gap-3 min-w-0">
       <div class="w-10 h-10 bg-amber-600/20 rounded-lg flex items-center justify-center">
         <i class="fas fa-redo text-amber-400"></i>
       </div>
@@ -96,7 +100,7 @@
     <div class="xl:col-span-3">
       <div class="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
         <!-- Month nav -->
-        <div class="flex items-center justify-between px-6 py-4 border-b border-neutral-800 bg-neutral-900/80">
+        <div class="flex items-center justify-between px-3 sm:px-6 py-4 border-b border-neutral-800 bg-neutral-900/80">
           <button type="button" data-calendar-action="previous-month" class="w-9 h-9 rounded-xl hover:bg-neutral-800 text-gray-400 hover:text-white transition flex items-center justify-center">
             <i class="fas fa-chevron-left text-sm"></i>
           </button>
@@ -110,14 +114,18 @@
             <i class="fas fa-chevron-right text-sm"></i>
           </button>
         </div>
-        <!-- Day headers -->
-        <div class="grid grid-cols-7 border-b border-neutral-800 bg-neutral-950/50">
-          {% for day in "SMTWTFS" %}
-          <div class="text-center py-3 text-xs font-bold text-gray-500 uppercase tracking-widest">{{ day }}</div>
-          {% endfor %}
+        <div class="overflow-x-auto ql-scrollbar-thin">
+          <div class="calendar-days">
+            <!-- Day headers -->
+            <div class="grid grid-cols-7 border-b border-neutral-800 bg-neutral-950/50">
+              {% for day in "SMTWTFS" %}
+              <div class="text-center py-3 text-xs font-bold text-gray-500 uppercase tracking-widest">{{ day }}</div>
+              {% endfor %}
+            </div>
+            <!-- Grid -->
+            <div id="cal-grid" class="grid grid-cols-7"></div>
+          </div>
         </div>
-        <!-- Grid -->
-        <div id="cal-grid" class="grid grid-cols-7"></div>
       </div>
     </div>
 

@@ -9,8 +9,10 @@ from django.urls import resolve
 
 from app.questlog_web.views_soulslike import (
     HOLLOW_STREAK_DB_MAX,
+    _boss_fury_recovery,
     _fury_after_death,
     _fury_after_recovery,
+    _normalize_rage_tier,
     api_sl_set_deaths,
     api_sl_set_session_deaths,
     api_sl_subtract_death,
@@ -291,6 +293,30 @@ class SoulslikeDeathAdjustmentTests(SimpleTestCase):
             (0, 0),
         )
 
+    def test_every_boss_tier_recovers_the_documented_hollow_units(self):
+        expected = {
+            'enemy': (1, 718),
+            'great_enemy': (2, 717),
+            'legend': (4, 715),
+            'demigod': (5, 714),
+            'god': (723, 0),
+        }
+        for tier, (units, streak) in expected.items():
+            with self.subTest(tier=tier):
+                recovered = _boss_fury_recovery(100, 719, tier)
+                self.assertEqual(recovered['recovery_units'], units)
+                self.assertEqual(recovered['hollow_streak'], streak)
+                self.assertEqual(
+                    recovered['rage_pct'],
+                    0 if tier == 'god' else 100,
+                )
+
+    def test_boss_tier_variants_do_not_silently_lose_recovery(self):
+        self.assertEqual(_normalize_rage_tier('Great Enemy'), 'great_enemy')
+        self.assertEqual(_normalize_rage_tier('great-enemy'), 'great_enemy')
+        self.assertEqual(_normalize_rage_tier('Demi God'), 'demigod')
+        self.assertEqual(_normalize_rage_tier('Legendary'), 'legend')
+
     def test_event_history_rebuild_recovers_stacks_lost_to_old_cap(self):
         state = _rage_from_event_history(
             death_times=range(1, 133),
@@ -367,6 +393,25 @@ class SoulslikeDeathAdjustmentTests(SimpleTestCase):
         )
         self.assertIn(
             'optimistically increment a second local copy',
+            handoff,
+        )
+
+    def test_heartbeat_reconciles_authoritative_fury_state(self):
+        view = VIEW_SOURCE.read_text(encoding='utf-8')
+        handoff = APP_HANDOFF.read_text(encoding='utf-8')
+        heartbeat = view[
+            view.index('def api_sl_heartbeat'):
+            view.index('def api_sl_reset_deaths')
+        ]
+        for field in (
+            "'rage_pct':",
+            "'rage_name':",
+            "'is_hollow':",
+            "'hollow_streak':",
+        ):
+            self.assertIn(field, heartbeat)
+        self.assertIn(
+            'Apply them on every\nsuccessful heartbeat',
             handoff,
         )
 

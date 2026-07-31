@@ -35,7 +35,7 @@ from .models import (
     WebEarlyAccessCode,
     WebSubscriptionEvent,
     WebBridgeConfig, WebBridgeRelayQueue,
-    WebFluxerGuildChannel,
+    WebFluxerGuildChannel, WebFluxerGuildRole,
     WebCustomEmoji,
     WebFluxerGuildSettings, WebFluxerLfgGroup, WebFluxerRssFeed,
     WebFluxerReactionRole, WebFluxerWelcomeConfig, WebFluxerXpBoostEvent,
@@ -48,6 +48,7 @@ from django_ratelimit.decorators import ratelimit
 from app.security_middleware import MAINTENANCE_FLAG
 from app.db import get_db_session
 from .fluxer_webhooks import notify_giveaway_start as _fluxer_giveaway_start, notify_giveaway_winner as _fluxer_giveaway_winner
+from .member_welcome import ensure_member_joined_post
 from app.models import SiteActivityGame, SiteActivityGuildRole, SiteActivityFluxerRole
 from .helpers import (
     web_login_required, web_admin_required, web_mod_required, add_web_user_context, log_admin_action,
@@ -724,6 +725,7 @@ def api_quest_control_channels(request):
     allowed_fields = ['notif_channel_id', 'stats_channel_id',
                       'discord_stats_channel_id', 'admin_role_id',
                       'discord_manager_role_id', 'fluxer_manager_role_id',
+                      'join_leave_discord_channel_id', 'join_leave_fluxer_channel_id',
                       'live_log_discord_channel_id', 'live_log_fluxer_channel_id',
                       'server_update_discord_channel_id', 'server_update_fluxer_channel_id',
                       'backup_notice_discord_channel_id', 'backup_notice_fluxer_channel_id',
@@ -1548,13 +1550,22 @@ def api_quest_control_claim(request):
     return JsonResponse({'ok': True})
 
 
+def _qc_legacy_guild_link(discord_guild_id, fluxer_guild_id):
+    """Return the compatibility values for the old single-platform columns."""
+    if discord_guild_id:
+        return discord_guild_id, 'discord'
+    if fluxer_guild_id:
+        return fluxer_guild_id, 'fluxer'
+    return None, None
+
+
 @web_admin_required
 @require_http_methods(['POST'])
 def api_quest_control_link_guild(request):
     """
     POST: Set or clear which Discord and/or Fluxer guild a QuestLog-owned instance
     should notify. Independent per platform - an instance can be linked to a Discord
-    guild, a Fluxer guild, both, or neither, at any time, regardless of the other.
+    guild, a Fluxer guild, or both. An active instance must retain at least one link.
     Site-admin only (this whole page is admin-gated) - no separate guild-ownership
     proof is required, since only trusted admins can reach this endpoint at all.
     """
@@ -1578,11 +1589,54 @@ def api_quest_control_link_guild(request):
         updates['fluxer_guild_id'] = str(body['fluxer_guild_id']).strip() or None
     if not updates:
         return JsonResponse({'ok': False, 'error': 'No guild fields to update'})
+    for field, value in updates.items():
+        if value is not None and not value.isdigit():
+            return JsonResponse({
+                'ok': False,
+                'error': f'Invalid {field}',
+            })
 
-    set_clause = ', '.join(f'{f} = :{f}' for f in updates)
-    updates['n'] = instance_name
     try:
         with engine.connect() as conn:
+            current = conn.execute(sa_text2(
+                "SELECT configured, discord_guild_id, fluxer_guild_id "
+                "FROM gamebot_configs WHERE instance_name = :n LIMIT 1"
+            ), {'n': instance_name}).fetchone()
+            if not current:
+                return JsonResponse({'ok': False, 'error': 'Instance not found'})
+
+            current_values = dict(current._mapping)
+            resulting_discord = updates.get(
+                'discord_guild_id',
+                current_values.get('discord_guild_id'),
+            )
+            resulting_fluxer = updates.get(
+                'fluxer_guild_id',
+                current_values.get('fluxer_guild_id'),
+            )
+            if current_values.get('configured') and not (
+                resulting_discord or resulting_fluxer
+            ):
+                return JsonResponse({
+                    'ok': False,
+                    'error': (
+                        'An active server must remain linked to Discord, '
+                        'Fluxer, or both'
+                    ),
+                })
+
+            # Keep the original single-platform columns synchronized for older
+            # bot readers and admin database views. The split platform columns
+            # above are authoritative. When both are linked, Discord is the
+            # preferred legacy representation.
+            legacy_guild_id, legacy_platform = _qc_legacy_guild_link(
+                resulting_discord,
+                resulting_fluxer,
+            )
+            updates['guild_id'] = legacy_guild_id
+            updates['platform'] = legacy_platform
+            set_clause = ', '.join(f'{field} = :{field}' for field in updates)
+            updates['n'] = instance_name
             conn.execute(sa_text2(
                 f"UPDATE gamebot_configs SET {set_clause} WHERE instance_name = :n"
             ), updates)
@@ -3153,6 +3207,7 @@ def api_admin_user_action(request, user_id):
 
         elif action == 'verify_email':
             user.email_verified = True
+            ensure_member_joined_post(db, user, created_at=now)
 
         elif action == 'grant_flair':
             flair_id = safe_int(body.get('flair_id'), 0)
@@ -3601,10 +3656,10 @@ def admin_quest_control(request):
     except Exception as e:
         logger.warning('admin_quest_control: gamebot_configs query failed: %s', e)
 
-    # The bot's historical startup sync can leave a stale blank in the DB.
-    # Refresh from AMP's authoritative GenericModule setting whenever Quest
-    # Control loads, while preserving the last known value on API failures.
-    _qc_sync_amp_server_passwords(engine, all_rows)
+    # Do not contact AMP while rendering Quest Control. The Fluxer bot's
+    # discovery loop already refreshes AMP-owned values in gamebot_configs.
+    # Keeping the admin page DB-only avoids making every page load wait on a
+    # series of remote AMP requests.
 
     # Cache channel/role lookups per guild id so an instance's own linked guild(s)
     # aren't refetched if another instance happens to link the same guild.
@@ -4798,6 +4853,663 @@ def api_admin_giveaway_pick_winner(request, giveaway_id):
 # =============================================================================
 # FLUXER WEBHOOK CONFIGURATION
 # =============================================================================
+
+_SIGNUP_LOG_CONFIG_KEYS = (
+    'signup_log_enabled',
+    'signup_log_fluxer_guild_id',
+    'signup_log_fluxer_channel_id',
+    'signup_log_discord_guild_id',
+    'signup_log_discord_channel_id',
+)
+
+
+def _signup_log_config_dict(rows):
+    values = {row.key: (row.value or '') for row in rows}
+    return {
+        'is_configured': 'signup_log_enabled' in values,
+        'is_enabled': values.get('signup_log_enabled', '').lower() in (
+            '1', 'true', 'yes', 'on',
+        ),
+        'fluxer_guild_id': values.get('signup_log_fluxer_guild_id', ''),
+        'fluxer_channel_id': values.get('signup_log_fluxer_channel_id', ''),
+        'discord_guild_id': values.get('signup_log_discord_guild_id', ''),
+        'discord_channel_id': values.get('signup_log_discord_channel_id', ''),
+    }
+
+
+def _discord_channel_is_cached(db, guild_id, channel_id):
+    row = db.execute(sa_text(
+        "SELECT cached_channels FROM guilds "
+        "WHERE guild_id = :guild_id LIMIT 1"
+    ), {'guild_id': int(guild_id)}).fetchone()
+    if not row or not row[0]:
+        return False
+    try:
+        channels = json.loads(row[0])
+    except (TypeError, ValueError):
+        return False
+    return any(
+        str(channel.get('id')) == channel_id
+        and channel.get('type') not in (2, 4)
+        for channel in channels
+    )
+
+
+@web_admin_required
+@require_http_methods(['GET', 'PUT'])
+def api_admin_signup_log_config(request):
+    """Choose Discord and Fluxer destinations for account verification logs."""
+    with get_db_session() as db:
+        if request.method == 'GET':
+            rows = db.query(WebSiteConfig).filter(
+                WebSiteConfig.key.in_(_SIGNUP_LOG_CONFIG_KEYS)
+            ).all()
+            return JsonResponse({
+                'config': _signup_log_config_dict(rows),
+            })
+
+        try:
+            data = json.loads(request.body)
+        except (json.JSONDecodeError, AttributeError):
+            return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+        values = {}
+        for platform in ('fluxer', 'discord'):
+            for field in ('guild_id', 'channel_id'):
+                key = f'{platform}_{field}'
+                value = str(data.get(key, '') or '').strip()
+                if value and not value.isdigit():
+                    return JsonResponse({
+                        'error': f'{key} must be a numeric ID',
+                    }, status=400)
+                values[key] = value
+
+            if bool(values[f'{platform}_guild_id']) != bool(
+                values[f'{platform}_channel_id']
+            ):
+                return JsonResponse({
+                    'error': (
+                        f'Select both a {platform.title()} guild and channel'
+                    ),
+                }, status=400)
+
+        is_enabled = bool(data.get('is_enabled', False))
+        if is_enabled and not (
+            values['fluxer_channel_id'] or values['discord_channel_id']
+        ):
+            return JsonResponse({
+                'error': 'Select at least one destination before enabling logs',
+            }, status=400)
+
+        if values['fluxer_channel_id']:
+            fluxer_match = db.execute(sa_text(
+                "SELECT 1 FROM web_fluxer_guild_channels "
+                "WHERE guild_id = :guild_id AND channel_id = :channel_id "
+                "LIMIT 1"
+            ), {
+                'guild_id': int(values['fluxer_guild_id']),
+                'channel_id': int(values['fluxer_channel_id']),
+            }).fetchone()
+            if not fluxer_match:
+                return JsonResponse({
+                    'error': 'The selected Fluxer channel is not available',
+                }, status=400)
+
+        if values['discord_channel_id'] and not _discord_channel_is_cached(
+            db,
+            values['discord_guild_id'],
+            values['discord_channel_id'],
+        ):
+            return JsonResponse({
+                'error': 'The selected Discord channel is not available',
+            }, status=400)
+
+        stored = {
+            'signup_log_enabled': '1' if is_enabled else '0',
+            'signup_log_fluxer_guild_id': values['fluxer_guild_id'],
+            'signup_log_fluxer_channel_id': values['fluxer_channel_id'],
+            'signup_log_discord_guild_id': values['discord_guild_id'],
+            'signup_log_discord_channel_id': values['discord_channel_id'],
+        }
+        now = int(time.time())
+        existing = {
+            row.key: row
+            for row in db.query(WebSiteConfig).filter(
+                WebSiteConfig.key.in_(_SIGNUP_LOG_CONFIG_KEYS)
+            ).all()
+        }
+        for key, value in stored.items():
+            if key in existing:
+                existing[key].value = value or None
+                existing[key].updated_at = now
+            else:
+                db.add(WebSiteConfig(
+                    key=key,
+                    value=value or None,
+                    updated_at=now,
+                ))
+        db.commit()
+
+        log_admin_action(
+            request,
+            'update_signup_log_channels',
+            'site_config',
+            0,
+            {
+                'enabled': is_enabled,
+                'fluxer_configured': bool(values['fluxer_channel_id']),
+                'discord_configured': bool(values['discord_channel_id']),
+            },
+        )
+        rows = db.query(WebSiteConfig).filter(
+            WebSiteConfig.key.in_(_SIGNUP_LOG_CONFIG_KEYS)
+        ).all()
+        return JsonResponse({
+            'success': True,
+            'config': _signup_log_config_dict(rows),
+        })
+
+
+# =============================================================================
+# COMMUNITY STAFF BOARDS
+# =============================================================================
+
+_STAFF_BOARD_CONFIG_KEY = 'community_staff_board_v1'
+_STAFF_BOARD_PLATFORMS = ('discord', 'fluxer')
+_STAFF_BOARD_DEFAULTS = {
+    'title': 'Meet the Casual Heroes Team',
+    'description': (
+        'The people who help lead, support, and care for this community.'
+    ),
+    'footer': 'Casual Heroes | QuestLog',
+    'color': '#5865F2',
+    'discord': {
+        'enabled': False,
+        'guild_id': '',
+        'channel_id': '',
+        'roles': [],
+        'members': [],
+    },
+    'fluxer': {
+        'enabled': False,
+        'guild_id': '',
+        'channel_id': '',
+        'roles': [],
+        'members': [],
+    },
+}
+_STAFF_BOARD_UNICODE_EMOJI = (
+    '👑', '🛡️', '⚔️', '⭐', '💜', '💙', '💚', '🧭',
+    '🎮', '🛠️', '📣', '🤝', '🧙', '🏰', '🔥', '✨',
+)
+
+
+def _staff_board_default_config():
+    """Return an independent copy suitable for JSON mutation."""
+    return json.loads(json.dumps(_STAFF_BOARD_DEFAULTS))
+
+
+def _staff_board_load(db):
+    config = _staff_board_default_config()
+    row = db.query(WebSiteConfig).filter_by(
+        key=_STAFF_BOARD_CONFIG_KEY
+    ).first()
+    if not row or not row.value:
+        return config
+    try:
+        stored = json.loads(row.value)
+    except (TypeError, ValueError):
+        logger.warning('Invalid community staff board JSON, using defaults')
+        return config
+
+    for key in ('title', 'description', 'footer', 'color'):
+        if key in stored:
+            config[key] = stored[key]
+    for platform in _STAFF_BOARD_PLATFORMS:
+        incoming = stored.get(platform)
+        if isinstance(incoming, dict):
+            config[platform].update({
+                key: incoming.get(key, config[platform][key])
+                for key in (
+                    'enabled', 'guild_id', 'channel_id', 'roles', 'members'
+                )
+            })
+    return config
+
+
+def _staff_board_platform_cache(db, platform, guild_id):
+    """Return cached channels, roles, members, and emoji for one community."""
+    if platform == 'discord':
+        row = db.execute(sa_text(
+            "SELECT cached_channels, cached_members, cached_emojis, cached_roles "
+            "FROM guilds WHERE guild_id = :guild_id LIMIT 1"
+        ), {'guild_id': int(guild_id)}).fetchone()
+        if not row:
+            return None
+        raw_channels, raw_members, raw_emojis, raw_roles = row
+    else:
+        settings = db.query(WebFluxerGuildSettings).filter_by(
+            guild_id=str(guild_id),
+            bot_present=1,
+        ).first()
+        if not settings:
+            return None
+        raw_channels = settings.cached_channels
+        raw_members = settings.cached_members
+        raw_emojis = settings.cached_emojis
+        role_rows = db.query(WebFluxerGuildRole).filter_by(
+            guild_id=str(guild_id),
+        ).order_by(WebFluxerGuildRole.position.desc()).all()
+        raw_roles = json.dumps([
+            {
+                'id': role.role_id,
+                'name': role.role_name,
+                'color': role.role_color,
+                'position': role.position,
+                'managed': bool(role.is_managed),
+            }
+            for role in role_rows
+        ])
+        if not raw_channels:
+            channel_rows = db.query(WebFluxerGuildChannel).filter_by(
+                guild_id=str(guild_id),
+            ).all()
+            raw_channels = json.dumps([
+                {
+                    'id': row.channel_id,
+                    'name': row.channel_name,
+                    'type': row.channel_type,
+                }
+                for row in channel_rows
+            ])
+
+    def decode(value):
+        try:
+            decoded = json.loads(value or '[]')
+            return decoded if isinstance(decoded, list) else []
+        except (TypeError, ValueError):
+            return []
+
+    channels = [
+        {
+            'id': str(channel.get('id', '')),
+            'name': str(channel.get('name', '') or ''),
+            'type': channel.get('type'),
+        }
+        for channel in decode(raw_channels)
+        if channel.get('id')
+        and channel.get('type') not in (2, 4, 'voice', 'category')
+    ]
+    roles = [
+        {
+            'id': str(role.get('id', '') or ''),
+            'name': str(role.get('name', '') or '')[:200],
+            'color': role.get('color', 0) or 0,
+            'position': role.get('position', 0) or 0,
+            'managed': bool(role.get('managed', role.get('is_managed', False))),
+        }
+        for role in decode(raw_roles)
+        if role.get('id')
+        and role.get('name')
+        and str(role.get('name')).strip().lower() != '@everyone'
+    ]
+    members = []
+    for member in decode(raw_members):
+        member_id = str(member.get('id', '') or '')
+        if not member_id:
+            continue
+        name = (
+            member.get('display_name')
+            or member.get('global_name')
+            or member.get('username')
+            or member_id
+        )
+        raw_member_roles = member.get('roles') or member.get('role_ids') or []
+        if isinstance(raw_member_roles, str):
+            try:
+                decoded_roles = json.loads(raw_member_roles)
+                raw_member_roles = (
+                    decoded_roles if isinstance(decoded_roles, list) else []
+                )
+            except (TypeError, ValueError):
+                raw_member_roles = [
+                    value.strip()
+                    for value in raw_member_roles.split(',')
+                    if value.strip()
+                ]
+        elif not isinstance(raw_member_roles, list):
+            raw_member_roles = []
+        role_ids = []
+        for role in raw_member_roles:
+            role_id = (
+                role.get('id')
+                if isinstance(role, dict)
+                else role
+            )
+            role_id = str(role_id or '').strip()
+            if role_id:
+                role_ids.append(role_id)
+        members.append({
+            'id': member_id,
+            'name': str(name)[:100],
+            'username': str(member.get('username', '') or '')[:100],
+            'role_ids': role_ids,
+            'is_bot': bool(member.get('bot', member.get('is_bot', False))),
+        })
+    emojis = []
+    for emoji in decode(raw_emojis):
+        emoji_id = str(emoji.get('id', '') or '')
+        name = re.sub(r'[^A-Za-z0-9_]', '', str(emoji.get('name', '') or ''))
+        if not emoji_id or not name:
+            continue
+        animated = bool(emoji.get('animated', False))
+        emojis.append({
+            'id': emoji_id,
+            'name': name,
+            'animated': animated,
+            'value': f"<{'a' if animated else ''}:{name}:{emoji_id}>",
+        })
+    channels.sort(key=lambda item: item['name'].lower())
+    roles.sort(
+        key=lambda item: (
+            -int(item['position']) if str(item['position']).lstrip('-').isdigit() else 0,
+            item['name'].lower(),
+        )
+    )
+    members.sort(key=lambda item: item['name'].lower())
+    emojis.sort(key=lambda item: item['name'].lower())
+    return {
+        'channels': channels,
+        'roles': roles,
+        'members': members,
+        'emojis': emojis,
+        'unicode_emojis': list(_STAFF_BOARD_UNICODE_EMOJI),
+    }
+
+
+def _staff_board_clean_config(db, data):
+    config = _staff_board_default_config()
+    config['title'] = str(data.get('title', '') or '').strip()[:256]
+    config['description'] = str(
+        data.get('description', '') or ''
+    ).strip()[:1000]
+    config['footer'] = str(data.get('footer', '') or '').strip()[:256]
+    color = str(data.get('color', '#5865F2') or '').strip().upper()
+    if not re.fullmatch(r'#[0-9A-F]{6}', color):
+        raise ValueError('Embed color must use #RRGGBB format')
+    config['color'] = color
+    if not config['title']:
+        raise ValueError('Enter a board title')
+
+    custom_emoji_pattern = re.compile(r'^<(?:a)?:[A-Za-z0-9_]+:\d+>$')
+    for platform in _STAFF_BOARD_PLATFORMS:
+        incoming = data.get(platform) or {}
+        guild_id = str(incoming.get('guild_id', '') or '').strip()
+        channel_id = str(incoming.get('channel_id', '') or '').strip()
+        enabled = bool(incoming.get('enabled', False))
+        if guild_id and not guild_id.isdigit():
+            raise ValueError(f'Invalid {platform.title()} server')
+        if channel_id and not channel_id.isdigit():
+            raise ValueError(f'Invalid {platform.title()} channel')
+        if enabled and (not guild_id or not channel_id):
+            raise ValueError(
+                f'Select a {platform.title()} server and channel before enabling it'
+            )
+
+        cache = (
+            _staff_board_platform_cache(db, platform, guild_id)
+            if guild_id else None
+        )
+        if guild_id and cache is None:
+            raise ValueError(
+                f'The selected {platform.title()} server is not available'
+            )
+        if channel_id and not any(
+            channel['id'] == channel_id for channel in cache['channels']
+        ):
+            raise ValueError(
+                f'The selected {platform.title()} channel is not available'
+            )
+
+        cached_members = (cache or {}).get('members', [])
+        cached_roles = {
+            role['id']: role for role in (cache or {}).get('roles', [])
+        }
+        cached_roles_by_name = {
+            role['name'].casefold(): role
+            for role in (cache or {}).get('roles', [])
+        }
+        cached_emoji = {
+            emoji['value'] for emoji in (cache or {}).get('emojis', [])
+        }
+
+        incoming_roles = incoming.get('roles') or []
+        if not incoming_roles:
+            # Preserve boards saved by the earlier per-person editor. Matching
+            # role names are converted into one role section on the next save.
+            incoming_roles = [
+                {
+                    'id': item.get('role_id', ''),
+                    'name': item.get('role', ''),
+                    'emoji': item.get('emoji', ''),
+                }
+                for item in (incoming.get('members') or [])
+            ]
+
+        clean_roles = []
+        seen_role_ids = set()
+        for item in incoming_roles[:20]:
+            role_id = str(item.get('id', item.get('role_id', '')) or '').strip()
+            role_name = str(
+                item.get('name', item.get('role', '')) or ''
+            ).strip()[:200]
+            selected_role = cached_roles.get(role_id)
+            if not selected_role and role_name:
+                selected_role = cached_roles_by_name.get(role_name.casefold())
+            if not role_id and not role_name:
+                continue
+            if not selected_role:
+                raise ValueError(
+                    f'A selected {platform.title()} role is no longer available'
+                )
+            if selected_role['id'] in seen_role_ids:
+                continue
+            emoji = str(item.get('emoji', '') or '').strip()[:100]
+            if emoji and (
+                emoji not in _STAFF_BOARD_UNICODE_EMOJI
+                and (
+                    not custom_emoji_pattern.fullmatch(emoji)
+                    or emoji not in cached_emoji
+                )
+            ):
+                raise ValueError(
+                    f'A selected {platform.title()} emoji is not available'
+                )
+            role_members = [
+                {
+                    'id': member['id'],
+                    'name': member['name'],
+                }
+                for member in cached_members
+                if not member.get('is_bot')
+                and selected_role['id'] in member.get('role_ids', [])
+            ]
+            clean_roles.append({
+                'id': selected_role['id'],
+                'name': selected_role['name'],
+                'emoji': emoji or '🛡️',
+                'members': role_members,
+            })
+            seen_role_ids.add(selected_role['id'])
+
+        config[platform] = {
+            'enabled': enabled,
+            'guild_id': guild_id,
+            'channel_id': channel_id,
+            'roles': clean_roles,
+            'members': [],
+        }
+    return config
+
+
+def _staff_board_role_value(role):
+    """Format current role members without exceeding an embed field."""
+    members = role.get('members') or []
+    if not members:
+        return 'No members currently assigned.'
+
+    lines = []
+    for index, member in enumerate(members):
+        line = f"• <@{member['id']}>"
+        remaining = len(members) - index
+        suffix = f"\n... and {remaining} more" if remaining else ''
+        if len('\n'.join(lines + [line])) + len(suffix) > 1000:
+            lines.append(f"... and {remaining} more")
+            break
+        lines.append(line)
+    return '\n'.join(lines)
+
+
+def _staff_board_embed_payload(config, target):
+    """Build the platform-neutral embed consumed by both community bots."""
+    return {
+        # Leadership boards are one tracked channel message. The bot creates
+        # the direct embed on first publish and edits that same message after
+        # selected-role membership changes.
+        'action': 'upsert_direct',
+        'message_key': 'community_staff_board',
+        'title': config['title'],
+        'description': config['description'],
+        'color': int(config['color'].lstrip('#'), 16),
+        'fields': [
+            {
+                'name': f"{role['emoji']} {role['name']}",
+                'value': _staff_board_role_value(role),
+                'inline': False,
+            }
+            for role in target['roles']
+        ],
+        'footer': config['footer'],
+    }
+
+
+@web_admin_required
+@require_http_methods(['GET', 'PUT'])
+def api_admin_staff_board(request):
+    """Load or save the Discord and Fluxer community staff boards."""
+    with get_db_session() as db:
+        if request.method == 'GET':
+            return JsonResponse({'config': _staff_board_load(db)})
+        try:
+            data = json.loads(request.body)
+            config = _staff_board_clean_config(db, data)
+        except (json.JSONDecodeError, AttributeError):
+            return JsonResponse({'error': 'Invalid JSON'}, status=400)
+        except ValueError as error:
+            return JsonResponse({'error': str(error)}, status=400)
+
+        row = db.query(WebSiteConfig).filter_by(
+            key=_STAFF_BOARD_CONFIG_KEY
+        ).first()
+        now = int(time.time())
+        if row:
+            row.value = json.dumps(config, separators=(',', ':'))
+            row.updated_at = now
+        else:
+            db.add(WebSiteConfig(
+                key=_STAFF_BOARD_CONFIG_KEY,
+                value=json.dumps(config, separators=(',', ':')),
+                updated_at=now,
+            ))
+        db.commit()
+        log_admin_action(
+            request,
+            'save_staff_board',
+            'site_config',
+            0,
+            {
+                platform: len(config[platform]['roles'])
+                for platform in _STAFF_BOARD_PLATFORMS
+            },
+        )
+        return JsonResponse({'success': True, 'config': config})
+
+
+@web_admin_required
+@require_http_methods(['GET'])
+def api_admin_staff_board_assets(request, platform, guild_id):
+    """Return cached channels, roles, members, and emoji for a staff board."""
+    if platform not in _STAFF_BOARD_PLATFORMS or not str(guild_id).isdigit():
+        return JsonResponse({'error': 'Invalid platform or server'}, status=400)
+    with get_db_session() as db:
+        assets = _staff_board_platform_cache(db, platform, str(guild_id))
+    if assets is None:
+        return JsonResponse({'error': 'Server is not available'}, status=404)
+    return JsonResponse(assets)
+
+
+@web_admin_required
+@require_http_methods(['POST'])
+def api_admin_staff_board_publish(request):
+    """Queue a fresh leadership embed for each enabled platform."""
+    try:
+        data = json.loads(request.body or b'{}')
+    except (json.JSONDecodeError, AttributeError):
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+    selected_platform = str(data.get('platform', 'both') or 'both').lower()
+    if selected_platform not in ('both',) + _STAFF_BOARD_PLATFORMS:
+        return JsonResponse({'error': 'Invalid platform'}, status=400)
+
+    with get_db_session() as db:
+        try:
+            config = _staff_board_clean_config(db, _staff_board_load(db))
+        except ValueError as error:
+            return JsonResponse({'error': str(error)}, status=400)
+        targets = [
+            platform for platform in _STAFF_BOARD_PLATFORMS
+            if config[platform]['enabled']
+            and selected_platform in ('both', platform)
+        ]
+        if not targets:
+            return JsonResponse({
+                'error': 'Enable and configure at least one selected platform'
+            }, status=400)
+
+        now = int(time.time())
+        queued = []
+        for platform in targets:
+            target = config[platform]
+            if not target['roles']:
+                return JsonResponse({
+                    'error': f'Add at least one {platform.title()} leadership role'
+                }, status=400)
+            payload = _staff_board_embed_payload(config, target)
+            table = (
+                'discord_pending_broadcasts'
+                if platform == 'discord'
+                else 'fluxer_pending_broadcasts'
+            )
+            db.execute(sa_text(
+                f"INSERT INTO {table} "
+                "(guild_id, channel_id, payload, created_at) "
+                "VALUES (:guild_id, :channel_id, :payload, :created_at)"
+            ), {
+                'guild_id': int(target['guild_id']),
+                'channel_id': int(target['channel_id']),
+                'payload': json.dumps(payload),
+                'created_at': now,
+            })
+            queued.append(platform)
+        db.commit()
+        log_admin_action(
+            request,
+            'publish_staff_board',
+            'site_config',
+            0,
+            {'platforms': queued},
+        )
+    return JsonResponse({'success': True, 'queued': queued})
+
 
 def _fluxer_config_dict(cfg: WebFluxerWebhookConfig) -> dict:
     return {

@@ -6,6 +6,7 @@ import json
 import time
 import secrets
 import logging
+from pathlib import Path
 
 from django.http import JsonResponse, HttpResponse
 from django.shortcuts import render, get_object_or_404
@@ -28,6 +29,12 @@ from .soulslike_boss_catalog import find_supplemental_boss, supplemental_bosses
 
 logger = logging.getLogger(__name__)
 SL_USER_PREFERENCES_TABLE = 'sl_user_preferences'
+SOULSLIKE_SERVICE_WORKER_PATH = (
+    Path(__file__).resolve().parent
+    / 'static'
+    / 'questlog_web'
+    / 'sw-soulslike.js'
+)
 
 # Rage tier constants (matching EldenTracker)
 RAGE_TIER_ENEMY       = 'enemy'
@@ -42,6 +49,14 @@ RAGE_DECAY = {
     RAGE_TIER_LEGEND:      100,
     RAGE_TIER_DEMIGOD:     125,
     RAGE_TIER_GOD:         100,  # Full reset handled separately
+}
+
+RAGE_RECOVERY_UNITS = {
+    RAGE_TIER_ENEMY:       1,
+    RAGE_TIER_GREAT_ENEMY: 2,
+    RAGE_TIER_LEGEND:      4,
+    RAGE_TIER_DEMIGOD:     5,
+    RAGE_TIER_GOD:         None,  # God-tier bosses clear all Fury debt.
 }
 
 # Matches the run death ceiling and remains exactly representable by JavaScript.
@@ -97,6 +112,38 @@ def _fury_after_recovery(rage_pct, hollow_streak, recovery_units=1, reset=False)
     )
 
 
+def _normalize_rage_tier(tier):
+    """Return one canonical boss tier for registry and app variants."""
+    normalized = str(tier or '').strip().lower().replace('-', '_').replace(' ', '_')
+    aliases = {
+        'greatenemy': RAGE_TIER_GREAT_ENEMY,
+        'legendary': RAGE_TIER_LEGEND,
+        'demi_god': RAGE_TIER_DEMIGOD,
+    }
+    normalized = aliases.get(normalized, normalized)
+    return normalized if normalized in RAGE_RECOVERY_UNITS else RAGE_TIER_ENEMY
+
+
+def _boss_fury_recovery(rage_pct, hollow_streak, tier):
+    """Apply the deterministic Fury recovery for one newly defeated boss."""
+    normalized_tier = _normalize_rage_tier(tier)
+    recovery_units = RAGE_RECOVERY_UNITS[normalized_tier]
+    before_units = _fury_units(rage_pct, hollow_streak)
+    new_rage, new_hollow_streak = _fury_after_recovery(
+        rage_pct,
+        hollow_streak,
+        recovery_units=recovery_units or 0,
+        reset=normalized_tier == RAGE_TIER_GOD,
+    )
+    after_units = _fury_units(new_rage, new_hollow_streak)
+    return {
+        'tier': normalized_tier,
+        'recovery_units': before_units - after_units,
+        'rage_pct': new_rage,
+        'hollow_streak': new_hollow_streak,
+    }
+
+
 def _rage_from_event_history(death_times, boss_events):
     """Rebuild Fury from real death and defeated-boss timestamps."""
     events = [(int(ts or 0), 0, 'death', None) for ts in death_times]
@@ -121,12 +168,9 @@ def _rage_from_event_history(death_times, boss_events):
 
         if was_hollow:
             hollow_boss_kills += 1
-        rage, hollow_streak = _fury_after_recovery(
-            rage,
-            hollow_streak,
-            recovery_units=max(1, RAGE_DECAY.get(tier, 25) // 25),
-            reset=tier == RAGE_TIER_GOD,
-        )
+        recovered = _boss_fury_recovery(rage, hollow_streak, tier)
+        rage = recovered['rage_pct']
+        hollow_streak = recovered['hollow_streak']
         if was_hollow and rage < 100:
             if hollow_entered is not None:
                 time_in_hollow += max(0, timestamp - hollow_entered)
@@ -1072,13 +1116,18 @@ def api_sl_heartbeat(request, token):
     with get_db_session() as db:
         row = db.execute(text(
             "SELECT id, listener_last_ping, listener_game_running, game_stopped_at, "
-            "       death_count, session_death_count, app_session_sec "
+            "       death_count, session_death_count, app_session_sec, "
+            "       rage_pct, rage_name, hollow_streak "
             "FROM sl_collection_sessions "
             "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
         ), {'tok': token, 'uid': uid}).fetchone()
         if not row:
             return JsonResponse({'error': 'Session not found'}, status=404)
-        sid, last_ping, was_game_running, game_stopped_at, total_deaths, session_deaths, app_session_sec_prev = row
+        (
+            sid, last_ping, was_game_running, game_stopped_at,
+            total_deaths, session_deaths, app_session_sec_prev,
+            rage_pct, rage_name, hollow_streak,
+        ) = row
         total_deaths   = total_deaths or 0
         session_deaths = session_deaths or 0
 
@@ -1197,6 +1246,10 @@ def api_sl_heartbeat(request, token):
         'ok': True,
         'session_deaths': session_deaths,
         'total_deaths':   total_deaths,
+        'rage_pct':       rage_pct or 0,
+        'rage_name':      rage_name or _rage_name(rage_pct or 0),
+        'is_hollow':      (rage_pct or 0) >= 100,
+        'hollow_streak':  hollow_streak or 0,
     })
     response['Access-Control-Allow-Origin'] = '*'
     return response
@@ -2064,6 +2117,7 @@ def api_sl_boss_mark(request, token):
                    hollow_entered_at
             FROM sl_collection_sessions
             WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL
+            FOR UPDATE
         """), {'tok': token, 'uid': uid}).fetchone()
         if not session:
             return JsonResponse({'error': 'Session not found'}, status=404)
@@ -2118,18 +2172,27 @@ def api_sl_boss_mark(request, token):
                 return JsonResponse({'error': 'Boss not found in registry'}, status=404)
         if boss[1]:
             current_rage = rage_pct or 0
+            normalized_tier = _normalize_rage_tier(boss[0])
+            logger.info(
+                "sl_boss_mark replay uid=%s sid=%s boss=%r tier=%s "
+                "rage=%s hollow=%s",
+                uid, sid, boss_key, normalized_tier,
+                current_rage, hollow_streak or 0,
+            )
             return JsonResponse({
                 'ok': True,
                 'already_defeated': True,
+                'boss_newly_defeated': False,
                 'boss_key': boss_key,
-                'tier': boss[0],
+                'tier': normalized_tier,
+                'recovery_units': 0,
                 'rage_pct': current_rage,
                 'rage_name': _rage_name(current_rage),
                 'is_hollow': current_rage >= 100,
                 'hollow_streak': hollow_streak or 0,
             })
 
-        tier      = boss[0]
+        tier      = _normalize_rage_tier(boss[0])
         boss_name = boss[2] if len(boss) > 2 else boss_key
 
         # Track last attempted boss so Listener deaths get labelled correctly
@@ -2143,6 +2206,25 @@ def api_sl_boss_mark(request, token):
             "WHERE session_id=:sid AND boss_key=:key AND is_defeated=0"
         ), {'ts': now, 'sid': sid, 'key': boss_key})
         boss_newly_defeated = mark_result.rowcount > 0
+        if not boss_newly_defeated:
+            current_rage = rage_pct or 0
+            logger.info(
+                "sl_boss_mark concurrent_replay uid=%s sid=%s boss=%r tier=%s "
+                "rage=%s hollow=%s",
+                uid, sid, boss_key, tier, current_rage, hollow_streak or 0,
+            )
+            return JsonResponse({
+                'ok': True,
+                'already_defeated': True,
+                'boss_newly_defeated': False,
+                'boss_key': boss_key,
+                'tier': tier,
+                'recovery_units': 0,
+                'rage_pct': current_rage,
+                'rage_name': _rage_name(current_rage),
+                'is_hollow': current_rage >= 100,
+                'hollow_streak': hollow_streak or 0,
+            })
 
         # ── Hardcore: add points only if boss was just now defeated (not already) ──
         if boss_newly_defeated:
@@ -2168,12 +2250,10 @@ def api_sl_boss_mark(request, token):
                 "WHERE id=:sid"
             ), {'sid': sid})
 
-        new_rage, new_hollow_streak = _fury_after_recovery(
-            old_rage,
-            hollow_streak,
-            recovery_units=max(1, RAGE_DECAY.get(tier, 25) // 25),
-            reset=tier == RAGE_TIER_GOD,
-        )
+        recovered = _boss_fury_recovery(old_rage, hollow_streak, tier)
+        recovery_units = recovered['recovery_units']
+        new_rage = recovered['rage_pct']
+        new_hollow_streak = recovered['hollow_streak']
 
         now_hollow = new_rage >= 100
         new_time_in_hollow = time_in_hollow or 0
@@ -2201,12 +2281,21 @@ def api_sl_boss_mark(request, token):
             'sid': sid,
         })
         db.commit()
+        logger.info(
+            "sl_boss_mark recovered uid=%s sid=%s boss=%r tier=%s units=%s "
+            "rage=%s->%s hollow=%s->%s",
+            uid, sid, boss_key, tier, recovery_units,
+            old_rage, new_rage, hollow_streak or 0, new_hollow_streak,
+        )
 
     # Push boss defeat + rage change to web instantly
     sse_publish(token, {
         'event':       'boss',
         'boss_key':    boss_key,
         'defeated':    True,
+        'boss_newly_defeated': True,
+        'tier':         tier,
+        'recovery_units': recovery_units,
         'rage_pct':    new_rage,
         'rage_name':   rage_name,
         'is_hollow':   now_hollow,
@@ -2217,8 +2306,11 @@ def api_sl_boss_mark(request, token):
 
     return JsonResponse({
         'ok': True,
+        'already_defeated': False,
+        'boss_newly_defeated': True,
         'boss_key':  boss_key,
         'tier':      tier,
+        'recovery_units': recovery_units,
         'rage_pct':  new_rage,
         'rage_name': rage_name,
         'is_hollow': now_hollow,
@@ -3633,6 +3725,18 @@ def sl_run_manifest(request, token):
     }
     response = JsonResponse(manifest)
     response['Content-Type'] = 'application/manifest+json'
+    return response
+
+
+@require_http_methods(['GET'])
+def soulslike_service_worker(request):
+    """Serve the run PWA worker from inside the scope it controls."""
+    response = HttpResponse(
+        SOULSLIKE_SERVICE_WORKER_PATH.read_text(encoding='utf-8'),
+        content_type='application/javascript; charset=utf-8',
+    )
+    response['Cache-Control'] = 'no-cache'
+    response['Service-Worker-Allowed'] = '/soulslike/'
     return response
 
 

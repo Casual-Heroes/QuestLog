@@ -106,6 +106,29 @@
   border-style: solid;
   border-color: rgba(180,140,60,0.5);
 }
+.sl-unequip-button {
+  display: none;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid rgba(107,114,128,0.35);
+  border-radius: 4px;
+  background: rgba(0,0,0,0.25);
+  color: #9ca3af;
+  font-size: 0.625rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.sl-equip-slot.filled > .sl-unequip-button {
+  display: inline-flex;
+}
+.sl-unequip-button:hover,
+.sl-unequip-button:focus-visible {
+  border-color: rgba(248,113,113,0.65);
+  color: #f87171;
+  outline: none;
+}
 .sl-slot-name {
   font-size: 0.65rem;
   color: #6b7280;
@@ -409,12 +432,6 @@
           </div>
           {% endfor %}
         </div>
-        <div id="char-err-weight-note" class="hidden px-3 py-2 border-t border-white/5">
-          <p class="text-[10px] text-gray-600 leading-relaxed">
-            <i class="fas fa-info-circle mr-1"></i>
-            ERR modifies armor and weapon weights differently than ER. We use ER weight data as an approximation - equip load and roll type may be slightly off.
-          </p>
-        </div>
       </div>
 
     </div>
@@ -452,10 +469,11 @@
                 <div class="sl-slot-empty truncate" id="slot-{{ wslot }}-name">Empty</div>
                 <div class="text-[10px] text-amber-500 font-bold hidden" id="slot-{{ wslot }}-ar"></div>
               </div>
-              <button data-builder-action="clear-slot" data-slot="{{ wslot }}"
-                      class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-xs flex-shrink-0 px-1"
-                      id="clear-{{ wslot }}" data-csp-style-6aa34d7432e7 title="Clear weapon">
-                <i class="fas fa-times"></i>
+              <button type="button" data-builder-action="clear-slot" data-slot="{{ wslot }}"
+                      class="sl-unequip-button"
+                      id="clear-{{ wslot }}" title="Unequip weapon" aria-label="Unequip {{ wlabel }}">
+                <i class="fas fa-times" aria-hidden="true"></i>
+                <span>Unequip</span>
               </button>
             </div>
             <div id="upgrade-row-{{ wslot }}" class="hidden border-t border-neutral-700/30 px-2 py-1 flex items-center gap-2 bg-neutral-950/50">
@@ -511,10 +529,11 @@
                 <div class="sl-slot-empty truncate" id="slot-{{ wslot }}-name">Empty</div>
                 <div class="text-[10px] text-amber-500 font-bold hidden" id="slot-{{ wslot }}-ar"></div>
               </div>
-              <button data-builder-action="clear-slot" data-slot="{{ wslot }}"
-                      class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-xs flex-shrink-0 px-1"
-                      id="clear-{{ wslot }}" data-csp-style-6aa34d7432e7 title="Clear weapon">
-                <i class="fas fa-times"></i>
+              <button type="button" data-builder-action="clear-slot" data-slot="{{ wslot }}"
+                      class="sl-unequip-button"
+                      id="clear-{{ wslot }}" title="Unequip weapon" aria-label="Unequip {{ wlabel }}">
+                <i class="fas fa-times" aria-hidden="true"></i>
+                <span>Unequip</span>
               </button>
             </div>
             <div id="upgrade-row-{{ wslot }}" class="hidden border-t border-neutral-700/30 px-2 py-1 flex items-center gap-2 bg-neutral-950/50">
@@ -559,7 +578,7 @@
 
         <!-- Armor tab -->
         <div id="equip-panel-armor" class="hidden">
-          <div class="p-2 grid grid-cols-2 gap-1.5">
+          <div class="p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             {% for slot, label, icon in armor_slots %}
             <div class="sl-equip-slot group" id="slot-{{ slot }}" data-builder-action="open-picker" data-picker-type="armor" data-slot="{{ slot }}">
               <i class="{{ icon }} text-gray-600 text-xs flex-shrink-0"></i>
@@ -567,10 +586,11 @@
                 <div class="sl-slot-name">{{ label }}</div>
                 <div class="sl-slot-empty truncate" id="slot-{{ slot }}-name">Empty</div>
               </div>
-              <button data-builder-action="clear-slot" data-slot="{{ slot }}"
-                      class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-[10px] flex-shrink-0 px-0.5"
-                      id="clear-{{ slot }}" data-csp-style-6aa34d7432e7 title="Clear slot">
-                <i class="fas fa-times"></i>
+              <button type="button" data-builder-action="clear-slot" data-slot="{{ slot }}"
+                      class="sl-unequip-button"
+                      id="clear-{{ slot }}" title="Unequip armor" aria-label="Unequip {{ label }}">
+                <i class="fas fa-times" aria-hidden="true"></i>
+                <span>Unequip</span>
               </button>
             </div>
             {% endfor %}
@@ -589,13 +609,6 @@
               <div class="text-xs font-bold" id="roll-type">-</div>
             </div>
           </div>
-          <!-- ERR weight disclaimer -->
-          <div id="err-weight-note" class="hidden px-3 pb-2">
-            <p class="text-[10px] text-gray-600 leading-relaxed">
-              <i class="fas fa-info-circle mr-1"></i>
-              ERR modifies armor and weapon weights differently than ER. We use ER weight data as an approximation - equip load and roll type may be slightly off.
-            </p>
-          </div>
         </div>
 
         <!-- Talismans tab -->
@@ -610,10 +623,11 @@
                 <div class="sl-slot-name">Slot {{ i }}</div>
                 <div class="sl-slot-empty truncate" id="slot-talisman{{ i }}-name">Empty</div>
               </div>
-              <button data-builder-action="clear-slot" data-slot="talisman{{ i }}"
-                      class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-[10px] flex-shrink-0 px-0.5"
-                      id="clear-talisman{{ i }}" data-csp-style-6aa34d7432e7 title="Clear slot">
-                <i class="fas fa-times"></i>
+              <button type="button" data-builder-action="clear-slot" data-slot="talisman{{ i }}"
+                      class="sl-unequip-button"
+                      id="clear-talisman{{ i }}" title="Unequip talisman" aria-label="Unequip talisman slot {{ i }}">
+                <i class="fas fa-times" aria-hidden="true"></i>
+                <span>Unequip</span>
               </button>
             </div>
             {% endfor %}
@@ -632,10 +646,11 @@
                 <div class="sl-slot-name">Spirit Ash</div>
                 <div class="sl-slot-empty truncate" id="slot-spirit-ash-name">None</div>
               </div>
-              <button data-builder-action="clear-spirit-ash"
-                      class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-xs flex-shrink-0 px-1"
-                      id="clear-spirit-ash" data-csp-style-6aa34d7432e7>
-                <i class="fas fa-times"></i>
+              <button type="button" data-builder-action="clear-spirit-ash"
+                      class="sl-unequip-button"
+                      id="clear-spirit-ash" title="Unequip Spirit Ash" aria-label="Unequip Spirit Ash">
+                <i class="fas fa-times" aria-hidden="true"></i>
+                <span>Unequip</span>
               </button>
             </div>
             <div id="spirit-ash-detail" class="hidden mt-1 px-1 text-[10px] text-gray-500 space-y-0.5">
@@ -668,9 +683,12 @@
                 <div class="sl-slot-name">Tear 1</div>
                 <div class="sl-slot-empty truncate" id="slot-tear-1-name">Empty</div>
               </div>
-              <button data-builder-action="clear-tear" data-tear-slot="1"
-                      class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-xs flex-shrink-0 px-1"
-                      id="clear-tear-1" data-csp-style-6aa34d7432e7><i class="fas fa-times"></i></button>
+              <button type="button" data-builder-action="clear-tear" data-tear-slot="1"
+                      class="sl-unequip-button"
+                      id="clear-tear-1" title="Unequip Crystal Tear" aria-label="Unequip Crystal Tear 1">
+                <i class="fas fa-times" aria-hidden="true"></i>
+                <span>Unequip</span>
+              </button>
             </div>
           </div>
           <div>
@@ -683,9 +701,12 @@
                 <div class="sl-slot-name">Tear 2</div>
                 <div class="sl-slot-empty truncate" id="slot-tear-2-name">Empty</div>
               </div>
-              <button data-builder-action="clear-tear" data-tear-slot="2"
-                      class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-xs flex-shrink-0 px-1"
-                      id="clear-tear-2" data-csp-style-6aa34d7432e7><i class="fas fa-times"></i></button>
+              <button type="button" data-builder-action="clear-tear" data-tear-slot="2"
+                      class="sl-unequip-button"
+                      id="clear-tear-2" title="Unequip Crystal Tear" aria-label="Unequip Crystal Tear 2">
+                <i class="fas fa-times" aria-hidden="true"></i>
+                <span>Unequip</span>
+              </button>
             </div>
           </div>
           <div id="physick-combined-effect" class="hidden bg-neutral-800/40 rounded p-2">
@@ -1110,7 +1131,8 @@ const BUILD = {
   game: 'elden_ring',
   class_id: null,
   class_name: '',
-  level_override: null,       // actual in-game level; null uses minimum from base stats
+  level_override: null,       // saved/manual in-game level at level_minimum_anchor
+  level_minimum_anchor: null, // stat minimum when level_override was recorded
   stats: { vigor:10, mind:10, endurance:10, strength:10, dexterity:10, intelligence:10, faith:10, arcane:10 },
   class_base: { vigor:10, mind:10, endurance:10, strength:10, dexterity:10, intelligence:10, faith:10, arcane:10 },
   slots: {
@@ -2064,6 +2086,8 @@ function forkBuild() {
 function loadBuildData(d) {
   BUILD.id = Number.isFinite(parseInt(d.id, 10)) ? parseInt(d.id, 10) : null;
   BUILD.share_token = d.share_token || null;
+  BUILD.level_override = null;
+  BUILD.level_minimum_anchor = null;
   Object.keys(BUILD.slots).forEach(s => { if (BUILD.slots[s]) clearSlot(s); });
   BUILD.spells = [];
   renderEquippedSpells();
@@ -2091,8 +2115,17 @@ function loadBuildData(d) {
   }
   const savedLevel = parseInt(d.total_level ?? d.level, 10);
   BUILD.level_override = Number.isFinite(savedLevel) ? savedLevel : null;
+  BUILD.level_minimum_anchor = Number.isFinite(savedLevel)
+    ? calculateMinimumLevel()
+    : null;
   const levelInput = document.getElementById('level-override');
   if (levelInput) levelInput.value = BUILD.level_override ?? '';
+
+  // Render the saved level and stats immediately. Equipment hydration performs
+  // additional asynchronous requests, and a slow or unavailable weapon
+  // endpoint must not leave the page showing the empty planner's old level.
+  updateAllStatBars();
+  updateDerivedStats();
 
   const weaponSlots = ['rh1','rh2','rh3','lh1','lh2','lh3'];
   const weaponPromises = weaponSlots.map(slot => {
@@ -2343,7 +2376,6 @@ function equipSpiritAsh(ash) {
   BUILD.spirit_ash = ash;
   const nameEl = document.getElementById('slot-spirit-ash-name');
   const detailEl = document.getElementById('spirit-ash-detail');
-  const clearBtn = document.getElementById('clear-spirit-ash');
   if (nameEl) { nameEl.textContent = ash.name; nameEl.className = 'sl-slot-item truncate'; }
   if (detailEl) {
     detailEl.classList.remove('hidden');
@@ -2352,7 +2384,6 @@ function equipSpiritAsh(ash) {
     document.getElementById('spirit-ash-hp').textContent = ash.hp_cost || '-';
     document.getElementById('spirit-ash-desc').textContent = (ash.passive_behavior || ash.description || '');
   }
-  if (clearBtn) cspSetStyle(clearBtn, 'display', '');
   document.getElementById('slot-spirit-ash')?.classList.add('filled');
   closePicker();
 }
@@ -2364,8 +2395,6 @@ function clearSpiritAsh() {
   if (nameEl) { nameEl.textContent = 'None'; nameEl.className = 'sl-slot-empty truncate'; }
   document.getElementById('spirit-ash-detail')?.classList.add('hidden');
   document.getElementById('slot-spirit-ash')?.classList.remove('filled');
-  const clearBtn = document.getElementById('clear-spirit-ash');
-  if (clearBtn) cspSetStyle(clearBtn, 'display', 'none');
   const upg = document.getElementById('spirit-ash-upgrade');
   if (upg) upg.value = 0;
   document.getElementById('spirit-ash-upgrade-label').textContent = '';
@@ -2417,9 +2446,7 @@ function renderTearPicker() {
 function equipTear(slot, tear) {
   BUILD.tears[slot - 1] = tear;
   const nameEl = document.getElementById('slot-tear-' + slot + '-name');
-  const clearBtn = document.getElementById('clear-tear-' + slot);
   if (nameEl) { nameEl.textContent = tear.name; nameEl.className = 'sl-slot-item truncate'; }
-  if (clearBtn) cspSetStyle(clearBtn, 'display', '');
   document.getElementById('slot-tear-' + slot)?.classList.add('filled');
   updatePhysickEffect();
   closePicker();
@@ -2428,9 +2455,7 @@ function equipTear(slot, tear) {
 function clearTear(slot) {
   BUILD.tears[slot - 1] = null;
   const nameEl = document.getElementById('slot-tear-' + slot + '-name');
-  const clearBtn = document.getElementById('clear-tear-' + slot);
   if (nameEl) { nameEl.textContent = 'Empty'; nameEl.className = 'sl-slot-empty truncate'; }
-  if (clearBtn) cspSetStyle(clearBtn, 'display', 'none');
   document.getElementById('slot-tear-' + slot)?.classList.remove('filled');
   updatePhysickEffect();
 }
@@ -2979,6 +3004,26 @@ function calcRuneDerivedMults() {
   return result;
 }
 
+function calculateMinimumLevel() {
+  const s = BUILD.stats;
+  const classLevel = BUILD.class_id
+    ? (CLASSES.find(c => c.id === BUILD.class_id)?.level || 1)
+    : 1;
+  const keys = [
+    'vigor', 'mind', 'endurance', 'strength',
+    'dexterity', 'intelligence', 'faith', 'arcane',
+  ];
+  const pointsSpent = keys.reduce(
+    (sum, key) => sum + Math.max(
+      0,
+      (s[key] || 0) - (BUILD.class_base[key] || 0)
+    ),
+    0
+  );
+  const levelCap = BUILD.game === 'err' ? 200 : 713;
+  return Math.min(levelCap, classLevel + pointsSpent);
+}
+
 function updateDerivedStats() {
   const s = BUILD.stats;
   const runeBonuses     = (BUILD.game === 'err') ? calcRuneStatBonuses() : {};
@@ -2994,22 +3039,20 @@ function updateDerivedStats() {
       (fortuneBonuses[k] || 0) + (enkindleMods.statFlat[k] || 0) +
       (talismanMods.statFlat[k] || 0) + (physickMods.statFlat[k] || 0));
   });
-  // Level = class starting level + points spent above class base (rune/enkindle bonuses don't count toward level)
-  const classLevel = BUILD.class_id ? (CLASSES.find(c => c.id === BUILD.class_id)?.level || 1) : 1;
-  const keys = ['vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane'];
-  const pointsSpent = keys.reduce((sum, k) => sum + Math.max(0, (s[k] || 0) - (BUILD.class_base[k] || 0)), 0);
+  // Level = the calculated stat minimum plus the difference between the saved
+  // in-game level and the minimum that existed when it was recorded. This
+  // preserves legacy/ERR level differences while still making every allocated
+  // stat point raise or lower the current rune level one-for-one.
   const levelCap = BUILD.game === 'err' ? 200 : 713;
-  const minimumLevel = Math.min(levelCap, classLevel + pointsSpent);
+  const minimumLevel = calculateMinimumLevel();
   const levelInput = document.getElementById('level-override');
-  // A saved/current level is authoritative because a character can have
-  // unallocated levels. Only raise it automatically when the allocated stats
-  // require a higher minimum; never replace a valid stored level with the
-  // formula-derived minimum.
-  if (Number.isFinite(BUILD.level_override) && BUILD.level_override < minimumLevel) {
-    BUILD.level_override = minimumLevel;
-    if (levelInput) levelInput.value = minimumLevel;
-  }
-  const requestedLevel = Number.isFinite(BUILD.level_override) ? BUILD.level_override : minimumLevel;
+  const levelAnchor = Number.isFinite(BUILD.level_minimum_anchor)
+    ? BUILD.level_minimum_anchor
+    : minimumLevel;
+  const savedLevelOffset = Number.isFinite(BUILD.level_override)
+    ? Math.max(0, BUILD.level_override - levelAnchor)
+    : 0;
+  const requestedLevel = minimumLevel + savedLevelOffset;
   const totalLevel = Math.min(levelCap, Math.max(minimumLevel, requestedLevel));
   document.getElementById('total-level').textContent = Math.max(1, totalLevel);
   const minimumNote = document.getElementById('minimum-level-note');
@@ -3049,9 +3092,13 @@ function updateDerivedStats() {
 function onLevelOverride(rawValue) {
   if (rawValue === '') {
     BUILD.level_override = null;
+    BUILD.level_minimum_anchor = null;
   } else {
     const parsed = parseInt(rawValue, 10);
     BUILD.level_override = Number.isFinite(parsed) ? parsed : null;
+    BUILD.level_minimum_anchor = Number.isFinite(parsed)
+      ? calculateMinimumLevel()
+      : null;
   }
   updateDerivedStats();
 }
@@ -3061,6 +3108,17 @@ function toggleLevelOverride() {
   const toggle = document.getElementById('level-override-toggle');
   if (!input) return;
   if (input.readOnly) {
+    // Rebase the editable value to the level currently shown after any stat
+    // changes, rather than the older saved value used to preserve its offset.
+    const currentLevel = parseInt(
+      document.getElementById('total-level')?.textContent,
+      10
+    );
+    if (Number.isFinite(currentLevel)) {
+      BUILD.level_override = currentLevel;
+      BUILD.level_minimum_anchor = calculateMinimumLevel();
+      input.value = currentLevel;
+    }
     input.readOnly = false;
     if (toggle) toggle.textContent = 'Lock';
     input.focus();
@@ -3273,10 +3331,8 @@ function clearSlot(slot) {
   BUILD.slots[slot] = null;
   const nameEl = document.getElementById('slot-' + slot + '-name');
   const slotEl = document.getElementById('slot-' + slot);
-  const clearBtn = document.getElementById('clear-' + slot);
   if (nameEl)   { nameEl.textContent = 'Empty'; nameEl.className = 'sl-slot-empty truncate'; }
   if (slotEl)   slotEl.classList.remove('filled');
-  if (clearBtn) cspSetStyle(clearBtn, 'display', 'none');
   // If it's a weapon slot, also hide and clear the AoW row, affinity row, and AR badge
   if (SLOT_CATEGORY[slot] === 'weapon') {
     BUILD.aow[slot] = null;
@@ -3325,6 +3381,7 @@ function resetBuildSilent() {
   BUILD.class_id = null;
   BUILD.class_name = '';
   BUILD.level_override = null;
+  BUILD.level_minimum_anchor = null;
   const levelInput = document.getElementById('level-override');
   if (levelInput) {
     levelInput.value = '';
@@ -4699,9 +4756,6 @@ function toggleErrPanels(isErr) {
     _fortunesLoaded = false;
     _fortuneMode = 'main';
   }
-  // Show ERR weight approximation note in armor tab and character panel
-  document.getElementById('err-weight-note')?.classList.toggle('hidden', !isErr);
-  document.getElementById('char-err-weight-note')?.classList.toggle('hidden', !isErr);
   // Re-evaluate affinity rows when switching modes. Infusable weapons keep the
   // picker; ERR unique weapons show their fixed affinity read-only.
   ['rh1','rh2','rh3','lh1','lh2','lh3'].forEach(slot => {
@@ -4737,10 +4791,8 @@ function equipItem(category, item) {
   BUILD.slots[slot] = item;
   const nameEl   = document.getElementById('slot-' + slot + '-name');
   const slotEl   = document.getElementById('slot-' + slot);
-  const clearBtn = document.getElementById('clear-' + slot);
   if (nameEl)   { nameEl.textContent = item.name; nameEl.className = 'sl-slot-item truncate'; }
   if (slotEl)   slotEl.classList.add('filled');
-  if (clearBtn) cspSetStyle(clearBtn, 'display', '');
 
   // Show AoW sub-row when a weapon is equipped (not on somber weapons by default)
   if (category === 'weapon') {

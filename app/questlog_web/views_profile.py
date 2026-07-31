@@ -383,7 +383,13 @@ def public_profile(request, username):
         lib_rows = db.query(_PubWebUserGame).filter_by(web_user_id=profile_user.id).order_by(
             _pub_order, _PubWebUserGame.updated_at.desc()
         ).limit(20).all()
-        fav_games = [{'name': g.name, 'igdb_id': g.igdb_id, 'cover_url': g.cover_url or ''} for g in lib_rows]
+        from .game_artwork import normalize_game_artwork_url as _profile_game_art
+        fav_games = [{
+            'name': g.name,
+            'igdb_id': g.igdb_id,
+            'steam_app_id': g.steam_app_id,
+            'cover_url': _profile_game_art(g.cover_url, g.steam_app_id),
+        } for g in lib_rows]
         platforms = json.loads(profile_user.gaming_platforms) if profile_user.gaming_platforms else []
         raw_ps = profile_user.playstyle or ''
         playstyle_list = (
@@ -469,6 +475,16 @@ def public_profile(request, username):
             for g in indie_games
         ]
 
+        profile_activity = {'items': [], 'summary': {}}
+        activity_visible = bool(profile_user.show_activity) or bool(is_own)
+        if activity_visible:
+            from .profile_activity import build_profile_activity
+            profile_activity = build_profile_activity(
+                db,
+                profile_user.id,
+                include_private=False,
+            )
+
         db.expunge(profile_user)
 
     og_name = profile_user.display_name or profile_user.username
@@ -493,6 +509,8 @@ def public_profile(request, username):
         'flair_name': flair_name,
         'rank_title': rank_title,
         'indie_games': indie_games_data,
+        'profile_activity': profile_activity,
+        'activity_visible': activity_visible,
         'is_vip': bool(profile_user.is_vip),
         'is_founder': bool(profile_user.is_founder),
         'active_page': 'public_profile',
@@ -588,7 +606,10 @@ def api_privacy_data_summary(request):
         if not user:
             return JsonResponse({'error': 'User not found'}, status=404)
 
-        post_count = db.query(func.count(WebPost.id)).filter_by(author_id=user.id).scalar()
+        post_count = db.query(func.count(WebPost.id)).filter(
+            WebPost.author_id == user.id,
+            WebPost.post_type != 'member_joined',
+        ).scalar()
         comment_count = db.query(func.count(WebComment.id)).filter_by(author_id=user.id).scalar()
         like_count = db.query(func.count(WebLike.id)).filter_by(user_id=user.id).scalar()
         follower_count = db.query(func.count(WebFollow.id)).filter_by(following_id=user.id).scalar()

@@ -28,6 +28,7 @@ from sqlalchemy import text as sa_text
 from .models import WebUser, WebCreatorProfile, WebReferral, WebSiteConfig, WebFlair, WebUserFlair, WebEarlyAccessCode, WebXpEvent, WebHeroPointEvent, WebCommunityMember, WebUserTOTP
 from app.db import get_db_session
 from .fluxer_webhooks import notify_member_signup_log as _log_new_member
+from .member_welcome import ensure_member_joined_post
 from .helpers import (
     get_web_user, web_login_required, STEAM_API_KEY, safe_redirect_url,
     award_hero_points, award_legacy, XP_TO_HP_THRESHOLD, HP_PER_THRESHOLD, HP_PER_LEVEL, _get_level_for_xp,
@@ -777,6 +778,7 @@ def verify_email(request, token):
 
         web_user.email_verified = True
         web_user.updated_at = int(time.time())
+        ensure_member_joined_post(db, web_user, created_at=web_user.updated_at)
 
         # Complete any pending referral for this user
         referral = db.query(WebReferral).filter_by(
@@ -802,7 +804,10 @@ def verify_email(request, token):
     if web_user:
         _log_new_member(
             username=web_user.username,
-            profile_url=f"https://casual-heroes.comprofile/{web_user.username}/",
+            profile_url=(
+                f"https://questlog.casual-heroes.com/u/"
+                f"{web_user.username}/"
+            ),
         )
 
     # Clear pending verification state
@@ -1101,6 +1106,8 @@ def discord_sso_callback(request):
         db.add(user)
         db.commit()
         db.refresh(user)
+        ensure_member_joined_post(db, user, created_at=now)
+        db.commit()
         _sso_login(request, user)
 
     messages.success(request, f"Welcome to QuestLog, {discord_username}! Your account has been created.")
@@ -1249,6 +1256,8 @@ def fluxer_sso_callback(request):
         db.add(user)
         db.commit()
         db.refresh(user)
+        ensure_member_joined_post(db, user, created_at=now)
+        db.commit()
         _sso_login(request, user)
 
     messages.success(request, f"Welcome to QuestLog, {fluxer_username}! Your account has been created.")

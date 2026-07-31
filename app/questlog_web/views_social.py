@@ -4,18 +4,19 @@ import re
 import json
 import time
 import random
+import hashlib
 import logging
 
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
-from sqlalchemy import or_, and_, func, case, text
+from sqlalchemy import or_, func, text
 
 from .models import (
     WebUser, WebFollow, WebPost, WebPostEdit, WebPostImage, WebLike,
     WebComment, WebCommentLike, WebNotification, WebUserBlock,
-    WebFoundGame, WebCreatorProfile, WebUserGame,
+    WebFoundGame, WebCreatorProfile,
     WebGiveaway, WebGiveawayEntry,
     WebLFGGroup, WebLFGMember, WebCommunity, WebCommunityMember,
     WebCommunityPost, WebCommunityEvent,
@@ -42,6 +43,49 @@ from .helpers import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _stable_feed_score(seed, value):
+    """Return a deterministic shuffle key for one feed rotation."""
+    return hashlib.sha256(f'{seed}:{value}'.encode('utf-8')).digest()
+
+
+def _fair_recent_post_order(posts, seed):
+    """Shuffle posts while giving each author one slot per round."""
+    posts_by_author = {}
+    for post in posts:
+        posts_by_author.setdefault(post.author_id, []).append(post)
+
+    for author_id, author_posts in posts_by_author.items():
+        author_posts.sort(
+            key=lambda post: _stable_feed_score(
+                seed,
+                f'author:{author_id}:post:{post.id}',
+            )
+        )
+
+    ordered = []
+    round_number = 0
+    while True:
+        round_authors = [
+            author_id
+            for author_id, author_posts in posts_by_author.items()
+            if len(author_posts) > round_number
+        ]
+        if not round_authors:
+            break
+        round_authors.sort(
+            key=lambda author_id: _stable_feed_score(
+                seed,
+                f'round:{round_number}:author:{author_id}',
+            )
+        )
+        ordered.extend(
+            posts_by_author[author_id][round_number]
+            for author_id in round_authors
+        )
+        round_number += 1
+    return ordered
 
 
 # =============================================================================
@@ -584,6 +628,7 @@ def _get_feed_posts(request):
             WebPost.author_id.in_(following_ids),
             WebPost.is_deleted == False,
             WebPost.is_hidden == False,
+            WebPost.post_type != 'member_joined',
         )
         if blocked_ids:
             query = query.filter(~WebPost.author_id.in_(blocked_ids))
@@ -615,6 +660,8 @@ def api_post_pin(request, post_id):
 
         if not is_author and not is_admin:
             return JsonResponse({'error': 'Not authorized'}, status=403)
+        if post.post_type == 'member_joined' and not is_admin:
+            return JsonResponse({'error': 'Welcome activity cannot be pinned'}, status=403)
 
         # If author (non-admin) is pinning: unpin any other post they have pinned first (one pin per profile)
         if is_author and not is_admin and not post.is_pinned:
@@ -666,6 +713,8 @@ def api_post_detail(request, post_id):
 
         if not is_author and not is_admin:
             return JsonResponse({'error': 'Not authorized'}, status=403)
+        if post.post_type == 'member_joined' and not is_admin:
+            return JsonResponse({'error': 'Join activity cannot be changed'}, status=403)
 
         if request.method == 'PUT':
             try:
@@ -688,7 +737,12 @@ def api_post_detail(request, post_id):
             post.is_deleted = True
             post.updated_at = int(time.time())
             user = db.query(WebUser).filter_by(id=post.author_id).first()
-            if user and user.post_count and user.post_count > 0:
+            if (
+                post.post_type != 'member_joined'
+                and user
+                and user.post_count
+                and user.post_count > 0
+            ):
                 user.post_count -= 1
             db.commit()
             # Delete broadcast messages on Fluxer + Discord
@@ -716,6 +770,7 @@ def api_user_posts(request, user_id):
             WebPost.author_id == user_id,
             WebPost.is_deleted == False,
             WebPost.is_hidden == False,
+            WebPost.post_type != 'member_joined',
         )
         total = query.count()
         posts = query.order_by(WebPost.is_pinned.desc(), WebPost.created_at.desc()).offset(offset).limit(per_page).all()
@@ -755,15 +810,17 @@ def api_global_posts(request):
             query = query.filter(~WebPost.author_id.in_(hidden_ids))
         if game_filter:
             query = query.filter(WebPost.game_tag_name.ilike(f'%{game_filter}%'))
-        if feed_mode == 'newcomers':
-            newcomer_cutoff = int(time.time()) - (30 * 86400)
+        if feed_mode in ('new_players', 'newcomers'):
             query = query.join(WebUser, WebUser.id == WebPost.author_id).filter(
-                WebUser.created_at >= newcomer_cutoff,
+                WebPost.post_type == 'member_joined',
                 WebUser.is_banned == False,
                 WebUser.is_disabled == False,
                 WebUser.is_hidden == False,
                 WebUser.allow_discovery == True,
+                WebUser.email_verified == True,
             )
+        else:
+            query = query.filter(WebPost.post_type != 'member_joined')
 
         following_id_values = []
         if request.web_user:
@@ -784,38 +841,52 @@ def api_global_posts(request):
                 ).all()
             ]
 
-        total = query.count()
-        ordering = [WebPost.is_pinned.desc()]
-        if feed_mode == 'for_you' and request.web_user:
-            personalization_cutoff = int(time.time()) - (30 * 86400)
-            library_names = [
-                row[0].strip().lower()
-                for row in db.query(WebUserGame.name).filter(
-                    WebUserGame.web_user_id == request.web_user.id,
-                    WebUserGame.status.in_(('playing', 'play_together', 'backlog')),
-                ).all()
-                if row[0] and row[0].strip()
+        if feed_mode == 'for_you':
+            now = int(time.time())
+            recent_cutoff = now - (3 * 86400)
+            backfill_cutoff = now - (14 * 86400)
+            pinned_posts = query.filter(
+                WebPost.is_pinned == True
+            ).order_by(WebPost.created_at.desc()).all()
+            candidates = query.filter(
+                WebPost.created_at >= backfill_cutoff,
+                or_(
+                    WebPost.is_pinned == False,
+                    WebPost.is_pinned.is_(None),
+                ),
+            ).all()
+            recent_posts = [
+                post for post in candidates
+                if (post.created_at or 0) >= recent_cutoff
             ]
-            personalized_rank = case(
-                (
-                    and_(
-                        WebPost.created_at >= personalization_cutoff,
-                        WebPost.author_id.in_(following_id_values or [-1]),
-                    ),
-                    2,
-                ),
-                (
-                    and_(
-                        WebPost.created_at >= personalization_cutoff,
-                        func.lower(WebPost.game_tag_name).in_(library_names or ['']),
-                    ),
-                    1,
-                ),
-                else_=0,
+            backfill_posts = [
+                post for post in candidates
+                if (post.created_at or 0) < recent_cutoff
+            ]
+            viewer_key = request.web_user.id if request.web_user else 'guest'
+            rotation = now // (6 * 3600)
+            seed = f'{rotation}:{viewer_key}:{game_filter.casefold()}'
+            ordered_posts = list(pinned_posts)
+            ordered_posts.extend(
+                _fair_recent_post_order(
+                    recent_posts,
+                    f'{seed}:recent',
+                )
             )
-            ordering.append(personalized_rank.desc())
-        ordering.append(WebPost.created_at.desc())
-        posts = query.order_by(*ordering).offset(offset).limit(per_page).all()
+            ordered_posts.extend(
+                _fair_recent_post_order(
+                    backfill_posts,
+                    f'{seed}:backfill',
+                )
+            )
+            total = len(ordered_posts)
+            posts = ordered_posts[offset:offset + per_page]
+        else:
+            total = query.count()
+            posts = query.order_by(
+                WebPost.is_pinned.desc(),
+                WebPost.created_at.desc(),
+            ).offset(offset).limit(per_page).all()
 
         current_uid = request.web_user.id if request.web_user else None
         global_following_ids = None
@@ -866,7 +937,10 @@ def _get_recent_activity(request):
                 (WebUser.is_banned == True) | (WebUser.is_disabled == True)
             ).all()
         ]
-        post_base = db.query(WebPost).filter(WebPost.is_deleted == False)
+        post_base = db.query(WebPost).filter(
+            WebPost.is_deleted == False,
+            WebPost.post_type != 'member_joined',
+        )
         if banned_author_ids:
             post_base = post_base.filter(~WebPost.author_id.in_(banned_author_ids))
 
@@ -1017,6 +1091,7 @@ def _get_recent_activity(request):
             LEFT JOIN web_found_games fg ON fg.steam_app_id = p.game_tag_steam_id
             WHERE p.game_tag_name IS NOT NULL AND p.game_tag_name != ''
               AND p.is_deleted = 0 AND p.is_hidden = 0
+              AND p.post_type != 'member_joined'
               AND u.is_banned = 0 AND u.is_disabled = 0
               AND p.created_at >= :since
             GROUP BY p.game_tag_name
@@ -1032,6 +1107,7 @@ def _get_recent_activity(request):
             LEFT JOIN web_found_games fg ON fg.steam_app_id = p.game_tag_steam_id
             WHERE p.game_tag_name IS NOT NULL AND p.game_tag_name != ''
               AND p.is_deleted = 0 AND p.is_hidden = 0
+              AND p.post_type != 'member_joined'
               AND u.is_banned = 0 AND u.is_disabled = 0
               AND p.created_at >= :since AND p.created_at < :recent
             GROUP BY p.game_tag_name
@@ -1125,6 +1201,7 @@ def _get_recent_activity(request):
         recent_posts = db.query(WebPost).filter(
             WebPost.is_deleted == False,
             WebPost.is_hidden == False,
+            WebPost.post_type != 'member_joined',
             WebPost.created_at >= two_days_ago,
         ).order_by(WebPost.created_at.desc()).limit(10).all()
         for p in recent_posts:
@@ -2388,6 +2465,8 @@ def api_post_edit(request, post_id):
         is_admin = request.web_user.is_admin
         if not is_author and not is_admin:
             return JsonResponse({'error': 'Not authorized'}, status=403)
+        if post.post_type == 'member_joined' and not is_admin:
+            return JsonResponse({'error': 'Join activity cannot be changed'}, status=403)
 
         is_champion = bool(getattr(request.web_user, 'is_hero', 0))
         legacy_tier = getattr(request.web_user, 'legacy_tier', 1) or 1
@@ -2433,7 +2512,11 @@ def api_post_edit(request, post_id):
 
         content_changed = new_content != post.content
         if not content_changed and not game_tag_changed:
-            return JsonResponse({'error': 'No changes made'}, status=400)
+            return JsonResponse({
+                'success': True,
+                'post': serialize_post(post, request.web_user.id, db),
+                'unchanged': True,
+            })
 
         now = int(time.time())
 

@@ -1,6 +1,14 @@
 from pathlib import Path
 from unittest import TestCase
 
+from django.test import RequestFactory, SimpleTestCase
+from django.urls import reverse
+
+from app.questlog_web.views_soulslike import (
+    SOULSLIKE_SERVICE_WORKER_PATH,
+    soulslike_service_worker,
+)
+
 
 ROOT = Path(__file__).parent
 TEMPLATES = ROOT / 'questlog_web/templates/questlog_web'
@@ -91,3 +99,50 @@ class SoulslikeRunSectionTests(TestCase):
             "completed_runs = [run for run in runs if not run['is_active']]",
             community_source,
         )
+
+
+class SoulslikeServiceWorkerTests(SimpleTestCase):
+    def test_run_page_registers_worker_with_soulslike_scope(self):
+        source = (TEMPLATES / 'sl_run_detail.html').read_text(
+            encoding='utf-8'
+        )
+
+        self.assertIn(
+            "register('/soulslike/sw.js', {scope: '/soulslike/'})",
+            source,
+        )
+        self.assertNotIn(
+            "register('/static/sw-soulslike.js', {scope: '/'})",
+            source,
+        )
+
+    def test_worker_route_matches_its_allowed_scope(self):
+        self.assertIn(
+            'questlog_web/static/questlog_web/sw-soulslike.js',
+            SOULSLIKE_SERVICE_WORKER_PATH.as_posix(),
+        )
+        self.assertEqual(
+            reverse('soulslike_service_worker'),
+            '/soulslike/sw.js',
+        )
+
+        response = soulslike_service_worker(
+            RequestFactory().get('/soulslike/sw.js')
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response['Content-Type'],
+            'application/javascript; charset=utf-8',
+        )
+        self.assertEqual(
+            response['Service-Worker-Allowed'],
+            '/soulslike/',
+        )
+        self.assertEqual(response['Cache-Control'], 'no-cache')
+        self.assertNotIn(
+            b"self.addEventListener('fetch'",
+            response.content,
+        )
+        self.assertIn(b"self.clients.claim()", response.content)
+        self.assertIn(b"caches.delete(name)", response.content)

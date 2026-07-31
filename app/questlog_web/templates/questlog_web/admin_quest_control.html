@@ -212,8 +212,18 @@
               </div>
             </div>
 
-            <!-- Live Log / Daily Update: platform-specific, routed independently -
-                 same reasoning as Manager Access and Backup Notice Channel above. -->
+            <!-- Every notification type is selected and routed independently per
+                 platform. A server may notify Discord, Fluxer, or both. -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+              <div>
+                <label class="block text-xs font-medium text-neutral-400 mb-1.5"><i class="fab fa-discord mr-1 text-indigo-400"></i>Join/Leave Channel (Discord)</label>
+                <div id="{{ bot.slug }}-select-join_leave_discord_channel_id"></div>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-neutral-400 mb-1.5"><i class="fas fa-bolt mr-1 text-purple-400"></i>Join/Leave Channel (Fluxer)</label>
+                <div id="{{ bot.slug }}-select-join_leave_fluxer_channel_id"></div>
+              </div>
+            </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
               <div>
                 <label class="block text-xs font-medium text-neutral-400 mb-1.5"><i class="fab fa-discord mr-1 text-indigo-400"></i>Live Log Channel (Discord)</label>
@@ -919,8 +929,8 @@ const FLUXER_GUILDS = [
   {% endfor %}
 ];
 
-// Each bot instance can be linked to a Discord guild, a Fluxer guild, both, or
-// neither, independently - so we track both possible guild ids per bot rather
+// Each active bot instance can be linked to a Discord guild, a Fluxer guild, or
+// both, independently - so we track both possible guild ids per bot rather
 // than a single "platform" a bot is assumed to belong to.
 const BOT_DISCORD_GUILD_ID = {
   {% for bot in bots %}
@@ -973,7 +983,7 @@ function _renderGuildLinkPicker(slug, platform) {
 }
 
 function saveGuildLink(slug, platform, guildId) {
-  const body = {instance_name: slug};
+  const body = {instance_name: _instanceName(slug)};
   body[platform + '_guild_id'] = guildId;
   csrfFetch('/api/admin/quest-control/link-guild/', {
     method: 'POST',
@@ -987,8 +997,12 @@ function saveGuildLink(slug, platform, guildId) {
       window.location.reload();
     } else {
       alert('Error: ' + (d.error || 'Unknown error'));
+      window.location.reload();
     }
-  }).catch(() => alert('Request failed.'));
+  }).catch(() => {
+    alert('Request failed.');
+    window.location.reload();
+  });
 }
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -1096,13 +1110,9 @@ function renderChannelFields(slug, channels, roles) {
   // Stats Channel supports multiple destinations (multi-select) - stored server-side as a
   // JSON array of channel IDs. All other channel fields remain single-select for now.
   const MULTI_SELECT_FIELDS = ['discord_stats_channel_id'];
-  // live_log_channel_id/server_update_channel_id were retired - they were single
-  // merged Discord+Fluxer fields, but the actual send path only ever posted via
-  // Fluxer, so a Discord channel picked here silently never got messages. Now
-  // split into dedicated per-platform pickers - see _renderLiveLogChannelPickers
-  // and _renderServerUpdateChannelPickers below, same pattern as Manager Access.
+  // Legacy single-platform notification fields are not rendered. Each active
+  // notification type has dedicated Discord and Fluxer destinations below.
   const channelFields = [
-    {key: 'notif_channel_id',        label: 'Join/Leave Notifications'},
     {key: 'discord_stats_channel_id',  label: 'Stats Channel'},
   ];
   // admin_role_id was superseded by the Manager Access section (Discord/Fluxer
@@ -1359,6 +1369,8 @@ function _renderLiveLogAndUpdateChannelPickers(slug) {
   const cfg = BOT_CONFIGS[slug] || {};
   const noneOption = [{value: '', label: '-- None --'}];
   const fields = [
+    {field: 'join_leave_discord_channel_id',  platform: 'discord', name: slug + '-join-leave-discord'},
+    {field: 'join_leave_fluxer_channel_id',   platform: 'fluxer',  name: slug + '-join-leave-fluxer'},
     {field: 'live_log_discord_channel_id',    platform: 'discord', name: slug + '-live-log-discord'},
     {field: 'live_log_fluxer_channel_id',     platform: 'fluxer',  name: slug + '-live-log-fluxer'},
     {field: 'server_update_discord_channel_id', platform: 'discord', name: slug + '-server-update-discord'},

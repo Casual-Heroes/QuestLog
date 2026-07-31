@@ -299,7 +299,7 @@ boss_deaths_total + non_boss_deaths_total == total_deaths
 `session_deaths` is already contained within `total_deaths`. Never add it to
 `boss_deaths_total`, `non_boss_deaths_total`, or `total_deaths`. For example, a
 snapshot of 1,084 total deaths, 570 boss deaths, 514 non-boss deaths, and 46
-session deaths must display 570 + 514 = 1,084—not 616 + 514.
+session deaths must display 570 + 514 = 1,084, not 616 + 514.
 
 Every successful `death/` response, including an idempotent duplicate response,
 now returns:
@@ -461,11 +461,22 @@ Content-Type: application/json
 {"boss_key":"Margit, the Fell Omen (Stormveil Castle Gate)"}
 ```
 
-The success response includes `tier`, `rage_pct`, `rage_name`, `is_hollow`, and
-`hollow_streak`. Replace the app's entire Fury/Hollow state with those values and
-then allow the normal status poll to verify it. The `enemy` recovery tier means a
+The success response includes `boss_newly_defeated`, `already_defeated`, `tier`,
+`recovery_units`, `rage_pct`, `rage_name`, `is_hollow`, and `hollow_streak`.
+Replace the app's entire Fury/Hollow state with the four authoritative Fury fields
+for every `200` response, including an already-defeated replay, and then allow the
+normal status poll to verify it. Do not call the app's local `record_kill()` after
+applying this response. A newly defeated boss returns
+`boss_newly_defeated=true`; a startup/reconnect replay returns
+`already_defeated=true`, `boss_newly_defeated=false`, and `recovery_units=0`.
+The `enemy` recovery tier means a
 registry encounter categorized as Enemy/field boss; ordinary untracked world mobs
 do not have a server event and therefore cannot change the shared site state.
+
+The heartbeat response also includes the same authoritative `rage_pct`,
+`rage_name`, `is_hollow`, and `hollow_streak` fields. Apply them on every
+successful heartbeat. This repairs the desktop display automatically if a
+boss-mark response was interrupted after the server committed the kill.
 
 ## Tarnished Fury and Hollow rules to preserve
 

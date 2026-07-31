@@ -157,14 +157,14 @@
       </button>
       <span class="text-white font-semibold">{{ profile_user.hero_points|default:"0" }} <span class="text-gray-500 font-normal">Hero Points</span></span>
       <span class="text-white font-semibold">Level {{ profile_user.web_level|default:"1" }}</span>
-      <!-- Legacy badge -->
+      <!-- Legacy Rank badge -->
       {% with t=profile_user.legacy_tier|default:1 s=profile_user.legacy_score|default:0 %}
-      <a href="{% url 'questlog_web_public_legacy' profile_user.username %}" class="flex items-center gap-1.5 hover:opacity-80 transition" title="View Legacy Mark">
-        {% if t == 1 %}<img src="{% static 'img/legacy/Common.png' %}" class="w-5 h-5 object-contain"><span class="font-semibold text-gray-400">{{ s }}</span><span class="text-gray-500 font-normal">Common</span>
-        {% elif t == 2 %}<img src="{% static 'img/legacy/Rare.png' %}" class="w-5 h-5 object-contain"><span class="font-semibold text-blue-400">{{ s }}</span><span class="text-gray-500 font-normal">Rare</span>
-        {% elif t == 3 %}<img src="{% static 'img/legacy/Epic.png' %}" class="w-5 h-5 object-contain"><span class="font-semibold text-purple-400">{{ s }}</span><span class="text-gray-500 font-normal">Epic</span>
-        {% elif t == 4 %}<img src="{% static 'img/legacy/Legendary.png' %}" class="w-5 h-5 object-contain"><span class="font-semibold text-orange-400">{{ s }}</span><span class="text-gray-500 font-normal">Legendary</span>
-        {% elif t == 5 %}<img src="{% static 'img/legacy/Mythic.png' %}" class="w-5 h-5 object-contain"><span class="font-semibold text-yellow-400">{{ s }}</span><span class="text-gray-500 font-normal">Mythic</span>
+      <a href="{% url 'questlog_web_public_legacy' profile_user.username %}" class="flex items-center gap-1.5 hover:opacity-80 transition" title="View Legacy Rank">
+        {% if t == 1 %}<img src="{% static 'img/legacy/Common.png' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-gray-400">{{ s }}</span><span class="text-gray-500 font-normal">Wanderer points</span>
+        {% elif t == 2 %}<img src="{% static 'img/legacy/Rare.png' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-blue-400">{{ s }}</span><span class="text-gray-500 font-normal">Ranger points</span>
+        {% elif t == 3 %}<img src="{% static 'img/legacy/Epic.png' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-purple-400">{{ s }}</span><span class="text-gray-500 font-normal">Warden points</span>
+        {% elif t == 4 %}<img src="{% static 'img/legacy/Legendary.png' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-orange-400">{{ s }}</span><span class="text-gray-500 font-normal">Champion points</span>
+        {% elif t == 5 %}<img src="{% static 'img/legacy/Mythic.png' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-yellow-400">{{ s }}</span><span class="text-gray-500 font-normal">Ascendant points</span>
         {% endif %}
       </a>
       {% if web_user and not is_own_profile %}
@@ -182,6 +182,12 @@
             class="pub-tab flex-1 py-2 rounded-lg text-sm font-semibold transition bg-white text-neutral-900">
       <i class="fas fa-user mr-1.5"></i>Profile
     </button>
+    {% if activity_visible %}
+    <button id="pub-tab-activity" data-csp-click="pubTab('activity')"
+            class="pub-tab flex-1 py-2 rounded-lg text-sm font-semibold transition text-gray-400 hover:text-white">
+      <i class="fas fa-bolt mr-1.5"></i>Activity
+    </button>
+    {% endif %}
     <button id="pub-tab-library" data-csp-click="pubTab('library')"
             class="pub-tab flex-1 py-2 rounded-lg text-sm font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-layer-group mr-1.5"></i>Library
@@ -505,6 +511,13 @@
 
   </div><!-- /pub-panel-achievements -->
 
+  {% if activity_visible %}
+  <!-- Tab: Activity -->
+  <div id="pub-panel-activity" class="hidden">
+    {% include "questlog_web/partials/profile_activity.html" with activity_prefix="public-profile-activity" manage_mode=False %}
+  </div>
+  {% endif %}
+
   {% if indie_games %}
   <!-- Tab: Dev -->
   <div id="pub-panel-dev" class="hidden">
@@ -607,11 +620,14 @@ document.addEventListener('DOMContentLoaded', function() {
   var hash = window.location.hash;
   if (hash === '#library') pubTab('library');
   else if (hash === '#achievements') pubTab('achievements');
+  else if (hash === '#activity') pubTab('activity');
+  else if (hash === '#dev') pubTab('dev');
 });
 
 function pubTab(name) {
-  ['profile','library','achievements'].forEach(function(t) {
-    document.getElementById('pub-panel-' + t).classList.toggle('hidden', t !== name);
+  ['profile','activity','library','achievements','dev'].forEach(function(t) {
+    var panel = document.getElementById('pub-panel-' + t);
+    if (panel) panel.classList.toggle('hidden', t !== name);
   });
   document.querySelectorAll('.pub-tab').forEach(function(b) {
     var active = b.id === 'pub-tab-' + name;
@@ -619,7 +635,7 @@ function pubTab(name) {
     b.classList.toggle('text-neutral-900', active);
     b.classList.toggle('text-gray-400', !active);
   });
-  var hashMap = {profile:'', library:'#library', achievements:'#achievements'};
+  var hashMap = {profile:'', activity:'#activity', library:'#library', achievements:'#achievements', dev:'#dev'};
   history.replaceState(null, '', location.pathname + (hashMap[name] || ''));
   if (name === 'library' && !_libLoaded) { _libLoaded = true; loadGameShelf(); }
   if (name === 'achievements' && !_achLoaded) { _achLoaded = true; loadAchShowcase(); }
@@ -732,7 +748,7 @@ function _gameUrl(g) {
 }
 function _gameCoverImg(g, extraClass) {
   var cls = 'w-full h-full object-cover' + (extraClass ? ' ' + extraClass : '');
-  var ph = '<div class="no-cover-ph w-full h-full flex-col items-center justify-center gap-1 p-2 absolute inset-0 bg-neutral-800" data-csp-style-6aa34d7432e7>'
+  var ph = '<div class="no-cover-ph hidden w-full h-full flex-col items-center justify-center gap-1 p-2 absolute inset-0 bg-neutral-800" data-csp-style-6aa34d7432e7>'
     + '<i class="fas fa-gamepad text-neutral-600 text-xl"></i>'
     + '<span class="text-neutral-500 text-[9px] text-center leading-tight line-clamp-3">' + _esc(g.name) + '</span></div>';
   var phStatic = '<div class="no-cover-ph w-full h-full flex flex-col items-center justify-center gap-1 p-2">'
@@ -747,7 +763,7 @@ function _gameCoverImg(g, extraClass) {
   if (!src) return phStatic;
 
   var igdbProxy = '/api/library/cover-fallback/?name=' + encodeURIComponent(g.name) + (g.steam_app_id ? '&sid=' + g.steam_app_id : '');
-  return '<img src="' + _esc(src) + '" alt="' + _esc(g.name) + '" class="' + cls + '" loading="lazy" data-image-fallback="' + _esc(igdbProxy) + '" data-hide-on-error data-error-show-selector=".no-cover-ph">' + ph;
+  return '<img src="' + _esc(src) + '" alt="' + _esc(g.name) + '" class="' + cls + '" loading="lazy" data-steam-app-id="' + _esc(g.steam_app_id || '') + '" data-image-fallback="' + _esc(igdbProxy) + '" data-hide-on-error data-error-show-selector=".no-cover-ph">' + ph;
 }
 
 function loadGameShelf() {

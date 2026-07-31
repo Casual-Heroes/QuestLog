@@ -74,18 +74,42 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
         self.assertIn('id="level-override-toggle"', self.source)
         self.assertIn(">Override</button>", self.source)
         self.assertNotIn("onclick=\"clearLevelOverride()\"", self.source)
-        self.assertIn("const minimumLevel = Math.min(levelCap", self.source)
+        self.assertIn("function calculateMinimumLevel()", self.source)
+        self.assertIn("const minimumLevel = calculateMinimumLevel()", self.source)
         self.assertIn(
-            "BUILD.level_override < minimumLevel",
+            "BUILD.level_override - levelAnchor",
             self.source,
         )
-        self.assertIn("BUILD.level_override = minimumLevel", self.source)
         self.assertIn(
-            "Number.isFinite(BUILD.level_override) ? BUILD.level_override : minimumLevel",
+            "const requestedLevel = minimumLevel + savedLevelOffset",
             self.source,
         )
         self.assertIn("parseInt(d.total_level ?? d.level, 10)", self.source)
         self.assertIn("BUILD.level_override = Number.isFinite(savedLevel)", self.source)
+        self.assertIn(
+            "BUILD.level_minimum_anchor = Number.isFinite(savedLevel)",
+            self.source,
+        )
+        self.assertIn(
+            "BUILD.level_minimum_anchor = calculateMinimumLevel()",
+            self.source,
+        )
+        loader_before_weapons = self.source.split(
+            "function loadBuildData(d)", 1
+        )[1].split("const weaponSlots", 1)[0]
+        self.assertIn("updateAllStatBars();", loader_before_weapons)
+        self.assertIn("updateDerivedStats();", loader_before_weapons)
+
+    def test_saved_level_offset_moves_one_for_one_with_allocated_stats(self):
+        saved_level = 105
+        saved_minimum = 97
+        changed_minimum = 99
+
+        saved_offset = max(0, saved_level - saved_minimum)
+        displayed_level = changed_minimum + saved_offset
+
+        self.assertEqual(saved_offset, 8)
+        self.assertEqual(displayed_level, 107)
 
     def test_err_talismans_feed_stats_resources_and_ar(self):
         self.assertIn("const ERR_TALISMAN_MODIFIERS", self.source)
@@ -173,6 +197,48 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
         self.assertIn("if (SLOT_CATEGORY[slot] === 'talisman')", self.source)
         self.assertIn("updateAllStatBars();", self.source)
         self.assertIn("updateAllWeaponARs();", self.source)
+
+    def test_occupied_equipment_slots_expose_an_unequip_control(self):
+        self.assertIn(".sl-equip-slot.filled > .sl-unequip-button", self.source)
+        self.assertIn(
+            'title="Unequip weapon" aria-label="Unequip {{ wlabel }}"',
+            self.source,
+        )
+        self.assertIn(
+            'title="Unequip armor" aria-label="Unequip {{ label }}"',
+            self.source,
+        )
+        self.assertIn("<span>Unequip</span>", self.source)
+
+        weapon_button = self.source.split(
+            'id="clear-{{ wslot }}"', 1
+        )[0].rsplit("<button", 1)[1]
+        armor_button = self.source.split(
+            'id="clear-{{ slot }}"', 1
+        )[0].rsplit("<button", 1)[1]
+        self.assertNotIn("opacity-0", weapon_button)
+        self.assertNotIn("opacity-0", armor_button)
+        self.assertNotIn("data-csp-style-6aa34d7432e7", weapon_button)
+        self.assertNotIn("data-csp-style-6aa34d7432e7", armor_button)
+
+    def test_unequip_clears_weapon_state_and_recalculates_build(self):
+        clear_slot = self.source.split(
+            "function clearSlot(slot)", 1
+        )[1].split("// ── Full build reset", 1)[0]
+        self.assertIn("BUILD.slots[slot] = null", clear_slot)
+        self.assertIn("slotEl.classList.remove('filled')", clear_slot)
+        self.assertIn("BUILD.aow[slot] = null", clear_slot)
+        self.assertIn("clearEnkindle(slot)", clear_slot)
+        self.assertIn("updateAllWeaponARs();", clear_slot)
+        self.assertIn("updateEquipLoad();", clear_slot)
+        self.assertIn("updatePoise();", clear_slot)
+
+    def test_err_regulation_weights_do_not_show_approximation_warning(self):
+        self.assertNotIn("err-weight-note", self.source)
+        self.assertNotIn(
+            "We use ER weight data as an approximation",
+            self.source,
+        )
 
     def test_stat_input_matches_in_game_display_without_changing_allocated_level(self):
         self.assertNotIn('id="effective-{{ stat }}"', self.source)

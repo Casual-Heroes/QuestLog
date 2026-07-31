@@ -333,7 +333,7 @@ async function searchGameFilter(q) {
       <button type="button" data-lfg-action="select-game-filter" data-index="${i}" id="gfr-${i}"
               class="w-full flex items-center gap-3 px-3 py-2 hover:bg-neutral-700 transition text-left">
         ${g.cover_url
-          ? `<img src="${escapeHtml(g.cover_url)}" alt="" class="w-8 h-11 rounded object-cover flex-shrink-0">`
+          ? `<img src="${escapeHtml(g.cover_url)}" alt="" class="w-8 h-11 rounded object-cover flex-shrink-0" data-steam-app-id="${escapeHtml(g.steam_id || '')}" data-hide-on-error>`
           : `<div class="w-8 h-11 bg-neutral-700 rounded flex items-center justify-center flex-shrink-0"><i class="fas fa-gamepad text-gray-500 text-xs"></i></div>`
         }
         <div class="min-w-0">
@@ -587,7 +587,7 @@ function buildGameChips() {
       <button class="game-chip inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-neutral-700 text-gray-300 text-xs hover:border-green-500 hover:text-green-300 hover:bg-green-900/30 transition"
               data-game-info="${info}" data-lfg-action="select-game-chip">
         ${g.cover_url
-          ? `<img src="${escapeHtml(g.cover_url)}" alt="" class="w-4 h-4 rounded object-cover">`
+          ? `<img src="${escapeHtml(g.cover_url)}" alt="" class="w-4 h-4 rounded object-cover" data-hide-on-error>`
           : `<i class="fas fa-gamepad text-current opacity-60"></i>`
         }
         ${escapeHtml(g.name)}
@@ -1344,7 +1344,7 @@ function renderGroup(group) {
         <!-- Game Cover (tall portrait, matching dashboard) -->
         <div class="flex-shrink-0">
           ${group.game_image_url
-            ? `<img src="${escapeHtml(group.game_image_url)}" alt="${escapeHtml(group.game_name)}" class="w-24 h-32 object-cover rounded-lg border border-neutral-700">`
+            ? `<img src="${escapeHtml(group.game_image_url)}" alt="${escapeHtml(group.game_name)}" class="w-24 h-32 object-cover rounded-lg border border-neutral-700" data-hide-on-error>`
             : `<div class="w-24 h-32 bg-neutral-900 rounded-lg border border-neutral-700 flex items-center justify-center"><i class="fas fa-gamepad text-gray-500 text-3xl"></i></div>`
           }
         </div>
@@ -1845,7 +1845,7 @@ function buildJoinModalContent(group, currentSelections, currentRole) {
   content.innerHTML = `
     <div class="flex items-center gap-3 mb-4">
       ${group.game_image_url
-        ? `<img src="${escapeHtml(group.game_image_url)}" alt="" class="w-10 h-14 rounded object-cover flex-shrink-0">`
+        ? `<img src="${escapeHtml(group.game_image_url)}" alt="" class="w-10 h-14 rounded object-cover flex-shrink-0" data-hide-on-error>`
         : `<div class="w-10 h-14 bg-neutral-700 rounded flex items-center justify-center flex-shrink-0"><i class="fas fa-gamepad text-gray-500"></i></div>`}
       <div>
         <p class="text-green-400 text-sm font-medium">${escapeHtml(group.game_name)}</p>

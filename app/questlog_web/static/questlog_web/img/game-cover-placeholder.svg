@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" role="img" aria-labelledby="title description">
+  <title id="title">Game artwork unavailable</title>
+  <desc id="description">A simple game controller placeholder.</desc>
+  <rect width="600" height="900" fill="#262626"/>
+  <g transform="translate(150 350)" fill="none" stroke="#525252" stroke-linecap="round" stroke-linejoin="round" stroke-width="28">
+    <path d="M74 52h152c48 0 86 40 86 88v50c0 38-30 68-68 68-22 0-42-10-55-28l-18-24H129l-18 24c-13 18-33 28-55 28-38 0-68-30-68-68v-50c0-48 38-88 86-88Z"/>
+    <path d="M78 118v72M42 154h72"/>
+    <circle cx="222" cy="126" r="12" fill="#525252" stroke="none"/>
+    <circle cx="258" cy="174" r="12" fill="#525252" stroke="none"/>
+  </g>
+</svg>

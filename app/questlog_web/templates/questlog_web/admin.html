@@ -4764,6 +4764,145 @@ function renderBotStats(d) {
     </div>
   </div>
 
+  <!-- Account Verification Logs -->
+  <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 mb-6">
+    <h3 class="text-sm font-semibold text-gray-300 uppercase tracking-wider mb-1 flex items-center gap-2">
+      <i class="fas fa-user-check text-emerald-400"></i>Account Verification Logs
+    </h3>
+    <p class="text-gray-400 text-sm mb-4">Post the private New QuestLog Member embed after an account completes email verification. Choose a Discord channel, a Fluxer channel, or both.</p>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div>
+        <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer"> Fluxer Guild</label>
+        <div id="signup-fluxer-guild-container" class="mb-2"></div>
+        <label class="text-sm text-gray-300 mb-1 block">Fluxer Channel</label>
+        <div id="signup-fluxer-channel-container"></div>
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1 block"><i class="fab fa-discord text-blue-400 mr-1"></i>Discord Server</label>
+        <div id="signup-discord-guild-container" class="mb-2"></div>
+        <label class="text-sm text-gray-300 mb-1 block">Discord Channel</label>
+        <div id="signup-discord-channel-container"></div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3 mt-4">
+      <button data-csp-click="signupSaveChannels()" class="bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+        <i class="fas fa-save mr-1"></i>Save Verification Logs
+      </button>
+      <label class="flex items-center gap-2 cursor-pointer">
+        <input type="checkbox" id="signup-log-enabled" class="rounded bg-neutral-700 border-neutral-600">
+        <span class="text-sm text-gray-300">Enable verification logs</span>
+      </label>
+      <span id="signup-log-save-msg" class="text-xs text-green-400 hidden">Saved</span>
+      <span id="signup-log-legacy-msg" class="text-xs text-amber-400 hidden">Using legacy environment channels until this form is saved.</span>
+    </div>
+  </div>
+
+  <!-- Community Leadership Boards -->
+  <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 mb-6">
+    <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+      <div>
+        <h3 class="text-sm font-semibold text-gray-300 uppercase tracking-wider mb-1 flex items-center gap-2">
+          <i class="fas fa-people-group text-cyan-400"></i>Community Leadership Boards
+        </h3>
+        <p class="text-gray-400 text-sm">Choose leadership roles already synced by each bot. The board automatically shows the current people assigned to each role.</p>
+      </div>
+      <span class="rounded-full border border-cyan-800/60 bg-cyan-950/30 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-cyan-300">Admin controlled</span>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 mb-5">
+      <div>
+        <label for="staff-board-title" class="text-sm text-gray-300 mb-1 block">Embed title</label>
+        <input type="text" id="staff-board-title" maxlength="256"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm"
+               placeholder="Meet the Casual Heroes Team">
+      </div>
+      <div class="flex gap-3">
+        <div class="min-w-0 flex-1">
+          <label for="staff-board-footer" class="text-sm text-gray-300 mb-1 block">Footer</label>
+          <input type="text" id="staff-board-footer" maxlength="256"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm"
+                 placeholder="Casual Heroes | QuestLog">
+        </div>
+        <div>
+          <label for="staff-board-color" class="text-sm text-gray-300 mb-1 block">Color</label>
+          <input type="color" id="staff-board-color" value="#5865F2"
+                 class="h-10 w-14 cursor-pointer rounded-lg border border-neutral-700 bg-neutral-800 p-1">
+        </div>
+      </div>
+    </div>
+    <div class="mb-5">
+      <label for="staff-board-description" class="text-sm text-gray-300 mb-1 block">Introduction</label>
+      <textarea id="staff-board-description" rows="2" maxlength="1000"
+                class="w-full resize-y bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm"
+                placeholder="The people who help lead, support, and care for this community."></textarea>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <section class="rounded-xl border border-indigo-900/60 bg-indigo-950/10 p-4" data-staff-platform="discord">
+        <div class="mb-4 flex items-center justify-between gap-3">
+          <h4 class="font-bold text-white"><i class="fab fa-discord mr-2 text-indigo-400"></i>Discord Board</h4>
+          <label class="flex cursor-pointer items-center gap-2 text-sm text-gray-300">
+            <input type="checkbox" id="staff-discord-enabled" class="rounded border-neutral-600 bg-neutral-700">
+            Enabled
+          </label>
+        </div>
+        <label class="text-xs font-bold uppercase tracking-wider text-gray-500">Server</label>
+        <div id="staff-discord-guild-container" class="mt-1 mb-3"></div>
+        <label class="text-xs font-bold uppercase tracking-wider text-gray-500">Channel</label>
+        <div id="staff-discord-channel-container" class="mt-1 mb-4"></div>
+        <div class="mb-2 flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-500">Leadership roles</span>
+          <button type="button" id="staff-discord-add"
+                  class="rounded-lg border border-indigo-700/60 bg-indigo-900/30 px-3 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-900/60">
+            <i class="fas fa-plus mr-1"></i>Add role
+          </button>
+        </div>
+        <div id="staff-discord-roles" class="space-y-2">
+          <p class="rounded-lg border border-dashed border-neutral-700 px-3 py-5 text-center text-xs text-gray-500">Choose a Discord server to load its roles and emoji.</p>
+        </div>
+      </section>
+
+      <section class="rounded-xl border border-purple-900/60 bg-purple-950/10 p-4" data-staff-platform="fluxer">
+        <div class="mb-4 flex items-center justify-between gap-3">
+          <h4 class="font-bold text-white"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="" class="mr-2 inline">Fluxer Board</h4>
+          <label class="flex cursor-pointer items-center gap-2 text-sm text-gray-300">
+            <input type="checkbox" id="staff-fluxer-enabled" class="rounded border-neutral-600 bg-neutral-700">
+            Enabled
+          </label>
+        </div>
+        <label class="text-xs font-bold uppercase tracking-wider text-gray-500">Community</label>
+        <div id="staff-fluxer-guild-container" class="mt-1 mb-3"></div>
+        <label class="text-xs font-bold uppercase tracking-wider text-gray-500">Channel</label>
+        <div id="staff-fluxer-channel-container" class="mt-1 mb-4"></div>
+        <div class="mb-2 flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-500">Leadership roles</span>
+          <button type="button" id="staff-fluxer-add"
+                  class="rounded-lg border border-purple-700/60 bg-purple-900/30 px-3 py-1.5 text-xs font-semibold text-purple-200 hover:bg-purple-900/60">
+            <i class="fas fa-plus mr-1"></i>Add role
+          </button>
+        </div>
+        <div id="staff-fluxer-roles" class="space-y-2">
+          <p class="rounded-lg border border-dashed border-neutral-700 px-3 py-5 text-center text-xs text-gray-500">Choose a Fluxer community to load its roles and emoji.</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="mt-5 flex flex-wrap items-center gap-3 border-t border-neutral-800 pt-4">
+      <button type="button" id="staff-board-save"
+              class="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-600">
+        <i class="fas fa-save mr-1"></i>Save Board
+      </button>
+      <button type="button" id="staff-board-publish"
+              class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600">
+        <i class="fas fa-paper-plane mr-1"></i>Publish Enabled Boards
+      </button>
+      <span id="staff-board-message" class="hidden text-xs font-semibold text-emerald-400"></span>
+      <p class="w-full text-xs text-gray-500">Publishing sends a fresh embed to each enabled destination. Saving does not post anything.</p>
+    </div>
+  </div>
+
   <!-- FFXIV Hunt / Event Alerts -->
   <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 mb-6">
     <h3 class="text-sm font-semibold text-gray-300 uppercase tracking-wider mb-1 flex items-center gap-2">
@@ -4997,6 +5136,9 @@ document.addEventListener('DOMContentLoaded', function() {
 // BROADCASTS TAB
 // ============================================================
 let _bcConfig = null;
+let _signupLogConfig = null;
+let _staffBoardConfig = null;
+const _staffAssets = {discord: null, fluxer: null};
 let _huntConfig = null;
 let _guideConfig = null;
 let _gatheringConfig = null, _oceanConfig = null, _resetsConfig = null;
@@ -5004,6 +5146,10 @@ let _fcappConfig = null;
 
 // Custom select instances for broadcasts tab
 let _bcGuildSel = null, _bcChannelSel = null;
+let _signupFluxerGuildSel = null, _signupFluxerChannelSel = null;
+let _signupDiscordGuildSel = null, _signupDiscordChannelSel = null;
+let _staffDiscordGuildSel = null, _staffDiscordChannelSel = null;
+let _staffFluxerGuildSel = null, _staffFluxerChannelSel = null;
 let _huntGuildSel = null, _huntChannelSel = null, _huntRoleSel = null;
 let _guideGuildSel = null, _guideChannelSel = null, _guideRoleSel = null;
 let _gatheringGuildSel = null, _gatheringChannelSel = null;
@@ -5046,6 +5192,491 @@ function _bcLoadChannels(guildId, selectedChannel) {
       if (selectedChannel && _bcConfig && _bcConfig.channel_name) _bcChannelName = _bcConfig.channel_name;
     });
 }
+
+function _makeSignupFluxerGuildSel(guilds, selected) {
+  const items = [{value: '', label: '-- Select Guild --'}].concat(
+    guilds.map(g => ({value: String(g.id), label: g.name || String(g.id)}))
+  );
+  if (_signupFluxerGuildSel) _signupFluxerGuildSel.destroy();
+  _signupFluxerGuildSel = createCustomSelect({
+    container: '#signup-fluxer-guild-container',
+    name: 'signup_fluxer_guild_id',
+    placeholder: 'Select Fluxer guild...',
+    items,
+    selected: selected || '',
+    color: 'purple',
+    onSelect: function(val) {
+      if (val) _signupLoadFluxerChannels(val, '');
+      else _makeSignupFluxerChannelSel([], '');
+    }
+  });
+}
+
+function _makeSignupFluxerChannelSel(channels, selected) {
+  const items = [{value: '', label: '-- Select Channel --'}].concat(
+    channels.map(c => ({value: String(c.id), label: '#' + c.name}))
+  );
+  if (_signupFluxerChannelSel) _signupFluxerChannelSel.destroy();
+  _signupFluxerChannelSel = createCustomSelect({
+    container: '#signup-fluxer-channel-container',
+    name: 'signup_fluxer_channel_id',
+    placeholder: 'Select Fluxer channel...',
+    items,
+    selected: selected || '',
+    color: 'purple'
+  });
+}
+
+function _signupLoadFluxerChannels(guildId, selectedChannel) {
+  _makeSignupFluxerChannelSel([{id: 'loading', name: 'Loading...'}], '');
+  csrfFetch('/api/admin/fluxer-guild/' + encodeURIComponent(guildId) + '/channels/')
+    .then(r => r.json())
+    .then(d => _makeSignupFluxerChannelSel(d.channels || [], selectedChannel || ''));
+}
+
+function _makeSignupDiscordGuildSel(guilds, selected) {
+  const items = [{value: '', label: '-- Select Server --'}].concat(
+    guilds.map(g => ({
+      value: String(g.guild_id),
+      label: g.guild_name || String(g.guild_id)
+    }))
+  );
+  if (_signupDiscordGuildSel) _signupDiscordGuildSel.destroy();
+  _signupDiscordGuildSel = createCustomSelect({
+    container: '#signup-discord-guild-container',
+    name: 'signup_discord_guild_id',
+    placeholder: 'Select Discord server...',
+    items,
+    selected: selected || '',
+    color: 'blue',
+    onSelect: function(val) {
+      if (val) _signupLoadDiscordChannels(val, '');
+      else _makeSignupDiscordChannelSel([], '');
+    }
+  });
+}
+
+function _makeSignupDiscordChannelSel(channels, selected) {
+  const items = [{value: '', label: '-- Select Channel --'}].concat(
+    channels.map(c => ({value: String(c.id), label: '#' + c.name}))
+  );
+  if (_signupDiscordChannelSel) _signupDiscordChannelSel.destroy();
+  _signupDiscordChannelSel = createCustomSelect({
+    container: '#signup-discord-channel-container',
+    name: 'signup_discord_channel_id',
+    placeholder: 'Select Discord channel...',
+    items,
+    selected: selected || '',
+    color: 'blue'
+  });
+}
+
+function _signupLoadDiscordChannels(guildId, selectedChannel) {
+  _makeSignupDiscordChannelSel([{id: 'loading', name: 'Loading...'}], '');
+  csrfFetch('/api/admin/discord-guild/' + encodeURIComponent(guildId) + '/channels/')
+    .then(r => r.json())
+    .then(d => _makeSignupDiscordChannelSel(d.channels || [], selectedChannel || ''));
+}
+
+function signupLoad() {
+  _makeSignupFluxerGuildSel([], '');
+  _makeSignupFluxerChannelSel([], '');
+  _makeSignupDiscordGuildSel([], '');
+  _makeSignupDiscordChannelSel([], '');
+
+  Promise.all([
+    csrfFetch('/api/admin/signup-log-config/').then(r => r.json()),
+    csrfFetch('/api/admin/fluxer-guilds/').then(r => r.json()),
+    csrfFetch('/api/admin/bot-network/').then(r => r.json()),
+  ]).then(([configData, fluxerData, networkData]) => {
+    _signupLogConfig = configData.config || {};
+    const fluxerGuilds = fluxerData.guilds || [];
+    const discordGuilds = networkData.discord_guilds || [];
+    _makeSignupFluxerGuildSel(
+      fluxerGuilds,
+      _signupLogConfig.fluxer_guild_id || ''
+    );
+    _makeSignupDiscordGuildSel(
+      discordGuilds,
+      _signupLogConfig.discord_guild_id || ''
+    );
+    if (_signupLogConfig.fluxer_guild_id) {
+      _signupLoadFluxerChannels(
+        _signupLogConfig.fluxer_guild_id,
+        _signupLogConfig.fluxer_channel_id || ''
+      );
+    }
+    if (_signupLogConfig.discord_guild_id) {
+      _signupLoadDiscordChannels(
+        _signupLogConfig.discord_guild_id,
+        _signupLogConfig.discord_channel_id || ''
+      );
+    }
+    document.getElementById('signup-log-enabled').checked =
+      Boolean(_signupLogConfig.is_enabled);
+    document.getElementById('signup-log-legacy-msg').classList.toggle(
+      'hidden',
+      Boolean(_signupLogConfig.is_configured)
+    );
+  }).catch(() => {
+    alert('Could not load account verification log settings.');
+  });
+}
+
+function signupSaveChannels() {
+  const body = {
+    fluxer_guild_id: _signupFluxerGuildSel
+      ? _signupFluxerGuildSel.getValue() : '',
+    fluxer_channel_id: _signupFluxerChannelSel
+      ? _signupFluxerChannelSel.getValue() : '',
+    discord_guild_id: _signupDiscordGuildSel
+      ? _signupDiscordGuildSel.getValue() : '',
+    discord_channel_id: _signupDiscordChannelSel
+      ? _signupDiscordChannelSel.getValue() : '',
+    is_enabled: document.getElementById('signup-log-enabled').checked
+  };
+  csrfFetch('/api/admin/signup-log-config/', {
+    method: 'PUT',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body)
+  })
+    .then(async response => {
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Save failed');
+      }
+      _signupLogConfig = data.config;
+      document.getElementById('signup-log-legacy-msg').classList.add('hidden');
+      const message = document.getElementById('signup-log-save-msg');
+      message.classList.remove('hidden');
+      setTimeout(() => message.classList.add('hidden'), 2000);
+    })
+    .catch(error => alert(error.message || 'Save failed'));
+}
+window.signupSaveChannels = signupSaveChannels;
+
+function _staffSelectors(platform) {
+  return platform === 'discord'
+    ? {
+        guild: _staffDiscordGuildSel,
+        channel: _staffDiscordChannelSel,
+        guildContainer: '#staff-discord-guild-container',
+        channelContainer: '#staff-discord-channel-container',
+        color: 'indigo'
+      }
+    : {
+        guild: _staffFluxerGuildSel,
+        channel: _staffFluxerChannelSel,
+        guildContainer: '#staff-fluxer-guild-container',
+        channelContainer: '#staff-fluxer-channel-container',
+        color: 'purple'
+      };
+}
+
+function _staffAssignSelector(platform, type, instance) {
+  if (platform === 'discord' && type === 'guild') _staffDiscordGuildSel = instance;
+  if (platform === 'discord' && type === 'channel') _staffDiscordChannelSel = instance;
+  if (platform === 'fluxer' && type === 'guild') _staffFluxerGuildSel = instance;
+  if (platform === 'fluxer' && type === 'channel') _staffFluxerChannelSel = instance;
+}
+
+function _staffMakeGuildSelect(platform, guilds, selected) {
+  const previous = _staffSelectors(platform).guild;
+  if (previous) previous.destroy();
+  const items = [{value: '', label: '-- Select --'}].concat(guilds.map(g => ({
+    value: String(g.id || g.guild_id),
+    label: g.name || g.guild_name || String(g.id || g.guild_id)
+  })));
+  const instance = createCustomSelect({
+    container: _staffSelectors(platform).guildContainer,
+    name: 'staff_' + platform + '_guild_id',
+    placeholder: platform === 'discord' ? 'Select Discord server...' : 'Select Fluxer community...',
+    items,
+    selected: selected || '',
+    color: _staffSelectors(platform).color,
+    onSelect: function(guildId) {
+      _staffAssets[platform] = null;
+      _staffMakeChannelSelect(platform, [], '');
+      _staffRenderRoleRows(platform, []);
+      if (guildId) _staffLoadAssets(platform, guildId, '', []);
+    }
+  });
+  _staffAssignSelector(platform, 'guild', instance);
+}
+
+function _staffMakeChannelSelect(platform, channels, selected) {
+  const previous = _staffSelectors(platform).channel;
+  if (previous) previous.destroy();
+  const items = [{value: '', label: '-- Select Channel --'}].concat(
+    channels.map(channel => ({
+      value: String(channel.id),
+      label: '#' + (channel.name || channel.id)
+    }))
+  );
+  const instance = createCustomSelect({
+    container: _staffSelectors(platform).channelContainer,
+    name: 'staff_' + platform + '_channel_id',
+    placeholder: 'Select destination channel...',
+    items,
+    selected: selected || '',
+    color: _staffSelectors(platform).color
+  });
+  _staffAssignSelector(platform, 'channel', instance);
+}
+
+function _staffRoleOptions(platform, selectedId, selectedName) {
+  const assets = _staffAssets[platform] || {roles: []};
+  return '<option value="">Choose a role...</option>' + assets.roles.map(role => {
+    const selected = String(role.id) === String(selectedId || '')
+      || (!selectedId && selectedName && role.name === selectedName);
+    return `<option value="${escapeHtml(role.id)}"${selected ? ' selected' : ''}>${escapeHtml(role.name)}</option>`;
+  }).join('');
+}
+
+function _staffEmojiOptions(platform, selectedEmoji) {
+  const assets = _staffAssets[platform] || {unicode_emojis: [], emojis: []};
+  let html = '<option value="">Choose an emoji...</option>';
+  html += (assets.unicode_emojis || []).map(emoji =>
+    `<option value="${escapeHtml(emoji)}"${emoji === selectedEmoji ? ' selected' : ''}>${escapeHtml(emoji)} Default emoji</option>`
+  ).join('');
+  html += (assets.emojis || []).map(emoji =>
+    `<option value="${escapeHtml(emoji.value)}"${emoji.value === selectedEmoji ? ' selected' : ''}>:${escapeHtml(emoji.name)}: Server emoji</option>`
+  ).join('');
+  return html;
+}
+
+function _staffRoleMemberCount(platform, roleId) {
+  const assets = _staffAssets[platform] || {members: []};
+  return assets.members.filter(member =>
+    !member.is_bot && (member.role_ids || []).map(String).includes(String(roleId))
+  ).length;
+}
+
+function _staffRoleRow(platform, role) {
+  const safeRole = role || {};
+  const memberCount = safeRole.id
+    ? _staffRoleMemberCount(platform, safeRole.id)
+    : 0;
+  return `
+    <div class="staff-role-row grid grid-cols-1 gap-2 rounded-lg border border-neutral-800 bg-neutral-950/60 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+      <div class="min-w-0">
+        <select data-staff-role class="w-full min-w-0 rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-2 text-xs text-white">
+          ${_staffRoleOptions(platform, safeRole.id, safeRole.name)}
+        </select>
+        <p data-staff-role-count class="mt-1 text-[10px] text-gray-500">${memberCount} current ${memberCount === 1 ? 'member' : 'members'}</p>
+      </div>
+      <select data-staff-emoji class="min-w-0 rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-2 text-xs text-white">
+        ${_staffEmojiOptions(platform, safeRole.emoji || '🛡️')}
+      </select>
+      <button type="button" data-staff-remove title="Remove role"
+              class="rounded-lg border border-red-900/60 px-3 py-2 text-xs text-red-400 hover:bg-red-950/40">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>`;
+}
+
+function _staffRenderRoleRows(platform, roles) {
+  const container = document.getElementById('staff-' + platform + '-roles');
+  if (!container) return;
+  if (!_staffAssets[platform]) {
+    container.innerHTML = `<p class="rounded-lg border border-dashed border-neutral-700 px-3 py-5 text-center text-xs text-gray-500">Choose a ${platform === 'discord' ? 'Discord server' : 'Fluxer community'} to load its roles and emoji.</p>`;
+    return;
+  }
+  if (!roles.length) {
+    container.innerHTML = '<p class="staff-empty rounded-lg border border-dashed border-neutral-700 px-3 py-5 text-center text-xs text-gray-500">No leadership roles selected yet.</p>';
+    return;
+  }
+  container.innerHTML = roles.map(role => _staffRoleRow(platform, role)).join('');
+}
+
+async function _staffLoadAssets(platform, guildId, selectedChannel, savedRoles) {
+  const container = document.getElementById('staff-' + platform + '-roles');
+  if (container) {
+    container.innerHTML = '<p class="rounded-lg border border-dashed border-neutral-700 px-3 py-5 text-center text-xs text-gray-500">Loading channels, roles, members, and emoji...</p>';
+  }
+  try {
+    const response = await csrfFetch(
+      '/api/admin/staff-board/' + encodeURIComponent(platform) + '/' +
+      encodeURIComponent(guildId) + '/assets/'
+    );
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not load server data');
+    _staffAssets[platform] = data;
+    _staffMakeChannelSelect(platform, data.channels || [], selectedChannel || '');
+    _staffRenderRoleRows(platform, savedRoles || []);
+  } catch (error) {
+    _staffAssets[platform] = null;
+    _staffMakeChannelSelect(platform, [], '');
+    if (container) {
+      container.innerHTML = `<p class="rounded-lg border border-red-900/60 bg-red-950/20 px-3 py-4 text-xs text-red-300">${escapeHtml(error.message || 'Could not load server data')}</p>`;
+    }
+  }
+}
+
+function _staffCollectRoles(platform) {
+  const container = document.getElementById('staff-' + platform + '-roles');
+  if (!container) return [];
+  return Array.from(container.querySelectorAll('.staff-role-row')).map(row => ({
+    id: row.querySelector('[data-staff-role]')?.value || '',
+    emoji: row.querySelector('[data-staff-emoji]')?.value || ''
+  })).filter(role => role.id);
+}
+
+function _staffPayload() {
+  return {
+    title: document.getElementById('staff-board-title').value.trim(),
+    description: document.getElementById('staff-board-description').value.trim(),
+    footer: document.getElementById('staff-board-footer').value.trim(),
+    color: document.getElementById('staff-board-color').value,
+    discord: {
+      enabled: document.getElementById('staff-discord-enabled').checked,
+      guild_id: _staffDiscordGuildSel ? _staffDiscordGuildSel.getValue() : '',
+      channel_id: _staffDiscordChannelSel ? _staffDiscordChannelSel.getValue() : '',
+      roles: _staffCollectRoles('discord')
+    },
+    fluxer: {
+      enabled: document.getElementById('staff-fluxer-enabled').checked,
+      guild_id: _staffFluxerGuildSel ? _staffFluxerGuildSel.getValue() : '',
+      channel_id: _staffFluxerChannelSel ? _staffFluxerChannelSel.getValue() : '',
+      roles: _staffCollectRoles('fluxer')
+    }
+  };
+}
+
+function _staffFlash(message, isError) {
+  const element = document.getElementById('staff-board-message');
+  element.textContent = message;
+  element.className = 'text-xs font-semibold ' + (isError ? 'text-red-400' : 'text-emerald-400');
+  setTimeout(() => element.classList.add('hidden'), 4000);
+}
+
+async function staffSaveBoard(showMessage) {
+  const response = await csrfFetch('/api/admin/staff-board/', {
+    method: 'PUT',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(_staffPayload())
+  });
+  const data = await response.json();
+  if (!response.ok || !data.success) throw new Error(data.error || 'Save failed');
+  _staffBoardConfig = data.config;
+  if (showMessage !== false) _staffFlash('Leadership board saved.', false);
+  return data.config;
+}
+
+async function staffPublishBoards() {
+  const button = document.getElementById('staff-board-publish');
+  button.disabled = true;
+  try {
+    await staffSaveBoard(false);
+    const response = await csrfFetch('/api/admin/staff-board/publish/', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({platform: 'both'})
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || 'Publish failed');
+    _staffFlash('Queued for ' + data.queued.map(value => value === 'discord' ? 'Discord' : 'Fluxer').join(' and ') + '.', false);
+  } catch (error) {
+    _staffFlash(error.message || 'Publish failed', true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function staffLoad() {
+  _staffMakeGuildSelect('discord', [], '');
+  _staffMakeChannelSelect('discord', [], '');
+  _staffMakeGuildSelect('fluxer', [], '');
+  _staffMakeChannelSelect('fluxer', [], '');
+  try {
+    const [configResponse, fluxerResponse, networkResponse] = await Promise.all([
+      csrfFetch('/api/admin/staff-board/'),
+      csrfFetch('/api/admin/fluxer-guilds/'),
+      csrfFetch('/api/admin/bot-network/')
+    ]);
+    const configData = await configResponse.json();
+    const fluxerData = await fluxerResponse.json();
+    const networkData = await networkResponse.json();
+    if (!configResponse.ok) throw new Error(configData.error || 'Could not load staff board');
+
+    _staffBoardConfig = configData.config;
+    document.getElementById('staff-board-title').value = _staffBoardConfig.title || '';
+    document.getElementById('staff-board-description').value = _staffBoardConfig.description || '';
+    document.getElementById('staff-board-footer').value = _staffBoardConfig.footer || '';
+    document.getElementById('staff-board-color').value = _staffBoardConfig.color || '#5865F2';
+    document.getElementById('staff-discord-enabled').checked = Boolean(_staffBoardConfig.discord.enabled);
+    document.getElementById('staff-fluxer-enabled').checked = Boolean(_staffBoardConfig.fluxer.enabled);
+
+    _staffMakeGuildSelect(
+      'discord',
+      networkData.discord_guilds || [],
+      _staffBoardConfig.discord.guild_id || ''
+    );
+    _staffMakeGuildSelect(
+      'fluxer',
+      fluxerData.guilds || [],
+      _staffBoardConfig.fluxer.guild_id || ''
+    );
+    if (_staffBoardConfig.discord.guild_id) {
+      await _staffLoadAssets(
+        'discord',
+        _staffBoardConfig.discord.guild_id,
+        _staffBoardConfig.discord.channel_id,
+        _staffBoardConfig.discord.roles || []
+      );
+    }
+    if (_staffBoardConfig.fluxer.guild_id) {
+      await _staffLoadAssets(
+        'fluxer',
+        _staffBoardConfig.fluxer.guild_id,
+        _staffBoardConfig.fluxer.channel_id,
+        _staffBoardConfig.fluxer.roles || []
+      );
+    }
+  } catch (error) {
+    _staffFlash(error.message || 'Could not load leadership boards', true);
+  }
+}
+
+document.getElementById('staff-discord-add')?.addEventListener('click', function() {
+  if (!_staffAssets.discord) return _staffFlash('Choose a Discord server first.', true);
+  const container = document.getElementById('staff-discord-roles');
+  container.querySelector('.staff-empty')?.remove();
+  container.insertAdjacentHTML('beforeend', _staffRoleRow('discord', {}));
+});
+document.getElementById('staff-fluxer-add')?.addEventListener('click', function() {
+  if (!_staffAssets.fluxer) return _staffFlash('Choose a Fluxer community first.', true);
+  const container = document.getElementById('staff-fluxer-roles');
+  container.querySelector('.staff-empty')?.remove();
+  container.insertAdjacentHTML('beforeend', _staffRoleRow('fluxer', {}));
+});
+document.querySelectorAll('[id^="staff-"][id$="-roles"]').forEach(container => {
+  container.addEventListener('click', function(event) {
+    const removeButton = event.target.closest('[data-staff-remove]');
+    if (!removeButton) return;
+    removeButton.closest('.staff-role-row')?.remove();
+    if (!container.querySelector('.staff-role-row')) {
+      const platform = container.id.includes('discord') ? 'discord' : 'fluxer';
+      _staffRenderRoleRows(platform, []);
+    }
+  });
+  container.addEventListener('change', function(event) {
+    const roleSelect = event.target.closest('[data-staff-role]');
+    if (!roleSelect) return;
+    const platform = container.id.includes('discord') ? 'discord' : 'fluxer';
+    const count = _staffRoleMemberCount(platform, roleSelect.value);
+    const label = roleSelect.closest('.staff-role-row')
+      ?.querySelector('[data-staff-role-count]');
+    if (label) {
+      label.textContent = count + ' current '
+        + (count === 1 ? 'member' : 'members');
+    }
+  });
+});
+document.getElementById('staff-board-save')?.addEventListener('click', function() {
+  staffSaveBoard(true).catch(error => _staffFlash(error.message || 'Save failed', true));
+});
+document.getElementById('staff-board-publish')?.addEventListener('click', staffPublishBoards);
 
 function _makeHuntGuildSel(guilds, selected) {
   const items = [{value: '', label: '-- Select Guild --'}].concat(guilds.map(g => ({value: g.id, label: g.name || g.id})));
@@ -5278,6 +5909,8 @@ function bcLoad() {
   _makeResetsChannelSel([], '');
   _makeFcappGuildSel([], '');
   _makeFcappChannelSel([], '');
+  signupLoad();
+  staffLoad();
 
   Promise.all([
     csrfFetch('/api/admin/fluxer-webhooks/').then(r => r.json()),
