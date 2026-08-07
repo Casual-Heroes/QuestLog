@@ -1,7 +1,9 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="csp-nonce" content="{{ request.csp_nonce }}">
 <style nonce="{{ request.csp_nonce }}">
 * { margin:0; padding:0; box-sizing:border-box; }
 html, body {
@@ -349,11 +351,13 @@ html, body {
   </div>
 </div>
 
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/csp_event_bindings.js' %}"></script>
 <script nonce="{{ request.csp_nonce }}">
 var POLL_URL = '{{ poll_url|escapejs }}';
 var showFull = false;
 var lastHollow = false;
 var lastStreak = 0;
+var loadInFlight = false;
 
 var RAGE_CLASSES = {
   "Maiden's Grace": ['rage-calm',    'fill-calm'],
@@ -368,12 +372,17 @@ function esc(s) {
 }
 
 function load() {
+  if (loadInFlight) return;
+  loadInFlight = true;
   fetch(POLL_URL, {cache:'no-store'})
-    .then(function(r){ return r.json(); })
+    .then(function(r){
+      if (!r.ok) throw new Error('Mortality overlay status failed: HTTP ' + r.status);
+      return r.json();
+    })
     .then(function(d) {
       if (!d || d.error) return;
 
-      var deaths  = d.deaths || 0;
+      var deaths  = d.session_deaths != null ? d.session_deaths : (d.deaths || 0);
       var ragePct = d.rage_pct || 0;
       var rageName = d.rage_name || "Maiden's Grace";
       var isHollow = d.is_hollow || false;
@@ -439,12 +448,17 @@ function load() {
       }
 
       // Footer total
-      document.getElementById('total-deaths-footer').textContent = deaths;
+      document.getElementById('total-deaths-footer').textContent = d.deaths || 0;
 
       lastHollow = isHollow;
       lastStreak = streak;
     })
-    .catch(function(){});
+    .catch(function(err){
+      console.warn(err);
+    })
+    .finally(function(){
+      loadInFlight = false;
+    });
 }
 
 function renderFullList(bosses) {
@@ -478,9 +492,8 @@ function toggleBossList() {
   btn.textContent = showFull ? 'Show Recent' : 'Show Full List';
 }
 
-}
 load();
-setInterval(load, 1000);
+setInterval(load, 3000);
 </script>
 </body>
 </html>

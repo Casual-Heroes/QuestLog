@@ -91,7 +91,7 @@ PUBLIC_ESO_ENABLED = os.getenv(
 CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
-        'LOCATION': '/srv/ch-webserver/cache/',
+        'LOCATION': os.getenv('DJANGO_CACHE_LOCATION', '/srv/ch-webserver/cache/'),
         'OPTIONS': {
             'FILE_CACHE_PERMISSIONS': 0o664,
         },

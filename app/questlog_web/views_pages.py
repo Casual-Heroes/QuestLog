@@ -8,7 +8,7 @@ import unicodedata
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 from django.shortcuts import render, redirect
 from django.http import JsonResponse
@@ -31,7 +31,8 @@ from .models import (
 from app.db import get_db_session
 from .helpers import (
     web_login_required, web_verified_required, api_login_required, require_verified, add_web_user_context, safe_int, EXCLUDED_USER_IDS,
-    fluxer_login_required, create_notification, sanitize_text,
+    fluxer_login_required, create_notification, sanitize_text, get_web_user,
+    _is_valid_giphy_url,
 )
 from .fluxer_webhooks import queue_lfg_embed_edit_for_group as _queue_lfg_embed_edit
 from .soulslike_boss_catalog import supplemental_bosses
@@ -53,6 +54,11 @@ _ERR_TALISMAN_DETERMINISTIC_PATH = (
     Path(__file__).resolve().parent
     / 'data'
     / 'err_talisman_deterministic_v2_2_9_5.json'
+)
+_ERR_TALISMAN_EFFECT_TEXT_PATH = (
+    Path(__file__).resolve().parent
+    / 'data'
+    / 'err_talisman_effect_text_v2_2_9_5.json'
 )
 _ERR_BINDING_RUNE_DETERMINISTIC_PATH = (
     Path(__file__).resolve().parent
@@ -287,6 +293,21 @@ def _vanilla_regulation_talismans_by_name():
 
 def _current_err_talisman(name):
     return _err_regulation_talismans_by_name().get(_builder_name_key(name))
+
+
+@lru_cache(maxsize=1)
+def _err_talisman_effect_text_by_name():
+    """Return original, factual ERR effect summaries keyed by normalized name."""
+    with _ERR_TALISMAN_EFFECT_TEXT_PATH.open(encoding='utf-8') as source:
+        effect_contract = json.load(source)
+    return {
+        _builder_name_key(name): effect
+        for name, effect in effect_contract.get('effects', {}).items()
+    }
+
+
+def _current_err_talisman_effect_text(name):
+    return _err_talisman_effect_text_by_name().get(_builder_name_key(name), '')
 
 
 def _current_vanilla_talisman(name):
@@ -575,6 +596,26 @@ def _sync_linked_run_collection_items(
             summary['added'] += 1
 
     return summary
+
+
+def _rename_linked_active_runs(
+    db, build_id, user_id, game, old_name, new_name,
+):
+    """Rename active runs tied to a saved build and repair legacy name links."""
+    game_mode = 'err' if game == 'err' else 'vanilla'
+    result = db.execute(text(
+        "UPDATE sl_collection_sessions SET "
+        "build_id=COALESCE(build_id, :bid), build_name=:new_name "
+        "WHERE user_id=:uid AND ended_at IS NULL AND game_mode=:mode "
+        "AND (build_id=:bid OR (build_id IS NULL AND build_name=:old_name))"
+    ), {
+        'bid': build_id,
+        'uid': user_id,
+        'mode': game_mode,
+        'old_name': old_name,
+        'new_name': new_name,
+    })
+    return max(0, int(result.rowcount or 0))
 
 
 def _sync_linked_run_build_items(
@@ -7476,9 +7517,12 @@ def soulslike_hub(request):
                 stats['total_builds'] += db.execute(text(
                     'SELECT COUNT(*) FROM sl_err_builds WHERE is_public=1'
                 )).scalar() or 0
-            if 'sl_leaderboard_entries' in available_tables:
+            if 'sl_collection_sessions' in available_tables:
                 stats['leaderboard'] = db.execute(text(
-                    'SELECT COUNT(DISTINCT user_id) FROM sl_leaderboard_entries'
+                    'SELECT COUNT(DISTINCT s.user_id) '
+                    'FROM sl_collection_sessions s '
+                    'JOIN web_users u ON u.id=s.user_id '
+                    'WHERE s.is_public=1 AND u.is_banned=0'
                 )).scalar() or 0
     except Exception as e:
         logger.warning('soulslike_hub: stats query failed: %s', e)
@@ -7520,7 +7564,23 @@ def api_sl_hub_stats(request):
                 er_builds  = db.execute(text('SELECT COUNT(*) FROM sl_er_builds WHERE is_public=1')).scalar() or 0
                 err_builds = db.execute(text('SELECT COUNT(*) FROM sl_err_builds WHERE is_public=1')).scalar() or 0
                 stats['total_builds'] = er_builds + err_builds
-            stats['leaderboard']  = db.execute(text('SELECT COUNT(DISTINCT user_id) FROM sl_leaderboard_entries')).scalar() or 0
+            leaderboard_game_filter = ''
+            if game == 'elden_ring':
+                leaderboard_game_filter = (
+                    " AND s.game='elden_ring'"
+                    " AND (s.game_mode IS NULL OR s.game_mode != 'err')"
+                )
+            elif game == 'err':
+                leaderboard_game_filter = (
+                    " AND (s.game='err' OR s.game_mode='err')"
+                )
+            stats['leaderboard'] = db.execute(text(
+                'SELECT COUNT(DISTINCT s.user_id) '
+                'FROM sl_collection_sessions s '
+                'JOIN web_users u ON u.id=s.user_id '
+                'WHERE s.is_public=1 AND u.is_banned=0'
+                f'{leaderboard_game_filter}'
+            )).scalar() or 0
     except Exception:
         stats = {'total_runs':0,'active_runs':0,'total_deaths':0,'bosses_killed':0,'items_collected':0,'total_builds':0,'leaderboard':0}
     return JsonResponse(stats)
@@ -7792,9 +7852,12 @@ def soulslike_tracker(request):
         'active_page': 'soulslike_tracker',
         'download_count': download_count,
         'hotkeys': [
-            ('F9',          'Log death'),
-            ('F10',         'Undo last death'),
-            ('F8',          'Reset session'),
+            ('F4',          'Focus boss'),
+            ('F5',          'Unfocus boss'),
+            ('F8',          'Reset all (hold 3 seconds)'),
+            ('F9',          'Add death'),
+            ('F10',         'Subtract death'),
+            ('F11',         'Defeat focused boss'),
         ],
         'quick_start': [
             'Download and run EldenTracker.exe',
@@ -7865,7 +7928,7 @@ def api_tracker_download(request):
 
     return JsonResponse({
         'ok': True,
-        'url': '/static/downloads/EldenTracker-latest-1.0.2.zip',
+        'url': '/static/downloads/EldenTracker-latest-1.1.zip',
     })
 
 
@@ -8315,12 +8378,22 @@ def api_sl_talismans(request):
         # Strip wiki boilerplate: "X is a Talisman in Elden Ring. X ..." -> keep after second sentence
         import re
         # Remove "Name is a Talisman in Elden Ring." pattern
-        cleaned = re.sub(r'^.*?is a Talisman in Elden Ring\.?\s*', '', raw, flags=re.IGNORECASE)
+        cleaned = re.sub(
+            r'^.*?is\s*a\s*Talisman\s*in\s*Elden\s*Ring\.?\s*',
+            '',
+            raw,
+            flags=re.IGNORECASE,
+        )
         # Also remove repeated name at start
         if cleaned.startswith(name):
             cleaned = cleaned[len(name):].lstrip()
         # Remove trailing "Players can use Talismans in Elden Ring to boost..." boilerplate
-        cleaned = re.sub(r'\s*Players can use Talismans.*$', '', cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(
+            r'\s*Players\s*can\s*use\s*Talismans.*$',
+            '',
+            cleaned,
+            flags=re.IGNORECASE,
+        )
         return cleaned.strip()
 
     talismans = []
@@ -8334,8 +8407,13 @@ def api_sl_talismans(request):
                 else None
             )
         )
+        cleaned_effect = _clean_effect(r[2], r[1])
+        if game == 'err':
+            cleaned_effect = (
+                _current_err_talisman_effect_text(r[1]) or cleaned_effect
+            )
         talismans.append({
-            'id': r[0], 'name': r[1], 'effect': _clean_effect(r[2], r[1]),
+            'id': r[0], 'name': r[1], 'effect': cleaned_effect,
             'weight': float((current or {}).get('weight', r[3]) or 0),
             'equip_load_mult': float(
                 (current or {}).get(
@@ -9130,6 +9208,7 @@ def api_sl_builds(request):
     name = sanitize_text(str(data.get('name', 'Untitled Build'))[:200])
     if not name:
         return JsonResponse({'error': 'Build name required'}, status=400)
+    requested_build_id = safe_int(data.get('build_id'), None)
 
     if not safe_int(data.get("class_id"), None):
         return JsonResponse({"error": "A class must be selected before saving a build"}, status=400)
@@ -9153,15 +9232,39 @@ def api_sl_builds(request):
     validated_tag = tag_raw if tag_raw in _VALID_TAGS else 'pve'
 
     with get_db_session() as db:
-        # Check if build with same name already exists for this user - upsert
-        existing = db.execute(text(
-            f"SELECT id, share_token FROM {table} WHERE user_id = :uid AND name = :name"
-        ), {'uid': uid, 'name': name}).fetchone()
+        # A loaded build is identified by its stable ID, not its editable name.
+        # Name matching remains only as backwards compatibility for older
+        # clients that do not send build_id.
+        if requested_build_id:
+            existing = db.execute(text(
+                f"SELECT id, share_token, name FROM {table} "
+                "WHERE id=:bid AND user_id=:uid"
+            ), {'bid': requested_build_id, 'uid': uid}).fetchone()
+            if not existing:
+                return JsonResponse({'error': 'Build not found'}, status=404)
+            name_conflict = db.execute(text(
+                f"SELECT id FROM {table} "
+                "WHERE user_id=:uid AND name=:name AND id<>:bid LIMIT 1"
+            ), {
+                'uid': uid,
+                'name': name,
+                'bid': requested_build_id,
+            }).fetchone()
+            if name_conflict:
+                return JsonResponse({
+                    'error': 'Another build already uses that name',
+                }, status=409)
+        else:
+            existing = db.execute(text(
+                f"SELECT id, share_token, name FROM {table} "
+                "WHERE user_id=:uid AND name=:name"
+            ), {'uid': uid, 'name': name}).fetchone()
 
         if existing:
             # Update existing build in place - same share_token preserved
             build_id = existing[0]
             existing_token = existing[1]
+            old_name = existing[2]
             # Validate ERR-only JSON fields
             curio_sel    = None
             rune_inv     = None
@@ -9182,7 +9285,7 @@ def api_sl_builds(request):
             enk_data = _build_enkindling_save_data(data, game, db=db)
             db.execute(text(
                 f"UPDATE {table} SET "
-                "description=:desc, class_id=:cls, "
+                "name=:name, description=:desc, class_id=:cls, "
                 "vigor=:vigor, mind=:mind, endurance=:endurance, strength=:strength, "
                 "dexterity=:dex, intelligence=:int, faith=:faith, arcane=:arc, "
                 "total_level=:level, "
@@ -9203,6 +9306,7 @@ def api_sl_builds(request):
                 "updated_at=:now "
                 f"WHERE id=:bid AND user_id=:uid"
             ), {
+                'name': name,
                 'desc': sanitize_text(str(data.get('description', ''))[:1000]),
                 'cls': _si('class_id'),
                 'vigor': stats['vigor'], 'mind': stats['mind'], 'endurance': stats['endurance'],
@@ -9232,6 +9336,9 @@ def api_sl_builds(request):
                 **(enk_data if game == 'err' else {}),
                 'now': now, 'bid': build_id, 'uid': uid,
             })
+            renamed_runs = _rename_linked_active_runs(
+                db, build_id, uid, game, old_name, name
+            )
             raw_collected_talismans = data.get('collected_talisman_ids')
             item_sync = _sync_linked_run_build_items(
                 db,
@@ -9254,6 +9361,8 @@ def api_sl_builds(request):
                 'build_id': build_id,
                 'share_token': token,
                 'updated': True,
+                'renamed': old_name != name,
+                'renamed_runs': renamed_runs,
                 'item_sync': item_sync,
                 'talisman_sync': item_sync,
             })
@@ -9388,23 +9497,44 @@ def api_sl_build_delete(request, build_id):
     """
     game = request.GET.get('game', 'elden_ring')[:32]
     _GAME_TABLES = {'elden_ring': 'sl_er_builds', 'err': 'sl_err_builds'}
-    table = _GAME_TABLES.get(game, 'sl_er_builds')
+    if game not in _GAME_TABLES:
+        return JsonResponse({'error': 'Unsupported game'}, status=400)
+    table = _GAME_TABLES[game]
     uid = request.web_user.id
     bid = int(build_id) if str(build_id).isdigit() else 0
     if not bid:
         return JsonResponse({'error': 'Invalid build id'}, status=400)
     now = int(time.time())
     with get_db_session() as db:
+        build = db.execute(text(
+            f"SELECT name FROM {table} WHERE id=:bid AND user_id=:uid"
+        ), {'bid': bid, 'uid': uid}).fetchone()
+        if not build:
+            return JsonResponse({'error': 'Build not found'}, status=404)
+        build_name = build[0]
         result = db.execute(text(
             f"DELETE FROM {table} WHERE id = :bid AND user_id = :uid"
         ), {'bid': bid, 'uid': uid})
         if result.rowcount:
+            db.execute(text(
+                "DELETE FROM sl_build_votes WHERE game=:game AND build_id=:bid"
+            ), {'game': game, 'bid': bid})
+            db.execute(text(
+                "DELETE FROM sl_build_comments WHERE game=:game AND build_id=:bid"
+            ), {'game': game, 'bid': bid})
             # End any active runs that were linked to this build
             db.execute(text("""
                 UPDATE sl_collection_sessions
                 SET ended_at=:now, is_archived=1
-                WHERE build_id=:bid AND user_id=:uid AND ended_at IS NULL
-            """), {'bid': bid, 'uid': uid, 'now': now})
+                WHERE user_id=:uid AND ended_at IS NULL AND game_mode=:mode
+                  AND (build_id=:bid OR (build_id IS NULL AND build_name=:name))
+            """), {
+                'bid': bid,
+                'uid': uid,
+                'now': now,
+                'mode': 'err' if game == 'err' else 'vanilla',
+                'name': build_name,
+            })
         db.commit()
     if result.rowcount:
         logger.info("sl_build_delete uid=%s build_id=%s game=%s", uid, bid, game)
@@ -9429,12 +9559,21 @@ def api_sl_build_delete_desktop(request, build_id):
     uid, _ = user
 
     game = request.GET.get('game', 'elden_ring')[:32]
+    if game not in {'elden_ring', 'err'}:
+        return JsonResponse({'error': 'Unsupported game'}, status=400)
     bid = int(build_id) if str(build_id).isdigit() else 0
     if not bid:
         return JsonResponse({'error': 'Invalid build id'}, status=400)
 
     now = int(time.time())
     with get_db_session() as db:
+        table = 'sl_err_builds' if game == 'err' else 'sl_er_builds'
+        build = db.execute(text(
+            f"SELECT name FROM {table} WHERE id=:bid AND user_id=:uid"
+        ), {'bid': bid, 'uid': uid}).fetchone()
+        if not build:
+            return JsonResponse({'error': 'Build not found'}, status=404)
+        build_name = build[0]
         if game == 'err':
             result = db.execute(text(
                 "DELETE FROM sl_err_builds WHERE id=:bid AND user_id=:uid"
@@ -9444,11 +9583,24 @@ def api_sl_build_delete_desktop(request, build_id):
                 "DELETE FROM sl_er_builds WHERE id=:bid AND user_id=:uid"
             ), {'bid': bid, 'uid': uid})
         if result.rowcount:
+            db.execute(text(
+                "DELETE FROM sl_build_votes WHERE game=:game AND build_id=:bid"
+            ), {'game': game, 'bid': bid})
+            db.execute(text(
+                "DELETE FROM sl_build_comments WHERE game=:game AND build_id=:bid"
+            ), {'game': game, 'bid': bid})
             db.execute(text("""
                 UPDATE sl_collection_sessions
                 SET ended_at=:now, is_archived=1
-                WHERE build_id=:bid AND user_id=:uid AND ended_at IS NULL
-            """), {'bid': bid, 'uid': uid, 'now': now})
+                WHERE user_id=:uid AND ended_at IS NULL AND game_mode=:mode
+                  AND (build_id=:bid OR (build_id IS NULL AND build_name=:name))
+            """), {
+                'bid': bid,
+                'uid': uid,
+                'now': now,
+                'mode': 'err' if game == 'err' else 'vanilla',
+                'name': build_name,
+            })
         db.commit()
 
     if result.rowcount:
@@ -9586,19 +9738,319 @@ def api_sl_build_detail_desktop(request, build_ref):
         })
 
 
+_SL_BUILD_TABLES = {
+    'elden_ring': 'sl_er_builds',
+    'err': 'sl_err_builds',
+}
+
+
+def _sl_build_game_and_table(request):
+    game = request.GET.get('game', 'elden_ring')[:32]
+    return game, _SL_BUILD_TABLES.get(game)
+
+
+def _sl_public_build_row(db, share_token, game, table):
+    if not table:
+        return None
+    return db.execute(text(
+        f"SELECT id, user_id, upvotes FROM {table} "
+        "WHERE share_token=:token AND is_public=1 LIMIT 1"
+    ), {'token': share_token}).mappings().fetchone()
+
+
+def _sl_build_comment_media(payload, current_image='', current_gif=''):
+    """Validate optional build-comment media using the same boundaries as posts."""
+    raw_image = str(payload.get('image_url', current_image) or '').strip()[:500]
+    raw_gif = str(payload.get('gif_url', current_gif) or '').strip()[:500]
+    if raw_image and raw_gif:
+        raise ValueError('Choose either an image or a GIF')
+    if raw_gif and not _is_valid_giphy_url(raw_gif):
+        raise ValueError('Invalid GIF source')
+    if raw_image:
+        parsed = urlparse(raw_image)
+        if parsed.scheme or parsed.netloc or not parsed.path.startswith('/media/uploads/'):
+            raise ValueError('Invalid image source')
+    return raw_image, raw_gif
+
+
+@require_http_methods(['GET'])
+def api_sl_build_community(request, share_token):
+    """Return public vote and comment activity for one shared build."""
+    game, table = _sl_build_game_and_table(request)
+    if not table:
+        return JsonResponse({'error': 'Unsupported game'}, status=400)
+
+    viewer = get_web_user(request)
+    viewer_id = viewer.id if viewer else -1
+    can_moderate = bool(viewer and (viewer.is_admin or viewer.is_mod))
+    with get_db_session() as db:
+        build = _sl_public_build_row(db, share_token, game, table)
+        if not build:
+            return JsonResponse({'error': 'Build not found or private'}, status=404)
+
+        vote_totals = db.execute(text("""
+            SELECT
+                COALESCE(SUM(CASE WHEN vote=1 THEN 1 ELSE 0 END), 0) AS upvotes,
+                COALESCE(SUM(CASE WHEN vote=-1 THEN 1 ELSE 0 END), 0) AS downvotes
+            FROM sl_build_votes
+            WHERE game=:game AND build_id=:build_id
+        """), {'game': game, 'build_id': build['id']}).mappings().fetchone()
+        viewer_vote = db.execute(text("""
+            SELECT vote FROM sl_build_votes
+            WHERE game=:game AND build_id=:build_id AND user_id=:user_id
+            LIMIT 1
+        """), {
+            'game': game,
+            'build_id': build['id'],
+            'user_id': viewer_id,
+        }).scalar()
+        comments = db.execute(text("""
+            SELECT c.id, c.comment AS body, c.image_url, c.gif_url, c.created_at,
+                   COALESCE(c.updated_at, c.created_at) AS updated_at,
+                   c.user_id AS author_id,
+                   u.username, u.display_name, u.avatar_url
+            FROM sl_build_comments c
+            JOIN web_users u ON u.id=c.user_id
+            WHERE c.game=:game AND c.build_id=:build_id
+            ORDER BY c.created_at ASC
+            LIMIT 200
+        """), {'game': game, 'build_id': build['id']}).mappings().fetchall()
+
+    return JsonResponse({
+        'build_id': build['id'],
+        'game': game,
+        'upvotes': int(vote_totals['upvotes'] or 0),
+        'downvotes': int(vote_totals['downvotes'] or 0),
+        'viewer_vote': int(viewer_vote) if viewer_vote in (-1, 1) else None,
+        'can_interact': viewer_id > 0,
+        'comments': [
+            {
+                'id': row['id'],
+                'body': row['body'],
+                'image_url': row['image_url'] or '',
+                'gif_url': row['gif_url'] or '',
+                'created_at': row['created_at'],
+                'updated_at': row['updated_at'],
+                'author': {
+                    'username': row['username'],
+                    'display_name': row['display_name'] or row['username'],
+                    'avatar_url': row['avatar_url'] or '',
+                },
+                'is_mine': viewer_id == row['author_id'],
+                'can_edit': viewer_id == row['author_id'],
+                'can_delete': viewer_id == row['author_id'] or can_moderate,
+            }
+            for row in comments
+        ],
+    })
+
+
+@web_verified_required
+@ratelimit(key='user', rate='120/h', block=True)
+@require_http_methods(['POST'])
+def api_sl_build_vote(request, share_token):
+    """Set, change, or clear one signed-in user's vote on a public build."""
+    game, table = _sl_build_game_and_table(request)
+    if not table:
+        return JsonResponse({'error': 'Unsupported game'}, status=400)
+    try:
+        payload = json.loads(request.body or '{}')
+        vote = int(payload.get('vote', 0))
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return JsonResponse({'error': 'Invalid vote'}, status=400)
+    if vote not in (-1, 0, 1):
+        return JsonResponse({'error': 'Vote must be -1, 0, or 1'}, status=400)
+
+    now = int(time.time())
+    user_id = request.web_user.id
+    with get_db_session() as db:
+        build = _sl_public_build_row(db, share_token, game, table)
+        if not build:
+            return JsonResponse({'error': 'Build not found or private'}, status=404)
+
+        if vote == 0:
+            db.execute(text("""
+                DELETE FROM sl_build_votes
+                WHERE game=:game AND build_id=:build_id AND user_id=:user_id
+            """), {
+                'game': game,
+                'build_id': build['id'],
+                'user_id': user_id,
+            })
+        else:
+            db.execute(text("""
+                INSERT INTO sl_build_votes
+                    (game, build_id, user_id, vote, created_at, updated_at)
+                VALUES (:game, :build_id, :user_id, :vote, :now, :now)
+                ON DUPLICATE KEY UPDATE
+                    vote=VALUES(vote), updated_at=VALUES(updated_at)
+            """), {
+                'game': game,
+                'build_id': build['id'],
+                'user_id': user_id,
+                'vote': vote,
+                'now': now,
+            })
+
+        vote_totals = db.execute(text("""
+            SELECT
+                COALESCE(SUM(CASE WHEN vote=1 THEN 1 ELSE 0 END), 0) AS upvotes,
+                COALESCE(SUM(CASE WHEN vote=-1 THEN 1 ELSE 0 END), 0) AS downvotes
+            FROM sl_build_votes
+            WHERE game=:game AND build_id=:build_id
+        """), {'game': game, 'build_id': build['id']}).mappings().fetchone()
+        db.execute(text(
+            f"UPDATE {table} SET upvotes=:upvotes WHERE id=:build_id"
+        ), {'upvotes': int(vote_totals['upvotes'] or 0), 'build_id': build['id']})
+        db.commit()
+
+    return JsonResponse({
+        'upvotes': int(vote_totals['upvotes'] or 0),
+        'downvotes': int(vote_totals['downvotes'] or 0),
+        'vote': vote or None,
+    })
+
+
+@web_verified_required
+@ratelimit(key='user', rate='30/h', block=True)
+@require_http_methods(['POST'])
+def api_sl_build_comment(request, share_token):
+    """Add a text, image, or GIF comment to a public build."""
+    game, table = _sl_build_game_and_table(request)
+    if not table:
+        return JsonResponse({'error': 'Unsupported game'}, status=400)
+    try:
+        payload = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+    body = sanitize_text(str(payload.get('body', '')).strip())[:2000]
+    try:
+        image_url, gif_url = _sl_build_comment_media(payload)
+    except ValueError as error:
+        return JsonResponse({'error': str(error)}, status=400)
+    if not body and not image_url and not gif_url:
+        return JsonResponse({'error': 'Comment cannot be empty'}, status=400)
+
+    now = int(time.time())
+    with get_db_session() as db:
+        build = _sl_public_build_row(db, share_token, game, table)
+        if not build:
+            return JsonResponse({'error': 'Build not found or private'}, status=404)
+        result = db.execute(text("""
+            INSERT INTO sl_build_comments
+                (game, build_id, user_id, comment, image_url, gif_url,
+                 created_at, updated_at)
+            VALUES (:game, :build_id, :author_id, :body, :image_url, :gif_url,
+                    :now, :now)
+        """), {
+            'game': game,
+            'build_id': build['id'],
+            'author_id': request.web_user.id,
+            'body': body,
+            'image_url': image_url,
+            'gif_url': gif_url,
+            'now': now,
+        })
+        comment_id = result.lastrowid
+        db.commit()
+
+    return JsonResponse({
+        'id': comment_id,
+        'body': body,
+        'image_url': image_url,
+        'gif_url': gif_url,
+        'created_at': now,
+        'updated_at': now,
+        'author': {
+            'username': request.web_user.username,
+            'display_name': request.web_user.display_name or request.web_user.username,
+            'avatar_url': request.web_user.avatar_url or '',
+        },
+        'is_mine': True,
+        'can_edit': True,
+        'can_delete': True,
+    }, status=201)
+
+
+@web_verified_required
+@require_http_methods(['PUT', 'DELETE'])
+def api_sl_build_comment_delete(request, comment_id):
+    """Edit one's own build comment or delete one the viewer may moderate."""
+    with get_db_session() as db:
+        comment = db.execute(text("""
+            SELECT id, user_id AS author_id, comment AS body, image_url, gif_url
+            FROM sl_build_comments WHERE id=:id LIMIT 1
+        """), {'id': comment_id}).mappings().fetchone()
+        if not comment:
+            return JsonResponse({'error': 'Comment not found'}, status=404)
+        is_author = comment['author_id'] == request.web_user.id
+        if request.method == 'PUT':
+            if not is_author:
+                return JsonResponse({'error': 'Only the author may edit this comment'}, status=403)
+            try:
+                payload = json.loads(request.body or '{}')
+            except json.JSONDecodeError:
+                return JsonResponse({'error': 'Invalid JSON'}, status=400)
+            body = sanitize_text(str(payload.get('body', '')).strip())[:2000]
+            try:
+                image_url, gif_url = _sl_build_comment_media(
+                    payload,
+                    current_image=comment['image_url'] or '',
+                    current_gif=comment['gif_url'] or '',
+                )
+            except ValueError as error:
+                return JsonResponse({'error': str(error)}, status=400)
+            if not body and not image_url and not gif_url:
+                return JsonResponse({'error': 'Comment cannot be empty'}, status=400)
+            now = int(time.time())
+            db.execute(text("""
+                UPDATE sl_build_comments
+                SET comment=:body, image_url=:image_url, gif_url=:gif_url,
+                    updated_at=:updated_at
+                WHERE id=:id
+            """), {
+                'body': body,
+                'image_url': image_url,
+                'gif_url': gif_url,
+                'updated_at': now,
+                'id': comment_id,
+            })
+            db.commit()
+            return JsonResponse({
+                'ok': True,
+                'body': body,
+                'image_url': image_url,
+                'gif_url': gif_url,
+                'updated_at': now,
+            })
+
+        may_moderate = bool(request.web_user.is_admin or request.web_user.is_mod)
+        if not is_author and not may_moderate:
+            return JsonResponse({'error': 'Forbidden'}, status=403)
+        db.execute(text("DELETE FROM sl_build_comments WHERE id=:id"), {'id': comment_id})
+        db.commit()
+    return JsonResponse({'ok': True})
+
+
 @require_http_methods(['GET'])
 def api_sl_builds_browse(request):
     """
-    GET /api/soulslike/builds/browse/?game=elden_ring&tag=pve&sort=popular&q=spellsword
+    GET /api/soulslike/builds/browse/?game=all&tag=pve&sort=popular&q=spellsword
     Public build browsing - no login required.
     """
-    game  = request.GET.get('game', 'elden_ring')[:32]
+    game  = request.GET.get('game', 'all')[:32]
     tag   = request.GET.get('tag', '')[:32]
     sort  = request.GET.get('sort', 'recent')[:16]
     q     = request.GET.get('q', '')[:100]
     limit = safe_int(request.GET.get('limit', 30), 30, 1, 100)
-    _GAME_TABLES = {'elden_ring': 'sl_er_builds', 'err': 'sl_err_builds'}
-    table = _GAME_TABLES.get(game, 'sl_er_builds')
+    _GAME_TABLES = _SL_BUILD_TABLES
+    if game not in {'all', *list(_GAME_TABLES)}:
+        game = 'all'
+    selected_tables = (
+        list(_GAME_TABLES.items())
+        if game == 'all'
+        else [(game, _GAME_TABLES[game])]
+    )
 
     order_clause = {
         'popular': 'upvotes DESC, created_at DESC',
@@ -9607,55 +10059,58 @@ def api_sl_builds_browse(request):
     }.get(sort, 'created_at DESC')
 
     with get_db_session() as db:
-        if q and tag:
-            rows = db.execute(text(
+        where = ['b.is_public = 1']
+        params = {
+            'lim': limit,
+            'viewer_id': safe_int(request.session.get('web_user_id'), -1),
+        }
+        if tag:
+            where.append('b.playstyle_tag = :tag')
+            params['tag'] = tag
+        if q:
+            where.append('b.name LIKE :q')
+            params['q'] = f'%{q}%'
+        where_clause = ' AND '.join(where)
+
+        selects = []
+        for game_key, table in selected_tables:
+            selects.append(
                 f"SELECT b.id, b.name, b.description, b.total_level, b.playstyle_tag, "
                 f"b.upvotes, b.share_token, b.created_at, b.class_id, "
-                f"u.username, u.avatar_url "
+                f"u.username, u.avatar_url, '{game_key}' AS game, "
+                f"(SELECT COUNT(*) FROM sl_build_comments c "
+                f" WHERE c.game='{game_key}' AND c.build_id=b.id) AS comment_count, "
+                f"(SELECT COUNT(*) FROM sl_build_votes v "
+                f" WHERE v.game='{game_key}' AND v.build_id=b.id AND v.vote=-1) AS downvotes, "
+                f"(SELECT v.vote FROM sl_build_votes v "
+                f" WHERE v.game='{game_key}' AND v.build_id=b.id AND v.user_id=:viewer_id LIMIT 1) AS viewer_vote "
                 f"FROM {table} b JOIN web_users u ON u.id = b.user_id "
-                f"WHERE b.is_public = 1 AND b.playstyle_tag = :tag AND b.name LIKE :q "
-                f"ORDER BY {order_clause} LIMIT :lim"
-            ), {'tag': tag, 'q': f'%{q}%', 'lim': limit}).fetchall()
-        elif tag:
-            rows = db.execute(text(
-                f"SELECT b.id, b.name, b.description, b.total_level, b.playstyle_tag, "
-                f"b.upvotes, b.share_token, b.created_at, b.class_id, "
-                f"u.username, u.avatar_url "
-                f"FROM {table} b JOIN web_users u ON u.id = b.user_id "
-                f"WHERE b.is_public = 1 AND b.playstyle_tag = :tag "
-                f"ORDER BY {order_clause} LIMIT :lim"
-            ), {'tag': tag, 'lim': limit}).fetchall()
-        elif q:
-            rows = db.execute(text(
-                f"SELECT b.id, b.name, b.description, b.total_level, b.playstyle_tag, "
-                f"b.upvotes, b.share_token, b.created_at, b.class_id, "
-                f"u.username, u.avatar_url "
-                f"FROM {table} b JOIN web_users u ON u.id = b.user_id "
-                f"WHERE b.is_public = 1 AND b.name LIKE :q "
-                f"ORDER BY {order_clause} LIMIT :lim"
-            ), {'q': f'%{q}%', 'lim': limit}).fetchall()
-        else:
-            rows = db.execute(text(
-                f"SELECT b.id, b.name, b.description, b.total_level, b.playstyle_tag, "
-                f"b.upvotes, b.share_token, b.created_at, b.class_id, "
-                f"u.username, u.avatar_url "
-                f"FROM {table} b JOIN web_users u ON u.id = b.user_id "
-                f"WHERE b.is_public = 1 "
-                f"ORDER BY {order_clause} LIMIT :lim"
-            ), {'lim': limit}).fetchall()
+                f"WHERE {where_clause}"
+            )
+        union_query = ' UNION ALL '.join(selects)
+        rows = db.execute(text(
+            f"SELECT * FROM ({union_query}) public_builds "
+            f"ORDER BY {order_clause} LIMIT :lim"
+        ), params).fetchall()
 
         class_rows = db.execute(text(
-            "SELECT id, name FROM sl_classes WHERE game = :g"
-        ), {'g': game}).fetchall()
-        class_names = {r[0]: r[1] for r in class_rows}
+            "SELECT id, name, game FROM sl_classes "
+            "WHERE game IN ('elden_ring', 'err')"
+        )).fetchall()
+        class_names = {(r[2], r[0]): r[1] for r in class_rows}
 
     return JsonResponse({'builds': [
         {
             'id': r[0], 'name': r[1], 'description': r[2] or '',
             'level': r[3], 'tag': r[4], 'upvotes': r[5],
             'share_token': r[6], 'created_at': r[7],
-            'class_name': class_names.get(r[8], ''),
+            'class_name': class_names.get((r[11], r[8]), ''),
             'author': r[9], 'author_avatar': r[10] or '',
+            'game': r[11],
+            'game_label': 'ERR' if r[11] == 'err' else 'Elden Ring',
+            'comment_count': int(r[12] or 0),
+            'downvotes': int(r[13] or 0),
+            'viewer_vote': int(r[14]) if r[14] in (-1, 1) else None,
         }
         for r in rows
     ]})

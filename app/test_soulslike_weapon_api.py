@@ -432,6 +432,38 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
             {'statFlat': {'endurance': 3}, 'stamina': 1.01},
         )
 
+    def test_err_talisman_api_uses_curated_original_effect_text(self):
+        rows = [(
+            7,
+            'Arsenal Charm +1',
+            'Arsenal Charm +1 is aTalismaninElden Ring. '
+            'Players can useTalismansin Elden Ring to boost Stats.',
+            0.8,
+            '',
+        )]
+
+        @contextmanager
+        def fake_session():
+            yield _FakeDbForRows(rows)
+
+        request = self.factory.get('/api/soulslike/talismans/', {
+            'game': 'err',
+            'limit': '1000',
+        })
+        with patch(
+            'app.questlog_web.views_pages.get_db_session',
+            side_effect=fake_session,
+        ):
+            response = api_sl_talismans(request)
+
+        talisman = json.loads(response.content)['talismans'][0]
+        self.assertEqual(
+            talisman['effect'],
+            'Maximum equip load is multiplied by 1.07.',
+        )
+        self.assertNotIn('TalismaninElden Ring', talisman['effect'])
+        self.assertNotIn('Players can use', talisman['effect'])
+
     def test_err_catalyst_exposes_spell_scaling_flag(self):
         request = self.factory.get('/api/soulslike/weapons/Meteorite/ar-variants/', {
             'game': 'err',

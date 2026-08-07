@@ -14,8 +14,11 @@
 .item-row { display:flex; align-items:center; gap:0.75rem; padding:0.6rem 1rem; border-bottom:1px solid rgba(255,255,255,0.04); cursor:pointer; }
 .item-row:last-child { border-bottom:none; }
 .item-row.collected { opacity:0.4; }
+.item-row.view-only { cursor:default; }
 .item-check { width:1.5rem; height:1.5rem; border-radius:50%; border:2px solid rgba(255,255,255,0.2); flex-shrink:0; display:flex; align-items:center; justify-content:center; transition:all 0.15s; }
 .item-check.checked { background:#166534; border-color:#4ade80; }
+.item-remove { width:1.75rem; height:1.75rem; border-radius:0.375rem; color:#52525b; flex-shrink:0; display:flex; align-items:center; justify-content:center; transition:all 0.15s; }
+.item-remove:hover { color:#f87171; background:rgba(127,29,29,0.25); }
 .item-type-badge { font-size:0.58rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; padding:0.1rem 0.35rem; border-radius:3px; flex-shrink:0; }
 .type-weapon   { background:rgba(251,146,60,0.15); color:#fb923c; }
 .type-talisman { background:rgba(167,139,250,0.15); color:#a78bfa; }
@@ -151,6 +154,16 @@
       You're LIVE
     </a>
     {% endif %}
+    {% if is_owner %}
+    <button type="button"
+            class="js-delete-run px-3 py-1.5 text-xs border border-red-900/70 text-red-500 hover:bg-red-950/30 rounded transition flex-shrink-0"
+            data-run-token="{{ token }}"
+            data-run-name="{{ build_name|escape }}"
+            data-run-public="{% if is_public %}true{% else %}false{% endif %}"
+            data-run-active="{% if is_active %}true{% else %}false{% endif %}">
+      <i class="fas fa-trash mr-1"></i>Delete
+    </button>
+    {% endif %}
   </div>
 
   {% if not is_active and summary %}
@@ -234,20 +247,16 @@
     <div class="section-card p-4 text-center text-gray-600 text-xs">No deaths recorded this run.</div>
     {% endif %}
 
-    <!-- Submit to Leaderboard - explicit, one-time opt-in. Nothing is ever
-         auto-published; a run only appears on the public leaderboard if the
-         owner intentionally clicks this (or the equivalent desktop action). -->
+    <!-- Leaderboard visibility follows the run's public or private setting. -->
     {% if is_owner %}
     <div class="section-card p-4 text-center">
-      {% if leaderboard_submitted %}
-      <p class="text-green-400 text-xs font-semibold"><i class="fas fa-check-circle mr-1"></i>Submitted to the leaderboard</p>
-      {% elif not is_public %}
-      <p class="text-gray-600 text-xs">This run is private, so it can't be submitted to the public leaderboard.</p>
+      {% if is_public and is_active %}
+      <p class="text-emerald-400 text-xs font-semibold"><i class="fas fa-circle text-[7px] mr-1"></i>Live on the community leaderboard</p>
+      <p class="text-gray-600 text-[10px] mt-2">Run stats update automatically while you play.</p>
+      {% elif is_public %}
+      <p class="text-green-400 text-xs font-semibold"><i class="fas fa-trophy mr-1"></i>Completed record on the community leaderboard</p>
       {% else %}
-      <button id="submit-leaderboard-btn" data-csp-click="submitToLeaderboard()" class="btn-sm bg-amber-700 hover:bg-amber-600 text-amber-50">
-        <i class="fas fa-trophy"></i> Submit to Leaderboard
-      </button>
-      <p class="text-gray-600 text-[10px] mt-2">This is final - once submitted, a run can't be resubmitted or withdrawn.</p>
+      <p class="text-gray-600 text-xs"><i class="fas fa-lock mr-1"></i>Private run, visible only in My Records</p>
       {% endif %}
     </div>
     {% endif %}
@@ -457,7 +466,7 @@
   </div>
 
   <!-- ── Items to collect ── -->
-  <div class="section-card mb-3" id="items-section" data-csp-style-6aa34d7432e7>
+  <div class="section-card mb-3 hidden" id="items-section">
     <div class="section-header">
       <span class="section-title">Items to Collect</span>
       <div class="flex gap-1.5">
@@ -555,6 +564,10 @@
   </div>
 </div>
 
+{% if is_owner %}
+{% include "questlog_web/partials/sl_run_delete_modal.html" %}
+{% endif %}
+
 <link rel="manifest" href="/soulslike/runs/{{ token }}/manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -575,6 +588,7 @@ var IS_OWNER    = {% if is_owner %}true{% else %}false{% endif %};
 var GAME        = '{{ game|escapejs }}' || 'elden_ring';
 var GAME_MODE   = '{{ game_mode|escapejs }}' || 'vanilla';
 var TIMING_MODE      = '{{ timing_mode|escapejs }}';
+var currentTimingMode = TIMING_MODE || 'listener';
 var SESSION_STARTED  = {% if session_started %}true{% else %}false{% endif %};
 var RUN_STARTED_AT   = {{ run_started_at|default:0 }};  // unix timestamp when run was created
 var IS_HARDCORE = {% if is_hardcore %}true{% else %}false{% endif %};
@@ -604,8 +618,8 @@ var currentFocusBoss = '';
 var currentSessionDeaths = 0;
 
 // Manual timing state - seed from server on load so refresh doesn't kill active session
-var manualTimerStart    = (SESSION_STARTED && TIMING_MODE==='manual') ? Date.now() : null;
-var manualSessionRunning = SESSION_STARTED && TIMING_MODE==='manual';
+var manualTimerStart    = (SESSION_STARTED && currentTimingMode==='manual') ? Date.now() : null;
+var manualSessionRunning = SESSION_STARTED && currentTimingMode==='manual';
 var _appTimerActive = false;   // true when app is sending live timer SSE events
 var _appTimerLastTs = 0;       // timestamp of last app timer event
 var manualSessionSec    = 0;
@@ -648,6 +662,7 @@ var _manualStartInFlight = false;
 function startManualSession() {
   if (_manualStartInFlight || manualSessionRunning) return;
   _manualStartInFlight = true;
+  setTrackerActionError('');
   manualTimerStart     = Date.now();
   lastDeathTime        = Date.now();
   manualSessionRunning = true;
@@ -662,26 +677,35 @@ function startManualSession() {
   var startBtn = document.getElementById('start-session-btn');
   var statusBar = document.getElementById('listener-status-bar');
   var actionBtns = document.getElementById('action-btns');
+  var stopBtn = document.getElementById('stop-session-btn');
   if (startBtn)    cspSetStyle(startBtn, 'display', 'none');
   if (statusBar)   statusBar.classList.remove('hidden');
-  if (actionBtns)  cspSetStyle(actionBtns, 'display', '');
+  if (actionBtns)  cspSetStyle(actionBtns, 'display', 'flex');
+  if (stopBtn)     cspSetStyle(stopBtn, 'display', 'none');
 
   // Tell server
   fetch('/api/soulslike/session/'+TOKEN+'/manual-start/', {
     method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':getCsrf()},
     body:JSON.stringify({started_at: Math.floor(Date.now()/1000)}),
   }).then(trackerApiJson).then(function(d){
+    currentTimingMode = d.timing_mode || 'manual';
     if (d.session_start_ts) {
       _localSessionSec = Math.max(0,Math.floor(Date.now()/1000)-d.session_start_ts);
     }
+    // The Stop button has its own display:none marker, so revealing only its
+    // parent action row is not enough. Show it as soon as start succeeds rather
+    // than making the user wait for (and depend on) the next status poll.
+    if (stopBtn) cspSetStyle(stopBtn, 'display', 'flex');
     loadStatus();
   }).catch(function(error){
     manualSessionRunning=false;
+    currentTimingMode='listener';
     _localGameRunning=false;
     _localSeeded=false;
-    if (startBtn) cspSetStyle(startBtn, 'display', '');
+    if (startBtn) cspSetStyle(startBtn, 'display', 'flex');
     if (statusBar) statusBar.classList.add('hidden');
     if (actionBtns) cspSetStyle(actionBtns, 'display', 'none');
+    if (stopBtn) cspSetStyle(stopBtn, 'display', 'none');
     setTrackerActionError(error.message || 'Could not start the manual session.');
   }).finally(function(){ _manualStartInFlight=false; });
 
@@ -727,7 +751,8 @@ function loadStatus() {
       var gameRunning       = d.listener_game_running || false;
       var listenerConnected = d.listener_connected    || false;
       var sessionStarted    = d.session_started !== undefined ? d.session_started : SESSION_STARTED;
-      var serverTimingMode  = d.timing_mode || TIMING_MODE;
+      currentTimingMode = d.timing_mode || currentTimingMode;
+      var serverTimingMode  = currentTimingMode;
       // A session_start_ts can also belong to listener mode. Only a timestamp
       // explicitly marked manual is allowed to drive the web-only ticker.
       if (_manualStartInFlight) {
@@ -788,11 +813,14 @@ function loadStatus() {
       // Items
       if ((d.total||0) > 0) {
         var sec = document.getElementById('items-section');
-        if (sec) cspSetStyle(sec, 'display', '');
+        if (sec) sec.classList.remove('hidden');
         allItems = d.items || [];
         renderItems();
         var cel = document.getElementById('stat-collected');
         if (cel) cel.textContent = (d.collected||0)+'/'+d.total;
+      } else {
+        var emptySec = document.getElementById('items-section');
+        if (emptySec) emptySec.classList.add('hidden');
       }
 
       // Rage
@@ -884,7 +912,7 @@ function updateListenerBar(d) {
   if (d.listener_connected) {
     // Listener connected - app handles session stop automatically, hide Stop Session button
     if (startBtn)   cspSetStyle(startBtn, 'display', 'none');
-    if (actionBtns) cspSetStyle(actionBtns, 'display', '');
+    if (actionBtns) cspSetStyle(actionBtns, 'display', 'flex');
     if (stopBtn)    cspSetStyle(stopBtn, 'display', 'none');
     bar.classList.remove('hidden');
 
@@ -904,14 +932,14 @@ function updateListenerBar(d) {
     }
   } else {
     // No listener - show Start Session (if not already started manually)
-    if (startBtn && !manualSessionRunning) cspSetStyle(startBtn, 'display', '');
+    if (startBtn && !manualSessionRunning) cspSetStyle(startBtn, 'display', 'flex');
     if (actionBtns && !manualSessionRunning) cspSetStyle(actionBtns, 'display', 'none');
     // Show Stop Session only for manual (web-only) sessions
-    if (stopBtn) cspSetStyle(stopBtn, 'display', manualSessionRunning ? '' : 'none');
+    if (stopBtn) cspSetStyle(stopBtn, 'display', manualSessionRunning ? 'flex' : 'none');
     // If manual session already running, keep action buttons visible
     if (manualSessionRunning) {
       if (startBtn)   cspSetStyle(startBtn, 'display', 'none');
-      if (actionBtns) cspSetStyle(actionBtns, 'display', '');
+      if (actionBtns) cspSetStyle(actionBtns, 'display', 'flex');
       bar.classList.remove('hidden');
       bar.className = 'flex items-center gap-2 text-xs px-3 py-2 rounded-lg border bg-blue-900/20 border-blue-800/40';
       if (dot)   dot.className = 'inline-block w-2 h-2 rounded-full bg-blue-400 animate-pulse flex-shrink-0';
@@ -1147,15 +1175,18 @@ function renderItems() {
   list.innerHTML=items.map(function(item){
     var cls=item.collected?' collected':'';
     var chk=item.collected?' checked':'';
-    return '<div class="item-row'+cls+'">'+
-      '<div class="item-check'+chk+'" data-name="'+esc(item.name)+'" data-collected="'+(item.collected?'1':'0')+'" data-csp-click="toggleItemEl(this)">'+
+    var canEdit=IS_ACTIVE&&IS_OWNER;
+    var rowAction=canEdit?' data-name="'+esc(item.name)+'" data-collected="'+(item.collected?'1':'0')+'" data-csp-click="toggleItemEl(this)"':'';
+    var removeAction=canEdit?'<button type="button" class="item-remove" data-status-id="'+Number(item.status_id||0)+'" data-name="'+esc(item.name)+'" data-csp-click="removeItemEl(this,event)" title="Remove from this run" aria-label="Remove '+esc(item.name)+' from this run"><i class="fas fa-trash-alt text-[10px]"></i></button>':'';
+    return '<div class="item-row'+cls+(canEdit?'':' view-only')+'"'+rowAction+'>'+
+      '<div class="item-check'+chk+'">'+
       (item.collected?'<i class="fas fa-check text-green-400" data-csp-style-c28fa1ae60e2></i>':'')+
       '</div>'+
       '<span class="item-type-badge type-'+(/^[a-z_]{1,20}$/.test(item.type)?item.type:'unknown')+'">'+esc(TYPE_LABELS[item.type]||item.type)+'</span>'+
       '<div class="flex-1 min-w-0">'+
         '<div class="text-sm '+(item.collected?'line-through text-gray-600':'text-white')+'">'+esc(item.name)+'</div>'+
         (item.hint?'<div class="text-xs text-gray-600 mt-0.5">'+esc(item.hint)+'</div>':'')+
-      '</div></div>';
+      '</div>'+removeAction+'</div>';
   }).join('');
 }
 function filterItems(f){
@@ -1164,13 +1195,36 @@ function filterItems(f){
   renderItems();
 }
 function toggleItemEl(el){
-  if(!IS_ACTIVE) return;
+  if(!IS_ACTIVE||!IS_OWNER) return;
   var name=el.getAttribute('data-name');
   var col=el.getAttribute('data-collected')==='1';
+  setTrackerActionError('');
   fetch('/api/soulslike/session/'+TOKEN+'/'+(col?'uncollect':'collect')+'/',{
     method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':getCsrf()},
     body:JSON.stringify({item_name:name}),
-  }).then(function(){loadStatus();}).catch(function(){});
+  }).then(trackerApiJson).then(function(){loadStatus();}).catch(function(error){
+    setTrackerActionError(error.message||'Could not update this item.');
+  });
+}
+function removeItemEl(button,event){
+  if(event){event.preventDefault();event.stopPropagation();}
+  if(!IS_ACTIVE||!IS_OWNER) return false;
+  var statusId=parseInt(button.getAttribute('data-status-id'),10)||0;
+  var name=button.getAttribute('data-name')||'this item';
+  if(!statusId){setTrackerActionError('This item cannot be removed. Refresh and try again.');return false;}
+  if(!confirm('Remove '+name+' from this run? This will not change the linked build.')) return false;
+  setTrackerActionError('');
+  fetch('/api/soulslike/session/'+TOKEN+'/items/remove/',{
+    method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':getCsrf()},
+    body:JSON.stringify({status_id:statusId}),
+  }).then(trackerApiJson).then(function(){
+    allItems=allItems.filter(function(item){return Number(item.status_id)!==statusId;});
+    renderItems();
+    loadStatus();
+  }).catch(function(error){
+    setTrackerActionError(error.message||'Could not remove this item.');
+  });
+  return false;
 }
 
 // ── Death picker ──────────────────────────────────────────────────────────────
@@ -1226,7 +1280,7 @@ function submitDeath(boss,bossKey){
   _deathInFlight=true;
   setTrackerActionError('');
   closeDeathPicker();
-  if (TIMING_MODE==='manual' && manualSessionRunning) lastDeathTime = Date.now();
+  if (currentTimingMode==='manual' && manualSessionRunning) lastDeathTime = Date.now();
   // Current Streak resets immediately on death - don't wait for poll
   _localSurvivalSec = 0;
   var sk = document.getElementById('stat-surv-time');
@@ -1336,22 +1390,28 @@ function editTotalDeaths(){
 }
 function resetDeaths(){
   if(!confirm('Reset deaths and session stats to 0?')) return;
-  if(TIMING_MODE==='manual'){
-    manualSessionRunning=false; manualTimerStart=null; lastDeathTime=null;
+  if(currentTimingMode==='manual'){
+    // Full Reset clears statistics but does not stop the manual play session.
+    // Keep its controls and smooth ticker alive even if the follow-up poll fails.
+    manualSessionRunning=true; manualTimerStart=Date.now(); lastDeathTime=Date.now();
     manualSessionSec=0; manualStreakSec=0;
-    // Show Start Session again
+    _localSessionSec=0; _localSurvivalSec=0; _localLastTick=Date.now();
+    _localGameRunning=true; _localSeeded=true;
     var sb=document.getElementById('start-session-btn');
     var sl=document.getElementById('listener-status-bar');
     var ab=document.getElementById('action-btns');
-    if(sb){ cspSetStyle(sb, 'display', ''); }
-    if(sl){ sl.classList.add('hidden'); }
-    if(ab){ cspSetStyle(ab, 'display', 'none'); }
+    var stopBtn=document.getElementById('stop-session-btn');
+    if(sb){ cspSetStyle(sb, 'display', 'none'); }
+    if(sl){ sl.classList.remove('hidden'); }
+    if(ab){ cspSetStyle(ab, 'display', 'flex'); }
+    if(stopBtn){ cspSetStyle(stopBtn, 'display', 'flex'); }
     document.getElementById('stat-session-time').textContent='00:00:00';
     document.getElementById('stat-surv-time').textContent='00:00:00';
   }
+  setTrackerActionError('');
   fetch('/api/soulslike/session/'+TOKEN+'/reset-deaths/',{
     method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':getCsrf()},
-  }).then(function(){
+  }).then(trackerApiJson).then(function(){
     currentSessionDeaths = 0;
     _localLongestSec = 0;
     ['stat-deaths','stat-death-rate','stat-longest'].forEach(function(id){
@@ -1359,45 +1419,57 @@ function resetDeaths(){
     });
     document.getElementById('death-log').innerHTML='<div class="text-gray-700 text-xs text-center py-4">No deaths recorded</div>';
     loadStatus();
-  }).catch(function(){});
+  }).catch(function(error){
+    setTrackerActionError(error.message || 'Could not reset the session stats.');
+    loadStatus();
+  });
 }
+var _manualStopInFlight = false;
 function stopSession(){
+  if (_manualStartInFlight || _manualStopInFlight || !manualSessionRunning) return;
   if(!confirm('Stop session - reset your session deaths and timers?')) return;
+  _manualStopInFlight = true;
+  setTrackerActionError('');
+  var stopBtn = document.getElementById('stop-session-btn');
+  if (stopBtn) stopBtn.disabled = true;
   csrfFetch('/api/soulslike/session/'+TOKEN+'/stop-session/',{
     method:'POST',
     body: JSON.stringify({}),
-  }).then(function(r){return r.json();}).then(function(d){
-    if(d.ok){
-      _localGameRunning = false;
-      _localSessionSec = 0;
-      _localSurvivalSec = 0;
-      window.location.reload();
-    }
-  }).catch(function(){});
+  }).then(trackerApiJson).then(function(d){
+    currentTimingMode = d.timing_mode || 'listener';
+    manualSessionRunning = false;
+    manualTimerStart = null;
+    lastDeathTime = null;
+    currentSessionDeaths = 0;
+    _localGameRunning = false;
+    _localSeeded = false;
+    _localSessionSec = 0;
+    _localSurvivalSec = 0;
+    var startBtn = document.getElementById('start-session-btn');
+    var statusBar = document.getElementById('listener-status-bar');
+    var actionBtns = document.getElementById('action-btns');
+    if (startBtn) cspSetStyle(startBtn, 'display', 'flex');
+    if (statusBar) statusBar.classList.add('hidden');
+    if (actionBtns) cspSetStyle(actionBtns, 'display', 'none');
+    if (stopBtn) cspSetStyle(stopBtn, 'display', 'none');
+    document.getElementById('stat-session-deaths').textContent = '0';
+    document.getElementById('stat-session-time').textContent = '00:00:00';
+    document.getElementById('stat-surv-time').textContent = '00:00:00';
+    loadStatus();
+  }).catch(function(error){
+    setTrackerActionError(
+      error.message || 'Unable to stop this session. Please try again.'
+    );
+  }).finally(function(){
+    _manualStopInFlight = false;
+    if (stopBtn) stopBtn.disabled = false;
+  });
 }
 function endRun(){
   if(!confirm('End this run?')) return;
   fetch('/api/soulslike/session/'+TOKEN+'/end/',{
     method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':getCsrf()},
   }).then(function(){window.location.reload();}).catch(function(){});
-}
-function submitToLeaderboard(){
-  if(!confirm('Submit this run to the public leaderboard? This is final - it can\'t be resubmitted or withdrawn later.')) return;
-  var btn = document.getElementById('submit-leaderboard-btn');
-  if (btn) btn.disabled = true;
-  csrfFetch('/api/soulslike/session/'+TOKEN+'/submit-to-leaderboard/', {
-    method: 'POST',
-    body: JSON.stringify({}),
-  }).then(function(r){return r.json();}).then(function(d){
-    if(d.ok){
-      window.location.reload();
-    } else {
-      alert(d.error || 'Submit failed');
-      if (btn) btn.disabled = false;
-    }
-  }).catch(function(){
-    if (btn) btn.disabled = false;
-  });
 }
 function showSetDeaths() {
   var current = parseInt(document.getElementById('stat-deaths').textContent) || 0;
@@ -1503,7 +1575,7 @@ function handleSSEEvent(d) {
     // App pushed real-time timer values - take ownership of timer display
     _appTimerActive = true;
     _appTimerLastTs = Date.now();
-    if (TIMING_MODE !== 'manual') {
+    if (currentTimingMode !== 'manual') {
       document.getElementById('stat-session-time').textContent = fmtSecs(d.session_sec || 0);
       document.getElementById('stat-surv-time').textContent    = fmtSecs(d.streak_sec  || 0);
       document.getElementById('stat-longest').textContent      = fmtSecs(d.longest_sec || 0);
@@ -1591,14 +1663,10 @@ var _localRunDurationSec = 0;
 function renderRunDuration(secs) {
   var el = document.getElementById('stat-run-duration');
   if (!el) return;
-  if (secs >= 86400) {
-    var days = Math.floor(secs / 86400);
-    var hrs  = Math.floor((secs % 86400) / 3600);
-    var mins = Math.floor((secs % 3600) / 60);
-    el.textContent = days + 'd ' + String(hrs).padStart(2,'0') + ':' + String(mins).padStart(2,'0');
-  } else {
-    el.textContent = fmtSecs(secs);
-  }
+  secs = Math.max(0, parseInt(secs) || 0);
+  var totalHours = Math.floor(secs / 3600);
+  var mins = Math.floor((secs % 3600) / 60);
+  el.textContent = totalHours + 'h ' + String(mins).padStart(2,'0') + 'm';
 }
 setInterval(function() {
   if (_localGameRunning && _localSeeded) {

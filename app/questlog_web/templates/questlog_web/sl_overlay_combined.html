@@ -1,7 +1,9 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="csp-nonce" content="{{ request.csp_nonce }}">
 <style nonce="{{ request.csp_nonce }}">
 * { margin:0; padding:0; box-sizing:border-box; }
 html, body {
@@ -363,7 +365,7 @@ html, body {
 [data-csp-style-3d5f45c803f2] { display:none;padding:5px 12px 4px;font-size:11px;font-weight:800;
        color:#ef4444;background:rgba(153,27,27,0.2);border-bottom:1px solid rgba(239,68,68,0.2);
        letter-spacing:0.04em;text-transform:uppercase;animation:pulse 1s ease-in-out infinite; }
-[data-csp-style-6aa34d7432e7] { display:none }
+.section-hidden { display:none; }
 [data-csp-style-5225e5b7d763] { width:0% }
 [data-csp-style-8d32dbee3c4c] { color:#22c55e }
 </style>
@@ -412,7 +414,7 @@ html, body {
   </div>
 
   <!-- Boss tracker -->
-  <div class="section" id="boss-section" data-csp-style-6aa34d7432e7>
+  <div class="section section-hidden" id="boss-section">
     <div class="section-header">
       <span class="section-title">Boss Tracker</span>
       <span class="boss-count" id="boss-count">0/0</span>
@@ -424,7 +426,7 @@ html, body {
   </div>
 
   <!-- Items checklist -->
-  <div class="section" id="items-section" data-csp-style-6aa34d7432e7>
+  <div class="section section-hidden" id="items-section">
     <div class="section-header">
       <span class="section-title">Items to Collect</span>
       <span class="boss-count" id="items-count" data-csp-style-8d32dbee3c4c>0/0</span>
@@ -456,6 +458,7 @@ html, body {
   </div>
 </div>
 
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/csp_event_bindings.js' %}"></script>
 <script nonce="{{ request.csp_nonce }}">
 var POLL_URL = '{{ poll_url|escapejs }}';
 
@@ -546,9 +549,16 @@ function renderOverlayItems(items, force) {
   }
 }
 
+var loadInFlight = false;
+
 function load() {
+  if (loadInFlight) return;
+  loadInFlight = true;
   fetch(POLL_URL, {cache:'no-store'})
-    .then(function(r){ return r.json(); })
+    .then(function(r){
+      if (!r.ok) throw new Error('Combined overlay status failed: HTTP ' + r.status);
+      return r.json();
+    })
     .then(function(d) {
       if (!d || d.error) return;
 
@@ -600,7 +610,7 @@ function load() {
       var bTotal = d.bosses_total || 0;
       var bDef   = d.bosses_defeated || 0;
       if (bTotal > 0) {
-        cspSetStyle(document.getElementById('boss-section'), 'display', '');
+        document.getElementById('boss-section').classList.remove('section-hidden');
         document.getElementById('boss-count').textContent = bDef + '/' + bTotal;
         cspSetStyle(document.getElementById('boss-bar'), 'width', Math.round(bDef/bTotal*100) + '%');
         // Top 3 most recently defeated (highest-tier first among killed)
@@ -621,19 +631,28 @@ function load() {
           html = '<div class="no-kills">No kills yet</div>';
         }
         document.getElementById('boss-recent').innerHTML = html;
+      } else {
+        document.getElementById('boss-section').classList.add('section-hidden');
       }
 
       // Items checklist
       var items = d.items || [];
       if (items.length > 0) {
-        cspSetStyle(document.getElementById('items-section'), 'display', '');
+        document.getElementById('items-section').classList.remove('section-hidden');
         var total    = d.total || items.length;
         var collected = d.collected || 0;
         document.getElementById('items-count').textContent = collected + '/' + total;
         renderOverlayItems(items);
+      } else {
+        document.getElementById('items-section').classList.add('section-hidden');
       }
     })
-    .catch(function(){});
+    .catch(function(err){
+      console.warn(err);
+    })
+    .finally(function(){
+      loadInFlight = false;
+    });
 }
 
 // ── SSE real-time push ────────────────────────────────────────────────────────
@@ -756,7 +775,7 @@ function connectSSE() {
 }
 
 load();
-setInterval(load, 1000);  // fallback poll every 10s - SSE handles real-time
+setInterval(load, 3000);
 </script>
 </body>
 </html>

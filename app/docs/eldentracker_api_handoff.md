@@ -53,6 +53,57 @@ Delete an owned build:
 POST /api/soulslike/desktop/builds/<numeric-id>/delete/?game=err
 ```
 
+## Run deletion and two-way synchronization
+
+Run deletion uses the same owner-only endpoint from the QuestLog website and
+the desktop app:
+
+```http
+DELETE /api/soulslike/session/<session-token>/delete/
+X-Listener-Key: ql_...
+Content-Type: application/json
+```
+
+```json
+{
+  "remove_from_leaderboard": true
+}
+```
+
+Set `remove_from_leaderboard` to `false` only when the user wants the deleted
+public run's final values retained as a completed leaderboard record. Private
+runs never create community leaderboard records.
+
+The server keeps a deletion tombstone so an older client cannot recreate the
+run during a later synchronization. Every startup and periodic run sync must
+read both arrays returned by:
+
+```http
+GET /api/soulslike/runs/active/
+X-Listener-Key: ql_...
+```
+
+```json
+{
+  "runs": [],
+  "deleted_runs": [
+    {"token": "deleted-session-token", "deleted_at": 1785500000}
+  ]
+}
+```
+
+For every token in `deleted_runs`, remove the matching local run and do not
+upload it again. When deletion begins in the desktop app, call the delete
+endpoint first and remove the local copy after a successful response. If the
+app is offline, queue the delete request and keep the run marked as pending
+deletion until the server confirms it. This makes website-to-app and
+app-to-website deletion converge without treating absence from `runs` as a
+delete signal.
+
+SoulsLike leaderboard pages and APIs require a QuestLog account. Desktop
+leaderboard requests authenticate with `X-Listener-Key`; browser requests use
+the signed-in QuestLog session.
+
 ERR Enkindling reference data uses:
 
 ```http

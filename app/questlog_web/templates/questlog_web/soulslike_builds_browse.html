@@ -1,8 +1,8 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
-{% block title %}Community Builds - Elden Ring | QuestLog{% endblock %}
-{% block og_title %}Elden Ring Community Builds | QuestLog{% endblock %}
-{% block og_description %}Browse Elden Ring builds shared by the QuestLog community. PvE, PvP, challenge runs, and beginner-friendly setups.{% endblock %}
+{% block title %}Community SoulsLike Builds | QuestLog{% endblock %}
+{% block og_title %}Community SoulsLike Builds | QuestLog{% endblock %}
+{% block og_description %}Browse Elden Ring and Elden Ring Reforged builds shared by the QuestLog community.{% endblock %}
 
 {% block web_content %}
 <style nonce="{{ request.csp_nonce }}">
@@ -15,9 +15,13 @@
 .sl-tag-btn.active { background: rgba(180,140,60,0.2); border-color: #b48c3c; color: #f0d090; }
 .build-card {
   background: rgba(10,8,6,0.95); border: 1px solid rgba(180,140,60,0.2); border-radius: 8px;
-  padding: 1rem; transition: border-color 0.15s, transform 0.15s;
+  overflow: hidden; transition: border-color 0.15s, transform 0.15s;
 }
 .build-card:hover { border-color: rgba(180,140,60,0.5); transform: translateY(-2px); }
+.build-card-main { display: block; padding: 1rem 1rem 0.65rem; }
+.build-card-actions { border-top: 1px solid rgba(255,255,255,0.05); padding: 0.55rem 1rem; }
+.build-vote-btn.active-up { color: #6ee7b7; background: rgba(5,150,105,0.14); }
+.build-vote-btn.active-down { color: #fda4af; background: rgba(190,24,93,0.14); }
 </style>
 
 <div class="max-w-5xl mx-auto px-3 py-4">
@@ -59,7 +63,8 @@
 
   <div class="flex items-center gap-2 mb-3 flex-wrap">
     <span class="text-xs text-gray-500">Game:</span>
-    <button type="button" class="sl-tag-btn active" data-build-filter="game" data-game="elden_ring">Elden Ring</button>
+    <button type="button" class="sl-tag-btn active" data-build-filter="game" data-game="all">All</button>
+    <button type="button" class="sl-tag-btn" data-build-filter="game" data-game="elden_ring">Elden Ring</button>
     <button type="button" class="sl-tag-btn" data-build-filter="game" data-game="err">ERR</button>
   </div>
   <div class="flex items-center gap-2 mb-4 flex-wrap">
@@ -78,9 +83,10 @@
 <script nonce="{{ request.csp_nonce }}">
 let currentTag = '';
 let currentSort = 'recent';
-let currentGame = 'elden_ring';
+let currentGame = 'all';
 let searchQuery = '';
 let searchDebounce = null;
+const buildViewerLoggedIn = {% if web_user %}true{% else %}false{% endif %};
 
 function setGame(game) {
   currentGame = game;
@@ -90,6 +96,12 @@ function setGame(game) {
 
 document.addEventListener('DOMContentLoaded', loadBuilds);
 document.addEventListener('click', event => {
+  const voteButton = event.target.closest('[data-build-vote]');
+  if (voteButton) {
+    event.preventDefault();
+    castBuildVote(voteButton);
+    return;
+  }
   const button = event.target.closest('[data-build-filter]');
   if (!button) return;
   if (button.dataset.buildFilter === 'tag') setTagFilter(button.dataset.tag);
@@ -133,28 +145,81 @@ function loadBuilds() {
         grid.innerHTML = '<div class="text-gray-600 text-sm text-center py-12 col-span-full">No builds found. Be the first to share one!</div>';
         return;
       }
-      grid.innerHTML = builds.map(b => `
-        <a href="/soulslike/builder/?view=${b.share_token}&game=${currentGame}" class="build-card block">
+      grid.innerHTML = builds.map(b => {
+        const detailUrl = `/soulslike/builder/?view=${encodeURIComponent(b.share_token)}&game=${encodeURIComponent(b.game)}#build-community`;
+        return `<article class="build-card">
+        <a href="${detailUrl}" class="build-card-main">
           <div class="flex items-start justify-between mb-2">
             <h3 class="text-white font-bold text-sm leading-tight">${esc(b.name)}</h3>
-            <span class="text-[10px] bg-neutral-800 text-amber-400 px-1.5 py-0.5 rounded flex-shrink-0 ml-2">Lv ${b.level}</span>
+            <div class="flex items-center gap-1.5 flex-shrink-0 ml-2">
+              <span class="text-[10px] border border-neutral-700 text-gray-400 px-1.5 py-0.5 rounded">${esc(b.game_label)}</span>
+              <span class="text-[10px] bg-neutral-800 text-amber-400 px-1.5 py-0.5 rounded">Lv ${b.level}</span>
+            </div>
           </div>
           ${b.class_name ? `<div class="text-[11px] text-gray-500 mb-1.5">${esc(b.class_name)}</div>` : ''}
           ${b.description ? `<p class="text-gray-500 text-xs leading-relaxed line-clamp-2 mb-2">${esc(b.description)}</p>` : ''}
-          <div class="flex items-center justify-between mt-2 pt-2 border-t border-white/5">
+          <div class="flex items-center justify-between mt-2">
             <div class="flex items-center gap-1.5">
               ${safeAvatarUrl(b.author_avatar) ? `<img src="${safeAvatarUrl(b.author_avatar)}" class="w-4 h-4 rounded-full object-cover">` : ''}
               <span class="text-[11px] text-gray-500">${esc(b.author)}</span>
             </div>
-            <div class="flex items-center gap-2">
-              <span class="text-[10px] text-gray-600 uppercase tracking-wider">${esc((b.tag||'').replace('_',' '))}</span>
-              <span class="text-[11px] text-amber-600"><i class="fas fa-arrow-up text-[9px]"></i> ${b.upvotes}</span>
-            </div>
+            <span class="text-[10px] text-gray-600 uppercase tracking-wider">${esc((b.tag||'').replace('_',' '))}</span>
           </div>
-        </a>`).join('');
+        </a>
+        <div class="build-card-actions flex items-center justify-between">
+          <div class="flex items-center gap-1">
+            <button type="button" data-build-vote="1" data-token="${esc(b.share_token)}" data-game="${esc(b.game)}" data-current-vote="${b.viewer_vote || 0}"
+                    class="build-vote-btn ${b.viewer_vote === 1 ? 'active-up' : ''} rounded px-2 py-1 text-[11px] text-gray-500 hover:text-emerald-300 transition"
+                    aria-label="Upvote ${esc(b.name)}">
+              <i class="fas fa-arrow-up"></i> <span data-vote-count="up">${Number(b.upvotes) || 0}</span>
+            </button>
+            <button type="button" data-build-vote="-1" data-token="${esc(b.share_token)}" data-game="${esc(b.game)}" data-current-vote="${b.viewer_vote || 0}"
+                    class="build-vote-btn ${b.viewer_vote === -1 ? 'active-down' : ''} rounded px-2 py-1 text-[11px] text-gray-500 hover:text-rose-300 transition"
+                    aria-label="Downvote ${esc(b.name)}">
+              <i class="fas fa-arrow-down"></i> <span data-vote-count="down">${Number(b.downvotes) || 0}</span>
+            </button>
+          </div>
+          <a href="${detailUrl}" class="text-[11px] text-gray-500 hover:text-amber-400 transition">
+            <i class="fas fa-comment mr-1"></i>${Number(b.comment_count) || 0} comments
+          </a>
+        </div>
+      </article>`;
+      }).join('');
     }).catch(() => {
       grid.innerHTML = '<div class="text-gray-600 text-sm text-center py-12 col-span-full">Failed to load builds.</div>';
     });
+}
+
+async function castBuildVote(button) {
+  if (!buildViewerLoggedIn) {
+    window.location.href = '/login/?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+    return;
+  }
+  const card = button.closest('.build-card');
+  const requestedVote = Number(button.dataset.buildVote);
+  const currentVote = Number(button.dataset.currentVote || 0);
+  const nextVote = currentVote === requestedVote ? 0 : requestedVote;
+  const response = await csrfFetch(`/api/soulslike/builds/${encodeURIComponent(button.dataset.token)}/vote/?game=${encodeURIComponent(button.dataset.game)}`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({vote: nextVote}),
+  });
+  if (response.status === 401) {
+    window.location.href = '/login/?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+    return;
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    alert(data.error || 'Could not save your vote.');
+    return;
+  }
+  card.querySelectorAll('[data-build-vote]').forEach(voteControl => {
+    voteControl.dataset.currentVote = data.vote || 0;
+    voteControl.classList.toggle('active-up', data.vote === 1 && Number(voteControl.dataset.buildVote) === 1);
+    voteControl.classList.toggle('active-down', data.vote === -1 && Number(voteControl.dataset.buildVote) === -1);
+  });
+  card.querySelector('[data-vote-count="up"]').textContent = data.upvotes;
+  card.querySelector('[data-vote-count="down"]').textContent = data.downvotes;
 }
 
 function esc(s) {

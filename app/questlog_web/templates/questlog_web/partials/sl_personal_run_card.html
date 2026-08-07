@@ -44,8 +44,8 @@
     </div>
   </div>
 </a>
-{% if run.is_active %}
 <div class="flex items-center justify-between gap-3 border-t border-neutral-800 px-4 py-2.5">
+  {% if run.is_active %}
   <span class="text-[10px] text-gray-600">
     {% if run.is_featured %}
     This journey appears on your Home page.
@@ -53,12 +53,32 @@
     Choose which active journey appears on Home.
     {% endif %}
   </span>
+  <div class="flex shrink-0 items-center gap-2">
+    <button type="button"
+            data-featured-run-token="{% if not run.is_featured %}{{ run.token }}{% endif %}"
+            class="js-feature-run rounded-lg border {% if run.is_featured %}border-amber-500/30 bg-amber-500/10 text-amber-300{% else %}border-neutral-700 bg-neutral-800 text-gray-300{% endif %} px-3 py-1.5 text-[10px] font-bold transition hover:border-amber-500/50 hover:text-amber-200">
+      <i class="fas fa-{% if run.is_featured %}star{% else %}house{% endif %} mr-1"></i>
+      {% if run.is_featured %}Remove from Home{% else %}Feature on Home{% endif %}
+    </button>
+    <button type="button"
+            class="js-delete-run rounded-lg border border-red-900/60 bg-red-950/20 px-3 py-1.5 text-[10px] font-bold text-red-400 transition hover:border-red-700 hover:text-red-300"
+            data-run-token="{{ run.token }}"
+            data-run-name="{{ run.build_name|escape }}"
+            data-run-public="{% if run.is_public %}true{% else %}false{% endif %}"
+            data-run-active="true">
+      <i class="fas fa-trash mr-1"></i>Delete
+    </button>
+  </div>
+  {% else %}
+  <span class="text-[10px] text-gray-600">Completed run record</span>
   <button type="button"
-          data-featured-run-token="{% if not run.is_featured %}{{ run.token }}{% endif %}"
-          class="js-feature-run shrink-0 rounded-lg border {% if run.is_featured %}border-amber-500/30 bg-amber-500/10 text-amber-300{% else %}border-neutral-700 bg-neutral-800 text-gray-300{% endif %} px-3 py-1.5 text-[10px] font-bold transition hover:border-amber-500/50 hover:text-amber-200">
-    <i class="fas fa-{% if run.is_featured %}star{% else %}house{% endif %} mr-1"></i>
-    {% if run.is_featured %}Remove from Home{% else %}Feature on Home{% endif %}
+          class="js-delete-run shrink-0 rounded-lg border border-red-900/60 bg-red-950/20 px-3 py-1.5 text-[10px] font-bold text-red-400 transition hover:border-red-700 hover:text-red-300"
+          data-run-token="{{ run.token }}"
+          data-run-name="{{ run.build_name|escape }}"
+          data-run-public="{% if run.is_public %}true{% else %}false{% endif %}"
+          data-run-active="false">
+    <i class="fas fa-trash mr-1"></i>Delete
   </button>
+  {% endif %}
 </div>
-{% endif %}
 </div>
