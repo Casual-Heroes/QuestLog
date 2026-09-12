@@ -17,8 +17,10 @@ execution, access-governance enforcement, or production deployment.
   sources, projects, review, and optional journey context.
 - `95b878c0` integrates shared platform security, community and LFG workflows,
   game intelligence, regulation data, builders, and supporting tests.
-- The staging deployment commit adds isolated settings, fail-closed validation,
+- `22625c0b` adds isolated settings, fail-closed validation,
   service templates, private Nginx defaults, and the operations manual.
+- `3152a1ed` prevents a clean staging clone from resolving static sources from
+  the production checkout.
 
 ## Validation evidence
 
@@ -31,6 +33,12 @@ execution, access-governance enforcement, or production deployment.
   formats in the release candidate.
 - Git whitespace validation passes after normalizing imported dataset line
   endings.
+- The exact `3152a1ed` commit passes configuration-only staging isolation in a
+  disposable checkout. It reports agents and role execution as disabled.
+- `check --deploy` reports the existing `admin_tools.W001` warning and expected
+  staging decisions for HSTS subdomains and preload. The disposable preflight
+  also reports a weak-key warning because it intentionally uses a public test
+  value rather than a deployment secret.
 
 The restored historical application suite discovers 365 tests. It currently
 reports 47 failures and 8 errors. Most failures are older source-string and UI
@@ -67,3 +75,19 @@ production promotion until triaged, updated, or fixed with evidence.
 Operational setup, troubleshooting, customer-support fields, rollback, and
 passkey recovery are documented in
 `app/docs/questlog_staging_warden_operations.md`.
+
+## Host installation status
+
+The private branch is published. Persistent installation is not active. The
+current automation account cannot create `/srv/ch-webserver-staging`, read the
+MariaDB administrative catalog, or install systemd and Nginx configuration
+without an interactive administrator credential. The checked targets show no
+installed staging Nginx site, and no staging service was activated.
+
+An administrator must complete the filesystem and database creation steps in
+the operations manual. After that, rerun both isolation checks before applying
+schemas or starting Gunicorn. Do not install or start the Warden worker.
+
+GitHub reported 31 dependency alerts on the default branch at push time: 2
+critical, 16 high, 12 moderate, and 1 low. These alerts require private review
+and remediation before production promotion.
