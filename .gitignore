@@ -246,5 +246,6 @@ app/questlog_web/static/questlog_web/nrftw_builder_20260811_19.js
 app/questlog_web/static/questlog_web/remnant_2/build_*/
 app/questlog_web/static/questlog_web/crimson_desert/*/
 
-# Local staging-only symlink to the production checkout's static directory.
+# Legacy local static symlinks are not versioned. Private staging resolves only
+# existing static sources inside its own checkout.
 /app/static

@@ -97,6 +97,15 @@ class StagingValidationTests(unittest.TestCase):
         self.assertIn("/run/casualheroes-staging/", service)
         self.assertNotIn("/run/casualheroes/casualheroes.sock", service)
 
+        staging_settings = (
+            project_root / "casualsite/settings_staging.py"
+        ).read_text()
+        self.assertIn("STATICFILES_DIRS = _staging_static_dirs", staging_settings)
+        self.assertIn(
+            "Staging static sources cannot reference the production checkout",
+            staging_settings,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

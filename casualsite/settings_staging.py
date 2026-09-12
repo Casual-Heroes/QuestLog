@@ -102,6 +102,17 @@ CSP_FRAME_ANCESTORS = ("'none'",)
 
 STATIC_ROOT = str(_state_root / "staticfiles")
 MEDIA_ROOT = str(_state_root / "media")
+_staging_static_dirs = []
+for _static_directory in STATICFILES_DIRS:
+    _static_path = Path(_static_directory).resolve()
+    if not _static_path.exists():
+        continue
+    if _static_path == _production_code_root or _production_code_root in _static_path.parents:
+        raise ImproperlyConfigured(
+            "Staging static sources cannot reference the production checkout"
+        )
+    _staging_static_dirs.append(str(_static_path))
+STATICFILES_DIRS = _staging_static_dirs
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
