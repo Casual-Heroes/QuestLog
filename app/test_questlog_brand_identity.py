@@ -106,11 +106,11 @@ class QuestLogBrandIdentityTests(SimpleTestCase):
         self.assertNotIn('@font-face', typography_sources)
         self.assertNotRegex(typography_sources, r'font-family\s*:\s*Inter\b')
 
-    def test_new_soulslike_surfaces_do_not_hardcode_near_white_text(self):
-        near_white_text = re.compile(
-            r'color\s*:\s*(?:white|#fff(?:fff)?|#f5f5f5|#f9fafb|#e[0258][0-9a-f]{4})',
+    def test_new_soulslike_surfaces_do_not_add_glyph_glow(self):
+        text_glow = re.compile(
+            r'text-shadow\s*:\s*0\s+0\s+(?!0(?:px)?(?:\s|;))',
             re.IGNORECASE,
         )
         for name, template in self.new_soulslike_surfaces.items():
             with self.subTest(template=name):
-                self.assertIsNone(near_white_text.search(template))
+                self.assertIsNone(text_glow.search(template))

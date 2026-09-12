@@ -76,7 +76,7 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
 
     def test_err_2322_decodes_dlc_weapon_category_bitfields(self):
         err = _soulslike_aow_regulation()['games']['err']
-        self.assertEqual(err['regulation_version'], '2.3.3.2')
+        self.assertEqual(err['regulation_version'], '2.3.4.1')
         ashes = err['ashes']
         self.assertEqual(
             ashes['Piercing Throw']['compatible_weapon_types'],
@@ -134,14 +134,14 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
         self.assertEqual(rule['native_skill']['name'], 'Starcaller Cry')
         self.assertEqual(rule['native_skill']['fp_cost'], 180)
 
-    def test_locked_plus_25_weapon_is_not_treated_as_somber(self):
+    def test_plus_25_weapon_is_not_treated_as_somber(self):
         rule = _soulslike_aow_regulation()['games']['err'][
             'weapon_rules'
         ]["Demi-Human Queen's Staff"]
         self.assertEqual(rule['max_upgrade'], 25)
         self.assertFalse(rule['is_somber_upgrade'])
         self.assertTrue(rule['disable_gem_attr'])
-        self.assertFalse(rule['can_equip_standard_aow'])
+        self.assertTrue(rule['can_equip_standard_aow'])
         self.assertFalse(rule['can_equip_legendary_enkindled_aow'])
 
         all_rules = _soulslike_aow_regulation()['games']['err']['weapon_rules']
@@ -247,7 +247,7 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
             side_effect=fake_session,
         ):
             payload = json.loads(api_sl_err_aow_skills(request).content)
-        self.assertEqual(payload['regulation_version'], '2.3.3.2')
+        self.assertEqual(payload['regulation_version'], '2.3.4.1')
 
         cragblade = payload['skills'][0]
         self.assertEqual(cragblade['editorial_armaments'], 'Melee Armaments - No Whips')

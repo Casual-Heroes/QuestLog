@@ -439,29 +439,29 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024    # 5MB  -  spool to temp file ab
 # ==============================================================================
 # Content Security Policy
 # ==============================================================================
-# Inline scripts, styles, and JavaScript evaluation remain temporarily allowed
-# while legacy templates and Alpine.js are migrated to CSP-compatible assets.
-# Tailwind is compiled locally, so its runtime CDN is no longer permitted.
+# Inline scripts and styles require request-scoped nonces. JavaScript
+# evaluation remains temporarily available for standard Alpine.js until its
+# CSP build replaces the current bundle. Tailwind is compiled locally.
 
 CSP_DEFAULT_SRC = ("'self'",)
 CSP_INCLUDE_NONCE_IN = ("script-src", "style-src")
 
 CSP_SCRIPT_SRC = (
     "'self'",
-    "'unsafe-inline'",
     "'unsafe-eval'",  # Temporary compatibility for standard Alpine.js.
     "https://unpkg.com",
     "https://cdn.jsdelivr.net",  # DOMPurify
     "https://cdnjs.cloudflare.com",
     "https://static.cloudflareinsights.com",  # Cloudflare analytics
 )
+CSP_SCRIPT_SRC_ATTR = ("'none'",)
 CSP_OBJECT_SRC = ("'none'",)
 
 CSP_STYLE_SRC = (
     "'self'",
-    "'unsafe-inline'",
     "https://cdnjs.cloudflare.com",
 )
+CSP_STYLE_SRC_ATTR = ("'none'",)
 
 CSP_REPORT_URI = '/csp-violations/'
 CSP_REPORT_ONLY = False

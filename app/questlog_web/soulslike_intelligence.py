@@ -1842,7 +1842,7 @@ def _build_version_performance(runs):
     elif transitions:
         conclusion = {
             "status": "insufficient",
-            "title": "Build change captured  -  keep playing",
+            "title": "Build change captured - keep playing",
             "body": (
                 "QuestLog recorded the revision boundary, but it still needs "
                 "tracked time, deaths, or boss clears on both sides before it "

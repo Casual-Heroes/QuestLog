@@ -55,7 +55,6 @@ mdurl==0.1.2
 msgpack==1.2.1
 multidict==6.6.3
 mysqlclient==2.2.7
-nltk==3.10.0
 numpy==2.3.1
 openpyxl==3.1.5
 optional-django==0.1.0
@@ -91,8 +90,6 @@ rich==14.2.0
 rpds-py==0.30.0
 ruamel.yaml==0.18.17
 ruamel.yaml.clib==0.2.15
-safety==3.7.0
-safety-schemas==0.0.16
 sgmllib3k==1.0.0
 shellingham==1.5.4
 six==1.17.0

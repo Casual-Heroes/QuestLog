@@ -45,13 +45,13 @@ class DiscordProtectionPolicyTests(SimpleTestCase):
         self.assertFalse(result.approved)
         self.assertIn('email_unverified', result.reasons)
 
-    def test_account_younger_than_minimum_is_restricted(self):
+    def test_account_younger_than_minimum_is_flagged_without_auto_restriction(self):
         result = assess_discord_identity({
             'id': _snowflake_for(self.now - (30 * 86400)),
             'verified': True,
         }, now=self.now)
 
-        self.assertFalse(result.approved)
+        self.assertTrue(result.approved)
         self.assertIn('account_too_new', result.reasons)
 
     def test_bot_and_moderation_quarantine_are_restricted(self):
