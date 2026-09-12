@@ -1,0 +1,12 @@
+[Unit]
+Description=Run QuestLog LFG delivery worker every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=10s
+Persistent=true
+Unit=questlog-lfg-delivery.service
+
+[Install]
+WantedBy=timers.target

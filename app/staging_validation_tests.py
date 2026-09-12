@@ -1,0 +1,102 @@
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import dotenv_values
+
+from app.staging_validation import validate_staging_environment
+
+
+class StagingValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_directory = tempfile.TemporaryDirectory()
+        self.env_file = Path(self.temp_directory.name) / "staging.env"
+        self.env_file.write_text("QUESTLOG_ENVIRONMENT=staging\n")
+        self.env_file.chmod(0o600)
+        self.settings = SimpleNamespace(
+            QUESTLOG_ENVIRONMENT="staging",
+            STAGING_HOSTNAME="staging.questlog.casual-heroes.com",
+            BASE_DIR=Path("/srv/ch-webserver-staging"),
+            DATABASES={
+                "default": {
+                    "NAME": "questlog_app_staging", "USER": "questlog_app_staging",
+                },
+                "warden": {
+                    "NAME": "warden_staging", "USER": "warden_staging",
+                },
+            },
+        )
+        self.environment = {
+            "DJANGO_SETTINGS_MODULE": "casualsite.settings_staging",
+            "QUESTLOG_ENV_FILE": str(self.env_file),
+            "QUESTLOG_STAGING_STATE_ROOT": "/var/lib/casualheroes-staging",
+        }
+
+    def tearDown(self):
+        self.temp_directory.cleanup()
+
+    def test_accepts_isolated_staging_configuration(self):
+        report = validate_staging_environment(self.settings, self.environment)
+        self.assertEqual(report["environment"], "staging")
+        self.assertFalse(report["agents_enabled"])
+
+    def test_rejects_production_code_directory(self):
+        self.settings.BASE_DIR = Path("/srv/ch-webserver")
+        with self.assertRaisesRegex(ImproperlyConfigured, "production code"):
+            validate_staging_environment(self.settings, self.environment)
+
+    def test_rejects_code_nested_inside_production_checkout(self):
+        self.settings.BASE_DIR = Path("/srv/ch-webserver/staging")
+        with self.assertRaisesRegex(ImproperlyConfigured, "production code"):
+            validate_staging_environment(self.settings, self.environment)
+
+    def test_rejects_shared_or_non_staging_database(self):
+        self.settings.DATABASES["warden"]["NAME"] = "questlog_app_staging"
+        self.settings.DATABASES["warden"]["USER"] = "root"
+        with self.assertRaises(ImproperlyConfigured):
+            validate_staging_environment(self.settings, self.environment)
+
+    def test_rejects_agent_or_role_execution(self):
+        for key in (
+            "WARDEN_USER_AGENTS_AVAILABLE",
+            "WARDEN_ROLE_EXECUTION_AVAILABLE",
+        ):
+            environment = dict(self.environment, **{key: "true"})
+            with self.subTest(key=key):
+                with self.assertRaisesRegex(ImproperlyConfigured, key):
+                    validate_staging_environment(self.settings, environment)
+
+    def test_rejects_provider_or_production_service_secret(self):
+        for key in ("WARDEN_OPENAI_API_KEY", "STRIPE_SECRET_KEY"):
+            environment = dict(self.environment, **{key: "secret"})
+            with self.subTest(key=key):
+                with self.assertRaisesRegex(ImproperlyConfigured, key):
+                    validate_staging_environment(self.settings, environment)
+
+    def test_rejects_world_readable_environment_file(self):
+        self.env_file.chmod(0o644)
+        with self.assertRaisesRegex(ImproperlyConfigured, "permissions"):
+            validate_staging_environment(self.settings, self.environment)
+
+    def test_deployment_templates_use_isolated_paths_and_disabled_flags(self):
+        project_root = Path(__file__).resolve().parent.parent
+        values = dotenv_values(
+            project_root / "deploy/systemd/questlog-staging.env.example"
+        )
+        self.assertEqual(values["QUESTLOG_ENVIRONMENT"], "staging")
+        self.assertEqual(values["DJANGO_DB_NAME"], "questlog_app_staging")
+        self.assertEqual(values["WARDEN_DB_NAME"], "warden_staging")
+        self.assertEqual(values["WARDEN_USER_AGENTS_AVAILABLE"], "false")
+        self.assertEqual(values["WARDEN_ROLE_EXECUTION_AVAILABLE"], "false")
+        service = (
+            project_root / "deploy/systemd/casualheroes-staging.service"
+        ).read_text()
+        self.assertIn("WorkingDirectory=/srv/ch-webserver-staging", service)
+        self.assertIn("/run/casualheroes-staging/", service)
+        self.assertNotIn("/run/casualheroes/casualheroes.sock", service)
+
+
+if __name__ == "__main__":
+    unittest.main()

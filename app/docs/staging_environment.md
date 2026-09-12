@@ -59,6 +59,10 @@ Before restoring a persistent staging service:
 7. Run Django checks, migration planning, automated tests, and a local health
    check before making Gunicorn executable and enabling the service.
 
+Do not restore that legacy directory. The supported persistent environment is
+the new `/srv/ch-webserver-staging` deployment described in
+`app/docs/questlog_staging_warden_operations.md`.
+
 ## Local development server
 
 ```bash
