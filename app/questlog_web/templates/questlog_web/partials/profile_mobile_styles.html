@@ -1,0 +1,105 @@
+<style nonce="{{ request.csp_nonce }}">
+.ql-profile-name-row { min-width: 0; }
+.ql-profile-name-row h1 { min-width: 0; overflow-wrap: anywhere; }
+.ql-profile-actions > * { min-height: 2.5rem; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+.ql-profile-tabs { scrollbar-width: none; }
+.ql-profile-tabs::-webkit-scrollbar { display: none; }
+.ql-profile-tags > *, .ql-profile-links > * { max-width: 100%; }
+.ql-profile-links > * span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .ql-profile-page { padding-left: .75rem !important; padding-right: .75rem !important; }
+  .ql-profile-banner { height: 7.5rem !important; border-radius: 1rem 1rem 0 0 !important; }
+  .ql-profile-card { padding: 0 1rem 1rem !important; border-radius: 0 0 1rem 1rem !important; }
+  .ql-profile-identity-row {
+    display: grid !important;
+    grid-template-columns: 4.5rem minmax(0,1fr) !important;
+    align-items: end !important;
+    column-gap: .85rem !important;
+    row-gap: .9rem !important;
+    margin-top: -2.25rem !important;
+    margin-bottom: 1rem !important;
+  }
+  .ql-profile-avatar {
+    width: 4.5rem !important;
+    height: 4.5rem !important;
+    border-radius: .9rem !important;
+  }
+  .ql-profile-copy { padding-top: 2.65rem !important; }
+  .ql-profile-name-row { gap: .35rem !important; margin-bottom: .15rem !important; }
+  .ql-profile-name-row h1 { width: 100%; font-size: 1.2rem !important; line-height: 1.25 !important; }
+  .ql-profile-name-row > span,
+  .ql-profile-name-row > a {
+    padding: .2rem .5rem !important;
+    font-size: .62rem !important;
+    line-height: 1.2 !important;
+  }
+  .ql-profile-actions {
+    grid-column: 1 / -1;
+    display: grid !important;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr) 2.75rem;
+    width: 100%;
+    gap: .5rem !important;
+    padding: 0 !important;
+  }
+  .ql-profile-actions.ql-profile-actions-owner,
+  .ql-profile-actions.ql-profile-actions-guest { grid-template-columns: minmax(0,1fr); }
+  .ql-profile-actions > * { width: 100%; min-width: 0; padding: .65rem .7rem !important; font-size: .75rem !important; }
+  .ql-profile-actions > :last-child:not(:first-child) { padding-left: .5rem !important; padding-right: .5rem !important; }
+  .ql-profile-status { max-width: 100%; white-space: normal; line-height: 1.35; }
+  .ql-profile-stats {
+    display: grid !important;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 0 !important;
+    padding-top: .25rem !important;
+    border-top: 1px solid #27272a;
+  }
+  .ql-profile-stat {
+    display: flex !important;
+    min-width: 0;
+    min-height: 3.25rem;
+    align-items: center;
+    justify-content: flex-start;
+    gap: .3rem;
+    padding: .65rem .5rem !important;
+    border-bottom: 1px solid #27272a;
+    font-size: .75rem !important;
+    text-align: left;
+  }
+  .ql-profile-stat:nth-child(odd) { border-right: 1px solid #27272a; }
+  .ql-profile-stat > span { min-width: 0; }
+  .ql-profile-stat .ql-profile-stat-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ql-profile-legacy { grid-column: 1 / -1; border-right: 0 !important; }
+  .ql-profile-nominate { grid-column: 1 / -1; width: 100%; justify-content: center; margin-top: .65rem; padding: .55rem .8rem !important; }
+  .ql-profile-tabs {
+    display: flex !important;
+    width: 100%;
+    gap: .25rem !important;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+  }
+  .ql-profile-tabs .pub-tab,
+  .ql-profile-tabs > button {
+    display: flex;
+    min-width: 4.65rem;
+    min-height: 4.15rem;
+    flex: 1 0 4.65rem !important;
+    scroll-snap-align: start;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: .35rem;
+    padding: .55rem .35rem !important;
+    font-size: .65rem !important;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .ql-profile-tabs .pub-tab i,
+  .ql-profile-tabs > button i { margin-right: 0 !important; font-size: .85rem; }
+  .ql-profile-tags { gap: .4rem !important; }
+  .ql-profile-tags > * { overflow-wrap: anywhere; white-space: normal; }
+  .ql-profile-links { display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .ql-profile-links > * { width: 100%; justify-content: flex-start; overflow: hidden; }
+}
+</style>

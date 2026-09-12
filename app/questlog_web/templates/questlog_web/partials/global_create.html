@@ -1,0 +1,182 @@
+{% if web_user %}
+<div id="questlog-create-overlay"
+     class="fixed inset-0 z-[100] hidden items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="questlog-create-title">
+  <div id="questlog-create-panel"
+       class="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl border border-neutral-700 bg-neutral-900 shadow-2xl sm:max-w-2xl sm:rounded-2xl">
+    <div class="sticky top-0 z-10 flex items-center justify-between border-b border-neutral-800 bg-neutral-900/95 px-5 py-4 backdrop-blur">
+      <div class="flex items-center gap-3">
+        <button id="questlog-create-back" type="button"
+                class="hidden h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition hover:bg-neutral-800 hover:text-white"
+                aria-label="Back to create menu">
+          <i class="fas fa-arrow-left text-xs"></i>
+        </button>
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-400">Create</p>
+          <h2 id="questlog-create-title" class="text-lg font-bold text-white">What would you like to create?</h2>
+        </div>
+      </div>
+      <button type="button" data-questlog-create-close
+              class="flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition hover:bg-neutral-800 hover:text-white"
+              aria-label="Close create menu">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <div id="questlog-create-actions" class="p-4 sm:p-5">
+      <button type="button" data-questlog-create-post
+              class="group mb-3 flex w-full items-center gap-4 rounded-2xl border border-indigo-500/30 bg-gradient-to-r from-indigo-950/70 to-neutral-950 p-4 text-left transition hover:border-indigo-400/60 hover:bg-indigo-950">
+        <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-300">
+          <i class="fas fa-pen"></i>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block font-bold text-white">Post</span>
+          <span class="mt-0.5 block text-sm text-gray-400">Share an update, image, GIF, link, or game with the community.</span>
+        </span>
+        <i class="fas fa-chevron-right text-xs text-gray-600 transition group-hover:text-indigo-300"></i>
+      </button>
+
+      <div class="grid gap-3 sm:grid-cols-2">
+        <a href="{% url 'questlog_web_lfg_create' %}"
+           class="group flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/70 p-4 transition hover:border-emerald-500/40 hover:bg-neutral-950">
+          <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
+            <i class="fas fa-users"></i>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-bold text-white">Start a Group</span>
+            <span class="block text-xs text-gray-500">Find people to play with.</span>
+          </span>
+        </a>
+        <a href="{% url 'questlog_web_soulslike_builder' %}"
+           class="group flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/70 p-4 transition hover:border-amber-500/40 hover:bg-neutral-950">
+          <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
+            <i class="fas fa-shield-halved"></i>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-bold text-white">SoulsLike Build</span>
+            <span class="block text-xs text-gray-500">Plan and save a build.</span>
+          </span>
+        </a>
+        <a href="{% url 'questlog_web_sl_runs' %}"
+           class="group flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/70 p-4 transition hover:border-orange-500/40 hover:bg-neutral-950">
+          <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-orange-500/15 text-orange-400">
+            <i class="fas fa-route"></i>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-bold text-white">SoulsLike Journey</span>
+            <span class="block text-xs text-gray-500">Start or continue a journey.</span>
+          </span>
+        </a>
+        <a href="{% url 'questlog_web_community_register' %}"
+           class="group flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/70 p-4 transition hover:border-purple-500/40 hover:bg-neutral-950">
+          <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-purple-500/15 text-purple-400">
+            <i class="fas fa-shield-alt"></i>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-bold text-white">Community</span>
+            <span class="block text-xs text-gray-500">List your gaming community.</span>
+          </span>
+        </a>
+      </div>
+    </div>
+
+    <form id="questlog-global-post-form"
+          data-max-images="{% if web_user.is_admin or web_user.is_hero %}8{% else %}4{% endif %}"
+          class="hidden">
+      <div class="flex items-start gap-3 px-4 py-5 sm:px-5">
+        {% if web_user.avatar_url %}
+        <img src="{{ web_user.avatar_url }}" alt="" class="h-10 w-10 flex-shrink-0 rounded-full object-cover ring-1 ring-indigo-500/30">
+        {% else %}
+        <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-indigo-800 text-xs font-bold text-white ring-1 ring-indigo-500/30">{{ web_user.username|slice:":2"|upper }}</span>
+        {% endif %}
+        <label for="questlog-global-post-content" class="sr-only">Post content</label>
+        <textarea id="questlog-global-post-content"
+                  rows="3"
+                  maxlength="{{ web_user.post_character_limit|default:1000 }}"
+                  placeholder="What are you playing? Share a moment, paste a link, or paste an image."
+                  class="min-h-24 w-full resize-none overflow-hidden border-0 bg-transparent pt-1 text-sm leading-relaxed text-white placeholder-gray-500 focus:outline-none focus:ring-0"></textarea>
+      </div>
+
+      <div class="border-t border-neutral-800 px-4 py-3 sm:px-5">
+        <div id="questlog-global-media-preview" class="mb-3 hidden"></div>
+        <div id="questlog-global-game-tag" class="mb-3 hidden">
+          <span class="inline-flex items-center gap-2 rounded-full border border-indigo-500/25 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-300">
+            <i class="fas fa-gamepad text-[10px]"></i>
+            <span id="questlog-global-game-tag-name"></span>
+            <button id="questlog-global-clear-game" type="button" class="ml-1 text-indigo-400 hover:text-rose-400" aria-label="Remove game tag">
+              <i class="fas fa-times text-[10px]"></i>
+            </button>
+          </span>
+        </div>
+
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex flex-wrap items-center gap-1">
+            <button type="button" data-global-format="bold" title="Bold" class="rounded px-2 py-1.5 text-xs font-bold text-gray-500 hover:bg-neutral-800 hover:text-white">B</button>
+            <button type="button" data-global-format="italic" title="Italic" class="rounded px-2 py-1.5 text-xs italic text-gray-500 hover:bg-neutral-800 hover:text-white">I</button>
+            <button type="button" data-global-format="underline" title="Underline" class="rounded px-2 py-1.5 text-xs underline text-gray-500 hover:bg-neutral-800 hover:text-white">U</button>
+            <span class="mx-1 h-4 w-px bg-neutral-700"></span>
+            <label class="flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-gray-500 hover:bg-neutral-800 hover:text-emerald-400">
+              <i class="fas fa-image"></i><span>Photo</span>
+              <input type="file" id="questlog-global-image-input" accept="image/jpeg,image/png,image/gif,image/webp" multiple class="hidden">
+            </label>
+            <button id="questlog-global-gif-toggle" type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-bold text-gray-500 hover:bg-neutral-800 hover:text-purple-400">GIF</button>
+            <button id="questlog-global-emoji-toggle" type="button" class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-gray-500 hover:bg-neutral-800 hover:text-yellow-400">
+              <i class="far fa-smile"></i><span>Emoji</span>
+            </button>
+            <button id="questlog-global-game-toggle" type="button" class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-gray-500 hover:bg-neutral-800 hover:text-indigo-400">
+              <i class="fas fa-gamepad"></i><span>Game</span>
+            </button>
+            <span id="questlog-global-post-count" class="ml-1 text-[10px] text-gray-600">0/{{ web_user.post_character_limit|default:1000 }}</span>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 sm:justify-end">
+            <p id="questlog-global-post-status" class="text-xs text-gray-500" aria-live="polite"></p>
+            <button id="questlog-global-post-button" type="submit" disabled
+                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2 text-xs font-bold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40">
+              <i class="fas fa-paper-plane text-[10px]"></i> Post
+            </button>
+          </div>
+        </div>
+
+        <div id="questlog-global-emoji-picker" class="mt-3 hidden max-h-64 overflow-y-auto rounded-xl border border-neutral-700 bg-neutral-800 p-3">
+          <div class="mb-3 flex flex-wrap gap-1 border-b border-neutral-700 pb-2">
+            <button type="button" data-global-emoji-category="gaming" class="global-emoji-category rounded bg-neutral-700 px-2 py-1 text-xs text-white">🎮 Gaming</button>
+            <button type="button" data-global-emoji-category="smileys" class="global-emoji-category rounded px-2 py-1 text-xs text-gray-400 hover:bg-neutral-700">😀 Faces</button>
+            <button type="button" data-global-emoji-category="hands" class="global-emoji-category rounded px-2 py-1 text-xs text-gray-400 hover:bg-neutral-700">👍 Hands</button>
+            <button type="button" data-global-emoji-category="hearts" class="global-emoji-category rounded px-2 py-1 text-xs text-gray-400 hover:bg-neutral-700">❤️ React</button>
+            <button type="button" data-global-emoji-category="objects" class="global-emoji-category rounded px-2 py-1 text-xs text-gray-400 hover:bg-neutral-700">⚡ Misc</button>
+            <button type="button" data-global-emoji-category="custom" class="global-emoji-category rounded px-2 py-1 text-xs text-gray-400 hover:bg-neutral-700">✨ Custom</button>
+          </div>
+          <div id="questlog-global-emoji-grid" class="grid grid-cols-8 gap-1 sm:grid-cols-10"></div>
+        </div>
+
+        <div id="questlog-global-gif-picker" class="mt-3 hidden overflow-hidden rounded-xl border border-neutral-700 bg-neutral-800">
+          <div class="border-b border-neutral-700 p-2">
+            <label for="questlog-global-gif-search" class="sr-only">Search GIFs</label>
+            <input type="text" id="questlog-global-gif-search" placeholder="Search GIFs..."
+                   class="w-full rounded-lg border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-purple-500 focus:outline-none">
+          </div>
+          <div id="questlog-global-gif-results" class="grid max-h-72 grid-cols-2 gap-1 overflow-y-auto p-2 sm:grid-cols-3">
+            <p class="col-span-full py-5 text-center text-xs text-gray-500">Search or browse trending GIFs</p>
+          </div>
+          <div class="border-t border-neutral-700 px-2 py-1 text-right"><span class="text-[10px] text-gray-600">Powered by GIPHY</span></div>
+        </div>
+
+        <div id="questlog-global-game-wrap" class="relative mt-3 hidden">
+          <label for="questlog-global-game-search" class="sr-only">Search for a game to tag</label>
+          <input type="text" id="questlog-global-game-search" placeholder="Search for a game to tag..."
+                 class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-indigo-500 focus:outline-none">
+          <div id="questlog-global-game-results" class="mt-1 hidden max-h-60 overflow-y-auto rounded-xl border border-neutral-700 bg-neutral-900 p-1 shadow-2xl"></div>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="questlog-create-toast"
+     class="pointer-events-none fixed bottom-5 left-1/2 z-[110] hidden -translate-x-1/2 rounded-xl border border-emerald-500/30 bg-neutral-900 px-4 py-3 text-sm font-semibold text-emerald-300 shadow-2xl">
+  <i class="fas fa-check-circle mr-2"></i>Posted successfully.
+</div>
+{% endif %}

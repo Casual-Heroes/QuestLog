@@ -1,14 +1,14 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Find Groups | Casual Heroes{% endblock %}
-{% block og_title %}Looking for Group | Casual Heroes{% endblock %}
+{% block title %}Find Groups | QuestLog{% endblock %}
+{% block og_title %}Looking for Group | QuestLog{% endblock %}
 {% block og_description %}A community for working adults, parents, and gamers who grew up but never quite left Neverland.{% endblock %}
 
 {% block web_content %}
 {% include 'questlog/partials/custom_select.html' %}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
   // CSRF setup
   const CSRF_TOKEN = '{{ csrf_token }}';
   // XSS Protection
@@ -25,7 +25,15 @@
         </h1>
         <p class="text-gray-400 mt-1">Browse and join LFG groups across all games</p>
       </div>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap justify-end gap-2">
+        {% if web_user %}
+        <a href="{% url 'questlog_web_lfg_my_groups' %}" class="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-200 px-4 py-2 rounded-lg font-medium transition text-sm">
+          <i class="fas fa-user-friends mr-2 text-blue-400"></i>My Groups
+        </a>
+        {% endif %}
+        <a href="{% url 'questlog_web_lfg_calendar' %}" class="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-200 px-4 py-2 rounded-lg font-medium transition text-sm">
+          <i class="fas fa-calendar-alt mr-2 text-purple-400"></i>Calendar
+        </a>
         {% if web_user %}
         <a href="{% url 'questlog_web_lfg_create' %}" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
           <i class="fas fa-plus mr-2"></i>Create Group
@@ -60,12 +68,13 @@
       </div>
       <!-- Selected game chip -->
       <div id="gameFilterSelected" class="hidden mt-2 flex items-center gap-2 bg-green-900/30 border border-green-700/50 rounded-lg px-3 py-2">
-        <img id="gameFilterCover" src="" alt="" class="w-8 h-8 rounded object-cover hidden flex-shrink-0">
+        <img id="gameFilterCover" src="" alt="" class="w-8 h-8 rounded object-cover hidden flex-shrink-0"
+             data-hide-on-error data-error-show-selector="#gameFilterNoCover">
         <div id="gameFilterNoCover" class="w-8 h-8 bg-neutral-700 rounded flex items-center justify-center flex-shrink-0 hidden">
           <i class="fas fa-gamepad text-gray-500 text-xs"></i>
         </div>
         <span id="gameFilterName" class="text-sm text-green-300 flex-1 truncate font-medium"></span>
-        <button onclick="clearGameFilter()" class="text-gray-400 hover:text-white transition flex-shrink-0" title="Clear filter">
+        <button type="button" data-lfg-action="clear-game-filter" class="text-gray-400 hover:text-white transition flex-shrink-0" title="Clear filter">
           <i class="fas fa-times text-xs"></i>
         </button>
       </div>
@@ -101,7 +110,7 @@
   <!-- Active filter summary -->
   <div id="filterSummary" class="hidden mb-4 text-sm text-gray-400">
     Showing groups for <span id="filterSummaryGame" class="text-green-400 font-medium"></span>
-    <button onclick="clearGameFilter()" class="ml-2 text-gray-500 hover:text-white transition">
+    <button type="button" data-lfg-action="clear-game-filter" class="ml-2 text-gray-500 hover:text-white transition">
       <i class="fas fa-times-circle"></i> Clear
     </button>
   </div>
@@ -122,7 +131,7 @@
   <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 max-w-lg w-full mx-4">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-xl font-bold text-white"><i class="fab fa-discord text-purple-400 mr-2"></i>Edit Fluxer LFG</h2>
-      <button onclick="closeFluxerEditModal()" class="text-gray-400 hover:text-white"><i class="fas fa-times text-xl"></i></button>
+      <button type="button" data-lfg-action="close-fluxer-edit" class="text-gray-400 hover:text-white"><i class="fas fa-times text-xl"></i></button>
     </div>
     <div class="space-y-4">
       <div>
@@ -144,10 +153,10 @@
       </div>
     </div>
     <div class="flex gap-3 mt-5">
-      <button onclick="submitFluxerEdit()" class="flex-1 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium transition">
+      <button type="button" data-lfg-action="submit-fluxer-edit" class="flex-1 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium transition">
         <i class="fas fa-save mr-2"></i>Save Changes
       </button>
-      <button onclick="closeFluxerEditModal()" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg text-sm transition">Cancel</button>
+      <button type="button" data-lfg-action="close-fluxer-edit" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg text-sm transition">Cancel</button>
     </div>
   </div>
 </div>
@@ -157,7 +166,7 @@
   <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 max-w-lg w-full mx-4">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-xl font-bold text-white"><i class="fas fa-edit text-indigo-400 mr-2"></i>Edit Group</h2>
-      <button onclick="closeFgEditGroupModal()" class="text-gray-400 hover:text-white text-2xl leading-none">&times;</button>
+      <button type="button" data-lfg-action="close-fg-group-edit" class="text-gray-400 hover:text-white text-2xl leading-none">&times;</button>
     </div>
     <input type="hidden" id="fgEditGroupId">
     <div class="space-y-4">
@@ -170,7 +179,7 @@
         <label class="text-sm text-gray-300 mb-1 block">Scheduled Time (optional)</label>
         <input id="fgEditScheduled" type="datetime-local"
                class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 transition">
-        <button onclick="document.getElementById('fgEditScheduled').value=''" class="text-xs text-gray-500 hover:text-gray-300 mt-1">Clear time</button>
+        <button type="button" data-lfg-action="clear-fg-time" class="text-xs text-gray-500 hover:text-gray-300 mt-1">Clear time</button>
       </div>
       <div>
         <label class="text-sm text-gray-300 mb-1 block">Max Group Size</label>
@@ -185,8 +194,8 @@
       <div id="fgEditGroupErr" class="hidden text-red-400 text-sm bg-red-900/20 border border-red-700/30 rounded-lg px-3 py-2"></div>
     </div>
     <div class="flex gap-3 mt-5">
-      <button onclick="closeFgEditGroupModal()" class="flex-1 bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg text-sm transition">Cancel</button>
-      <button onclick="submitFgEditGroup()" id="fgEditGroupBtn"
+      <button type="button" data-lfg-action="close-fg-group-edit" class="flex-1 bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg text-sm transition">Cancel</button>
+      <button type="button" data-lfg-action="submit-fg-group-edit" id="fgEditGroupBtn"
               class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg font-medium text-sm transition">
         <i class="fas fa-save mr-2"></i>Save Changes
       </button>
@@ -199,14 +208,14 @@
   <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 max-w-lg w-full mx-4">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-xl font-bold text-white"><i class="fas fa-pencil-alt text-indigo-400 mr-2"></i>Update Class</h2>
-      <button onclick="closeFgEditClassModal()" class="text-gray-400 hover:text-white text-2xl leading-none">&times;</button>
+      <button type="button" data-lfg-action="close-fg-class-edit" class="text-gray-400 hover:text-white text-2xl leading-none">&times;</button>
     </div>
     <input type="hidden" id="fgEditClassGroupId">
     <div id="fgEditClassBody" class="space-y-3"></div>
     <div id="fgEditClassErr" class="hidden text-red-400 text-sm bg-red-900/20 border border-red-700/30 rounded-lg px-3 py-2 mt-3"></div>
     <div class="flex gap-3 mt-5">
-      <button onclick="closeFgEditClassModal()" class="flex-1 bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg text-sm transition">Cancel</button>
-      <button onclick="submitFgEditClass()" id="fgEditClassBtn"
+      <button type="button" data-lfg-action="close-fg-class-edit" class="flex-1 bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg text-sm transition">Cancel</button>
+      <button type="button" data-lfg-action="submit-fg-class-edit" id="fgEditClassBtn"
               class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg font-medium text-sm transition">
         <i class="fas fa-save mr-2"></i>Update
       </button>
@@ -218,7 +227,7 @@
   <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 max-w-lg w-full mx-4">
     <div class="flex items-center justify-between mb-4">
       <h2 id="joinModalTitle" class="text-2xl font-bold text-white">Join Group</h2>
-      <button onclick="closeJoinModal()" class="text-gray-400 hover:text-white">
+      <button type="button" data-lfg-action="close-join" class="text-gray-400 hover:text-white">
         <i class="fas fa-times text-xl"></i>
       </button>
     </div>
@@ -232,18 +241,117 @@
 <!-- Toast Container -->
 <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 let allGroups = [];
 const isLoggedIn = {{ web_user|yesno:"true,false" }};
 const currentUserId = {{ web_user.id|default:"null" }};
 
 let statusFilterSelect, timeFilterSelect, sortFilterSelect, communityFilterSelect;
 let selectedGameFilter = null; // { name, game_id, cover_url }
+const initialGameFilter = new URLSearchParams(window.location.search).get('game');
 let selectedGuildFilter = null; // guild_id string or null
 let joinBrowseMode = 'join'; // 'join' or 'update'
 let gameFilterDebounce;
 let joinTemplates = [];
 const joinSelects = {}; // registry: field name → custom_select API
+
+function normalizedGameName(name) {
+  return String(name || '').trim().toLowerCase();
+}
+
+function gameNamesShareCatalog(selectedName, groupName) {
+  const selected = normalizedGameName(selectedName).replace(/\s+/g, ' ');
+  const candidate = normalizedGameName(groupName).replace(/\s+/g, ' ');
+  if (!selected || !candidate) return false;
+  if (selected === candidate) return true;
+  if (!candidate.startsWith(selected)) return false;
+  const suffix = candidate.slice(selected.length);
+  return [':', ' - ', ' – ', '  -  ', ' ('].some(separator => suffix.startsWith(separator));
+}
+
+function showSelectedGameFilter(game) {
+  gameFilterSelected.classList.remove('hidden');
+  gameFilterName.textContent = game.name;
+  if (game.cover_url) {
+    delete gameFilterCover.dataset.imageFallbackAttempted;
+    delete gameFilterCover.dataset.artworkFallbackExhausted;
+    gameFilterCover.dataset.imageFallback =
+      `/api/library/cover-fallback/?name=${encodeURIComponent(game.name)}`
+      + (game.steam_id ? `&sid=${encodeURIComponent(game.steam_id)}` : '');
+    gameFilterCover.src = game.cover_url;
+    gameFilterCover.classList.remove('hidden');
+    gameFilterNoCover.classList.add('hidden');
+  } else {
+    gameFilterCover.removeAttribute('src');
+    gameFilterCover.classList.add('hidden');
+    gameFilterNoCover.classList.remove('hidden');
+  }
+
+  document.getElementById('filterSummary').classList.remove('hidden');
+  document.getElementById('filterSummaryGame').textContent = game.name;
+}
+
+async function resolveExternalGameFilter(name) {
+  const normalized = normalizedGameName(name);
+  const local = allGroups.find(group =>
+    normalizedGameName(group.game_name) === normalized && group.game_image_url
+  );
+  if (local) {
+    return {
+      name: local.game_name,
+      game_id: local.game_id || null,
+      steam_id: local.steam_app_id || '',
+      cover_url: local.game_image_url,
+    };
+  }
+
+  try {
+    const response = await fetch(`/api/igdb/search/?q=${encodeURIComponent(name)}&limit=8`);
+    if (response.ok) {
+      const data = await response.json();
+      const exact = (data.games || []).find(game =>
+        normalizedGameName(game.name) === normalized
+      );
+      if (exact && exact.cover_url) {
+        return {
+          name: exact.name || name,
+          game_id: String(exact.id || ''),
+          steam_id: String(exact.steam_id || ''),
+          cover_url: exact.cover_url,
+        };
+      }
+    }
+  } catch (error) {
+    console.warn('QuestLog game artwork lookup failed:', error);
+  }
+
+  try {
+    const response = await fetch(`/api/steam/game-search/?q=${encodeURIComponent(name)}`);
+    if (response.ok) {
+      const data = await response.json();
+      const exact = (data.results || []).find(game =>
+        normalizedGameName(game.name) === normalized
+      );
+      if (exact) {
+        return {
+          name: exact.name || name,
+          game_id: null,
+          steam_id: String(exact.appid || ''),
+          cover_url: exact.header_url || exact.tiny_image || '',
+        };
+      }
+    }
+  } catch (error) {
+    console.warn('Steam game artwork lookup failed:', error);
+  }
+
+  return {
+    name,
+    game_id: null,
+    steam_id: '',
+    cover_url: `/api/library/cover-fallback/?name=${encodeURIComponent(name)}`,
+  };
+}
 
 // ─── Toast ─────────────────────────────────────────────────────────────────
 
@@ -254,7 +362,7 @@ function showToast(message, type = 'success') {
   toast.className = `${bg} text-white px-5 py-3 rounded-lg shadow-lg text-sm font-medium transition-opacity duration-300`;
   toast.textContent = message;
   container.appendChild(toast);
-  setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 3000);
+  setTimeout(() => { cspSetStyle(toast, 'opacity', '0'); setTimeout(() => toast.remove(), 300); }, 3000);
 }
 
 // ─── Game filter search ────────────────────────────────────────────────────
@@ -311,7 +419,12 @@ async function searchGameFilter(q) {
     }
 
     const combined = [
-      ...igdbGames.map(g => ({ name: g.name, game_id: String(g.id || ''), cover_url: g.cover_url || null })),
+      ...igdbGames.map(g => ({
+        name: g.name,
+        game_id: String(g.id || ''),
+        steam_id: String(g.steam_id || ''),
+        cover_url: g.cover_url || null,
+      })),
       ...localOnly
     ].slice(0, 10);
 
@@ -321,10 +434,10 @@ async function searchGameFilter(q) {
     }
 
     gameFilterResults.innerHTML = combined.map((g, i) => `
-      <button onclick="selectGameFilter(${i})" id="gfr-${i}"
+      <button type="button" data-lfg-action="select-game-filter" data-index="${i}" id="gfr-${i}"
               class="w-full flex items-center gap-3 px-3 py-2 hover:bg-neutral-700 transition text-left">
         ${g.cover_url
-          ? `<img src="${escapeHtml(g.cover_url)}" alt="" class="w-8 h-11 rounded object-cover flex-shrink-0">`
+          ? `<img src="${escapeHtml(g.cover_url)}" alt="" class="w-8 h-11 rounded object-cover flex-shrink-0" data-steam-app-id="${escapeHtml(g.steam_id || '')}" data-hide-on-error>`
           : `<div class="w-8 h-11 bg-neutral-700 rounded flex items-center justify-center flex-shrink-0"><i class="fas fa-gamepad text-gray-500 text-xs"></i></div>`
         }
         <div class="min-w-0">
@@ -532,6 +645,27 @@ async function loadGroups() {
     // Build quick game chips from active groups
     buildGameChips();
 
+    if (initialGameFilter && !selectedGameFilter) {
+      selectedGameFilter = {
+        name: initialGameFilter,
+        game_id: null,
+        steam_id: '',
+        cover_url: `/api/library/cover-fallback/?name=${encodeURIComponent(initialGameFilter)}`,
+      };
+      gameFilterInput.placeholder = 'Game selected (click × to clear)';
+      showSelectedGameFilter(selectedGameFilter);
+
+      resolveExternalGameFilter(initialGameFilter).then(resolved => {
+        if (!selectedGameFilter ||
+            normalizedGameName(selectedGameFilter.name) !== normalizedGameName(initialGameFilter)) {
+          return;
+        }
+        selectedGameFilter = resolved;
+        showSelectedGameFilter(resolved);
+        filterGroups();
+      });
+    }
+
     filterGroups();
   } catch (error) {
     console.error('Failed to load groups:', error);
@@ -565,10 +699,9 @@ function buildGameChips() {
     const info = encodeURIComponent(JSON.stringify({name: g.name, game_id: g.game_id || null, cover_url: g.cover_url || null}));
     return `
       <button class="game-chip inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-neutral-700 text-gray-300 text-xs hover:border-green-500 hover:text-green-300 hover:bg-green-900/30 transition"
-              data-game-info="${info}"
-              onclick="selectGameChipFromEl(this)">
+              data-game-info="${info}" data-lfg-action="select-game-chip">
         ${g.cover_url
-          ? `<img src="${escapeHtml(g.cover_url)}" alt="" class="w-4 h-4 rounded object-cover">`
+          ? `<img src="${escapeHtml(g.cover_url)}" alt="" class="w-4 h-4 rounded object-cover" data-hide-on-error>`
           : `<i class="fas fa-gamepad text-current opacity-60"></i>`
         }
         ${escapeHtml(g.name)}
@@ -592,9 +725,9 @@ function filterGroups() {
   if (selectedGameFilter) {
     filtered = filtered.filter(g => {
       if (selectedGameFilter.game_id && g.game_id) {
-        return g.game_id === selectedGameFilter.game_id;
+        if (String(g.game_id) === String(selectedGameFilter.game_id)) return true;
       }
-      return g.game_name.toLowerCase() === selectedGameFilter.name.toLowerCase();
+      return gameNamesShareCatalog(selectedGameFilter.name, g.game_name);
     });
   }
 
@@ -1129,12 +1262,12 @@ function renderGroup(group) {
 
     const canRemoveMember = canManage && !m.is_creator;
     const removeBtn = canRemoveMember ? `
-      <button onclick="kickMember(${group.id}, ${m.user_id}, '${escapeHtml(m.display_name).replace(/'/g, '&#39;')}')"
+      <button type="button" data-lfg-action="kick-member" data-group-id="${group.id}" data-user-id="${m.user_id}" data-member-name="${escapeHtml(m.display_name)}"
               class="ml-1 text-red-400 hover:text-red-300 transition" title="Remove from group">
         <i class="fas fa-times text-xs"></i>
       </button>` : '';
     const editMemberBtn = (canManage || m.user_id === currentUserId) ? `
-      <button onclick="openEditClassModal(${group.id})"
+      <button type="button" data-lfg-action="edit-class" data-group-id="${group.id}"
               class="ml-1 text-indigo-400 hover:text-indigo-300 transition flex-shrink-0" title="Edit class/role">
         <i class="fas fa-pencil-alt text-xs"></i>
       </button>` : '';
@@ -1157,13 +1290,13 @@ function renderGroup(group) {
     const leaderIcon = m.is_creator   ? '<i class="fas fa-crown text-yellow-400 text-xs mr-1"></i>'
                      : m.is_co_leader ? '<i class="fas fa-star text-blue-400 text-xs mr-1"></i>' : '';
     const removeBtn = canRemove && !m.is_creator ? `
-      <button onclick="kickMember(${group.id}, ${m.user_id}, '${escapeHtml(m.display_name).replace(/'/g, '&#39;')}')"
+      <button type="button" data-lfg-action="kick-member" data-group-id="${group.id}" data-user-id="${m.user_id}" data-member-name="${escapeHtml(m.display_name)}"
               class="text-red-400 hover:text-red-300 transition opacity-0 group-hover:opacity-100 flex-shrink-0"
               title="Remove">
         <i class="fas fa-times text-xs"></i>
       </button>` : '';
     const editBtn = (canManage || m.user_id === currentUserId) ? `
-      <button onclick="openEditClassModal(${group.id})"
+      <button type="button" data-lfg-action="edit-class" data-group-id="${group.id}"
               class="text-indigo-400 hover:text-indigo-300 transition flex-shrink-0"
               title="Edit class/role">
         <i class="fas fa-pencil-alt text-xs"></i>
@@ -1325,7 +1458,7 @@ function renderGroup(group) {
         <!-- Game Cover (tall portrait, matching dashboard) -->
         <div class="flex-shrink-0">
           ${group.game_image_url
-            ? `<img src="${escapeHtml(group.game_image_url)}" alt="${escapeHtml(group.game_name)}" class="w-24 h-32 object-cover rounded-lg border border-neutral-700">`
+            ? `<img src="${escapeHtml(group.game_image_url)}" alt="${escapeHtml(group.game_name)}" class="w-24 h-32 object-cover rounded-lg border border-neutral-700" data-hide-on-error>`
             : `<div class="w-24 h-32 bg-neutral-900 rounded-lg border border-neutral-700 flex items-center justify-center"><i class="fas fa-gamepad text-gray-500 text-3xl"></i></div>`
           }
         </div>
@@ -1345,8 +1478,6 @@ function renderGroup(group) {
                     return '<span class="px-2 py-0.5 text-xs rounded bg-purple-700 text-purple-200"><i class="fas fa-satellite-dish mr-1"></i>Fluxer</span>';
                   } else if (group.platform === 'guild_lfg' || p === 'discord') {
                     return '<span class="px-2 py-0.5 text-xs rounded bg-indigo-700 text-indigo-200"><i class="fab fa-discord mr-1"></i>Discord</span>';
-                  } else if (p === 'matrix') {
-                    return '<span class="px-2 py-0.5 text-xs rounded bg-blue-700 text-blue-200"><i class="fas fa-comments mr-1"></i>Matrix</span>';
                   }
                   return '<span class="px-2 py-0.5 text-xs rounded bg-green-800 text-green-200"><i class="fas fa-globe mr-1"></i>QuestLog</span>';
                 })()}
@@ -1426,13 +1557,13 @@ function renderGroup(group) {
               Join in Fluxer: <code class="text-purple-300 bg-neutral-800 px-1.5 py-0.5 rounded text-xs">!lfgjoin ${group.fluxer_post_id}</code>
             </div>
             ${group.can_manage ? `
-            <button onclick="openFluxerEditModal(${group.fluxer_post_id})" class="px-3 py-2 bg-indigo-600/70 hover:bg-indigo-600 text-white rounded-lg text-sm font-medium transition">
+            <button type="button" data-lfg-action="open-fluxer-edit" data-post-id="${group.fluxer_post_id}" class="px-3 py-2 bg-indigo-600/70 hover:bg-indigo-600 text-white rounded-lg text-sm font-medium transition">
               <i class="fas fa-pencil-alt mr-1"></i>Edit
             </button>
-            <button onclick="fluxerMarkFull(${group.fluxer_post_id}, this)" class="px-3 py-2 bg-yellow-600/70 hover:bg-yellow-600 text-white rounded-lg text-sm font-medium transition">
+            <button type="button" data-lfg-action="fluxer-mark-full" data-post-id="${group.fluxer_post_id}" class="px-3 py-2 bg-yellow-600/70 hover:bg-yellow-600 text-white rounded-lg text-sm font-medium transition">
               <i class="fas fa-user-check mr-1"></i>Mark Full
             </button>
-            <button onclick="fluxerClose(${group.fluxer_post_id}, this)" class="px-3 py-2 bg-red-600/70 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition">
+            <button type="button" data-lfg-action="fluxer-close" data-post-id="${group.fluxer_post_id}" class="px-3 py-2 bg-red-600/70 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition">
               <i class="fas fa-times mr-1"></i>Close
             </button>
             ` : ''}
@@ -1448,15 +1579,15 @@ function renderGroup(group) {
               <span class="px-4 py-2 bg-yellow-600/20 text-yellow-400 rounded-lg text-sm font-medium">
                 <i class="fas fa-crown mr-2"></i>You're the Leader
               </span>
-              <button onclick="openFluxerGuildEditGroupModal(${group.guild_lfg_id})"
+              <button type="button" data-lfg-action="open-guild-group-edit" data-group-id="${group.guild_lfg_id}"
                       class="px-4 py-2 bg-indigo-600/70 hover:bg-indigo-600 text-white rounded-lg text-sm font-medium transition">
                 <i class="fas fa-edit mr-2"></i>Edit Group
               </button>
-              <button onclick="openFluxerGuildEditClassModal('${group.id}')"
+              <button type="button" data-lfg-action="open-guild-class-edit" data-group-id="${escapeHtml(String(group.id))}"
                       class="px-4 py-2 bg-indigo-600/50 hover:bg-indigo-600 text-white rounded-lg text-sm font-medium transition">
                 <i class="fas fa-pencil-alt mr-2"></i>Edit Class
               </button>
-              <button onclick="fluxerGuildClose(${group.guild_lfg_id}, this)"
+              <button type="button" data-lfg-action="guild-close" data-group-id="${group.guild_lfg_id}"
                       class="px-4 py-2 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white rounded-lg text-sm font-medium transition">
                 <i class="fas fa-lock mr-2"></i>Close Group
               </button>
@@ -1464,7 +1595,7 @@ function renderGroup(group) {
               <span class="px-4 py-2 bg-green-600/20 text-green-400 rounded-lg text-sm font-medium">
                 <i class="fas fa-check mr-2"></i>You're a Member
               </span>
-              <button onclick="openFluxerGuildEditClassModal('${group.id}')"
+              <button type="button" data-lfg-action="open-guild-class-edit" data-group-id="${escapeHtml(String(group.id))}"
                       class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition">
                 <i class="fas fa-pencil-alt mr-2"></i>Update Class
               </button>
@@ -1508,11 +1639,6 @@ function renderGroup(group) {
                 <i class="fas fa-satellite-dish text-purple-400 mr-2"></i>
                 Posted by <span class="text-white font-medium">${escapeHtml(group.creator_name)}</span> via <span class="text-purple-400 font-medium">Fluxer</span>${guildPart}
               </div>`;
-            } else if (cp === 'matrix') {
-              return `<div class="bg-neutral-800/60 border border-neutral-700/60 rounded-lg px-3 py-2 text-sm text-gray-300 mb-3">
-                <i class="fas fa-comments text-blue-400 mr-2"></i>
-                Posted by <span class="text-white font-medium">${escapeHtml(group.creator_name)}</span> via <span class="text-blue-400 font-medium">Matrix</span>${guildPart}
-              </div>`;
             }
             // Web-native: just show the creator name, no platform label
             return `<div class="bg-neutral-800/60 border border-neutral-700/60 rounded-lg px-3 py-2 text-sm text-gray-300 mb-3">
@@ -1531,13 +1657,13 @@ function renderGroup(group) {
                 <span class="px-4 py-2 bg-blue-600/20 text-blue-400 rounded-lg text-sm font-medium">
                   <i class="fas fa-star mr-2"></i>You're a Co-Leader
                 </span>` : `
-                <button onclick="leaveGroup(${group.id})" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition">
+                <button type="button" data-lfg-action="leave-group" data-group-id="${group.id}" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition">
                   <i class="fas fa-sign-out-alt mr-2"></i>Leave Group
                 </button>`
             ) : (
               !isFull ? (
                 isLoggedIn ? `
-                <button onclick="openJoinModal(${group.id})" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium transition">
+                <button type="button" data-lfg-action="open-join" data-group-id="${group.id}" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium transition">
                   <i class="fas fa-plus mr-2"></i>Join Group
                 </button>` : `
                 <a href="{% url 'questlog_web_login' %}" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition">
@@ -1555,7 +1681,7 @@ function renderGroup(group) {
             <a href="/lfg/${group.share_token || group.id}/" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition">
               <i class="fas fa-edit mr-2"></i>Edit Group
             </a>
-            <button onclick="deleteGroupFromBrowse(${group.id})" class="px-4 py-2 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white rounded-lg text-sm font-medium transition">
+            <button type="button" data-lfg-action="delete-group" data-group-id="${group.id}" class="px-4 py-2 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white rounded-lg text-sm font-medium transition">
               <i class="fas fa-trash mr-2"></i>Delete
             </button>` : ''}
           </div>
@@ -1597,45 +1723,6 @@ const GAME_TEMPLATES = {
     { name: 'Alliance', choices: ['Aldmeri Dominion','Daggerfall Covenant','Ebonheart Pact','Any'] },
     { name: 'Min CP', freetext: true, placeholder: 'e.g. 160 (optional)' },
     { name: 'Build Notes', freetext: true, placeholder: 'e.g. Farm run, no carries, vHRC prog...' },
-  ],
-  // Survival games - sub-choices map to tank/healer/dps/support parent sections
-  palworld: [
-    { name: 'Role', choices: [
-      {value:'Tank/Defender',   role:'tank'},
-      {value:'Support/Healer',  role:'healer'},
-      {value:'Combat (Melee)',  role:'dps'},
-      {value:'Combat (Ranged)', role:'dps'},
-      {value:'Scout/Explorer',  role:'dps'},
-      {value:'Builder',         role:'support'},
-      {value:'Gatherer',        role:'support'},
-      {value:'Tamer/Breeder',   role:'support'},
-      {value:'Crafter',         role:'support'},
-    ]},
-  ],
-  enshrouded: [
-    { name: 'Role', choices: [
-      {value:'Tank',    role:'tank'},
-      {value:'Healer',  role:'healer'},
-      {value:'DPS',     role:'dps'},
-      {value:'Support', role:'support'},
-    ]},
-  ],
-  valheim: [
-    { name: 'Role', choices: [
-      {value:'Tank',    role:'tank'},
-      {value:'Healer',  role:'healer'},
-      {value:'DPS',     role:'dps'},
-      {value:'Support', role:'support'},
-    ]},
-  ],
-  rust: [
-    { name: 'Role', choices: [
-      {value:'Raider',  role:'tank'},
-      {value:'Medic',   role:'healer'},
-      {value:'Fighter', role:'dps'},
-      {value:'Farmer',  role:'support'},
-      {value:'Builder', role:'support'},
-    ]},
   ],
   // Survival games - sub-choices map to tank/healer/dps/support parent sections
   palworld: [
@@ -1826,7 +1913,7 @@ function buildJoinModalContent(group, currentSelections, currentRole) {
   content.innerHTML = `
     <div class="flex items-center gap-3 mb-4">
       ${group.game_image_url
-        ? `<img src="${escapeHtml(group.game_image_url)}" alt="" class="w-10 h-14 rounded object-cover flex-shrink-0">`
+        ? `<img src="${escapeHtml(group.game_image_url)}" alt="" class="w-10 h-14 rounded object-cover flex-shrink-0" data-hide-on-error>`
         : `<div class="w-10 h-14 bg-neutral-700 rounded flex items-center justify-center flex-shrink-0"><i class="fas fa-gamepad text-gray-500"></i></div>`}
       <div>
         <p class="text-green-400 text-sm font-medium">${escapeHtml(group.game_name)}</p>
@@ -1838,10 +1925,10 @@ function buildJoinModalContent(group, currentSelections, currentRole) {
       ? `<div class="space-y-3">${fieldsHtml}${roleHtml}</div>`
       : (isUpdate ? '<p class="text-gray-500 text-sm">No game-specific options to update for this group.</p>' : '')}
     <div class="flex gap-3 mt-4">
-      <button onclick="submitJoin(${group.id})" class="flex-1 ${isUpdate ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-green-600 hover:bg-green-700'} text-white rounded-lg py-2 font-semibold transition">
+      <button type="button" data-lfg-action="submit-join" data-group-id="${group.id}" class="flex-1 ${isUpdate ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-green-600 hover:bg-green-700'} text-white rounded-lg py-2 font-semibold transition">
         <i class="fas ${isUpdate ? 'fa-save' : 'fa-check'} mr-2"></i>${isUpdate ? 'Save Changes' : 'Join Group'}
       </button>
-      <button onclick="closeJoinModal()" class="px-6 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 font-semibold transition">
+      <button type="button" data-lfg-action="close-join" class="px-6 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 font-semibold transition">
         Cancel
       </button>
     </div>`;
@@ -2138,6 +2225,41 @@ async function submitFgEditClass() {
     btn.innerHTML = '<i class="fas fa-save mr-2"></i>Update';
   }
 }
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-lfg-action]');
+  if (!button) return;
+  const action = button.dataset.lfgAction;
+  const rawGroupId = button.dataset.groupId;
+  const numericGroupId = Number(rawGroupId);
+  const groupId = rawGroupId !== undefined && !Number.isNaN(numericGroupId)
+    ? numericGroupId
+    : rawGroupId;
+
+  if (action === 'clear-game-filter') clearGameFilter();
+  if (action === 'close-fluxer-edit') closeFluxerEditModal();
+  if (action === 'submit-fluxer-edit') submitFluxerEdit();
+  if (action === 'close-fg-group-edit') closeFgEditGroupModal();
+  if (action === 'clear-fg-time') document.getElementById('fgEditScheduled').value = '';
+  if (action === 'submit-fg-group-edit') submitFgEditGroup();
+  if (action === 'close-fg-class-edit') closeFgEditClassModal();
+  if (action === 'submit-fg-class-edit') submitFgEditClass();
+  if (action === 'close-join') closeJoinModal();
+  if (action === 'select-game-filter') selectGameFilter(Number(button.dataset.index));
+  if (action === 'select-game-chip') selectGameChipFromEl(button);
+  if (action === 'kick-member') kickMember(groupId, Number(button.dataset.userId), button.dataset.memberName);
+  if (action === 'edit-class') openEditClassModal(groupId);
+  if (action === 'open-fluxer-edit') openFluxerEditModal(Number(button.dataset.postId));
+  if (action === 'fluxer-mark-full') fluxerMarkFull(Number(button.dataset.postId), button);
+  if (action === 'fluxer-close') fluxerClose(Number(button.dataset.postId), button);
+  if (action === 'open-guild-group-edit') openFluxerGuildEditGroupModal(groupId);
+  if (action === 'open-guild-class-edit') openFluxerGuildEditClassModal(rawGroupId);
+  if (action === 'guild-close') fluxerGuildClose(groupId, button);
+  if (action === 'leave-group') leaveGroup(groupId);
+  if (action === 'open-join') openJoinModal(groupId);
+  if (action === 'delete-group') deleteGroupFromBrowse(groupId);
+  if (action === 'submit-join') submitJoin(groupId);
+});
 
 </script>
 {% endblock %}

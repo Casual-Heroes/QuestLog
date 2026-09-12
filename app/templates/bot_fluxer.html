@@ -6,143 +6,192 @@
 {% block og_description %}A free, open source Fluxer bot for gaming communities. XP, LFG, moderation, RSS feeds, live alerts, and full QuestLog Network integration.{% endblock %}
 
 {% block web_content %}
-<div style="max-width: 860px; margin: 0 auto; padding: 80px 20px 60px;">
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-9c528dcaa332] { max-width: 860px; margin: 0 auto; padding: 80px 20px 60px; }
+[data-csp-style-2a9982091e2c] { text-align: center; margin-bottom: 56px; }
+[data-csp-style-567db60a63c9] { display: inline-flex; align-items: center; gap: 10px; background: rgba(167,139,250,0.12); border: 1px solid rgba(167,139,250,0.35); border-radius: 999px; padding: 6px 18px; margin-bottom: 20px; }
+[data-csp-style-8d622deb277a] { width:16px;height:16px;border-radius:3px; }
+[data-csp-style-3b1c99a36ce6] { color: #a5b4fc; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.05em; }
+[data-csp-style-59a934ed7e3b] { font-size: 2.6rem; font-weight: 900; color: #fff; margin: 0 0 16px 0; line-height: 1.15; }
+[data-csp-style-d19c15a55d0a] { font-size: 1.05rem; color: #9ca3af; max-width: 580px; margin: 0 auto 32px auto; line-height: 1.6; }
+[data-csp-style-b90cfbac7f3a] { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+[data-csp-style-7ca33bb5a45c] { display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(135deg, #7c3aed, #6d28d9); color: #fff; font-weight: 700; font-size: 0.95rem; padding: 12px 24px; border-radius: 10px; text-decoration: none; transition: opacity 0.15s; }
+[data-csp-style-422d9e63fe2d] { width:15px;height:15px;border-radius:3px; }
+[data-csp-style-cbfe09250fac] { display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); color: #e5e7eb; font-weight: 600; font-size: 0.95rem; padding: 12px 24px; border-radius: 10px; text-decoration: none; transition: background 0.15s; }
+[data-csp-style-0f1331f1e600] { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 56px; }
+[data-csp-style-9c39652490f9] { background: #0f0f1a; border: 1px solid #1e1e3a; border-radius: 14px; padding: 22px 22px 20px; }
+[data-csp-style-2a24603d2587] { font-size: 1.6rem; margin-bottom: 10px; }
+[data-csp-style-d69dce81e080] { font-size: 0.95rem; font-weight: 700; color: #fff; margin: 0 0 6px 0; }
+[data-csp-style-4c2021c17437] { font-size: 0.82rem; color: #6b7280; margin: 0; line-height: 1.55; }
+[data-csp-style-5fcc4d50f280] { margin-bottom: 48px; }
+[data-csp-style-ad82b48b2a53] { font-size: 1.3rem; font-weight: 800; color: #fff; text-align: center; margin: 0 0 28px 0; }
+[data-csp-style-e2c8b9541ab7] { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+[data-csp-style-500ac6ff25f2] { background: #0f0f1a; border: 1px solid #1e1e3a; border-radius: 14px; padding: 24px 22px; position: relative; }
+[data-csp-style-50ea708c4aa6] { font-size: 0.7rem; font-weight: 800; color: #a78bfa; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 10px; }
+[data-csp-style-dc89370f0b28] { font-size: 0.95rem; font-weight: 700; color: #fff; margin: 0 0 8px 0; }
+[data-csp-style-346bc6dfd758] { background: #0f0f1a; border: 1px solid #1e1e3a; border-radius: 14px; padding: 24px 22px; }
+[data-csp-style-8d0bcc7e0c36] { background: linear-gradient(135deg, rgba(99,102,241,0.12), rgba(139,92,246,0.10)); border: 1px solid rgba(99,102,241,0.35); border-radius: 16px; padding: 28px 32px; margin-bottom: 16px; display: flex; align-items: flex-start; gap: 20px; }
+[data-csp-style-34d0bb413f46] { font-size: 2rem; flex-shrink: 0; }
+[data-csp-style-e3891444adae] { font-size: 1.05rem; font-weight: 800; color: #c4b5fd; margin: 0 0 6px 0; }
+[data-csp-style-91ddc24507bf] { font-size: 0.85rem; color: #9ca3af; margin: 0 0 12px 0; line-height: 1.6; }
+[data-csp-style-a7226e5cbfb0] { color: #a5b4fc; }
+[data-csp-style-a8d132c92205] { color: #818cf8; font-size: 0.82rem; font-weight: 600; text-decoration: none; }
+[data-csp-style-a7e502661906] { background: linear-gradient(135deg, rgba(16,185,129,0.08), rgba(5,150,105,0.06)); border: 1px solid rgba(16,185,129,0.25); border-radius: 16px; padding: 28px 32px; margin-bottom: 16px; display: flex; align-items: flex-start; gap: 20px; }
+[data-csp-style-8773732a1d24] { font-size: 1.05rem; font-weight: 800; color: #6ee7b7; margin: 0 0 6px 0; }
+[data-csp-style-cddfbc24251c] { color: #34d399; font-size: 0.82rem; font-weight: 600; text-decoration: none; }
+[data-csp-style-166cbdd82b8d] { background: linear-gradient(135deg, rgba(245,158,11,0.08), rgba(217,119,6,0.06)); border: 1px solid rgba(245,158,11,0.25); border-radius: 16px; padding: 28px 32px; margin-bottom: 56px; display: flex; align-items: flex-start; gap: 20px; }
+[data-csp-style-010c290d4f36] { font-size: 1.05rem; font-weight: 800; color: #fcd34d; margin: 0 0 6px 0; }
+[data-csp-style-1fbd8ad5f07e] { color: #f59e0b; font-size: 0.82rem; font-weight: 600; text-decoration: none; }
+[data-csp-style-8d20a4b723a6] { background: #0f0f1a; border: 1px solid #1e1e3a; border-radius: 16px; padding: 28px 32px; margin-bottom: 56px; }
+[data-csp-style-2b3dd24e23d6] { font-size: 1.2rem; font-weight: 800; color: #fff; margin: 0 0 10px 0; }
+[data-csp-style-097eee161ab1] { font-size: 0.85rem; color: #6b7280; margin: 0 0 16px 0; line-height: 1.6; }
+[data-csp-style-5e8ddc348d2b] { display: flex; gap: 10px; flex-wrap: wrap; }
+[data-csp-style-0ec0f45055bd] { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #e5e7eb; font-size: 0.82rem; font-weight: 600; padding: 8px 16px; border-radius: 8px; text-decoration: none; }
+[data-csp-style-35fa59aa8cc1] { text-align: center; margin-bottom: 40px; }
+[data-csp-style-64335ad0ed06] { display: inline-flex; align-items: center; gap: 8px; background: rgba(167,139,250,0.1); border: 1px solid rgba(167,139,250,0.3); color: #c4b5fd; font-weight: 600; font-size: 0.88rem; padding: 10px 22px; border-radius: 10px; text-decoration: none; }
+[data-csp-style-fb5ec070f2bf] { text-align: center; }
+[data-csp-style-24584fb1897f] { color: #4b5563; font-size: 0.82rem; margin-bottom: 12px; }
+[data-csp-style-c65254d4498a] { color: #818cf8; font-size: 0.85rem; font-weight: 600; text-decoration: none; }
+</style>
+
+<div data-csp-style-9c528dcaa332>
 
   <!-- Hero -->
-  <div style="text-align: center; margin-bottom: 56px;">
-    <div style="display: inline-flex; align-items: center; gap: 10px; background: rgba(167,139,250,0.12); border: 1px solid rgba(167,139,250,0.35); border-radius: 999px; padding: 6px 18px; margin-bottom: 20px;">
-      <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="Fluxer" style="width:16px;height:16px;border-radius:3px;">
-      <span style="color: #a5b4fc; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.05em;">Official Fluxer Bot</span>
+  <div data-csp-style-2a9982091e2c>
+    <div data-csp-style-567db60a63c9>
+      <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="Fluxer" data-csp-style-8d622deb277a>
+      <span data-csp-style-3b1c99a36ce6>Official Fluxer Bot</span>
     </div>
-    <h1 style="font-size: 2.6rem; font-weight: 900; color: #fff; margin: 0 0 16px 0; line-height: 1.15;">QuestLog Bot for Fluxer</h1>
-    <p style="font-size: 1.05rem; color: #9ca3af; max-width: 580px; margin: 0 auto 32px auto; line-height: 1.6;">
+    <h1 data-csp-style-59a934ed7e3b>QuestLog Bot for Fluxer</h1>
+    <p data-csp-style-d19c15a55d0a>
       A free, open source community bot built natively for Fluxer. XP and leveling, LFG scheduling, live stream alerts, RSS feeds, moderation, and full QuestLog Network integration - with a web dashboard at casual-heroes.com.
     </p>
-    <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+    <div data-csp-style-b90cfbac7f3a>
       <a href="{{ invite_url }}" target="_blank"
-         style="display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(135deg, #7c3aed, #6d28d9); color: #fff; font-weight: 700; font-size: 0.95rem; padding: 12px 24px; border-radius: 10px; text-decoration: none; transition: opacity 0.15s;">
-        <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="" style="width:15px;height:15px;border-radius:3px;"> Add to Fluxer
+         data-csp-style-7ca33bb5a45c>
+        <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="" data-csp-style-422d9e63fe2d> Add to Fluxer
       </a>
       <a href="https://github.com/Casual-Heroes/QuestLogBot-Fluxer" target="_blank"
-         style="display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); color: #e5e7eb; font-weight: 600; font-size: 0.95rem; padding: 12px 24px; border-radius: 10px; text-decoration: none; transition: background 0.15s;">
+         data-csp-style-cbfe09250fac>
         <i class="fab fa-github"></i> Source Code
       </a>
     </div>
   </div>
 
   <!-- Feature grid -->
-  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 56px;">
+  <div data-csp-style-0f1331f1e600>
 
     {% for feat in features %}
-    <div style="background: #0f0f1a; border: 1px solid #1e1e3a; border-radius: 14px; padding: 22px 22px 20px;">
-      <div style="font-size: 1.6rem; margin-bottom: 10px;">{{ feat.icon }}</div>
-      <h3 style="font-size: 0.95rem; font-weight: 700; color: #fff; margin: 0 0 6px 0;">{{ feat.title }}</h3>
-      <p style="font-size: 0.82rem; color: #6b7280; margin: 0; line-height: 1.55;">{{ feat.desc }}</p>
+    <div data-csp-style-9c39652490f9>
+      <div data-csp-style-2a24603d2587>{{ feat.icon }}</div>
+      <h3 data-csp-style-d69dce81e080>{{ feat.title }}</h3>
+      <p data-csp-style-4c2021c17437>{{ feat.desc }}</p>
     </div>
     {% endfor %}
 
   </div>
 
   <!-- How it works -->
-  <div style="margin-bottom: 48px;">
-    <h2 style="font-size: 1.3rem; font-weight: 800; color: #fff; text-align: center; margin: 0 0 28px 0;">How it works</h2>
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
-      <div style="background: #0f0f1a; border: 1px solid #1e1e3a; border-radius: 14px; padding: 24px 22px; position: relative;">
-        <div style="font-size: 0.7rem; font-weight: 800; color: #a78bfa; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 10px;">Step 1</div>
-        <h3 style="font-size: 0.95rem; font-weight: 700; color: #fff; margin: 0 0 8px 0;">Add the bot, use the dashboard</h3>
-        <p style="font-size: 0.82rem; color: #6b7280; margin: 0; line-height: 1.55;">Full XP, LFG, moderation, RSS, live alerts - everything works out of the box. No QuestLog account needed.</p>
+  <div data-csp-style-5fcc4d50f280>
+    <h2 data-csp-style-ad82b48b2a53>How it works</h2>
+    <div data-csp-style-e2c8b9541ab7>
+      <div data-csp-style-500ac6ff25f2>
+        <div data-csp-style-50ea708c4aa6>Step 1</div>
+        <h3 data-csp-style-dc89370f0b28>Add the bot, use the dashboard</h3>
+        <p data-csp-style-4c2021c17437>Full XP, LFG, moderation, RSS, live alerts - everything works out of the box. No QuestLog account needed.</p>
       </div>
-      <div style="background: #0f0f1a; border: 1px solid #1e1e3a; border-radius: 14px; padding: 24px 22px;">
-        <div style="font-size: 0.7rem; font-weight: 800; color: #a78bfa; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 10px;">Step 2</div>
-        <h3 style="font-size: 0.95rem; font-weight: 700; color: #fff; margin: 0 0 8px 0;">Apply to the QuestLog Network</h3>
-        <p style="font-size: 0.82rem; color: #6b7280; margin: 0; line-height: 1.55;">One application unifies your server with the QuestLog platform. Your guild gets a public profile and appears in the community directory.</p>
+      <div data-csp-style-346bc6dfd758>
+        <div data-csp-style-50ea708c4aa6>Step 2</div>
+        <h3 data-csp-style-dc89370f0b28>Apply to the QuestLog Network</h3>
+        <p data-csp-style-4c2021c17437>One application unifies your server with the QuestLog platform. Your guild gets a public profile and appears in the community directory.</p>
       </div>
-      <div style="background: #0f0f1a; border: 1px solid #1e1e3a; border-radius: 14px; padding: 24px 22px;">
-        <div style="font-size: 0.7rem; font-weight: 800; color: #a78bfa; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 10px;">Step 3</div>
-        <h3 style="font-size: 0.95rem; font-weight: 700; color: #fff; margin: 0 0 8px 0;">Members link their accounts</h3>
-        <p style="font-size: 0.82rem; color: #6b7280; margin: 0; line-height: 1.55;">Fluxer XP merges into a unified QuestLog profile. One leaderboard, one level, across every platform they play on.</p>
+      <div data-csp-style-346bc6dfd758>
+        <div data-csp-style-50ea708c4aa6>Step 3</div>
+        <h3 data-csp-style-dc89370f0b28>Members link their accounts</h3>
+        <p data-csp-style-4c2021c17437>Fluxer XP merges into a unified QuestLog profile. One leaderboard, one level, across every platform they play on.</p>
       </div>
     </div>
   </div>
 
   <!-- Web Dashboard callout -->
-  <div style="background: linear-gradient(135deg, rgba(99,102,241,0.12), rgba(139,92,246,0.10)); border: 1px solid rgba(99,102,241,0.35); border-radius: 16px; padding: 28px 32px; margin-bottom: 16px; display: flex; align-items: flex-start; gap: 20px;">
-    <span style="font-size: 2rem; flex-shrink: 0;">🖥️</span>
+  <div data-csp-style-8d0bcc7e0c36>
+    <span data-csp-style-34d0bb413f46>🖥️</span>
     <div>
-      <h3 style="font-size: 1.05rem; font-weight: 800; color: #c4b5fd; margin: 0 0 6px 0;">Full Web Dashboard</h3>
-      <p style="font-size: 0.85rem; color: #9ca3af; margin: 0 0 12px 0; line-height: 1.6;">
-        Every bot feature has a matching web interface at <strong style="color: #a5b4fc;">casual-heroes.comdashboard/fluxer/</strong>.
+      <h3 data-csp-style-e3891444adae>Full Web Dashboard</h3>
+      <p data-csp-style-91ddc24507bf>
+        Every bot feature has a matching web interface at <strong data-csp-style-a7226e5cbfb0>casual-heroes.comdashboard/fluxer/</strong>.
         Configure XP settings, manage LFG, set up live alerts, moderate members, and view leaderboards - all from the browser with no slash commands required.
       </p>
-      <a href="/dashboard/fluxer/" style="color: #818cf8; font-size: 0.82rem; font-weight: 600; text-decoration: none;">Go to Fluxer Dashboard -></a>
+      <a href="/dashboard/fluxer/" data-csp-style-a8d132c92205>Go to Fluxer Dashboard -></a>
     </div>
   </div>
 
   <!-- QuestLog Network callout -->
-  <div style="background: linear-gradient(135deg, rgba(16,185,129,0.08), rgba(5,150,105,0.06)); border: 1px solid rgba(16,185,129,0.25); border-radius: 16px; padding: 28px 32px; margin-bottom: 16px; display: flex; align-items: flex-start; gap: 20px;">
-    <span style="font-size: 2rem; flex-shrink: 0;">🌐</span>
+  <div data-csp-style-a7e502661906>
+    <span data-csp-style-34d0bb413f46>🌐</span>
     <div>
-      <h3 style="font-size: 1.05rem; font-weight: 800; color: #6ee7b7; margin: 0 0 6px 0;">QuestLog Network Integration</h3>
-      <p style="font-size: 0.85rem; color: #9ca3af; margin: 0 0 12px 0; line-height: 1.6;">
-        Join the QuestLog Network and your members' Fluxer XP flows into their unified QuestLog profile. One leaderboard, one profile, across Fluxer and Discord. Members can link their accounts and see everything at <strong style="color: #a5b4fc;">casual-heroes.com</strong>.
+      <h3 data-csp-style-8773732a1d24>QuestLog Network Integration</h3>
+      <p data-csp-style-91ddc24507bf>
+        Join the QuestLog Network and your members' Fluxer XP flows into their unified QuestLog profile. One leaderboard, one profile, across Fluxer and Discord. Members can link their accounts and see everything at <strong data-csp-style-a7226e5cbfb0>casual-heroes.com</strong>.
       </p>
-      <a href="/communities/" style="color: #34d399; font-size: 0.82rem; font-weight: 600; text-decoration: none;">Learn about the QuestLog Network -></a>
+      <a href="/communities/" data-csp-style-cddfbc24251c>Learn about the QuestLog Network -></a>
     </div>
   </div>
 
   <!-- Connect to QuestLog callout -->
-  <div style="background: linear-gradient(135deg, rgba(245,158,11,0.08), rgba(217,119,6,0.06)); border: 1px solid rgba(245,158,11,0.25); border-radius: 16px; padding: 28px 32px; margin-bottom: 56px; display: flex; align-items: flex-start; gap: 20px;">
-    <span style="font-size: 2rem; flex-shrink: 0;">🔗</span>
+  <div data-csp-style-166cbdd82b8d>
+    <span data-csp-style-34d0bb413f46>🔗</span>
     <div>
-      <h3 style="font-size: 1.05rem; font-weight: 800; color: #fcd34d; margin: 0 0 6px 0;">Already have a server on QuestLog?</h3>
-      <p style="font-size: 0.85rem; color: #9ca3af; margin: 0 0 12px 0; line-height: 1.6;">
+      <h3 data-csp-style-010c290d4f36>Already have a server on QuestLog?</h3>
+      <p data-csp-style-91ddc24507bf>
         If your community is already registered on the QuestLog Network, connect your Fluxer server to unify XP, leaderboards, and member profiles across both platforms. One application links everything together.
       </p>
-      <a href="/communities/register/" style="color: #f59e0b; font-size: 0.82rem; font-weight: 600; text-decoration: none;">Connect your server to QuestLog -></a>
+      <a href="/communities/register/" data-csp-style-1fbd8ad5f07e>Connect your server to QuestLog -></a>
     </div>
   </div>
 
   <!-- Connect to QuestLog callout -->
-  <div style="background: linear-gradient(135deg, rgba(245,158,11,0.08), rgba(217,119,6,0.06)); border: 1px solid rgba(245,158,11,0.25); border-radius: 16px; padding: 28px 32px; margin-bottom: 56px; display: flex; align-items: flex-start; gap: 20px;">
-    <span style="font-size: 2rem; flex-shrink: 0;">🔗</span>
+  <div data-csp-style-166cbdd82b8d>
+    <span data-csp-style-34d0bb413f46>🔗</span>
     <div>
-      <h3 style="font-size: 1.05rem; font-weight: 800; color: #fcd34d; margin: 0 0 6px 0;">Already have a server on QuestLog?</h3>
-      <p style="font-size: 0.85rem; color: #9ca3af; margin: 0 0 12px 0; line-height: 1.6;">
+      <h3 data-csp-style-010c290d4f36>Already have a server on QuestLog?</h3>
+      <p data-csp-style-91ddc24507bf>
         If your community is already registered on the QuestLog Network, connect your Fluxer server to unify XP, leaderboards, and member profiles across both platforms. One application links everything together.
       </p>
-      <a href="/communities/register/" style="color: #f59e0b; font-size: 0.82rem; font-weight: 600; text-decoration: none;">Connect your server to QuestLog -></a>
+      <a href="/communities/register/" data-csp-style-1fbd8ad5f07e>Connect your server to QuestLog -></a>
     </div>
   </div>
 
   <!-- Self-hosting -->
-  <div style="background: #0f0f1a; border: 1px solid #1e1e3a; border-radius: 16px; padding: 28px 32px; margin-bottom: 56px;">
-    <h2 style="font-size: 1.2rem; font-weight: 800; color: #fff; margin: 0 0 10px 0;">Self-Hosting</h2>
-    <p style="font-size: 0.85rem; color: #6b7280; margin: 0 0 16px 0; line-height: 1.6;">
+  <div data-csp-style-8d20a4b723a6>
+    <h2 data-csp-style-2b3dd24e23d6>Self-Hosting</h2>
+    <p data-csp-style-097eee161ab1>
       QuestLog Bot for Fluxer is fully open source under the AGPL-3.0 license. Clone the repo, set your Fluxer bot token, point it at a MySQL database, and you are running your own instance. Full setup instructions are in the README.
     </p>
-    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+    <div data-csp-style-5e8ddc348d2b>
       <a href="https://github.com/Casual-Heroes/QuestLogBot-Fluxer" target="_blank"
-         style="display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #e5e7eb; font-size: 0.82rem; font-weight: 600; padding: 8px 16px; border-radius: 8px; text-decoration: none;">
+         data-csp-style-0ec0f45055bd>
         <i class="fab fa-github"></i> GitHub Repo
       </a>
       <a href="https://github.com/Casual-Heroes/QuestLogBot-Fluxer/blob/main/README.md" target="_blank"
-         style="display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #e5e7eb; font-size: 0.82rem; font-weight: 600; padding: 8px 16px; border-radius: 8px; text-decoration: none;">
+         data-csp-style-0ec0f45055bd>
         <i class="fas fa-book"></i> Setup Guide
       </a>
     </div>
   </div>
 
   <!-- Guide CTA -->
-  <div style="text-align: center; margin-bottom: 40px;">
-    <a href="/bot/fluxer/guide/" style="display: inline-flex; align-items: center; gap: 8px; background: rgba(167,139,250,0.1); border: 1px solid rgba(167,139,250,0.3); color: #c4b5fd; font-weight: 600; font-size: 0.88rem; padding: 10px 22px; border-radius: 10px; text-decoration: none;">
+  <div data-csp-style-35fa59aa8cc1>
+    <a href="/bot/fluxer/guide/" data-csp-style-64335ad0ed06>
       <i class="fas fa-book-open"></i> Read the Full Setup Guide ->
     </a>
   </div>
 
   <!-- Footer CTA -->
-  <div style="text-align: center;">
-    <p style="color: #4b5563; font-size: 0.82rem; margin-bottom: 12px;">Also available on Discord</p>
-    <a href="/bot/discord/" style="color: #818cf8; font-size: 0.85rem; font-weight: 600; text-decoration: none;">
+  <div data-csp-style-fb5ec070f2bf>
+    <p data-csp-style-24584fb1897f>Also available on Discord</p>
+    <a href="/bot/discord/" data-csp-style-c65254d4498a>
       <i class="fab fa-discord mr-1"></i> QuestLog Bot for Discord ->
     </a>
   </div>

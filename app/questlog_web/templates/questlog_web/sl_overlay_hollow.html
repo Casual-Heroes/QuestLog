@@ -1,8 +1,10 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<style>
+<meta name="csp-nonce" content="{{ request.csp_nonce }}">
+<style nonce="{{ request.csp_nonce }}">
 * { margin:0; padding:0; box-sizing:border-box; }
 html, body {
   background: transparent;
@@ -89,16 +91,23 @@ html, body {
   <div class="alert-bar"><div class="alert-bar-fill" id="bar-fill"></div></div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/csp_event_bindings.js' %}"></script>
+<script nonce="{{ request.csp_nonce }}">
 var POLL_URL = '{{ poll_url|escapejs }}';
 var lastHollow = false;
 var lastStreak = -1;
 var showing = false;
 var hideTimer = null;
+var loadInFlight = false;
 
 function load() {
+  if (loadInFlight) return;
+  loadInFlight = true;
   fetch(POLL_URL, {cache:'no-store'})
-    .then(function(r){ return r.json(); })
+    .then(function(r){
+      if (!r.ok) throw new Error('Hollow overlay status failed: HTTP ' + r.status);
+      return r.json();
+    })
     .then(function(d) {
       if (!d || d.error) return;
       var isHollow = d.is_hollow || false;
@@ -118,7 +127,12 @@ function load() {
       lastHollow = isHollow;
       lastStreak = streak;
     })
-    .catch(function(){});
+    .catch(function(err){
+      console.warn(err);
+    })
+    .finally(function(){
+      loadInFlight = false;
+    });
 }
 
 function showAlert(streak) {
@@ -131,9 +145,9 @@ function showAlert(streak) {
   streakEl.textContent = streak > 0 ? 'Gone Hollow ×' + (streak + 1) : '';
   alert.classList.remove('show');
   // Reset bar animation by removing and re-adding
-  bar.style.animation = 'none';
+  cspSetStyle(bar, 'animation', 'none');
   void bar.offsetWidth;
-  bar.style.animation = 'countdown 4s linear forwards';
+  cspSetStyle(bar, 'animation', 'countdown 4s linear forwards');
 
   requestAnimationFrame(function() {
     requestAnimationFrame(function() {
@@ -149,9 +163,8 @@ function hideAlert() {
   document.getElementById('alert').classList.remove('show');
 }
 
-}
 load();
-setInterval(load, 1000);
+setInterval(load, 3000);
 </script>
 </body>
 </html>

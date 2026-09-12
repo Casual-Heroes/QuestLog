@@ -1,0 +1,342 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}{{ boss.name }} Matchup | {{ database_game_label }} Database | QuestLog{% endblock %}
+{% block og_title %}{{ boss.name }} Matchup | QuestLog{% endblock %}
+{% block og_description %}Verified defenses, status thresholds, and build-aware weapon comparisons for {{ boss.name }}.{% endblock %}
+
+{% block extra_css %}
+<style nonce="{{ request.csp_nonce }}">
+.gbd-shell{color:var(--ql-text-primary);background:radial-gradient(circle at 80% 0,rgba(239,68,68,.08),transparent 28%),#0a0a0a;min-height:calc(100vh - 64px)}
+.gbd-panel{background:linear-gradient(145deg,rgba(23,23,23,.98),rgba(5,5,5,.98))}
+.gbd-table{border-collapse:separate;border-spacing:0}
+.gbd-table th{position:sticky;top:0;z-index:2;background:#111}
+.gbd-affinity summary{cursor:pointer;list-style:none}
+.gbd-affinity summary::-webkit-details-marker{display:none}
+.gbd-affinity[open] summary{color:#67e8f9}
+.gbd-affinity[open] .gbd-affinity-plus{transform:rotate(45deg)}
+.gbd-affinity-plus{display:inline-block;transition:transform .15s ease}
+.gbd-shell .gbd-label{color:var(--ql-text-metadata)!important}
+.gbd-shell .gbd-copy{color:var(--ql-text-secondary)!important}
+.gbd-shell .gbd-copy-strong{color:var(--ql-text-primary)!important}
+.gbd-shell .gbd-accent{color:#70b4bc!important}
+.gbd-shell .gbd-result{color:#5fbe9d!important}
+.gbd-affinity-scroll{max-height:28rem;overflow-x:auto;overflow-y:auto;overscroll-behavior:contain}
+.gbd-affinity-table{table-layout:fixed}
+.gbd-affinity-table col:nth-child(1){width:18%}
+.gbd-affinity-table col:nth-child(2){width:16%}
+.gbd-affinity-table col:nth-child(3){width:12%}
+.gbd-affinity-table col:nth-child(4){width:38%}
+.gbd-affinity-table col:nth-child(5){width:16%}
+.gbd-affinity-table th{color:var(--ql-text-metadata)!important;background:#141619}
+.gbd-affinity-table tbody tr{background:#0d0f11}
+.gbd-affinity-table tbody tr:nth-child(even){background:#111316}
+.gbd-affinity-table tbody tr.gbd-affinity-selected{background:#102024}
+.gbd-lane{background:#0d0f11;border:1px solid #272a2f}
+.gbd-damage-meter{display:block;width:100%;height:.45rem;appearance:none;border:0;border-radius:999px;overflow:hidden;background:#24272c}
+.gbd-damage-meter::-webkit-progress-bar{background:#24272c}
+.gbd-damage-meter::-webkit-progress-value{background:#818793;border-radius:999px}
+.gbd-damage-meter::-moz-progress-bar{background:#818793;border-radius:999px}
+.gbd-damage-best::-webkit-progress-value{background:#69c9a8}
+.gbd-damage-best::-moz-progress-bar{background:#69c9a8}
+.gbd-damage-strong::-webkit-progress-value{background:#82cbd2}
+.gbd-damage-strong::-moz-progress-bar{background:#82cbd2}
+.gbd-damage-reduced::-webkit-progress-value,.gbd-damage-poor::-webkit-progress-value{background:#bd8b68}
+.gbd-damage-reduced::-moz-progress-bar,.gbd-damage-poor::-moz-progress-bar{background:#bd8b68}
+@media(max-width:767px){.gbd-wide{display:none}}
+</style>
+{% endblock %}
+
+{% block web_content %}
+<div id="boss-database-detail" class="gbd-shell" data-game="{{ database_game }}" data-boss-key="{{ boss_key }}" data-build-token="{{ database_build_token }}" data-weapon-scope="{{ weapon_scope }}" data-affinity-scope="{{ affinity_scope }}">
+  <header class="border-b border-neutral-800">
+    <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <nav class="flex flex-wrap items-center gap-2 text-xs font-bold text-neutral-400" aria-label="Breadcrumb">
+        <a href="{% url 'questlog_web_soulslike' %}" class="hover:text-white">SoulsLike Hub</a><span>/</span>
+        <a href="{{ database_base_url }}?category=bosses{% if database_build_token %}&amp;build={{ database_build_token }}{% endif %}" class="hover:text-white">{{ database_game_label }} Bosses</a><span>/</span>
+        <span class="text-neutral-200">{{ boss.name }}</span>
+      </nav>
+      <div class="mt-6 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-[.2em] text-red-300">Boss matchup</p>
+          <h1 class="mt-2 text-4xl font-black text-white sm:text-5xl">{{ boss.name }}</h1>
+          <p class="mt-3 max-w-3xl text-sm leading-7 text-neutral-300">See the boss’s verified combat profile, then measure the whole weapon catalog against the damage negation that applies to this fight.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          {% include "questlog_web/partials/soulslike_database_game_switcher.html" %}
+          <a href="{{ database_base_url }}?category=bosses{% if database_build_token %}&amp;build={{ database_build_token }}{% endif %}" class="rounded-lg border border-neutral-600 bg-neutral-900 px-4 py-2.5 text-xs font-black text-white hover:border-cyan-500">All Bosses</a>
+          <a href="#against-build" class="rounded-lg border border-violet-700 bg-violet-950/35 px-4 py-2.5 text-xs font-black text-violet-200 hover:border-violet-400">{% if database_build_token %}View Build Matchup{% else %}Choose Saved Build{% endif %}</a>
+          <a href="{% url 'questlog_web_soulslike_builder' %}?game={{ database_game }}&amp;boss={{ boss_key|urlencode }}{% if database_build_token %}&amp;load={{ database_build_token }}{% endif %}" class="rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-black hover:bg-amber-400">Compare in Build Planner</a>
+        </div>
+      </div>
+      <div class="mt-5 flex flex-wrap gap-2 text-[9px] font-black uppercase tracking-wider">
+        <span class="rounded-full border border-emerald-800 bg-emerald-950/40 px-3 py-1.5 text-emerald-200">Verified for game version {{ regulation_version }}</span>
+        <span class="rounded-full border border-neutral-700 px-3 py-1.5 text-neutral-300">Base combat profile</span>
+        <span class="rounded-full border border-neutral-700 px-3 py-1.5 text-neutral-300">No wiki values</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Boss combat summary">
+      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-neutral-400">Base HP</p><strong class="mt-2 block text-3xl text-white">{{ boss.hp }}</strong><p class="mt-2 text-xs leading-5 text-neutral-400">This is the boss’s starting health before the game applies area, event, or encounter scaling.</p></article>
+      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-neutral-400">Stance</p><strong class="mt-2 block text-3xl text-white">{{ boss.stance|floatformat:-1 }}</strong><p class="mt-2 text-xs leading-5 text-neutral-400">The sourced stance value before attack-specific stance damage.</p></article>
+      <article class="gbd-panel rounded-2xl border border-emerald-900/70 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">Best damage lane{{ best_damage_tied|yesno:'s,' }}</p><strong class="gbd-copy-strong mt-2 block text-2xl">{{ best_damage_label }}</strong><p class="gbd-copy mt-2 text-xs">{{ damage_rows.0.response_label }} · {{ damage_rows.0.multiplier_label }} damage before flat defense{% if best_damage_tied %} · tied{% endif %}</p></article>
+      <article class="gbd-panel rounded-2xl border border-red-900/70 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-red-300">Most resistant lane{{ worst_damage_tied|yesno:'s,' }}</p><strong class="gbd-copy-strong mt-2 block text-2xl">{{ worst_damage_label }}</strong><p class="gbd-copy mt-2 text-xs">{{ worst_damage_row.response_label }} · {{ worst_damage_row.multiplier_label }} damage before flat defense{% if worst_damage_tied %} · tied{% endif %}</p></article>
+    </section>
+
+    <section class="mt-6 grid gap-5 lg:grid-cols-[1.25fr_.75fr]">
+      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5 sm:p-6">
+        <p class="text-[10px] font-black uppercase tracking-[.18em] text-emerald-300">Strengths and weaknesses</p>
+        <h2 class="mt-2 text-2xl font-black text-white">Where damage gets through</h2>
+        <p class="gbd-copy mt-2 text-sm leading-6">These multipliers come from the boss’s verified defenses in this game version. Below 1.00× means the boss reduces that damage; 1.00× means normal damage; above 1.00× means a real weakness that takes bonus damage. The game applies flat defense and attack-specific adjustments afterward.</p>
+        <div class="mt-5 space-y-2">
+          {% for row in damage_rows %}<div class="gbd-lane grid items-center gap-3 rounded-xl px-4 py-3 sm:grid-cols-[9rem_1fr_7rem]"><div><strong class="gbd-copy-strong block text-sm">{{ row.label }}</strong><span class="gbd-label mt-1 block text-xs">{{ row.rating }}</span></div><div><div class="mb-2 flex items-center justify-between gap-3 text-xs"><span class="gbd-label">{{ row.response_detail }}</span>{% if row.gap_from_best %}<span class="gbd-label">{{ row.gap_from_best|floatformat:-1 }} points behind best</span>{% else %}<span class="gbd-result">Best multiplier</span>{% endif %}</div><progress class="gbd-damage-meter gbd-damage-{{ row.rating_key }}" max="{{ row.meter_max }}" value="{{ row.meter_value }}">{{ row.multiplier_label }}</progress></div><div class="sm:text-right"><strong class="gbd-result block text-xl">{{ row.multiplier_label }}</strong><span class="gbd-label text-xs">damage multiplier</span></div></div>{% endfor %}
+        </div>
+        {% if physical_rows %}<div class="mt-5 rounded-xl border border-neutral-800 bg-neutral-950 p-4"><h3 class="text-sm font-black text-white">Physical attack types</h3><div class="mt-3 flex flex-wrap gap-2">{% for row in physical_rows %}<span class="rounded-full border {% if forloop.first %}border-emerald-800 text-emerald-200{% else %}border-neutral-700 text-neutral-300{% endif %} px-3 py-1.5 text-xs">{{ row.label }} · {{ row.response_label }} · {{ row.multiplier_label }}</span>{% endfor %}</div><p class="mt-3 text-xs leading-5 text-neutral-400">“Standard physical” above is only the Standard damage subtype. Strike, slash, and pierce use their own rates shown here; a neutral Standard rate does not mean every physical attack is neutral.</p></div>{% endif %}
+      </article>
+
+      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5 sm:p-6">
+        <p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-300">Status plan</p>
+        <h2 class="mt-2 text-2xl font-black text-white">What can proc</h2>
+        <p class="mt-2 text-sm leading-6 text-neutral-300">Lower thresholds generally build sooner. Immunity means the effect cannot be applied.</p>
+        <div class="mt-5 space-y-2">{% for row in status_rows %}<div class="flex items-center justify-between gap-3 rounded-xl border {% if row.immune %}border-red-900/70 bg-red-950/15{% else %}border-neutral-800 bg-neutral-950{% endif %} px-4 py-3"><strong class="text-sm text-white">{{ row.label }}</strong>{% if row.immune %}<span class="text-xs font-black text-red-300">Immune</span>{% else %}<span class="text-xs font-black text-cyan-200">Threshold {{ row.threshold }}</span>{% endif %}</div>{% endfor %}</div>
+      </article>
+    </section>
+
+    <section id="against-build" class="mt-6 scroll-mt-20 rounded-2xl border border-violet-800/60 bg-violet-950/15 p-5 sm:p-6" aria-labelledby="against-build-title">
+      {% if web_user %}
+      <div class="mb-5 flex flex-col gap-3 rounded-xl border border-violet-700/40 bg-neutral-950/55 p-4 sm:flex-row sm:items-end sm:justify-between">
+        <div><p class="text-[10px] font-black uppercase tracking-[.16em] text-violet-300">Use my saved build</p><p class="mt-1 text-sm text-neutral-300">Choose a build to score its actual equipped weapon levels and affinities against this boss.</p></div>
+        <label class="min-w-64"><span class="sr-only">Saved build</span><select id="boss-saved-build-select" class="w-full rounded-lg border border-violet-700/60 bg-neutral-950 px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-violet-400"><option value="">Loading saved builds…</option></select></label>
+      </div>
+      {% elif not database_build_token %}
+      <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-neutral-950/55 p-4"><p class="text-sm text-neutral-300">Sign in to choose one of your saved builds, or open the planner and bring a build back here.</p><a href="/login/?next={{ request.get_full_path|urlencode }}" class="rounded-lg border border-violet-700 px-4 py-2 text-xs font-black text-violet-200 hover:border-violet-400">Sign in to choose a build</a></div>
+      {% endif %}
+      <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+        <div><p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-300">Build matchup playground</p><h2 id="against-build-title" class="mt-2 text-2xl font-black text-white">{% if affinity_scope == 'best' %}Best {{ weapon_scope }} weapons for these attributes{% else %}Best {{ affinity_scope }} {{ weapon_scope }} weapons for these attributes{% endif %}</h2><p id="matchup-context" class="mt-2 max-w-3xl text-sm leading-6 text-neutral-300">{% if comparison_upgrade == 'maximum' %}Maximum-upgrade {{ weapon_scope }} weapons{% else %}{{ weapon_scope|title }} weapons normalized to +{{ comparison_upgrade }} of the ordinary +25 path{% endif %} that you can wield, ranked after this boss’s elemental damage negation{% if affinity_scope != 'best' %}, using only the {{ affinity_scope }} affinity{% endif %}.</p></div>
+        <form method="get" action="#against-build" class="grid grid-cols-4 gap-2 sm:grid-cols-8">
+          <input type="hidden" name="game" value="{{ database_game }}">{% if database_build_token %}<input type="hidden" name="build" value="{{ database_build_token }}">{% endif %}
+          {% for key, value in calculator_stats.items %}<label class="rounded-lg border border-neutral-700 bg-neutral-950 p-2"><span class="block text-[8px] font-black uppercase tracking-wider text-neutral-400">{{ key|slice:':3' }}</span><input type="number" name="{{ key }}" value="{{ value }}" min="1" max="99" class="ql-copy-primary mt-1 w-full bg-transparent text-sm font-black outline-none"></label>{% endfor %}
+          <label class="col-span-4 rounded-lg border border-neutral-700 bg-neutral-950 p-2 sm:col-span-2"><span class="block text-[8px] font-black uppercase tracking-wider text-neutral-400">Weapon role</span><select name="scope" class="ql-copy-primary mt-1 w-full bg-neutral-950 text-xs font-black outline-none"><option value="melee"{% if weapon_scope == 'melee' %} selected{% endif %}>Melee</option><option value="ranged"{% if weapon_scope == 'ranged' %} selected{% endif %}>Ranged</option><option value="casting"{% if weapon_scope == 'casting' %} selected{% endif %}>Casting tools</option><option value="shields"{% if weapon_scope == 'shields' %} selected{% endif %}>Shields</option><option value="all"{% if weapon_scope == 'all' %} selected{% endif %}>All weapons</option></select></label>
+          <label class="col-span-4 rounded-lg border border-neutral-700 bg-neutral-950 p-2 sm:col-span-2"><span class="block text-[8px] font-black uppercase tracking-wider text-neutral-400">{% if database_build_token %}Alternative affinity{% else %}Affinity{% endif %}</span><select name="affinity" class="ql-copy-primary mt-1 w-full bg-neutral-950 text-xs font-black outline-none"><option value="best"{% if affinity_scope == 'best' %} selected{% endif %}>Best available</option>{% for affinity in affinity_choices %}<option value="{{ affinity }}"{% if affinity_scope == affinity %} selected{% endif %}>{{ affinity }}</option>{% endfor %}</select></label>
+          {% if database_build_token %}<div class="col-span-4 rounded-lg border border-neutral-700 bg-neutral-950 p-2 sm:col-span-2"><span class="block text-[8px] font-black uppercase tracking-wider text-neutral-400">Upgrade level</span><strong class="ql-copy-primary mt-1 block text-xs">Adjust per weapon below</strong></div>{% else %}<label class="col-span-4 rounded-lg border border-neutral-700 bg-neutral-950 p-2 sm:col-span-2"><span class="block text-[8px] font-black uppercase tracking-wider text-neutral-400">Upgrade level</span><select name="upgrade" class="ql-copy-primary mt-1 w-full bg-neutral-950 text-xs font-black outline-none"><option value="maximum"{% if comparison_upgrade == 'maximum' %} selected{% endif %}>Maximum</option>{% for level in '01234567890123456789012345'|make_list %}<option value="{{ forloop.counter0 }}"{% if comparison_upgrade == forloop.counter0|stringformat:'s' %} selected{% endif %}>+{{ forloop.counter0 }}</option>{% endfor %}</select></label>{% endif %}
+          <button class="col-span-4 rounded-lg bg-violet-600 px-3 py-2 text-xs font-black text-white hover:bg-violet-500 sm:col-span-2">Recalculate matchup</button>
+        </form>
+      </div>
+
+      {% if weapon_scope == 'ranged' %}<div class="gbd-copy mt-5 rounded-xl border border-amber-800/60 bg-amber-950/15 px-4 py-3 text-xs leading-5"><strong class="gbd-copy-strong">Ranged comparison:</strong> these are weapon-only sheet-AR values. Ammunition damage and effects, reload time, fire rate, and range are not included, so this list is not a ranged DPS ranking.</div>{% elif weapon_scope == 'all' %}<div class="gbd-copy mt-5 rounded-xl border border-amber-800/60 bg-amber-950/15 px-4 py-3 text-xs leading-5"><strong class="gbd-copy-strong">Mixed weapon roles:</strong> per-shot ranged AR, melee AR, casting tools, and shields are not direct DPS equivalents. Choose a single weapon role for a useful recommendation.</div>{% endif %}
+      <div class="gbd-copy mt-5 rounded-xl border border-cyan-900/60 bg-cyan-950/15 px-4 py-3 text-xs leading-5">
+        <strong class="gbd-copy-strong">{% if database_build_token %}Rank alternative affinities:{% else %}Choose the affinity that fits the character:{% endif %}</strong> “Best available” marks the mathematical winner for each weapon. Select a specific affinity to rank only that upgrade path. Expand any weapon’s affinity panel to see every upgrade option the selected game version permits, its total attack rating, its boss-adjusted attack rating, and its complete damage profile. A weapon marked “1 valid path” is fixed to that path by the game; QuestLog will not invent infusions the weapon cannot use.
+      </div>
+      <div class="mt-5 overflow-auto rounded-xl border border-neutral-800 bg-neutral-950">
+        <table class="gbd-table w-full min-w-[760px] text-left text-sm">
+          <thead class="gbd-label text-xs uppercase tracking-wider"><tr><th class="border-b border-neutral-800 px-4 py-3">Rank</th><th class="border-b border-neutral-800 px-4 py-3">Weapon</th><th class="border-b border-neutral-800 px-4 py-3">{% if affinity_scope == 'best' %}Best affinity{% else %}Selected affinity{% endif %}</th><th class="border-b border-neutral-800 px-4 py-3">Adjusted AR</th><th class="border-b border-neutral-800 px-4 py-3">Sheet AR</th><th class="gbd-wide border-b border-neutral-800 px-4 py-3">Damage read</th></tr></thead>
+          <tbody id="matchup-results">
+            {% for row in rankings %}
+              <tr class="bg-neutral-950/70">
+                <td class="gbd-label border-b border-neutral-800 px-4 py-4 align-top font-black">#{{ forloop.counter }}</td>
+                <td class="border-b border-neutral-800 px-4 py-4 align-top"><a href="{% url 'questlog_web_soulslike_weapon_detail' row.name %}?game={{ database_game }}{% if database_build_token %}&amp;build={{ database_build_token }}{% endif %}{% for key, value in calculator_stats.items %}&amp;{{ key }}={{ value }}{% endfor %}" class="gbd-copy-strong font-black hover:text-cyan-300">{{ row.name }}</a></td>
+                <td class="border-b border-neutral-800 px-4 py-4 align-top"><strong class="gbd-accent">{{ row.affinity }} +{{ row.upgrade_level }}</strong><span class="gbd-label mt-1 block text-xs leading-5">{% if row.is_best_affinity %}Mathematical best{% else %}Best is {{ row.best_affinity }}{% endif %} · {{ row.affinities_tested }} valid path{{ row.affinities_tested|pluralize }}</span>{% if row.affinity_options.1 %}<button type="button" class="gbd-copy mt-2 rounded-md border border-neutral-700 px-2.5 py-1.5 text-xs font-bold hover:border-neutral-500" data-affinity-target="affinity-row-{{ forloop.counter }}" aria-expanded="false">Compare paths</button>{% endif %}</td>
+                <td class="border-b border-neutral-800 px-4 py-4 align-top"><strong class="gbd-result text-lg">{{ row.negation_adjusted_ar }}</strong><span class="gbd-label mt-1 block text-xs">{{ row.retained_percent }}% retained</span></td>
+                <td class="gbd-copy border-b border-neutral-800 px-4 py-4 align-top">{{ row.sheet_ar }}</td>
+                <td class="gbd-copy gbd-wide border-b border-neutral-800 px-4 py-4 align-top text-sm leading-6">{% for part in row.breakdown %}<span class="block"><span class="gbd-label">{{ part.type|title }}</span> {{ part.sheet_ar }} → {{ part.after_negation }}</span>{% endfor %}</td>
+              </tr>
+              {% if row.affinity_options.1 %}
+                <tr id="affinity-row-{{ forloop.counter }}" hidden>
+                  <td colspan="6" class="border-b border-neutral-800 bg-neutral-950 px-4 pb-4 pt-2">
+                    <div class="rounded-lg border border-neutral-700 bg-neutral-900/30 p-3">
+                      <div class="mb-3 flex items-center justify-between gap-4"><div><strong class="gbd-copy-strong text-sm">{{ row.name }} affinity paths</strong><span class="gbd-label ml-2 text-xs">{{ row.affinities_tested }} available</span></div><button type="button" class="gbd-label rounded-md border border-neutral-700 px-2.5 py-1.5 text-xs font-bold hover:border-neutral-500" data-affinity-target="affinity-row-{{ forloop.counter }}">Close</button></div>
+                      <div class="gbd-affinity-scroll rounded-lg border border-neutral-800">
+                        <table class="gbd-affinity-table w-full min-w-[760px] border-collapse text-left text-sm">
+                          <colgroup><col class="w-[18%]"><col class="w-[16%]"><col class="w-[12%]"><col class="w-[38%]"><col class="w-[16%]"></colgroup>
+                          <thead class="sticky top-0 z-10 text-xs uppercase tracking-wider"><tr><th class="px-4 py-3">Affinity</th><th class="px-4 py-3">Adjusted AR</th><th class="px-4 py-3">Sheet AR</th><th class="px-4 py-3">Damage after negation</th><th class="px-4 py-3">Difference</th></tr></thead>
+                          <tbody>{% for option in row.affinity_options %}<tr{% if option.affinity == row.affinity %} class="gbd-affinity-selected"{% endif %}><td class="gbd-copy-strong border-t border-neutral-800 px-4 py-3 font-bold">{{ option.affinity }} +{{ option.upgrade_level }}{% if option.affinity == row.affinity %}<span class="gbd-accent ml-2 text-[10px] uppercase tracking-wide">Selected</span>{% endif %}</td><td class="gbd-result border-t border-neutral-800 px-4 py-3 text-base font-bold">{{ option.negation_adjusted_ar }}</td><td class="gbd-copy border-t border-neutral-800 px-4 py-3">{{ option.sheet_ar }}</td><td class="gbd-copy border-t border-neutral-800 px-4 py-3">{% for part in option.breakdown %}<span class="mr-3 inline-block"><span class="gbd-label">{{ part.type|title }}</span> {{ part.sheet_ar }}→{{ part.after_negation }}</span>{% endfor %}</td><td class="border-t border-neutral-800 px-4 py-3">{% if option.is_best %}<span class="gbd-result font-bold">Best</span>{% else %}<span class="gbd-label">−{{ option.behind_best }} AR</span>{% endif %}</td></tr>{% endfor %}</tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="mt-5 grid gap-3 md:grid-cols-2">
+        <div class="rounded-xl border border-emerald-900/60 bg-emerald-950/15 p-4"><strong class="text-sm text-white">What this ranking answers</strong><p id="ranking-answer-copy" class="mt-2 text-xs leading-5 text-neutral-300">Which verified affinity and weapon preserves the most {% if comparison_upgrade == 'maximum' %}maximum-upgrade{% else %}equal-investment{% endif %} sheet AR after this boss’s elemental damage negation, at the selected attributes.</p></div>
+        <div class="rounded-xl border border-amber-900/60 bg-amber-950/15 p-4"><strong class="text-sm text-white">What it does not pretend to answer</strong><p class="mt-2 text-xs leading-5 text-neutral-300">It is not expected hit damage. Flat defense, motion values, attack speed, physical subtype, status buildup, temporary buffs, and conditional effects remain separate until their exact joins are available.</p></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script nonce="{{ request.csp_nonce }}">
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-affinity-target]');
+  if (!button) return;
+  const target = document.getElementById(button.dataset.affinityTarget || '');
+  if (!target) return;
+  const willOpen = target.hidden;
+  document.querySelectorAll('[id^="affinity-row-"]').forEach(row => {
+    row.hidden = true;
+  });
+  document.querySelectorAll('[data-affinity-target]').forEach(control => {
+    control.setAttribute('aria-expanded', 'false');
+    if (control.textContent.trim() === 'Hide paths') {
+      control.textContent = 'Compare paths';
+    }
+  });
+  if (willOpen) {
+    target.hidden = false;
+    document.querySelectorAll(`[data-affinity-target="${button.dataset.affinityTarget}"]`).forEach(control => {
+      control.setAttribute('aria-expanded', 'true');
+    });
+    if (button.textContent.trim() === 'Compare paths') {
+      button.textContent = 'Hide paths';
+    }
+  }
+});
+</script>
+
+{% if web_user %}
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const select = document.getElementById('boss-saved-build-select');
+  if (!select) return;
+  const root = document.getElementById('boss-database-detail');
+  const game = root.dataset.game;
+  const activeToken = root.dataset.buildToken || '';
+  fetch(`/api/soulslike/builds/?game=${encodeURIComponent(game)}`, {headers:{Accept:'application/json'}})
+    .then(response => response.ok ? response.json() : Promise.reject(new Error('builds unavailable')))
+    .then(payload => {
+      const builds = payload.builds || [];
+      select.innerHTML = `<option value="__manual__"${activeToken ? '' : ' selected'}>No build  -  manual comparison</option>` + builds.map(build => `<option value="${String(build.share_token || '').replace(/[&<>"']/g, '')}"${build.share_token === activeToken ? ' selected' : ''}>${String(build.name || 'Untitled build').replace(/[&<>]/g, '')} · Lv ${Number(build.level || 1)}</option>`).join('');
+    })
+    .catch(() => { select.innerHTML = '<option value="">Saved builds could not be loaded</option>'; });
+  select.addEventListener('change', () => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('game', game);
+    if (select.value === '__manual__') {
+      url.searchParams.delete('build');
+      ['vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane'].forEach(key => {
+        const input = document.querySelector(`[name="${key}"]`);
+        if (input) url.searchParams.set(key, input.value);
+      });
+      Array.from(url.searchParams.keys()).filter(key => key.startsWith('try_')).forEach(key => url.searchParams.delete(key));
+    } else {
+      if (!select.value) return;
+      url.searchParams.set('build', select.value);
+      ['vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane'].forEach(key => url.searchParams.delete(key));
+      Array.from(url.searchParams.keys()).filter(key => key.startsWith('try_')).forEach(key => url.searchParams.delete(key));
+    }
+    url.hash = 'against-build';
+    window.location.assign(url.toString());
+  });
+})();
+</script>
+{% endif %}
+
+{% if database_build_token %}
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const root = document.getElementById('boss-database-detail');
+  const game = root.dataset.game;
+  const boss = root.dataset.bossKey;
+  const token = root.dataset.buildToken;
+  const weaponScope = root.dataset.weaponScope || 'melee';
+  const affinityScope = root.dataset.affinityScope || 'best';
+  const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character]));
+  const number = value => Number(value || 0).toLocaleString(undefined,{maximumFractionDigits:1});
+  const statKeys = ['vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane'];
+  const requested = new URLSearchParams(window.location.search);
+  const hasExplicitStats = statKeys.some(key => requested.has(key));
+  const weaponUrl = (name,stats) => {
+    const query = new URLSearchParams({game,build:token,...stats});
+    return `/soulslike/database/weapons/${encodeURIComponent(name)}/?${query}`;
+  };
+  async function loadBuildMatchup() {
+    const response = await fetch(`/api/soulslike/builds/${encodeURIComponent(token)}/?game=${encodeURIComponent(game)}`, {headers:{Accept:'application/json'}});
+    if (!response.ok) throw new Error('The saved build is private, missing, or belongs to another game.');
+    const build = await response.json();
+    const slots = ['rh1','lh1','rh2','lh2','rh3','lh3'];
+    const equippedSpecs = slots.map(slot => {
+      const weapon = build.weapons?.[slot];
+      if (!weapon?.name) return null;
+      return {
+        slot,
+        name: weapon.name,
+        affinity: requested.get(`try_${slot}_affinity`) || build.weapons?.[`${slot}_affinity`] || 'Standard',
+        upgrade_level: requested.has(`try_${slot}_level`) ? Number(requested.get(`try_${slot}_level`)) : Number(build.weapons?.[`${slot}_upgrade_level`] ?? 0),
+      };
+    }).filter(Boolean);
+    const matchupStats = hasExplicitStats
+      ? Object.fromEntries(statKeys.map(key => [key, document.querySelector(`[name="${key}"]`)?.value || 10]))
+      : Object.fromEntries(statKeys.map(key => [key, build.stats?.[key] || 10]));
+    if (!hasExplicitStats) statKeys.forEach(key => {
+      const input = document.querySelector(`[name="${key}"]`);
+      if (input) input.value = matchupStats[key];
+    });
+    const query = new URLSearchParams({game,boss,scope:weaponScope,affinity:affinityScope,...matchupStats});
+    if (equippedSpecs.length) query.set('upgrade_scope', 'equal');
+    equippedSpecs.forEach(spec => {
+      query.append('equipped', spec.name);
+      query.append('equipped_spec', JSON.stringify(spec));
+    });
+    const matchupResponse = await fetch(`/api/soulslike/boss-matchup/?${query}`, {headers:{Accept:'application/json'}});
+    const payload = await matchupResponse.json().catch(() => ({}));
+    if (!matchupResponse.ok) throw new Error(payload.error || 'The matchup could not be calculated.');
+    document.getElementById('against-build-title').textContent = `${build.name} against ${payload.boss.name}`;
+    const affinityRead = payload.affinity_scope === 'best' ? 'best available affinity' : `${payload.affinity_scope} affinity only`;
+    document.getElementById('matchup-context').textContent = `${Object.entries(payload.stats).map(([key,value]) => `${key.slice(0,3).toUpperCase()} ${value}`).join(' · ')} · ${payload.weapon_scope} weapons · ${affinityRead} · ${payload.score_scope}`;
+    const bestAlternative = Number(payload.rankings?.[0]?.negation_adjusted_ar || 0);
+    const equippedRows = (payload.equipped || []).map(row => {
+      const difference = bestAlternative - Number(row.negation_adjusted_ar || 0);
+      const comparison = difference > 0 ? `${number(difference)} behind #1` : (difference < 0 ? `${number(Math.abs(difference))} above #1` : 'Matches #1');
+      const savedAffinity = build.weapons?.[`${row.slot}_affinity`] || 'Standard';
+      const savedLevel = Number(build.weapons?.[`${row.slot}_upgrade_level`] ?? 0);
+      const changed = row.affinity !== savedAffinity || Number(row.upgrade_level) !== savedLevel;
+      const affinityOptions = (row.available_affinities || []).map(option => `<option value="${escapeHtml(option.name)}" data-max="${number(option.max_upgrade)}"${option.name === row.affinity ? ' selected' : ''}>${escapeHtml(option.name)}</option>`).join('');
+      return `<tr class="bg-amber-950/20"><td class="border-b border-amber-800/60 px-4 py-4 align-top"><span class="rounded-full border border-amber-700/70 bg-amber-950/50 px-2 py-1 text-[10px] font-black uppercase tracking-wider text-amber-200">Your build</span><span class="gbd-label mt-2 block text-[10px] font-black uppercase">${escapeHtml(String(row.slot || '').toUpperCase())}</span></td><td class="border-b border-amber-800/60 px-4 py-4 align-top"><a href="${weaponUrl(row.name,payload.stats)}" class="font-black text-amber-100 hover:text-amber-300">${escapeHtml(row.name)}</a><span class="mt-1 block text-xs text-amber-200/70">${changed ? `Trying ${escapeHtml(row.affinity)} +${number(row.upgrade_level)} · saved as ${escapeHtml(savedAffinity)} +${number(savedLevel)}` : 'Using saved build settings'}</span></td><td class="border-b border-amber-800/60 px-4 py-4 align-top"><div class="flex min-w-52 flex-wrap items-end gap-2"><label class="flex-1"><span class="gbd-label block text-[9px] font-black uppercase tracking-wider">Try affinity</span><select data-equipped-affinity="${escapeHtml(row.slot)}" class="mt-1 w-full rounded border border-amber-800/70 bg-neutral-950 px-2 py-1.5 text-xs font-bold text-amber-100">${affinityOptions}</select></label><label class="w-16"><span class="gbd-label block text-[9px] font-black uppercase tracking-wider">Level</span><input data-equipped-level="${escapeHtml(row.slot)}" type="number" min="0" max="${number(row.max_upgrade)}" value="${number(row.upgrade_level)}" class="mt-1 w-full rounded border border-amber-800/70 bg-neutral-950 px-2 py-1.5 text-xs font-bold text-amber-100"></label><button type="button" data-equipped-apply="${escapeHtml(row.slot)}" class="rounded border border-amber-600 bg-amber-950/60 px-2.5 py-1.5 text-xs font-black text-amber-100 hover:bg-amber-900/60">Apply</button></div><span class="mt-2 block text-[10px] text-neutral-500">Preview only; your saved build is not changed.</span></td><td class="border-b border-amber-800/60 px-4 py-4 align-top"><strong class="text-lg text-amber-200">${number(row.negation_adjusted_ar)}</strong><span class="gbd-label mt-1 block text-xs">${number(row.retained_percent)}% retained · ${comparison}</span></td><td class="gbd-copy border-b border-amber-800/60 px-4 py-4 align-top">${number(row.sheet_ar)}</td><td class="gbd-copy gbd-wide border-b border-amber-800/60 px-4 py-4 align-top text-sm leading-6">${(row.breakdown || []).map(part => `<span class="block"><span class="gbd-label">${escapeHtml(part.type)}</span> ${number(part.sheet_ar)} → ${number(part.after_negation)}</span>`).join('')}</td></tr>`;
+    }).join('');
+    const alternativeRows = (payload.rankings || []).map((row,index) => {
+      const selectedRead = row.is_best_affinity ? 'Mathematical best' : `Best is ${escapeHtml(row.best_affinity)}`;
+      const options = row.affinity_options || [];
+      const affinityRows = options.map(option => `<tr class="${option.affinity === row.affinity ? 'gbd-affinity-selected' : ''}"><td class="gbd-copy-strong border-t border-neutral-800 px-4 py-3 font-bold">${escapeHtml(option.affinity)} +${number(option.upgrade_level)}${option.affinity === row.affinity ? '<span class="gbd-accent ml-2 text-[10px] uppercase tracking-wide">Selected</span>' : ''}</td><td class="gbd-result border-t border-neutral-800 px-4 py-3 text-base font-bold">${number(option.negation_adjusted_ar)}</td><td class="gbd-copy border-t border-neutral-800 px-4 py-3">${number(option.sheet_ar)}</td><td class="gbd-copy border-t border-neutral-800 px-4 py-3">${(option.breakdown || []).map(part => `<span class="mr-3 inline-block"><span class="gbd-label">${escapeHtml(part.type)}</span> ${number(part.sheet_ar)}→${number(part.after_negation)}</span>`).join('')}</td><td class="border-t border-neutral-800 px-4 py-3">${option.is_best ? '<span class="gbd-result font-bold">Best</span>' : `<span class="gbd-label">−${number(option.behind_best)} AR</span>`}</td></tr>`).join('');
+      const affinityTarget = `affinity-row-${index+1}`;
+      const compareControl = options.length > 1 ? `<button type="button" class="gbd-copy mt-2 rounded-md border border-neutral-700 px-2.5 py-1.5 text-xs font-bold hover:border-neutral-500" data-affinity-target="${affinityTarget}" aria-expanded="false">Compare paths</button>` : '';
+      const affinityDetails = options.length > 1 ? `<tr id="${affinityTarget}" hidden><td colspan="6" class="border-b border-neutral-800 bg-neutral-950 px-4 pb-4 pt-2"><div class="rounded-lg border border-neutral-700 bg-neutral-900/30 p-3"><div class="mb-3 flex items-center justify-between gap-4"><div><strong class="gbd-copy-strong text-sm">${escapeHtml(row.name)} affinity paths</strong><span class="gbd-label ml-2 text-xs">${number(row.affinities_tested)} available</span></div><button type="button" class="gbd-label rounded-md border border-neutral-700 px-2.5 py-1.5 text-xs font-bold hover:border-neutral-500" data-affinity-target="${affinityTarget}">Close</button></div><div class="gbd-affinity-scroll rounded-lg border border-neutral-800"><table class="gbd-affinity-table w-full min-w-[760px] border-collapse text-left text-sm"><colgroup><col class="w-[18%]"><col class="w-[16%]"><col class="w-[12%]"><col class="w-[38%]"><col class="w-[16%]"></colgroup><thead class="sticky top-0 z-10 text-xs uppercase tracking-wider"><tr><th class="px-4 py-3">Affinity</th><th class="px-4 py-3">Adjusted AR</th><th class="px-4 py-3">Sheet AR</th><th class="px-4 py-3">Damage after negation</th><th class="px-4 py-3">Difference</th></tr></thead><tbody>${affinityRows}</tbody></table></div></div></td></tr>` : '';
+      return `<tr class="bg-neutral-950/70"><td class="gbd-label border-b border-neutral-800 px-4 py-4 align-top font-black">#${index+1}</td><td class="border-b border-neutral-800 px-4 py-4 align-top"><a href="${weaponUrl(row.name,payload.stats)}" class="gbd-copy-strong font-black hover:text-cyan-300">${escapeHtml(row.name)}</a></td><td class="border-b border-neutral-800 px-4 py-4 align-top"><strong class="gbd-accent">${escapeHtml(row.affinity)} +${number(row.upgrade_level)}</strong><span class="gbd-label mt-1 block text-xs leading-5">${selectedRead} · ${number(row.affinities_tested)} valid path${row.affinities_tested === 1 ? '' : 's'}</span>${compareControl}</td><td class="border-b border-neutral-800 px-4 py-4 align-top"><strong class="gbd-result text-lg">${number(row.negation_adjusted_ar)}</strong><span class="gbd-label mt-1 block text-xs">${number(row.retained_percent)}% retained</span></td><td class="gbd-copy border-b border-neutral-800 px-4 py-4 align-top">${number(row.sheet_ar)}</td><td class="gbd-copy gbd-wide border-b border-neutral-800 px-4 py-4 align-top text-sm leading-6">${(row.breakdown || []).map(part => `<span class="block"><span class="gbd-label">${escapeHtml(part.type)}</span> ${number(part.sheet_ar)} → ${number(part.after_negation)}</span>`).join('')}</td></tr>${affinityDetails}`;
+    }).join('');
+    const separator = equippedRows && alternativeRows ? `<tr><td colspan="6" class="border-y border-neutral-700 bg-neutral-900/70 px-4 py-2 text-[10px] font-black uppercase tracking-[.16em] text-neutral-400">Alternatives at the same upgrade progress as your ${escapeHtml(String(payload.equipped[0]?.slot || 'equipped weapon').toUpperCase())}</td></tr>` : '';
+    document.getElementById('matchup-results').innerHTML = equippedRows + separator + alternativeRows;
+    document.querySelectorAll('[data-equipped-affinity]').forEach(control => control.addEventListener('change', () => {
+      const level = document.querySelector(`[data-equipped-level="${control.dataset.equippedAffinity}"]`);
+      const maximum = Number(control.selectedOptions[0]?.dataset.max || level?.max || 0);
+      if (level) {
+        level.max = String(maximum);
+        if (Number(level.value) > maximum) level.value = String(maximum);
+      }
+    }));
+    document.querySelectorAll('[data-equipped-apply]').forEach(button => button.addEventListener('click', () => {
+      const slot = button.dataset.equippedApply;
+      const affinity = document.querySelector(`[data-equipped-affinity="${slot}"]`);
+      const level = document.querySelector(`[data-equipped-level="${slot}"]`);
+      if (!affinity || !level) return;
+      const url = new URL(window.location.href);
+      url.searchParams.set(`try_${slot}_affinity`, affinity.value);
+      url.searchParams.set(`try_${slot}_level`, level.value);
+      url.hash = 'against-build';
+      window.location.assign(url.toString());
+    }));
+    const answerCopy = document.getElementById('ranking-answer-copy');
+    if (answerCopy && payload.equipped?.length) answerCopy.textContent = `Which verified affinity and weapon preserves the most sheet AR after this boss's elemental defenses, normalized to the same completed upgrade progress as your ${String(payload.equipped[0].slot || 'equipped weapon').toUpperCase()}.`;
+  }
+  loadBuildMatchup().then(() => {
+    if (window.location.hash === '#against-build') {
+      document.getElementById('against-build')?.scrollIntoView({block:'start'});
+    }
+  }).catch(error => {
+    document.getElementById('matchup-context').textContent = error.message;
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

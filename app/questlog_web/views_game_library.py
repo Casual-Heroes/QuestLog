@@ -3,6 +3,7 @@ import json
 import time
 import asyncio
 import logging
+import re
 
 from django.http import JsonResponse
 from django.shortcuts import render
@@ -10,9 +11,11 @@ from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
 
 from app.db import get_db_session
-from sqlalchemy import text
-from .models import WebUserGame, WebUser, WebNotification, WebCommunity, WebSteamAchievement, WebSteamAchievementShowcase, WebFollow
+from app.utils.secure_http import steam_api_get
+from sqlalchemy import text, or_, func
+from .models import PlatformType, WebUserGame, WebUser, WebNotification, WebCommunity, WebSteamAchievement, WebSteamAchievementShowcase, WebFollow
 from .helpers import web_login_required, add_web_user_context, api_login_required, safe_int
+from .game_artwork import normalize_game_artwork_url, steam_portrait_url
 
 logger = logging.getLogger(__name__)
 
@@ -29,14 +32,42 @@ NUDGE_THRESHOLD = 3
 NUDGE_WINDOW_DAYS = 7
 
 
+def _filter_game_identity(query, steam_app_id=None, igdb_id=None, name=''):
+    """Match every supplied identity instead of letting one stale ID hide a name match."""
+    conditions = []
+    if steam_app_id:
+        conditions.append(WebUserGame.steam_app_id == steam_app_id)
+    if igdb_id:
+        conditions.append(WebUserGame.igdb_id == igdb_id)
+    normalized_name = re.sub(r'\s+', ' ', (name or '').strip()).casefold()
+    if normalized_name:
+        conditions.append(
+            func.lower(func.trim(WebUserGame.name)) == normalized_name
+        )
+    return query.filter(or_(*conditions)) if conditions else query
+
+
+def _filter_public_players(query):
+    """Apply the same discoverability contract to every game/player surface."""
+    from .helpers import EXCLUDED_USER_IDS
+    return query.join(
+        WebUser, WebUser.id == WebUserGame.web_user_id
+    ).filter(
+        WebUser.is_banned == False,
+        WebUser.is_disabled == False,
+        WebUser.is_hidden == False,
+        WebUser.email_verified == True,
+        WebUser.allow_discovery == True,
+        ~WebUser.id.in_(EXCLUDED_USER_IDS),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Helper: resolve cover art - Steam first, IGDB fallback
 # ---------------------------------------------------------------------------
 
 def _steam_cover(steam_app_id):
-    if not steam_app_id:
-        return None
-    return f"https://shared.steamstatic.com/store_item_assets/steam/apps/{steam_app_id}/library_600x900.jpg"
+    return steam_portrait_url(steam_app_id) or None
 
 
 def _serialize_game(g):
@@ -45,7 +76,7 @@ def _serialize_game(g):
         'igdb_id':       g.igdb_id,
         'steam_app_id':  g.steam_app_id,
         'name':          g.name,
-        'cover_url':     g.cover_url or _steam_cover(g.steam_app_id),
+        'cover_url':     normalize_game_artwork_url(g.cover_url, g.steam_app_id),
         'status':        g.status,
         'status_label':  STATUS_LABELS.get(g.status, g.status),
         'playtime_hours': g.playtime_hours,
@@ -203,10 +234,38 @@ def api_library_add(request):
             existing = existing.filter_by(name=name)
         dup = existing.first()
 
+        # If a provider ID was not known when the row was first added, claim
+        # the compatible exact-name row rather than showing the same game
+        # twice. Never merge two different non-null Steam IDs: legacy releases
+        # and remasters often share a title.
+        if not dup and (steam_app_id or igdb_id):
+            normalized_name = re.sub(r'\s+', ' ', name).casefold()
+            name_candidates = db.query(WebUserGame).filter(
+                WebUserGame.web_user_id == viewer.id,
+                func.lower(func.trim(WebUserGame.name)) == normalized_name,
+            ).all()
+            for candidate in name_candidates:
+                if steam_app_id and candidate.steam_app_id is None:
+                    dup = candidate
+                    break
+                if (
+                    igdb_id
+                    and candidate.igdb_id is None
+                    and candidate.steam_app_id is None
+                ):
+                    dup = candidate
+                    break
+
         if dup:
             # Update status instead
             dup.status     = status
             dup.updated_at = now
+            if steam_app_id and dup.steam_app_id is None:
+                dup.steam_app_id = steam_app_id
+            if igdb_id and dup.igdb_id is None:
+                dup.igdb_id = igdb_id
+            if cover_url:
+                dup.cover_url = cover_url
             if playtime is not None:
                 dup.playtime_hours = float(playtime)
             if game_modes_json and not dup.game_modes:
@@ -340,6 +399,7 @@ def api_library_toggle_favorite(request, game_id):
 # API: who wants to play together for a game
 # ---------------------------------------------------------------------------
 
+@add_web_user_context
 @require_http_methods(["GET"])
 def api_play_together(request):
     """GET /api/library/play-together/?steam_app_id=X&igdb_id=Y&name=Z
@@ -351,15 +411,13 @@ def api_play_together(request):
     name         = (request.GET.get('name') or '').strip()[:200]
 
     with get_db_session() as db:
-        q = db.query(WebUserGame).filter_by(status='play_together')
-        if steam_app_id:
-            q = q.filter_by(steam_app_id=steam_app_id)
-        elif igdb_id:
-            q = q.filter_by(igdb_id=igdb_id)
-        elif name:
-            q = q.filter(WebUserGame.name.ilike(f'%{name}%'))
-        else:
+        if not steam_app_id and not igdb_id and not name:
             return JsonResponse({'error': 'Provide steam_app_id, igdb_id, or name.'}, status=400)
+        q = _filter_public_players(
+            _filter_game_identity(
+                db.query(WebUserGame), steam_app_id, igdb_id, name
+            )
+        ).filter(WebUserGame.status == 'play_together')
 
         entries = q.limit(50).all()
         user_ids = [e.web_user_id for e in entries]
@@ -369,20 +427,23 @@ def api_play_together(request):
         users = {u.id: u for u in db.query(WebUser).filter(
             WebUser.id.in_(user_ids),
             WebUser.is_banned == False,
+            WebUser.is_disabled == False,
             WebUser.is_hidden == False,
+            WebUser.email_verified == True,
+            WebUser.allow_discovery == True,
         ).all()}
 
         # Check mutual follow + allow_messages for the current viewer
         current_uid = request.web_user.id if request.web_user else None
         mutual_ids = set()
         if current_uid and user_ids:
-            i_follow = {r.followee_id for r in db.query(WebFollow.followee_id).filter(
+            i_follow = {r.following_id for r in db.query(WebFollow.following_id).filter(
                 WebFollow.follower_id == current_uid,
-                WebFollow.followee_id.in_(user_ids),
+                WebFollow.following_id.in_(user_ids),
             ).all()}
             they_follow = {r.follower_id for r in db.query(WebFollow.follower_id).filter(
                 WebFollow.follower_id.in_(user_ids),
-                WebFollow.followee_id == current_uid,
+                WebFollow.following_id == current_uid,
             ).all()}
             mutual_ids = i_follow & they_follow
 
@@ -413,7 +474,7 @@ def api_play_together(request):
 @require_http_methods(["GET"])
 def api_game_community_stats(request):
     """GET /api/library/game-stats/?steam_app_id=X&igdb_id=Y&name=Z
-    Returns counts per status for a game across all CH members.
+    Returns counts per status for a game across all QuestLog players.
     """
     steam_app_id = safe_int(request.GET.get('steam_app_id'), None)
     igdb_id      = safe_int(request.GET.get('igdb_id'), None)
@@ -421,14 +482,12 @@ def api_game_community_stats(request):
 
     with get_db_session() as db:
         def _count(status):
-            q = db.query(WebUserGame).filter_by(status=status)
-            if steam_app_id:
-                q = q.filter_by(steam_app_id=steam_app_id)
-            elif igdb_id:
-                q = q.filter_by(igdb_id=igdb_id)
-            elif name:
-                q = q.filter(WebUserGame.name.ilike(f'%{name}%'))
-            return q.count()
+            q = _filter_public_players(
+                _filter_game_identity(
+                    db.query(WebUserGame), steam_app_id, igdb_id, name
+                )
+            ).filter(WebUserGame.status == status)
+            return q.with_entities(WebUserGame.web_user_id).distinct().count()
 
         playing      = _count('playing')
         played       = _count('played')
@@ -459,6 +518,7 @@ def api_game_community_stats(request):
 # API: find players by game (discover page)
 # ---------------------------------------------------------------------------
 
+@add_web_user_context
 @require_http_methods(["GET"])
 def api_find_players(request):
     """GET /api/library/find-players/?steam_app_id=X&igdb_id=Y&name=Z&play_together_only=1"""
@@ -471,34 +531,42 @@ def api_find_players(request):
         return JsonResponse({'error': 'Provide steam_app_id, igdb_id, or name.'}, status=400)
 
     with get_db_session() as db:
-        q = db.query(WebUserGame)
-        if steam_app_id:
-            q = q.filter_by(steam_app_id=steam_app_id)
-        elif igdb_id:
-            q = q.filter_by(igdb_id=igdb_id)
-        else:
-            q = q.filter(WebUserGame.name.ilike(f'%{name}%'))
+        q = _filter_public_players(
+            _filter_game_identity(
+                db.query(WebUserGame), steam_app_id, igdb_id, name
+            )
+        )
+        if request.web_user:
+            q = q.filter(WebUserGame.web_user_id != request.web_user.id)
         if play_together_only:
-            q = q.filter_by(status='play_together')
+            q = q.filter(WebUserGame.status == 'play_together')
         else:
-            q = q.filter(WebUserGame.status.in_(['playing', 'play_together']))
+            # The page promises players who have the game. Keep every library
+            # status visible; the UI labels Playing, Played, Backlog, and Play
+            # Together separately.
+            q = q.filter(WebUserGame.status.in_(VALID_STATUSES))
 
-        entries = q.limit(100).all()
+        entries = q.limit(200).all()
         user_ids = list({e.web_user_id for e in entries})
         if not user_ids:
-            return JsonResponse({'success': True, 'players': []})
+            return JsonResponse({'success': True, 'players': [], 'count': 0})
 
         users = {u.id: u for u in db.query(WebUser).filter(
             WebUser.id.in_(user_ids),
             WebUser.is_banned == False,
+            WebUser.is_disabled == False,
             WebUser.is_hidden == False,
+            WebUser.email_verified == True,
+            WebUser.allow_discovery == True,
         ).all()}
 
         # Build one entry per user (take most relevant status)
         user_entries = {}
+        status_priority = {'play_together': 0, 'playing': 1, 'played': 2, 'backlog': 3}
         for e in entries:
             uid = e.web_user_id
-            if uid not in user_entries or e.status == 'play_together':
+            current = user_entries.get(uid)
+            if current is None or status_priority.get(e.status, 4) < status_priority.get(current.status, 4):
                 user_entries[uid] = e
 
         players = []
@@ -516,10 +584,14 @@ def api_find_players(request):
                 'playtime_hours': e.playtime_hours,
             })
 
-        # Sort: play_together first, then by playtime desc
-        players.sort(key=lambda p: (0 if p['status'] == 'play_together' else 1, -(p['playtime_hours'] or 0)))
+        # Sort people looking to group first, then current players, then owned
+        # library states, with playtime as the tie-breaker.
+        players.sort(key=lambda p: (
+            status_priority.get(p['status'], 4),
+            -(p['playtime_hours'] or 0),
+        ))
 
-    return JsonResponse({'success': True, 'players': players})
+    return JsonResponse({'success': True, 'players': players, 'count': len(players)})
 
 
 # ---------------------------------------------------------------------------
@@ -611,7 +683,7 @@ def _maybe_trigger_nudge(game_id, user_id, steam_app_id, igdb_id, name, status):
                         notification_type='play_together_nudge',
                         target_type='game',
                         target_id=0,
-                        message=f"{count} CH members want to play {name} together - create a group!",
+                        message=f"{count} QuestLog players want to play {name} together - create a group!",
                         is_read=False,
                         created_at=now,
                     )
@@ -642,7 +714,7 @@ def _maybe_trigger_nudge(game_id, user_id, steam_app_id, igdb_id, name, status):
 @require_http_methods(["GET"])
 def api_library_game_owners(request):
     """GET /api/library/game-owners/?names=Game1|Game2|...
-    Returns how many CH members have each game in their library (any status).
+    Returns how many QuestLog players have each game in their library (any status).
     Used for the "X others own this" badge on the library shelf.
     Max 20 game names. Adult games are excluded server-side.
     """
@@ -670,12 +742,8 @@ def api_library_game_owners(request):
 
         counts = {}
         for name in names:
-            q = db.query(WebUserGame).join(
-                WebUser, WebUser.id == WebUserGame.web_user_id
-            ).filter(
-                WebUserGame.name.ilike(name),
-                WebUser.is_banned == False,
-                WebUser.is_hidden == False,
+            q = _filter_public_players(
+                _filter_game_identity(db.query(WebUserGame), name=name)
             )
             if current_uid:
                 q = q.filter(WebUserGame.web_user_id != current_uid)
@@ -684,7 +752,7 @@ def api_library_game_owners(request):
                     (WebUserGame.steam_app_id == None) |
                     (~WebUserGame.steam_app_id.in_(adult_ids))
                 )
-            counts[name] = q.count()
+            counts[name] = q.with_entities(WebUserGame.web_user_id).distinct().count()
 
     return JsonResponse({'ok': True, 'counts': counts})
 
@@ -704,6 +772,9 @@ def api_library_game_communities(request):
     with get_db_session() as db:
         communities = db.query(WebCommunity).filter(
             WebCommunity.allow_discovery == True,
+            WebCommunity.is_active == True,
+            WebCommunity.is_banned == False,
+            WebCommunity.platform != PlatformType.MATRIX,
             WebCommunity.games != None,
             WebCommunity.games != '[]',
         ).all()
@@ -714,7 +785,7 @@ def api_library_game_communities(request):
                 games_list = json.loads(c.games or '[]')
             except (ValueError, TypeError):
                 continue
-            if any(name_lower in g.lower() for g in games_list if isinstance(g, str)):
+            if any(name_lower == g.strip().lower() for g in games_list if isinstance(g, str)):
                 matched.append({
                     'id': c.id,
                     'name': c.name,
@@ -755,28 +826,70 @@ def api_library_sync_steam(request):
         return JsonResponse({'ok': False, 'error': 'Could not fetch Steam library. Make sure your Steam profile is set to Public in Steam privacy settings.'}, status=502)
 
     if not games:
-        return JsonResponse({'ok': True, 'added': 0, 'skipped': 0})
+        return JsonResponse({'ok': True, 'added': 0, 'merged': 0, 'skipped': 0, 'total': 0})
 
     added = 0
+    merged = 0
     skipped = 0
     now = int(time.time())
 
     with get_db_session() as db:
-        existing_app_ids = {
-            r[0] for r in db.execute(
-                text('SELECT steam_app_id FROM web_user_games WHERE web_user_id = :uid AND steam_app_id IS NOT NULL'),
-                {'uid': viewer.id}
-            ).fetchall()
+        user_games = db.query(WebUserGame).filter(
+            WebUserGame.web_user_id == viewer.id,
+        ).all()
+        existing_games = {
+            game.steam_app_id: game
+            for game in user_games
+            if game.steam_app_id is not None
         }
+        manual_games_by_name = {}
+        for game in user_games:
+            if game.steam_app_id is None:
+                key = re.sub(r'\s+', ' ', (game.name or '').strip()).casefold()
+                if key:
+                    manual_games_by_name.setdefault(key, []).append(game)
 
         for g in games:
-            app_id = g.get('app_id')
+            app_id = safe_int(g.get('app_id'), None)
             name = (g.get('name') or '').strip()[:200]
             if not app_id or not name:
                 skipped += 1
                 continue
-            if app_id in existing_app_ids:
+            if app_id in existing_games:
+                existing_game = existing_games[app_id]
+                existing_game.name = name
+                # Keep an IGDB fallback once a missing Steam portrait has been
+                # repaired. A later Steam sync must not replace it with the
+                # same broken Steam URL again.
+                if not existing_game.cover_url:
+                    existing_game.cover_url = _steam_cover(app_id)
+                existing_game.playtime_hours = (
+                    float(g.get('playtime_hours'))
+                    if g.get('playtime_hours') is not None else None
+                )
                 skipped += 1
+                continue
+
+            # A game may have been added manually or from IGDB before Steam
+            # was connected. Claim that exact-name row instead of creating a
+            # second card. Rows that already have a different Steam app ID are
+            # intentionally kept separate (remasters and legacy releases often
+            # share the same store title).
+            normalized_name = re.sub(r'\s+', ' ', name).casefold()
+            manual_candidates = manual_games_by_name.get(normalized_name) or []
+            if manual_candidates:
+                existing_game = manual_candidates.pop(0)
+                existing_game.steam_app_id = app_id
+                existing_game.name = name
+                if not existing_game.cover_url:
+                    existing_game.cover_url = _steam_cover(app_id)
+                existing_game.playtime_hours = (
+                    float(g.get('playtime_hours'))
+                    if g.get('playtime_hours') is not None else None
+                )
+                existing_game.platform = existing_game.platform or 'PC'
+                existing_games[app_id] = existing_game
+                merged += 1
                 continue
 
             playtime = g.get('playtime_hours')
@@ -795,12 +908,18 @@ def api_library_sync_steam(request):
                 updated_at=now,
             )
             db.add(game)
-            existing_app_ids.add(app_id)
+            existing_games[app_id] = game
             added += 1
 
         db.commit()
 
-    return JsonResponse({'ok': True, 'added': added, 'skipped': skipped})
+    return JsonResponse({
+        'ok': True,
+        'added': added,
+        'merged': merged,
+        'skipped': skipped,
+        'total': len(games),
+    })
 
 
 # ---------------------------------------------------------------------------
@@ -848,10 +967,10 @@ def api_steam_sync_achievements(request):
                 continue
 
             try:
-                resp = http_requests.get(
+                resp = steam_api_get(
                     f'{STEAM_API}/ISteamUserStats/GetPlayerAchievements/v1/',
+                    STEAM_API_KEY,
                     params={
-                        'key': STEAM_API_KEY,
                         'steamid': viewer.steam_id,
                         'appid': app_id,
                         'l': 'english',
@@ -868,9 +987,10 @@ def api_steam_sync_achievements(request):
             # Fetch achievement schema for icons (GetSchemaForGame returns icon hash per achievement)
             icon_map = {}
             try:
-                schema_resp = http_requests.get(
+                schema_resp = steam_api_get(
                     f'{STEAM_API}/ISteamUserStats/GetSchemaForGame/v2/',
-                    params={'key': STEAM_API_KEY, 'appid': app_id, 'l': 'english'},
+                    STEAM_API_KEY,
+                    params={'appid': app_id, 'l': 'english'},
                     timeout=5,
                 )
                 schema_achs = (
@@ -1120,6 +1240,51 @@ def api_steam_showcase_save(request):
 
 
 _cover_fallback_cache = {}  # simple in-memory cache: name -> url
+_GENERIC_COVER_FALLBACK = (
+    '/static/questlog_web/img/game-cover-placeholder.svg'
+)
+
+
+def _cover_search_names(name):
+    """Return useful IGDB queries for Steam test, demo, and beta titles."""
+    names = [name]
+    cleaned = re.sub(
+        r'\s*[\(\[]\s*(?:public\s+test\s+realm|ptr|playtest|'
+        r'public\s+test|technical\s+test|closed\s+beta|open\s+beta|'
+        r'beta|demo|test\s+server)\s*[\)\]]\s*$',
+        '',
+        name,
+        flags=re.IGNORECASE,
+    ).strip()
+    if cleaned and cleaned.casefold() != name.casefold():
+        names.append(cleaned)
+    return names
+
+
+def _normalized_game_title(value):
+    return re.sub(r'[^a-z0-9]+', '', str(value or '').casefold())
+
+
+def _best_igdb_cover(results, requested_name, steam_app_id=None):
+    """Prefer the exact IGDB title so editions do not borrow each other's art."""
+    with_cover = [game for game in (results or []) if game.cover_url]
+    if not with_cover:
+        return None
+    requested = _normalized_game_title(requested_name)
+    exact = [
+        game for game in with_cover
+        if _normalized_game_title(game.name) == requested
+    ]
+    if exact:
+        return exact[0]
+    if steam_app_id:
+        steam_match = [
+            game for game in with_cover
+            if safe_int(getattr(game, 'steam_id', None), None) == steam_app_id
+        ]
+        if steam_match:
+            return steam_match[0]
+    return with_cover[0]
 
 
 @ratelimit(key='ip', rate='60/h', method='GET', block=True)
@@ -1135,21 +1300,32 @@ def api_cover_fallback(request):
     if not name:
         return JsonResponse({'error': 'name required'}, status=400)
 
-    cache_key = name.lower()
+    cache_key = f'{name.casefold()}:{steam_app_id or ""}'
     if cache_key in _cover_fallback_cache:
         url = _cover_fallback_cache[cache_key]
         if url:
             return HttpResponseRedirect(url)
-        return JsonResponse({'error': 'no cover'}, status=404)
+        return HttpResponseRedirect(_GENERIC_COVER_FALLBACK)
 
     url = None
     try:
         loop = asyncio.new_event_loop()
         from app.utils.igdb import search_games as _igdb_search
-        results = loop.run_until_complete(_igdb_search(name, limit=1))
-        loop.close()
-        if results and results[0].cover_url:
-            url = results[0].cover_url
+        try:
+            for search_name in _cover_search_names(name):
+                results = loop.run_until_complete(
+                    _igdb_search(search_name, limit=10)
+                )
+                game = _best_igdb_cover(results, search_name, steam_app_id)
+                if game:
+                    url = normalize_game_artwork_url(
+                        game.cover_url,
+                        steam_app_id,
+                    )
+                    if url:
+                        break
+        finally:
+            loop.close()
     except Exception:
         pass
 
@@ -1161,13 +1337,13 @@ def api_cover_fallback(request):
             with get_db_session() as db:
                 db.execute(text(
                     "UPDATE web_user_games SET cover_url = :url WHERE LOWER(name) = :name AND (cover_url IS NULL OR cover_url NOT LIKE 'https://images.igdb.com%')"
-                ), {'url': url, 'name': cache_key})
+                ), {'url': url, 'name': name.casefold()})
                 db.commit()
         except Exception:
             pass
         return HttpResponseRedirect(url)
 
-    return JsonResponse({'error': 'no cover found'}, status=404)
+    return HttpResponseRedirect(_GENERIC_COVER_FALLBACK)
 
 
 def _emit_ticker(user_id, name, status, steam_app_id):

@@ -17,6 +17,9 @@ from django.conf import settings
 from urllib.parse import urlencode
 import logging
 
+from app.security_logging import safe_exception_summary
+from app.utils.secure_http import google_api_headers
+
 logger = logging.getLogger(__name__)
 
 
@@ -94,14 +97,14 @@ class YouTubeService:
                 'client_secret': self.client_secret,
                 'redirect_uri': self.redirect_uri,
                 'grant_type': 'authorization_code',
-            })
+            }, timeout=10)
 
             response.raise_for_status()
             return response.json()
 
         except requests.RequestException as e:
-            logger.error(f"YouTube token exchange failed: {e}")
-            raise YouTubeAPIError(f"Failed to exchange code for tokens: {e}")
+            logger.error("YouTube token exchange failed: %s", safe_exception_summary(e))
+            raise YouTubeAPIError("Failed to exchange code for tokens") from e
 
     def refresh_access_token(self, refresh_token: str) -> Dict[str, Any]:
         """
@@ -125,14 +128,14 @@ class YouTubeService:
                 'client_secret': self.client_secret,
                 'refresh_token': refresh_token,
                 'grant_type': 'refresh_token',
-            })
+            }, timeout=10)
 
             response.raise_for_status()
             return response.json()
 
         except requests.RequestException as e:
-            logger.error(f"YouTube token refresh failed: {e}")
-            raise YouTubeAPIError(f"Failed to refresh access token: {e}")
+            logger.error("YouTube token refresh failed: %s", safe_exception_summary(e))
+            raise YouTubeAPIError("Failed to refresh access token") from e
 
     # =========================================================================
     # Channel Information
@@ -166,7 +169,8 @@ class YouTubeService:
                 params={
                     'part': 'snippet,statistics',
                     'mine': 'true',
-                }
+                },
+                timeout=10,
             )
 
             response.raise_for_status()
@@ -234,7 +238,8 @@ class YouTubeService:
                     'part': 'snippet,status,contentDetails',
                     'mine': 'true',
                     'maxResults': 5,
-                }
+                },
+                timeout=10,
             )
 
             response.raise_for_status()
@@ -298,14 +303,15 @@ class YouTubeService:
         try:
             search_resp = requests.get(
                 f"{self.API_BASE_URL}/search",
+                headers=google_api_headers(self.api_key),
                 params={
                     'part': 'snippet',
                     'channelId': channel_id,
                     'eventType': 'live',
                     'type': 'video',
                     'maxResults': 1,
-                    'key': self.api_key,
-                }
+                },
+                timeout=10,
             )
             search_resp.raise_for_status()
             search_data = search_resp.json()
@@ -319,11 +325,12 @@ class YouTubeService:
 
             video_resp = requests.get(
                 f"{self.API_BASE_URL}/videos",
+                headers=google_api_headers(self.api_key),
                 params={
                     'part': 'snippet,liveStreamingDetails,statistics',
                     'id': video_id,
-                    'key': self.api_key,
-                }
+                },
+                timeout=10,
             )
             video_resp.raise_for_status()
             video_data = video_resp.json()
@@ -376,11 +383,12 @@ class YouTubeService:
         try:
             response = requests.get(
                 f"{self.API_BASE_URL}/videoCategories",
+                headers=google_api_headers(self.api_key),
                 params={
                     'part': 'snippet',
                     'id': category_id,
-                    'key': self.api_key,  # Use API key for public data
-                }
+                },
+                timeout=10,
             )
 
             response.raise_for_status()
@@ -439,7 +447,8 @@ class YouTubeService:
                 params={
                     'part': 'contentDetails',
                     'id': channel_id,
-                }
+                },
+                timeout=10,
             )
 
             response.raise_for_status()
@@ -455,7 +464,8 @@ class YouTubeService:
                     'part': 'snippet,contentDetails',
                     'playlistId': uploads_playlist_id,
                     'maxResults': max_results,
-                }
+                },
+                timeout=10,
             )
 
             playlist_response.raise_for_status()
@@ -477,7 +487,8 @@ class YouTubeService:
                 params={
                     'part': 'snippet,contentDetails,statistics',
                     'id': ','.join(video_ids),
-                }
+                },
+                timeout=10,
             )
 
             videos_response.raise_for_status()

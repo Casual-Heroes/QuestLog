@@ -5,7 +5,7 @@
 
 {% block guild_content %}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const csrfToken = '{{ csrf_token }}';
 </script>
 {% include "questlog/partials/discord_resource_selects.html" %}
@@ -41,7 +41,7 @@ const csrfToken = '{{ csrf_token }}';
       <h2 class="text-xl font-bold text-white">
         <i class="fas fa-list text-gray-400 mr-2"></i>Reaction Role Menus
       </h2>
-      <button onclick="openMenuModal()" class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="openMenuModal()" class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-plus mr-2"></i>New Menu
       </button>
     </div>
@@ -89,12 +89,12 @@ const csrfToken = '{{ csrf_token }}';
         </h3>
         <p class="text-gray-400 text-sm" id="menuModalSubtitle">Attach emoji to roles and connect to an existing message.</p>
       </div>
-      <button onclick="closeMenuModal()" class="text-gray-500 hover:text-white transition">
+      <button data-csp-click="closeMenuModal()" class="text-gray-500 hover:text-white transition">
         <i class="fas fa-times text-lg"></i>
       </button>
     </div>
 
-    <form id="menuForm" onsubmit="saveMenu(event)">
+    <form id="menuForm" data-csp-submit="saveMenu(event)">
       <div class="grid md:grid-cols-2 gap-4">
         <div>
           <label class="block text-sm text-gray-400 mb-1">Channel</label>
@@ -114,7 +114,7 @@ const csrfToken = '{{ csrf_token }}';
       <div class="mt-5">
         <div class="flex items-center justify-between mb-2">
           <h4 class="text-white font-semibold text-sm">Role Options</h4>
-          <button type="button" onclick="addRoleRow()" class="text-yellow-400 hover:text-yellow-300 text-sm font-medium">
+          <button type="button" data-csp-click="addRoleRow()" class="text-yellow-400 hover:text-yellow-300 text-sm font-medium">
             <i class="fas fa-plus mr-1"></i>Add Role
           </button>
         </div>
@@ -122,7 +122,7 @@ const csrfToken = '{{ csrf_token }}';
       </div>
 
       <div class="flex items-center justify-end gap-3 mt-6">
-        <button type="button" onclick="closeMenuModal()" class="px-4 py-2 rounded-lg bg-neutral-800 text-gray-300 hover:bg-neutral-700 transition">
+        <button type="button" data-csp-click="closeMenuModal()" class="px-4 py-2 rounded-lg bg-neutral-800 text-gray-300 hover:bg-neutral-700 transition">
           Cancel
         </button>
         <button type="submit" id="saveMenuBtn" class="px-5 py-2 rounded-lg bg-yellow-600 hover:bg-yellow-500 text-white font-medium transition">
@@ -135,7 +135,7 @@ const csrfToken = '{{ csrf_token }}';
 
 {{ reaction_menus|json_script:"reaction-menus-data" }}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const guildId = '{{ guild.id }}';
 let menus = [];
 let channels = [];
@@ -167,7 +167,7 @@ function renderMenus() {
         <i class="fas fa-inbox text-6xl text-gray-700 mb-4"></i>
         <h3 class="text-xl font-semibold text-gray-400 mb-2">No Reaction Role Menus</h3>
         <p class="text-gray-500 mb-6">Get started by creating your first reaction role menu!</p>
-        <button onclick="openMenuModal()" class="bg-yellow-600 hover:bg-yellow-700 text-white px-6 py-3 rounded-lg font-medium transition">
+        <button data-csp-click="openMenuModal()" class="bg-yellow-600 hover:bg-yellow-700 text-white px-6 py-3 rounded-lg font-medium transition">
           <i class="fas fa-plus mr-2"></i>Create Your First Menu
         </button>
       </div>
@@ -208,10 +208,10 @@ function renderMenus() {
         </div>
 
         <div class="flex items-center gap-3">
-          <button onclick="openEditMenu('${menu.message_id}')" class="text-blue-400 hover:text-blue-300 text-sm font-medium">
+          <button data-csp-click="openEditMenu('${menu.message_id}')" class="text-blue-400 hover:text-blue-300 text-sm font-medium">
             <i class="fas fa-edit mr-1"></i>Edit
           </button>
-          <button onclick="deleteMenu('${menu.message_id}')" class="text-red-400 hover:text-red-300 text-sm font-medium">
+          <button data-csp-click="deleteMenu('${menu.message_id}')" class="text-red-400 hover:text-red-300 text-sm font-medium">
             <i class="fas fa-trash mr-1"></i>Delete
           </button>
         </div>
@@ -277,7 +277,7 @@ function addRoleRow(roleData = null) {
       <input type="text" class="exclusive-input w-full bg-neutral-900 border border-neutral-700 rounded px-3 py-2 text-white focus:outline-none focus:border-yellow-500 text-sm" placeholder="Exclusive group (optional)" value="${roleData && roleData.exclusive_group ? escapeHtml(roleData.exclusive_group) : ''}">
     </div>
     <div class="flex items-center justify-end">
-      <button type="button" class="text-red-400 hover:text-red-300 text-sm font-medium" onclick="removeRoleRow(this)">
+      <button type="button" class="text-red-400 hover:text-red-300 text-sm font-medium" data-csp-click="removeRoleRow(this)">
         <i class="fas fa-times mr-1"></i>Remove
       </button>
     </div>

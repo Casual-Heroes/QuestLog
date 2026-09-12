@@ -1,0 +1,69 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Boss walls | QuestLog Intelligence{% endblock %}
+
+{% block web_content %}
+<div class="mx-auto max-w-6xl px-4 py-7 sm:px-6">
+  <div class="mb-5 flex flex-wrap items-center gap-2 text-xs text-gray-600">
+    <a href="/soulslike/" class="transition hover:text-gray-300">SoulsLike Hub</a><span>/</span>
+    <a href="/soulslike/runs/{{ run_token }}/" class="transition hover:text-gray-300">{{ analysis.run_name }}</a><span>/</span>
+    <span class="text-gray-400">Boss walls</span>
+    <a href="/soulslike/intelligence/sessions/{{ run_token }}/" class="ml-auto font-bold text-cyan-400 transition hover:text-cyan-300"><i class="fas fa-stopwatch mr-1"></i>Compare sessions</a>
+  </div>
+
+  <section class="relative overflow-hidden rounded-3xl border border-red-500/25 bg-gradient-to-br from-red-950/45 via-neutral-950 to-amber-950/25 p-6 sm:p-9">
+    <div class="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-red-500/10 blur-3xl"></div>
+    <div class="relative max-w-3xl">
+      <p class="text-[10px] font-black uppercase tracking-[0.24em] text-red-300">QuestLog Intelligence · {{ analysis.game_label }}</p>
+      <h1 class="mt-2 text-3xl font-black text-white sm:text-5xl">What is stopping this run?</h1>
+      <p class="mt-3 max-w-2xl text-sm leading-6 text-gray-300">QuestLog follows boss-attributed deaths, clears, survival, play sessions, and build changes. It only calls something a wall when the recorded evidence crosses a clear threshold.</p>
+    </div>
+  </section>
+
+  <section class="mt-5 rounded-2xl border {% if analysis.conclusion.status == 'wall' %}border-red-500/35 bg-red-950/20{% elif analysis.conclusion.status == 'breakthrough' %}border-emerald-500/30 bg-emerald-950/15{% else %}border-amber-500/25 bg-amber-950/10{% endif %} p-5 sm:p-6">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div><p class="text-[10px] font-black uppercase tracking-[0.18em] {% if analysis.conclusion.status == 'wall' %}text-red-300{% elif analysis.conclusion.status == 'breakthrough' %}text-emerald-300{% else %}text-amber-300{% endif %}">Current read</p><h2 class="mt-1 text-2xl font-black text-white">{{ analysis.conclusion.title }}</h2><p class="mt-2 text-sm leading-6 text-gray-400">{{ analysis.conclusion.body }}</p></div>
+      <div class="flex gap-2"><span class="rounded-full border border-white/10 bg-black/25 px-3 py-1 text-[10px] font-bold text-gray-300">{{ analysis.encounters_with_evidence }} tracked encounter{{ analysis.encounters_with_evidence|pluralize }}</span><span class="rounded-full border border-red-500/20 bg-red-950/30 px-3 py-1 text-[10px] font-bold text-red-300">{{ analysis.wall_count }} wall{{ analysis.wall_count|pluralize }}</span></div>
+    </div>
+  </section>
+
+  {% if analysis.walls %}
+  <section class="mt-5">
+    <div><p class="text-[10px] font-black uppercase tracking-[0.18em] text-red-300">Active pressure</p><h2 class="mt-1 text-xl font-black text-white">Fights still in front of you</h2></div>
+    <div class="mt-4 space-y-4">
+      {% for boss in analysis.walls %}
+      <article class="overflow-hidden rounded-2xl border {% if boss.stuck %}border-red-500/30 bg-red-950/10{% else %}border-neutral-800 bg-neutral-900/60{% endif %}">
+        <div class="p-5">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><h3 class="text-lg font-black text-white">{{ boss.name }}</h3>{% if boss.focused %}<span class="rounded-full bg-red-500/15 px-2 py-0.5 text-[9px] font-black uppercase text-red-300">Focused now</span>{% endif %}</div><p class="mt-1 text-xs text-gray-500">{{ boss.region|default:"Region not recorded" }}{% if boss.tier %} · {{ boss.tier|title }}{% endif %}</p></div>
+            <div class="text-right"><p class="text-sm font-black {% if boss.stuck %}text-red-300{% else %}text-amber-300{% endif %}">{{ boss.severity_label }}</p><p class="mt-1 text-[10px] text-gray-500">{{ boss.confidence_label }}</p></div>
+          </div>
+          <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div class="rounded-xl border border-white/5 bg-black/20 p-3"><p class="text-2xl font-black text-white">{{ boss.recorded_deaths }}</p><p class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Boss deaths</p></div>
+            <div class="rounded-xl border border-white/5 bg-black/20 p-3"><p class="text-2xl font-black text-white">{{ boss.observed_attempts }}</p><p class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Observed attempts</p></div>
+            <div class="rounded-xl border border-white/5 bg-black/20 p-3"><p class="text-2xl font-black text-white">{{ boss.session_count }}</p><p class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Play sessions</p></div>
+            <div class="rounded-xl border border-white/5 bg-black/20 p-3"><p class="text-2xl font-black text-white">{{ boss.revision_evidence|length }}</p><p class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Build comparisons</p></div>
+          </div>
+          <p class="mt-3 text-[10px] leading-5 text-gray-500">{{ boss.confidence_reason }}</p>
+        </div>
+
+        {% if boss.sessions or boss.revision_evidence %}
+        <div class="grid border-t border-neutral-800 lg:grid-cols-2 lg:divide-x lg:divide-neutral-800">
+          <div class="p-5"><p class="text-[10px] font-black uppercase tracking-[0.16em] text-cyan-300">Across sessions</p>{% if boss.sessions %}<div class="mt-3 space-y-2">{% for session in boss.sessions %}<div class="rounded-lg border border-white/5 bg-black/20 p-3"><div class="flex justify-between gap-3"><p class="text-xs font-bold text-white">{{ session.started_label }}{% if session.is_live %} · Live{% endif %}</p><p class="text-xs font-black {% if session.cleared %}text-emerald-400{% else %}text-red-300{% endif %}">{% if session.cleared %}Cleared{% else %}{{ session.deaths }} deaths{% endif %}</p></div><p class="mt-1 text-[10px] text-gray-500">Average recorded survival: {{ session.average_survival_label }}</p>{% if session.builds %}<p class="mt-1 text-[10px] text-violet-300">{% for build in session.builds %}{{ build.name }}{% if build.version %} · Version {{ build.version }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}</div>{% endfor %}</div>{% else %}<p class="mt-3 text-xs leading-5 text-gray-600">This run predates durable session boundaries, so QuestLog can show total boss pressure but not split it honestly by sitting.</p>{% endif %}</div>
+          <div class="p-5"><p class="text-[10px] font-black uppercase tracking-[0.16em] text-violet-300">Across build revisions</p>{% if boss.revision_evidence %}<div class="mt-3 space-y-2">{% for revision in boss.revision_evidence %}<div class="rounded-lg border border-violet-500/15 bg-violet-950/10 p-3"><p class="text-xs font-black {% if revision.signal == 'cleared_after_revision' or revision.signal == 'fewer_deaths' %}text-emerald-300{% elif revision.signal == 'more_deaths' %}text-amber-300{% else %}text-gray-300{% endif %}">{{ revision.signal_label }}</p><p class="mt-1 text-[10px] text-gray-400">{{ revision.before_build }} → {{ revision.after_build }}</p><p class="mt-1 text-[10px] text-gray-500">Deaths: {{ revision.before_deaths }} before → {{ revision.after_deaths }} after</p></div>{% endfor %}</div>{% else %}<p class="mt-3 text-xs leading-5 text-gray-600">No comparable boss evidence exists on both sides of a saved build revision yet.</p>{% endif %}</div>
+        </div>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% else %}
+  <section class="mt-5 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-8 text-center"><i class="fas fa-bullseye text-3xl text-gray-700"></i><h2 class="mt-3 text-lg font-black text-white">No active boss pressure recorded.</h2><p class="mx-auto mt-2 max-w-xl text-sm leading-6 text-gray-500">Choose a focused boss on the run page or in your connected tracker. Future deaths and clears will attach to that encounter instead of becoming anonymous run totals.</p></section>
+  {% endif %}
+
+  {% if analysis.conquered %}
+  <section class="mt-5 rounded-2xl border border-emerald-500/20 bg-emerald-950/10 p-5"><p class="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-300">Breakthroughs</p><h2 class="mt-1 text-lg font-black text-white">Walls you got through</h2><div class="mt-4 grid gap-3 md:grid-cols-2">{% for boss in analysis.conquered %}<article class="rounded-xl border border-emerald-500/15 bg-black/20 p-4"><div class="flex justify-between gap-3"><h3 class="text-sm font-black text-white">{{ boss.name }}</h3><span class="text-xs font-black text-emerald-400">Cleared</span></div><p class="mt-2 text-xs text-gray-500">{{ boss.recorded_deaths }} recorded death{{ boss.recorded_deaths|pluralize }} before the clear{% if boss.session_count %} · {{ boss.session_count }} session{{ boss.session_count|pluralize }}{% endif %}</p>{% if boss.defeated_label %}<p class="mt-1 text-[10px] text-gray-600">{{ boss.defeated_label }}</p>{% endif %}</article>{% endfor %}</div></section>
+  {% endif %}
+
+  <details class="mt-5 rounded-2xl border border-neutral-800 bg-neutral-950/60 p-5"><summary class="cursor-pointer text-sm font-bold text-gray-300">What counts as a boss wall?</summary><div class="mt-4 space-y-3 text-xs leading-5 text-gray-500"><p><strong class="text-gray-300">Observed attempt:</strong> {{ analysis.definitions.observed_attempt }}</p><p><strong class="text-gray-300">Wall:</strong> {{ analysis.definitions.wall }}</p><p><strong class="text-gray-300">Evidence strength:</strong> {{ analysis.definitions.confidence }}</p><p><strong class="text-gray-300">Build revisions:</strong> {{ analysis.definitions.build_revision }}</p><p class="font-mono text-[10px] text-gray-700">Contract {{ analysis.schema_version }}</p></div></details>
+</div>
+{% endblock %}

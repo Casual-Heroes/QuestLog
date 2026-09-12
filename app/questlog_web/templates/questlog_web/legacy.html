@@ -1,14 +1,19 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
-{% block title %}Legacy Mark | QuestLog{% endblock %}
+{% block title %}Legacy Rank | QuestLog{% endblock %}
 
 {% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-3a2a84d2b764] { top: 0px; left: 0; }
+</style>
+
 <div class="max-w-3xl mx-auto px-4 py-8">
 
   <!-- Header -->
   <div class="mb-8 text-center">
-    <h1 class="text-3xl font-extrabold text-white mb-1">Legacy Mark</h1>
-    <p class="text-gray-400 text-sm">Your impact across the Casual Heroes community.<br>Legacy is earned - never bought.</p>
+    <h1 class="text-3xl font-extrabold text-white mb-1">Legacy Rank</h1>
+    <p class="text-gray-400 text-sm">The legacy you build and leave behind in the QuestLog community.</p>
   </div>
 
   <!-- Current Mark Card -->
@@ -24,9 +29,9 @@
     <div class="flex-1 w-full">
       <div class="flex items-center gap-2 mb-1">
         <span class="text-2xl font-extrabold {{ current_mark.color }}">{{ current_mark.name }}</span>
-        <span class="text-xs text-gray-500 uppercase tracking-wider font-semibold">Legacy Mark</span>
+        <span class="text-xs text-gray-500 uppercase tracking-wider font-semibold">Legacy Rank</span>
       </div>
-      <p class="text-4xl font-black text-white mb-3">{{ score }} <span class="text-sm text-gray-400 font-normal">Legacy</span></p>
+      <p class="text-4xl font-black text-white mb-3">{{ score }} <span class="text-sm text-gray-400 font-normal">rank points</span></p>
 
       {% if next_mark %}
       <div class="flex items-center justify-between text-xs text-gray-400 mb-1">
@@ -34,13 +39,42 @@
         <span class="{{ next_mark.color }} font-semibold">{{ next_mark.name }} in {{ points_to_next }} pts</span>
       </div>
       <div class="w-full bg-neutral-700 rounded-full h-2.5">
-        <div class="h-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-700"
-             style="width: {{ progress_pct }}%"></div>
+        <div class="h-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-700 csp-width-{{ progress_pct }}"></div>
       </div>
       {% else %}
       <div class="text-sm text-yellow-400 font-semibold flex items-center gap-2">
-        <i class="fas fa-crown"></i> Maximum Legacy Mark achieved
+        <i class="fas fa-crown"></i> Maximum Legacy Rank achieved
       </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if web_user %}
+  <div class="mb-8 rounded-2xl border {% if community_creation_access.allowed %}border-green-700/40 bg-green-950/10{% else %}border-purple-700/40 bg-purple-950/10{% endif %} p-5">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+      <div class="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 {% if community_creation_access.allowed %}bg-green-500/15 text-green-400{% else %}bg-purple-500/15 text-purple-300{% endif %}">
+        <i class="fas fa-{% if community_creation_access.allowed %}unlock{% else %}lock{% endif %}"></i>
+      </div>
+      <div class="flex-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-sm font-bold text-white">Create a Community</h2>
+          {% if community_creation_access.allowed %}
+          <span class="rounded-full bg-green-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-green-400">Unlocked</span>
+          {% else %}
+          <span class="rounded-full bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-purple-300">{{ community_creation_access.required }} Legacy</span>
+          {% endif %}
+        </div>
+        {% if community_creation_access.allowed %}
+        <p class="mt-1 text-xs leading-5 text-gray-400">You have built enough history on QuestLog to open and run a community.</p>
+        {% else %}
+        <p class="mt-1 text-xs leading-5 text-gray-400">You need {{ community_creation_access.needed }} more Legacy. This keeps public communities tied to members who have spent some real time here.</p>
+        {% endif %}
+      </div>
+      {% if community_creation_access.allowed %}
+      <a href="{% url 'questlog_web_community_register' %}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-2 text-xs font-semibold text-white transition">
+        <i class="fas fa-plus"></i>Create Community
+      </a>
       {% endif %}
     </div>
   </div>
@@ -49,7 +83,8 @@
   <!-- Mark Progress Track -->
   <div class="mb-10">
     <h2 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-5 px-1">All Marks</h2>
-    <div class="relative pt-14">
+    <div class="overflow-x-auto ql-scrollbar-thin pb-3">
+    <div class="relative min-w-[500px] pt-14">
       <!-- Connecting line background -->
       <div class="absolute top-24 left-0 right-0 h-0.5 bg-neutral-700 z-0 mx-10"></div>
 
@@ -81,10 +116,10 @@
 
       <!-- Avatar position indicator -->
       {% if web_user %}
-      <div id="legacy-avatar-pin" class="absolute z-20 flex flex-col items-center pointer-events-none" style="top: 0px; left: 0;">
+      <div id="legacy-avatar-pin" class="absolute z-20 flex flex-col items-center pointer-events-none" data-csp-style-3a2a84d2b764>
         <a href="{% url 'questlog_web_public_profile' web_user.username %}"
            class="pointer-events-auto flex flex-col items-center gap-0.5 group"
-           title="View your public Legacy profile">
+           title="View your public Legacy Rank">
           {% if web_user.avatar_url %}
           <img src="{{ web_user.avatar_url }}" alt="{{ web_user.username }}"
                class="w-9 h-9 rounded-full border-2 border-cyan-400 shadow-[0_0_10px_#22d3ee] object-cover group-hover:scale-110 transition-transform">
@@ -100,10 +135,11 @@
       </div>
       {% endif %}
     </div>
+    </div>
   </div>
 
   {% if web_user %}
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
   function positionLegacyPin() {
     var tier = {{ current_tier }};
     var pct  = {{ progress_pct }};
@@ -126,7 +162,7 @@
       pinX = curCenterX + (nxtCenterX - curCenterX) * (pct / 100);
     }
 
-    pin.style.left = (pinX - pin.offsetWidth / 2) + 'px';
+    cspSetStyle(pin, 'left', (pinX - pin.offsetWidth / 2) + 'px');
   }
 
   // Run after all images have loaded so getBoundingClientRect() is accurate
@@ -135,9 +171,83 @@
   </script>
   {% endif %}
 
-  <!-- Perks by Mark -->
+  {% include "questlog_web/partials/legacy_history.html" with is_public_legacy=False %}
+
+  <!-- Real unlocks -->
+  <section class="mb-10">
+    <div class="mb-4 flex items-end justify-between gap-4 px-1">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-wider text-purple-400">Legacy rewards</p>
+        <h2 class="mt-1 text-xl font-bold text-white">Your history should unlock something useful.</h2>
+      </div>
+      <a href="{% url 'questlog_web_legacy_hall' %}" class="hidden text-xs font-semibold text-cyan-400 hover:text-cyan-300 sm:inline-flex sm:items-center sm:gap-1.5">
+        Visit the Legacy Hall <i class="fas fa-arrow-right text-[9px]"></i>
+      </a>
+    </div>
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {% for reward in legacy_rewards %}
+      <article class="rounded-xl border p-4 {% if reward.unlocked %}border-purple-600/40 bg-purple-950/15{% else %}border-neutral-800 bg-neutral-900/40{% endif %}">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-bold {% if reward.unlocked %}text-white{% else %}text-gray-500{% endif %}">{{ reward.name }}</p>
+            <p class="text-[10px] font-semibold uppercase tracking-wider {% if reward.unlocked %}text-purple-300{% else %}text-gray-700{% endif %}">
+              {% if reward.threshold == 0 %}Starting rewards{% else %}{{ reward.threshold }} Legacy{% endif %}
+            </p>
+          </div>
+          {% if reward.unlocked %}
+          <span class="rounded-full bg-green-500/15 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-green-400">Unlocked</span>
+          {% else %}
+          <span class="rounded-full bg-neutral-800 px-2 py-1 text-[10px] font-bold text-gray-500">{{ reward.needed }} to go</span>
+          {% endif %}
+        </div>
+        <ul class="mt-3 space-y-2">
+          {% if reward.hero_points %}
+          <li class="flex items-start gap-2 text-xs font-semibold leading-5 {% if reward.unlocked %}text-yellow-300{% else %}text-gray-600{% endif %}">
+            <i class="fas fa-bolt mt-1 text-[9px]"></i>
+            <span>+{{ reward.hero_points }} Hero Points for reaching this milestone</span>
+          </li>
+          {% endif %}
+          {% for benefit in reward.rewards %}
+          <li class="flex items-start gap-2 text-xs leading-5 {% if reward.unlocked %}text-gray-300{% else %}text-gray-600{% endif %}">
+            <i class="fas fa-{% if reward.unlocked %}check text-green-500{% else %}lock text-gray-700{% endif %} mt-1 text-[9px]"></i>
+            <span>{{ benefit }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% if reward.hero_points %}
+        <p class="mt-3 border-t border-neutral-800 pt-3 text-[10px] leading-4 {% if reward.unlocked %}text-gray-500{% else %}text-gray-700{% endif %}">
+          Spend Hero Points on profile flairs and extra entries when a QuestLog giveaway allows them.
+        </p>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- XP milestones -->
+  <section class="mb-10 rounded-2xl border border-yellow-700/30 bg-yellow-950/10 p-5 sm:p-6">
+    <div class="flex items-start gap-3">
+      <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-yellow-500/15 text-yellow-400">
+        <i class="fas fa-bolt"></i>
+      </div>
+      <div>
+        <h2 class="text-base font-bold text-white">Level milestones now pay out more Hero Points.</h2>
+        <p class="mt-1 text-xs leading-5 text-gray-400">Normal level-ups still award Hero Points. These are extra one-time milestone rewards you can spend in the existing Flair Shop.</p>
+      </div>
+    </div>
+    <div class="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      {% for milestone in xp_milestone_rewards %}
+      <div class="rounded-xl border border-yellow-800/30 bg-neutral-950/60 p-3 text-center">
+        <p class="text-xs font-bold text-white">Level {{ milestone.level }}</p>
+        <p class="mt-1 text-sm font-extrabold text-yellow-400">+{{ milestone.hero_points }} HP</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Meaning by rank -->
   <div class="mb-10">
-    <h2 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-4 px-1">Perks by Mark</h2>
+    <h2 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-4 px-1">What each rank represents</h2>
     <div class="space-y-3">
       {% for mark in marks %}
       <div class="rounded-xl border {% if mark.is_unlocked %}{{ mark.border }} bg-neutral-800/60{% else %}border-neutral-800 bg-neutral-900/40{% endif %} overflow-hidden transition-all">
@@ -148,7 +258,7 @@
           <span class="font-bold text-sm {% if mark.is_unlocked %}{{ mark.color }}{% else %}text-gray-600{% endif %}">{{ mark.name }}</span>
           {% if not mark.is_unlocked %}
           <span class="ml-auto text-[10px] text-gray-600 font-semibold uppercase tracking-wider flex items-center gap-1">
-            <i class="fas fa-lock text-[9px]"></i> {{ mark.threshold }} Legacy
+            <i class="fas fa-lock text-[9px]"></i> {{ mark.threshold }} points
           </span>
           {% elif mark.is_current %}
           <span class="ml-auto text-[10px] bg-cyan-500/20 text-cyan-400 px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider">Current</span>
@@ -172,7 +282,7 @@
   <!-- How to Earn -->
   <div class="bg-neutral-800/40 border border-neutral-700 rounded-2xl p-6">
     <h2 class="text-sm font-bold text-white mb-4 flex items-center gap-2">
-      <i class="fas fa-bolt text-cyan-400"></i> How to Earn Legacy
+      <i class="fas fa-bolt text-cyan-400"></i> How to Earn Rank Points
     </h2>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
       <div>
@@ -190,7 +300,6 @@
           <li class="flex items-center justify-between"><span>Host a community event</span><span class="text-cyan-400 font-semibold">+20</span></li>
           <li class="flex items-center justify-between"><span>Clean record (30/60/90 days)</span><span class="text-cyan-400 font-semibold">+10/15/20</span></li>
           <li class="flex items-center justify-between"><span class="flex items-center gap-1"><i class="fas fa-dragon text-yellow-400/70 text-[10px]"></i> Win Most Helpful (monthly vote)</span><span class="text-cyan-400 font-semibold">+15</span></li>
-          <li class="flex items-center justify-between"><span class="flex items-center gap-1"><i class="fas fa-dragon text-orange-400/70 text-[10px]"></i> Win server MVP award</span><span class="text-cyan-400 font-semibold">+10</span></li>
         </ul>
         {% if web_user %}
         <a href="{% url 'questlog_web_legacy_nominate' %}"
@@ -199,33 +308,89 @@
         </a>
         {% endif %}
       </div>
-      <div>
-        <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">In CH Game Servers</p>
-        <ul class="space-y-1.5 text-xs text-gray-300">
-          <li class="flex items-center justify-between"><span>Revive another player</span><span class="text-cyan-400 font-semibold">+10</span></li>
-          <li class="flex items-center justify-between"><span>Trade to help another player</span><span class="text-cyan-400 font-semibold">+8</span></li>
-          <li class="flex items-center justify-between"><span>Complete a quest with others</span><span class="text-cyan-400 font-semibold">+5</span></li>
-          <li class="flex items-center justify-between"><span>Survive a bloodmoon (7DTD)</span><span class="text-cyan-400 font-semibold">+15</span></li>
-          <li class="flex items-center justify-between"><span>Help a new player</span><span class="text-cyan-400 font-semibold">+10</span></li>
-          <li class="flex items-center justify-between"><span>Report a confirmed griefer</span><span class="text-cyan-400 font-semibold">+20</span></li>
-          <li class="flex items-center justify-between"><span>Hours milestone on CH servers</span><span class="text-cyan-400 font-semibold">+20</span></li>
-          <li class="flex items-center justify-between"><span>Zero grief reports (30 days)</span><span class="text-cyan-400 font-semibold">+25</span></li>
-        </ul>
-        <p class="text-[10px] text-red-400/70 mt-4 flex items-start gap-1.5">
-          <i class="fas fa-exclamation-triangle flex-shrink-0 mt-0.5"></i>
-          Reports upheld: -20. Temp ban: -50. Perm ban: reset to 0.
+      <div class="rounded-xl border border-cyan-900/40 bg-cyan-950/15 p-4">
+        <p class="text-xs font-bold text-cyan-300 uppercase tracking-wider mb-2">What rank points are for</p>
+        <p class="text-xs leading-5 text-gray-300">
+          Rank points recognize helpful participation, completed groups, community activity, and supported game achievements. They are not a currency and never grant staff permissions or automatic access to game servers.
+        </p>
+        <p class="mt-3 text-xs leading-5 text-gray-400">
+          QuestLog XP and Hero Points track participation and rewards. Legacy Rank reflects the history you build through the way you support, lead, and play with others. At {{ community_creation_access.required }} Legacy, a verified member can create a public community.
         </p>
       </div>
     </div>
 
-    <!-- Legacy integrity note -->
+    <!-- Rank integrity note -->
     <div class="mt-5 pt-4 border-t border-neutral-700">
       <p class="text-[11px] text-gray-600">
-        <i class="fas fa-lock mr-1"></i>
-        Zone access, Legacy content, and server regions are <span class="text-gray-500">earned only</span>. No payment ever bypasses Legacy gates. Legacy is the only path - for everyone.
+        <i class="fas fa-shield-alt mr-1"></i>
+        Rank points are earned through real participation and are never sold.
       </p>
     </div>
   </div>
+
+  <!-- Activity ledger stays last so the progression explanation comes first. -->
+  {% if web_user %}
+  <section id="activity-ledger" class="mt-10 scroll-mt-24">
+    <div class="mb-4 px-1">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-cyan-400">Your activity ledger</p>
+          <h2 class="mt-1 text-xl font-bold text-white">Why you earned it</h2>
+        </div>
+        {% if ledger_pagination.total_events %}
+        <p class="text-[10px] font-semibold uppercase tracking-wider text-gray-600">{{ ledger_pagination.total_events }} recorded event{{ ledger_pagination.total_events|pluralize }}</p>
+        {% endif %}
+      </div>
+      <p class="mt-1 text-xs leading-5 text-gray-500">Every row comes from a recorded QuestLog event. Internal IDs and private provider data are never shown here.</p>
+    </div>
+    <div class="overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/40">
+      {% for event in activity_history %}
+      <div class="flex items-start gap-3 border-b border-neutral-800 p-4 last:border-b-0">
+        <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg {% if event.ledger == 'legacy' %}bg-cyan-500/10 text-cyan-400{% else %}bg-yellow-500/10 text-yellow-400{% endif %}">
+          <i class="fas fa-{{ event.icon }} text-xs"></i>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <p class="text-sm font-semibold text-white">{{ event.label }}</p>
+            <span class="text-sm font-extrabold {% if event.amount < 0 %}text-red-400{% elif event.ledger == 'legacy' %}text-cyan-400{% else %}text-yellow-400{% endif %}">
+              {% if event.amount > 0 %}+{% endif %}{{ event.amount }} {% if event.ledger == 'legacy' %}Legacy{% else %}XP{% endif %}
+            </span>
+          </div>
+          <p class="mt-1 text-xs leading-5 text-gray-400">{{ event.reason }}</p>
+          <p class="mt-1 text-[10px] text-gray-600">{{ event.source }} · {{ event.created_label }}</p>
+        </div>
+      </div>
+      {% empty %}
+      <div class="p-8 text-center">
+        <i class="fas fa-route mb-3 text-2xl text-gray-700"></i>
+        <p class="text-sm font-semibold text-gray-400">Your first recorded reward will show up here.</p>
+        <p class="mt-1 text-xs text-gray-600">Play, build, help someone, or complete a group.</p>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if ledger_pagination.total_pages > 1 %}
+    <nav class="mt-4 flex flex-wrap items-center justify-between gap-3" aria-label="Activity ledger pages">
+      <p class="text-xs text-gray-600">Page {{ ledger_pagination.page }} of {{ ledger_pagination.total_pages }}</p>
+      <div class="flex items-center gap-1.5">
+        {% if ledger_pagination.has_previous %}
+        <a href="?ledger_page={{ ledger_pagination.previous_page }}#activity-ledger" class="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-neutral-700 bg-neutral-900 px-3 text-xs font-semibold text-gray-300 hover:border-cyan-700 hover:text-white">
+          <i class="fas fa-chevron-left text-[8px]"></i> Previous
+        </a>
+        {% endif %}
+        {% for page_number in ledger_pagination.page_numbers %}
+        <a href="?ledger_page={{ page_number }}#activity-ledger" aria-label="Activity page {{ page_number }}" {% if page_number == ledger_pagination.page %}aria-current="page"{% endif %} class="inline-flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 text-xs font-bold {% if page_number == ledger_pagination.page %}border-cyan-600 bg-cyan-500/15 text-cyan-300{% else %}border-neutral-800 bg-neutral-900 text-gray-500 hover:border-neutral-600 hover:text-white{% endif %}">{{ page_number }}</a>
+        {% endfor %}
+        {% if ledger_pagination.has_next %}
+        <a href="?ledger_page={{ ledger_pagination.next_page }}#activity-ledger" class="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-neutral-700 bg-neutral-900 px-3 text-xs font-semibold text-gray-300 hover:border-cyan-700 hover:text-white">
+          Next <i class="fas fa-chevron-right text-[8px]"></i>
+        </a>
+        {% endif %}
+      </div>
+    </nav>
+    {% endif %}
+  </section>
+  {% endif %}
 
 </div>
 {% endblock %}

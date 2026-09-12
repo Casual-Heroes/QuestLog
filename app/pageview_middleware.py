@@ -145,6 +145,46 @@ def _write_view(path, section, ip, user_id, referrer, utm_source, utm_medium,
         pass
 
 
+def _write_interaction(event_name, user_id, context, visitor_hash=None, source='questlog_home'):
+    """Record an allowlisted product interaction without collecting a raw IP."""
+    try:
+        from app.db import get_engine
+        from sqlalchemy import text
+        now = int(time.time())
+        with get_engine().connect() as conn:
+            conn.execute(text("""
+                INSERT INTO web_page_views
+                  (section, path, ip_hash, user_id, referrer, utm_source,
+                   utm_medium, utm_campaign, is_new_visitor, created_at)
+                VALUES
+                  ('interaction', :path, :visitor_hash, :user_id, NULL, :source,
+                   'product', :context, 0, :created_at)
+            """), {
+                'path': f'/interaction/{event_name}'[:500],
+                'visitor_hash': visitor_hash,
+                'user_id': user_id,
+                'source': str(source or 'questlog_home')[:100],
+                'context': (context or 'none')[:100],
+                'created_at': now,
+            })
+            conn.commit()
+    except Exception:
+        pass
+
+
+def record_product_interaction(event_name, user_id=None, context='', visitor_hash=None,
+                               source='questlog_home'):
+    """Queue privacy-conscious interaction analytics on the existing view store."""
+    _executor.submit(
+        _write_interaction,
+        str(event_name or '')[:80],
+        user_id,
+        str(context or '')[:100],
+        str(visitor_hash or '')[:64] or None,
+        str(source or 'questlog_home')[:100],
+    )
+
+
 class PageViewMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response

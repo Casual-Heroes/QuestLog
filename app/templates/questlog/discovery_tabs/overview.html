@@ -229,17 +229,17 @@
       <div class="bg-neutral-800 rounded p-4">
         <h3 class="font-semibold text-indigo-300 mb-2">📂 Server Directory</h3>
         <p class="text-sm text-gray-400 mb-3">Browse and join QuestLog servers</p>
-        <button onclick="switchTab('directory')" class="text-indigo-400 text-sm hover:text-indigo-300">Browse Servers →</button>
+        <button data-csp-click="switchTab('directory')" class="text-indigo-400 text-sm hover:text-indigo-300">Browse Servers →</button>
       </div>
       <div class="bg-neutral-800 rounded p-4">
         <h3 class="font-semibold text-purple-300 mb-2">👥 Cross-Server LFG</h3>
         <p class="text-sm text-gray-400 mb-3">Find groups across all servers</p>
-        <button onclick="switchTab('lfg')" class="text-purple-400 text-sm hover:text-purple-300">View LFG Posts →</button>
+        <button data-csp-click="switchTab('lfg')" class="text-purple-400 text-sm hover:text-purple-300">View LFG Posts →</button>
       </div>
       <div class="bg-neutral-800 rounded p-4">
         <h3 class="font-semibold text-pink-300 mb-2">⚙️ Preferences</h3>
         <p class="text-sm text-gray-400 mb-3">Customize what you see</p>
-        <button onclick="switchTab('preferences')" class="text-pink-400 text-sm hover:text-pink-300">Manage Settings →</button>
+        <button data-csp-click="switchTab('preferences')" class="text-pink-400 text-sm hover:text-pink-300">Manage Settings →</button>
       </div>
     </div>
   </div>
@@ -260,7 +260,7 @@
           <p class="text-orange-300">{{ denial_reason }}</p>
         </div>
         <p class="text-sm text-gray-400 mb-4">You can reapply after addressing the issues mentioned above.</p>
-        <button onclick="location.reload()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-6 rounded-lg transition">
+        <button data-reload-page class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-6 rounded-lg transition">
           Submit New Application
         </button>
       </div>
@@ -288,7 +288,7 @@
 
         {% if ban_appeal_allowed and not ban_appeal_submitted %}
         <p class="text-sm text-gray-400 mb-4">You may submit one appeal. Appeals are reviewed separately and decisions are final.</p>
-        <button onclick="showAppealModal()" class="bg-orange-600 hover:bg-orange-700 text-white font-bold py-2 px-6 rounded-lg transition">
+        <button data-csp-click="showAppealModal()" class="bg-orange-600 hover:bg-orange-700 text-white font-bold py-2 px-6 rounded-lg transition">
           Submit Appeal
         </button>
         {% elif ban_appeal_submitted and not ban_appeal_reviewed %}
@@ -305,7 +305,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // Character counter for bio
 document.querySelector('textarea[name="bio"]')?.addEventListener('input', function() {
   document.getElementById('bioCount').textContent = this.value.length;

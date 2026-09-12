@@ -1,0 +1,15 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Mortal Shell II Items - QuestLog{% endblock %}
+{% block og_description %}Browse Mortal Shell II shop offerings and potion ingredients on QuestLog.{% endblock %}
+
+{% block web_content %}
+<main class="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+  <a href="{% url 'questlog_web_soulslike_mortal_shell_2' %}" class="text-xs font-bold text-gray-500 transition hover:text-white"><i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>Mortal Shell II</a>
+  <div class="mt-6"><p class="text-[11px] font-black uppercase tracking-[.18em] text-emerald-400">Mortal Shell II</p><h1 class="mt-1 text-4xl font-black text-white">Items</h1><p class="mt-2 max-w-2xl text-sm leading-6 text-gray-500">Browse shop offerings and potion ingredients.</p></div>
+  <div class="mt-6">{% include "questlog_web/partials/ms2_nav.html" %}</div>
+
+  <section class="mt-8"><p class="text-[10px] font-black uppercase tracking-[.16em] text-cyan-400">At the shop</p><h2 class="mt-1 text-2xl font-black text-white">{{ shop_items|length }} offerings</h2><div class="mt-4 grid gap-3 md:grid-cols-2">{% for item in shop_items %}{% include "questlog_web/partials/ms2_item_card.html" %}{% endfor %}</div></section>
+  <section class="mt-10"><p class="text-[10px] font-black uppercase tracking-[.16em] text-emerald-400">For potions</p><h2 class="mt-1 text-2xl font-black text-white">{{ potion_ingredients|length }} ingredients</h2><div class="mt-4 grid gap-3 md:grid-cols-2">{% for item in potion_ingredients %}{% include "questlog_web/partials/ms2_item_card.html" %}{% endfor %}</div></section>
+  <section class="mt-8 rounded-2xl border border-amber-800/40 bg-amber-950/15 p-5"><h2 class="font-black text-white">More pickups are coming.</h2><p class="mt-2 text-sm leading-6 text-gray-400">The remaining pickup names and descriptions still need to be matched before they appear here.</p></section>
+</main>
+{% endblock %}

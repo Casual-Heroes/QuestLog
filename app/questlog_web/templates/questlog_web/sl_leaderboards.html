@@ -2,7 +2,7 @@
 {% block title %}Souls Leaderboards | QuestLog{% endblock %}
 
 {% block web_content %}
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .lb-tab { padding:0.5rem 1rem; font-size:0.7rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#6b7280; border-bottom:2px solid transparent; cursor:pointer; transition:all 0.15s; background:none; border-top:none; border-left:none; border-right:none; white-space:nowrap; }
 .lb-tab.active { color:#d97706; border-bottom-color:#d97706; }
 .cat-btn { padding:0.3rem 0.65rem; font-size:0.62rem; font-weight:700; border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:#6b7280; cursor:pointer; background:transparent; transition:all 0.15s; white-space:nowrap; }
@@ -18,10 +18,13 @@
 .tier-badge { font-size:0.58rem; font-weight:700; text-transform:uppercase; padding:0.1rem 0.35rem; border-radius:3px; }
 .game-badge { background:rgba(251,146,60,0.15); color:#fb923c; }
 .err-badge  { background:rgba(167,139,250,0.15); color:#a78bfa; }
+.live-badge { background:rgba(16,185,129,0.14); color:#34d399; border:1px solid rgba(16,185,129,0.28); }
 /* Tournament card */
 .tourn-card { background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius:14px; overflow:hidden; transition:all 0.15s; }
 .tourn-card:hover { border-color:rgba(255,255,255,0.15); }
 .tourn-active { border-color:rgba(217,119,6,0.4) !important; box-shadow:0 0 20px rgba(217,119,6,0.08); }
+.ql-scrollbar-hidden { scrollbar-width:none; }
+.lb-grid-cols { grid-template-columns:2rem 1fr 7rem 6rem 6rem 5rem; }
 </style>
 
 <div class="max-w-4xl mx-auto px-3 py-4">
@@ -37,21 +40,22 @@
       <h1 class="text-2xl font-black text-white flex items-center gap-2">
         <i class="fas fa-trophy text-amber-500"></i> Souls Leaderboards
       </h1>
-      <p class="text-xs text-gray-500 mt-0.5">Track your progress and compete with the community.</p>
+      <p class="text-xs text-gray-500 mt-0.5">Follow active runs live and keep completed records on the board.</p>
     </div>
     <div class="flex gap-2">
-      <button class="cat-btn active" data-game="elden_ring" onclick="setGame(this)">Elden Ring</button>
-      <button class="cat-btn" data-game="err" onclick="setGame(this)">ERR</button>
+      <button class="cat-btn active" data-lb-action="game" data-game="all">All</button>
+      <button class="cat-btn" data-lb-action="game" data-game="elden_ring">Elden Ring</button>
+      <button class="cat-btn" data-lb-action="game" data-game="err">ERR</button>
     </div>
   </div>
 
   <!-- Main tabs: My Records / Community / Tournaments -->
-  <div class="flex border-b border-white/5 mb-5 overflow-x-auto" style="scrollbar-width:none">
+  <div class="flex border-b border-white/5 mb-5 overflow-x-auto ql-scrollbar-hidden">
     {% if web_user %}
-    <button class="lb-tab active" data-scope="personal" onclick="setScope(this)">My Records</button>
+    <button class="lb-tab active" data-lb-action="scope" data-scope="personal">My Records</button>
     {% endif %}
-    <button class="lb-tab {% if not web_user %}active{% endif %}" data-scope="community" onclick="setScope(this)">Community</button>
-    <button class="lb-tab" data-scope="tournaments" onclick="setScope(this)"><i class="fas fa-medal mr-1"></i>Tournaments</button>
+    <button class="lb-tab {% if not web_user %}active{% endif %}" data-lb-action="scope" data-scope="community">Community</button>
+    <button class="lb-tab" data-lb-action="scope" data-scope="tournaments"><i class="fas fa-medal mr-1"></i>Tournaments</button>
   </div>
 
   <!-- LEADERBOARD VIEW (personal + community) -->
@@ -61,14 +65,16 @@
     <div class="mb-2">
       <div class="cat-section-label mb-1.5">Per-Session</div>
       <div class="flex flex-wrap gap-1.5">
-        <button class="cat-btn active" data-cat="longest_life"       onclick="setCat(this)"><i class="fas fa-shield-alt mr-1"></i>Iron Tarnished</button>
-        <button class="cat-btn" data-cat="true_grit"                 onclick="setCat(this)"><i class="fas fa-crosshairs mr-1"></i>True Grit</button>
-        <button class="cat-btn" data-cat="death_machine"             onclick="setCat(this)"><i class="fas fa-skull mr-1"></i>Death Machine</button>
-        <button class="cat-btn" data-cat="hollow_lord"               onclick="setCat(this)"><i class="fas fa-fire mr-1"></i>Hollow Lord</button>
-        <button class="cat-btn" data-cat="hollow_depth"              onclick="setCat(this)"><i class="fas fa-ghost mr-1"></i>Hollow Depth</button>
-        <button class="cat-btn" data-cat="boss_slayer"               onclick="setCat(this)"><i class="fas fa-dragon mr-1"></i>Boss Slayer</button>
-        <button class="cat-btn" data-cat="glass_cannon"              onclick="setCat(this)"><i class="fas fa-bolt mr-1"></i>Glass Cannon</button>
-        <button class="cat-btn" data-cat="from_hollow_rising"        onclick="setCat(this)"><i class="fas fa-arrow-up mr-1"></i>From Hollow, Rising</button>
+        <button class="cat-btn active" data-lb-action="category" data-cat="longest_life"><i class="fas fa-shield-alt mr-1"></i>Iron Tarnished</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="true_grit"><i class="fas fa-crosshairs mr-1"></i>True Grit</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="death_machine"><i class="fas fa-skull mr-1"></i>Death Machine</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="hollow_lord"><i class="fas fa-fire mr-1"></i>Hollow Lord</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="hollow_depth"><i class="fas fa-ghost mr-1"></i>Hollow Depth</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="boss_slayer"><i class="fas fa-dragon mr-1"></i>Boss Slayer</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="glass_cannon"><i class="fas fa-bolt mr-1"></i>Glass Cannon</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="from_hollow_rising"><i class="fas fa-arrow-up mr-1"></i>From Hollow, Rising</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="clean_victory"><i class="fas fa-medal mr-1"></i>Clean Victory</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="sisyphus"><i class="fas fa-mountain mr-1"></i>Sisyphus</button>
       </div>
     </div>
 
@@ -76,11 +82,10 @@
     <div class="mb-2">
       <div class="cat-section-label mb-1.5">Lifetime</div>
       <div class="flex flex-wrap gap-1.5">
-        <button class="cat-btn" data-cat="tarnished_legend"   onclick="setCat(this)"><i class="fas fa-crown mr-1"></i>Tarnished Legend</button>
-        <button class="cat-btn" data-cat="undying"            onclick="setCat(this)"><i class="fas fa-heart mr-1"></i>Undying</button>
-        <button class="cat-btn" data-cat="veteran"            onclick="setCat(this)"><i class="fas fa-star mr-1"></i>Veteran</button>
-        <button class="cat-btn" data-cat="the_grind"          onclick="setCat(this)"><i class="fas fa-clock mr-1"></i>The Grind</button>
-        <button class="cat-btn" data-cat="sisyphus"           onclick="setCat(this)"><i class="fas fa-redo mr-1"></i>Sisyphus</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="tarnished_legend"><i class="fas fa-crown mr-1"></i>Tarnished Legend</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="undying"><i class="fas fa-heart mr-1"></i>Undying</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="veteran"><i class="fas fa-star mr-1"></i>Veteran</button>
+        <button class="cat-btn" data-lb-action="category" data-cat="the_grind"><i class="fas fa-clock mr-1"></i>The Grind</button>
       </div>
     </div>
 
@@ -88,19 +93,24 @@
     <div class="mb-4">
       <div class="cat-section-label mb-1.5 text-red-700">Hardcore</div>
       <div class="flex flex-wrap gap-1.5">
-        <button class="cat-btn border-red-900/40" data-cat="hc_score"       onclick="setCat(this)"><i class="fas fa-fire text-red-500 mr-1"></i>HC Score</button>
-        <button class="cat-btn border-red-900/40" data-cat="hc_completions" onclick="setCat(this)"><i class="fas fa-trophy text-red-500 mr-1"></i>HC Completions</button>
-        <button class="cat-btn border-red-900/40" data-cat="hc_perma"       onclick="setCat(this)"><i class="fas fa-skull text-red-500 mr-1"></i>Perma Deaths</button>
+        <button class="cat-btn border-red-900/40" data-lb-action="category" data-cat="hc_score"><i class="fas fa-fire text-red-500 mr-1"></i>HC Score</button>
+        <button class="cat-btn border-red-900/40" data-lb-action="category" data-cat="hc_completions"><i class="fas fa-trophy text-red-500 mr-1"></i>HC Completions</button>
+        <button class="cat-btn border-red-900/40" data-lb-action="category" data-cat="hc_perma"><i class="fas fa-skull text-red-500 mr-1"></i>Perma Deaths</button>
       </div>
     </div>
 
     <!-- Description -->
-    <p class="text-xs text-gray-500 mb-3" id="cat-desc">Longest single life before dying - who can survive the longest?</p>
+    <div class="flex items-center justify-between gap-3 mb-3">
+      <p class="text-xs text-gray-500" id="cat-desc">Longest single life before dying - who can survive the longest?</p>
+      <span id="live-status" class="text-[10px] text-emerald-500 whitespace-nowrap">
+        <i class="fas fa-circle text-[6px] mr-1"></i>Live
+      </span>
+    </div>
 
     <!-- Table -->
     <div class="bg-neutral-900 rounded-xl overflow-hidden border border-neutral-800">
-      <div class="grid px-4 py-2 border-b border-white/5 text-[10px] font-bold uppercase tracking-widest text-gray-600"
-           id="table-header" style="grid-template-columns: 2rem 1fr 7rem 6rem 6rem 5rem">
+      <div class="grid lb-grid-cols px-4 py-2 border-b border-white/5 text-[10px] font-bold uppercase tracking-widest text-gray-600"
+           id="table-header">
         <span>#</span><span>Player</span>
         <span class="text-right" id="col1">Longest Life</span>
         <span class="text-right" id="col2">Deaths</span>
@@ -113,7 +123,7 @@
     </div>
 
     <p class="text-[10px] text-gray-600 mt-3 text-center">
-      Entries are recorded when you end a run. Community tab shows only opted-in public sessions.
+      Active public runs update every 10 seconds. Private runs stay in My Records only.
     </p>
   </div>
 
@@ -121,9 +131,9 @@
   <div id="view-tournaments" class="hidden">
     <div class="flex items-center justify-between mb-4">
       <div class="flex gap-2">
-        <button class="cat-btn active" data-tstatus="active"   onclick="setTournStatus(this)">Active</button>
-        <button class="cat-btn"        data-tstatus="upcoming" onclick="setTournStatus(this)">Upcoming</button>
-        <button class="cat-btn"        data-tstatus="past"     onclick="setTournStatus(this)">Past</button>
+        <button class="cat-btn active" data-lb-action="tournament-status" data-tstatus="active">Active</button>
+        <button class="cat-btn" data-lb-action="tournament-status" data-tstatus="upcoming">Upcoming</button>
+        <button class="cat-btn" data-lb-action="tournament-status" data-tstatus="past">Past</button>
       </div>
     </div>
     <div id="tourn-list">
@@ -141,7 +151,7 @@
   <div class="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto">
     <div class="flex items-center justify-between p-4 border-b border-neutral-800">
       <h2 class="text-white font-bold" id="tourn-modal-title">Tournament</h2>
-      <button onclick="closeTournModal()" class="text-gray-600 hover:text-white text-lg">&times;</button>
+      <button type="button" data-lb-action="close-tournament" class="text-gray-600 hover:text-white text-lg">&times;</button>
     </div>
     <div id="tourn-modal-body" class="p-4">
       <div class="text-gray-600 text-xs text-center py-8">Loading...</div>
@@ -149,12 +159,13 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 var currentCat    = 'longest_life';
-var currentGame   = 'elden_ring';
+var currentGame   = 'all';
 var currentScope  = '{% if web_user %}personal{% else %}community{% endif %}';
 var currentTStatus = 'active';
 var _tournCache = {};
+var _leaderboardLoading = false;
 
 var CAT_META = {
   // Per-session
@@ -163,7 +174,7 @@ var CAT_META = {
                            val:function(e){ return e.longest_life_fmt || e.value_fmt; } },
   'true_grit':          { desc:'Lowest Deaths/Boss with at least 5 deaths - most efficient boss kills.',type:'session',
                            cols:['Deaths/Boss','Deaths','Longest Life','Bosses'],
-                           val:function(e){ return (e.true_death_rate||e.value)+'/boss'; } },
+                           val:function(e){ var rate=e.true_death_rate != null ? e.true_death_rate : e.value; return rate != null ? rate+'/boss' : ''; } },
   'death_machine':      { desc:'Most deaths in a single session - pure chaos metric.',type:'session',
                            cols:['Deaths','Deaths/Boss','Session Time','Bosses'],
                            val:function(e){ return e.session_deaths||e.value; } },
@@ -182,6 +193,9 @@ var CAT_META = {
   'from_hollow_rising': { desc:'Most boss kills while in HOLLOW state - come back from the brink.',type:'session',
                            cols:['Hollow Boss Kills','Hollow ×','Bosses','Deaths'],
                            val:function(e){ return e.value_fmt; } },
+  'clean_victory':      { desc:'Fewest recorded deaths to one focused boss before defeating it. Deathless victories rank first.',type:'session',
+                           cols:['Deaths','Boss','Run Deaths','Bosses'],
+                           val:function(e){ return e.value_fmt; } },
   // Lifetime
   'tarnished_legend':   { desc:'Most bosses killed across ALL runs combined - lifetime total.',type:'lifetime',
                            cols:['Total Bosses','Runs','',''],
@@ -195,8 +209,8 @@ var CAT_META = {
   'the_grind':          { desc:'Most total hours played across all runs combined.',type:'lifetime',
                            cols:['Total Time','Runs','',''],
                            val:function(e){ return e.value_fmt; } },
-  'sisyphus':           { desc:'Most resets in a single session - rock, meet hill.',type:'lifetime',
-                           cols:['Max Resets','Total Resets','',''],
+  'sisyphus':           { desc:'Most deaths to one focused boss before finally defeating it.',type:'session',
+                           cols:['Deaths','Boss','Run Deaths','Bosses'],
                            val:function(e){ return e.value_fmt; } },
   // Hardcore
   'hc_score':           { desc:'Highest HC point total in a single Hardcore run. Boss kills score points by tier (Enemy=10, Great Enemy=25, Legend=50, Demigod=100, God=250). Each item collected = 5pts. Deathless full clear = 2x multiplier.',type:'session',
@@ -211,11 +225,16 @@ var CAT_META = {
 };
 
 function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escAttr(s){ return esc(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
 // ── Leaderboard ──────────────────────────────────────────────────────────────
-function load() {
+function load(silent) {
+  if (_leaderboardLoading) return;
+  _leaderboardLoading = true;
   var list = document.getElementById('lb-list');
-  list.innerHTML = '<div class="text-gray-600 text-xs text-center py-8">Loading...</div>';
+  if (!silent) {
+    list.innerHTML = '<div class="text-gray-600 text-xs text-center py-8">Loading...</div>';
+  }
   fetch('/api/soulslike/leaderboards/?category='+currentCat+'&game='+currentGame+'&scope='+currentScope)
     .then(function(r){ return r.json(); })
     .then(function(d) {
@@ -230,37 +249,89 @@ function load() {
       hdr.children[3].textContent = cols[1] || '';
       hdr.children[4].textContent = cols[2] || '';
       hdr.children[5].textContent = cols[3] || '';
+      var activeCount = d.active_count || 0;
+      document.getElementById('live-status').innerHTML =
+        '<i class="fas fa-circle text-[6px] mr-1"></i>' +
+        (activeCount ? activeCount + ' active now' : 'Live updates');
 
       if (!entries.length) {
-        list.innerHTML = '<div class="text-gray-600 text-xs text-center py-8">No entries yet. Complete a run to appear here!</div>';
+        list.innerHTML = '<div class="text-gray-600 text-xs text-center py-8">No qualifying runs yet. Start a run to appear here.</div>';
         return;
       }
 
       list.innerHTML = entries.map(function(e) {
         var rankCls = e.rank===1?' gold':e.rank===2?' silver':e.rank===3?' bronze':'';
-        var badge = '';
-        if (!isLifetime) {
-          badge = (e.game_mode==='err')
-            ? '<span class="tier-badge err-badge ml-1">ERR</span>'
-            : '<span class="tier-badge game-badge ml-1">ER</span>';
+        var badge = gameBadges(e);
+        if (e.is_live) {
+          badge += '<span class="tier-badge live-badge ml-1">Live</span>';
         }
-        var mainVal = meta.val(e);
-        var c1 = isLifetime ? (e.run_count!=null?e.run_count:'') : (e.session_deaths!=null?e.session_deaths:'');
-        var c2 = isLifetime ? (e.total_deaths!=null?e.total_deaths:'') : (e.true_death_rate!=null?e.true_death_rate+'/hr':'');
-        var c3 = isLifetime ? '' : (e.bosses_defeated!=null?e.bosses_defeated:'');
-        return '<div class="lb-row" style="grid-template-columns:2rem 1fr 7rem 6rem 6rem 5rem">' +
+        var values = leaderboardValues(e, currentCat, meta);
+        var profileUrl = e.profile_url || ('/u/'+encodeURIComponent(e.username)+'/');
+        var runUrl = e.run_url || '';
+        var playerContext = '';
+        if (e.build_name) {
+          if (e.build_url) {
+            playerContext = '<a class="block text-[10px] text-violet-400 hover:text-violet-300 truncate mt-0.5" href="'+escAttr(e.build_url)+'" title="View '+escAttr(e.build_name)+'">'+esc(e.build_name)+'</a>';
+          } else {
+            playerContext = '<span class="block text-[10px] text-gray-500 truncate mt-0.5" title="'+escAttr(e.build_name)+'">'+esc(e.build_name)+'</span>';
+          }
+        } else if (runUrl) {
+          playerContext = '<a class="block text-[10px] text-gray-500 hover:text-gray-300 mt-0.5" href="'+escAttr(runUrl)+'">View run</a>';
+        }
+        return '<div class="lb-row lb-grid-cols">' +
           '<span class="rank'+rankCls+'">'+e.rank+'</span>' +
-          '<div><span class="text-sm font-bold text-white">'+esc(e.username)+'</span>'+badge+'</div>' +
-          '<span class="text-right text-sm font-bold text-amber-400">'+esc(String(mainVal))+'</span>' +
-          '<span class="text-right text-xs text-gray-400">'+esc(String(c1))+'</span>' +
-          '<span class="text-right text-xs text-gray-400">'+esc(String(c2))+'</span>' +
-          '<span class="text-right text-xs text-gray-400">'+esc(String(c3))+'</span>' +
+          '<div class="min-w-0"><div><a class="text-sm font-bold text-white hover:text-amber-400" href="'+escAttr(profileUrl)+'">'+esc(e.username)+'</a>'+badge+'</div>'+playerContext+'</div>' +
+          '<span class="text-right text-sm font-bold text-amber-400">'+esc(String(values[0]))+'</span>' +
+          '<span class="text-right text-xs text-gray-400">'+esc(String(values[1]))+'</span>' +
+          '<span class="text-right text-xs text-gray-400">'+esc(String(values[2]))+'</span>' +
+          '<span class="text-right text-xs text-gray-400">'+esc(String(values[3]))+'</span>' +
         '</div>';
       }).join('');
     })
     .catch(function() {
-      list.innerHTML = '<div class="text-red-500 text-xs text-center py-8">Failed to load</div>';
+      if (!silent) {
+        list.innerHTML = '<div class="text-red-500 text-xs text-center py-8">Failed to load</div>';
+      }
+    })
+    .finally(function() {
+      _leaderboardLoading = false;
     });
+}
+
+function gameBadges(entry) {
+  var modes = Array.isArray(entry.game_modes) && entry.game_modes.length
+    ? entry.game_modes
+    : [entry.game_mode === 'err' ? 'err' : 'elden_ring'];
+  return modes.map(function(mode) {
+    return mode === 'err'
+      ? '<span class="tier-badge err-badge ml-1">ERR</span>'
+      : '<span class="tier-badge game-badge ml-1">ER</span>';
+  }).join('');
+}
+
+function leaderboardValues(e, category, meta) {
+  var main = meta.val(e);
+  var rate = e.true_death_rate != null ? e.true_death_rate + '/boss' : '';
+  var values = {
+    longest_life:       [main, e.session_deaths || 0, rate, e.bosses_defeated || 0],
+    true_grit:          [main, e.session_deaths || 0, e.longest_life_fmt || '', e.bosses_defeated || 0],
+    death_machine:      [main, rate, e.session_dur_fmt || '', e.bosses_defeated || 0],
+    hollow_lord:        [main, e.hollow_streak || 0, e.session_deaths || 0, e.bosses_defeated || 0],
+    hollow_depth:       [main, e.hollow_time_fmt || '', e.session_deaths || 0, e.bosses_defeated || 0],
+    boss_slayer:        [main, e.session_deaths || 0, e.longest_life_fmt || '', e.session_dur_fmt || ''],
+    glass_cannon:       [main, e.bosses_defeated || 0, e.session_deaths || 0, e.longest_life_fmt || ''],
+    from_hollow_rising: [main, e.hollow_streak || 0, e.bosses_defeated || 0, e.session_deaths || 0],
+    clean_victory:      [main, e.boss_name || '', e.session_deaths || 0, e.bosses_defeated || 0],
+    tarnished_legend:   [main, e.run_count || 0, '', ''],
+    undying:            [main, '', '', ''],
+    veteran:            [main, e.total_deaths || 0, '', ''],
+    the_grind:          [main, e.run_count || 0, '', ''],
+    sisyphus:           [main, e.boss_name || '', e.session_deaths || 0, e.bosses_defeated || 0],
+    hc_score:           [main, e.bosses_defeated || 0, e.session_deaths || 0, ''],
+    hc_completions:     [main, e.total_clears || 0, e.hc_score || 0, ''],
+    hc_perma:           [main, '', '', '']
+  };
+  return values[category] || [main, '', '', ''];
 }
 
 function setCat(btn) {
@@ -320,7 +391,7 @@ function loadTournaments() {
         var catName = getCatName(t.category);
         var borderCls = isActive ? ' tourn-active' : '';
         return '<div class="tourn-card'+borderCls+' mb-3">' +
-          '<div class="flex items-center gap-0 h-1.5" style="background:'+esc(t.banner_color||'#d97706')+'"></div>' +
+          '<div class="flex items-center gap-0 h-1.5 bg-amber-600"></div>' +
           '<div class="p-4">' +
             '<div class="flex items-start justify-between gap-3">' +
               '<div class="flex-1 min-w-0">' +
@@ -331,16 +402,16 @@ function loadTournaments() {
                 '</div>' +
                 '<h3 class="text-white font-bold text-sm mb-0.5">'+esc(t.name)+'</h3>' +
                 '<div class="flex items-center gap-3 text-[10px] text-gray-500">' +
-                  '<span><i class="fas fa-trophy mr-0.5" style="color:'+esc(t.banner_color||'#d97706')+'"></i>'+esc(catName)+'</span>' +
+                  '<span><i class="fas fa-trophy mr-0.5 text-amber-500"></i>'+esc(catName)+'</span>' +
                   '<span><i class="fas fa-users mr-0.5"></i>'+t.participant_count+' joined</span>' +
                   '<span>'+esc(t.time_str)+'</span>' +
                 '</div>' +
               '</div>' +
               '<div class="flex flex-col gap-1.5 flex-shrink-0">' +
-                '<button onclick="openTournament('+t.id+')" class="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-300 text-xs font-bold rounded-lg transition">View</button>' +
+                '<button type="button" data-lb-action="open-tournament" data-tournament-id="'+t.id+'" class="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-300 text-xs font-bold rounded-lg transition">View</button>' +
                 {% if web_user %}
                 (isActive && !t.is_finalized ?
-                  '<button onclick="toggleJoin('+t.id+','+joined+')" id="join-btn-'+t.id+'" class="px-3 py-1.5 text-xs font-bold rounded-lg transition '+(joined?'bg-red-900/30 border border-red-800/50 text-red-400 hover:bg-red-900/50':'bg-amber-700 hover:bg-amber-600 text-white')+'">'+(joined?'Leave':'Join')+'</button>' :
+                  '<button type="button" data-lb-action="toggle-join" data-tournament-id="'+t.id+'" data-joined="'+joined+'" id="join-btn-'+t.id+'" class="px-3 py-1.5 text-xs font-bold rounded-lg transition '+(joined?'bg-red-900/30 border border-red-800/50 text-red-400 hover:bg-red-900/50':'bg-amber-700 hover:bg-amber-600 text-white')+'">'+(joined?'Leave':'Join')+'</button>' :
                   ''
                 ) +
                 {% endif %}
@@ -400,7 +471,7 @@ function openTournament(id) {
 
     document.getElementById('tourn-modal-body').innerHTML =
       '<div class="flex items-center gap-3 mb-3 text-xs text-gray-500">' +
-        '<span><i class="fas fa-trophy mr-0.5" style="color:'+esc(t.banner_color)+'"></i>'+esc(getCatName(t.category))+'</span>' +
+        '<span><i class="fas fa-trophy mr-0.5 text-amber-500"></i>'+esc(getCatName(t.category))+'</span>' +
         '<span><i class="fas fa-users mr-0.5"></i>'+t.participant_count+' participants</span>' +
         '<span class="text-amber-400">'+esc(t.time_str)+'</span>' +
       '</div>' +
@@ -425,6 +496,23 @@ document.addEventListener('DOMContentLoaded', function() {
   var meta = CAT_META[currentCat];
   if (meta) document.getElementById('cat-desc').textContent = meta.desc;
   load();
+  window.setInterval(function() {
+    if (!document.hidden && currentScope !== 'tournaments') {
+      load(true);
+    }
+  }, 10000);
+});
+document.addEventListener('click', function(event) {
+  var button = event.target.closest('[data-lb-action]');
+  if (!button) return;
+  var action = button.dataset.lbAction;
+  if (action === 'game') setGame(button);
+  if (action === 'scope') setScope(button);
+  if (action === 'category') setCat(button);
+  if (action === 'tournament-status') setTournStatus(button);
+  if (action === 'close-tournament') closeTournModal();
+  if (action === 'open-tournament') openTournament(Number(button.dataset.tournamentId));
+  if (action === 'toggle-join') toggleJoin(Number(button.dataset.tournamentId), button.dataset.joined === 'true');
 });
 </script>
 {% endblock %}

@@ -313,18 +313,18 @@ def api_internal_broadcast_lfg(request, lfg_id):
     desc_parts = []
     if lfg_data['description']:
         desc_parts.append(lfg_data['description'])
-    desc_parts.append(f"\n[Join on QuestLog](https://casual-heroes.com/ql/lfg/)")
+    desc_parts.append(f"\n[Join on QuestLog](https://questlog.casual-heroes.com/lfg/)")
 
     embed = {
         "title": f"LFG - {lfg_data['game']}: {lfg_data['title']}",
         "description": "\n".join(desc_parts),
-        "url": "https://casual-heroes.com/ql/lfg/",
+        "url": "https://questlog.casual-heroes.com/lfg/",
         "color": 0xFEE75C,
         "fields": [
             {"name": "Game", "value": lfg_data['game'], "inline": True},
             {"name": "Group Size", "value": f"{lfg_data['current_size']}/{lfg_data['group_size']}", "inline": True},
         ],
-        "footer": {"text": "QuestLog Network | casual-heroes.com/ql/lfg/"},
+        "footer": {"text": "QuestLog Network | questlog.casual-heroes.com/lfg/"},
     }
     if lfg_data['voice_platform']:
         embed["fields"].append({"name": "Voice", "value": lfg_data['voice_platform'].title(), "inline": True})

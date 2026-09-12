@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Discord Account Review - QuestLog{% endblock %}
+
+{% block extra_css %}
+<style nonce="{{ request.csp_nonce }}">
+.protection-page{min-height:calc(100vh - 160px);display:flex;align-items:center;justify-content:center;padding:40px 16px}
+.protection-card{width:100%;max-width:620px;background:#0f0f1a;border:1px solid #3f2c16;border-radius:18px;padding:36px;color:#e5e7eb}
+.protection-card h1{font-size:1.7rem;font-weight:800;color:#fff;margin:0 0 12px}
+.protection-card p{color:#a1a1aa;line-height:1.65}
+.protection-list{margin:22px 0;padding:18px 18px 18px 38px;border-radius:12px;background:rgba(120,53,15,.18);border:1px solid rgba(245,158,11,.3);color:#fde68a}
+.protection-list li+li{margin-top:8px}
+.protection-policy{padding:16px;border-radius:12px;background:#111827;color:#cbd5e1;font-size:.9rem;line-height:1.6}
+.protection-form{margin-top:24px}
+.protection-form label{display:block;color:#f4f4f5;font-weight:700;margin-bottom:8px}
+.protection-form textarea{width:100%;min-height:120px;border:1px solid #3f3f46;border-radius:10px;background:#09090b;color:#fff;padding:12px;resize:vertical}
+.protection-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.protection-button{display:inline-block;border:0;border-radius:9px;padding:11px 16px;font-weight:700;text-decoration:none;cursor:pointer;background:#4f46e5;color:#fff}
+.protection-button.secondary{background:#27272a;color:#d4d4d8}
+.protection-notice{padding:11px 13px;border-radius:9px;margin-bottom:12px;background:#18181b;color:#d4d4d8}
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="protection-page">
+  <section class="protection-card" aria-labelledby="protection-title">
+    <h1 id="protection-title">Discord account review</h1>
+    <p>This account cannot post or use signed-in QuestLog services until its Discord identity meets the protection requirements or an appeal is approved.</p>
+
+    {% if messages %}
+      {% for message in messages %}<div class="protection-notice">{{ message }}</div>{% endfor %}
+    {% endif %}
+
+    {% if protection_reasons %}
+    <ul class="protection-list">
+      {% for reason in protection_reasons %}<li>{{ reason }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+
+    <div class="protection-policy">
+      Discord sign-ins require a verified Discord email, a Discord account at least {{ minimum_age_days }} days old, and a clean human/moderation status in QuestLog-managed Discord communities.
+    </div>
+
+    {% if web_user %}
+      {% if protection_status == 'appeal_pending' %}
+      <p><strong>Your appeal is pending.</strong> Access remains restricted while an administrator reviews it.</p>
+      {% else %}
+      <form method="post" class="protection-form">
+        {% csrf_token %}
+        <label for="appeal_message">Appeal this decision</label>
+        <textarea id="appeal_message" name="appeal_message" maxlength="1000" required placeholder="Tell us why this account should be reviewed, including any relevant Discord server details."></textarea>
+        <div class="protection-actions">
+          <button type="submit" class="protection-button">Submit appeal</button>
+          <a href="{% url 'questlog_web_discord_sso' %}" class="protection-button secondary">Re-check with Discord</a>
+          <a href="{% url 'questlog_web_logout' %}" class="protection-button secondary">Log out</a>
+        </div>
+      </form>
+      {% endif %}
+    {% else %}
+      <p>No QuestLog account was opened for this dashboard sign-in. If the result is unexpected, verify the email in Discord and try again after the account-age requirement is met.</p>
+      <div class="protection-actions">
+        <a href="{% url 'questlog_web_discord_dashboard_login' %}" class="protection-button">Re-check with Discord</a>
+        <a href="mailto:support@casual-heroes.com?subject=Discord%20account%20review" class="protection-button secondary">Contact support</a>
+      </div>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

@@ -14,7 +14,7 @@
       </h1>
       <p class="text-gray-400 mt-1">Configure how new members verify themselves in {{ guild_name }}</p>
     </div>
-    <button onclick="saveVerification()" id="saveBtn" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+    <button data-csp-click="saveVerification()" id="saveBtn" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
       <i class="fas fa-save mr-2"></i>Save Changes
     </button>
   </div>
@@ -126,7 +126,7 @@
     </div>
   </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild_id }}';
 const SETTINGS = JSON.parse('{{ settings_json|escapejs }}');
 const CHANNELS = JSON.parse('{{ channels_json|escapejs }}');

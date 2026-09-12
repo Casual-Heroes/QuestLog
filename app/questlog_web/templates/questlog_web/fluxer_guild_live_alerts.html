@@ -3,6 +3,10 @@
 {% block title %}Live Alerts - {{ guild_name }}{% endblock %}
 
 {% block guild_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-6aa34d7432e7] { display:none }
+</style>
 {% include "questlog/partials/custom_select.html" %}
 
   <!-- Header -->
@@ -13,7 +17,7 @@
       </h1>
       <p class="text-gray-400 mt-1">Get notified in your server when a streamer goes live on Twitch or YouTube</p>
     </div>
-    <button onclick="openAddModal()"
+    <button data-csp-click="openAddModal()"
       class="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm flex items-center gap-2">
       <i class="fas fa-plus"></i> Add Streamer Alert
     </button>
@@ -45,18 +49,18 @@
   {% endif %}
 
   <!-- Quick-subscribe channel picker modal -->
-  <div id="quick-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 hidden" onclick="closeQuickModal(event)">
-    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 w-full max-w-md mx-4 shadow-2xl" onclick="event.stopPropagation()">
+  <div id="quick-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 hidden" data-csp-click="closeQuickModal(event)">
+    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 w-full max-w-md mx-4 shadow-2xl" data-stop-propagation>
       <div class="flex items-center justify-between mb-4">
         <h3 class="text-lg font-bold text-white" id="quick-modal-title">Subscribe to Streamer</h3>
-        <button onclick="closeQuickModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
+        <button data-csp-click="closeQuickModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
       </div>
       <p class="text-sm text-gray-400 mb-4">Pick which channel the live alert embed will be posted in.</p>
       <div id="quick_channel_idContainer"></div>
       <div id="quick-error" class="hidden mt-3 text-red-400 text-sm"></div>
       <div class="flex gap-3 mt-5">
-        <button onclick="closeQuickModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white py-2.5 rounded-lg text-sm font-medium transition">Cancel</button>
-        <button onclick="submitQuick()" id="quick-btn" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-2.5 rounded-lg text-sm font-medium transition">
+        <button data-csp-click="closeQuickModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white py-2.5 rounded-lg text-sm font-medium transition">Cancel</button>
+        <button data-csp-click="submitQuick()" id="quick-btn" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-2.5 rounded-lg text-sm font-medium transition">
           <i class="fas fa-bell mr-2"></i>Subscribe
         </button>
       </div>
@@ -85,11 +89,11 @@
 
 
 <!-- Add Modal -->
-<div id="add-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 hidden" onclick="closeAddModal(event)">
-  <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 w-full max-w-lg mx-4 shadow-2xl" onclick="event.stopPropagation()">
+<div id="add-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 hidden" data-csp-click="closeAddModal(event)">
+  <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 w-full max-w-lg mx-4 shadow-2xl" data-stop-propagation>
     <div class="flex items-center justify-between mb-5">
       <h3 class="text-lg font-bold text-white"><i class="fas fa-plus text-rose-400 mr-2"></i>Add Streamer Alert</h3>
-      <button onclick="closeAddModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button data-csp-click="closeAddModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
 
     <div class="space-y-4">
@@ -146,8 +150,8 @@
     </div>
 
     <div class="flex gap-3 mt-6">
-      <button onclick="closeAddModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white py-2.5 rounded-lg text-sm font-medium transition">Cancel</button>
-      <button onclick="submitAdd()" id="add-btn" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-2.5 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="closeAddModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white py-2.5 rounded-lg text-sm font-medium transition">Cancel</button>
+      <button data-csp-click="submitAdd()" id="add-btn" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-2.5 rounded-lg text-sm font-medium transition">
         <i class="fas fa-plus mr-2"></i>Add Alert
       </button>
     </div>
@@ -156,11 +160,11 @@
 </div>
 
 <!-- Edit Modal -->
-<div id="edit-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 hidden" onclick="closeEditModal(event)">
-  <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 w-full max-w-lg mx-4 shadow-2xl" onclick="event.stopPropagation()">
+<div id="edit-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 hidden" data-csp-click="closeEditModal(event)">
+  <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 w-full max-w-lg mx-4 shadow-2xl" data-stop-propagation>
     <div class="flex items-center justify-between mb-5">
       <h3 class="text-lg font-bold text-white"><i class="fas fa-edit text-indigo-400 mr-2"></i>Edit Alert</h3>
-      <button onclick="closeEditModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button data-csp-click="closeEditModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
     <input type="hidden" id="edit-sub-id">
 
@@ -190,8 +194,8 @@
     </div>
 
     <div class="flex gap-3 mt-6">
-      <button onclick="closeEditModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white py-2.5 rounded-lg text-sm font-medium transition">Cancel</button>
-      <button onclick="submitEdit()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="closeEditModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white py-2.5 rounded-lg text-sm font-medium transition">Cancel</button>
+      <button data-csp-click="submitEdit()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-lg text-sm font-medium transition">
         <i class="fas fa-save mr-2"></i>Save
       </button>
     </div>
@@ -200,7 +204,7 @@
 </div>
 
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild_id }}';
 const API_BASE = `api/dashboard/fluxer/${GUILD_ID}/streamer-subs/`;
 const CHANNELS = JSON.parse('{{ channels_json|default:"[]"|escapejs }}') || [];
@@ -268,9 +272,8 @@ function renderSubs(subs) {
     const platformIcon = s.streamer_platform === 'twitch' ? 'fab fa-twitch text-purple-400' : 'fab fa-youtube text-red-400';
     const avatarHtml = s.avatar_url
       ? `<div class="relative w-10 h-10 flex-shrink-0">
-           <img src="${s.avatar_url}" alt="" class="w-10 h-10 rounded-full object-cover border border-neutral-700"
-                onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-           <div class="w-10 h-10 rounded-full bg-neutral-800 border border-neutral-700 items-center justify-center text-gray-400 absolute inset-0" style="display:none">
+           <img src="${s.avatar_url}" alt="" class="w-10 h-10 rounded-full object-cover border border-neutral-700" data-fallback-on-error>
+           <div class="w-10 h-10 rounded-full bg-neutral-800 border border-neutral-700 items-center justify-center text-gray-400 absolute inset-0" data-csp-style-6aa34d7432e7>
              <i class="${platformIcon}"></i>
            </div>
          </div>`
@@ -293,11 +296,11 @@ function renderSubs(subs) {
         </div>
       </div>
       <div class="flex items-center gap-2 flex-shrink-0">
-        <button onclick="openEditModal(${s.id})"
+        <button data-csp-click="openEditModal(${s.id})"
           class="p-2 text-gray-500 hover:text-white hover:bg-neutral-700 rounded-lg transition text-sm" title="Edit">
           <i class="fas fa-edit"></i>
         </button>
-        <button onclick="deleteSub(${s.id})"
+        <button data-csp-click="deleteSub(${s.id})"
           class="p-2 text-gray-500 hover:text-rose-400 hover:bg-neutral-700 rounded-lg transition text-sm" title="Remove">
           <i class="fas fa-trash"></i>
         </button>
@@ -502,9 +505,8 @@ function renderCreatorsGrid() {
     // Avatar: always render both img and fallback icon; hide fallback until img fails
     const avatarHtml = c.avatar_url
       ? `<div class="relative w-10 h-10 flex-shrink-0">
-           <img src="${c.avatar_url}" alt="" class="w-10 h-10 rounded-full object-cover border border-neutral-700"
-                onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-           <div class="w-10 h-10 rounded-full bg-neutral-800 border border-neutral-700 items-center justify-center text-gray-400 absolute inset-0" style="display:none">
+           <img src="${c.avatar_url}" alt="" class="w-10 h-10 rounded-full object-cover border border-neutral-700" data-fallback-on-error>
+           <div class="w-10 h-10 rounded-full bg-neutral-800 border border-neutral-700 items-center justify-center text-gray-400 absolute inset-0" data-csp-style-6aa34d7432e7>
              <i class="${platformIcon}"></i>
            </div>
          </div>`

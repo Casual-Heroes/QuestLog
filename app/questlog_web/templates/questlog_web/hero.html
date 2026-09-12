@@ -6,7 +6,7 @@
 {% block og_description %}Become a QuestLog Champion. Support the community and unlock exclusive perks.{% endblock %}
 
 {% block extra_css %}
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .champion-page {
     max-width: 700px;
     margin: 0 auto;
@@ -213,6 +213,45 @@
     z-index: 9999;
     display: none;
 }
+
+[data-csp-style-8c8afaf6469e] { width:7px;height:7px;border-radius:50%;background:#fbbf24;display:inline-block; }
+[data-csp-style-3859719f00c5] { font-size:0.78rem;color:#fbbf24;margin-top:4px; }
+[data-csp-style-3db9c7629c81] { color:#22d3ee;font-size:0.75rem; }
+[data-csp-style-7345dacd7947] { color:#34d399;font-size:0.75rem; }
+[data-csp-style-232bc34b6bc1] { color:#fbbf24;font-size:0.75rem; }
+[data-csp-style-1eb7829aa7fb] { color:#a78bfa;font-size:0.75rem; }
+[data-csp-style-4a9bd378f99e] { color:#e879f9;font-size:0.75rem; }
+[data-csp-style-3a9d5e35679b] { color:#60a5fa;font-size:0.75rem; }
+[data-csp-style-adb1b1cb8249] { color:#f87171;font-size:0.75rem; }
+[data-csp-style-c7c27b7be27f] { background:rgba(139,92,246,0.05);border:1px solid rgba(139,92,246,0.2);border-radius:12px;padding:16px 18px;margin-bottom:24px; }
+[data-csp-style-1fdc9b0cc0c1] { font-size:0.82rem;color:#c4b5fd;font-weight:700;margin:0 0 8px 0; }
+[data-csp-style-6c68740800c3] { display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:0.78rem; }
+[data-csp-style-d043b20c3b33] { color:#9ca3af;font-weight:600;margin:0 0 4px 0; }
+[data-csp-style-ebf12099d45a] { color:#6b7280;margin:0;padding-left:14px;line-height:1.8; }
+[data-csp-style-c5501ff75ad6] { color:#fcd34d;font-weight:600;margin:0 0 4px 0; }
+[data-csp-style-b26ae08fb5fb] { color:#9ca3af;margin:0;padding-left:14px;line-height:1.8; }
+[data-csp-style-1db3cfd0b01e] { font-size:0.75rem;color:#4b5563;margin:10px 0 0 0; }
+[data-csp-style-f9064d8b2f1a] { background:rgba(34,197,94,0.05);border:1px solid rgba(34,197,94,0.2);border-radius:12px;padding:16px 18px;margin-bottom:24px; }
+[data-csp-style-d55610970572] { font-size:0.82rem;color:#86efac;font-weight:700;margin:0 0 4px 0; }
+[data-csp-style-9b1a48c6a28b] { font-size:0.8rem;color:#6b7280;margin:0;line-height:1.6; }
+[data-csp-style-38965f9b18ca] { margin:0; }
+[data-csp-style-03431586ea58] { background: linear-gradient(135deg, #374151, #4b5563); }
+[data-csp-style-64d6f5543a05] { margin-top:8px;font-size:0.78rem;color:#4b5563; }
+[data-csp-style-41417678aea8] { margin-bottom:40px;scroll-margin-top:24px; }
+[data-csp-style-312a2c80a048] { display:flex;align-items:center;gap:10px;margin-bottom:6px; }
+[data-csp-style-8209985eb968] { color:#f59e0b;font-size:1.1rem; }
+[data-csp-style-2ab160ed0611] { font-size:1.1rem;font-weight:700;color:#fff;margin:0; }
+[data-csp-style-52987010e748] { font-size:0.82rem;color:#6b7280;margin-bottom:16px; }
+[data-csp-style-d2fee0549d2d] { color:#d97706; }
+[data-csp-style-c999825e6cb8] { display:flex;flex-wrap:wrap;gap:8px; }
+[data-csp-style-8b1bbeedf201] { display:inline-flex;align-items:center;gap:6px;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.25);border-radius:8px;padding:6px 14px;text-decoration:none; }
+[data-csp-style-fdd1a320d3bf] { width:20px;height:20px;border-radius:4px;object-fit:cover; }
+[data-csp-style-3e248c64edc4] { color:#f59e0b;font-size:0.7rem; }
+[data-csp-style-075f58525fb1] { font-size:0.82rem;color:#fcd34d;font-weight:700; }
+[data-csp-style-2ae446c24552] { background:rgba(245,158,11,0.03);border:1px solid rgba(245,158,11,0.08);border-radius:12px;padding:20px;text-align:center; }
+[data-csp-style-8c0836cf4f10] { color:#4b5563;font-size:1.4rem;display:block;margin-bottom:8px; }
+[data-csp-style-1e0a67d5549a] { color:#4b5563;font-size:0.85rem;margin:0; }
+[data-csp-style-3d9b02bfacaf] { font-size:1.1rem;font-weight:700;color:#fff;margin-bottom:4px; }
 </style>
 {% endblock %}
 
@@ -220,7 +259,7 @@
 <div class="champion-page">
 
   <div class="champion-badge">
-    <span style="width:7px;height:7px;border-radius:50%;background:#fbbf24;display:inline-block;"></span>
+    <span data-csp-style-8c8afaf6469e></span>
     QuestLog Champion
   </div>
 
@@ -231,7 +270,7 @@
   <div class="already-champion">
     <i class="fas fa-shield-alt mr-2"></i>You're a Champion! Your support means everything.
     {% if web_user.hero_expires_at %}
-    <div style="font-size:0.78rem;color:#fbbf24;margin-top:4px;">
+    <div data-csp-style-3859719f00c5>
       Renews: {{ web_user.hero_expires_at|date:"N j, Y" }}
     </div>
     {% endif %}
@@ -247,56 +286,56 @@
 
     <ul class="perks-list">
       <li>
-        <div class="perk-icon"><i class="fas fa-list-ol" style="color:#22d3ee;font-size:0.75rem;"></i></div>
+        <div class="perk-icon"><i class="fas fa-list-ol" data-csp-style-3db9c7629c81></i></div>
         <div>
           <div class="perk-label">Priority Queue</div>
           <div class="perk-desc">When a server is full, Champions jump to the front of the line. Not P2W - just wait less. Everyone still earns their way in through Legacy.</div>
         </div>
       </li>
       <li>
-        <div class="perk-icon"><i class="fas fa-tag" style="color:#34d399;font-size:0.75rem;"></i></div>
+        <div class="perk-icon"><i class="fas fa-tag" data-csp-style-7345dacd7947></i></div>
         <div>
           <div class="perk-label">12% Merch Discount</div>
           <div class="perk-desc">12% off all Casual Heroes merch, applied automatically at checkout. More than Twitch subs get - direct support means more stays in the community.</div>
         </div>
       </li>
       <li>
-        <div class="perk-icon"><i class="fas fa-shield-alt" style="color:#fbbf24;font-size:0.75rem;"></i></div>
+        <div class="perk-icon"><i class="fas fa-shield-alt" data-csp-style-232bc34b6bc1></i></div>
         <div>
           <div class="perk-label">Champion Badge</div>
           <div class="perk-desc">Gold badge on your profile, posts, and comments - visible to the whole community.</div>
         </div>
       </li>
       <li>
-        <div class="perk-icon"><i class="fas fa-star" style="color:#a78bfa;font-size:0.75rem;"></i></div>
+        <div class="perk-icon"><i class="fas fa-star" data-csp-style-1eb7829aa7fb></i></div>
         <div>
           <div class="perk-label">Two Flair Slots</div>
           <div class="perk-desc">Equip two flairs at once instead of one. Plus access to Champion-exclusive flairs not available to free members.</div>
         </div>
       </li>
       <li>
-        <div class="perk-icon"><i class="fas fa-hashtag" style="color:#34d399;font-size:0.75rem;"></i></div>
+        <div class="perk-icon"><i class="fas fa-hashtag" data-csp-style-7345dacd7947></i></div>
         <div>
           <div class="perk-label">Champions Channel on Fluxer + Discord</div>
           <div class="perk-desc">Auto-unlocks the #champions category on Fluxer and Discord - direct line to share feedback and talk to the people building this thing.</div>
         </div>
       </li>
       <li>
-        <div class="perk-icon"><i class="fas fa-flask" style="color:#e879f9;font-size:0.75rem;"></i></div>
+        <div class="perk-icon"><i class="fas fa-flask" data-csp-style-4a9bd378f99e></i></div>
         <div>
           <div class="perk-label">Early Access to New Features</div>
           <div class="perk-desc">Champions get new QuestLog features before anyone else - new pages, tools, and systems land in your account first. You shape it before it ships.</div>
         </div>
       </li>
       <li>
-        <div class="perk-icon"><i class="fas fa-align-left" style="color:#60a5fa;font-size:0.75rem;"></i></div>
+        <div class="perk-icon"><i class="fas fa-align-left" data-csp-style-3a9d5e35679b></i></div>
         <div>
           <div class="perk-label">Extended Posts</div>
           <div class="perk-desc">4,000 character limit on posts (vs 1,000 free / 2,000 Warden) and up to 8 images per post (vs 4).</div>
         </div>
       </li>
       <li>
-        <div class="perk-icon"><i class="fas fa-heart" style="color:#f87171;font-size:0.75rem;"></i></div>
+        <div class="perk-icon"><i class="fas fa-heart" data-csp-style-adb1b1cb8249></i></div>
         <div>
           <div class="perk-label">Keeping This Ad-Free</div>
           <div class="perk-desc">Your support matters! No trackers. No promoted posts. No selling data. Ever - we don't believe in bending any knees.</div>
@@ -305,14 +344,14 @@
     </ul>
 
     <!-- Twitch comparison -->
-    <div style="background:rgba(139,92,246,0.05);border:1px solid rgba(139,92,246,0.2);border-radius:12px;padding:16px 18px;margin-bottom:24px;">
-      <p style="font-size:0.82rem;color:#c4b5fd;font-weight:700;margin:0 0 8px 0;">
+    <div data-csp-style-c7c27b7be27f>
+      <p data-csp-style-1fdc9b0cc0c1>
         <i class="fab fa-twitch mr-2"></i>Already a Twitch sub? Here's how it compares.
       </p>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:0.78rem;">
+      <div data-csp-style-6c68740800c3>
         <div>
-          <p style="color:#9ca3af;font-weight:600;margin:0 0 4px 0;">Twitch Sub ($4.99)</p>
-          <ul style="color:#6b7280;margin:0;padding-left:14px;line-height:1.8;">
+          <p data-csp-style-d043b20c3b33>Twitch Sub ($4.99)</p>
+          <ul data-csp-style-ebf12099d45a>
             <li>Priority queue</li>
             <li>Fluxer + Discord supporter role</li>
             <li>5% merch discount</li>
@@ -320,8 +359,8 @@
           </ul>
         </div>
         <div>
-          <p style="color:#fcd34d;font-weight:600;margin:0 0 4px 0;">Champion ($6.99 direct)</p>
-          <ul style="color:#9ca3af;margin:0;padding-left:14px;line-height:1.8;">
+          <p data-csp-style-c5501ff75ad6>Champion ($6.99 direct)</p>
+          <ul data-csp-style-b26ae08fb5fb>
             <li>Priority queue</li>
             <li>Champion badge + exclusive channel</li>
             <li>12% merch discount</li>
@@ -329,31 +368,31 @@
           </ul>
         </div>
       </div>
-      <p style="font-size:0.75rem;color:#4b5563;margin:10px 0 0 0;">Twitch takes ~50% - direct Champion means more goes back into the community.</p>
+      <p data-csp-style-1db3cfd0b01e>Twitch takes ~50% - direct Champion means more goes back into the community.</p>
     </div>
 
     <!-- Anti-P2W statement -->
-    <div style="background:rgba(34,197,94,0.05);border:1px solid rgba(34,197,94,0.2);border-radius:12px;padding:16px 18px;margin-bottom:24px;">
-      <p style="font-size:0.82rem;color:#86efac;font-weight:700;margin:0 0 4px 0;">
+    <div data-csp-style-f9064d8b2f1a>
+      <p data-csp-style-d55610970572>
         <i class="fas fa-shield-alt mr-2"></i>Our promise - no pay to win. Ever.
       </p>
-      <p style="font-size:0.8rem;color:#6b7280;margin:0;line-height:1.6;">
-        Champion gives you convenience and community perks - it does not give you better loot, better quests, better events, zone access, or any in-game advantage. Server regions are locked behind Legacy Marks, which you earn by playing. You can't buy Legacy. Same ceiling for everyone.
+      <p data-csp-style-9b1a48c6a28b>
+        Champion gives you convenience and community perks - it does not give you better loot, better quests, better events, zone access, or any in-game advantage. Server regions are locked behind Legacy Rank points, which you earn by playing. You can't buy Legacy. Same ceiling for everyone.
       </p>
     </div>
 
     {% if web_user and web_user.is_hero %}
-    <form method="post" action="{% url 'questlog_web_hero_portal' %}" style="margin:0;">
+    <form method="post" action="{% url 'questlog_web_hero_portal' %}" data-csp-style-38965f9b18ca>
       {% csrf_token %}
-      <button type="submit" class="champion-btn" style="background: linear-gradient(135deg, #374151, #4b5563);">
+      <button type="submit" class="champion-btn" data-csp-style-03431586ea58>
         Manage Subscription
       </button>
     </form>
     {% elif stripe_publishable_key and hero_price_id %}
-    <button id="checkout-btn" class="champion-btn" onclick="startCheckout()">
+    <button id="checkout-btn" class="champion-btn" data-csp-click="startCheckout()">
       Become a Champion - $6.99/mo
     </button>
-    <p class="manage-link" style="margin-top:8px;font-size:0.78rem;color:#4b5563;">
+    <p class="manage-link" data-csp-style-64d6f5543a05>
       Secured by Stripe. Cancel any time from your subscription portal.
     </p>
     {% else %}
@@ -366,43 +405,43 @@
 
 
   <!-- Founders Credits -->
-  <div id="credits" style="margin-bottom:40px;scroll-margin-top:24px;">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
-      <i class="fas fa-medal" style="color:#f59e0b;font-size:1.1rem;"></i>
-      <h2 style="font-size:1.1rem;font-weight:700;color:#fff;margin:0;">Founders Credits</h2>
+  <div id="credits" data-csp-style-41417678aea8>
+    <div data-csp-style-312a2c80a048>
+      <i class="fas fa-medal" data-csp-style-8209985eb968></i>
+      <h2 data-csp-style-2ab160ed0611>Founders Credits</h2>
     </div>
-    <p style="font-size:0.82rem;color:#6b7280;margin-bottom:16px;">Make a one-time donation of $25 or more and earn your name here permanently - a spot in QuestLog's history. Not a sub, not a badge. Just proof you were here early and you believed in it. <a href="https://ko-fi.com/casualheroes" target="_blank" rel="noopener" style="color:#d97706;">Ko-fi</a></p>
+    <p data-csp-style-52987010e748>Make a one-time donation of $25 or more and earn your name here permanently - a spot in QuestLog's history. Not a sub, not a badge. Just proof you were here early and you believed in it. <a href="https://ko-fi.com/casualheroes" target="_blank" rel="noopener" data-csp-style-d2fee0549d2d>Ko-fi</a></p>
     {% if champions %}
-    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+    <div data-csp-style-c999825e6cb8>
       {% for c in champions %}
-      <a href="/u/{{ c.username }}/" style="display:inline-flex;align-items:center;gap:6px;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.25);border-radius:8px;padding:6px 14px;text-decoration:none;">
+      <a href="/u/{{ c.username }}/" data-csp-style-8b1bbeedf201>
         {% if c.avatar_url %}
-        <img src="{{ c.avatar_url }}" alt="{{ c.username }}" style="width:20px;height:20px;border-radius:4px;object-fit:cover;">
+        <img src="{{ c.avatar_url }}" alt="{{ c.username }}" data-csp-style-fdd1a320d3bf>
         {% endif %}
-        <i class="fas fa-medal" style="color:#f59e0b;font-size:0.7rem;"></i>
-        <span style="font-size:0.82rem;color:#fcd34d;font-weight:700;">{{ c.username }}</span>
+        <i class="fas fa-medal" data-csp-style-3e248c64edc4></i>
+        <span data-csp-style-075f58525fb1>{{ c.username }}</span>
       </a>
       {% endfor %}
     </div>
     {% else %}
-    <div style="background:rgba(245,158,11,0.03);border:1px solid rgba(245,158,11,0.08);border-radius:12px;padding:20px;text-align:center;">
-      <i class="fas fa-medal" style="color:#4b5563;font-size:1.4rem;display:block;margin-bottom:8px;"></i>
-      <p style="color:#4b5563;font-size:0.85rem;margin:0;">No Founders yet. Be the first to leave your mark.</p>
+    <div data-csp-style-2ae446c24552>
+      <i class="fas fa-medal" data-csp-style-8c0836cf4f10></i>
+      <p data-csp-style-1e0a67d5549a>No Founders yet. Be the first to leave your mark.</p>
     </div>
     {% endif %}
   </div>
 
   <div class="champion-faq">
-    <h2 style="font-size:1.1rem;font-weight:700;color:#fff;margin-bottom:4px;">FAQ</h2>
+    <h2 data-csp-style-3d9b02bfacaf>FAQ</h2>
 
     <div class="faq-item">
       <div class="faq-q">Is this pay to win?</div>
-      <div class="faq-a">No. Champion gives you queue priority and community perks - nothing more. Zone access, better loot, quests, events, named boss encounters, and class artifacts are all gated behind Legacy Marks, which are earned by playing. You can't buy Legacy. A Champion who just subscribed has zero Legacy content unlocked - the same as any new free player. You will never buy a gameplay advantage on Casual Heroes. Ever.</div>
+      <div class="faq-a">No. Champion gives you queue priority and community perks - nothing more. Zone access, better loot, quests, events, named boss encounters, and class artifacts are all gated behind Legacy Rank points, which are earned by playing. You can't buy Legacy. A Champion who just subscribed has zero Legacy content unlocked - the same as any new free player. You will never buy a gameplay advantage on Casual Heroes. Ever.</div>
     </div>
 
     <div class="faq-item">
       <div class="faq-q">Can I access all server regions without paying?</div>
-      <div class="faq-a">Yes. All server regions in Project SYNAPSE unlock via Legacy Marks earned through playing. Zone gates check your Legacy tier - no payment path bypasses them. Champion only skips the queue when the server is full. The grind path exists for everyone and leads to the same places.</div>
+      <div class="faq-a">Yes. All server regions in Project SYNAPSE unlock via Legacy Rank points earned through playing. Zone gates check your Legacy tier - no payment path bypasses them. Champion only skips the queue when the server is full. The grind path exists for everyone and leads to the same places.</div>
     </div>
 
     <div class="faq-item">
@@ -437,13 +476,14 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
+{{ block.super }}
+<script nonce="{{ request.csp_nonce }}">
 function showToast(msg, color) {
   var t = document.getElementById('toast');
   t.textContent = msg;
-  t.style.borderColor = color || '#d97706';
-  t.style.display = 'block';
-  setTimeout(function() { t.style.display = 'none'; }, 4000);
+  cspSetStyle(t, 'borderColor', color || '#d97706');
+  cspSetStyle(t, 'display', 'block');
+  setTimeout(function() { cspSetStyle(t, 'display', 'none'); }, 4000);
 }
 
 function startCheckout() {

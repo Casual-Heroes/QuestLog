@@ -4,9 +4,13 @@
 {% block title %}Featured Creators - {{ guild_name }}{% endblock %}
 
 {% block guild_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-29694768d028] { width:1em;height:1em;object-fit:contain;vertical-align:middle; }
+</style>
 {% include 'questlog/partials/custom_select.html' %}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const CURRENT_USERNAME = "{{ web_user.username|default:'' }}";
 const IS_NETWORK = {{ is_network|yesno:"true,false" }};
 const GUILD_ID = "{{ guild_id }}";
@@ -48,7 +52,7 @@ const GUILD_ID = "{{ guild_id }}";
     </div>
   </div>
   <div class="mt-3 pt-3 border-t border-neutral-800 flex items-center gap-3">
-    <button id="liveFilterBtn" onclick="toggleLiveFilter()"
+    <button id="liveFilterBtn" data-csp-click="toggleLiveFilter()"
             class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-neutral-700 bg-neutral-800 text-gray-400 text-sm font-medium transition hover:border-rose-500/50 hover:text-rose-400">
       <span class="w-2 h-2 rounded-full bg-gray-600 flex-shrink-0" id="liveDot"></span>
       Live Now
@@ -74,12 +78,12 @@ const GUILD_ID = "{{ guild_id }}";
 
 <!-- Creator detail modal -->
 <div id="creatorModal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeCreatorModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeCreatorModal()"></div>
   <div class="absolute inset-0 overflow-y-auto">
     <div class="flex items-center justify-center min-h-full p-4">
       <div class="relative bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-lg shadow-2xl my-8">
         <div id="modalBanner" class="h-28 bg-gradient-to-br from-neutral-800 to-neutral-950 rounded-t-xl relative">
-          <button onclick="closeCreatorModal()" class="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full bg-black/60 text-gray-300 hover:text-white hover:bg-black/80 transition">
+          <button data-csp-click="closeCreatorModal()" class="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full bg-black/60 text-gray-300 hover:text-white hover:bg-black/80 transition">
             <i class="fas fa-times text-sm"></i>
           </button>
         </div>
@@ -127,7 +131,7 @@ const GUILD_ID = "{{ guild_id }}";
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 let allCreators = [];
 let platformFilterSelect, sortFilterSelect;
 let liveFilterActive = false;
@@ -253,7 +257,6 @@ function renderSpotlight() {
           ${creator.kick_url ? `<a href="${escapeHtml(creator.kick_url)}" target="_blank" rel="noopener" class="text-green-400 hover:text-green-300 text-sm"><i class="fas fa-bolt"></i></a>` : ''}
           ${creator.fluxer_url ? `<a href="${escapeHtml(creator.fluxer_url)}" target="_blank" rel="noopener" class="text-yellow-400 hover:text-yellow-300 text-sm"><img src="/static/img/siteassets/fluxer-favicon.png" class="w-4 h-4 rounded-sm inline" alt="Fluxer"></a>` : ''}
           ${creator.discord_url ? `<a href="${escapeHtml(creator.discord_url)}" target="_blank" rel="noopener" class="text-indigo-400 hover:text-indigo-300 text-sm"><i class="fab fa-discord"></i></a>` : ''}
-          ${creator.matrix_url ? `<a href="${escapeHtml(creator.matrix_url)}" target="_blank" rel="noopener" class="text-teal-400 hover:text-teal-300 text-sm"><i class="fas fa-cube"></i></a>` : ''}
           ${creator.twitter_url ? `<a href="${escapeHtml(creator.twitter_url)}" target="_blank" rel="noopener" class="text-blue-400 hover:text-blue-300 text-sm"><i class="fab fa-twitter"></i></a>` : ''}
           ${creator.tiktok_url ? `<a href="${escapeHtml(creator.tiktok_url)}" target="_blank" rel="noopener" class="text-pink-400 hover:text-pink-300 text-sm"><i class="fab fa-tiktok"></i></a>` : ''}
           ${creator.website_url ? `<a href="${escapeHtml(creator.website_url)}" target="_blank" rel="noopener" class="text-gray-400 hover:text-gray-300 text-sm"><i class="fas fa-globe"></i></a>` : ''}
@@ -333,9 +336,8 @@ function timeAgo(epochSecs) {
 
 function platformIcon(platform) {
   const icons = {
-    fluxer: `<img src="${window.FLUXER_ICON_URL || ''}" class="inline-block" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;" alt="Fluxer">`,
+    fluxer: `<img src="${window.FLUXER_ICON_URL || ''}" class="inline-block" data-csp-style-29694768d028 alt="Fluxer">`,
     discord: '<i class="fab fa-discord text-indigo-400"></i>',
-    matrix: '<i class="fas fa-comment-dots text-teal-400"></i>',
     teamspeak: '<i class="fas fa-headset text-blue-400"></i>',
     mumble: '<i class="fas fa-microphone text-gray-400"></i>',
     stoat: '<i class="fas fa-comment text-orange-400"></i>',
@@ -369,7 +371,7 @@ function creatorCard(creator) {
 
   const liveOverlay = creator.is_live ? `
     <div class="absolute inset-0 bg-rose-900/20 rounded-t-xl"></div>
-    <a href="${escapeHtml(creator.live_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()"
+    <a href="${escapeHtml(creator.live_url)}" target="_blank" rel="noopener" data-stop-propagation
        class="absolute top-2 right-2 inline-flex items-center gap-1.5 px-2.5 py-1 bg-rose-600 text-white text-xs font-bold rounded-full shadow-lg hover:bg-rose-500 transition">
       <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>LIVE
     </a>` : '';
@@ -377,19 +379,18 @@ function creatorCard(creator) {
   const nowPlaying = (creator.show_steam_on_profile && creator.current_game) ? `
     <div class="flex items-center gap-2 px-3 py-2 bg-blue-950/40 border-b border-neutral-800/60 text-xs">
       ${creator.current_game_appid
-        ? `<img src="https://cdn.cloudflare.steamstatic.com/steam/apps/${creator.current_game_appid}/capsule_sm_120.jpg" class="h-6 w-10 object-cover rounded" onerror="this.style.display='none'">`
+        ? `<img src="https://cdn.cloudflare.steamstatic.com/steam/apps/${creator.current_game_appid}/capsule_sm_120.jpg" class="h-6 w-10 object-cover rounded" data-hide-on-error>`
         : '<i class="fab fa-steam text-blue-400 flex-shrink-0"></i>'
       }
       <span class="text-blue-300 font-medium truncate">Playing: ${escapeHtml(creator.current_game)}</span>
     </div>` : '';
 
   const ytVideo = (!creator.is_live && creator.latest_youtube_video_id) ? `
-    <a href="https://www.youtube.com/watch?v=${escapeHtml(creator.latest_youtube_video_id)}" target="_blank" rel="noopener"
-       onclick="event.stopPropagation()"
+    <a href="https://www.youtube.com/watch?v=${escapeHtml(creator.latest_youtube_video_id)}" target="_blank" rel="noopener" data-stop-propagation
        class="flex items-center gap-2.5 px-3 py-2 bg-neutral-800/60 hover:bg-neutral-800 border-b border-neutral-800/60 transition group">
       <div class="relative flex-shrink-0">
         <img src="${escapeHtml(creator.latest_youtube_thumbnail_url) || 'https://img.youtube.com/vi/' + escapeHtml(creator.latest_youtube_video_id) + '/default.jpg'}"
-             class="w-16 h-9 object-cover rounded" onerror="this.src='https://img.youtube.com/vi/${escapeHtml(creator.latest_youtube_video_id)}/default.jpg'">
+             class="w-16 h-9 object-cover rounded" data-image-fallback="https://img.youtube.com/vi/${escapeHtml(creator.latest_youtube_video_id)}/default.jpg" data-hide-on-error>
         <div class="absolute inset-0 flex items-center justify-center bg-black/30 rounded opacity-0 group-hover:opacity-100 transition">
           <i class="fab fa-youtube text-red-400 text-sm"></i>
         </div>
@@ -421,7 +422,7 @@ function creatorCard(creator) {
   if (creator.kick_follower_count > 0) statChips.push('<span class="inline-flex items-center gap-1 text-xs text-green-400"><i class="fas fa-bolt text-[10px]"></i>' + formatCount(creator.kick_follower_count) + '</span>');
 
   return `
-    <div class="bg-neutral-900 border ${borderClass} rounded-xl overflow-hidden hover:border-yellow-500/40 transition cursor-pointer flex flex-col group" onclick="openCreatorModal(${creator.id})">
+    <div class="bg-neutral-900 border ${borderClass} rounded-xl overflow-hidden hover:border-yellow-500/40 transition cursor-pointer flex flex-col group" data-csp-click="openCreatorModal(${creator.id})">
       <div class="relative h-20" ${bannerStyle}>
         ${liveOverlay}
         <div class="absolute -bottom-7 left-4">
@@ -445,13 +446,12 @@ function creatorCard(creator) {
       ${nowPlaying}
       ${ytVideo}
       ${lastStream}
-      <div class="px-3 py-2.5 mt-auto border-t border-neutral-800/60 flex flex-wrap gap-1.5" onclick="event.stopPropagation()">
+      <div class="px-3 py-2.5 mt-auto border-t border-neutral-800/60 flex flex-wrap gap-1.5" data-stop-propagation>
         ${creator.twitch_url ? `<a href="${escapeHtml(twitchHref)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 ${creator.is_live && creator.live_platform === 'twitch' ? 'bg-rose-600/20 text-rose-400 hover:bg-rose-600/30' : 'bg-purple-600/20 text-purple-400 hover:bg-purple-600/30'} rounded text-xs font-medium transition"><i class="fab fa-twitch text-[10px]"></i>${creator.is_live && creator.live_platform === 'twitch' ? 'Watch Live' : 'Twitch'}</a>` : ''}
         ${creator.youtube_url ? `<a href="${escapeHtml(youtubeHref)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 ${creator.is_live && creator.live_platform === 'youtube' ? 'bg-rose-600/20 text-rose-400 hover:bg-rose-600/30' : 'bg-red-600/20 text-red-400 hover:bg-red-600/30'} rounded text-xs font-medium transition"><i class="fab fa-youtube text-[10px]"></i>${creator.is_live && creator.live_platform === 'youtube' ? 'Watch Live' : 'YouTube'}</a>` : ''}
         ${creator.kick_url ? `<a href="${escapeHtml(kickHref)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 ${creator.is_live && creator.live_platform === 'kick' ? 'bg-rose-600/20 text-rose-400 hover:bg-rose-600/30' : 'bg-green-600/20 text-green-400 hover:bg-green-600/30'} rounded text-xs font-medium transition"><i class="fas fa-bolt text-[10px]"></i>${creator.is_live && creator.live_platform === 'kick' ? 'Watch Live' : 'Kick'}</a>` : ''}
         ${creator.fluxer_url ? `<a href="${escapeHtml(creator.fluxer_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-yellow-600/20 text-yellow-400 rounded text-xs font-medium hover:bg-yellow-600/30 transition"><img src="/static/img/siteassets/fluxer-favicon.png" class="w-3.5 h-3.5 rounded-sm" alt="">Fluxer</a>` : ''}
         ${creator.discord_url ? `<a href="${escapeHtml(creator.discord_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-indigo-600/20 text-indigo-400 rounded text-xs font-medium hover:bg-indigo-600/30 transition"><i class="fab fa-discord text-[10px]"></i>Discord</a>` : ''}
-        ${creator.matrix_url ? `<a href="${escapeHtml(creator.matrix_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-teal-600/20 text-teal-400 rounded text-xs font-medium hover:bg-teal-600/30 transition"><i class="fas fa-comment-dots text-[10px]"></i>Matrix</a>` : ''}
         ${creator.twitter_url ? `<a href="${escapeHtml(creator.twitter_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-blue-600/20 text-blue-400 rounded text-xs font-medium hover:bg-blue-600/30 transition"><i class="fab fa-twitter text-[10px]"></i>Twitter</a>` : ''}
         ${creator.tiktok_url ? `<a href="${escapeHtml(creator.tiktok_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-pink-600/20 text-pink-400 rounded text-xs font-medium hover:bg-pink-600/30 transition"><i class="fab fa-tiktok text-[10px]"></i>TikTok</a>` : ''}
         ${creator.instagram_url ? `<a href="${escapeHtml(creator.instagram_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-fuchsia-600/20 text-fuchsia-400 rounded text-xs font-medium hover:bg-fuchsia-600/30 transition"><i class="fab fa-instagram text-[10px]"></i>Instagram</a>` : ''}
@@ -482,11 +482,11 @@ function openCreatorModal(id) {
 
   const banner = document.getElementById('modalBanner');
   if (creator.banner_url) {
-    banner.style.backgroundImage = "url('" + creator.banner_url + "')";
-    banner.style.backgroundSize = 'cover';
-    banner.style.backgroundPosition = 'center';
+    cspSetStyle(banner, 'backgroundImage', "url('" + creator.banner_url + "')");
+    cspSetStyle(banner, 'backgroundSize', 'cover');
+    cspSetStyle(banner, 'backgroundPosition', 'center');
   } else {
-    banner.style.backgroundImage = '';
+    cspSetStyle(banner, 'backgroundImage', '');
   }
 
   const avatarEl = document.getElementById('modalAvatar');
@@ -547,7 +547,6 @@ function openCreatorModal(id) {
     creator.kick_url && { href: kickHref(creator), icon: 'fas fa-bolt', label: creator.is_live && creator.live_platform === 'kick' ? 'Watch Live' : 'Kick', cls: creator.is_live && creator.live_platform === 'kick' ? 'bg-rose-600/20 text-rose-400 hover:bg-rose-600/30' : 'bg-green-600/20 text-green-400 hover:bg-green-600/30' },
     creator.fluxer_url && { href: creator.fluxer_url, icon: null, imgSrc: '/static/img/siteassets/fluxer-favicon.png', label: 'Fluxer', cls: 'bg-yellow-600/20 text-yellow-400 hover:bg-yellow-600/30' },
     creator.discord_url && { href: creator.discord_url, icon: 'fab fa-discord', label: 'Discord', cls: 'bg-indigo-600/20 text-indigo-400 hover:bg-indigo-600/30' },
-    creator.matrix_url && { href: creator.matrix_url, icon: 'fas fa-cube', label: 'Matrix', cls: 'bg-teal-600/20 text-teal-400 hover:bg-teal-600/30' },
     creator.twitter_url && { href: creator.twitter_url, icon: 'fab fa-twitter', label: 'Twitter / X', cls: 'bg-blue-600/20 text-blue-400 hover:bg-blue-600/30' },
     creator.tiktok_url && { href: creator.tiktok_url, icon: 'fab fa-tiktok', label: 'TikTok', cls: 'bg-pink-600/20 text-pink-400 hover:bg-pink-600/30' },
     creator.instagram_url && { href: creator.instagram_url, icon: 'fab fa-instagram', label: 'Instagram', cls: 'bg-fuchsia-600/20 text-fuchsia-400 hover:bg-fuchsia-600/30' },
@@ -578,7 +577,7 @@ function openCreatorModal(id) {
   }
 
   document.getElementById('creatorModal').classList.remove('hidden');
-  document.body.style.overflow = 'hidden';
+  cspSetStyle(document.body, 'overflow', 'hidden');
 }
 
 function twitchHref(creator) { return (creator.is_live && creator.live_platform === 'twitch' && creator.live_url) ? creator.live_url : creator.twitch_url; }
@@ -587,7 +586,7 @@ function kickHref(creator) { return (creator.is_live && creator.live_platform ==
 
 function closeCreatorModal() {
   document.getElementById('creatorModal').classList.add('hidden');
-  document.body.style.overflow = '';
+  cspSetStyle(document.body, 'overflow', '');
 }
 
 document.addEventListener('keydown', function(e) {

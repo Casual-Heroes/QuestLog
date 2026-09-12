@@ -22,50 +22,33 @@ from .views_pages import safe_int
 
 @add_web_user_context
 def r2_hub(request):
-    with get_db_session() as db:
-        try:
-            total_runs   = db.execute(text('SELECT COUNT(*) FROM r2_runs')).scalar() or 0
-            active_runs  = db.execute(text('SELECT COUNT(*) FROM r2_runs WHERE is_active=1')).scalar() or 0
-            total_deaths = db.execute(text('SELECT COALESCE(SUM(death_count),0) FROM r2_runs')).scalar() or 0
-            total_bosses = db.execute(text('SELECT COALESCE(SUM(bosses_killed),0) FROM r2_runs')).scalar() or 0
-            total_items  = db.execute(text('SELECT COALESCE(SUM(items_found),0) FROM r2_runs')).scalar() or 0
-        except Exception:
-            total_runs = active_runs = total_deaths = total_bosses = total_items = 0
-
-        # Recent public runs
-        recent_runs = []
-        try:
-            rows = db.execute(text("""
-                SELECT r.token, r.name, r.run_type, r.is_hardcore, r.death_count,
-                       r.bosses_killed, r.items_found, r.created_at, r.is_active,
-                       u.username, u.avatar_url
-                FROM r2_runs r
-                JOIN web_users u ON r.user_id = u.id
-                WHERE r.is_public = 1
-                ORDER BY r.created_at DESC LIMIT 6
-            """)).fetchall()
-            for row in rows:
-                recent_runs.append({
-                    'token': row[0], 'name': row[1], 'run_type': row[2],
-                    'is_hardcore': row[3], 'deaths': row[4],
-                    'bosses_killed': row[5], 'items_found': row[6],
-                    'created_at': row[7], 'is_active': row[8],
-                    'username': row[9], 'avatar': row[10],
-                })
-        except Exception:
-            pass
+    legacy_counts = {'builds': 0, 'journeys': 0}
+    try:
+        with get_db_session() as db:
+            table_names = {
+                row[0] for row in db.execute(text("""
+                    SELECT TABLE_NAME FROM information_schema.TABLES
+                    WHERE TABLE_SCHEMA=DATABASE()
+                      AND TABLE_NAME IN ('r2_builds', 'r2_runs')
+                """)).fetchall()
+            }
+            if 'r2_builds' in table_names:
+                legacy_counts['builds'] = int(db.execute(text(
+                    'SELECT COUNT(*) FROM r2_builds WHERE is_public=1'
+                )).scalar() or 0)
+            if 'r2_runs' in table_names:
+                legacy_counts['journeys'] = int(db.execute(text(
+                    'SELECT COUNT(*) FROM r2_runs WHERE is_public=1'
+                )).scalar() or 0)
+    except Exception:
+        # The return-status page stays useful before the refreshed schema is
+        # imported into a new environment.
+        pass
 
     return render(request, 'questlog_web/r2_hub.html', {
         'web_user': request.web_user,
         'active_page': 'questlog_web_r2_hub',
-        'stats_list': [
-            ('Runs',    total_runs,    'text-purple-400'),
-            ('Active',  active_runs,   'text-green-400'),
-            ('Deaths',  total_deaths,  'text-red-400'),
-            ('Bosses',  total_bosses,  'text-amber-400'),
-            ('Items',   total_items,   'text-cyan-400'),
-        ],
-        'recent_runs': recent_runs,
+        'legacy_counts': legacy_counts,
     })
 
 

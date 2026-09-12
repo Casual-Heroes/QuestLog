@@ -38,7 +38,7 @@
         <a href="/discover/" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm text-center whitespace-nowrap">
           <i class="fas fa-arrow-left mr-2"></i>Back to QuestLog
         </a>
-        <button onclick="refreshGuilds()" id="refreshBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm whitespace-nowrap">
+        <button data-csp-click="refreshGuilds()" id="refreshBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm whitespace-nowrap">
           <i class="fas fa-sync-alt mr-2"></i>Refresh Servers
         </button>
         <a href="{% url 'discord_logout' %}" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm text-center">
@@ -98,7 +98,7 @@
                class="block w-full text-center bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition">
               <i class="fas fa-cog mr-2"></i>Manage Server
             </a>
-            <button onclick="leaveServer('{{ guild.id }}', '{{ guild.name|escapejs }}')"
+            <button data-csp-click="leaveServer('{{ guild.id }}', '{{ guild.name|escapejs }}')"
                     class="w-full bg-red-600/20 hover:bg-red-600/30 text-red-400 px-3 py-2 rounded-lg text-sm font-medium transition border border-red-600/30">
               <i class="fas fa-sign-out-alt mr-1"></i>Remove Bot from Server
             </button>
@@ -248,7 +248,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // CSRF-aware fetch function
 async function refreshGuilds() {
   const btn = document.getElementById('refreshBtn');

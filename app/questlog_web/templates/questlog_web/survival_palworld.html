@@ -1,13 +1,20 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
-{% block title %}Palworld - Survival Hub - Casual Heroes{% endblock %}
-{% block og_title %}Palworld - Survival Hub - Casual Heroes{% endblock %}
+{% block title %}Palworld - Survival Hub - QuestLog{% endblock %}
+{% block og_title %}Palworld - Survival Hub - QuestLog{% endblock %}
 {% block og_description %}Best Pals leaderboard, top catchers, highest levels, and guild rosters for our Palworld server.{% endblock %}
 
 {% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-c7a00692b885] { height:240px }
+[data-csp-style-a4756f3e6cbd] { text-shadow:0 2px 20px rgba(0,0,0,0.8) }
+[data-csp-style-ddaa10973f58] { text-shadow:0 1px 8px rgba(0,0,0,0.9) }
+</style>
+
 
 <!-- Hero -->
-<div class="relative w-full overflow-hidden" style="height:240px">
+<div class="relative w-full overflow-hidden" data-csp-style-c7a00692b885>
   <img src="{% static 'img/games/survivalgames/headerpic.jpg' %}" alt="Palworld"
        class="w-full h-full object-cover object-center">
   <div class="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/50 to-transparent"></div>
@@ -17,19 +24,182 @@
         <a href="/survival/" class="inline-flex items-center gap-2 text-xs text-neutral-400 hover:text-neutral-200 transition mb-3">
           <i class="fas fa-chevron-left text-[10px]"></i>Survival Hub
         </a>
-        <h1 class="text-3xl sm:text-4xl font-black text-white leading-tight flex items-center gap-3" style="text-shadow:0 2px 20px rgba(0,0,0,0.8)">
+        <h1 class="text-3xl sm:text-4xl font-black text-white leading-tight flex items-center gap-3" data-csp-style-a4756f3e6cbd>
           <span>🐾</span>Palworld
         </h1>
       </div>
       {% if snapshot %}
-      <span class="text-xs text-gray-300" style="text-shadow:0 1px 8px rgba(0,0,0,0.9)">Last updated {{ snapshot.snapshot_date }}</span>
+      <span class="text-xs text-gray-300" data-csp-style-ddaa10973f58>Last updated {{ snapshot.snapshot_date }}</span>
       {% endif %}
     </div>
   </div>
 </div>
 
-<div class="max-w-5xl mx-auto px-4 py-8">
+<div class="max-w-5xl mx-auto px-4 py-8 flex flex-col">
 
+  <!-- Realm operations -->
+  <section class="order-1 mb-8">
+    <div class="flex items-end justify-between gap-3 mb-4">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-400">Palworld Realm</p>
+        <h2 class="text-2xl font-black text-white mt-1">World and server health</h2>
+      </div>
+      <a href="/gameservers/" class="text-xs text-emerald-400 hover:text-emerald-300">All hosted servers <i class="fas fa-arrow-right ml-1"></i></a>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <article class="bg-neutral-900/70 border border-neutral-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-gray-300"><i class="fas fa-server text-emerald-400 mr-2"></i>Server status</span>
+          <span id="pw-live-badge" class="text-[10px] font-bold uppercase rounded-full px-2 py-1 {% if realm.live.state == 'online' %}bg-emerald-500/15 text-emerald-300{% elif realm.live.state == 'offline' %}bg-rose-500/15 text-rose-300{% else %}bg-neutral-700 text-gray-300{% endif %}">
+            {{ realm.live.state }}
+          </span>
+        </div>
+        <div id="pw-live-label" class="text-white font-bold mt-4">{{ realm.live.label }}</div>
+        {% if realm.live.online != None and realm.live.max != None %}
+        <p id="pw-live-players" class="text-xs text-gray-500 mt-1">{{ realm.live.online }}/{{ realm.live.max }} players connected</p>
+        {% else %}
+        <p id="pw-live-players" class="text-xs text-gray-500 mt-1">Checking live server status.</p>
+        {% endif %}
+        <p id="pw-live-details" class="text-[10px] text-gray-600 mt-2"
+           data-version="{{ realm.live.version|default:'' }}"
+           data-uptime-seconds="{{ realm.live.uptime_seconds|default_if_none:'' }}"
+           data-server-fps="{{ realm.live.server_fps|default_if_none:'' }}"></p>
+      </article>
+
+      <article class="bg-neutral-900/70 border border-neutral-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-gray-300"><i class="fas fa-floppy-disk text-cyan-400 mr-2"></i>World save</span>
+          {% if realm.world_save %}
+          <span class="text-[10px] font-bold uppercase rounded-full px-2 py-1 {% if realm.world_save.state == 'fresh' %}bg-emerald-500/15 text-emerald-300{% elif realm.world_save.state == 'aging' %}bg-amber-500/15 text-amber-300{% else %}bg-rose-500/15 text-rose-300{% endif %}">
+            {{ realm.world_save.state }}
+          </span>
+          {% endif %}
+        </div>
+        {% if realm.world_save %}
+        <div class="text-white font-bold mt-4" data-local-time="{{ realm.world_save.saved_at }}">Loading save time</div>
+        <p class="text-xs text-gray-500 mt-1" data-relative-time="{{ realm.world_save.saved_at }}">Checking freshness</p>
+        {% else %}
+        <div class="text-gray-400 font-bold mt-4">Save status unavailable</div>
+        <p class="text-xs text-gray-500 mt-1">The read-only save mount could not be reached.</p>
+        {% endif %}
+      </article>
+
+      <article class="bg-neutral-900/70 border border-neutral-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-gray-300"><i class="fas fa-database text-amber-400 mr-2"></i>World backup</span>
+          <span class="text-[10px] font-bold uppercase rounded-full px-2 py-1 {% if realm.backup.state == 'healthy' %}bg-emerald-500/15 text-emerald-300{% elif realm.backup.state == 'failed' %}bg-rose-500/15 text-rose-300{% else %}bg-amber-500/15 text-amber-300{% endif %}">
+            {{ realm.backup.state }}
+          </span>
+        </div>
+        <div class="text-white font-bold mt-4">{{ realm.backup.label }}</div>
+        {% if realm.backup.last_success_at %}
+        <p class="text-xs text-gray-500 mt-1">Last successful backup <span data-local-time="{{ realm.backup.last_success_at }}">loading</span></p>
+        {% else %}
+        <p class="text-xs text-gray-500 mt-1">No completed AMP backup archive could be verified.</p>
+        {% endif %}
+        <p class="text-[11px] text-gray-600 mt-2">Backup-disk mirrors: {{ realm.mirror_backup.label }}</p>
+      </article>
+
+      <article class="bg-neutral-900/70 border border-neutral-800 rounded-2xl p-4">
+        <span class="text-xs font-bold text-gray-300"><i class="fas fa-clock text-violet-400 mr-2"></i>Next backup and restart</span>
+        {% if realm.next_backup_iso %}
+        <div class="text-white font-bold mt-4" data-local-iso="{{ realm.next_backup_iso }}">Loading local time</div>
+        <p class="text-xs text-gray-500 mt-1">Shown in your time zone. {% if realm.automatic_restart %}The server restarts automatically after the backup completes.{% endif %}</p>
+        {% else %}
+        <div class="text-gray-400 font-bold mt-4">No backup cycle scheduled</div>
+        <p class="text-xs text-gray-500 mt-1">QuestControl does not currently have nightly backups enabled.</p>
+        {% endif %}
+      </article>
+    </div>
+  </section>
+
+  <section class="order-4 grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
+    <article class="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <h2 class="text-sm font-black text-white"><i class="fas fa-wave-square text-rose-400 mr-2"></i>Realm alerts</h2>
+        <span class="text-[10px] uppercase tracking-widest text-gray-600">Current incidents</span>
+      </div>
+      <div class="space-y-3">
+        {% for event in realm.events %}
+        <div class="flex items-center justify-between gap-3 border-b border-neutral-800 pb-3 last:border-0 last:pb-0">
+          <div class="text-sm text-gray-300">
+            <i class="fas {% if event.type == 'crash' %}fa-triangle-exclamation text-rose-400{% elif event.type == 'restart' %}fa-rotate text-amber-400{% else %}fa-circle-check text-emerald-400{% endif %} w-5"></i>
+            {{ event.label }}
+          </div>
+          <span class="text-xs text-gray-500" data-relative-time="{{ event.timestamp }}">loading</span>
+        </div>
+        {% empty %}
+        <p class="text-sm text-gray-500">No active server incidents.</p>
+        {% endfor %}
+      </div>
+      <p class="text-[11px] text-gray-600 mt-4">Routine health checks and scheduled restarts are shown in server status, not as alerts.</p>
+    </article>
+
+    <article class="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <h2 class="text-sm font-black text-white"><i class="fas fa-bullseye text-amber-400 mr-2"></i>Realm goals</h2>
+        <span class="text-[10px] uppercase tracking-widest text-gray-600">Community managed</span>
+      </div>
+      {% if palworld_game_nights %}
+      <p class="text-sm text-gray-300">The next Palworld community objective is tied to an upcoming game night.</p>
+      <a href="{{ palworld_game_nights.0.community_url }}#events" class="inline-flex mt-3 text-xs font-bold text-amber-300 hover:text-amber-200">View community goals and events <i class="fas fa-arrow-right ml-2"></i></a>
+      {% else %}
+      <p class="text-sm text-gray-500">No active Realm goal is scheduled. Community organizers can turn a game night into the next shared objective.</p>
+      <a href="/communities/" class="inline-flex mt-3 text-xs font-bold text-amber-300 hover:text-amber-200">Open communities <i class="fas fa-arrow-right ml-2"></i></a>
+      {% endif %}
+    </article>
+  </section>
+
+  <section class="order-3 grid grid-cols-1 lg:grid-cols-3 gap-4 mb-8">
+    <article class="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h2 class="text-sm font-black text-white">LFG groups</h2>
+        <a href="/lfg/?game=Palworld" class="text-xs text-emerald-400">View all</a>
+      </div>
+      {% for group in palworld_lfg_groups %}
+      <a href="{{ group.url }}" class="block rounded-xl border border-neutral-800 p-3 mb-2 last:mb-0 hover:border-emerald-500/40 transition">
+        <div class="text-sm font-bold text-gray-200">{{ group.title }}</div>
+        <div class="text-xs text-gray-500 mt-1">{{ group.current_size }}/{{ group.group_size }} players{% if group.scheduled_time %} · <span data-local-time="{{ group.scheduled_time }}">loading</span>{% endif %}</div>
+      </a>
+      {% empty %}
+      <p class="text-sm text-gray-500 mb-3">No Palworld groups are forming right now.</p>
+      <a href="/lfg/create/?game=Palworld" class="text-xs font-bold text-emerald-400">Start a Palworld group</a>
+      {% endfor %}
+    </article>
+
+    <article class="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h2 class="text-sm font-black text-white">Game nights</h2>
+        <a href="/lfg/calendar/" class="text-xs text-violet-400">Calendar</a>
+      </div>
+      {% for event in palworld_game_nights %}
+      <a href="{{ event.community_url }}#events" class="block rounded-xl border border-neutral-800 p-3 mb-2 last:mb-0 hover:border-violet-500/40 transition">
+        <div class="text-sm font-bold text-gray-200">{{ event.title }}</div>
+        <div class="text-xs text-gray-500 mt-1"><span data-local-time="{{ event.starts_at }}">loading</span> · {{ event.community_name }}</div>
+      </a>
+      {% empty %}
+      <p class="text-sm text-gray-500">No Palworld game nights are currently scheduled.</p>
+      {% endfor %}
+    </article>
+
+    <article class="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h2 class="text-sm font-black text-white">Communities</h2>
+        <a href="/communities/" class="text-xs text-cyan-400">Explore</a>
+      </div>
+      {% for community in palworld_communities %}
+      <a href="{{ community.url }}" class="flex items-center justify-between gap-3 rounded-xl border border-neutral-800 p-3 mb-2 last:mb-0 hover:border-cyan-500/40 transition">
+        <span class="text-sm font-bold text-gray-200">{{ community.name }}</span>
+        <span class="text-xs text-gray-500">{{ community.member_count }} members</span>
+      </a>
+      {% empty %}
+      <p class="text-sm text-gray-500">No public Palworld communities are listed yet.</p>
+      {% endfor %}
+    </article>
+  </section>
+
+  <section class="order-2 mb-8">
   {% if not snapshot %}
   <div class="bg-neutral-900/60 border-2 border-dashed border-amber-500/30 rounded-xl p-8 text-center">
     <i class="fas fa-triangle-exclamation text-2xl text-amber-500/70 mb-3"></i>
@@ -40,21 +210,25 @@
 
   <!-- Tab Bar -->
   <div class="flex gap-1 mb-6 bg-gradient-to-br from-neutral-800 to-neutral-900 border border-neutral-700 ring-1 ring-white/5 rounded-xl p-1 flex-wrap">
-    <button onclick="switchPalworldTab('best-pals')" id="pw-tab-best-pals"
+    <button data-csp-click="switchPalworldTab('best-pals')" id="pw-tab-best-pals"
       class="pw-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all bg-emerald-500/20 text-emerald-300">
       <i class="fas fa-trophy mr-1.5"></i>Best Pals
     </button>
-    <button onclick="switchPalworldTab('top-catchers')" id="pw-tab-top-catchers"
+    <button data-csp-click="switchPalworldTab('top-catchers')" id="pw-tab-top-catchers"
       class="pw-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
       <i class="fas fa-circle-dot mr-1.5"></i>Top Catchers
     </button>
-    <button onclick="switchPalworldTab('top-levels')" id="pw-tab-top-levels"
+    <button data-csp-click="switchPalworldTab('top-levels')" id="pw-tab-top-levels"
       class="pw-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
       <i class="fas fa-ranking-star mr-1.5"></i>Highest Level
     </button>
-    <button onclick="switchPalworldTab('community')" id="pw-tab-community"
+    <button data-csp-click="switchPalworldTab('community')" id="pw-tab-community"
       class="pw-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
       <i class="fas fa-heart-pulse mr-1.5"></i>Community Health
+    </button>
+    <button data-csp-click="switchPalworldTab('breeding')" id="pw-tab-breeding"
+      class="pw-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
+      <i class="fas fa-dna mr-1.5"></i>Breeding Candidates
     </button>
   </div>
 
@@ -138,7 +312,7 @@
   <!-- Tab: Community Health -->
   <div id="pw-tab-content-community" class="pw-tab-content hidden">
     <p class="text-gray-500 text-xs mb-4">Server-wide snapshot from {{ snapshot.snapshot_date }}.</p>
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
       <div class="bg-neutral-900/60 border border-neutral-800 rounded-xl p-4 text-center">
         <div class="text-2xl font-black text-emerald-400">{{ snapshot.total_players }}</div>
         <div class="text-[10px] text-gray-500 uppercase tracking-widest mt-0.5">Players</div>
@@ -154,6 +328,10 @@
       <div class="bg-neutral-900/60 border border-neutral-800 rounded-xl p-4 text-center">
         <div class="text-2xl font-black text-rose-400">{{ snapshot.avg_level }}</div>
         <div class="text-[10px] text-gray-500 uppercase tracking-widest mt-0.5">Avg. Level</div>
+      </div>
+      <div class="bg-neutral-900/60 border border-neutral-800 rounded-xl p-4 text-center">
+        <div class="text-2xl font-black text-green-400">{{ snapshot.total_captures }}</div>
+        <div class="text-[10px] text-gray-500 uppercase tracking-widest mt-0.5">Pals Caught</div>
       </div>
     </div>
 
@@ -173,11 +351,137 @@
     </div>
   </div>
 
+  <!-- Tab: Breeding candidates -->
+  <div id="pw-tab-content-breeding" class="pw-tab-content hidden">
+    <div class="flex items-start justify-between gap-4 mb-4 flex-wrap">
+      <div>
+        <h2 class="text-lg font-black text-white">Best breeding stock</h2>
+        <p class="text-gray-500 text-xs mt-1">High-IV male and female Pals found in the latest world snapshot.</p>
+      </div>
+      <span class="text-[10px] uppercase tracking-widest text-gray-600">{{ breeding_candidates|length }} candidates from the latest snapshot</span>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+      <label class="block sm:col-span-1">
+        <span class="text-[10px] uppercase tracking-widest text-gray-500">Find Pal or trait</span>
+        <input id="pw-breeding-search" type="search" placeholder="Search breeding stock..."
+               class="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:border-emerald-500 focus:outline-none">
+      </label>
+      <label class="block">
+        <span class="text-[10px] uppercase tracking-widest text-gray-500">Minimum IV total</span>
+        <select id="pw-breeding-min-iv" class="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none">
+          <option value="0">Any IV</option>
+          <option value="250">250+</option>
+          <option value="275">275+</option>
+          <option value="290">290+</option>
+          <option value="300">Perfect 300</option>
+        </select>
+      </label>
+      <label class="block">
+        <span class="text-[10px] uppercase tracking-widest text-gray-500">Gender</span>
+        <select id="pw-breeding-gender" class="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none">
+          <option value="">Male and female</option>
+          <option value="male">Male</option>
+          <option value="female">Female</option>
+        </select>
+      </label>
+    </div>
+    <p id="pw-breeding-result-count" class="text-xs text-gray-500 mb-3"></p>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {% for pal in breeding_candidates %}
+      <article data-breeding-card data-breeding-search="{{ pal.search_text }}" data-breeding-iv="{{ pal.iv_total }}" data-breeding-gender="{{ pal.gender|lower }}"
+               class="bg-neutral-900/60 border border-neutral-800 rounded-xl p-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="text-white font-bold">{{ pal.species }} <span class="text-xs text-gray-500">{{ pal.gender }}</span></div>
+            <div class="text-xs text-gray-500 mt-1">Lv.{{ pal.level }} · Owned by {{ pal.owner_name }}</div>
+          </div>
+          <div class="text-right">
+            <div class="text-emerald-400 font-black text-lg">{{ pal.iv_total }}</div>
+            {% if pal.iv_total == 300 %}<span class="text-[9px] uppercase tracking-widest text-amber-300">Perfect IV</span>{% endif %}
+          </div>
+        </div>
+        <div class="text-[10px] text-gray-600 mt-3">
+          <span class="{% if pal.talent_hp == 100 %}text-emerald-300{% endif %}">HP {{ pal.talent_hp }}</span> ·
+          <span class="{% if pal.talent_shot == 100 %}text-emerald-300{% endif %}">Attack {{ pal.talent_shot }}</span> ·
+          <span class="{% if pal.talent_defense == 100 %}text-emerald-300{% endif %}">Defense {{ pal.talent_defense }}</span>
+        </div>
+        {% if pal.passives %}
+        <div class="flex flex-wrap gap-1 mt-3">
+          {% for passive in pal.passives %}<span class="px-2 py-1 rounded-full bg-violet-500/10 text-violet-300 text-[10px]">{{ passive }}</span>{% endfor %}
+        </div>
+        {% endif %}
+      </article>
+      {% empty %}
+      <div class="sm:col-span-2 text-center text-gray-500 text-sm py-8">No breeding candidates are available in the latest snapshot.</div>
+      {% endfor %}
+      <div id="pw-breeding-empty" class="hidden sm:col-span-2 text-center text-gray-500 text-sm py-8">No breeding candidates match these filters.</div>
+    </div>
+    <div class="mt-6 rounded-2xl border border-violet-500/30 bg-violet-500/5 p-4 sm:p-5">
+      <div class="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-300">Palworld 1.0 special breeding</p>
+          <h3 class="text-lg font-black text-white mt-1">Parent and offspring planner</h3>
+          <p class="text-xs text-gray-400 mt-1 max-w-2xl">Check deterministic special pairings, find parents for a target Pal, and see which required parents exist in the latest server snapshot.</p>
+        </div>
+        <span class="rounded-full bg-violet-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-violet-200">Original QuestLog calculator</span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-5">
+        <section class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-4">
+          <h4 class="text-sm font-black text-white">What will these parents produce?</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+            <label class="block">
+              <span class="text-[10px] uppercase tracking-widest text-gray-500">First parent</span>
+              <select id="pw-parent-a" class="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white focus:border-violet-500 focus:outline-none"></select>
+            </label>
+            <label class="block">
+              <span class="text-[10px] uppercase tracking-widest text-gray-500">First parent gender</span>
+              <select id="pw-parent-a-gender" class="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white focus:border-violet-500 focus:outline-none">
+                <option value="">Any gender</option><option value="male">Male</option><option value="female">Female</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-[10px] uppercase tracking-widest text-gray-500">Second parent</span>
+              <select id="pw-parent-b" class="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white focus:border-violet-500 focus:outline-none"></select>
+            </label>
+            <label class="block">
+              <span class="text-[10px] uppercase tracking-widest text-gray-500">Second parent gender</span>
+              <select id="pw-parent-b-gender" class="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white focus:border-violet-500 focus:outline-none">
+                <option value="">Any gender</option><option value="male">Male</option><option value="female">Female</option>
+              </select>
+            </label>
+          </div>
+          <button id="pw-calculate-offspring" type="button" class="mt-3 w-full rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-violet-500 transition">Find offspring</button>
+          <div id="pw-offspring-result" class="mt-3 rounded-lg border border-neutral-800 bg-neutral-900 p-3 text-sm text-gray-400" aria-live="polite">Choose two parents to check their special 1.0 outcome.</div>
+        </section>
+
+        <section class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-4">
+          <h4 class="text-sm font-black text-white">Which parents produce this Pal?</h4>
+          <label class="block mt-3">
+            <span class="text-[10px] uppercase tracking-widest text-gray-500">Target offspring</span>
+            <select id="pw-target-child" class="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white focus:border-violet-500 focus:outline-none"></select>
+          </label>
+          <button id="pw-find-parents" type="button" class="mt-3 w-full rounded-lg border border-violet-500/50 bg-violet-500/10 px-4 py-2.5 text-sm font-bold text-violet-100 hover:bg-violet-500/20 transition">Find parent pairs</button>
+          <div id="pw-parent-results" class="mt-3 space-y-2" aria-live="polite">
+            <div class="rounded-lg border border-neutral-800 bg-neutral-900 p-3 text-sm text-gray-400">Choose a target Pal to see its deterministic special pairings.</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
+        <div class="text-xs font-bold text-amber-200">What this version calculates</div>
+        <p class="text-xs text-gray-500 mt-1">This planner covers the supplied Palworld 1.0 special pairs, gender-specific outcomes, and same-species restrictions. Generic breeding-power outcomes remain disabled until the complete current 1.0 matrix is verified locally. Species results are deterministic, but passive inheritance, IV inheritance, mutation, and cake effects are not predicted here.</p>
+      </div>
+    </div>
+  </div>
+
   {% endif %}
+  </section>
 
 </div>
 
-<script>
+{{ breeding_planner|json_script:"pw-breeding-planner-data" }}
+<script nonce="{{ request.csp_nonce }}">
 function switchPalworldTab(tab) {
   document.querySelectorAll('.pw-tab-content').forEach(c => c.classList.add('hidden'));
   document.querySelectorAll('.pw-tab').forEach(b => {
@@ -191,9 +495,274 @@ function switchPalworldTab(tab) {
   if (history.replaceState) history.replaceState(null, '', '#' + tab);
 }
 document.addEventListener('DOMContentLoaded', function() {
+  const formatServerUptime = (seconds) => {
+    const total = Number(seconds);
+    if (!Number.isFinite(total) || total < 0) return '';
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    if (days > 0) return `${days}d ${hours}h uptime`;
+    const minutes = Math.floor((total % 3600) / 60);
+    return `${hours}h ${minutes}m uptime`;
+  };
+  const updateServerDetails = (version, uptimeSeconds, serverFps) => {
+    const detail = document.getElementById('pw-live-details');
+    if (!detail) return;
+    const parts = [];
+    if (String(version || '').trim()) parts.push(`Version ${String(version).trim()}`);
+    const uptime = formatServerUptime(uptimeSeconds);
+    if (uptime) parts.push(uptime);
+    const fps = Number(serverFps);
+    if (Number.isFinite(fps) && fps >= 0) parts.push(`${Math.round(fps)} server FPS`);
+    detail.textContent = parts.join(' | ');
+  };
+  const initialDetails = document.getElementById('pw-live-details');
+  if (initialDetails) {
+    updateServerDetails(
+      initialDetails.dataset.version,
+      initialDetails.dataset.uptimeSeconds,
+      initialDetails.dataset.serverFps
+    );
+  }
+  const pollPalworldStatus = async () => {
+    const badge = document.getElementById('pw-live-badge');
+    const label = document.getElementById('pw-live-label');
+    const players = document.getElementById('pw-live-players');
+    try {
+      const response = await fetch('/api/gameservers/status/', {credentials: 'same-origin'});
+      if (!response.ok) throw new Error('Status request failed');
+      const payload = await response.json();
+      const server = (payload.servers || []).find((item) => {
+        const identifiers = [item.id, item.name].map((value) =>
+          String(value || '').toLocaleLowerCase().replace(/[^a-z0-9]/g, '')
+        );
+        return identifiers.some((value) => value.includes('palworld') || value.includes('palquest'));
+      });
+      if (!server) throw new Error('Palworld server not found');
+      const statusText = String(server.status_label || '').toLocaleLowerCase();
+      const isOnline = statusText.includes('online');
+      const isOffline = statusText.includes('offline');
+      const state = isOnline ? 'online' : (isOffline ? 'offline' : 'unknown');
+      badge.textContent = state;
+      badge.className = 'text-[10px] font-bold uppercase rounded-full px-2 py-1 ' +
+        (isOnline ? 'bg-emerald-500/15 text-emerald-300' :
+          (isOffline ? 'bg-rose-500/15 text-rose-300' : 'bg-neutral-700 text-gray-300'));
+      label.textContent = isOnline ? 'Online now' : (isOffline ? 'Offline' : 'Status unavailable');
+      const hasCounts = server.online !== '-' && server.max !== '-';
+      players.textContent = hasCounts
+        ? `${server.online}/${server.max} players connected`
+        : 'Live player count is unavailable.';
+      updateServerDetails(server.version, server.uptime_seconds, server.server_fps);
+    } catch (_) {
+      badge.textContent = 'unknown';
+      badge.className = 'text-[10px] font-bold uppercase rounded-full px-2 py-1 bg-neutral-700 text-gray-300';
+      label.textContent = 'Status unavailable';
+      players.textContent = 'Live player count is unavailable.';
+      updateServerDetails('', '', '');
+    }
+  };
+  pollPalworldStatus();
+  window.setInterval(pollPalworldStatus, 30000);
+
+  const formatLocal = (date) => new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium', timeStyle: 'short'
+  }).format(date);
+  document.querySelectorAll('[data-local-time]').forEach((element) => {
+    const value = Number(element.dataset.localTime);
+    if (Number.isFinite(value) && value > 0) element.textContent = formatLocal(new Date(value * 1000));
+  });
+  document.querySelectorAll('[data-local-iso]').forEach((element) => {
+    const date = new Date(element.dataset.localIso);
+    if (!Number.isNaN(date.getTime())) element.textContent = formatLocal(date);
+  });
+  document.querySelectorAll('[data-relative-time]').forEach((element) => {
+    const value = Number(element.dataset.relativeTime);
+    if (!Number.isFinite(value) || value <= 0) return;
+    const seconds = Math.max(0, Math.floor(Date.now() / 1000) - value);
+    if (seconds < 60) element.textContent = 'just now';
+    else if (seconds < 3600) element.textContent = Math.floor(seconds / 60) + ' minutes ago';
+    else if (seconds < 86400) element.textContent = Math.floor(seconds / 3600) + ' hours ago';
+    else element.textContent = Math.floor(seconds / 86400) + ' days ago';
+  });
   const hash = location.hash.slice(1);
-  const valid = ['best-pals', 'top-catchers', 'top-levels', 'community'];
+  const valid = ['best-pals', 'top-catchers', 'top-levels', 'community', 'breeding'];
   if (hash && valid.includes(hash)) switchPalworldTab(hash);
+
+  const breedingSearch = document.getElementById('pw-breeding-search');
+  const breedingMinIv = document.getElementById('pw-breeding-min-iv');
+  const breedingGender = document.getElementById('pw-breeding-gender');
+  const breedingCards = Array.from(document.querySelectorAll('[data-breeding-card]'));
+  const breedingCount = document.getElementById('pw-breeding-result-count');
+  const breedingEmpty = document.getElementById('pw-breeding-empty');
+  const plannerNode = document.getElementById('pw-breeding-planner-data');
+  const planner = plannerNode ? JSON.parse(plannerNode.textContent) : null;
+  const normalizePalName = (value) => String(value || '').toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
+  const normalizeGender = (value) => {
+    const normalized = String(value || '').toLocaleLowerCase();
+    return normalized === 'male' || normalized === 'female' ? normalized : '';
+  };
+  const ownedStockFor = (name, gender = '') => {
+    if (!planner) return [];
+    const nameKey = normalizePalName(name);
+    const genderKey = normalizeGender(gender);
+    return planner.owned_stock.filter((item) =>
+      item.species_key === nameKey && (!genderKey || item.gender === genderKey)
+    );
+  };
+  const ownedSummary = (name, gender = '') => {
+    const matches = ownedStockFor(name, gender);
+    if (!matches.length) return {owned: false, label: 'Not found in latest snapshot'};
+    const count = matches.reduce((total, item) => total + Number(item.count || 0), 0);
+    const bestIv = Math.max(...matches.map((item) => Number(item.best_iv || 0)));
+    return {owned: true, label: `${count} owned, best IV ${bestIv}`};
+  };
+  const parentMatches = (ruleName, ruleGender, name, gender) =>
+    normalizePalName(ruleName) === normalizePalName(name)
+      && (!normalizeGender(ruleGender) || normalizeGender(ruleGender) === normalizeGender(gender));
+  const findSpecialRule = (parentA, genderA, parentB, genderB) => {
+    if (!planner) return null;
+    return planner.special_pairs.find((rule) => {
+      const direct = parentMatches(rule.parent_a, rule.gender_a, parentA, genderA)
+        && parentMatches(rule.parent_b, rule.gender_b, parentB, genderB);
+      const reverse = parentMatches(rule.parent_a, rule.gender_a, parentB, genderB)
+        && parentMatches(rule.parent_b, rule.gender_b, parentA, genderA);
+      return direct || reverse;
+    }) || null;
+  };
+  const createPlannerStatus = (name, gender = '') => {
+    const status = ownedSummary(name, gender);
+    const badge = document.createElement('span');
+    badge.className = 'inline-flex rounded-full px-2 py-1 text-[10px] font-bold ' +
+      (status.owned ? 'bg-emerald-500/15 text-emerald-300' : 'bg-neutral-800 text-gray-500');
+    badge.textContent = status.label;
+    return badge;
+  };
+  const populatePalSelect = (select, placeholder) => {
+    if (!select || !planner) return;
+    const emptyOption = document.createElement('option');
+    emptyOption.value = '';
+    emptyOption.textContent = placeholder;
+    select.appendChild(emptyOption);
+    planner.species.forEach((name) => {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = ownedStockFor(name).length ? `${name} (owned)` : name;
+      select.appendChild(option);
+    });
+  };
+  const parentASelect = document.getElementById('pw-parent-a');
+  const parentBSelect = document.getElementById('pw-parent-b');
+  const parentAGender = document.getElementById('pw-parent-a-gender');
+  const parentBGender = document.getElementById('pw-parent-b-gender');
+  const targetSelect = document.getElementById('pw-target-child');
+  const offspringResult = document.getElementById('pw-offspring-result');
+  const parentResults = document.getElementById('pw-parent-results');
+  populatePalSelect(parentASelect, 'Choose first parent');
+  populatePalSelect(parentBSelect, 'Choose second parent');
+  populatePalSelect(targetSelect, 'Choose target offspring');
+
+  document.getElementById('pw-calculate-offspring')?.addEventListener('click', () => {
+    const parentA = parentASelect?.value || '';
+    const parentB = parentBSelect?.value || '';
+    const genderA = parentAGender?.value || '';
+    const genderB = parentBGender?.value || '';
+    offspringResult.replaceChildren();
+    if (!parentA || !parentB) {
+      offspringResult.textContent = 'Choose both parents first.';
+      return;
+    }
+    const genderSensitive = planner.special_pairs.some((rule) => {
+      const sameNames = (normalizePalName(rule.parent_a) === normalizePalName(parentA)
+          && normalizePalName(rule.parent_b) === normalizePalName(parentB))
+        || (normalizePalName(rule.parent_a) === normalizePalName(parentB)
+          && normalizePalName(rule.parent_b) === normalizePalName(parentA));
+      return sameNames && (rule.gender_a || rule.gender_b);
+    });
+    if (genderSensitive && (!genderA || !genderB)) {
+      offspringResult.textContent = 'This pair has gender-specific outcomes. Choose both parent genders.';
+      return;
+    }
+    let rule = findSpecialRule(parentA, genderA, parentB, genderB);
+    const isSelfOnly = normalizePalName(parentA) === normalizePalName(parentB)
+      && planner.self_only.some((name) => normalizePalName(name) === normalizePalName(parentA));
+    if (!rule && isSelfOnly) rule = {child: parentA};
+    if (!rule) {
+      const title = document.createElement('div');
+      title.className = 'font-bold text-amber-200';
+      title.textContent = 'No verified special-pair result';
+      const copy = document.createElement('p');
+      copy.className = 'text-xs text-gray-500 mt-1';
+      copy.textContent = 'This may use the generic breeding-power matrix, which is not enabled until the complete current 1.0 data is verified locally.';
+      offspringResult.append(title, copy);
+      return;
+    }
+    const title = document.createElement('div');
+    title.className = 'text-white font-black text-lg';
+    title.textContent = rule.child;
+    const copy = document.createElement('p');
+    copy.className = 'text-xs text-gray-500 mt-1 mb-2';
+    copy.textContent = 'Verified deterministic special result for Palworld 1.0.';
+    offspringResult.append(title, copy, createPlannerStatus(parentA, genderA), document.createTextNode(' '), createPlannerStatus(parentB, genderB));
+  });
+
+  document.getElementById('pw-find-parents')?.addEventListener('click', () => {
+    const target = targetSelect?.value || '';
+    parentResults.replaceChildren();
+    if (!target) {
+      const message = document.createElement('div');
+      message.className = 'rounded-lg border border-neutral-800 bg-neutral-900 p-3 text-sm text-gray-400';
+      message.textContent = 'Choose a target Pal first.';
+      parentResults.appendChild(message);
+      return;
+    }
+    const targetKey = normalizePalName(target);
+    const pairs = planner.special_pairs.filter((rule) => normalizePalName(rule.child) === targetKey);
+    const isSelfOnly = planner.self_only.some((name) => normalizePalName(name) === targetKey);
+    if (isSelfOnly && !pairs.some((rule) =>
+      normalizePalName(rule.parent_a) === targetKey && normalizePalName(rule.parent_b) === targetKey
+    )) pairs.push({parent_a: target, parent_b: target, gender_a: '', gender_b: '', child: target});
+    if (!pairs.length) {
+      const message = document.createElement('div');
+      message.className = 'rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-sm text-amber-200';
+      message.textContent = planner.open_pairing_species.some((name) => normalizePalName(name) === targetKey)
+        ? 'This Pal has multiple generic combinations. The full 1.0 matrix is required to list them accurately.'
+        : 'No deterministic special pair is included for this target.';
+      parentResults.appendChild(message);
+      return;
+    }
+    pairs.forEach((rule) => {
+      const card = document.createElement('article');
+      card.className = 'rounded-lg border border-neutral-800 bg-neutral-900 p-3';
+      const names = document.createElement('div');
+      names.className = 'text-sm font-bold text-white';
+      const genderLabel = (value) => value ? ` (${value[0].toLocaleUpperCase()}${value.slice(1)})` : '';
+      names.textContent = `${rule.parent_a}${genderLabel(rule.gender_a)} + ${rule.parent_b}${genderLabel(rule.gender_b)}`;
+      const statuses = document.createElement('div');
+      statuses.className = 'flex flex-wrap gap-2 mt-2';
+      statuses.append(createPlannerStatus(rule.parent_a, rule.gender_a), createPlannerStatus(rule.parent_b, rule.gender_b));
+      card.append(names, statuses);
+      parentResults.appendChild(card);
+    });
+  });
+
+  const filterBreedingStock = () => {
+    const query = (breedingSearch?.value || '').trim().toLocaleLowerCase();
+    const minIv = Number(breedingMinIv?.value || 0);
+    const gender = breedingGender?.value || '';
+    let visible = 0;
+    breedingCards.forEach((card) => {
+      const matches = (!query || card.dataset.breedingSearch.includes(query))
+        && Number(card.dataset.breedingIv || 0) >= minIv
+        && (!gender || card.dataset.breedingGender === gender);
+      card.classList.toggle('hidden', !matches);
+      if (matches) visible += 1;
+    });
+    if (breedingCount) breedingCount.textContent = visible + (visible === 1 ? ' candidate shown' : ' candidates shown');
+    if (breedingEmpty) breedingEmpty.classList.toggle('hidden', visible !== 0);
+  };
+  [breedingSearch, breedingMinIv, breedingGender].forEach((control) => {
+    if (control) control.addEventListener('input', filterBreedingStock);
+  });
+  filterBreedingStock();
 });
 </script>
 

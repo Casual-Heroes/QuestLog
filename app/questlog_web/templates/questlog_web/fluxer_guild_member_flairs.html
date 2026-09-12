@@ -61,7 +61,7 @@
       <div class="w-full py-2 bg-purple-600/20 border border-purple-500 text-purple-400 text-xs font-bold rounded-lg text-center mb-2">
         <i class="fas fa-check mr-1"></i>Equipped
       </div>
-      <button onclick="unequipFlair({{ flair.id }})"
+      <button data-csp-click="unequipFlair({{ flair.id }})"
               class="w-full py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-400 text-xs rounded-lg transition">
         Unequip
       </button>
@@ -69,7 +69,7 @@
       {% elif flair.id in owned_flair_ids %}
       <!-- Owned, not equipped -->
       <span class="block text-center text-green-400 text-xs mb-2"><i class="fas fa-check-circle mr-1"></i>Owned</span>
-      <button onclick="equipFlair({{ flair.id }})"
+      <button data-csp-click="equipFlair({{ flair.id }})"
               class="w-full py-2 bg-purple-600 hover:bg-purple-500 text-white text-sm font-bold rounded-lg transition">
         Equip
       </button>
@@ -81,7 +81,7 @@
         <i class="fas fa-coins text-yellow-400 text-xs"></i>
         <span class="text-yellow-400 font-bold text-sm">{{ flair.hp_cost }} HP</span>
       </div>
-      <button onclick="buyFlair({{ flair.id }}, {{ flair.hp_cost }})"
+      <button data-csp-click="buyFlair({{ flair.id }}, {{ flair.hp_cost }})"
               class="w-full py-2 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white text-sm font-bold rounded-lg transition">
         <i class="fas fa-shopping-cart mr-1"></i>Buy
       </button>
@@ -89,7 +89,7 @@
       <div class="flex items-center justify-center gap-1 mb-2">
         <span class="text-green-400 font-bold text-sm">Free</span>
       </div>
-      <button onclick="buyFlair({{ flair.id }}, 0)"
+      <button data-csp-click="buyFlair({{ flair.id }}, 0)"
               class="w-full py-2 bg-green-600 hover:bg-green-500 text-white text-sm font-bold rounded-lg transition">
         <i class="fas fa-gift mr-1"></i>Claim
       </button>
@@ -125,7 +125,7 @@
   </p>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild_id }}';
 const BASE_API = `api/fluxer/${GUILD_ID}/flairs/`;
 

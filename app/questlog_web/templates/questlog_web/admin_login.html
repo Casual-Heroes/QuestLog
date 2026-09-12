@@ -4,7 +4,7 @@
 {% block title %}Access - QuestLog{% endblock %}
 
 {% block extra_css %}
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .ql-login-page {
     min-height: calc(100vh - 200px);
     display: flex;
@@ -110,6 +110,9 @@
 @media (max-width: 480px) {
     .ql-login-card { padding: 36px 20px; }
 }
+
+[data-csp-style-c97b6418a037] { position:absolute;left:-9999px;top:-9999px; }
+[data-csp-style-a26f8c406194] { margin: 14px 0 6px; }
 </style>
 {% endblock %}
 
@@ -136,7 +139,7 @@
       <input type="hidden" name="_ts" value="0">
 
       <!-- Honeypot -->
-      <div style="position:absolute;left:-9999px;top:-9999px;" aria-hidden="true">
+      <div data-csp-style-c97b6418a037 aria-hidden="true">
         <label for="id_al_website">Leave blank</label>
         <input type="text" id="id_al_website" name="website" tabindex="-1" autocomplete="off">
       </div>
@@ -152,7 +155,7 @@
       </div>
 
       {% if turnstile_site_key %}
-      <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" style="margin: 14px 0 6px;"></div>
+      <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-csp-style-a26f8c406194></div>
       {% endif %}
 
       <button type="submit" class="ql-btn-primary">Continue</button>
@@ -164,9 +167,9 @@
 
 {% block extra_js %}
 {% if turnstile_site_key %}
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<script nonce="{{ request.csp_nonce }}" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 {% endif %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   document.addEventListener('DOMContentLoaded', function () {
     var ts = document.querySelector('#admin-login-form [name="_ts"]');
     if (ts) ts.value = Math.floor(Date.now() / 1000);

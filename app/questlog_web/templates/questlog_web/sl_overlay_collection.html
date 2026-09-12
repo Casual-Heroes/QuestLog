@@ -1,8 +1,10 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<style>
+<meta name="csp-nonce" content="{{ request.csp_nonce }}">
+<style nonce="{{ request.csp_nonce }}">
 * { margin:0; padding:0; box-sizing:border-box; }
 html, body {
   background: transparent;
@@ -126,6 +128,8 @@ html, body {
   font-size: 10px;
   color: #374151;
 }
+
+[data-csp-style-5225e5b7d763] { width:0% }
 </style>
 </head>
 <body>
@@ -134,12 +138,13 @@ html, body {
     <span class="build-name" id="bname">Loading...</span>
     <span class="progress-text" id="prog">-/-</span>
   </div>
-  <div class="progress-bar"><div class="progress-fill" id="bar" style="width:0%"></div></div>
+  <div class="progress-bar"><div class="progress-fill" id="bar" data-csp-style-5225e5b7d763></div></div>
   <div id="list"></div>
   <div class="footer">questlog.casual-heroes.com</div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/csp_event_bindings.js' %}"></script>
+<script nonce="{{ request.csp_nonce }}">
 var POLL_URL = '{{ poll_url|escapejs }}';
 
 function esc(s) {
@@ -152,6 +157,7 @@ var itemsSnapshot = [];
 var itemsSignature = null;
 var ITEM_FADE_MS = 8000;
 var MAX_VISIBLE_ITEMS = 14;
+var loadInFlight = false;
 
 function itemKey(it) {
   return String(it.type||'item') + '\u0000' + String(it.name||'');
@@ -213,22 +219,32 @@ function renderItems(items, force) {
 }
 
 function load() {
+  if (loadInFlight) return;
+  loadInFlight = true;
   fetch(POLL_URL, {cache:'no-store'})
-    .then(function(r) { return r.json(); })
+    .then(function(r) {
+      if (!r.ok) throw new Error('Collection overlay status failed: HTTP ' + r.status);
+      return r.json();
+    })
     .then(function(d) {
       if (!d || d.error) return;
       document.getElementById('bname').textContent = d.build_name || 'Collection Run';
       document.getElementById('prog').textContent  = d.progress || '0/0';
       var pct = d.total ? Math.round(d.collected / d.total * 100) : 0;
-      document.getElementById('bar').style.width = pct + '%';
+      cspSetStyle(document.getElementById('bar'), 'width', pct + '%');
 
       renderItems(d.items || []);
     })
-    .catch(function(){});
+    .catch(function(err){
+      console.warn(err);
+    })
+    .finally(function(){
+      loadInFlight = false;
+    });
 }
 
 load();
-setInterval(load, 1000);
+setInterval(load, 3000);
 </script>
 </body>
 </html>

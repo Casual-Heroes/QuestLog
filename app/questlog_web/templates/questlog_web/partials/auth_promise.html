@@ -1,0 +1,121 @@
+<div class="auth-promise">
+  <a href="{% url 'questlog_web_home' %}" class="auth-back-link">
+    <i class="fas fa-arrow-left text-[10px]" aria-hidden="true"></i>
+    Explore QuestLog
+  </a>
+
+  <div class="auth-promise-copy">
+    <p class="auth-eyebrow">{% if auth_mode == 'register' %}{{ registration_intent.eyebrow|default:"Your games. One QuestLog." }}{% else %}Your games. One QuestLog.{% endif %}</p>
+    <h1>
+      {% if auth_mode == 'login' %}
+      Your games are waiting.
+      {% else %}
+      {{ registration_intent.headline|default:"Every gaming journey deserves a QuestLog." }}
+      {% endif %}
+    </h1>
+    <p class="auth-lead">
+      {% if auth_mode == 'register' %}
+      {{ registration_intent.lead|default:"Track every boss, death, build, and achievement while connecting with players who love the same games." }}
+      {% else %}
+      Tell QuestLog what you play. We will connect you to useful tools, welcoming people, communities, and hosted servers, then remember where you left off.
+      {% endif %}
+    </p>
+    <p class="auth-life-note"><i class="fas fa-clock" aria-hidden="true"></i>Come back when you can. We will keep your place.</p>
+  </div>
+
+  <div class="auth-preview">
+    <div class="auth-preview-heading">
+      <span>
+        <small>Your QuestLog</small>
+        <strong>{% if auth_mode == 'register' %}{{ registration_intent.preview_title|default:"Your games, progress, and people" }}{% else %}Built around your games{% endif %}</strong>
+      </span>
+      <span class="auth-preview-live"><i class="fas fa-circle" aria-hidden="true"></i>READY</span>
+    </div>
+
+    {% if auth_mode == 'register' %}
+    <button type="button" id="registration-game-picker-trigger" class="auth-preview-game auth-preview-game-trigger"
+            aria-expanded="false" aria-controls="registration-game-picker">
+      <span class="auth-preview-game-icon"><i class="fas fa-gamepad" aria-hidden="true"></i></span>
+      <span>
+        <small>{{ registration_intent.preview_label|default:"Start with what you play" }}</small>
+        <strong id="registration-selected-game-name">{{ registration_intent.preview_item|default:"Choose a game" }}</strong>
+      </span>
+      <i class="fas fa-arrow-right auth-preview-arrow" aria-hidden="true"></i>
+    </button>
+
+    <div id="registration-game-picker" class="auth-game-picker" hidden>
+      <p class="auth-game-picker-title">What are you playing?</p>
+      <p class="auth-game-picker-copy">Pick a game and choose what you want to do first. We will bring you there after you join.</p>
+      <div class="auth-game-search-wrap">
+        <i class="fas fa-search" aria-hidden="true"></i>
+        <label for="registration-game-search" class="sr-only">Search for a game</label>
+        <input id="registration-game-search" type="search" autocomplete="off" placeholder="Search for a game...">
+        <span id="registration-game-spinner" class="auth-game-spinner" hidden><i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i></span>
+      </div>
+      <div class="auth-game-chips" aria-label="Suggested games">
+        <button type="button" data-registration-game="Elden Ring" data-steam-id="1245620">Elden Ring</button>
+        <button type="button" data-registration-game="Final Fantasy XIV" data-steam-id="39210">Final Fantasy XIV</button>
+        <button type="button" data-registration-game="Palworld" data-steam-id="1623730">Palworld</button>
+      </div>
+      <div id="registration-game-results" class="auth-game-results" hidden></div>
+
+      <div id="registration-game-tools" class="auth-game-tools" hidden>
+        <div class="auth-game-tools-heading">
+          <span class="auth-game-tool-cover-wrap">
+            <img id="registration-game-cover" src="" alt="" hidden>
+            <i id="registration-game-cover-fallback" class="fas fa-gamepad" aria-hidden="true"></i>
+          </span>
+          <span>
+            <small id="registration-game-destination-label">Available on QuestLog</small>
+            <strong id="registration-game-tools-name"></strong>
+            <span id="registration-game-tools-copy"></span>
+          </span>
+        </div>
+        <p class="auth-game-tools-question">What do you want to do first?</p>
+        <div id="registration-game-tool-actions" class="auth-game-tool-actions"></div>
+        <p id="registration-game-return-note" class="auth-game-return-note" hidden></p>
+      </div>
+    </div>
+    {% else %}
+    <div class="auth-preview-game">
+      <span class="auth-preview-game-icon"><i class="fas fa-gamepad" aria-hidden="true"></i></span>
+      <span>
+        <small>Start with what you play</small>
+        <strong>Choose a game</strong>
+      </span>
+      <i class="fas fa-arrow-right auth-preview-arrow" aria-hidden="true"></i>
+    </div>
+    {% endif %}
+
+    <div id="registration-preview-default-actions" class="auth-preview-actions">
+      <span><i class="fas fa-route text-amber-400" aria-hidden="true"></i><small>Track</small></span>
+      <span><i class="fas fa-users text-emerald-400" aria-hidden="true"></i><small>Find people</small></span>
+      <span><i class="fas fa-shield-alt text-violet-400" aria-hidden="true"></i><small>Join</small></span>
+      <span><i class="fas fa-toolbox text-indigo-400" aria-hidden="true"></i><small>Use tools</small></span>
+    </div>
+  </div>
+
+  <div class="auth-benefits">
+    {% if auth_mode == 'register' and registration_intent.benefits %}
+    {% for icon, color, title, description in registration_intent.benefits %}
+    <div>
+      <span class="auth-benefit-icon auth-benefit-{{ color }}"><i class="fas {{ icon }}" aria-hidden="true"></i></span>
+      <p><strong>{{ title }}</strong><small>{{ description }}</small></p>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div>
+      <span class="auth-benefit-icon auth-benefit-amber"><i class="fas fa-skull" aria-hidden="true"></i></span>
+      <p><strong>Track the journey</strong><small>Builds, runs, deaths, bosses, and collections.</small></p>
+    </div>
+    <div>
+      <span class="auth-benefit-icon auth-benefit-emerald"><i class="fas fa-people-group" aria-hidden="true"></i></span>
+      <p><strong>Find your pace</strong><small>Casual, focused, social, or challenge-driven.</small></p>
+    </div>
+    <div>
+      <span class="auth-benefit-icon auth-benefit-violet"><i class="fas fa-house-user" aria-hidden="true"></i></span>
+      <p><strong>Find your home</strong><small>Communities and servers built around real games.</small></p>
+    </div>
+    {% endif %}
+  </div>
+</div>

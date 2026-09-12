@@ -12,7 +12,7 @@
       <h1 class="text-2xl font-bold text-white flex items-center gap-2">
         <i class="fas fa-gift text-indigo-400"></i> Giveaways
       </h1>
-      <p class="text-gray-400 text-sm mt-1">Enter active giveaways for a chance to win prizes from Casual Heroes.</p>
+      <p class="text-gray-400 text-sm mt-1">Enter active QuestLog giveaways for a chance to win.</p>
     </div>
     {% if web_user and web_user.is_admin %}
     <a href="/ql/admin/?tab=giveaways" class="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg transition">
@@ -31,7 +31,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 (function () {
   const isLoggedIn = {% if web_user %}true{% else %}false{% endif %};
 
@@ -83,7 +83,7 @@
     let entryHtml = '';
     if (isActive && isLoggedIn) {
       const enterBtn = `
-        <button id="enter-btn-${g.id}" onclick="enterGiveaway(${g.id}, this)"
+        <button id="enter-btn-${g.id}" data-csp-click="enterGiveaway(${g.id}, this)"
           class="text-sm px-4 py-2 rounded-lg font-semibold transition ${entered
             ? 'bg-neutral-700 text-gray-300 hover:bg-red-900/40 hover:text-red-300'
             : 'bg-indigo-600 hover:bg-indigo-700 text-white'}">
@@ -93,7 +93,7 @@
       // Extra ticket button shown when: multi-entry is on, user is entered, has room for more
       const canBuyMore = multiEntryEnabled && entered && ticketCount < maxEntries;
       const extraBtn = canBuyMore
-        ? `<button onclick="buyExtraTicket(${g.id}, ${hpRate}, ${maxEntries})"
+        ? `<button data-csp-click="buyExtraTicket(${g.id}, ${hpRate}, ${maxEntries})"
             class="text-sm px-3 py-2 rounded-lg font-semibold transition bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 border border-amber-600/30">
             <i class="fas fa-ticket-alt mr-1"></i>+1 Ticket (-${hpRate} HP)
            </button>` : '';

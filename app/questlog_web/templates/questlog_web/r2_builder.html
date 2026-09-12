@@ -5,7 +5,7 @@
 {% block og_description %}Plan your Remnant 2 build. Pick archetypes, gear, traits, weapons and mods. Share with the community.{% endblock %}
 
 {% block extra_css %}
-<style>
+<style nonce="{{ request.csp_nonce }}">
 /* R2 Builder - all sizes scaled up 3% from previous */
 .sl-panel {
   background: rgba(8,6,14,0.95);
@@ -107,16 +107,114 @@
 .r2-picker-item.clear-btn:hover { background: rgba(220,38,38,0.08); }
 .r2-weapon-block { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 10px; margin-bottom: 7px; }
 .r2-weapon-label { font-size: 10px; color: #9d71f0; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 7px; }
+
+[data-csp-style-86eacf4bf6e8] { max-width:1400px;margin:0 auto;padding:12px 16px }
+[data-csp-style-801f3a472bb4] { background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:12px;color:#fcd34d }
+[data-csp-style-867764b6d2a2] { flex-shrink:0 }
+[data-csp-style-699898b5aac1] { color:#fbbf24;text-decoration:underline }
+[data-csp-style-0a461ed2274d] { max-width:300px }
+[data-csp-style-b0503ab2fecd] { display:grid;grid-template-columns:236px 1fr 420px;gap:10px;align-items:start }
+[data-csp-style-0fbf9e859f82] { display:flex;flex-direction:column;gap:8px }
+[data-csp-style-2f4c7bdded8a] { padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px }
+[data-csp-style-5f72c82dcb8f] { padding:8px;display:flex;flex-direction:column;gap:6px }
+[data-csp-style-b1dc1235c70b] { display:grid;grid-template-columns:1fr 1fr;gap:6px }
+[data-csp-style-07bdff4587dc] { min-height:60px }
+[data-csp-style-f613f806e47a] { font-size:18px }
+[data-csp-style-4c290dc779e7] { font-size:9px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;margin-top:2px }
+[data-csp-style-1b4927a27998] { display:grid;grid-template-columns:repeat(3,1fr);gap:4px }
+[data-csp-style-662ff83b43f3] { min-height:54px }
+[data-csp-style-96cf76ca409f] { min-height:52px }
+[data-csp-style-57498efc5760] { min-height:52px;grid-column:span 2;flex-direction:row;justify-content:flex-start;gap:8px;padding:8px 10px }
+[data-csp-style-2c1f0e52171e] { padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px }
+[data-csp-style-687e6fb23359] { font-size:9px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px }
+[data-csp-style-770a4152c1ba] { min-height:80px }
+[data-csp-style-393a64965728] { min-height:48px }
+[data-csp-style-cba932b31bbb] { display:none;padding:0 12px 12px;border-top:1px solid rgba(255,255,255,0.05);margin-top:4px }
+[data-csp-style-4ded5b954b20] { font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;padding:8px 0 6px;font-weight:700 }
+[data-csp-style-af1212ed37ce] { display:flex;flex-direction:column;gap:5px }
+[data-csp-style-87ec137ceed9] { color:#ef4444;margin-right:4px }
+[data-csp-style-94c76e9c8583] { color:#f87171 }
+[data-csp-style-d7aee03b01a2] { color:#eab308;margin-right:4px }
+[data-csp-style-383cae387b10] { color:#fbbf24 }
+[data-csp-style-39b7ebb93c48] { color:#3b82f6;margin-right:4px }
+[data-csp-style-1ec466ed7d0b] { color:#60a5fa }
+[data-csp-style-625f9b09b503] { color:#6b7280;margin-right:4px }
+[data-csp-style-c06aefce2095] { color:#9ca3af }
+[data-csp-style-e81f52f4a8d6] { padding:10px 12px;border-top:1px solid rgba(255,255,255,0.04) }
+[data-csp-style-997f4dcd2956] { font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px }
+[data-csp-style-c1853a2bde4a] { display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center }
+[data-csp-style-5037a4ec740c] { font-size:10px;color:#6b7280;margin-bottom:2px }
+[data-csp-style-76ec3e61c264] { font-size:14px;font-weight:800;color:#f87171 }
+[data-csp-style-de82c7228a07] { font-size:14px;font-weight:800;color:#fb923c }
+[data-csp-style-f8f6879fc434] { font-size:14px;font-weight:800;color:#facc15 }
+[data-csp-style-97978ee28079] { font-size:14px;font-weight:800;color:#4ade80 }
+[data-csp-style-5d242d44dbf1] { font-size:14px;font-weight:800;color:#c084fc }
+[data-csp-style-7c805d051227] { padding:8px }
+[data-csp-style-4c3fea965466] { display:grid;grid-template-columns:repeat(3,1fr);gap:5px }
+[data-csp-style-9a34248e8cda] { display:flex;flex-direction:column;gap:8px;position:sticky;top:8px;max-height:calc(100vh - 80px);overflow-y:auto }
+[data-csp-style-83725d2c6e00] { flex:1 }
+[data-csp-style-99ebfe3d8735] { display:flex;justify-content:space-between;align-items:center }
+[data-csp-style-683a3b465f60] { font-size:11.5px;color:#e5e7eb }
+[data-csp-style-7a509f29e4b3] { color:#6b7280 }
+[data-csp-style-f92d3e394aab] { padding:6px 10px 2px }
+[data-csp-style-0e1e1c32dcd8] { height:5px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden }
+[data-csp-style-08bd6cafda58] { height:100%;background:#7c3aed;border-radius:2px;transition:width 0.2s;width:0% }
+[data-csp-style-5f7ccc461304] { font-size:9.5px;color:#4b5563;margin-top:3px }
+[data-csp-style-dfc36ef5482f] { max-height:560px;overflow-y:auto;padding:4px 10px }
+[data-csp-style-6a19089609b3] { padding:14px;display:flex;flex-direction:column;gap:14px }
+[data-csp-style-f26d0e34f5f5] { display:flex;flex-wrap:wrap;gap:6px }
+[data-csp-style-614c6c1d2efb] { font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:6px }
+[data-csp-style-a105952567a5] { resize:vertical;min-height:80px }
+[data-csp-style-a4e017b7b0ef] { display:flex;align-items:center;gap:8px }
+[data-csp-style-b259eed8c7ba] { font-size:13px;color:#9ca3af;cursor:pointer }
+[data-csp-style-6ef02519293d] { font-size:11px;color:#6b7280;margin-top:6px;margin-left:22px;line-height:1.5 }
+[data-csp-style-e242dd02d309] { color:#92400e;margin-right:4px }
+[data-csp-style-a0894fc7e1a2] { font-size:12px;color:#818cf8;display:flex;align-items:center;gap:6px;text-decoration:none }
+[data-csp-style-652b62a31671] { color:#9d71f0;font-weight:600;margin-bottom:6px }
+[data-csp-style-9b3e52bf8ff1] { color:#9d71f0 }
+[data-csp-style-f658f99e81c5] { display:flex;align-items:center;justify-content:space-between;margin-bottom:10px }
+[data-csp-style-c23acb78ecad] { color:#fff;font-weight:700;font-size:13px }
+[data-csp-style-4d67e17d038c] { display:flex;gap:6px;margin-top:6px }
+[data-csp-style-95fe2b313543] { color:#6b7280;font-size:18px;line-height:1;background:none;border:none;cursor:pointer }
+[data-csp-style-b922c89f16f9] { margin-bottom:10px }
+[data-csp-style-286372957b99] { flex:1;min-width:0 }
+[data-csp-style-7db827b24132] { font-size:12.5px;color:#e5e7eb;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600 }
+[data-csp-style-bd07e864948e] { font-size:10px;color:#6b7280;display:block;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+[data-csp-style-b80c4d4e038b] { display:flex;align-items:center;gap:3px;flex-shrink:0 }
+[data-csp-style-22a8ea49fe13] { width:24px;text-align:center;color:#374151;font-size:14px }
+[data-csp-style-ca1f48c1391f] { width:24px;height:24px;border-radius:3px;background:rgba(255,255,255,0.06);color:#9ca3af;font-size:15px;border:none;cursor:pointer;line-height:1 }
+[data-csp-style-845a3df9884e] { min-width:38px;text-align:center;font-size:12.5px;font-weight:700;color:#fff }
+[data-csp-style-35cfb4c0e4bf] { color:#4b5563;font-size:10.5px }
+[data-csp-style-ae5abd2361cc] { width:24px }
+[data-csp-style-41faf239fd36] { color:#c4b5fd }
+[data-csp-style-a9a7041c001b] { color:#4b5563;font-size:9px }
+[data-csp-style-ee83dc22e0e5] { grid-column:1/-1;text-align:center;padding:40px;color:#6b7280;font-size:13px }
+[data-csp-style-dffa9d4e3570] { font-size:22px;color:#dc2626;line-height:44px }
+[data-csp-style-68321158899f] { width:68px;height:68px;display:flex;align-items:center;justify-content:center;color:#374151;font-size:18px }
+[data-csp-style-790d2ea05ac2] { font-size:16px;color:#4b5563 }
+[data-csp-style-036a8dab7c30] { color:#374151 }
+[data-csp-style-c4670ba05965] { font-size:16px;color:#6b7280 }
+[data-csp-style-6e5de5d8ca91] { font-size:9px;color:#7c3aed;margin-top:1px }
+[data-csp-style-bab58739302d] { width:44px;height:44px;object-fit:contain;border-radius:4px }
+[data-csp-style-ba3985359ad7] { font-size:8px;color:#9d71f0;margin-top:1px }
+[data-csp-style-d94f0fa9c009] { font-size:8px;color:#7c3aed;margin-top:1px }
+[data-csp-style-aea1fa44e5be] { display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.05) }
+[data-csp-style-2cd190d19126] { font-size:10px;color:' + color + ';font-weight:800;width:38px;flex-shrink:0 }
+[data-csp-style-04498b5c67be] { flex:1;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline }
+[data-csp-style-6a15d91a5c3b] { font-size:12px;color:#e5e7eb;font-weight:600 }
+[data-csp-style-2dacbaeaa621] { color:#6b7280;font-size:10px;font-weight:400 }
+[data-csp-style-ddf51dcf65cc] { font-size:12px;color:#93c5fd;font-weight:600 }
+[data-csp-style-0ab81c9fbba5] { font-size:10px;color:#4b5563;font-style:italic }
 </style>
 {% endblock %}
 
 {% block web_content %}
-<div style="max-width:1400px;margin:0 auto;padding:12px 16px">
+<div data-csp-style-86eacf4bf6e8>
 
   <!-- WIP Banner -->
-  <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:12px;color:#fcd34d">
-    <i class="fas fa-hard-hat" style="flex-shrink:0"></i>
-    <span><strong>Work in Progress</strong> - The Remnant 2 builder is actively being developed. Item data, stats, and descriptions may be incomplete or inaccurate. <a href="/soulslike/" style="color:#fbbf24;text-decoration:underline">Back to SoulsLike Hub</a></span>
+  <div data-csp-style-801f3a472bb4>
+    <i class="fas fa-hard-hat" data-csp-style-867764b6d2a2></i>
+    <span><strong>Work in Progress</strong> - The Remnant 2 builder is actively being developed. Item data, stats, and descriptions may be incomplete or inaccurate. <a href="/soulslike/" data-csp-style-699898b5aac1>Back to SoulsLike Hub</a></span>
   </div>
 
   <!-- Header row - matches ER builder exactly -->
@@ -131,7 +229,7 @@
 
     <!-- Game selector matching ER builder style -->
     <div class="relative" id="r2-game-selector-wrap">
-      <button onclick="document.getElementById('r2-game-menu').classList.toggle('hidden')"
+      <button data-toggle-hidden="r2-game-menu"
               class="flex items-center gap-1.5 text-xs font-semibold text-gray-300 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 hover:border-purple-700/50 px-3 py-1.5 rounded transition" id="r2-game-selector-btn">
         <span>Remnant 2</span>
         <i class="fas fa-chevron-down text-gray-500 text-[10px]"></i>
@@ -152,14 +250,14 @@
     <!-- Build name -->
     <input id="build-name" type="text" value="My Build" maxlength="200"
            class="flex-1 min-w-0 bg-transparent border-none outline-none text-white font-black text-base"
-           placeholder="Build Name" style="max-width:300px">
+           placeholder="Build Name" data-csp-style-0a461ed2274d>
 
     <div class="flex items-center gap-2 ml-auto">
-      <button onclick="resetBuild()" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700/60 text-gray-400 hover:text-red-400 text-xs font-bold rounded transition" title="Reset">
+      <button data-csp-click="resetBuild()" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700/60 text-gray-400 hover:text-red-400 text-xs font-bold rounded transition" title="Reset">
         <i class="fas fa-rotate-left sm:mr-1"></i><span class="hidden sm:inline">Reset</span>
       </button>
       {% if web_user %}
-      <button onclick="saveBuild()" id="save-btn"
+      <button data-csp-click="saveBuild()" id="save-btn"
               class="px-3 py-1.5 bg-purple-700 hover:bg-purple-600 border border-purple-600 text-white text-xs font-bold rounded transition">
         <i class="fas fa-save mr-1"></i>Save Build
       </button>
@@ -178,27 +276,27 @@
   {% include "questlog_web/partials/guest_gate.html" with gate_context="builds" %}
 
   <!-- Main 3-column layout matching ER builder -->
-  <div style="display:grid;grid-template-columns:236px 1fr 420px;gap:10px;align-items:start">
+  <div data-csp-style-b0503ab2fecd>
 
     <!-- LEFT column: Armor + Relic + Rings/Amulet -->
-    <div style="display:flex;flex-direction:column;gap:8px">
+    <div data-csp-style-0fbf9e859f82>
 
       <div class="sl-panel">
         <div class="sl-panel-title">Armor</div>
-        <div style="padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px">
-          <div class="r2-slot" id="slot-helm"   onclick="openPicker('armor','helm')">
+        <div data-csp-style-2f4c7bdded8a>
+          <div class="r2-slot" id="slot-helm"   data-csp-click="openPicker('armor','helm')">
             <i class="fas fa-hard-hat text-gray-600"></i>
             <div class="r2-slot-label">Helm</div>
           </div>
-          <div class="r2-slot" id="slot-torso"  onclick="openPicker('armor','torso')">
+          <div class="r2-slot" id="slot-torso"  data-csp-click="openPicker('armor','torso')">
             <i class="fas fa-tshirt text-gray-600"></i>
             <div class="r2-slot-label">Torso</div>
           </div>
-          <div class="r2-slot" id="slot-legs"   onclick="openPicker('armor','legs')">
+          <div class="r2-slot" id="slot-legs"   data-csp-click="openPicker('armor','legs')">
             <i class="fas fa-socks text-gray-600"></i>
             <div class="r2-slot-label">Legs</div>
           </div>
-          <div class="r2-slot" id="slot-gloves" onclick="openPicker('armor','gloves')">
+          <div class="r2-slot" id="slot-gloves" data-csp-click="openPicker('armor','gloves')">
             <i class="fas fa-hand-paper text-gray-600"></i>
             <div class="r2-slot-label">Gloves</div>
           </div>
@@ -207,28 +305,28 @@
 
       <div class="sl-panel">
         <div class="sl-panel-title">Relic + Prism</div>
-        <div style="padding:8px;display:flex;flex-direction:column;gap:6px">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-            <div class="r2-slot" id="slot-relic" onclick="openPicker('relic',null)" style="min-height:60px">
+        <div data-csp-style-5f72c82dcb8f>
+          <div data-csp-style-b1dc1235c70b>
+            <div class="r2-slot" id="slot-relic" data-csp-click="openPicker('relic',null)" data-csp-style-07bdff4587dc>
               <i class="fas fa-gem text-purple-700"></i>
               <div class="r2-slot-label">Relic</div>
             </div>
-            <div class="r2-slot" id="slot-prism" onclick="openPicker('prism',null)" style="min-height:60px">
-              <i class="fas fa-prism text-cyan-700" style="font-size:18px"></i>
+            <div class="r2-slot" id="slot-prism" data-csp-click="openPicker('prism',null)" data-csp-style-07bdff4587dc>
+              <i class="fas fa-prism text-cyan-700" data-csp-style-f613f806e47a></i>
               <div class="r2-slot-label">Prism</div>
             </div>
           </div>
-          <div style="font-size:9px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;margin-top:2px">Relic Fragments</div>
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px">
-            <div class="r2-slot" id="slot-frag-1" onclick="openPicker('fragment',1)" style="min-height:54px">
+          <div data-csp-style-4c290dc779e7>Relic Fragments</div>
+          <div data-csp-style-1b4927a27998>
+            <div class="r2-slot" id="slot-frag-1" data-csp-click="openPicker('fragment',1)" data-csp-style-662ff83b43f3>
               <i class="fas fa-puzzle-piece text-gray-700 text-xs"></i>
               <div class="r2-slot-label">Frag 1</div>
             </div>
-            <div class="r2-slot" id="slot-frag-2" onclick="openPicker('fragment',2)" style="min-height:54px">
+            <div class="r2-slot" id="slot-frag-2" data-csp-click="openPicker('fragment',2)" data-csp-style-662ff83b43f3>
               <i class="fas fa-puzzle-piece text-gray-700 text-xs"></i>
               <div class="r2-slot-label">Frag 2</div>
             </div>
-            <div class="r2-slot" id="slot-frag-3" onclick="openPicker('fragment',3)" style="min-height:54px">
+            <div class="r2-slot" id="slot-frag-3" data-csp-click="openPicker('fragment',3)" data-csp-style-662ff83b43f3>
               <i class="fas fa-puzzle-piece text-gray-700 text-xs"></i>
               <div class="r2-slot-label">Frag 3</div>
             </div>
@@ -238,24 +336,24 @@
 
       <div class="sl-panel">
         <div class="sl-panel-title">Rings + Amulet</div>
-        <div style="padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px">
-          <div class="r2-slot" id="slot-ring-1" onclick="openPicker('ring',1)" style="min-height:52px">
+        <div data-csp-style-2f4c7bdded8a>
+          <div class="r2-slot" id="slot-ring-1" data-csp-click="openPicker('ring',1)" data-csp-style-96cf76ca409f>
             <i class="fas fa-ring text-yellow-700 text-xs"></i>
             <div class="r2-slot-label">Ring 1</div>
           </div>
-          <div class="r2-slot" id="slot-ring-2" onclick="openPicker('ring',2)" style="min-height:52px">
+          <div class="r2-slot" id="slot-ring-2" data-csp-click="openPicker('ring',2)" data-csp-style-96cf76ca409f>
             <i class="fas fa-ring text-yellow-700 text-xs"></i>
             <div class="r2-slot-label">Ring 2</div>
           </div>
-          <div class="r2-slot" id="slot-ring-3" onclick="openPicker('ring',3)" style="min-height:52px">
+          <div class="r2-slot" id="slot-ring-3" data-csp-click="openPicker('ring',3)" data-csp-style-96cf76ca409f>
             <i class="fas fa-ring text-yellow-700 text-xs"></i>
             <div class="r2-slot-label">Ring 3</div>
           </div>
-          <div class="r2-slot" id="slot-ring-4" onclick="openPicker('ring',4)" style="min-height:52px">
+          <div class="r2-slot" id="slot-ring-4" data-csp-click="openPicker('ring',4)" data-csp-style-96cf76ca409f>
             <i class="fas fa-ring text-yellow-700 text-xs"></i>
             <div class="r2-slot-label">Ring 4</div>
           </div>
-          <div class="r2-slot" id="slot-amulet" onclick="openPicker('amulet',null)" style="min-height:52px;grid-column:span 2;flex-direction:row;justify-content:flex-start;gap:8px;padding:8px 10px">
+          <div class="r2-slot" id="slot-amulet" data-csp-click="openPicker('amulet',null)" data-csp-style-57498efc5760>
             <i class="fas fa-medal text-amber-700 text-xs"></i>
             <div class="r2-slot-label">Amulet</div>
           </div>
@@ -265,57 +363,57 @@
     </div>
 
     <!-- CENTER: Archetypes + Stats + Weapons -->
-    <div style="display:flex;flex-direction:column;gap:8px">
+    <div data-csp-style-0fbf9e859f82>
 
       <!-- Archetypes -->
       <div class="sl-panel">
         <div class="sl-panel-title">Archetypes</div>
-        <div style="padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div data-csp-style-2c1f0e52171e>
           <div>
-            <div style="font-size:9px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Primary</div>
-            <div class="r2-slot" id="slot-arch-primary" onclick="openPicker('archetype','primary')" style="min-height:80px">
+            <div data-csp-style-687e6fb23359>Primary</div>
+            <div class="r2-slot" id="slot-arch-primary" data-csp-click="openPicker('archetype','primary')" data-csp-style-770a4152c1ba>
               <i class="fas fa-user-circle text-purple-800 text-2xl"></i>
               <div class="r2-slot-label">Primary</div>
             </div>
-            <div class="r2-slot mt-1" id="slot-skill-primary" onclick="openPicker('skill','primary')" style="min-height:48px">
+            <div class="r2-slot mt-1" id="slot-skill-primary" data-csp-click="openPicker('skill','primary')" data-csp-style-393a64965728>
               <i class="fas fa-bolt text-yellow-700 text-xs"></i>
               <div class="r2-slot-label">Skill</div>
             </div>
           </div>
           <div>
-            <div style="font-size:9px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Secondary</div>
-            <div class="r2-slot" id="slot-arch-secondary" onclick="openPicker('archetype','secondary')" style="min-height:80px">
+            <div data-csp-style-687e6fb23359>Secondary</div>
+            <div class="r2-slot" id="slot-arch-secondary" data-csp-click="openPicker('archetype','secondary')" data-csp-style-770a4152c1ba>
               <i class="fas fa-user-circle text-blue-800 text-2xl"></i>
               <div class="r2-slot-label">Secondary</div>
             </div>
-            <div class="r2-slot mt-1" id="slot-skill-secondary" onclick="openPicker('skill','secondary')" style="min-height:48px">
+            <div class="r2-slot mt-1" id="slot-skill-secondary" data-csp-click="openPicker('skill','secondary')" data-csp-style-393a64965728>
               <i class="fas fa-bolt text-blue-700 text-xs"></i>
               <div class="r2-slot-label">Skill</div>
             </div>
           </div>
         </div>
         <!-- Perks display (shown when archetype selected) -->
-        <div id="perks-display" style="display:none;padding:0 12px 12px;border-top:1px solid rgba(255,255,255,0.05);margin-top:4px">
-          <div style="font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;padding:8px 0 6px;font-weight:700">Perks</div>
-          <div id="perks-list" style="display:flex;flex-direction:column;gap:5px"></div>
+        <div id="perks-display" data-csp-style-cba932b31bbb>
+          <div data-csp-style-4ded5b954b20>Perks</div>
+          <div id="perks-list" data-csp-style-af1212ed37ce></div>
         </div>
       </div>
 
       <!-- Stats -->
       <div class="sl-panel">
         <div class="sl-panel-title">Stats</div>
-        <div class="sl-stat-row"><span class="sl-stat-label"><i class="fas fa-heart" style="color:#ef4444;margin-right:4px"></i>Health</span><span class="sl-stat-val" id="stat-health" style="color:#f87171">100</span></div>
-        <div class="sl-stat-row"><span class="sl-stat-label"><i class="fas fa-running" style="color:#eab308;margin-right:4px"></i>Stamina</span><span class="sl-stat-val" id="stat-stamina" style="color:#fbbf24">100</span></div>
-        <div class="sl-stat-row"><span class="sl-stat-label"><i class="fas fa-shield-alt" style="color:#3b82f6;margin-right:4px"></i>Armor</span><span class="sl-stat-val" id="stat-armor" style="color:#60a5fa">0</span></div>
-        <div class="sl-stat-row"><span class="sl-stat-label"><i class="fas fa-weight-hanging" style="color:#6b7280;margin-right:4px"></i>Weight</span><span class="sl-stat-val" id="stat-weight" style="color:#9ca3af">0</span></div>
-        <div style="padding:10px 12px;border-top:1px solid rgba(255,255,255,0.04)">
-          <div style="font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">Resistances</div>
-          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center">
-            <div><div style="font-size:10px;color:#6b7280;margin-bottom:2px">Bleed</div><div style="font-size:14px;font-weight:800;color:#f87171" id="res-bleed">0</div></div>
-            <div><div style="font-size:10px;color:#6b7280;margin-bottom:2px">Fire</div><div style="font-size:14px;font-weight:800;color:#fb923c" id="res-fire">0</div></div>
-            <div><div style="font-size:10px;color:#6b7280;margin-bottom:2px">Shock</div><div style="font-size:14px;font-weight:800;color:#facc15" id="res-shock">0</div></div>
-            <div><div style="font-size:10px;color:#6b7280;margin-bottom:2px">Blight</div><div style="font-size:14px;font-weight:800;color:#4ade80" id="res-blight">0</div></div>
-            <div><div style="font-size:10px;color:#6b7280;margin-bottom:2px">Toxin</div><div style="font-size:14px;font-weight:800;color:#c084fc" id="res-toxin">0</div></div>
+        <div class="sl-stat-row"><span class="sl-stat-label"><i class="fas fa-heart" data-csp-style-87ec137ceed9></i>Health</span><span class="sl-stat-val" id="stat-health" data-csp-style-94c76e9c8583>100</span></div>
+        <div class="sl-stat-row"><span class="sl-stat-label"><i class="fas fa-running" data-csp-style-d7aee03b01a2></i>Stamina</span><span class="sl-stat-val" id="stat-stamina" data-csp-style-383cae387b10>100</span></div>
+        <div class="sl-stat-row"><span class="sl-stat-label"><i class="fas fa-shield-alt" data-csp-style-39b7ebb93c48></i>Armor</span><span class="sl-stat-val" id="stat-armor" data-csp-style-1ec466ed7d0b>0</span></div>
+        <div class="sl-stat-row"><span class="sl-stat-label"><i class="fas fa-weight-hanging" data-csp-style-625f9b09b503></i>Weight</span><span class="sl-stat-val" id="stat-weight" data-csp-style-c06aefce2095>0</span></div>
+        <div data-csp-style-e81f52f4a8d6>
+          <div data-csp-style-997f4dcd2956>Resistances</div>
+          <div data-csp-style-c1853a2bde4a>
+            <div><div data-csp-style-5037a4ec740c>Bleed</div><div data-csp-style-76ec3e61c264 id="res-bleed">0</div></div>
+            <div><div data-csp-style-5037a4ec740c>Fire</div><div data-csp-style-de82c7228a07 id="res-fire">0</div></div>
+            <div><div data-csp-style-5037a4ec740c>Shock</div><div data-csp-style-f8f6879fc434 id="res-shock">0</div></div>
+            <div><div data-csp-style-5037a4ec740c>Blight</div><div data-csp-style-97978ee28079 id="res-blight">0</div></div>
+            <div><div data-csp-style-5037a4ec740c>Toxin</div><div data-csp-style-5d242d44dbf1 id="res-toxin">0</div></div>
           </div>
         </div>
       </div>
@@ -323,20 +421,20 @@
       <!-- Weapons -->
       <div class="sl-panel">
         <div class="sl-panel-title">Weapons</div>
-        <div style="padding:8px">
+        <div data-csp-style-7c805d051227>
           {% for slot, icon, label in weapon_slots %}
           <div class="r2-weapon-block">
             <div class="r2-weapon-label"><i class="{{ icon }} mr-1"></i>{{ label }}</div>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px">
-              <div class="r2-slot" id="slot-weapon-{{ slot }}" onclick="openPicker('weapon','{{ slot }}')" style="min-height:60px">
+            <div data-csp-style-4c3fea965466>
+              <div class="r2-slot" id="slot-weapon-{{ slot }}" data-csp-click="openPicker('weapon','{{ slot }}')" data-csp-style-07bdff4587dc>
                 <i class="fas fa-gun text-gray-600 text-xs"></i>
                 <div class="r2-slot-label">Weapon</div>
               </div>
-              <div class="r2-slot" id="slot-mod-{{ slot }}" onclick="openPicker('mod','{{ slot }}')" style="min-height:60px">
+              <div class="r2-slot" id="slot-mod-{{ slot }}" data-csp-click="openPicker('mod','{{ slot }}')" data-csp-style-07bdff4587dc>
                 <i class="fas fa-magic text-gray-600 text-xs"></i>
                 <div class="r2-slot-label">Mod</div>
               </div>
-              <div class="r2-slot" id="slot-mutator-{{ slot }}" onclick="openPicker('mutator','{{ slot }}')" style="min-height:60px">
+              <div class="r2-slot" id="slot-mutator-{{ slot }}" data-csp-click="openPicker('mutator','{{ slot }}')" data-csp-style-07bdff4587dc>
                 <i class="fas fa-dna text-gray-600 text-xs"></i>
                 <div class="r2-slot-label">Mutator</div>
               </div>
@@ -349,50 +447,50 @@
     </div>
 
     <!-- RIGHT column: Trait allocator -->
-    <div style="display:flex;flex-direction:column;gap:8px;position:sticky;top:8px;max-height:calc(100vh - 80px);overflow-y:auto">
-      <div class="sl-panel" style="flex:1">
-        <div class="sl-panel-title" style="display:flex;justify-content:space-between;align-items:center">
+    <div data-csp-style-9a34248e8cda>
+      <div class="sl-panel" data-csp-style-83725d2c6e00>
+        <div class="sl-panel-title" data-csp-style-99ebfe3d8735>
           <span>Trait Points</span>
-          <span style="font-size:11.5px;color:#e5e7eb"><span id="trait-used">0</span><span style="color:#6b7280">/85 free</span></span>
+          <span data-csp-style-683a3b465f60><span id="trait-used">0</span><span data-csp-style-7a509f29e4b3>/85 free</span></span>
         </div>
-        <div style="padding:6px 10px 2px">
-          <div style="height:5px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden">
-            <div id="trait-bar" style="height:100%;background:#7c3aed;border-radius:2px;transition:width 0.2s;width:0%"></div>
+        <div data-csp-style-f92d3e394aab>
+          <div data-csp-style-0e1e1c32dcd8>
+            <div id="trait-bar" data-csp-style-08bd6cafda58></div>
           </div>
-          <div style="font-size:9.5px;color:#4b5563;margin-top:3px">5 core + 20 archetype auto-assigned. 85 free to allocate.</div>
+          <div data-csp-style-5f7ccc461304>5 core + 20 archetype auto-assigned. 85 free to allocate.</div>
         </div>
-        <div id="trait-list" style="max-height:560px;overflow-y:auto;padding:4px 10px"></div>
+        <div id="trait-list" data-csp-style-dfc36ef5482f></div>
       </div>
 
       <!-- Build Info - below trait panel -->
       <div class="sl-panel">
         <div class="sl-panel-title">Build Info</div>
-        <div style="padding:14px;display:flex;flex-direction:column;gap:14px">
+        <div data-csp-style-6a19089609b3>
           <div>
-            <div style="font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">Playstyle</div>
-            <div style="display:flex;flex-wrap:wrap;gap:6px" id="playstyle-tags">
+            <div data-csp-style-997f4dcd2956>Playstyle</div>
+            <div data-csp-style-f26d0e34f5f5 id="playstyle-tags">
               {% for tag, label in playstyle_tags %}
-              <button class="sl-tag-btn {% if tag == 'pve' %}active{% endif %}" data-tag="{{ tag }}" onclick="setTag('{{ tag }}')">{{ label }}</button>
+              <button class="sl-tag-btn {% if tag == 'pve' %}active{% endif %}" data-tag="{{ tag }}" data-csp-click="setTag('{{ tag }}')">{{ label }}</button>
               {% endfor %}
             </div>
           </div>
           <div>
-            <label style="font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:6px">Description</label>
+            <label data-csp-style-614c6c1d2efb>Description</label>
             <textarea id="build-description" rows="4" placeholder="Describe your build..."
-                      class="sl-search-input" style="resize:vertical;min-height:80px"></textarea>
+                      class="sl-search-input" data-csp-style-a105952567a5></textarea>
           </div>
           <div>
             {% if web_user %}
-            <div style="display:flex;align-items:center;gap:8px">
+            <div data-csp-style-a4e017b7b0ef>
               <input type="checkbox" id="build-public" class="rounded border-neutral-600">
-              <label for="build-public" style="font-size:13px;color:#9ca3af;cursor:pointer">Share publicly</label>
+              <label for="build-public" data-csp-style-b259eed8c7ba>Share With QuestLog</label>
             </div>
-            <p style="font-size:11px;color:#6b7280;margin-top:6px;margin-left:22px;line-height:1.5">
-              <i class="fas fa-trophy" style="color:#92400e;margin-right:4px"></i>
-              Public builds appear on community leaderboards when you end a run. Private builds track stats for you only.
+            <p data-csp-style-6ef02519293d>
+              <i class="fas fa-trophy" data-csp-style-e242dd02d309></i>
+              Let other players discover your build and include it in community leaderboards. Private builds are visible only to you.
             </p>
             {% else %}
-            <a href="/login/?next={{ request.path|urlencode }}" style="font-size:12px;color:#818cf8;display:flex;align-items:center;gap:6px;text-decoration:none">
+            <a href="/login/?next={{ request.path|urlencode }}" data-csp-style-a0894fc7e1a2>
               <i class="fas fa-sign-in-alt"></i> Sign in to share builds with the community
             </a>
             <input type="checkbox" id="build-public" class="hidden">
@@ -415,37 +513,37 @@
     <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">Data Sources &amp; Credits</p>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-[11px]">
       <div class="bg-neutral-900/50 rounded-lg p-3 border border-neutral-800">
-        <div style="color:#9d71f0;font-weight:600;margin-bottom:6px">Remnant 2 Toolkit</div>
+        <div data-csp-style-652b62a31671>Remnant 2 Toolkit</div>
         <p class="text-gray-300 leading-relaxed mb-2">
           Weapon stats, archetype data, mods, rings, armor, and traits sourced from the community toolkit maintained by
           <span class="text-white font-medium">joshpayette</span> and contributors.
         </p>
         <div class="flex gap-2 flex-wrap">
           <a href="https://github.com/joshpayette/remnant2-toolkit" target="_blank" rel="noopener"
-             style="color:#9d71f0" class="hover:text-purple-300 transition">Original repo ↗</a>
+             data-csp-style-9b3e52bf8ff1 class="hover:text-purple-300 transition">Original repo ↗</a>
           <span class="text-neutral-600">·</span>
           <a href="https://github.com/CasualHeroes/remnant2-data" target="_blank" rel="noopener"
-             style="color:#9d71f0" class="hover:text-purple-300 transition">Our fork ↗</a>
+             data-csp-style-9b3e52bf8ff1 class="hover:text-purple-300 transition">Our fork ↗</a>
           <span class="text-neutral-600">·</span>
           <span class="text-gray-500">GPLv3</span>
         </div>
       </div>
       <div class="bg-neutral-900/50 rounded-lg p-3 border border-neutral-800">
-        <div style="color:#9d71f0;font-weight:600;margin-bottom:6px">Remnant 2 Wiki</div>
+        <div data-csp-style-652b62a31671>Remnant 2 Wiki</div>
         <p class="text-gray-300 leading-relaxed mb-2">
           Factual boss, mutator, relic, and trait data checked against community-maintained references.
           All credit to the wiki contributors and editors.
         </p>
         <a href="https://remnant2.wiki.gg" target="_blank" rel="noopener"
-           style="color:#9d71f0" class="hover:text-purple-300 transition text-xs">remnant2.wiki.gg ↗</a>
+           data-csp-style-9b3e52bf8ff1 class="hover:text-purple-300 transition text-xs">remnant2.wiki.gg ↗</a>
       </div>
       <div class="bg-neutral-900/50 rounded-lg p-3 border border-neutral-800">
-        <div style="color:#9d71f0;font-weight:600;margin-bottom:6px">Contributors</div>
+        <div data-csp-style-652b62a31671>Contributors</div>
         <p class="text-gray-300 leading-relaxed mb-2">
           See the full list of community contributors to the remnant2-toolkit project.
         </p>
         <a href="https://github.com/joshpayette/remnant2-toolkit/blob/main/CONTRIBUTORS.md" target="_blank" rel="noopener"
-           style="color:#9d71f0" class="hover:text-purple-300 transition text-xs">Full contributors list ↗</a>
+           data-csp-style-9b3e52bf8ff1 class="hover:text-purple-300 transition text-xs">Full contributors list ↗</a>
         <p class="text-gray-600 text-[10px] mt-2">Fan-made tool. Not affiliated with Gunfire Games or Perfect World Entertainment. Remnant 2 &copy; Gunfire Games.</p>
       </div>
     </div>
@@ -457,21 +555,21 @@
 <div id="r2-tooltip"></div>
 
 <!-- Item Picker Modal - matches ER builder style -->
-<div id="r2-picker" class="r2-picker" onclick="closePicker(event)">
-  <div class="r2-picker-inner" onclick="event.stopPropagation()">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+<div id="r2-picker" class="r2-picker" data-csp-click="closePicker(event)">
+  <div class="r2-picker-inner" data-stop-propagation>
+    <div data-csp-style-f658f99e81c5>
       <div>
-        <h3 id="picker-title" style="color:#fff;font-weight:700;font-size:13px">Select Item</h3>
-        <div id="picker-tabs" style="display:flex;gap:6px;margin-top:6px"></div>
+        <h3 id="picker-title" data-csp-style-c23acb78ecad>Select Item</h3>
+        <div id="picker-tabs" data-csp-style-4d67e17d038c></div>
       </div>
-      <button onclick="closePicker()" style="color:#6b7280;font-size:18px;line-height:1;background:none;border:none;cursor:pointer">&times;</button>
+      <button data-csp-click="closePicker()" data-csp-style-95fe2b313543>&times;</button>
     </div>
-    <input type="text" id="picker-search" class="sl-search-input" placeholder="Search..." oninput="filterPicker(this.value)" style="margin-bottom:10px">
+    <input type="text" id="picker-search" class="sl-search-input" placeholder="Search..." data-csp-input="filterPicker(this.value)" data-csp-style-b922c89f16f9>
     <div id="picker-grid" class="r2-picker-grid"></div>
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 var BUILD = {
   id: null, share_token: '{{ share_token|escapejs }}',
   archetypes: { primary: null, secondary: null },
@@ -549,28 +647,28 @@ function buildTraitList() {
     var traits = ALL.traits.filter(function(t) { return t.category === cat; });
     if (!traits.length) return;
     var hdr = document.createElement('div');
-    hdr.style.cssText = 'font-size:11px;color:#7c3aed;text-transform:uppercase;letter-spacing:0.08em;padding:11px 6px 5px;font-weight:700';
+    hdr.className = 'text-[11px] text-purple-700 uppercase tracking-wider px-1.5 pt-3 pb-1 font-bold';
     hdr.textContent = label;
     container.appendChild(hdr);
     traits.forEach(function(t) {
       var row = document.createElement('div');
       row.id = 'trait-row-' + t.id;
-      row.style.cssText = 'display:flex;align-items:center;gap:5px;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,0.05)';
+      row.className = 'flex items-center gap-1.5 px-1 py-1.5 border-b border-white/5';
       var locked = isTraitLocked(t);
       row.innerHTML =
-        '<div style="flex:1;min-width:0" title="' + escapeHtml(t.description || '') + '">' +
-          '<span style="font-size:12.5px;color:#e5e7eb;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">' + escapeHtml(t.name) + '</span>' +
-          (t.description ? '<span style="font-size:10px;color:#6b7280;display:block;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(t.description) + '</span>' : '') +
+        '<div data-csp-style-286372957b99 title="' + escapeHtml(t.description || '') + '">' +
+          '<span data-csp-style-7db827b24132>' + escapeHtml(t.name) + '</span>' +
+          (t.description ? '<span data-csp-style-bd07e864948e>' + escapeHtml(t.description) + '</span>' : '') +
         '</div>' +
-        '<div style="display:flex;align-items:center;gap:3px;flex-shrink:0">' +
+        '<div data-csp-style-b80c4d4e038b>' +
           (locked
-            ? '<span style="width:24px;text-align:center;color:#374151;font-size:14px">&#128274;</span>'
-            : '<button onclick="adjTrait(' + t.id + ',-1)" style="width:24px;height:24px;border-radius:3px;background:rgba(255,255,255,0.06);color:#9ca3af;font-size:15px;border:none;cursor:pointer;line-height:1">-</button>'
+            ? '<span data-csp-style-22a8ea49fe13>&#128274;</span>'
+            : '<button data-csp-click="adjTrait(' + t.id + ',-1)" data-csp-style-ca1f48c1391f>-</button>'
           ) +
-          '<span id="tv-' + t.id + '" style="min-width:38px;text-align:center;font-size:12.5px;font-weight:700;color:#fff">0<span style="color:#4b5563;font-size:10.5px">/' + t.max_points + '</span></span>' +
+          '<span id="tv-' + t.id + '" data-csp-style-845a3df9884e>0<span data-csp-style-35cfb4c0e4bf>/' + t.max_points + '</span></span>' +
           (locked
-            ? '<span style="width:24px"></span>'
-            : '<button onclick="adjTrait(' + t.id + ',1)" style="width:24px;height:24px;border-radius:3px;background:rgba(255,255,255,0.06);color:#9ca3af;font-size:15px;border:none;cursor:pointer;line-height:1">+</button>'
+            ? '<span data-csp-style-ae5abd2361cc></span>'
+            : '<button data-csp-click="adjTrait(' + t.id + ',1)" data-csp-style-ca1f48c1391f>+</button>'
           ) +
         '</div>';
       container.appendChild(row);
@@ -627,15 +725,15 @@ function getAutoArchetypeVal(traitId) {
 function updateTraitEl(id, val, maxPts) {
   var el = document.getElementById('tv-' + id);
   if (!el) return;
-  el.innerHTML = (val > 0 ? '<span style="color:#c4b5fd">' + val + '</span>' : '0')
-               + '<span style="color:#4b5563;font-size:9px">/' + maxPts + '</span>';
+  el.innerHTML = (val > 0 ? '<span data-csp-style-41faf239fd36>' + val + '</span>' : '0')
+               + '<span data-csp-style-a9a7041c001b>/' + maxPts + '</span>';
 }
 
 function updateTraitBar() {
   var free = countFreePoints();
   document.getElementById('trait-used').textContent = free;
-  document.getElementById('trait-bar').style.width = Math.min(100,(free/85)*100) + '%';
-  document.getElementById('trait-bar').style.background = free >= 85 ? '#a78bfa' : '#7c3aed';
+  cspSetStyle(document.getElementById('trait-bar'), 'width', Math.min(100,(free/85)*100) + '%');
+  cspSetStyle(document.getElementById('trait-bar'), 'background', free >= 85 ? '#a78bfa' : '#7c3aed');
 }
 
 // ── Stats ────────────────────────────────────────────────────────────────────
@@ -665,7 +763,7 @@ function updateStats() {
 function openPicker(type, subtype) {
   if (!_dataReady) {
     document.getElementById('picker-title').textContent = 'Loading items...';
-    document.getElementById('picker-grid').innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;color:#6b7280;font-size:13px"><i class="fas fa-spinner fa-spin mr-2"></i>Loading item data...</div>';
+    document.getElementById('picker-grid').innerHTML = '<div data-csp-style-ee83dc22e0e5><i class="fas fa-spinner fa-spin mr-2"></i>Loading item data...</div>';
     document.getElementById('picker-search').value = '';
     document.getElementById('r2-picker').classList.add('open');
     _pickerCtx = { type: type, subtype: subtype };
@@ -745,7 +843,7 @@ function populatePicker(q) {
 
   var clear = document.createElement('div');
   clear.className = 'r2-picker-item clear-btn';
-  clear.innerHTML = '<div style="font-size:22px;color:#dc2626;line-height:44px">&#10005;</div><div class="r2-picker-item-name">Clear</div>';
+  clear.innerHTML = '<div data-csp-style-dffa9d4e3570>&#10005;</div><div class="r2-picker-item-name">Clear</div>';
   clear.onclick = function() { selectItem(null); };
   grid.appendChild(clear);
 
@@ -753,8 +851,8 @@ function populatePicker(q) {
     var el = document.createElement('div');
     el.className = 'r2-picker-item';
     var img = item.image_path
-      ? '<img src="' + escapeHtml(item.image_path) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
-      : '<div style="width:68px;height:68px;display:flex;align-items:center;justify-content:center;color:#374151;font-size:18px">&#9632;</div>';
+      ? '<img src="' + escapeHtml(item.image_path) + '" alt="" loading="lazy" data-hide-on-error>'
+      : '<div data-csp-style-68321158899f>&#9632;</div>';
     el.innerHTML = img + '<div class="r2-picker-item-name">' + escapeHtml(item.name) + '</div>';
     el.onclick = function() { selectItem(item); };
     if (item.description) {
@@ -854,28 +952,28 @@ function renderModSlot(weaponSlot, mod, locked, noMod) {
   if (noMod) {
     // Melee weapon with no mod capability - slot greyed out, unavailable
     el.onclick = null;
-    el.style.cursor = 'not-allowed';
-    el.style.opacity = '0.35';
+    cspSetStyle(el, 'cursor', 'not-allowed');
+    cspSetStyle(el, 'opacity', '0.35');
     el.classList.remove('filled');
-    el.innerHTML = '<i class="fas fa-ban" style="font-size:16px;color:#4b5563"></i>'
-                 + '<div class="r2-slot-label" style="color:#374151">No Mod</div>';
+    el.innerHTML = '<i class="fas fa-ban" data-csp-style-790d2ea05ac2></i>'
+                 + '<div class="r2-slot-label" data-csp-style-036a8dab7c30>No Mod</div>';
   } else if (locked) {
     // Built-in locked mod - visible but not clickable
     el.onclick = null;
-    el.style.cursor = 'default';
-    el.style.opacity = '0.75';
+    cspSetStyle(el, 'cursor', 'default');
+    cspSetStyle(el, 'opacity', '0.75');
     el.classList.add('filled');
     var img = mod && mod.image_path
-      ? '<img src="' + escapeHtml(mod.image_path) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
-      : '<i class="fas fa-lock" style="font-size:16px;color:#6b7280"></i>';
+      ? '<img src="' + escapeHtml(mod.image_path) + '" alt="" loading="lazy" data-hide-on-error>'
+      : '<i class="fas fa-lock" data-csp-style-c4670ba05965></i>';
     el.innerHTML = img
       + '<div class="r2-slot-name">' + (mod ? escapeHtml(mod.name) : '') + '</div>'
-      + '<div style="font-size:9px;color:#7c3aed;margin-top:1px">Built-in</div>';
+      + '<div data-csp-style-6e5de5d8ca91>Built-in</div>';
   } else {
     // Free mod slot - clickable
     el.onclick = function() { openPicker('mod', weaponSlot); };
-    el.style.cursor = 'pointer';
-    el.style.opacity = '1';
+    cspSetStyle(el, 'cursor', 'pointer');
+    cspSetStyle(el, 'opacity', '1');
     if (mod) {
       renderSlot('slot-mod-' + weaponSlot, mod);
     } else {
@@ -891,7 +989,7 @@ function renderArchSlot(slotId, item, side) {
   if (!item) { el.classList.remove('filled'); return; }
   el.classList.add('filled');
   var img = item.image_path
-    ? '<img src="' + escapeHtml(item.image_path) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'" style="width:44px;height:44px;object-fit:contain;border-radius:4px">'
+    ? '<img src="' + escapeHtml(item.image_path) + '" alt="" loading="lazy" data-hide-on-error data-csp-style-bab58739302d>'
     : '';
   var traitName = item.trait_name || '';
   var perks = item.perks || [];
@@ -899,8 +997,8 @@ function renderArchSlot(slotId, item, side) {
   var primeName = primePerks.length ? primePerks[0].name : '';
   el.innerHTML = img
     + '<div class="r2-slot-name">' + escapeHtml(item.name) + '</div>'
-    + (traitName ? '<div style="font-size:8px;color:#9d71f0;margin-top:1px">' + escapeHtml(traitName) + '</div>' : '')
-    + (primeName ? '<div style="font-size:8px;color:#7c3aed;margin-top:1px">' + escapeHtml(primeName) + '</div>' : '');
+    + (traitName ? '<div data-csp-style-ba3985359ad7>' + escapeHtml(traitName) + '</div>' : '')
+    + (primeName ? '<div data-csp-style-d94f0fa9c009>' + escapeHtml(primeName) + '</div>' : '');
 
   // Rebuild trait list so lock states update
   buildTraitList();
@@ -947,8 +1045,8 @@ function updatePerksDisplay() {
   var list = document.getElementById('perks-list');
   if (!display || !list) return;
 
-  if (!pa && !sa) { display.style.display = 'none'; return; }
-  display.style.display = 'block';
+  if (!pa && !sa) { cspSetStyle(display, 'display', 'none'); return; }
+  cspSetStyle(display, 'display', 'block');
 
   var PTYPE_COLORS = { prime:'#c4b5fd', damage:'#f87171', team:'#6ee7b7', utility:'#fbbf24', relic:'#60a5fa' };
   var PTYPE_LABELS = { prime:'Prime', damage:'DMG', team:'Team', utility:'Util', relic:'Relic' };
@@ -959,12 +1057,12 @@ function updatePerksDisplay() {
     var pS = sa ? (sa.perks||[]).find(function(p){ return p.perk_type===ptype; }) : null;
     var color = PTYPE_COLORS[ptype] || '#9ca3af';
     var label = PTYPE_LABELS[ptype] || ptype;
-    html += '<div style="display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.05)">';
-    html += '<span style="font-size:10px;color:' + color + ';font-weight:800;width:38px;flex-shrink:0">' + label + '</span>';
-    html += '<div style="flex:1;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline">';
-    if (pA) html += '<span style="font-size:12px;color:#e5e7eb;font-weight:600">' + escapeHtml(pA.name) + ' <span style="color:#6b7280;font-size:10px;font-weight:400">(P)</span></span>';
-    if (pS && ptype !== 'prime') html += '<span style="font-size:12px;color:#93c5fd;font-weight:600">' + escapeHtml(pS.name) + ' <span style="color:#6b7280;font-size:10px;font-weight:400">(S)</span></span>';
-    if (pS && ptype === 'prime') html += '<span style="font-size:10px;color:#4b5563;font-style:italic">Prime locked on secondary</span>';
+    html += '<div data-csp-style-aea1fa44e5be>';
+    html += '<span data-csp-style-2cd190d19126>' + label + '</span>';
+    html += '<div data-csp-style-04498b5c67be>';
+    if (pA) html += '<span data-csp-style-6a15d91a5c3b>' + escapeHtml(pA.name) + ' <span data-csp-style-2dacbaeaa621>(P)</span></span>';
+    if (pS && ptype !== 'prime') html += '<span data-csp-style-ddf51dcf65cc>' + escapeHtml(pS.name) + ' <span data-csp-style-2dacbaeaa621>(S)</span></span>';
+    if (pS && ptype === 'prime') html += '<span data-csp-style-0ab81c9fbba5>Prime locked on secondary</span>';
     html += '</div></div>';
   });
   list.innerHTML = html;
@@ -977,7 +1075,7 @@ var SLOT_DEFAULTS = {
   'slot-legs':           '<i class="fas fa-socks text-gray-600"></i><div class="r2-slot-label">Legs</div>',
   'slot-gloves':         '<i class="fas fa-hand-paper text-gray-600"></i><div class="r2-slot-label">Gloves</div>',
   'slot-relic':          '<i class="fas fa-gem text-purple-700"></i><div class="r2-slot-label">Relic</div>',
-  'slot-prism':          '<i class="fas fa-prism text-cyan-700" style="font-size:18px"></i><div class="r2-slot-label">Prism</div>',
+  'slot-prism':          '<i class="fas fa-prism text-cyan-700" data-csp-style-f613f806e47a></i><div class="r2-slot-label">Prism</div>',
   'slot-amulet':         '<i class="fas fa-medal text-amber-700 text-xs"></i><div class="r2-slot-label">Amulet</div>',
   'slot-ring-1':         '<i class="fas fa-ring text-yellow-700 text-xs"></i><div class="r2-slot-label">Ring 1</div>',
   'slot-ring-2':         '<i class="fas fa-ring text-yellow-700 text-xs"></i><div class="r2-slot-label">Ring 2</div>',
@@ -1004,14 +1102,14 @@ function renderSlot(slotId, item) {
   if (!el) return;
   if (!item) {
     el.classList.remove('filled');
-    el.style.cursor = 'pointer';
-    el.style.opacity = '1';
+    cspSetStyle(el, 'cursor', 'pointer');
+    cspSetStyle(el, 'opacity', '1');
     el.innerHTML = SLOT_DEFAULTS[slotId] || weaponSlotDefault(slotId);
     return;
   }
   el.classList.add('filled');
   var img = item.image_path
-    ? '<img src="' + escapeHtml(item.image_path) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
+    ? '<img src="' + escapeHtml(item.image_path) + '" alt="" loading="lazy" data-hide-on-error>'
     : '';
   el.innerHTML = img + '<div class="r2-slot-name">' + escapeHtml(item.name) + '</div>';
 }
@@ -1043,7 +1141,7 @@ function resetBuild() {
   // Reset mod slots to correct unlocked state
   ['main','secondary','melee'].forEach(function(slot) { renderModSlot(slot, null, false, slot==='melee'); });
   // Reset perks display
-  var pd = document.getElementById('perks-display'); if(pd) pd.style.display='none';
+  var pd = document.getElementById('perks-display'); if(pd) cspSetStyle(pd, 'display', 'none');
 }
 
 function saveBuild() {
@@ -1145,20 +1243,20 @@ var _tt = null;
 function showTooltip(e, text) {
   if (!_tt) _tt = document.getElementById('r2-tooltip');
   _tt.textContent = text;
-  _tt.style.display = 'block';
+  cspSetStyle(_tt, 'display', 'block');
   moveTooltip(e);
 }
 function moveTooltip(e) {
-  if (!_tt || _tt.style.display === 'none') return;
+  if (!_tt || cspGetStyle(_tt, 'display') === 'none') return;
   var x = e.clientX + 16;
   var y = e.clientY + 16;
   if (x + 260 > window.innerWidth)  x = e.clientX - 256;
   if (y + 120 > window.innerHeight) y = e.clientY - (_tt.offsetHeight || 80) - 10;
-  _tt.style.left = x + 'px';
-  _tt.style.top  = y + 'px';
+  cspSetStyle(_tt, 'left', x + 'px');
+  cspSetStyle(_tt, 'top', y + 'px');
 }
 function hideTooltip() {
-  if (_tt) _tt.style.display = 'none';
+  if (_tt) cspSetStyle(_tt, 'display', 'none');
 }
 
 // Close tooltip if picker closes

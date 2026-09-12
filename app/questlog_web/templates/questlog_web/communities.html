@@ -1,8 +1,8 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Communities | Casual Heroes{% endblock %}
-{% block og_title %}Gaming Communities | Casual Heroes{% endblock %}
+{% block title %}Communities | QuestLog{% endblock %}
+{% block og_title %}Gaming Communities | QuestLog{% endblock %}
 {% block og_description %}A community for working adults, parents, and gamers who grew up but never quite left Neverland.{% endblock %}
 
 {% block web_content %}
@@ -22,12 +22,18 @@
           Your community stays yours.<br class="hidden sm:block"><span class="text-purple-400">We connect it.</span>
         </h1>
         <p class="text-gray-400 text-sm max-w-xl leading-relaxed">
-          Disboard lists your server. We connect it. List your Discord, Fluxer, or Matrix community here and give your members access to LFG, social posts, game discovery, and cross-community events - all in one place.
+          Disboard lists your server. We connect it. List your Discord, Fluxer, Stoat, or Root community here and give your members access to LFG, social posts, game discovery, and cross-community events - all in one place.
         </p>
         <div class="flex items-center gap-4 mt-5">
-          <a href="{% if web_user %}{% url 'questlog_web_community_register' %}{% else %}{% url 'questlog_web_register' %}{% endif %}"
+          <a href="{% if web_user %}{% url 'questlog_web_community_register' %}{% else %}{% url 'questlog_web_register' %}?next={{ request.path|urlencode }}{% endif %}"
              class="inline-flex items-center gap-2 bg-purple-600 hover:bg-purple-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
-            <i class="fas fa-plus"></i> List Your Community Free
+            {% if web_user and not community_creation_access.allowed %}
+            <i class="fas fa-lock"></i> Unlock Community Creation
+            {% elif web_user %}
+            <i class="fas fa-plus"></i> List Your Community
+            {% else %}
+            <i class="fas fa-plus"></i> Join to List a Community
+            {% endif %}
           </a>
           <span class="text-xs text-gray-600" id="dir-total-count"></span>
         </div>
@@ -83,15 +89,25 @@
   <div class="border border-dashed border-neutral-700 rounded-2xl p-8 text-center mb-10 hover:border-purple-500/40 transition">
     <i class="fas fa-plus-circle text-purple-400 text-2xl mb-3 block"></i>
     <p class="text-white font-semibold mb-1">List your community here</p>
-    <p class="text-gray-500 text-sm mb-4">Free forever. No catch. Give your members more to do.</p>
-    <a href="{% if web_user %}{% url 'questlog_web_community_register' %}{% else %}{% url 'questlog_web_register' %}{% endif %}"
+    {% if web_user and not community_creation_access.allowed %}
+    <p class="text-gray-500 text-sm mb-4">Community creation unlocks at {{ community_creation_access.required }} Legacy. You need {{ community_creation_access.needed }} more.</p>
+    {% else %}
+    <p class="text-gray-500 text-sm mb-4">Bring your people together and give them more ways to play.</p>
+    {% endif %}
+    <a href="{% if web_user %}{% url 'questlog_web_community_register' %}{% else %}{% url 'questlog_web_register' %}?next={{ request.path|urlencode }}{% endif %}"
        class="inline-flex items-center gap-2 bg-purple-600 hover:bg-purple-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
-      <i class="fas fa-plus"></i> List Your Community Free
+      {% if web_user and not community_creation_access.allowed %}
+      <i class="fas fa-lock"></i> Unlock Community Creation
+      {% elif web_user %}
+      <i class="fas fa-plus"></i> List Your Community
+      {% else %}
+      <i class="fas fa-plus"></i> Join to List a Community
+      {% endif %}
     </a>
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 let allCommunities = [];
 let platformFilterSelect, gameFilterSelect, sortFilterSelect;
 
@@ -198,7 +214,6 @@ platformFilterSelect = createCustomSelect({
   placeholder: 'All Platforms',
   items: [
     { value: '', label: 'All Platforms' },
-    { value: 'matrix', label: 'Matrix' },
     { value: 'fluxer', label: 'Fluxer' },
     { value: 'kloak', label: 'Kloak' },
     { value: 'stoat', label: 'Stoat' },
@@ -338,7 +353,6 @@ function renderCommunities(communities) {
 
   const platformIcons = {
     discord: 'fab fa-discord text-indigo-400',
-    matrix: 'fas fa-cube text-green-400',
     fluxer: 'fluxer-icon',
     kloak: 'fas fa-user-shield text-slate-400',
     stoat: 'fas fa-network-wired text-teal-400',
@@ -367,14 +381,14 @@ function renderCommunities(communities) {
     const tier = activityTier(comm.activity_level);
     return `
     <div class="group bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden hover:border-purple-500/40 transition cursor-pointer flex flex-col"
-         onclick="window.location='/communities/${comm.slug || comm.id}/'">
+         data-community-url="/communities/${comm.slug || comm.id}/">
       <!-- Banner -->
       <div class="relative h-24 bg-neutral-800 flex-shrink-0 overflow-hidden rounded-t-2xl">
         ${comm.banner_url
           ? `<img src="${escapeHtml(comm.banner_url)}" class="w-full h-full object-cover object-center group-hover:scale-105 transition duration-500">`
           : `<div class="w-full h-full bg-gradient-to-br from-purple-900/40 to-neutral-800"></div>`}
         <div class="absolute inset-0 bg-gradient-to-t from-neutral-900/80 via-neutral-900/20 to-transparent"></div>
-        ${isOwner ? `<button onclick="openEditModal(${comm.id}); event.stopPropagation();"
+        ${isOwner ? `<button type="button" data-community-edit="${comm.id}"
           class="absolute top-2 right-2 bg-black/60 hover:bg-black/80 text-white rounded-full w-7 h-7 flex items-center justify-center transition z-10" title="Edit">
           <i class="fas fa-pen text-xs"></i>
         </button>` : ''}
@@ -418,7 +432,7 @@ function renderCommunities(communities) {
                 ? `<img src="${icon}" alt="${escapeHtml(label)}" title="${escapeHtml(label)}" class="w-5 h-5 rounded object-cover">`
                 : `<i class="fas fa-shield-alt text-amber-400 text-xs" title="${escapeHtml(label)}"></i>`;
               return url
-                ? `<a href="${url}" onclick="event.stopPropagation();" title="${escapeHtml(label)}">${img}</a>`
+                ? `<a href="${url}" title="${escapeHtml(label)}">${img}</a>`
                 : `<span title="${escapeHtml(label)}">${img}</span>`;
             }).join('')}
           </div>`;
@@ -430,8 +444,13 @@ function renderCommunities(communities) {
         <!-- Footer -->
         <div class="mt-auto flex items-center justify-between pt-2 border-t border-neutral-800">
           <span class="text-xs text-gray-500"><i class="fas fa-users mr-1 text-[10px]"></i>${(comm.member_count || 0).toLocaleString()} members</span>
-          ${comm.allow_joins && comm.invite_url
-            ? `<a href="${escapeHtml(comm.invite_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation();"
+          ${isOwner
+            ? `<button type="button" data-community-edit="${comm.id}"
+                class="inline-flex items-center gap-1 text-xs bg-purple-600/20 hover:bg-purple-600/40 text-purple-300 border border-purple-600/30 px-2.5 py-1 rounded-lg transition font-medium">
+                <i class="fas fa-cog text-[10px]"></i> Manage
+              </button>`
+            : comm.allow_joins && comm.invite_url
+            ? `<a href="${escapeHtml(comm.invite_url)}" target="_blank" rel="noopener"
                 class="inline-flex items-center gap-1 text-xs bg-green-600/20 hover:bg-green-600/40 text-green-400 border border-green-600/30 px-2.5 py-1 rounded-lg transition font-medium">
                 <i class="fas fa-door-open text-[10px]"></i> Join
               </a>`
@@ -481,13 +500,30 @@ async function openEditModal(communityId) {
   document.getElementById('editTwitchUrl').value = c.twitch_url || '';
   document.getElementById('editYoutubeUrl').value = c.youtube_url || '';
   document.getElementById('editTwitterUrl').value = c.twitter_url || '';
+  document.getElementById('editLfgDeliveryDiscordWebhook').value = c.lfg_discord_webhook_url || '';
+  document.getElementById('editLfgDeliveryFluxerWebhook').value = c.lfg_fluxer_webhook_url || '';
+  document.getElementById('editEventDeliveryDiscordWebhook').value = c.event_discord_webhook_url || c.discord_webhook_url || '';
+  document.getElementById('editEventDeliveryFluxerWebhook').value = c.event_fluxer_webhook_url || c.fluxer_webhook_url || '';
+  const nativeEventNote = document.getElementById('editNativeDiscordEventNote');
+  nativeEventNote.textContent = c.discord_native_events_available
+    ? 'QuestLog can also add scheduled activities to this server’s Discord Events panel.'
+    : 'Connect the QuestLog bot to Discord to create native server Events. Webhooks only post announcements.';
+  nativeEventNote.className = c.discord_native_events_available
+    ? 'text-[11px] leading-relaxed text-green-400'
+    : 'text-[11px] leading-relaxed text-gray-600';
+  const deliveryStatus = document.getElementById('editDeliveryStatus');
+  deliveryStatus.textContent = '';
+  deliveryStatus.className = 'text-xs text-gray-500';
   document.getElementById('editMemberCount').value = c.member_count || 0;
   document.getElementById('editAllowDiscovery').checked = !!c.allow_discovery;
   document.getElementById('editAllowJoins').checked = !!c.allow_joins;
   document.getElementById('editPlatform').value = c.platform || 'discord';
+  document.getElementById('removeCommunityName').textContent = c.name || 'this community';
+  document.getElementById('editRemoveCommunityConfirm').classList.add('hidden');
+  document.getElementById('showRemoveCommunityBtn').classList.remove('hidden');
   // Hide the old unified XP row - handled per-platform now
   const xpRow = document.getElementById('editUnifiedXpRow');
-  if (xpRow) xpRow.style.display = 'none';
+  if (xpRow) xpRow.classList.add('hidden');
 
   // Render Connected Platforms list
   const platList = document.getElementById('editPlatformsList');
@@ -504,7 +540,7 @@ async function openEditModal(communityId) {
       availableEl.classList.remove('hidden');
       availableEl.innerHTML = '<p class="text-xs text-gray-500 mb-1">Your servers not yet linked:</p>'
         + available.map(p => `
-          <button type="button" onclick="quickAddPlatform('${escapeHtml(p.platform)}','${escapeHtml(p.platform_id)}')"
+          <button type="button" data-quick-platform="${escapeHtml(p.platform)}" data-quick-platform-id="${escapeHtml(p.platform_id)}"
             class="w-full flex items-center justify-between bg-neutral-800/60 border border-dashed border-neutral-600 hover:border-purple-500/60 hover:bg-neutral-800 rounded-lg px-3 py-2 transition group">
             <span class="flex items-center gap-2">
               ${platformIconHtml(p.platform, 'text-sm')}
@@ -530,10 +566,10 @@ async function openEditModal(communityId) {
       ? '<span class="text-yellow-400 text-[10px] ml-1"><i class="fas fa-star mr-0.5"></i>Primary</span>'
       : '';
     const setPrimaryBtn = (multiPlatform && !p.is_primary)
-      ? `<button type="button" onclick="setPrimaryPlatform(${p.id})" class="text-[10px] text-gray-500 hover:text-yellow-400 transition" title="Set as primary"><i class="fas fa-star mr-0.5"></i>Set primary</button>`
+      ? `<button type="button" data-primary-platform="${p.id}" class="text-[10px] text-gray-500 hover:text-yellow-400 transition" title="Set as primary"><i class="fas fa-star mr-0.5"></i>Set primary</button>`
       : '';
     const removeBtn = (multiPlatform && !p.is_primary)
-      ? `<button type="button" onclick="removePlatform(${p.id})" class="text-[10px] text-gray-500 hover:text-red-400 transition ml-2" title="Remove platform"><i class="fas fa-times mr-0.5"></i>Remove</button>`
+      ? `<button type="button" data-remove-platform="${p.id}" class="text-[10px] text-gray-500 hover:text-red-400 transition ml-2" title="Remove platform"><i class="fas fa-times mr-0.5"></i>Remove</button>`
       : '';
     return `<div class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2.5">
       <div class="flex items-center justify-between">
@@ -546,7 +582,7 @@ async function openEditModal(communityId) {
           </div>
         </div>
         <label class="flex items-center gap-1.5 cursor-pointer flex-shrink-0 ml-3" ${!p.bot_present ? 'title="Install the bot first to enable Unified XP"' : ''}>
-          <input type="checkbox" ${xpChecked} ${xpDisabled} onchange="togglePlatformXp(${p.id || communityId}, this.checked)"
+          <input type="checkbox" ${xpChecked} ${xpDisabled} data-platform-xp="${p.id || communityId}"
             class="rounded bg-neutral-700 border-neutral-600 text-blue-500 disabled:opacity-40">
           <span class="text-xs text-gray-400">Unified XP</span>
         </label>
@@ -596,7 +632,7 @@ function buildEditTagGrid(activeTags) {
   const grid = document.getElementById('editTagGrid');
   grid.innerHTML = TAGS.map(t => {
     const active = editSelectedTags.has(t.label);
-    return `<button type="button" data-tag="${t.label}" onclick="toggleEditTag(this)"
+    return `<button type="button" data-tag="${t.label}" data-edit-tag
       class="edit-tag-btn flex items-center gap-2 px-2 py-1.5 rounded-lg border text-xs transition text-left
         ${active ? 'border-purple-500 bg-purple-500/10 text-white' : 'border-neutral-700 bg-neutral-800 text-gray-400'}">
       <i class="${t.icon} w-3 text-center"></i><span>${t.label}</span>
@@ -768,6 +804,90 @@ async function saveEditCommunity() {
   }
 }
 
+async function testEditCommunityWebhook(platform, purpose) {
+  const prefix = purpose === 'lfg' ? 'editLfgDelivery' : 'editEventDelivery';
+  const fieldId = prefix + (platform === 'discord' ? 'DiscordWebhook' : 'FluxerWebhook');
+  const url = document.getElementById(fieldId).value.trim();
+  const status = document.getElementById('editDeliveryStatus');
+  if (!url) {
+    status.textContent = 'Paste a webhook URL first.';
+    status.className = 'text-xs text-red-400';
+    return;
+  }
+  status.textContent = 'Sending test...';
+  status.className = 'text-xs text-gray-400';
+  try {
+    const communityId = document.getElementById('editCommunityId').value;
+    const response = await csrfFetch(`/api/communities/${communityId}/integrations/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'test', platform, url }),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || 'Test failed');
+    status.textContent = 'Test sent. Check the destination channel.';
+    status.className = 'text-xs text-green-400';
+  } catch (error) {
+    status.textContent = error.message || 'Test failed.';
+    status.className = 'text-xs text-red-400';
+  }
+}
+
+async function saveEditCommunityDelivery() {
+  const saveButton = document.getElementById('editDeliverySaveBtn');
+  const status = document.getElementById('editDeliveryStatus');
+  saveButton.disabled = true;
+  status.textContent = 'Saving LFG delivery...';
+  status.className = 'text-xs text-gray-400';
+  try {
+    const communityId = document.getElementById('editCommunityId').value;
+    const response = await csrfFetch(`/api/communities/${communityId}/integrations/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'save',
+        lfg_discord_webhook_url: document.getElementById('editLfgDeliveryDiscordWebhook').value.trim(),
+        lfg_fluxer_webhook_url: document.getElementById('editLfgDeliveryFluxerWebhook').value.trim(),
+        event_discord_webhook_url: document.getElementById('editEventDeliveryDiscordWebhook').value.trim(),
+        event_fluxer_webhook_url: document.getElementById('editEventDeliveryFluxerWebhook').value.trim(),
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || 'Save failed');
+    status.textContent = 'LFG delivery saved.';
+    status.className = 'text-xs text-green-400';
+  } catch (error) {
+    status.textContent = error.message || 'Save failed.';
+    status.className = 'text-xs text-red-400';
+  } finally {
+    saveButton.disabled = false;
+  }
+}
+
+async function removeCommunityFromQuestLog() {
+  const communityId = document.getElementById('editCommunityId').value;
+  const removeBtn = document.getElementById('confirmRemoveCommunityBtn');
+  removeBtn.disabled = true;
+  removeBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Removing...';
+  try {
+    const response = await csrfFetch(`/api/communities/${communityId}/`, {
+      method: 'DELETE',
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'Could not remove the community');
+    }
+    closeEditModal();
+    await loadCommunities();
+    alert('Community removed from QuestLog. Your Discord, Fluxer, and other platform connections are still connected.');
+  } catch (error) {
+    alert('Error: ' + error.message);
+  } finally {
+    removeBtn.disabled = false;
+    removeBtn.innerHTML = '<i class="fas fa-trash-alt mr-2"></i>Remove from QuestLog';
+  }
+}
+
 function previewImage(inputId, previewId) {
   const file = document.getElementById(inputId).files[0];
   if (!file) return;
@@ -854,17 +974,134 @@ async function openDetailModal(communityId) {
 function closeDetailModal() {
   document.getElementById('detailModalOverlay').classList.add('hidden');
 }
+
+document.addEventListener('click', (event) => {
+  const editButton = event.target.closest('[data-community-edit]');
+  if (editButton) {
+    event.preventDefault();
+    event.stopPropagation();
+    openEditModal(Number(editButton.dataset.communityEdit));
+    return;
+  }
+
+  const interactive = event.target.closest('a, button, input, select, textarea, label');
+  const communityCard = event.target.closest('[data-community-url]');
+  if (communityCard && !interactive) {
+    window.location.assign(communityCard.dataset.communityUrl);
+    return;
+  }
+
+  const quickPlatform = event.target.closest('[data-quick-platform]');
+  if (quickPlatform) {
+    quickAddPlatform(quickPlatform.dataset.quickPlatform, quickPlatform.dataset.quickPlatformId);
+    return;
+  }
+
+  const primaryPlatform = event.target.closest('[data-primary-platform]');
+  if (primaryPlatform) {
+    setPrimaryPlatform(Number(primaryPlatform.dataset.primaryPlatform));
+    return;
+  }
+
+  const removePlatformButton = event.target.closest('[data-remove-platform]');
+  if (removePlatformButton) {
+    removePlatform(Number(removePlatformButton.dataset.removePlatform));
+    return;
+  }
+
+  const testDeliveryButton = event.target.closest('[data-test-community-webhook]');
+  if (testDeliveryButton) {
+    testEditCommunityWebhook(
+      testDeliveryButton.dataset.testCommunityWebhook,
+      testDeliveryButton.dataset.webhookPurpose
+    );
+    return;
+  }
+
+  if (event.target.closest('[data-save-community-delivery]')) {
+    saveEditCommunityDelivery();
+    return;
+  }
+
+  const editTag = event.target.closest('[data-edit-tag]');
+  if (editTag) {
+    toggleEditTag(editTag);
+    return;
+  }
+
+  if (event.target.matches('[data-close-detail-overlay]') || event.target.closest('[data-close-detail]')) {
+    closeDetailModal();
+    return;
+  }
+
+  if (event.target.matches('[data-close-edit-overlay]') || event.target.closest('[data-close-edit]')) {
+    closeEditModal();
+    return;
+  }
+
+  if (event.target.closest('[data-submit-platform]')) {
+    submitAddPlatform();
+    return;
+  }
+
+  if (event.target.closest('[data-cancel-platform]')) {
+    document.getElementById('editAddPlatformSection')?.classList.add('hidden');
+    document.getElementById('showAddPlatformBtn')?.classList.remove('hidden');
+    return;
+  }
+
+  const showPlatform = event.target.closest('[data-show-platform]');
+  if (showPlatform) {
+    document.getElementById('editAddPlatformSection')?.classList.remove('hidden');
+    showPlatform.classList.add('hidden');
+    return;
+  }
+
+  if (event.target.closest('[data-save-community]')) {
+    saveEditCommunity();
+    return;
+  }
+
+  if (event.target.closest('[data-show-community-removal]')) {
+    document.getElementById('showRemoveCommunityBtn')?.classList.add('hidden');
+    document.getElementById('editRemoveCommunityConfirm')?.classList.remove('hidden');
+    return;
+  }
+
+  if (event.target.closest('[data-cancel-community-removal]')) {
+    document.getElementById('editRemoveCommunityConfirm')?.classList.add('hidden');
+    document.getElementById('showRemoveCommunityBtn')?.classList.remove('hidden');
+    return;
+  }
+
+  if (event.target.closest('[data-confirm-community-removal]')) {
+    removeCommunityFromQuestLog();
+  }
+});
+
+document.addEventListener('change', (event) => {
+  const platformXp = event.target.closest('[data-platform-xp]');
+  if (platformXp) {
+    togglePlatformXp(Number(platformXp.dataset.platformXp), platformXp.checked);
+    return;
+  }
+
+  const previewInput = event.target.closest('[data-preview-target]');
+  if (previewInput) {
+    previewImage(previewInput.id, previewInput.dataset.previewTarget);
+  }
+});
 </script>
 
 <!-- ===== COMMUNITY DETAIL MODAL ===== -->
-<div id="detailModalOverlay" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onclick="if(event.target===this)closeDetailModal()">
+<div id="detailModalOverlay" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" data-close-detail-overlay>
   <div class="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
 
     <!-- Banner -->
     <div class="w-full h-44 relative overflow-hidden rounded-t-xl">
       <div id="detailBannerPlaceholder" class="w-full h-full bg-gradient-to-br from-purple-900/40 to-neutral-800"></div>
       <img id="detailBannerImg" src="" class="hidden w-full h-full object-cover absolute inset-0">
-      <button onclick="closeDetailModal()" class="absolute top-3 right-3 bg-black/60 hover:bg-black/80 text-white rounded-full w-8 h-8 flex items-center justify-center transition z-10">
+      <button type="button" data-close-detail class="absolute top-3 right-3 bg-black/60 hover:bg-black/80 text-white rounded-full w-8 h-8 flex items-center justify-center transition z-10">
         <i class="fas fa-times text-sm"></i>
       </button>
     </div>
@@ -913,11 +1150,11 @@ function closeDetailModal() {
 </div>
 
 <!-- ===== EDIT COMMUNITY MODAL ===== -->
-<div id="editModalOverlay" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onclick="if(event.target===this)closeEditModal()">
+<div id="editModalOverlay" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" data-close-edit-overlay>
   <div class="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
     <div class="flex items-center justify-between p-5 border-b border-neutral-800">
       <h2 class="text-white font-bold text-lg">Edit Community</h2>
-      <button onclick="closeEditModal()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+      <button type="button" data-close-edit class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
     </div>
     <input type="hidden" id="editCommunityId">
     <div class="p-5 space-y-4">
@@ -929,7 +1166,7 @@ function closeDetailModal() {
           <img id="editIconPreview" src="" class="hidden w-16 h-16 rounded-lg object-cover border border-neutral-700">
           <label class="cursor-pointer bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 rounded-lg px-4 py-2 text-sm text-gray-300 transition">
             <i class="fas fa-upload mr-2"></i>Choose Icon
-            <input type="file" id="editIconFile" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="previewImage('editIconFile','editIconPreview')">
+            <input type="file" id="editIconFile" accept="image/jpeg,image/png,image/webp" class="hidden" data-preview-target="editIconPreview">
           </label>
         </div>
       </div>
@@ -940,7 +1177,7 @@ function closeDetailModal() {
         <img id="editBannerPreview" src="" class="hidden w-full h-24 object-cover rounded-lg border border-neutral-700 mb-2">
         <label class="cursor-pointer bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 rounded-lg px-4 py-2 text-sm text-gray-300 transition inline-block">
           <i class="fas fa-image mr-2"></i>Choose Banner
-          <input type="file" id="editBannerFile" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="previewImage('editBannerFile','editBannerPreview')">
+          <input type="file" id="editBannerFile" accept="image/jpeg,image/png,image/webp" class="hidden" data-preview-target="editBannerPreview">
         </label>
       </div>
 
@@ -966,7 +1203,6 @@ function closeDetailModal() {
                 <option value="teamspeak">TeamSpeak</option>
                 <option value="mumble">Mumble</option>
                 <option value="kloak">Kloak</option>
-                <option value="matrix">Matrix</option>
                 <option value="other">Other</option>
               </select>
             </div>
@@ -980,13 +1216,13 @@ function closeDetailModal() {
             <input type="url" id="addPlatformInviteUrl" placeholder="https://..." class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-xs focus:border-purple-500 focus:outline-none">
           </div>
           <div class="flex gap-2">
-            <button type="button" onclick="submitAddPlatform()" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-lg transition">Add Platform</button>
-            <button type="button" onclick="document.getElementById('editAddPlatformSection').classList.add('hidden');document.getElementById('showAddPlatformBtn').classList.remove('hidden')" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs rounded-lg transition">Cancel</button>
+            <button type="button" data-submit-platform class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-lg transition">Add Platform</button>
+            <button type="button" data-cancel-platform class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs rounded-lg transition">Cancel</button>
           </div>
         </div>
         <!-- Available owned servers not yet linked -->
         <div id="editAvailablePlatforms" class="hidden mt-2 space-y-1.5"></div>
-        <button type="button" id="showAddPlatformBtn" onclick="document.getElementById('editAddPlatformSection').classList.remove('hidden');this.classList.add('hidden')"
+        <button type="button" id="showAddPlatformBtn" data-show-platform
           class="text-xs text-purple-400 hover:text-purple-300 transition flex items-center gap-1 mt-2">
           <i class="fas fa-plus text-[10px]"></i> Link by ID manually
         </button>
@@ -1069,15 +1305,105 @@ function closeDetailModal() {
           <input type="checkbox" id="editAllowJoins" class="rounded bg-neutral-700 border-neutral-600 text-purple-500">
           <span class="text-sm text-gray-300">Show invite link publicly</span>
         </label>
-        <label class="flex items-center gap-2 cursor-pointer" id="editUnifiedXpRow" style="display:none">
+        <label class="hidden flex items-center gap-2 cursor-pointer" id="editUnifiedXpRow">
           <input type="checkbox" id="editSiteXpToGuild" class="rounded bg-neutral-700 border-neutral-600 text-blue-500">
           <span class="text-sm text-gray-300">Unified XP <span class="text-blue-400 text-xs">(admin-enabled)</span></span>
         </label>
       </div>
+
+      <section class="border-t border-neutral-800 pt-4">
+        <div class="mb-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-purple-400">Community Delivery</p>
+          <h3 class="mt-1 text-sm font-semibold text-white">Choose separate destinations for LFG and events</h3>
+          <p class="mt-1 text-xs leading-relaxed text-gray-500">LFG posts find players for a game. Scheduled events organize something happening at a set time.</p>
+        </div>
+        <div class="space-y-3 rounded-xl border border-neutral-800 bg-neutral-950/40 p-4">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-amber-400">LFG posts</p>
+            <p class="mt-1 text-[11px] text-gray-600">Example: Space Marine 2 chill co-op.</p>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-gray-400">Discord LFG webhook</label>
+            <div class="flex gap-2">
+              <input type="url" id="editLfgDeliveryDiscordWebhook" placeholder="https://discord.com/api/webhooks/..."
+                     class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none">
+              <button type="button" data-test-community-webhook="discord" data-webhook-purpose="lfg"
+                      class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-300 hover:bg-neutral-700 transition">Test</button>
+            </div>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-gray-400">Fluxer LFG webhook</label>
+            <div class="flex gap-2">
+              <input type="url" id="editLfgDeliveryFluxerWebhook" placeholder="https://fluxer.app/api/webhooks/..."
+                     class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none">
+              <button type="button" data-test-community-webhook="fluxer" data-webhook-purpose="lfg"
+                      class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-300 hover:bg-neutral-700 transition">Test</button>
+            </div>
+          </div>
+          <p class="text-[11px] leading-relaxed text-gray-600">A Discord Forum or Media webhook can create a new post and thread by itself. A normal text-channel webhook posts the embed without starting a thread; use the bot if you want a new thread there.</p>
+        </div>
+
+        <div class="mt-3 space-y-3 rounded-xl border border-neutral-800 bg-neutral-950/40 p-4">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-indigo-400">Scheduled event announcements</p>
+            <p class="mt-1 text-[11px] text-gray-600">Movie nights, game nights, watch parties, meetups, and other planned activities.</p>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-gray-400">Discord Event webhook</label>
+            <div class="flex gap-2">
+              <input type="url" id="editEventDeliveryDiscordWebhook" placeholder="https://discord.com/api/webhooks/..."
+                     class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none">
+              <button type="button" data-test-community-webhook="discord" data-webhook-purpose="event"
+                      class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-300 hover:bg-neutral-700 transition">Test</button>
+            </div>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-gray-400">Fluxer Event webhook</label>
+            <div class="flex gap-2">
+              <input type="url" id="editEventDeliveryFluxerWebhook" placeholder="https://fluxer.app/api/webhooks/..."
+                     class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none">
+              <button type="button" data-test-community-webhook="fluxer" data-webhook-purpose="event"
+                      class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-300 hover:bg-neutral-700 transition">Test</button>
+            </div>
+          </div>
+          <p id="editNativeDiscordEventNote" class="text-[11px] leading-relaxed text-gray-600"></p>
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" id="editDeliverySaveBtn" data-save-community-delivery
+                    class="rounded-lg bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50 transition">
+              Save Delivery Settings
+            </button>
+            <span id="editDeliveryStatus" class="text-xs text-gray-500"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="border-t border-neutral-800 pt-4">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <h3 class="text-sm font-semibold text-red-300">Remove community</h3>
+            <p class="mt-1 text-xs leading-relaxed text-gray-500">Remove this community from QuestLog without disconnecting Discord, Fluxer, Stoat, Root, or any installed bots.</p>
+          </div>
+          <button type="button" id="showRemoveCommunityBtn" data-show-community-removal
+                  class="shrink-0 rounded-lg border border-red-900/70 bg-red-950/30 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-950/60 transition">
+            Remove
+          </button>
+        </div>
+        <div id="editRemoveCommunityConfirm" class="hidden mt-3 rounded-xl border border-red-900/70 bg-red-950/20 p-4">
+          <p class="text-sm font-semibold text-white">Remove <span id="removeCommunityName"></span> from QuestLog?</p>
+          <p class="mt-1 text-xs leading-relaxed text-gray-400">Its directory page, invitations, Network membership, and Unified XP will be disabled. Your platform accounts, servers, bots, and Discord or Fluxer configuration will stay connected.</p>
+          <div class="mt-3 flex flex-wrap justify-end gap-2">
+            <button type="button" data-cancel-community-removal class="rounded-lg px-3 py-2 text-xs font-semibold text-gray-400 hover:text-white transition">Keep community</button>
+            <button type="button" id="confirmRemoveCommunityBtn" data-confirm-community-removal
+                    class="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60 transition">
+              <i class="fas fa-trash-alt mr-2"></i>Remove from QuestLog
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
     <div class="flex justify-end gap-3 p-5 border-t border-neutral-800">
-      <button onclick="closeEditModal()" class="px-4 py-2 text-sm text-gray-400 hover:text-white transition">Cancel</button>
-      <button id="editSaveBtn" onclick="saveEditCommunity()" class="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold rounded-lg transition">
+      <button type="button" data-close-edit class="px-4 py-2 text-sm text-gray-400 hover:text-white transition">Cancel</button>
+      <button type="button" id="editSaveBtn" data-save-community class="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold rounded-lg transition">
         <i class="fas fa-save mr-2"></i>Save Changes
       </button>
     </div>

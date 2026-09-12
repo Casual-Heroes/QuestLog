@@ -13,7 +13,7 @@
       </h1>
       <p class="text-gray-400 mt-1">Monthly Most Helpful nominations and awards for {{ guild_name }}</p>
     </div>
-    <button onclick="saveSpotlight()" id="save-btn"
+    <button data-csp-click="saveSpotlight()" id="save-btn"
             class="px-5 py-2.5 bg-yellow-600 hover:bg-yellow-500 text-white font-semibold rounded-lg transition flex items-center gap-2">
       <i class="fas fa-save"></i> Save Settings
     </button>
@@ -76,7 +76,7 @@
     </div>
   </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   const GUILD_ID = '{{ guild_id }}';
   const SETTINGS = JSON.parse('{{ settings_json|escapejs }}');

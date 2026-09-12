@@ -1,78 +1,10 @@
-<a href="/soulslike/runs/{{ r.token }}/"
-   class="group block bg-neutral-900 border rounded-xl p-4 transition
-          {% if r.is_active %}border-neutral-700 hover:border-green-700/50{% else %}border-neutral-800 hover:border-neutral-600{% endif %}">
-  <div class="flex items-start gap-3">
-    <div class="relative flex-shrink-0">
-      {% if r.avatar %}
-      <img src="{{ r.avatar }}" class="w-9 h-9 rounded-xl object-cover" alt="{{ r.username }}">
-      {% else %}
-      <div class="w-9 h-9 rounded-xl bg-neutral-700 flex items-center justify-center text-white font-bold text-sm">{{ r.username|first|upper }}</div>
-      {% endif %}
-      {% if r.is_live %}
-      <span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 border-2 border-neutral-900 animate-pulse"></span>
-      {% endif %}
-    </div>
-
-    <div class="flex-1 min-w-0">
-      <div class="flex items-center gap-2 mb-0.5 flex-wrap">
-        {% if r.is_active %}
-        <span class="flex items-center gap-1 text-[10px] text-green-400 font-bold">
-          <span class="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse"></span>ACTIVE
-        </span>
-        {% else %}
-        <span class="text-[10px] text-gray-500 font-semibold">
-          <i class="fas fa-check-circle mr-0.5"></i>COMPLETED
-        </span>
-        {% endif %}
-        <span class="text-[10px] px-1.5 py-0.5 rounded bg-neutral-700 text-gray-400 font-bold">{{ r.game_label }}</span>
-        {% if r.is_hardcore %}
-        <span class="text-[10px] px-1.5 py-0.5 rounded bg-red-900/40 text-red-400 font-bold"><i class="fas fa-fire mr-0.5"></i>HC</span>
-        {% endif %}
-        {% if r.is_live and r.stream_url %}
-        <span class="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-red-900/30 text-red-400 font-bold">
-          <span class="w-1 h-1 rounded-full bg-red-500 animate-pulse"></span>Streaming
-        </span>
-        {% endif %}
-      </div>
-
-      <div class="text-white font-semibold text-sm truncate group-hover:text-amber-300 transition">
-        {{ r.username }} - {{ r.build_name }}
-      </div>
-
-      <div class="flex items-center gap-3 mt-1.5 flex-wrap">
-        <span class="text-[11px] text-red-400 font-bold">
-          <i class="fas fa-skull mr-0.5 text-[9px]"></i>{{ r.deaths }} deaths
-        </span>
-        {% if r.items_total > 0 %}
-        <span class="text-[11px] text-green-600">
-          <i class="fas fa-check-circle mr-0.5 text-[9px]"></i>{{ r.items_collected }}/{{ r.items_total }} items
-        </span>
-        {% endif %}
-        {% if r.bosses_total > 0 %}
-        <span class="text-[11px] text-gray-500">
-          <i class="fas fa-dragon mr-0.5 text-[9px] text-amber-600"></i>{{ r.bosses_killed }}/{{ r.bosses_total }} bosses
-        </span>
-        {% if r.boss_pct > 0 %}
-        <div class="flex items-center gap-1">
-          <div class="w-16 h-1 bg-neutral-700 rounded-full overflow-hidden">
-            <div class="h-full bg-amber-600 rounded-full" style="width:{{ r.boss_pct }}%"></div>
-          </div>
-          <span class="text-[10px] text-gray-600">{{ r.boss_pct }}%</span>
-        </div>
-        {% endif %}
-        {% endif %}
-        {% if r.session_sec > 0 %}
-        <span class="text-[11px] text-gray-600">
-          <i class="fas fa-clock mr-0.5 text-[9px]"></i>{{ r.session_fmt }}
-        </span>
-        {% endif %}
-        {% if r.is_hardcore and r.hc_score > 0 %}
-        <span class="text-[11px] text-red-500 font-bold">
-          <i class="fas fa-fire mr-0.5 text-[9px]"></i>{{ r.hc_score }} HC pts
-        </span>
-        {% endif %}
-      </div>
-    </div>
-    <i class="fas fa-chevron-right text-gray-700 group-hover:text-gray-400 transition text-xs flex-shrink-0 mt-1"></i>
+<article class="community-journey-card is-{{ r.game_key }} relative overflow-hidden rounded-2xl border {% if r.is_active %}border-emerald-900/80{% else %}border-neutral-800{% endif %} bg-neutral-950">
+  <div class="relative p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap items-center gap-2"><span class="rounded-full border border-neutral-600 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-white">{{ r.game_label }}</span><span class="rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-wider {% if r.is_active %}border-emerald-700 text-emerald-300{% else %}border-cyan-800 text-cyan-300{% endif %}">{% if r.is_active %}<span class="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400"></span>{% endif %}{{ r.evidence_label }}</span>{% if r.is_hardcore %}<span class="rounded-full border border-rose-800 px-2.5 py-1 text-[9px] font-black text-rose-300"><i class="fas fa-fire mr-1"></i>Hardcore</span>{% endif %}</div>{% if r.is_live and r.stream_url %}<a href="{{ r.stream_url }}" rel="noopener noreferrer" target="_blank" class="text-[10px] font-black text-rose-300 hover:text-rose-200"><span class="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500"></span>Live stream</a>{% endif %}</div>
+    <h3 class="mt-5 text-xl font-black leading-tight text-white">{{ r.build_name|default:"Untitled Journey" }}</h3>
+    <div class="mt-2 flex items-center gap-2">{% if r.avatar %}<img src="{{ r.avatar }}" class="h-7 w-7 rounded-full object-cover" alt="">{% else %}<span class="flex h-7 w-7 items-center justify-center rounded-full bg-neutral-700 text-xs font-black">{{ r.username|first|upper }}</span>{% endif %}<span class="text-xs font-bold text-neutral-200">{{ r.username }}</span></div>
+    <dl class="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-neutral-800 bg-neutral-800 sm:grid-cols-4"><div class="bg-neutral-950/95 p-3"><dt class="text-[8px] font-black uppercase tracking-wider text-neutral-400">Deaths</dt><dd class="mt-1 text-lg font-black text-rose-300">{{ r.deaths }}</dd></div><div class="bg-neutral-950/95 p-3"><dt class="text-[8px] font-black uppercase tracking-wider text-neutral-400">Bosses</dt><dd class="mt-1 text-lg font-black text-amber-300">{{ r.bosses_killed }}{% if r.bosses_total %}<small class="text-xs text-neutral-500">/{{ r.bosses_total }}</small>{% endif %}</dd></div><div class="bg-neutral-950/95 p-3"><dt class="text-[8px] font-black uppercase tracking-wider text-neutral-400">Collection</dt><dd class="mt-1 text-lg font-black text-emerald-300">{{ r.items_collected }}{% if r.items_total %}<small class="text-xs text-neutral-500">/{{ r.items_total }}</small>{% endif %}</dd></div><div class="bg-neutral-950/95 p-3"><dt class="text-[8px] font-black uppercase tracking-wider text-neutral-400">Session</dt><dd class="mt-1 text-sm font-black text-white">{{ r.session_fmt|default:" - " }}</dd></div></dl>
+    <div class="mt-5 flex items-center justify-between gap-3 border-t border-neutral-800 pt-4"><p class="text-[10px] font-bold text-neutral-400">{% if r.is_returning %}Legacy journey · refreshed tools coming next{% elif r.is_active %}Follow this journey as it unfolds{% else %}Completed play record{% endif %}</p><a href="{{ r.detail_url }}" class="inline-flex shrink-0 items-center gap-2 rounded-lg bg-amber-500 px-3.5 py-2 text-[10px] font-black text-neutral-950 hover:bg-amber-400">{% if r.is_returning %}Return status{% else %}Open Journey{% endif %}<i class="fas fa-arrow-right"></i></a></div>
   </div>
-</a>
+</article>
+<style nonce="{{ request.csp_nonce }}">.community-journey-card:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.12}.community-journey-card.is-elden_ring:before{background:radial-gradient(circle at 100% 0,#f59e0b,transparent 48%)}.community-journey-card.is-err:before{background:radial-gradient(circle at 100% 0,#8b5cf6,transparent 48%)}.community-journey-card.is-nrftw:before,.community-journey-card.is-mortal_shell_2:before{background:radial-gradient(circle at 100% 0,#e11d48,transparent 48%)}.community-journey-card.is-remnant_2:before{background:radial-gradient(circle at 100% 0,#0891b2,transparent 48%)}</style>

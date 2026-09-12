@@ -201,3 +201,75 @@ class ArchivedEsoVisibilityTests(SimpleTestCase):
         self.assertNotIn('ESO', DISCORD_GAME_STATIC_INFO)
         self.assertNotIn('ESO', {game['id'] for game in DISCORD_GAMES})
         self.assertNotIn('eso', VALID_GUILD_GAMES)
+
+
+class ArchivedMatrixVisibilityTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.downstream_calls = 0
+
+        def get_response(_request):
+            self.downstream_calls += 1
+            return HttpResponse('ok')
+
+        self.middleware = SecurityMiddleware(get_response)
+
+    @override_settings(PUBLIC_MATRIX_ENABLED=False)
+    def test_public_matrix_identity_and_bridge_routes_are_hidden(self):
+        for path in (
+            '/auth/matrix/link/',
+            '/dashboard/matrix/',
+            '/dashboard/matrix/space-id/',
+            '/api/dashboard/matrix/space-id/settings/',
+            '/qc/rooms/',
+        ):
+            with self.subTest(path=path):
+                response = self.middleware(self.factory.get(path))
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(
+                    response['X-Robots-Tag'],
+                    'noindex, nofollow, nosnippet',
+                )
+
+        self.assertEqual(self.downstream_calls, 0)
+
+    @override_settings(PUBLIC_MATRIX_ENABLED=False)
+    def test_matrix_admin_archive_remains_available(self):
+        response = self.middleware(
+            self.factory.get('/api/admin/matrix-spaces/')
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.downstream_calls, 1)
+
+    @override_settings(PUBLIC_MATRIX_ENABLED=False)
+    def test_fluxer_facing_questchat_landing_is_not_blocked(self):
+        response = self.middleware(self.factory.get('/questchat/'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.downstream_calls, 1)
+
+    @override_settings(PUBLIC_MATRIX_ENABLED=True)
+    def test_matrix_can_be_deliberately_reenabled(self):
+        response = self.middleware(self.factory.get('/dashboard/matrix/'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.downstream_calls, 1)
+
+    def test_public_account_and_community_ui_has_no_matrix_entry_points(self):
+        for relative_path in (
+            'app/questlog_web/templates/questlog_web/profile.html',
+            'app/questlog_web/templates/questlog_web/partials/web_sidebar.html',
+            'app/questlog_web/templates/questlog_web/partials/guest_home.html',
+            'app/questlog_web/templates/questlog_web/home.html',
+            'app/questlog_web/templates/questlog_web/communities.html',
+            'app/questlog_web/templates/questlog_web/creator_register.html',
+            'app/questlog_web/templates/questlog_web/creator_public_profile.html',
+            'app/questlog_web/templates/questlog_web/unified_dashboard.html',
+        ):
+            with self.subTest(path=relative_path):
+                content = (
+                    Path(settings.BASE_DIR) / relative_path
+                ).read_text(encoding='utf-8').lower()
+                self.assertNotIn('matrix', content)
+                self.assertNotIn('questchat', content)

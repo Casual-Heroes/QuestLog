@@ -16,13 +16,13 @@
       <p class="text-gray-400 mt-1">Configure messages for new and departing members</p>
     </div>
     <div class="flex gap-3">
-      <button onclick="testWelcome()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="testWelcome()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-vial mr-2"></i>Test Welcome
       </button>
-      <button onclick="testGoodbye()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="testGoodbye()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-vial mr-2"></i>Test Goodbye
       </button>
-      <button onclick="saveConfig()" id="saveBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="saveConfig()" id="saveBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-save mr-2"></i>Save Changes
       </button>
     </div>
@@ -51,13 +51,13 @@
       <div>
         <label class="block text-sm text-gray-400 mb-2">Welcome Channel</label>
         <div id="welcome_channel_idContainer"></div>
-        
+
         <p class="text-gray-500 text-xs mt-1">Channel where welcome messages will be sent</p>
       </div>
       <div>
         <label class="block text-sm text-gray-400 mb-2">Auto-Role on Join (optional)</label>
         <div id="auto_role_idContainer"></div>
-        
+
         <p class="text-gray-500 text-xs mt-1">New members will receive this role automatically</p>
       </div>
     </div>
@@ -85,19 +85,19 @@
         <div class="flex items-center justify-between mb-2">
           <label class="block text-sm text-gray-400">Message</label>
           <div class="flex gap-2 text-xs items-center">
-            <button type="button" onclick="insertVariable('channel_message', '{user}')"
+            <button type="button" data-csp-click="insertVariable('channel_message', '{user}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
               +{user}
             </button>
-            <button type="button" onclick="insertVariable('channel_message', '**{username}**')"
+            <button type="button" data-csp-click="insertVariable('channel_message', '**{username}**')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
               +{username}
             </button>
-            <button type="button" onclick="insertVariable('channel_message', '{server}')"
+            <button type="button" data-csp-click="insertVariable('channel_message', '{server}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
               +{server}
             </button>
-            <button type="button" onclick="insertVariable('channel_message', '{member_count}')"
+            <button type="button" data-csp-click="insertVariable('channel_message', '{member_count}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
               +{member_count}
             </button>
@@ -178,19 +178,19 @@
         <div class="flex items-center justify-between mb-2">
           <label class="block text-sm text-gray-400">DM Message</label>
           <div class="flex gap-2 text-xs">
-            <button type="button" onclick="insertVariable('dm_message', '{user}')"
+            <button type="button" data-csp-click="insertVariable('dm_message', '{user}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
               +{user}
             </button>
-            <button type="button" onclick="insertVariable('dm_message', '{username}')"
+            <button type="button" data-csp-click="insertVariable('dm_message', '{username}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
               +{username}
             </button>
-            <button type="button" onclick="insertVariable('dm_message', '{server}')"
+            <button type="button" data-csp-click="insertVariable('dm_message', '{server}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
               +{server}
             </button>
-            <button type="button" onclick="insertVariable('dm_message', '{member_count}')"
+            <button type="button" data-csp-click="insertVariable('dm_message', '{member_count}')"
                   class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
             +{member_count}
           </button>
@@ -230,7 +230,7 @@
       <div>
         <label class="block text-sm text-gray-400 mb-2">Goodbye Channel</label>
         <div id="goodbye_channel_idContainer"></div>
-        
+
         <p class="text-gray-500 text-xs mt-1">Where goodbye messages will be sent</p>
       </div>
 
@@ -239,19 +239,19 @@
         <div class="flex items-center justify-between mb-2">
           <label class="block text-sm text-gray-400">Message</label>
           <div class="flex gap-2 text-xs">
-            <button type="button" onclick="insertVariable('goodbye_message', '{user}')"
+            <button type="button" data-csp-click="insertVariable('goodbye_message', '{user}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
               +{user}
             </button>
-            <button type="button" onclick="insertVariable('goodbye_message', '{username}')"
+            <button type="button" data-csp-click="insertVariable('goodbye_message', '{username}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
               +{username}
             </button>
-            <button type="button" onclick="insertVariable('goodbye_message', '{server}')"
+            <button type="button" data-csp-click="insertVariable('goodbye_message', '{server}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
               +{server}
             </button>
-            <button type="button" onclick="insertVariable('goodbye_message', '{member_count}')"
+            <button type="button" data-csp-click="insertVariable('goodbye_message', '{member_count}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">
               +{member_count}
             </button>
@@ -268,7 +268,7 @@
       <!-- Emoji Selector Helper -->
       <div class="bg-neutral-800/30 rounded-lg p-4">
         <label class="block text-sm text-gray-400 mb-2">Quick Emoji Insert</label>
-        <select id="goodbye_emoji_picker" onchange="insertEmoji('goodbye_message', this)"
+        <select id="goodbye_emoji_picker" data-csp-change="insertEmoji('goodbye_message', this)"
                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white focus:border-red-500 focus:outline-none">
           <option value="">Select an emoji to insert...</option>
           <option value="👋">👋 Waving Hand</option>
@@ -313,7 +313,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const guildId = '{{ guild.id }}';
 const csrfToken = '{{ csrf_token }}';
 
@@ -577,7 +577,7 @@ async function testGoodbye() {
 
 // Toggle embed options visibility
 document.getElementById('channel_embed_enabled').addEventListener('change', function() {
-  document.getElementById('embedOptions').style.opacity = this.checked ? '1' : '0.5';
+  cspSetStyle(document.getElementById('embedOptions'), 'opacity', this.checked ? '1' : '0.5');
 });
 </script>
 {% endblock guild_content %}

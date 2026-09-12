@@ -18,7 +18,7 @@
     </div>
     {% if is_logged_in %}
     <div class="ml-auto">
-      <button onclick="openLogModal()"
+      <button type="button" data-dd-action="open-log"
         class="flex items-center gap-2 px-4 py-2 bg-purple-700 hover:bg-purple-600 text-white text-sm font-semibold rounded-xl transition">
         <i class="fas fa-plus"></i> Log Run
       </button>
@@ -29,7 +29,7 @@
   <!-- Dungeon tabs -->
   <div class="flex gap-1 border-b border-neutral-800">
     {% for d in dungeons %}
-    <button onclick="switchDungeon('{{ d.key }}')" id="dtab-{{ d.key }}"
+    <button type="button" data-dd-action="switch-dungeon" data-dd-key="{{ d.key }}" id="dtab-{{ d.key }}"
       class="dtab px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition
         {% if forloop.first %}border-purple-500 text-purple-400{% else %}border-transparent text-gray-500 hover:text-gray-300{% endif %}">
       <i class="fas {{ d.icon }} mr-1.5"></i>{{ d.short }}
@@ -59,7 +59,7 @@
     <div class="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
       <div class="px-4 py-3 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-sm font-semibold text-white flex items-center gap-2">
-          <i class="fas fa-crown text-yellow-400 text-xs"></i> CH Leaderboard
+          <i class="fas fa-crown text-yellow-400 text-xs"></i> QuestLog Leaderboard
           <span class="text-gray-600 font-normal text-xs">- personal bests</span>
         </h3>
       </div>
@@ -95,7 +95,7 @@
       <h3 class="text-white font-bold flex items-center gap-2">
         <i class="fas fa-dungeon text-purple-400"></i> Log a Run
       </h3>
-      <button onclick="closeLogModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button type="button" data-dd-action="close-log" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
     <div class="px-5 py-4 space-y-4">
 
@@ -104,7 +104,7 @@
         <label class="text-xs text-gray-500 uppercase tracking-wide block mb-1.5">Dungeon <span class="text-red-400">*</span></label>
         <div class="grid grid-cols-3 gap-2" id="modalDungeonPicker">
           {% for d in dungeons %}
-          <button onclick="selectModalDungeon('{{ d.key }}')" data-dkey="{{ d.key }}"
+          <button type="button" data-dd-action="select-dungeon" data-dd-key="{{ d.key }}" data-dkey="{{ d.key }}"
             class="dungeon-pick-btn px-3 py-2 rounded-lg border border-neutral-700 text-gray-400 text-sm font-medium hover:border-purple-600 hover:text-white transition text-center">
             <i class="fas {{ d.icon }} block mb-1 text-base"></i>{{ d.short }}
           </button>
@@ -173,8 +173,8 @@
 
     </div>
     <div class="px-5 py-4 border-t border-neutral-800 flex gap-3">
-      <button onclick="closeLogModal()" class="flex-1 px-4 py-2 rounded-lg border border-neutral-700 text-gray-400 hover:text-white hover:border-neutral-500 text-sm transition">Cancel</button>
-      <button onclick="submitRun()" id="submitRunBtn"
+      <button type="button" data-dd-action="close-log" class="flex-1 px-4 py-2 rounded-lg border border-neutral-700 text-gray-400 hover:text-white hover:border-neutral-500 text-sm transition">Cancel</button>
+      <button type="button" data-dd-action="submit-run" id="submitRunBtn"
         class="flex-1 px-4 py-2 rounded-lg bg-purple-700 hover:bg-purple-600 text-white text-sm font-semibold transition">
         <i class="fas fa-save mr-1.5"></i>Save Run
       </button>
@@ -189,7 +189,7 @@
       <h3 class="text-white font-bold flex items-center gap-2">
         <i class="fas fa-pencil-alt text-blue-400"></i> Edit Run
       </h3>
-      <button onclick="closeEditModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button type="button" data-dd-action="close-edit" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
     <div class="px-5 py-4 space-y-4">
       <input type="hidden" id="editRunId">
@@ -239,8 +239,8 @@
       </div>
     </div>
     <div class="px-5 py-4 border-t border-neutral-800 flex gap-3">
-      <button onclick="closeEditModal()" class="flex-1 px-4 py-2 rounded-lg border border-neutral-700 text-gray-400 hover:text-white hover:border-neutral-500 text-sm transition">Cancel</button>
-      <button onclick="submitEdit()" id="submitEditBtn"
+      <button type="button" data-dd-action="close-edit" class="flex-1 px-4 py-2 rounded-lg border border-neutral-700 text-gray-400 hover:text-white hover:border-neutral-500 text-sm transition">Cancel</button>
+      <button type="button" data-dd-action="submit-edit" id="submitEditBtn"
         class="flex-1 px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 text-white text-sm font-semibold transition">
         <i class="fas fa-save mr-1.5"></i>Save Changes
       </button>
@@ -253,7 +253,27 @@
 {{ my_pbs|json_script:"my-pbs-data" }}
 {{ fc_lb|json_script:"fc-lb-data" }}
 
-<script>
+<style nonce="{{ request.csp_nonce }}">
+.dd-progress {
+  display: block;
+  width: 100%;
+  height: 100%;
+  appearance: none;
+  border: 0;
+  background: transparent;
+}
+.dd-progress::-webkit-progress-bar { background: transparent; }
+.dd-progress::-webkit-progress-value { border-radius: 9999px; }
+.dd-progress::-moz-progress-bar { border-radius: 9999px; }
+.dd-progress.bg-purple-500::-webkit-progress-value { background: rgb(168 85 247); }
+.dd-progress.bg-sky-500::-webkit-progress-value { background: rgb(14 165 233); }
+.dd-progress.bg-emerald-500::-webkit-progress-value { background: rgb(16 185 129); }
+.dd-progress.bg-purple-500::-moz-progress-bar { background: rgb(168 85 247); }
+.dd-progress.bg-sky-500::-moz-progress-bar { background: rgb(14 165 233); }
+.dd-progress.bg-emerald-500::-moz-progress-bar { background: rgb(16 185 129); }
+</style>
+
+<script nonce="{{ request.csp_nonce }}">
 const DUNGEONS_META = JSON.parse(document.getElementById('dungeons-data').textContent);
 const IS_LOGGED_IN  = {{ is_logged_in|yesno:"true,false" }};
 const IS_ADMIN      = {{ is_admin|yesno:"true,false" }};
@@ -262,7 +282,7 @@ const DUNGEON_MAP = {};
 DUNGEONS_META.forEach(d => { DUNGEON_MAP[d.key] = d; });
 </script>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const MY_RUNS = JSON.parse(document.getElementById('my-runs-data').textContent);
 const MY_PBS  = JSON.parse(document.getElementById('my-pbs-data').textContent);
 const FC_LB   = JSON.parse(document.getElementById('fc-lb-data').textContent);
@@ -316,7 +336,7 @@ function renderPBCard(dkey) {
         <p class="text-white font-semibold text-sm">No runs logged yet</p>
         <p class="text-gray-500 text-xs mt-0.5">Log your first ${escapeHtml(meta.short)} run to set your personal best.</p>
       </div>
-      <button onclick="openLogModal('${dkey}')"
+      <button type="button" data-dd-action="open-log" data-dd-key="${dkey}"
         class="flex-shrink-0 px-4 py-2 bg-purple-700 hover:bg-purple-600 text-white text-xs font-semibold rounded-lg transition">
         <i class="fas fa-plus mr-1"></i>Log Run
       </button>
@@ -350,14 +370,14 @@ function renderPBCard(dkey) {
         <span>Progress</span><span>${pct}%</span>
       </div>
       <div class="h-2 bg-neutral-800 rounded-full overflow-hidden">
-        <div class="h-full ${col.bar} rounded-full transition-all" style="width:${pct}%"></div>
+        <progress class="dd-progress ${col.bar}" max="100" value="${pct}">${pct}%</progress>
       </div>
       <div class="flex justify-between text-[10px] text-gray-700">
         ${meta.milestones.map(m => `<span>${m}</span>`).join('')}
       </div>
     </div>
     <div class="mt-3 flex justify-end">
-      <button onclick="openLogModal('${dkey}')"
+      <button type="button" data-dd-action="open-log" data-dd-key="${dkey}"
         class="px-3 py-1.5 text-xs border border-neutral-700 hover:border-purple-600 hover:text-purple-300 text-gray-400 rounded-lg transition">
         <i class="fas fa-plus mr-1"></i>Log New Run
       </button>
@@ -410,7 +430,7 @@ function renderLeaderboard(dkey) {
           <td class="px-4 py-2.5 text-center text-gray-400 text-xs hidden sm:table-cell">${r.job ? escapeHtml(r.job) : '-'}</td>
           <td class="px-4 py-2.5 text-center text-gray-400 text-xs hidden sm:table-cell">${r.party_size === 1 ? 'Solo' : r.party_size + 'P'}</td>
           <td class="px-4 py-2.5 text-right text-gray-600 text-xs hidden md:table-cell">${formatDate(r.run_at)}</td>
-          ${IS_ADMIN ? `<td class="px-4 py-2.5 text-right"><button onclick="adminDeleteAllRuns('${dkey}', ${JSON.stringify(r.display_name)})" class="text-gray-700 hover:text-red-400 transition text-xs" title="Admin: wipe all runs for this user/dungeon"><i class="fas fa-ban"></i></button></td>` : ''}
+          ${IS_ADMIN ? `<td class="px-4 py-2.5 text-right"><button type="button" data-dd-action="admin-delete-runs" data-dd-key="${dkey}" data-dd-name="${escapeHtml(r.display_name)}" class="text-gray-700 hover:text-red-400 transition text-xs" title="Admin: wipe all runs for this user/dungeon"><i class="fas fa-ban"></i></button></td>` : ''}
         </tr>`;
       }).join('')}
     </tbody>
@@ -455,10 +475,10 @@ function renderRunHistory(dkey) {
         <td class="px-4 py-2.5 text-right text-gray-600 text-xs hidden md:table-cell">${formatDate(r.run_at)}</td>
         <td class="px-4 py-2.5 text-right">
           <div class="flex items-center justify-end gap-2">
-            <button onclick="openEditModal(${r.id})" class="text-gray-600 hover:text-blue-400 transition text-xs" title="Edit run">
+            <button type="button" data-dd-action="open-edit" data-dd-run-id="${r.id}" class="text-gray-600 hover:text-blue-400 transition text-xs" title="Edit run">
               <i class="fas fa-pencil-alt"></i>
             </button>
-            <button onclick="deleteRun(${r.id})" class="text-gray-600 hover:text-red-400 transition text-xs" title="Delete run">
+            <button type="button" data-dd-action="delete-run" data-dd-run-id="${r.id}" class="text-gray-600 hover:text-red-400 transition text-xs" title="Delete run">
               <i class="fas fa-trash"></i>
             </button>
           </div>
@@ -710,6 +730,28 @@ function renderAll() {
 
 document.addEventListener('DOMContentLoaded', function() {
   renderAll();
+});
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-dd-action]');
+  if (!button) return;
+  const action = button.dataset.ddAction;
+  const key = button.dataset.ddKey;
+  const runId = Number(button.dataset.ddRunId);
+  const actions = {
+    'open-log': () => openLogModal(key || undefined),
+    'close-log': () => closeLogModal(),
+    'switch-dungeon': () => switchDungeon(key),
+    'select-dungeon': () => selectModalDungeon(key),
+    'submit-run': () => submitRun(),
+    'open-edit': () => openEditModal(runId),
+    'close-edit': () => closeEditModal(),
+    'submit-edit': () => submitEdit(),
+    'delete-run': () => deleteRun(runId),
+    'admin-delete-runs': () => adminDeleteAllRuns(key, button.dataset.ddName || ''),
+  };
+  const handler = actions[action];
+  if (handler) handler();
 });
 </script>
 {% endblock %}

@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from contextlib import contextmanager
 from unittest.mock import patch
 
@@ -10,14 +11,19 @@ from app.questlog_web.views_pages import (
     api_sl_classes,
     api_sl_crystal_tears,
     api_sl_derived_curves,
+    api_sl_spells,
     api_sl_talismans,
     api_sl_weapon_ar_variants,
     api_sl_weapons,
     _effective_err_reinforce_type,
+    _scaling_grade,
+    _err_builder_regulation,
     _current_err_armor,
     _current_vanilla_talisman,
     _err_weapon_affinities,
+    _weapon_aow_types,
     _build_enkindling_save_data,
+    _validate_weapon_aow_loadout,
     _sanitize_enkindling,
     _ENKINDLE_SET_CLAUSE,
 )
@@ -80,6 +86,9 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
             response = api_sl_weapons(request)
 
         payload = json.loads(response.content)
+        self.assertEqual(payload['game'], 'err')
+        self.assertEqual(payload['data_product'], 'err')
+        self.assertEqual(payload['regulation_version'], '2.3.3.2')
         self.assertEqual(payload['weapons'][0]['affinity'], 'Blood')
         self.assertEqual(payload['weapons'][0]['affinities'], ['Blood'])
         self.assertEqual(payload['weapons'][1]['affinity'], 'Gravitational')
@@ -88,10 +97,338 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertIn('a.affinity', fake_db.weapon_sql)
         self.assertIn('sl_err_vanilla_weapon_changes', fake_db.weapon_sql)
         ruins = payload['weapons'][1]
-        self.assertEqual(ruins['damage'], {'phy': 93, 'mag': 0, 'fir': 0, 'lit': 59, 'hol': 0})
+        self.assertEqual(ruins['damage'], {'phy': 111, 'mag': 0, 'fir': 0, 'lit': 70, 'hol': 0})
         self.assertEqual(ruins['requirements'], {'str': 50, 'dex': 5, 'int': 25, 'fai': 0, 'arc': 0})
         self.assertEqual(ruins['weight'], 15.5)
         self.assertTrue(ruins['is_somber'])
+
+    def test_err_dual_catalyst_uses_both_regulation_categories(self):
+        self.assertEqual(
+            _weapon_aow_types('Dual Catalyst'),
+            ['Glintstone Staff', 'Sacred Seal'],
+        )
+
+    def test_err_meteoric_ore_blade_uses_reforged_scaling_grades(self):
+        rows = [(
+            1, 'Meteoric Ore Blade', 'Katana',
+            0, 0, 0, 0, 0, 100, 7.5,
+            'A', 'D', 'B', '-', '-',
+            1, 1, 1, 0, 0,
+            1, '', '', 1, 1, None, None,
+        )]
+
+        class MeteoricDb(_FakeDb):
+            def execute(self, statement, params):
+                sql = str(statement)
+                if 'SELECT DISTINCT weapon_type' in sql:
+                    return _Rows([('Katana',)])
+                return _Rows(rows)
+
+        @contextmanager
+        def fake_session():
+            yield MeteoricDb()
+
+        request = self.factory.get('/api/soulslike/weapons/', {'game': 'err'})
+        with patch(
+            'app.questlog_web.views_pages.get_db_session',
+            side_effect=fake_session,
+        ):
+            response = api_sl_weapons(request)
+
+        weapon = json.loads(response.content)['weapons'][0]
+        self.assertEqual(
+            weapon['scaling'],
+            {'str': 'B-', 'dex': 'E', 'int': 'C', 'fai': '-', 'arc': '-'},
+        )
+        self.assertEqual(
+            weapon['scaling_values'],
+            {'str': 1.35, 'dex': 0.22, 'int': 1.08, 'fai': 0.0, 'arc': 0.0},
+        )
+        self.assertTrue(weapon['is_locked_skill'])
+        self.assertFalse(weapon['can_equip_standard_aow'])
+        self.assertTrue(weapon['can_equip_legendary_enkindled_aow'])
+        self.assertTrue(weapon['aow_rules_verified'])
+
+    def test_err_locked_plus_25_staff_does_not_require_enkindling(self):
+        rows = [(
+            1, "Demi-Human Queen's Staff", 'Glintstone Staff',
+            31, 0, 0, 0, 0, 100, 3.0,
+            'E', 'E', 'C', '-', '-',
+            9, 9, 13, 0, 0,
+            0, 'No Skill', '', 1, 1, None, None,
+        )]
+
+        class StaffDb(_FakeDb):
+            def execute(self, statement, params):
+                if 'SELECT DISTINCT weapon_type' in str(statement):
+                    return _Rows([('Glintstone Staff',)])
+                return _Rows(rows)
+
+        @contextmanager
+        def fake_session():
+            yield StaffDb()
+
+        request = self.factory.get('/api/soulslike/weapons/', {'game': 'err'})
+        with patch(
+            'app.questlog_web.views_pages.get_db_session',
+            side_effect=fake_session,
+        ):
+            response = api_sl_weapons(request)
+
+        weapon = json.loads(response.content)['weapons'][0]
+        self.assertEqual(weapon['max_upgrade'], 25)
+        self.assertFalse(weapon['is_somber'])
+        self.assertTrue(weapon['is_locked_skill'])
+        self.assertFalse(weapon['can_equip_standard_aow'])
+        self.assertFalse(weapon['can_equip_legendary_enkindled_aow'])
+
+    def test_server_rejects_aow_swap_on_locked_plus_25_staff_without_somber_copy(self):
+        class LoadoutDb:
+            def execute(self, statement, params):
+                return _Rows([(
+                    1, "Demi-Human Queen's Staff", 'Glintstone Staff',
+                    'No Skill', 1,
+                )])
+
+        unchanged = {
+            'lh1_weapon_id': 1,
+            'lh1_aow_name': 'No Skill',
+            'lh1_affinity': 'Standard',
+        }
+        self.assertIsNone(
+            _validate_weapon_aow_loadout(unchanged, 'err', {}, LoadoutDb())
+        )
+
+        replacement = dict(unchanged, lh1_aow_name='Gravitas')
+        self.assertIn(
+            'fixed skill',
+            _validate_weapon_aow_loadout(
+                replacement,
+                'err',
+                {'lh1_enk_affix': 'Mundane', 'lh1_enk_rarity': 'legendary'},
+                LoadoutDb(),
+            ),
+        )
+
+    def test_err_weapon_api_replaces_stale_missing_skill_from_regulation(self):
+        rows = [(
+            405, 'Starscourge Greatswords', 'Colossal Sword',
+            0, 0, 0, 0, 0, 100, 16.0,
+            'B', 'E', 'C', '-', '-',
+            38, 12, 24, 0, 0,
+            1, None, '', 1, 0, None, None,
+        )]
+
+        class StarscourgeDb(_FakeDb):
+            def execute(self, statement, params):
+                if 'SELECT DISTINCT weapon_type' in str(statement):
+                    return _Rows([('Colossal Sword',)])
+                return _Rows(rows)
+
+        @contextmanager
+        def fake_session():
+            yield StarscourgeDb()
+
+        request = self.factory.get('/api/soulslike/weapons/', {'game': 'err'})
+        with patch(
+            'app.questlog_web.views_pages.get_db_session',
+            side_effect=fake_session,
+        ):
+            response = api_sl_weapons(request)
+
+        weapon = json.loads(response.content)['weapons'][0]
+        self.assertEqual(weapon['special'], 'Starcaller Cry')
+        self.assertEqual(weapon['default_skill'], 'Starcaller Cry')
+        self.assertEqual(weapon['native_skill']['sword_arts_id'], 1032)
+        self.assertEqual(weapon['native_skill']['fp_cost'], 180)
+        self.assertTrue(weapon['native_skill_regulation_verified'])
+        self.assertTrue(weapon['is_locked_skill'])
+
+    def test_err_somber_no_skill_can_be_saved_as_an_unfinished_build(self):
+        class LoadoutDb:
+            def execute(self, statement, params):
+                return _Rows([(
+                    1, 'Meteoric Ore Blade', 'Katana',
+                    'Starsplitter Stance', 1,
+                )])
+
+        data = {
+            'rh1_weapon_id': 1,
+            'rh1_aow_name': 'No Skill',
+            'rh1_affinity': 'Standard',
+        }
+        self.assertIsNone(
+            _validate_weapon_aow_loadout(data, 'err', {}, LoadoutDb())
+        )
+
+    def test_server_requires_legendary_enkindling_for_err_somber_aow_swap(self):
+        class LoadoutDb:
+            def execute(self, statement, params):
+                return _Rows([(
+                    1, 'Meteoric Ore Blade', 'Katana',
+                    'Starsplitter Stance', 1,
+                )])
+
+        data = {
+            'rh1_weapon_id': 1,
+            'rh1_aow_name': 'Cragblade',
+            'rh1_affinity': 'Gravitational',
+        }
+        legendary = {
+            'rh1_enk_affix': 'Mundane',
+            'rh1_enk_rarity': 'legendary',
+        }
+        self.assertIsNone(
+            _validate_weapon_aow_loadout(data, 'err', legendary, LoadoutDb())
+        )
+        self.assertIsNone(
+            _validate_weapon_aow_loadout(data, 'err', {}, LoadoutDb())
+        )
+        rare = {'rh1_enk_affix': 'Mundane', 'rh1_enk_rarity': 'rare'}
+        self.assertIn(
+            'must be Legendary Enkindled',
+            _validate_weapon_aow_loadout(data, 'err', rare, LoadoutDb()),
+        )
+        self.assertIn(
+            'fixed skill',
+            _validate_weapon_aow_loadout(
+                data, 'elden_ring', legendary, LoadoutDb()
+            ),
+        )
+
+    def test_server_rejects_forged_somber_enkindling_variant(self):
+        class LoadoutDb:
+            def execute(self, statement, params):
+                return _Rows([(
+                    1, 'Meteoric Ore Blade', 'Katana',
+                    'Starsplitter Stance', 1,
+                )])
+
+        data = {
+            'rh1_weapon_id': 1,
+            'rh1_aow_name': 'Cragblade',
+            'rh1_enkindle_affix': 'Godslayer',
+            'rh1_enkindle_rarity': 'legendary',
+        }
+        forged = {
+            'rh1_enk_affix': 'Godslayer',
+            'rh1_enk_rarity': 'legendary',
+        }
+        self.assertIn(
+            'cannot be used on this Katana',
+            _validate_weapon_aow_loadout(data, 'err', forged, LoadoutDb()),
+        )
+
+    def test_somber_override_uses_variant_weapon_types_not_broad_base_label(self):
+        class LoadoutDb:
+            def execute(self, statement, params):
+                return _Rows([(
+                    1, 'Meteoric Ore Blade', 'Whip',
+                    'Starsplitter Stance', 1,
+                )])
+
+        data = {
+            'rh1_weapon_id': 1,
+            'rh1_aow_name': 'Cragblade',
+            'rh1_enkindle_affix': 'Mundane',
+            'rh1_enkindle_rarity': 'legendary',
+        }
+        enkindling = {
+            'rh1_enk_affix': 'Mundane',
+            'rh1_enk_rarity': 'legendary',
+        }
+        self.assertIn(
+            'cannot be used on this Whip',
+            _validate_weapon_aow_loadout(
+                data, 'err', enkindling, LoadoutDb()
+            ),
+        )
+
+    def test_server_rejects_wrong_weapon_type_and_aow_affinity(self):
+        class WeaponDb:
+            def __init__(self, name, weapon_type):
+                self.name = name
+                self.weapon_type = weapon_type
+
+            def execute(self, statement, params):
+                return _Rows([(
+                    1, self.name, self.weapon_type, 'Unsheathe', 0,
+                )])
+
+        whip = {
+            'rh1_weapon_id': 1,
+            'rh1_aow_name': 'Cragblade',
+            'rh1_affinity': 'Standard',
+        }
+        self.assertIn(
+            'cannot be used on this Whip',
+            _validate_weapon_aow_loadout(
+                whip, 'err', {}, WeaponDb('Whip', 'Whip')
+            ),
+        )
+
+        katana = {
+            'rh1_weapon_id': 1,
+            'rh1_aow_name': 'Cragblade',
+            # ERR Cragblade does not allow the Fire affinity even though an
+            # Uchigatana has a Fire regulation variant.
+            'rh1_affinity': 'Fire',
+        }
+        self.assertIn(
+            'affinity is not available with Cragblade',
+            _validate_weapon_aow_loadout(
+                katana, 'err', {}, WeaponDb('Uchigatana', 'Katana')
+            ),
+        )
+
+    def test_scaling_grade_ladders_are_game_specific(self):
+        self.assertEqual(_scaling_grade(1.35, 'err'), 'B-')
+        self.assertEqual(_scaling_grade(0.22, 'err'), 'E')
+        self.assertEqual(_scaling_grade(1.08, 'err'), 'C')
+        self.assertEqual(_scaling_grade(1.35, 'elden_ring'), 'B')
+
+    def test_err_regulation_contains_every_new_armament(self):
+        regulation = _err_builder_regulation()
+        expected = {
+            "Ambassador's Cudgel", "Ambassador's Greatsword",
+            "Ambassador's Towershield", 'Avionette Pig Sticker',
+            'Avionette Scimitars', 'Broken Straight Sword', 'Coilheart',
+            'Crude Iron Claws', 'Crystal Ringblade', 'Dawnglow Greatbolt',
+            "Disciple's Rotten Branch", 'Fellthorn Clutches',
+            'Fellthorn Stake', 'Flamelost Greatblades',
+            'Flamelost War Spear', 'Flamelost War Sword', 'Fury of Azash',
+            'Goldvine Branchstaff', 'Gladius of Ophidion',
+            'Gracebound Cane Sword', 'Gracebound Claws',
+            'Gracebound Dagger', 'Gracebound Greataxe',
+            'Gracebound Greatshield', 'Gracebound Greatsword',
+            'Gracebound Halberd', 'Gracebound Katana',
+            'Gracebound Longbow', 'Gracebound Mace',
+            'Gracebound Round Shield', 'Gracebound Staff', 'Grave Spear',
+            'Immortal Coil', 'Iron Spike', "Lordsworn's Spear",
+            'Mad Sun Shield', "Makar's Ceremonial Cleaver",
+            'Marionette Short Sword', "Mohgwyn's Sacred Seal",
+            "Night's Edge", 'Nox Flowing Fists', 'Pumpkin Sledge',
+            'Putrescent Bonesmasher', "Red Wolf's Fang",
+            'Rotten Crystal Ringblade', 'Scepter of Serenity',
+            'Snow Witch Scepter', 'Starcaller Spire', 'Suncatcher',
+            'Sun Realm Sword', 'Twinbird Caduceus',
+            'Vulgar Militia Chain Sickle',
+        }
+        self.assertFalse(expected - set(regulation['weapons']))
+        immortal = regulation['weapons']['Immortal Coil']['Standard']
+        self.assertEqual(immortal['attack'], {'4': 65})
+        self.assertEqual(immortal['requirements'], {'int': 27, 'fai': 27})
+        self.assertEqual(immortal['reinforce_type_id'], 19300)
+
+    def test_weapon_picker_does_not_hide_catalog_after_first_100_rows(self):
+        template = (
+            Path(__file__).resolve().parent
+            / 'questlog_web/templates/questlog_web/soulslike_builder.html'
+        ).read_text(encoding='utf-8')
+        weapon_filter = template.split(
+            "if (activePickerTab === 'weapons') {", 1
+        )[1].split('// ERR ranged weapon elemental arrow note', 1)[0]
+        self.assertNotIn('.slice(0, 100)', weapon_filter)
 
     def test_multi_affinity_weapon_preserves_every_value(self):
         self.assertEqual(
@@ -122,7 +459,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
             _effective_err_reinforce_type('Standard', 19000), 19000
         )
 
-    def test_err_ar_api_uses_weapon_specific_fated_profile(self):
+    def test_unverified_err_weapon_does_not_fall_back_to_stale_profile(self):
         rows = [
             ('Soporific', 0, '{}', '{}', '{}', 101400, '{}', 10200),
             ('Fated', 0, '{}', '{}', '{}', 19190, '{}', 11400),
@@ -142,15 +479,13 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         ):
             response = api_sl_weapon_ar_variants(request, 'Test')
 
-        variants = {
-            row['affinity']: row['reinforce_type_id']
-            for row in json.loads(response.content)['variants']
-        }
-        self.assertEqual(variants['Soporific'], 11400)
-        self.assertEqual(variants['Fated'], 10200)
-        self.assertEqual(variants['Gravitational'], 12000)
+        payload = json.loads(response.content)
+        self.assertEqual(payload['variants'], [])
+        self.assertFalse(payload['calculation_available'])
+        self.assertFalse(payload['regulation_verified'])
+        self.assertEqual(payload['regulation_version'], '2.3.3.2')
 
-    def test_vanilla_ar_api_preserves_stored_profile(self):
+    def test_unverified_vanilla_weapon_does_not_fall_back_to_stale_profile(self):
         rows = [
             ('Gravitational', 0, '{}', '{}', '{}', 102000, '{}', 11600),
         ]
@@ -168,8 +503,11 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         ):
             response = api_sl_weapon_ar_variants(request, 'Test')
 
-        variant = json.loads(response.content)['variants'][0]
-        self.assertEqual(variant['reinforce_type_id'], 11600)
+        payload = json.loads(response.content)
+        self.assertEqual(payload['variants'], [])
+        self.assertFalse(payload['calculation_available'])
+        self.assertFalse(payload['regulation_verified'])
+        self.assertEqual(payload['regulation_version'], '1.17')
 
     def test_vanilla_sheet_modifiers_exclude_conditional_talismans(self):
         self.assertEqual(
@@ -239,7 +577,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
 
         payload = json.loads(response.content)
         reinforce = payload['reinforce']
-        self.assertEqual(payload['regulation_version'], '2.2.9.5')
+        self.assertEqual(payload['regulation_version'], '2.3.3.2')
         self.assertEqual(
             reinforce['12000']['scaling'],
             {'str': 0.6, 'dex': 0.55, 'int': 0.85, 'fai': 0.85, 'arc': 1.0},
@@ -256,11 +594,23 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         response = api_sl_weapon_ar_variants(request, 'Ruins Greatsword')
         payload = json.loads(response.content)
         variant = payload['variants'][0]
-        self.assertEqual(payload['regulation_version'], '2.2.9.5')
-        self.assertEqual(variant['attack'], {'0': 93, '3': 59})
+        self.assertEqual(payload['regulation_version'], '2.3.3.2')
+        self.assertEqual(variant['attack'], {'0': 111, '3': 70})
         self.assertEqual(variant['requirements'], {'str': 50, 'dex': 5, 'int': 25})
         self.assertEqual(variant['max_upgrade'], 10)
         self.assertEqual(variant['weight'], 15.5)
+        self.assertEqual(variant['scaling_grades']['str'], 'S')
+        self.assertEqual(len(variant['scaling_by_upgrade']), 11)
+
+    def test_calculation_bundles_publish_their_grade_ladders_for_apps(self):
+        err = json.loads(api_sl_ar_data(
+            self.factory.get('/api/soulslike/ar-data/', {'game': 'err'})
+        ).content)
+        vanilla = json.loads(api_sl_ar_data(
+            self.factory.get('/api/soulslike/ar-data/', {'game': 'elden_ring'})
+        ).content)
+        self.assertEqual(err['scaling_tiers'][0], {'minimum': 3.0, 'grade': 'S+'})
+        self.assertEqual(vanilla['scaling_tiers'][0], {'minimum': 1.75, 'grade': 'S'})
 
     def test_err_affinity_variants_expose_exact_regulation_weight(self):
         request = self.factory.get('/api/soulslike/weapons/Zwei/ar-variants/', {
@@ -322,32 +672,39 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertEqual(result['rh1_enk_affix'], 'Mundane')
         self.assertEqual(result['rh1_enk_rarity'], 'rare')
 
-    def test_mundane_matches_eligible_endpoint_universal_fallback(self):
-        class _OneRow:
-            def fetchone(self):
-                return ('Mundane',)
-
-        class _EnkindleDb:
-            def execute(self, statement, params=None):
-                return _OneRow()
-
+    def test_enkindling_rejects_unknown_skill_without_database_fallback(self):
         self.assertEqual(
             _sanitize_enkindling(
-                'Unseeded Built-in Skill', 'Mundane', 'common', db=_EnkindleDb()
+                'Unseeded Built-in Skill', 'Mundane', 'common', db=object()
             ),
-            ('Mundane', 'common'),
+            (None, None),
+        )
+
+    def test_enkindling_accepts_only_affix_and_rarity_from_same_regulation_row(self):
+        self.assertEqual(
+            _sanitize_enkindling('Cragblade', 'Mundane', '3-star', db=object()),
+            ('Mundane', 'legendary'),
+        )
+        self.assertEqual(
+            _sanitize_enkindling('Cragblade', 'Godslayer', 'legendary', db=object()),
+            (None, None),
         )
 
     def test_err_armor_export_uses_current_regulation_values(self):
+        armor = _current_err_armor("Radahn's Redmane Helm")
+        self.assertEqual(armor['regulation_id'], 470000)
+        self.assertEqual(armor['type'], 'helm')
+        self.assertEqual(armor['weight'], 13.1)
+        self.assertEqual(armor['poise'], 11.0)
         self.assertEqual(
-            _current_err_armor("Radahn's Redmane Helm"),
+            armor['defense'],
             {
-                'regulation_id': 470000,
-                'type': 'helm',
-                'weight': 13.1,
-                'poise': 11.0,
+                'phy': 0.0, 'slash': 6.7, 'strike': 5.4,
+                'pierce': 6.3, 'mag': 4.8, 'fir': 5.0,
+                'lit': 4.5, 'hol': 4.8,
             },
         )
+        self.assertEqual(armor['resistances']['frost'], 84)
 
     def test_err_armor_api_keeps_catalog_id_and_overlays_regulation(self):
         class FakeArmorDb:
@@ -383,7 +740,12 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertEqual(armor['id'], 42)
         self.assertEqual(armor['weight'], 13.1)
         self.assertEqual(armor['poise'], 11.0)
-        self.assertEqual(payload['regulation_version'], '2.2.9.5')
+        self.assertEqual(armor['defense']['phy'], 0.0)
+        self.assertEqual(armor['defense']['slash'], 6.7)
+        self.assertEqual(armor['resistances']['robustness'], 84)
+        self.assertEqual(armor['regulation_id'], 470000)
+        self.assertTrue(armor['regulation_verified'])
+        self.assertEqual(payload['regulation_version'], '2.3.3.2')
 
     def test_err_talisman_api_exposes_regulation_equip_load(self):
         rows = [(7, 'Arsenal Charm', 'effect', 0.8, '')]
@@ -407,7 +769,39 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertEqual(talisman['id'], 7)
         self.assertEqual(talisman['weight'], 0.0)
         self.assertEqual(talisman['equip_load_mult'], 1.06)
-        self.assertEqual(payload['regulation_version'], '2.2.9.5')
+        self.assertEqual(payload['regulation_version'], '2.3.3.2')
+
+    def test_err_spell_api_overlays_current_regulation_costs_and_requirements(self):
+        rows = [(
+            44, 'Meteorite', 'Sorcery', 1, 1, 1, 1, 1, '', 'Gravity',
+        )]
+
+        @contextmanager
+        def fake_session():
+            yield _FakeDbForRows(rows)
+
+        request = self.factory.get('/api/soulslike/spells/', {
+            'game': 'err',
+            'limit': '1000',
+        })
+        with patch(
+            'app.questlog_web.views_pages.get_db_session',
+            side_effect=fake_session,
+        ):
+            response = api_sl_spells(request)
+
+        payload = json.loads(response.content)
+        spell = payload['spells'][0]
+        self.assertEqual(spell['fp_cost'], 370)
+        self.assertEqual(spell['stamina_cost'], 330)
+        self.assertEqual(spell['slots'], 2)
+        self.assertEqual(
+            spell['requirements'],
+            {'int': 30, 'fai': 0, 'arc': 0},
+        )
+        self.assertEqual(spell['regulation_id'], 4700)
+        self.assertTrue(spell['regulation_verified'])
+        self.assertEqual(payload['regulation_version'], '2.3.3.2')
 
     def test_err_talisman_api_exposes_deterministic_stat_modifiers(self):
         rows = [(7, 'Viridian Amber Medallion', 'effect', 9.9, '')]
@@ -432,6 +826,38 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
             {'statFlat': {'endurance': 3}, 'stamina': 1.01},
         )
 
+    def test_err_talisman_api_uses_curated_original_effect_text(self):
+        rows = [(
+            7,
+            'Arsenal Charm +1',
+            'Arsenal Charm +1 is aTalismaninElden Ring. '
+            'Players can useTalismansin Elden Ring to boost Stats.',
+            0.8,
+            '',
+        )]
+
+        @contextmanager
+        def fake_session():
+            yield _FakeDbForRows(rows)
+
+        request = self.factory.get('/api/soulslike/talismans/', {
+            'game': 'err',
+            'limit': '1000',
+        })
+        with patch(
+            'app.questlog_web.views_pages.get_db_session',
+            side_effect=fake_session,
+        ):
+            response = api_sl_talismans(request)
+
+        talisman = json.loads(response.content)['talismans'][0]
+        self.assertEqual(
+            talisman['effect'],
+            'Maximum equip load is multiplied by 1.07.',
+        )
+        self.assertNotIn('TalismaninElden Ring', talisman['effect'])
+        self.assertNotIn('Players can use', talisman['effect'])
+
     def test_err_catalyst_exposes_spell_scaling_flag(self):
         request = self.factory.get('/api/soulslike/weapons/Meteorite/ar-variants/', {
             'game': 'err',
@@ -448,7 +874,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         })
         response = api_sl_derived_curves(request)
         payload = json.loads(response.content)
-        self.assertEqual(payload['regulation_version'], '2.2.9.5')
+        self.assertEqual(payload['regulation_version'], '2.3.3.2')
         self.assertEqual(payload['curves']['vigor_hp'][1], 314)
         self.assertEqual(payload['curves']['vigor_hp'][99], 4800)
         self.assertEqual(payload['curves']['mind_fp'][99], 3400)
@@ -483,7 +909,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
                 'vigor', 'mind', 'endurance', 'strength', 'dexterity',
                 'intelligence', 'faith', 'arcane',
             )],
-            [12, 13, 11, 10, 14, 14, 6, 9],
+            [11, 13, 11, 10, 14, 14, 7, 9],
         )
 
     def test_vanilla_ar_data_does_not_use_err_scaling_override(self):
@@ -496,8 +922,9 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         reinforce = payload['reinforce']
         self.assertEqual(
             payload['regulation_sha256'],
-            '7b6d07c357b639c902d48403ffe3612db35e0cf8d6fcc82d3fb24ea6eb6cf30a',
+            'fb4afd25e70effc9f9523d3aba89b1fb3e08b0800d8efb9a535cab038c5e8bbd',
         )
+        self.assertEqual(payload['regulation_version'], '1.17')
         self.assertEqual(reinforce['0']['max_level'], 25)
         self.assertEqual(len(reinforce['0']['levels']), 26)
         self.assertAlmostEqual(
@@ -572,7 +999,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
             response = api_sl_talismans(request)
 
         talisman = json.loads(response.content)['talismans'][0]
-        self.assertEqual(talisman['weight'], 0.30000001192092896)
+        self.assertEqual(talisman['weight'], 0.3)
         self.assertEqual(talisman['modifiers'], {'stamina': 1.11})
 
 

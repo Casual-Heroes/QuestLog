@@ -27,6 +27,52 @@ _SUPPLEMENTAL_BOSSES = {
 }
 
 
+# Descriptive corrections are keyed by the registry's immutable boss key.  The
+# key must not be rewritten because existing runs and death events use it as
+# their encounter identity.  Only the player-facing name/location/tier are
+# corrected here.
+_BOSS_DISPLAY_CORRECTIONS = {
+    'Aging Untethered Ancient Dragon (Shadow of the Erdtree)': {
+        'name': 'Ancient Dragon Senessax',
+        'location': 'Jagged Peak',
+        'region': 'Shadow of the Erdtree',
+        'tier': 'legend',
+    },
+}
+
+_BOSS_TIER_LABELS = {
+    # ``enemy`` is the tracker's lowest boss-score tier.  It is not the
+    # encounter's identity and should never be presented as though this were
+    # an ordinary enemy row in the boss database.
+    'enemy': 'Boss encounter',
+    'great_enemy': 'Great Enemy',
+    'legend': 'Legend',
+    'demigod': 'Demigod',
+    'god': 'God',
+}
+
+
+def humanize_boss_tier(value):
+    """Return a player-facing encounter tier without leaking internal tokens."""
+    token = str(value or '').strip().casefold().replace('-', '_').replace(' ', '_')
+    while token.startswith('name_'):
+        token = token[5:]
+    if not token:
+        return 'Boss'
+    return _BOSS_TIER_LABELS.get(
+        token,
+        ' '.join(part.capitalize() for part in token.split('_') if part),
+    ) or 'Boss'
+
+
+def player_facing_boss(boss):
+    """Return corrected descriptive fields while retaining the stable key."""
+    result = dict(boss)
+    result.update(_BOSS_DISPLAY_CORRECTIONS.get(str(result.get('key') or ''), {}))
+    result['tier_label'] = humanize_boss_tier(result.get('tier'))
+    return result
+
+
 def _normalized_game_mode(game, game_mode):
     """Return the registry's canonical game/mode pair for older ERR runs."""
     if game == 'err':

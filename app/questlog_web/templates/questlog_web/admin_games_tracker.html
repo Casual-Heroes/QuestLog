@@ -21,7 +21,7 @@
       <a href="/gamesweplay/" target="_blank" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-eye mr-2"></i>View Public Page
       </a>
-      <button onclick="showAddGameModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="showAddGameModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-plus mr-2"></i>Add Game
       </button>
     </div>
@@ -92,7 +92,7 @@
                       {% if role.role_name %} - {{ role.role_name }}{% endif %}
                     </p>
                   </div>
-                  <button onclick="deleteFluxerRoleMapping({{ role.id }})" class="text-red-400 hover:text-red-300 transition ml-4">
+                  <button data-csp-click="deleteFluxerRoleMapping({{ role.id }})" class="text-red-400 hover:text-red-300 transition ml-4">
                     <i class="fas fa-trash-alt"></i>
                   </button>
                 </div>
@@ -101,7 +101,7 @@
               {% else %}
               <p class="text-gray-500 text-sm italic">No Fluxer role mappings configured</p>
               {% endif %}
-              <button onclick="showAddFluxerRoleMappingModal({{ game.id }}, '{{ game.display_name|escapejs }}')" class="mt-3 text-indigo-400 hover:text-indigo-300 text-sm transition">
+              <button data-csp-click="showAddFluxerRoleMappingModal({{ game.id }}, '{{ game.display_name|escapejs }}')" class="mt-3 text-indigo-400 hover:text-indigo-300 text-sm transition">
                 <i class="fas fa-plus-circle mr-1"></i>Add Fluxer Role Mapping
               </button>
             </div>
@@ -123,7 +123,7 @@
                       {% if role.role_name %} - {{ role.role_name }}{% endif %}
                     </p>
                   </div>
-                  <button onclick="deleteRoleMapping({{ role.id }})" class="text-red-400 hover:text-red-300 transition ml-4">
+                  <button data-csp-click="deleteRoleMapping({{ role.id }})" class="text-red-400 hover:text-red-300 transition ml-4">
                     <i class="fas fa-trash-alt"></i>
                   </button>
                 </div>
@@ -133,7 +133,7 @@
               <p class="text-gray-500 text-sm italic">No role mappings configured</p>
               {% endif %}
 
-              <button onclick="showAddRoleMappingModal({{ game.id }}, '{{ game.display_name|escapejs }}')" class="mt-3 text-indigo-400 hover:text-indigo-300 text-sm transition">
+              <button data-csp-click="showAddRoleMappingModal({{ game.id }}, '{{ game.display_name|escapejs }}')" class="mt-3 text-indigo-400 hover:text-indigo-300 text-sm transition">
                 <i class="fas fa-plus-circle mr-1"></i>Add Discord Role Mapping
               </button>
             </div>
@@ -141,10 +141,10 @@
 
           <!-- Actions -->
           <div class="flex lg:flex-col gap-2">
-            <button onclick="editGame({{ game.id }})" class="text-gray-400 hover:text-white transition p-2" title="Edit">
+            <button data-csp-click="editGame({{ game.id }})" class="text-gray-400 hover:text-white transition p-2" title="Edit">
               <i class="fas fa-edit"></i>
             </button>
-            <button onclick="deleteGame({{ game.id }}, '{{ game.display_name|escapejs }}')" class="text-red-400 hover:text-red-300 transition p-2" title="Delete">
+            <button data-csp-click="deleteGame({{ game.id }}, '{{ game.display_name|escapejs }}')" class="text-red-400 hover:text-red-300 transition p-2" title="Delete">
               <i class="fas fa-trash-alt"></i>
             </button>
           </div>
@@ -155,7 +155,7 @@
       <div class="bg-neutral-900/50 border border-neutral-800 rounded-lg p-12 text-center">
         <i class="fas fa-gamepad text-gray-600 text-5xl mb-4"></i>
         <p class="text-gray-400 mb-4">No games configured yet</p>
-        <button onclick="showAddGameModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-medium transition">
+        <button data-csp-click="showAddGameModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-medium transition">
           <i class="fas fa-plus mr-2"></i>Add Your First Game
         </button>
       </div>
@@ -167,13 +167,13 @@
 <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
 
 <!-- Add/Edit Game Modal -->
-<div id="gameModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50" onclick="closeGameModalOnBackdrop(event)">
-  <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+<div id="gameModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50" data-csp-click="closeGameModalOnBackdrop(event)">
+  <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto" data-stop-propagation>
     <div class="flex items-center justify-between mb-6">
       <h2 id="gameModalTitle" class="text-2xl font-bold text-white">
         <i class="fas fa-gamepad text-indigo-400 mr-2"></i>Add Game
       </h2>
-      <button onclick="closeGameModal()" class="text-gray-400 hover:text-white transition">
+      <button data-csp-click="closeGameModal()" class="text-gray-400 hover:text-white transition">
         <i class="fas fa-times text-xl"></i>
       </button>
     </div>
@@ -230,14 +230,14 @@
         <div>
           <label class="block text-sm text-gray-400 mb-2">Activity Keywords <span class="text-red-400">*</span> <span class="text-xs text-gray-500">(Discord Rich Presence names)</span></label>
           <div id="keywordsContainer" class="space-y-2 mb-2"></div>
-          <button type="button" onclick="addKeywordField()" class="text-indigo-400 hover:text-indigo-300 text-sm transition">
+          <button type="button" data-csp-click="addKeywordField()" class="text-indigo-400 hover:text-indigo-300 text-sm transition">
             <i class="fas fa-plus-circle mr-1"></i>Add Keyword
           </button>
         </div>
         <div>
           <label class="block text-sm text-gray-400 mb-2">Discord Role Mappings <span class="text-xs text-gray-500">(members with these roles count as active)</span></label>
           <div id="roleMappingsContainer" class="space-y-2 mb-2"></div>
-          <button type="button" onclick="addRoleMappingField()" class="text-indigo-400 hover:text-indigo-300 text-sm transition">
+          <button type="button" data-csp-click="addRoleMappingField()" class="text-indigo-400 hover:text-indigo-300 text-sm transition">
             <i class="fas fa-plus-circle mr-1"></i>Add Role Mapping
           </button>
         </div>
@@ -251,7 +251,7 @@
         <div>
           <label class="block text-sm text-gray-400 mb-2">Fluxer Role Mappings <span class="text-xs text-gray-500">(members with these roles count as active)</span></label>
           <div id="fluxerRoleMappingsContainer" class="space-y-2 mb-2"></div>
-          <button type="button" onclick="addFluxerRoleMappingField()" class="text-indigo-400 hover:text-indigo-300 text-sm transition">
+          <button type="button" data-csp-click="addFluxerRoleMappingField()" class="text-indigo-400 hover:text-indigo-300 text-sm transition">
             <i class="fas fa-plus-circle mr-1"></i>Add Fluxer Role Mapping
           </button>
         </div>
@@ -276,7 +276,7 @@
                 <input type="text" id="steamSearch"
                   class="flex-1 bg-transparent text-white text-sm focus:outline-none min-w-0"
                   placeholder="Search Steam by name..." autocomplete="off">
-                <button type="button" id="steamSearchClear" onclick="clearSteamSearch()" class="text-gray-500 hover:text-gray-300 hidden flex-shrink-0">
+                <button type="button" id="steamSearchClear" data-csp-click="clearSteamSearch()" class="text-gray-500 hover:text-gray-300 hidden flex-shrink-0">
                   <i class="fas fa-times text-xs"></i>
                 </button>
               </div>
@@ -355,7 +355,7 @@
 
       <!-- Actions -->
       <div class="flex gap-3 pt-4 border-t border-neutral-800">
-        <button type="button" onclick="closeGameModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition">Cancel</button>
+        <button type="button" data-csp-click="closeGameModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition">Cancel</button>
         <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition">
           <i class="fas fa-save mr-2"></i>Save Game
         </button>
@@ -365,11 +365,11 @@
 </div>
 
 <!-- Add Discord Role Mapping Modal -->
-<div id="roleMappingModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50" onclick="closeRoleMappingModalOnBackdrop(event)">
-  <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-lg w-full mx-4" onclick="event.stopPropagation()">
+<div id="roleMappingModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50" data-csp-click="closeRoleMappingModalOnBackdrop(event)">
+  <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-lg w-full mx-4" data-stop-propagation>
     <div class="flex items-center justify-between mb-6">
       <h2 class="text-2xl font-bold text-white"><i class="fab fa-discord text-indigo-400 mr-2"></i>Add Discord Role Mapping</h2>
-      <button onclick="closeRoleMappingModal()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times text-xl"></i></button>
+      <button data-csp-click="closeRoleMappingModal()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times text-xl"></i></button>
     </div>
     <p id="roleMappingGameName" class="text-gray-400 mb-4"></p>
     <form id="roleMappingForm" class="space-y-4">
@@ -391,7 +391,7 @@
         <input type="text" id="rmRoleName" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white focus:border-indigo-500 focus:outline-none" placeholder="e.g., WoW Players">
       </div>
       <div class="flex gap-3 pt-4">
-        <button type="button" onclick="closeRoleMappingModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition">Cancel</button>
+        <button type="button" data-csp-click="closeRoleMappingModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition">Cancel</button>
         <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition">
           <i class="fas fa-plus mr-2"></i>Add Mapping
         </button>
@@ -401,13 +401,13 @@
 </div>
 
 <!-- Add Fluxer Role Mapping Modal -->
-<div id="fluxerRoleMappingModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50" onclick="closeFluxerRoleMappingModalOnBackdrop(event)">
-  <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-lg w-full mx-4" onclick="event.stopPropagation()">
+<div id="fluxerRoleMappingModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50" data-csp-click="closeFluxerRoleMappingModalOnBackdrop(event)">
+  <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-lg w-full mx-4" data-stop-propagation>
     <div class="flex items-center justify-between mb-6">
       <h2 class="text-2xl font-bold text-white">
         <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" class="inline w-5 h-5 rounded-sm mr-2" alt="">Add Fluxer Role Mapping
       </h2>
-      <button onclick="closeFluxerRoleMappingModal()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times text-xl"></i></button>
+      <button data-csp-click="closeFluxerRoleMappingModal()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times text-xl"></i></button>
     </div>
     <p id="fluxerRoleMappingGameName" class="text-gray-400 mb-4"></p>
     <form id="fluxerRoleMappingForm" class="space-y-4">
@@ -429,7 +429,7 @@
         <input type="text" id="frmRoleName" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white focus:border-indigo-500 focus:outline-none" placeholder="e.g., FFXIV Players">
       </div>
       <div class="flex gap-3 pt-4">
-        <button type="button" onclick="closeFluxerRoleMappingModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition">Cancel</button>
+        <button type="button" data-csp-click="closeFluxerRoleMappingModal()" class="flex-1 bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition">Cancel</button>
         <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition">
           <i class="fas fa-plus mr-2"></i>Add Fluxer Mapping
         </button>
@@ -438,7 +438,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // ── Steam game search autocomplete ──────────────────────────────────────────
 let _steamSearchTimer = null;
 
@@ -498,7 +498,7 @@ function applySteamPick(appid, name, header, link) {
   document.getElementById('steamAppidManual').value = '';
   document.getElementById('steamSearchDrop').classList.add('hidden');
   document.getElementById('steamSearchClear').classList.remove('hidden');
-  setSteamPreview(appid);
+  setSteamPreview(appid, header);
 
   // Auto-fill other fields if empty
   const displayNameEl = document.getElementById('displayName');
@@ -507,11 +507,11 @@ function applySteamPick(appid, name, header, link) {
   if (steamLinkEl && !steamLinkEl.value.trim()) steamLinkEl.value = link;
 }
 
-function setSteamPreview(appid) {
+function setSteamPreview(appid, header = '') {
   const thumb = document.getElementById('steamThumb');
   const placeholder = document.getElementById('steamThumbPlaceholder');
   if (!appid) { thumb.classList.add('hidden'); placeholder.classList.remove('hidden'); return; }
-  thumb.src = `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/header.jpg`;
+  thumb.src = header || `https://shared.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`;
   thumb.classList.remove('hidden');
   placeholder.classList.add('hidden');
   thumb.onerror = () => { thumb.classList.add('hidden'); placeholder.classList.remove('hidden'); };
@@ -543,7 +543,7 @@ function showToast(message, type = 'success') {
   }`;
   toast.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i><span>${message}</span>`;
   document.getElementById('toast-container').appendChild(toast);
-  setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 3000);
+  setTimeout(() => { cspSetStyle(toast, 'opacity', '0'); setTimeout(() => toast.remove(), 300); }, 3000);
 }
 
 function toggleGameTypeSections() {
@@ -569,7 +569,7 @@ function showAddGameModal() {
   addKeywordField();
   toggleGameTypeSections();
   document.getElementById('gameModal').classList.replace('hidden', 'flex') || document.getElementById('gameModal').classList.remove('hidden') || document.getElementById('gameModal').classList.add('flex');
-  document.getElementById('gameModal').style.display = 'flex';
+  cspSetStyle(document.getElementById('gameModal'), 'display', 'flex');
 }
 
 function editGame(gameId) {
@@ -609,13 +609,13 @@ function editGame(gameId) {
       renderRoleMappingFields();
       renderFluxerRoleMappingFields();
       toggleGameTypeSections();
-      document.getElementById('gameModal').style.display = 'flex';
+      cspSetStyle(document.getElementById('gameModal'), 'display', 'flex');
     })
     .catch(() => showToast('Failed to load game data', 'error'));
 }
 
 function closeGameModal() {
-  document.getElementById('gameModal').style.display = 'none';
+  cspSetStyle(document.getElementById('gameModal'), 'display', 'none');
   document.getElementById('gameForm').reset();
   currentKeywords = [];
   currentRoleMappings = [];
@@ -625,13 +625,18 @@ function closeGameModalOnBackdrop(e) { if (e.target === e.currentTarget) closeGa
 
 function addKeywordField(value = '') { currentKeywords.push(value); renderKeywordFields(); }
 function removeKeywordField(i) { currentKeywords.splice(i, 1); renderKeywordFields(); }
+function updateKeywordField(i, value) { currentKeywords[i] = value; }
+function updateRoleMapping(kind, i, field, value) {
+  const mappings = kind === 'fluxer' ? currentFluxerRoleMappings : currentRoleMappings;
+  if (mappings[i]) mappings[i][field] = value;
+}
 function renderKeywordFields() {
   const c = document.getElementById('keywordsContainer');
   c.innerHTML = '';
   currentKeywords.forEach((kw, i) => {
     const d = document.createElement('div');
     d.className = 'flex gap-2';
-    d.innerHTML = `<input type="text" value="${escapeHtml(kw)}" onchange="currentKeywords[${i}]=this.value" class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white focus:border-indigo-500 focus:outline-none" placeholder='e.g., "World of Warcraft"'><button type="button" onclick="removeKeywordField(${i})" class="px-3 text-red-400 hover:text-red-300 transition"><i class="fas fa-trash-alt"></i></button>`;
+    d.innerHTML = `<input type="text" value="${escapeHtml(kw)}" data-csp-change="updateKeywordField(${i},this.value)" class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white focus:border-indigo-500 focus:outline-none" placeholder='e.g., "World of Warcraft"'><button type="button" data-csp-click="removeKeywordField(${i})" class="px-3 text-red-400 hover:text-red-300 transition"><i class="fas fa-trash-alt"></i></button>`;
     c.appendChild(d);
   });
 }
@@ -644,7 +649,7 @@ function renderFluxerRoleMappingFields() {
   currentFluxerRoleMappings.forEach((m, i) => {
     const d = document.createElement('div');
     d.className = 'bg-neutral-800/50 rounded-lg p-3 space-y-2';
-    d.innerHTML = `<div class="flex items-center justify-between mb-2"><span class="text-xs text-gray-400 font-semibold uppercase">Fluxer Role Mapping #${i+1}</span><button type="button" onclick="removeFluxerRoleMappingField(${i})" class="text-red-400 hover:text-red-300 text-sm"><i class="fas fa-trash-alt mr-1"></i>Remove</button></div><div class="grid grid-cols-1 md:grid-cols-2 gap-2"><input type="text" value="${escapeHtml(m.guild_id)}" onchange="currentFluxerRoleMappings[${i}].guild_id=this.value" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm font-mono focus:border-indigo-500 focus:outline-none" placeholder="Fluxer Guild ID"><input type="text" value="${escapeHtml(m.role_id)}" onchange="currentFluxerRoleMappings[${i}].role_id=this.value" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm font-mono focus:border-indigo-500 focus:outline-none" placeholder="Fluxer Role ID"><input type="text" value="${escapeHtml(m.guild_name||'')}" onchange="currentFluxerRoleMappings[${i}].guild_name=this.value" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm focus:border-indigo-500 focus:outline-none" placeholder="Guild Name (optional)"><input type="text" value="${escapeHtml(m.role_name||'')}" onchange="currentFluxerRoleMappings[${i}].role_name=this.value" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm focus:border-indigo-500 focus:outline-none" placeholder="Role Name (optional)"></div>`;
+    d.innerHTML = `<div class="flex items-center justify-between mb-2"><span class="text-xs text-gray-400 font-semibold uppercase">Fluxer Role Mapping #${i+1}</span><button type="button" data-csp-click="removeFluxerRoleMappingField(${i})" class="text-red-400 hover:text-red-300 text-sm"><i class="fas fa-trash-alt mr-1"></i>Remove</button></div><div class="grid grid-cols-1 md:grid-cols-2 gap-2"><input type="text" value="${escapeHtml(m.guild_id)}" data-csp-change="updateRoleMapping('fluxer',${i},'guild_id',this.value)" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm font-mono focus:border-indigo-500 focus:outline-none" placeholder="Fluxer Guild ID"><input type="text" value="${escapeHtml(m.role_id)}" data-csp-change="updateRoleMapping('fluxer',${i},'role_id',this.value)" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm font-mono focus:border-indigo-500 focus:outline-none" placeholder="Fluxer Role ID"><input type="text" value="${escapeHtml(m.guild_name||'')}" data-csp-change="updateRoleMapping('fluxer',${i},'guild_name',this.value)" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm focus:border-indigo-500 focus:outline-none" placeholder="Guild Name (optional)"><input type="text" value="${escapeHtml(m.role_name||'')}" data-csp-change="updateRoleMapping('fluxer',${i},'role_name',this.value)" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm focus:border-indigo-500 focus:outline-none" placeholder="Role Name (optional)"></div>`;
     c.appendChild(d);
   });
 }
@@ -657,7 +662,7 @@ function renderRoleMappingFields() {
   currentRoleMappings.forEach((m, i) => {
     const d = document.createElement('div');
     d.className = 'bg-neutral-800/50 rounded-lg p-3 space-y-2';
-    d.innerHTML = `<div class="flex items-center justify-between mb-2"><span class="text-xs text-gray-400 font-semibold uppercase">Role Mapping #${i+1}</span><button type="button" onclick="removeRoleMappingField(${i})" class="text-red-400 hover:text-red-300 text-sm"><i class="fas fa-trash-alt mr-1"></i>Remove</button></div><div class="grid grid-cols-1 md:grid-cols-2 gap-2"><input type="text" value="${escapeHtml(m.guild_id)}" onchange="currentRoleMappings[${i}].guild_id=this.value" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm font-mono focus:border-indigo-500 focus:outline-none" placeholder="Guild ID"><input type="text" value="${escapeHtml(m.role_id)}" onchange="currentRoleMappings[${i}].role_id=this.value" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm font-mono focus:border-indigo-500 focus:outline-none" placeholder="Role ID"><input type="text" value="${escapeHtml(m.guild_name||'')}" onchange="currentRoleMappings[${i}].guild_name=this.value" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm focus:border-indigo-500 focus:outline-none" placeholder="Guild Name (optional)"><input type="text" value="${escapeHtml(m.role_name||'')}" onchange="currentRoleMappings[${i}].role_name=this.value" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm focus:border-indigo-500 focus:outline-none" placeholder="Role Name (optional)"></div>`;
+    d.innerHTML = `<div class="flex items-center justify-between mb-2"><span class="text-xs text-gray-400 font-semibold uppercase">Role Mapping #${i+1}</span><button type="button" data-csp-click="removeRoleMappingField(${i})" class="text-red-400 hover:text-red-300 text-sm"><i class="fas fa-trash-alt mr-1"></i>Remove</button></div><div class="grid grid-cols-1 md:grid-cols-2 gap-2"><input type="text" value="${escapeHtml(m.guild_id)}" data-csp-change="updateRoleMapping('discord',${i},'guild_id',this.value)" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm font-mono focus:border-indigo-500 focus:outline-none" placeholder="Guild ID"><input type="text" value="${escapeHtml(m.role_id)}" data-csp-change="updateRoleMapping('discord',${i},'role_id',this.value)" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm font-mono focus:border-indigo-500 focus:outline-none" placeholder="Role ID"><input type="text" value="${escapeHtml(m.guild_name||'')}" data-csp-change="updateRoleMapping('discord',${i},'guild_name',this.value)" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm focus:border-indigo-500 focus:outline-none" placeholder="Guild Name (optional)"><input type="text" value="${escapeHtml(m.role_name||'')}" data-csp-change="updateRoleMapping('discord',${i},'role_name',this.value)" class="bg-neutral-800 border border-neutral-700 rounded px-3 py-1.5 text-white text-sm focus:border-indigo-500 focus:outline-none" placeholder="Role Name (optional)"></div>`;
     c.appendChild(d);
   });
 }
@@ -720,9 +725,9 @@ function showAddRoleMappingModal(gameId, gameName) {
   document.getElementById('roleMappingGameId').value = gameId;
   document.getElementById('roleMappingGameName').textContent = `Adding Discord role mapping for: ${gameName}`;
   document.getElementById('roleMappingForm').reset();
-  document.getElementById('roleMappingModal').style.display = 'flex';
+  cspSetStyle(document.getElementById('roleMappingModal'), 'display', 'flex');
 }
-function closeRoleMappingModal() { document.getElementById('roleMappingModal').style.display = 'none'; }
+function closeRoleMappingModal() { cspSetStyle(document.getElementById('roleMappingModal'), 'display', 'none'); }
 function closeRoleMappingModalOnBackdrop(e) { if (e.target === e.currentTarget) closeRoleMappingModal(); }
 
 document.getElementById('roleMappingForm').addEventListener('submit', function(e) {
@@ -758,9 +763,9 @@ function showAddFluxerRoleMappingModal(gameId, gameName) {
   document.getElementById('frmGameId').value = gameId;
   document.getElementById('fluxerRoleMappingGameName').textContent = `Adding Fluxer role mapping for: ${gameName}`;
   document.getElementById('fluxerRoleMappingForm').reset();
-  document.getElementById('fluxerRoleMappingModal').style.display = 'flex';
+  cspSetStyle(document.getElementById('fluxerRoleMappingModal'), 'display', 'flex');
 }
-function closeFluxerRoleMappingModal() { document.getElementById('fluxerRoleMappingModal').style.display = 'none'; }
+function closeFluxerRoleMappingModal() { cspSetStyle(document.getElementById('fluxerRoleMappingModal'), 'display', 'none'); }
 function closeFluxerRoleMappingModalOnBackdrop(e) { if (e.target === e.currentTarget) closeFluxerRoleMappingModal(); }
 
 document.getElementById('fluxerRoleMappingForm').addEventListener('submit', function(e) {

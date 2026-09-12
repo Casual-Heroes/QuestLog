@@ -17,7 +17,7 @@
 {% else %}
 {{ game_json|json_script:"ih-game-data" }}
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .ih-detail-hero {
   position: relative;
   overflow: hidden;
@@ -55,6 +55,10 @@
 .ih-tab-btn:hover:not(.active) { color: white; }
 .wall-post { border-bottom: 1px solid rgb(38,38,38); }
 .wall-post:last-child { border-bottom: none; }
+
+[data-csp-style-5225e5b7d763] { width:0% }
+[data-csp-style-7e4b71aeb99e] { vertical-align:-2px }
+[data-csp-style-44ef92906bbb] { vertical-align:-3px }
 </style>
 
 <div id="ih-detail-root">
@@ -97,7 +101,7 @@
     <!-- Spotlight quote banner -->
     <div id="ih-quote-banner" class="hidden my-5 bg-gradient-to-r from-indigo-950/60 to-neutral-900/60 border border-indigo-800/30 rounded-2xl p-5">
       <p id="ih-quote-text" class="text-indigo-200 text-base sm:text-lg font-medium italic leading-relaxed"></p>
-      <p class="text-indigo-500 text-xs mt-2 font-semibold uppercase tracking-wider">- Curated by Casual Heroes</p>
+      <p class="text-indigo-500 text-xs mt-2 font-semibold uppercase tracking-wider">- Curated by QuestLog</p>
     </div>
 
     <!-- Dev submission status bar (for self-submitted games awaiting review) -->
@@ -109,16 +113,16 @@
     {% if is_admin %}
     <div class="mb-4 bg-amber-950/30 border border-amber-800/30 rounded-xl p-3 flex flex-wrap items-center gap-3">
       <span class="text-xs text-amber-400 font-semibold"><i class="fas fa-shield-alt mr-1"></i>Admin Controls</span>
-      <button onclick="openAdminEditModal()" class="text-xs px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-300 rounded-lg transition">Edit</button>
-      <button id="ih-publish-btn" onclick="togglePublish()" class="text-xs px-3 py-1.5 rounded-lg border transition"></button>
-      <button id="ih-feature-btn" onclick="toggleFeature()" class="text-xs px-3 py-1.5 rounded-lg border transition"></button>
-      <button onclick="adminDeleteGame()" class="text-xs px-3 py-1.5 bg-red-950/40 hover:bg-red-900/60 border border-red-800/40 text-red-400 hover:text-red-300 rounded-lg transition ml-auto">
+      <button data-csp-click="openAdminEditModal()" class="text-xs px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-300 rounded-lg transition">Edit</button>
+      <button id="ih-publish-btn" data-csp-click="togglePublish()" class="text-xs px-3 py-1.5 rounded-lg border transition"></button>
+      <button id="ih-feature-btn" data-csp-click="toggleFeature()" class="text-xs px-3 py-1.5 rounded-lg border transition"></button>
+      <button data-csp-click="adminDeleteGame()" class="text-xs px-3 py-1.5 bg-red-950/40 hover:bg-red-900/60 border border-red-800/40 text-red-400 hover:text-red-300 rounded-lg transition ml-auto">
         <i class="fas fa-trash mr-1"></i>Remove
       </button>
       <div id="ih-claim-review-bar" class="hidden flex items-center gap-2 ml-auto">
         <span class="text-xs text-indigo-400 font-semibold"><i class="fas fa-flag mr-1"></i>Dev Claim Pending</span>
-        <button onclick="reviewClaim('approve')" class="text-xs px-3 py-1.5 bg-green-900/40 border border-green-700/40 text-green-400 hover:bg-green-800/60 rounded-lg transition">Approve Claim</button>
-        <button onclick="reviewClaim('deny')" class="text-xs px-3 py-1.5 bg-red-900/40 border border-red-700/40 text-red-400 hover:bg-red-800/60 rounded-lg transition">Deny</button>
+        <button data-csp-click="reviewClaim('approve')" class="text-xs px-3 py-1.5 bg-green-900/40 border border-green-700/40 text-green-400 hover:bg-green-800/60 rounded-lg transition">Approve Claim</button>
+        <button data-csp-click="reviewClaim('deny')" class="text-xs px-3 py-1.5 bg-red-900/40 border border-red-700/40 text-red-400 hover:bg-red-800/60 rounded-lg transition">Deny</button>
       </div>
     </div>
     {% endif %}
@@ -126,9 +130,9 @@
     <!-- Tabs + Content -->
     <div x-data="{ tab: (window.location.hash === '#manage' && ({{ is_dev|yesno:'true,false' }} || {{ is_admin|yesno:'true,false' }})) ? 'manage' : window.location.hash === '#wall' ? 'wall' : window.location.hash === '#dev' ? 'dev' : 'about', _wallLoaded: window.location.hash === '#wall' }" class="mt-2">
       <div class="flex gap-1 bg-neutral-900 border border-neutral-800 rounded-xl p-1 mb-5 overflow-x-auto">
-        <button @click="tab='about'"   :class="tab==='about'   ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'" class="ih-tab-btn flex-1 whitespace-nowrap">About</button>
-        <button @click="tab='wall'; if(!_wallLoaded) { _wallLoaded=true; loadWall(); }" :class="tab==='wall' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'" class="ih-tab-btn flex-1 whitespace-nowrap">Wall <span id="ih-wall-count" class="text-xs opacity-60 ml-0.5"></span></button>
-        <button @click="tab='dev'"     :class="tab==='dev'     ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'" class="ih-tab-btn flex-1 whitespace-nowrap">Dev</button>
+        <button @click="tab='about'"   :class="tab==='about'   ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'" class="ih-tab-btn flex-1 whitespace-nowrap">Why it stands out</button>
+        <button @click="tab='wall'; if(!_wallLoaded) { _wallLoaded=true; loadWall(); }" :class="tab==='wall' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'" class="ih-tab-btn flex-1 whitespace-nowrap">Conversation <span id="ih-wall-count" class="text-xs opacity-60 ml-0.5"></span></button>
+        <button @click="tab='dev'"     :class="tab==='dev'     ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'" class="ih-tab-btn flex-1 whitespace-nowrap">Meet the developer</button>
         {% if is_dev or is_admin %}
         <button @click="tab='manage'"  :class="tab==='manage'  ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'" class="ih-tab-btn flex-1 whitespace-nowrap">
           <i class="fas fa-pen text-xs mr-1"></i>Manage
@@ -140,10 +144,10 @@
       <div x-show="tab==='about'" class="space-y-5">
         <!-- Review score -->
         <div id="ih-review-section" class="hidden bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
-          <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Steam Reviews</h3>
+          <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Player reviews</h3>
           <div class="flex items-center gap-3">
             <div class="flex-1 h-2.5 bg-neutral-700 rounded-full overflow-hidden">
-              <div id="ih-review-bar" class="h-full rounded-full transition-all" style="width:0%"></div>
+              <div id="ih-review-bar" class="h-full rounded-full transition-all" data-csp-style-5225e5b7d763></div>
             </div>
             <span id="ih-review-label" class="text-sm font-semibold text-white w-24 text-right"></span>
           </div>
@@ -152,7 +156,7 @@
         <div id="ih-spotlight-section" class="hidden bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
           <div class="flex items-center gap-2 mb-3">
             <img src="{% static 'img/siteassets/homepage/CHLogoFinal.png' %}" class="w-5 h-5 rounded" alt="CH">
-            <h3 class="text-sm font-semibold text-white">Casual Heroes Spotlight</h3>
+            <h3 class="text-sm font-semibold text-white">Why QuestLog picked it</h3>
           </div>
           <div id="ih-spotlight-text" class="text-gray-300 text-sm leading-relaxed prose prose-invert max-w-none"></div>
         </div>
@@ -286,7 +290,7 @@
             <div id="dev-save-error" class="hidden text-red-400 text-sm"></div>
             <div class="flex items-center justify-between">
               <p id="dev-edited-note" class="text-xs text-gray-600 hidden"><i class="fas fa-pen mr-1"></i>Your edits are shown on the Dev tab with an "edited" note.</p>
-              <button onclick="saveDevEdit()"
+              <button data-csp-click="saveDevEdit()"
                       class="ml-auto px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-semibold transition">
                 Save Changes
               </button>
@@ -304,11 +308,11 @@
 {% if is_admin %}
 <!-- Admin Edit Modal -->
 <div id="adminEditModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeAdminEditModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeAdminEditModal()"></div>
   <div class="relative bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl">
     <div class="flex items-center justify-between p-5 border-b border-neutral-800">
       <h2 class="text-lg font-bold text-white">Edit Spotlight</h2>
-      <button onclick="closeAdminEditModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button data-csp-click="closeAdminEditModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
     <div class="p-5 space-y-4">
       <div>
@@ -336,9 +340,9 @@
           <div class="flex gap-2">
             <input type="text" id="admin-dev-username" placeholder="Search username..."
                    class="flex-1 bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2.5 text-white text-sm focus:border-indigo-500 focus:outline-none transition"
-                   oninput="ihAdminDevSearch(this.value)">
-            <button onclick="ihAdminDevLookup()" class="px-3 py-2 bg-neutral-700 hover:bg-neutral-600 text-white text-sm rounded-xl transition">Find</button>
-            <button onclick="ihAdminDevClear()" class="px-3 py-2 bg-red-900/50 hover:bg-red-800/60 text-red-400 text-sm rounded-xl transition" title="Remove dev link">
+                   data-csp-input="ihAdminDevSearch(this.value)">
+            <button data-csp-click="ihAdminDevLookup()" class="px-3 py-2 bg-neutral-700 hover:bg-neutral-600 text-white text-sm rounded-xl transition">Find</button>
+            <button data-csp-click="ihAdminDevClear()" class="px-3 py-2 bg-red-900/50 hover:bg-red-800/60 text-red-400 text-sm rounded-xl transition" title="Remove dev link">
               <i class="fas fa-times"></i>
             </button>
           </div>
@@ -348,8 +352,8 @@
       </div>
     </div>
     <div class="flex gap-3 p-5 border-t border-neutral-800 justify-end">
-      <button onclick="closeAdminEditModal()" class="px-4 py-2 text-sm text-gray-400 hover:text-white transition">Cancel</button>
-      <button onclick="saveAdminEdit()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-semibold transition">Save</button>
+      <button data-csp-click="closeAdminEditModal()" class="px-4 py-2 text-sm text-gray-400 hover:text-white transition">Cancel</button>
+      <button data-csp-click="saveAdminEdit()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-semibold transition">Save</button>
     </div>
   </div>
 </div>
@@ -358,11 +362,11 @@
 {% if web_user and not is_dev and not is_admin %}
 <!-- Claim Game Modal -->
 <div id="claimGameModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeClaimModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeClaimModal()"></div>
   <div class="relative bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-lg shadow-2xl">
     <div class="flex items-center justify-between p-5 border-b border-neutral-800">
       <h2 class="text-lg font-bold text-white"><i class="fas fa-flag text-indigo-400 mr-2"></i>Claim This Game</h2>
-      <button onclick="closeClaimModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
+      <button data-csp-click="closeClaimModal()" class="text-gray-500 hover:text-white transition"><i class="fas fa-times"></i></button>
     </div>
     <div class="p-5 space-y-4">
       <p class="text-gray-400 text-sm">Tell us how to verify you're the developer. Include links (Steam page, itch.io profile, social accounts) or any other proof you can provide.</p>
@@ -374,8 +378,8 @@
       <div id="claim-error" class="hidden text-red-400 text-sm bg-red-950/30 border border-red-800/30 rounded-lg px-3 py-2"></div>
     </div>
     <div class="flex items-center justify-end gap-3 p-5 border-t border-neutral-800">
-      <button onclick="closeClaimModal()" class="px-4 py-2 text-sm text-gray-400 hover:text-white transition">Cancel</button>
-      <button onclick="submitClaim()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-semibold transition">
+      <button data-csp-click="closeClaimModal()" class="px-4 py-2 text-sm text-gray-400 hover:text-white transition">Cancel</button>
+      <button data-csp-click="submitClaim()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-semibold transition">
         <i class="fas fa-paper-plane mr-1.5"></i>Submit Claim
       </button>
     </div>
@@ -389,7 +393,7 @@
 {% block extra_js %}
 {{ block.super }}
 {% if not not_found %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const _ihSlug = '{{ game_slug|escapejs }}';
 const _ihUserId = {{ web_user.id|default:"null" }};
 const _ihIsAdmin = {{ is_admin|yesno:"true,false" }};
@@ -416,7 +420,7 @@ if (!window._customEmojiCache) {
     const lolUrl = window._customEmojiMap['lol'];
     const tabBtn = document.querySelector('.ih-wall-emoji-cat[onclick*="custom"]');
     if (lolUrl && tabBtn) {
-      tabBtn.innerHTML = '<img src="' + lolUrl + '" class="w-4 h-4 object-contain inline-block" alt=":lol:" style="vertical-align:-2px"> Custom';
+      tabBtn.innerHTML = '<img src="' + lolUrl + '" class="w-4 h-4 object-contain inline-block" alt=":lol:" data-csp-style-7e4b71aeb99e> Custom';
     }
   }).catch(function() {});
 }
@@ -438,7 +442,7 @@ function renderHero() {
 
   const heroBg = document.getElementById('ih-hero-bg');
   const bgUrl = g.banner_url || (g.steam_app_id ? `https://cdn.akamai.steamstatic.com/steam/apps/${g.steam_app_id}/header.jpg` : g.cover_url);
-  if (bgUrl) heroBg.style.backgroundImage = `url('${bgUrl}')`;
+  if (bgUrl) cspSetStyle(heroBg, 'backgroundImage', `url('${bgUrl}')`);
 
   const cover = document.getElementById('ih-cover-img');
   cover.src = g.cover_url || '';
@@ -489,7 +493,7 @@ function renderHero() {
     const statusBar = document.getElementById('ih-submission-status-bar');
     if (statusBar && g.submission_status && g.submission_status !== 'approved') {
       const statusMap = {
-        pending:     ['bg-amber-950/40 border border-amber-800/30 text-amber-300', '<i class="fas fa-clock mr-1.5"></i>Your submission is pending review by Casual Heroes admins.'],
+        pending:     ['bg-amber-950/40 border border-amber-800/30 text-amber-300', '<i class="fas fa-clock mr-1.5"></i>Your submission is pending review by the QuestLog team.'],
         resubmitted: ['bg-blue-950/40 border border-blue-800/30 text-blue-300', '<i class="fas fa-redo mr-1.5"></i>Your resubmission is pending review.'],
         rejected:    ['bg-red-950/40 border border-red-800/30 text-red-300', '<i class="fas fa-times-circle mr-1.5"></i>Your submission was not accepted.' + (g.submission_note ? ` Note from admin: ${escapeHtml(g.submission_note)}` : '')],
       };
@@ -508,7 +512,7 @@ function renderHero() {
     const color = score >= 75 ? 'bg-green-500' : score >= 50 ? 'bg-yellow-500' : 'bg-red-500';
     const label = score >= 75 ? `Very Positive (${score}%)` : score >= 50 ? `Mixed (${score}%)` : `Negative (${score}%)`;
     document.getElementById('ih-review-bar').className = `h-full rounded-full transition-all ${color}`;
-    document.getElementById('ih-review-bar').style.width = score + '%';
+    cspSetStyle(document.getElementById('ih-review-bar'), 'width', score + '%');
     document.getElementById('ih-review-label').textContent = label;
     document.getElementById('ih-review-section').classList.remove('hidden');
   }
@@ -577,8 +581,8 @@ function renderDevTab() {
       } else if (_ihIsLoggedIn && !_ihIsDev && !_ihIsAdmin) {
         claimHtml = `<div class="mt-4 bg-indigo-950/30 border border-indigo-800/30 rounded-xl p-4">
           <p class="text-sm font-semibold text-indigo-300 mb-1"><i class="fas fa-hand-pointer mr-1.5"></i>Are you this game's developer?</p>
-          <p class="text-xs text-gray-400 mb-3">Claim this page to manage your dev profile, post devlogs, and connect with the Casual Heroes community.</p>
-          <button onclick="openClaimModal()" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-semibold transition">
+          <p class="text-xs text-gray-400 mb-3">Claim this page to manage your dev profile, post devlogs, and connect with the QuestLog community.</p>
+          <button data-csp-click="openClaimModal()" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-semibold transition">
             <i class="fas fa-flag"></i> Claim This Game
           </button>
         </div>`;
@@ -772,7 +776,7 @@ async function loadWall(reset) {
       </div>`;
     }
     html += `<div id="ih-wall-posts" class="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden"></div>`;
-    html += `<div id="ih-wall-more-wrap" class="hidden text-center mt-4"><button onclick="loadMoreWall()" class="px-5 py-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-300 rounded-xl text-sm transition">Load More</button></div>`;
+    html += `<div id="ih-wall-more-wrap" class="hidden text-center mt-4"><button data-csp-click="loadMoreWall()" class="px-5 py-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-300 rounded-xl text-sm transition">Load More</button></div>`;
     container.innerHTML = html;
   }
 
@@ -856,13 +860,13 @@ function ihWallShowEmojiCat(cat, evt) {
       const cache = window._customEmojiCache || [];
       customGrid.innerHTML = !cache.length
         ? '<p class="col-span-8 text-center text-gray-500 text-xs py-3">No custom emoji yet.</p>'
-        : cache.map(e => `<button onclick="ihWallInsertEmoji(':${escapeHtml(e.shortcode)}:')" title=":${escapeHtml(e.shortcode)}:" class="p-1 rounded hover:bg-neutral-700 transition flex items-center justify-center"><img src="${escapeHtml(e.image_url)}" class="w-6 h-6 object-contain"></button>`).join('');
+        : cache.map(e => `<button data-csp-click="ihWallInsertEmoji(':${escapeHtml(e.shortcode)}:')" title=":${escapeHtml(e.shortcode)}:" class="p-1 rounded hover:bg-neutral-700 transition flex items-center justify-center"><img src="${escapeHtml(e.image_url)}" class="w-6 h-6 object-contain"></button>`).join('');
     }
   } else {
     customGrid.classList.add('hidden');
     grid.classList.remove('hidden');
     const emojis = IH_WALL_EMOJIS[cat] || [];
-    grid.innerHTML = emojis.map(e => `<button onclick="ihWallInsertEmoji('${e}')" class="w-7 h-7 flex items-center justify-center text-lg rounded hover:bg-neutral-700 transition">${e}</button>`).join('');
+    grid.innerHTML = emojis.map(e => `<button data-csp-click="ihWallInsertEmoji('${e}')" class="w-7 h-7 flex items-center justify-center text-lg rounded hover:bg-neutral-700 transition">${e}</button>`).join('');
   }
 }
 
@@ -900,7 +904,7 @@ function ihWallFetchGifs(q) {
     if (!gifs.length) { container.innerHTML = '<p class="col-span-3 text-gray-500 text-xs text-center py-4">No results</p>'; return; }
     container.innerHTML = gifs.map(g => {
       const preview = g.preview || g.url;
-      return `<img src="${escapeHtml(preview)}" class="w-full h-20 object-cover rounded cursor-pointer hover:opacity-80 transition" onclick="ihWallSelectGif('${escapeHtml(g.url)}','${escapeHtml(preview)}')" loading="lazy">`;
+      return `<img src="${escapeHtml(preview)}" class="w-full h-20 object-cover rounded cursor-pointer hover:opacity-80 transition" data-csp-click="ihWallSelectGif('${escapeHtml(g.url)}','${escapeHtml(preview)}')" loading="lazy">`;
     }).join('');
   }).catch(() => { container.innerHTML = '<p class="col-span-3 text-gray-500 text-xs text-center py-4">Failed to load GIFs</p>'; });
 }
@@ -911,7 +915,7 @@ function ihWallSelectGif(url, preview) {
   document.getElementById('ih-wall-gif-picker').classList.add('hidden');
   const mp = document.getElementById('ih-wall-media-preview');
   mp.classList.remove('hidden');
-  mp.innerHTML = `<div class="relative inline-block"><img src="${escapeHtml(preview)}" class="max-h-40 rounded-lg"><button onclick="ihWallClearMedia()" class="absolute top-1 right-1 bg-black/60 rounded-full p-1 hover:bg-red-600/80 transition"><i class="fas fa-times text-white text-xs"></i></button></div>`;
+  mp.innerHTML = `<div class="relative inline-block"><img src="${escapeHtml(preview)}" class="max-h-40 rounded-lg"><button data-csp-click="ihWallClearMedia()" class="absolute top-1 right-1 bg-black/60 rounded-full p-1 hover:bg-red-600/80 transition"><i class="fas fa-times text-white text-xs"></i></button></div>`;
   ihWallUpdatePost();
 }
 
@@ -936,7 +940,7 @@ async function ihWallHandleImage(input) {
       ihWallUploadedImage = d;
       const mp = document.getElementById('ih-wall-media-preview');
       mp.classList.remove('hidden');
-      mp.innerHTML = `<div class="relative inline-block"><img src="${escapeHtml(d.image_url)}" class="max-h-40 rounded-lg"><button onclick="ihWallClearMedia()" class="absolute top-1 right-1 bg-black/60 rounded-full p-1 hover:bg-red-600/80 transition"><i class="fas fa-times text-white text-xs"></i></button></div>`;
+      mp.innerHTML = `<div class="relative inline-block"><img src="${escapeHtml(d.image_url)}" class="max-h-40 rounded-lg"><button data-csp-click="ihWallClearMedia()" class="absolute top-1 right-1 bg-black/60 rounded-full p-1 hover:bg-red-600/80 transition"><i class="fas fa-times text-white text-xs"></i></button></div>`;
       ihWallUpdatePost();
     }
   } catch(e) {}
@@ -1005,7 +1009,7 @@ function renderWallContent(p) {
     let text = escapeHtml(p.content);
     text = text.replace(/:([a-zA-Z0-9_]+):/g, function(match, code) {
       const url = window._customEmojiMap && window._customEmojiMap[code];
-      if (url) return '<img src="' + escapeHtml(url) + '" alt=":' + escapeHtml(code) + ':" class="inline-block w-5 h-5 object-contain align-middle" style="vertical-align:-3px">';
+      if (url) return '<img src="' + escapeHtml(url) + '" alt=":' + escapeHtml(code) + ':" class="inline-block w-5 h-5 object-contain align-middle" data-csp-style-44ef92906bbb>';
       return match;
     });
     // bold / italic / underline
@@ -1040,46 +1044,46 @@ function buildWallComposer() {
       <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-500/20 text-indigo-300 rounded-full text-xs font-medium">
         <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg>
         <span id="ih-wall-game-tag-name"></span>
-        <button onclick="ihWallClearGameTag()" class="ml-0.5 hover:text-red-400"><i class="fas fa-times text-xs"></i></button>
+        <button data-csp-click="ihWallClearGameTag()" class="ml-0.5 hover:text-red-400"><i class="fas fa-times text-xs"></i></button>
       </span>
     </div>
     <textarea id="ih-wall-input" rows="2" placeholder="Post on the wall..."
               class="w-full bg-transparent px-4 pt-3 pb-2 text-white text-sm focus:outline-none resize-none"
-              oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';ihWallUpdatePost()"></textarea>
+              data-csp-input="ihWallUpdatePost()"></textarea>
     <div id="ih-wall-media-preview" class="hidden px-4 pb-2"></div>
     <div class="px-4 py-2.5 border-t border-neutral-800">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-0.5">
-          <button type="button" onmousedown="event.preventDefault();ihWallFmt('bold')" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition" title="Bold">B</button>
-          <button type="button" onmousedown="event.preventDefault();ihWallFmt('italic')" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition" title="Italic">I</button>
-          <button type="button" onmousedown="event.preventDefault();ihWallFmt('underline')" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition" title="Underline">U</button>
+          <button type="button" data-prevent-mousedown-default data-csp-mousedown="ihWallFmt('bold')" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition" title="Bold">B</button>
+          <button type="button" data-prevent-mousedown-default data-csp-mousedown="ihWallFmt('italic')" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition" title="Italic">I</button>
+          <button type="button" data-prevent-mousedown-default data-csp-mousedown="ihWallFmt('underline')" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition" title="Underline">U</button>
           <div class="w-px h-4 bg-neutral-700 mx-1"></div>
           <label class="cursor-pointer flex items-center gap-1.5 text-gray-500 hover:text-green-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-medium transition" title="Photo">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
             <span class="hidden sm:inline">Photo</span>
-            <input type="file" id="ih-wall-image-input" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" onchange="ihWallHandleImage(this)">
+            <input type="file" id="ih-wall-image-input" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" data-csp-change="ihWallHandleImage(this)">
           </label>
-          <button onclick="ihWallToggleGif()" class="flex items-center gap-1.5 text-gray-500 hover:text-purple-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-bold transition" title="GIF">GIF</button>
-          <button onclick="ihWallToggleEmoji()" class="flex items-center gap-1.5 text-gray-500 hover:text-yellow-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Emoji">
+          <button data-csp-click="ihWallToggleGif()" class="flex items-center gap-1.5 text-gray-500 hover:text-purple-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-bold transition" title="GIF">GIF</button>
+          <button data-csp-click="ihWallToggleEmoji()" class="flex items-center gap-1.5 text-gray-500 hover:text-yellow-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Emoji">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             <span class="hidden sm:inline ml-0.5">Emoji</span>
           </button>
-          <button onclick="ihWallToggleGame()" class="flex items-center gap-1.5 text-gray-500 hover:text-indigo-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Tag a game">
+          <button data-csp-click="ihWallToggleGame()" class="flex items-center gap-1.5 text-gray-500 hover:text-indigo-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Tag a game">
             <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg>
             <span class="hidden sm:inline ml-0.5">Game</span>
           </button>
         </div>
-        <button id="ih-wall-post-btn" onclick="submitWallPost()" disabled
+        <button id="ih-wall-post-btn" data-csp-click="submitWallPost()" disabled
           class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg transition">Post</button>
       </div>
       <div id="ih-wall-emoji-picker" class="hidden mt-2 bg-neutral-800 border border-neutral-700 rounded-xl p-3 max-h-52 overflow-y-auto">
         <div class="flex gap-1 mb-2 border-b border-neutral-700 pb-2 flex-wrap">
-          <button onclick="ihWallShowEmojiCat('gaming',event)" class="ih-wall-emoji-cat text-xs px-2 py-1 rounded bg-neutral-700 text-white">🎮 Gaming</button>
-          <button onclick="ihWallShowEmojiCat('smileys',event)" class="ih-wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">😀 Faces</button>
-          <button onclick="ihWallShowEmojiCat('hands',event)" class="ih-wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">👍 Hands</button>
-          <button onclick="ihWallShowEmojiCat('hearts',event)" class="ih-wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">❤️ React</button>
-          <button onclick="ihWallShowEmojiCat('objects',event)" class="ih-wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">⚡ Misc</button>
-          <button onclick="ihWallShowEmojiCat('custom',event)" class="ih-wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">✨ Custom</button>
+          <button data-csp-click="ihWallShowEmojiCat('gaming',event)" class="ih-wall-emoji-cat text-xs px-2 py-1 rounded bg-neutral-700 text-white">🎮 Gaming</button>
+          <button data-csp-click="ihWallShowEmojiCat('smileys',event)" class="ih-wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">😀 Faces</button>
+          <button data-csp-click="ihWallShowEmojiCat('hands',event)" class="ih-wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">👍 Hands</button>
+          <button data-csp-click="ihWallShowEmojiCat('hearts',event)" class="ih-wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">❤️ React</button>
+          <button data-csp-click="ihWallShowEmojiCat('objects',event)" class="ih-wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">⚡ Misc</button>
+          <button data-csp-click="ihWallShowEmojiCat('custom',event)" class="ih-wall-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">✨ Custom</button>
         </div>
         <div id="ih-wall-emoji-grid" class="grid grid-cols-10 gap-0.5"></div>
         <div id="ih-wall-custom-emoji-grid" class="hidden grid grid-cols-8 gap-1"></div>
@@ -1088,7 +1092,7 @@ function buildWallComposer() {
         <div class="p-2 border-b border-neutral-700">
           <input type="text" id="ih-wall-gif-search" placeholder="Search GIFs..."
             class="w-full bg-neutral-900 border border-neutral-600 rounded-lg px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
-            oninput="ihWallSearchGifs(this.value)">
+            data-csp-input="ihWallSearchGifs(this.value)">
         </div>
         <div id="ih-wall-gif-results" class="grid grid-cols-3 gap-1 p-2 max-h-56 overflow-y-auto">
           <p class="col-span-3 text-gray-500 text-xs text-center py-4">Search or browse trending GIFs</p>
@@ -1098,7 +1102,7 @@ function buildWallComposer() {
       <div id="ih-wall-game-search" class="hidden mt-2">
         <input type="text" id="ih-wall-game-input" placeholder="Search for a game to tag..."
           class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500"
-          oninput="ihWallSearchGame(this.value)">
+          data-csp-input="ihWallSearchGame(this.value)">
       </div>
       <div id="ih-wall-game-results" class="hidden bg-neutral-900 border border-neutral-700 rounded-lg mt-1 max-h-48 overflow-y-auto z-50"></div>
     </div>
@@ -1108,8 +1112,8 @@ function buildWallComposer() {
 function renderWallPost(p, canManage) {
   const replies = (p.replies||[]).map(r => renderWallPost(r, canManage)).join('');
   const isReply = !!p.parent_id;
-  const deleteBtn = (p.is_mine || canManage) ? `<button onclick="deleteWallPost(${p.id},${p.parent_id||'null'})" class="text-gray-600 hover:text-red-400 transition text-xs"><i class="fas fa-trash"></i></button>` : '';
-  const pinBtn = canManage && !isReply ? `<button onclick="pinWallPost(${p.id}, ${!p.is_pinned})" class="text-gray-600 hover:text-amber-400 transition text-xs" title="${p.is_pinned ? 'Unpin' : 'Pin'}"><i class="fas fa-thumbtack"></i></button>` : '';
+  const deleteBtn = (p.is_mine || canManage) ? `<button data-csp-click="deleteWallPost(${p.id},${p.parent_id||'null'})" class="text-gray-600 hover:text-red-400 transition text-xs"><i class="fas fa-trash"></i></button>` : '';
+  const pinBtn = canManage && !isReply ? `<button data-csp-click="pinWallPost(${p.id}, ${!p.is_pinned})" class="text-gray-600 hover:text-amber-400 transition text-xs" title="${p.is_pinned ? 'Unpin' : 'Pin'}"><i class="fas fa-thumbtack"></i></button>` : '';
   return `
     <div class="wall-post px-4 py-3 ${isReply ? 'pl-10 bg-neutral-800/30' : ''}" id="ih-post-${p.id}">
       <div class="flex items-start gap-3">
@@ -1122,11 +1126,11 @@ function renderWallPost(p, canManage) {
           </div>
           ${renderWallContent(p)}
           <div class="flex items-center gap-3 mt-2">
-            <button onclick="likeWallPost(${p.id}, ${p.liked ? 'false' : 'true'})" id="ih-like-${p.id}"
+            <button data-csp-click="likeWallPost(${p.id}, ${p.liked ? 'false' : 'true'})" id="ih-like-${p.id}"
                     class="text-xs flex items-center gap-1 ${p.liked ? 'text-rose-400' : 'text-gray-600 hover:text-rose-400'} transition">
               <i class="fas fa-heart"></i><span id="ih-like-count-${p.id}">${p.like_count||0}</span>
             </button>
-            <button onclick="showReplyBox(${p.id})" class="text-xs text-gray-600 hover:text-indigo-400 transition"><i class="fas fa-reply mr-1"></i>Reply</button>
+            <button data-csp-click="showReplyBox(${p.id})" class="text-xs text-gray-600 hover:text-indigo-400 transition"><i class="fas fa-reply mr-1"></i>Reply</button>
             ${deleteBtn}
             ${pinBtn}
           </div>
@@ -1134,8 +1138,8 @@ function renderWallPost(p, canManage) {
             <textarea id="ih-reply-text-${p.id}" rows="2" placeholder="Write a reply..."
                       class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none transition resize-none"></textarea>
             <div class="flex gap-2 mt-1.5">
-              <button onclick="submitReply(${p.id})" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold transition">Reply</button>
-              <button onclick="document.getElementById('ih-reply-box-${p.id}').classList.add('hidden')" class="px-3 py-1 text-gray-500 hover:text-white text-xs transition">Cancel</button>
+              <button data-csp-click="submitReply(${p.id})" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold transition">Reply</button>
+              <button data-close-modal="ih-reply-box-${p.id}" class="px-3 py-1 text-gray-500 hover:text-white text-xs transition">Cancel</button>
             </div>
           </div>
         </div>
@@ -1158,7 +1162,7 @@ async function submitWallPost() {
     });
     const data = await res.json();
     if (data.ok) {
-      if (ta) { ta.value = ''; ta.style.height = 'auto'; }
+      if (ta) { ta.value = ''; cspSetStyle(ta, 'height', 'auto'); }
       ihWallClearMedia();
       ihWallClearGameTag();
       ihWallSelectedGame = null;
@@ -1328,7 +1332,7 @@ async function adminDeleteGame() {
   const res = await csrfFetch(`/ql/api/indie-heroes/${_ihSlug}/delete/`, { method: 'DELETE' });
   const data = await res.json();
   if (data.ok) {
-    window.location.href = '/ql/indie-heroes/';
+    window.location.href = '/indie-heroes/';
   } else {
     alert(data.error || 'Delete failed.');
   }

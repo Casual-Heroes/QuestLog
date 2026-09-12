@@ -76,6 +76,114 @@ class SoulslikeCollectionItemTests(SimpleTestCase):
                 )
                 self.assertIn('ITEM_FADE_MS + 50', source)
 
+    def test_combined_overlay_reveals_dynamic_sections_with_removable_class(self):
+        source = (
+            Path(__file__).parent
+            / 'questlog_web/templates/questlog_web/sl_overlay_combined.html'
+        ).read_text(encoding='utf-8')
+
+        self.assertIn('.section-hidden { display:none; }', source)
+        self.assertIn(
+            '<div class="section section-hidden" id="boss-section">', source
+        )
+        self.assertIn(
+            '<div class="section section-hidden" id="items-section">', source
+        )
+        for section_id in ('boss-section', 'items-section'):
+            self.assertIn(
+                f"document.getElementById('{section_id}').classList.remove("
+                "'section-hidden')",
+                source,
+            )
+            self.assertIn(
+                f"document.getElementById('{section_id}').classList.add("
+                "'section-hidden')",
+                source,
+            )
+        self.assertNotIn('data-csp-style-6aa34d7432e7', source)
+
+    def test_combined_overlay_loads_runtime_style_helper_and_limits_polling(self):
+        source = (
+            Path(__file__).parent
+            / 'questlog_web/templates/questlog_web/sl_overlay_combined.html'
+        ).read_text(encoding='utf-8')
+
+        helper = "{% static 'questlog_web/csp_event_bindings.js' %}"
+        self.assertIn('{% load static %}', source)
+        self.assertIn('<meta name="csp-nonce"', source)
+        self.assertIn(helper, source)
+        self.assertLess(source.index(helper), source.index('cspSetStyle(bar,'))
+        self.assertIn('var loadInFlight = false;', source)
+        self.assertIn('if (loadInFlight) return;', source)
+        self.assertIn('setInterval(load, 3000);', source)
+        self.assertNotIn('setInterval(load, 1000)', source)
+
+    def test_combined_overlay_shows_latest_boss_kills_not_highest_tier(self):
+        source = (
+            Path(__file__).parent
+            / 'questlog_web/templates/questlog_web/sl_overlay_combined.html'
+        ).read_text(encoding='utf-8')
+
+        self.assertIn(
+            "(Number(b.display_order)||0) - (Number(a.display_order)||0)",
+            source,
+        )
+        self.assertIn(
+            "(Number(b.defeated_at)||0) - (Number(a.defeated_at)||0)",
+            source,
+        )
+        self.assertNotIn('tierOrder[a.tier]', source)
+
+    def test_listener_boss_reconciliation_preserves_defeat_order(self):
+        source = (
+            Path(__file__).parent
+            / 'questlog_web/views_soulslike.py'
+        ).read_text(encoding='utf-8')
+
+        self.assertIn("'preserve_order': 1 if is_listener_request else 0", source)
+        self.assertIn('THEN COALESCE(defeated_at, :ts)', source)
+        self.assertIn('THEN COALESCE(display_order, :display_order)', source)
+        self.assertIn('if is_listener_request:', source)
+
+    def test_run_collection_defaults_to_needs_and_explains_state(self):
+        source = (
+            Path(__file__).parent
+            / 'questlog_web/templates/questlog_web/sl_run_detail.html'
+        ).read_text(encoding='utf-8')
+
+        self.assertIn("var currentFilter    = 'pending';", source)
+        self.assertIn('id="collection-needed-count"', source)
+        self.assertIn('id="collection-owned-count"', source)
+        self.assertIn('id="collection-progress-bar"', source)
+        self.assertIn('id="item-search"', source)
+        self.assertIn("item.collected?'Owned':'Need'", source)
+        self.assertIn('Want to Get stays separate from Owned', source)
+
+    def test_standalone_overlays_load_dependencies_and_poll_safely(self):
+        template_dir = (
+            Path(__file__).parent
+            / 'questlog_web/templates/questlog_web'
+        )
+        helper = "{% static 'questlog_web/csp_event_bindings.js' %}"
+
+        for template_name in (
+            'sl_overlay_hollow.html',
+            'sl_overlay_deaths.html',
+            'sl_overlay_mortality.html',
+            'sl_overlay_collection.html',
+        ):
+            source = (template_dir / template_name).read_text(encoding='utf-8')
+            with self.subTest(template=template_name):
+                self.assertIn('{% load static %}', source)
+                self.assertIn('<meta name="csp-nonce"', source)
+                self.assertIn(helper, source)
+                self.assertLess(source.index(helper), source.index('cspSetStyle('))
+                self.assertIn('loadInFlight = false;', source)
+                self.assertIn('if (loadInFlight) return;', source)
+                self.assertIn('setInterval(load, 3000);', source)
+                self.assertNotIn('setInterval(load, 1000)', source)
+                self.assertIn('console.warn(err);', source)
+
     def test_run_tracker_labels_binding_runes(self):
         source = (
             Path(__file__).parent
@@ -157,6 +265,21 @@ class SoulslikeCollectionItemTests(SimpleTestCase):
         )
 
         self.assertEqual(items, supplied)
+
+    def test_same_main_and_minor_fortune_collapses_to_one_collectible(self):
+        db = _BuildDb(('Spellsword', 'Spellsword'))
+        supplied = [
+            {'item_type': 'fortune', 'item_name': 'Spellsword'},
+            {'item_type': 'minor_fortune', 'item_name': 'Spellsword'},
+        ]
+
+        items = _merge_linked_err_fortunes(
+            db, supplied, build_id=12, user_id=4, game_mode='err'
+        )
+
+        self.assertEqual(items, [
+            {'item_type': 'fortune', 'item_name': 'Spellsword'},
+        ])
 
     def test_unsaved_client_selection_wins_over_linked_build(self):
         db = _BuildDb(('Sentinel', 'Brave'))

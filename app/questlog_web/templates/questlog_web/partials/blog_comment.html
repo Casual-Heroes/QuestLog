@@ -38,23 +38,24 @@
     {% if comment.is_deleted %}
     <p class="text-sm text-gray-600 italic">[deleted]</p>
     {% else %}
-    <p class="text-sm text-gray-300 whitespace-pre-wrap">{{ comment.content }}</p>
+    <p class="text-sm text-gray-300 whitespace-pre-wrap"
+       data-inline-markdown>{{ comment.content }}</p>
 
     {# Actions #}
     <div class="flex items-center gap-3 mt-2 text-xs text-gray-500">
       {% if web_user %}
-      <button onclick="likeComment({{ comment.id }}, this)"
+      <button data-csp-click="likeComment({{ comment.id }}, this)"
               class="flex items-center gap-1 hover:text-violet-400 transition-colors"
               data-liked="{{ comment.liked|yesno:'1,0' }}">
         <i class="fas fa-heart {% if comment.liked %}text-violet-400{% endif %}"></i>
         <span class="like-count-{{ comment.id }}">{{ comment.like_count }}</span>
       </button>
       {% if depth == 0 %}
-      <button onclick="toggleReply({{ comment.id }})"
+      <button data-csp-click="toggleReply({{ comment.id }})"
               class="hover:text-violet-400 transition-colors">Reply</button>
       {% endif %}
       {% if web_user.id == comment.author.id or web_user.is_admin %}
-      <button onclick="deleteComment({{ comment.id }})"
+      <button data-csp-click="deleteComment({{ comment.id }})"
               class="hover:text-red-400 transition-colors ml-auto">Delete</button>
       {% endif %}
       {% else %}
@@ -72,10 +73,10 @@
                 placeholder="Write a reply..." maxlength="1000"
                 class="w-full px-3 py-2 bg-neutral-800 border border-neutral-700 rounded-lg text-sm text-white placeholder-gray-500 resize-none focus:outline-none focus:border-violet-500 transition-colors"></textarea>
       <div class="flex justify-end mt-1.5 gap-2">
-        <button onclick="toggleReply({{ comment.id }})"
+        <button data-csp-click="toggleReply({{ comment.id }})"
                 class="px-3 py-1 text-xs text-gray-400 hover:text-white transition-colors">Cancel</button>
         <button id="reply-submit-{{ comment.id }}"
-                onclick="submitComment({{ comment.id }})"
+                data-csp-click="submitComment({{ comment.id }})"
                 class="px-3 py-1 bg-violet-600 hover:bg-violet-500 text-white text-xs rounded transition-colors">
           Reply
         </button>

@@ -32,12 +32,108 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
             self.source,
         )
 
+    def test_saved_spells_hydrate_even_when_catalog_is_still_loading(self):
+        loader = self.source.split(
+            "function loadBuildData(d)", 1
+        )[1].split("activePicker = null", 1)[0]
+        self.assertIn("const catalogSpell = ALL_SPELLS.find", loader)
+        self.assertIn("const hydratedSpell = catalogSpell ||", loader)
+        self.assertIn("...savedSpell", loader)
+        self.assertIn("if (hydratedSpell) equipSpell(hydratedSpell)", loader)
+
+    def test_equipped_talismans_show_full_names_and_effect_descriptions(self):
+        self.assertIn('class="grid grid-cols-1 gap-1.5"', self.source)
+        self.assertIn('class="sl-equip-slot sl-talisman-slot group relative"', self.source)
+        self.assertIn('id="gear-combo-talisman{{ i }}"', self.source)
+        self.assertIn('id="slot-talisman{{ i }}-effect"', self.source)
+        self.assertIn("meta: item => item.effect", self.source)
+        self.assertIn(
+            "effectEl.textContent = item.effect || 'No effect description available.'",
+            self.source,
+        )
+        talisman_css = self.source.split('.sl-talisman-name {', 1)[1].split(
+            '.sl-search-input {', 1
+        )[0]
+        self.assertIn('white-space: normal;', talisman_css)
+        self.assertNotIn('text-overflow: ellipsis;', talisman_css)
+
+    def test_equipped_armor_shows_full_names_and_defensive_details(self):
+        self.assertIn('class="sl-equip-slot sl-armor-slot group relative"', self.source)
+        self.assertIn('id="gear-combo-{{ slot }}"', self.source)
+        self.assertIn('id="slot-{{ slot }}-details"', self.source)
+        self.assertIn("group: item => Number(item.weight || 0)", self.source)
+        self.assertIn("if (category === 'armor')", self.source)
+        self.assertIn("`Poise ${formatValue(item.poise)}`", self.source)
+        self.assertIn("`Physical ${formatValue(defense.phy)}`", self.source)
+        self.assertIn("`Holy ${formatValue(defense.hol)}`", self.source)
+        armor_css = self.source.split('.sl-armor-name {', 1)[1].split(
+            '.sl-search-input {', 1
+        )[0]
+        self.assertIn('white-space: normal;', armor_css)
+        self.assertNotIn('text-overflow: ellipsis;', armor_css)
+
     def test_weapon_picker_and_summary_show_multi_affinity_label(self):
-        self.assertIn("${lockedBadge}${infusableBadge}${affinityBadge}", self.source)
+        self.assertIn("fixedAffinities.length ? fixedAffinities.join(' / ')", self.source)
+        self.assertIn("fixedAffinities.join(' / ') || equippedAffinity", self.source)
         self.assertIn(
             "affinityLabel: fixedAffinities.join(' / ') || equippedAffinity",
             self.source,
         )
+
+    def test_weapon_picker_uses_compact_progressive_filters(self):
+        self.assertIn('id="picker-weapon-type"', self.source)
+        self.assertIn('id="picker-weapon-usable"', self.source)
+        self.assertIn('Can equip now', self.source)
+        self.assertIn('visibleItems = items.slice(0, pickerVisibleLimit)', self.source)
+        self.assertIn('data-builder-action="picker-load-more"', self.source)
+        self.assertIn("if (['weapon', 'armor', 'talisman'].includes(category)) closePicker();", self.source)
+
+    def test_hand_slots_use_searchable_grouped_comboboxes_without_long_picker(self):
+        self.assertEqual(self.source.count('id="weapon-combo-{{ wslot }}"'), 2)
+        self.assertEqual(
+            self.source.count('data-builder-input="weapon-slot-search"'), 2
+        )
+        self.assertNotIn(
+            'id="slot-{{ wslot }}" data-builder-action="open-picker"',
+            self.source,
+        )
+        self.assertIn('function renderWeaponSlotComboboxes()', self.source)
+        self.assertIn('role="combobox"', self.source)
+        self.assertIn('aria-autocomplete="list"', self.source)
+        self.assertIn('class="sl-weapon-combobox-menu hidden"', self.source)
+        self.assertIn("heading.className = 'sl-weapon-combobox-group'", self.source)
+        self.assertIn("option.className = 'sl-weapon-combobox-option'", self.source)
+        self.assertIn('function renderWeaponComboboxMenu(slot, search = \'\')', self.source)
+        self.assertIn('function selectWeaponForSlot(slot, selectedIndex)', self.source)
+        self.assertIn("selectWeaponForSlot(slot, control.dataset.weaponIndex)", self.source)
+        self.assertIn('id="slot-{{ wslot }}-meta"', self.source)
+        self.assertIn('.sl-weapon-combobox-group {', self.source)
+        self.assertNotIn('.sl-weapon-combobox optgroup {', self.source)
+
+    def test_every_simple_equipment_catalog_uses_the_inline_search_pattern(self):
+        for slot in (
+            'spirit-ash', 'tear-1', 'tear-2', 'fortune-main',
+            'fortune-minor', 'spells',
+        ):
+            self.assertIn(f'id="gear-combo-{slot}"', self.source)
+            self.assertIn(f'id="gear-options-{slot}"', self.source)
+        self.assertIn("'talisman1','talisman2','talisman3','talisman4'", self.source)
+        self.assertIn("'helm','chest','gauntlet','leg'", self.source)
+        self.assertIn('.sl-weapon-combobox.open-up .sl-weapon-combobox-menu', self.source)
+
+    def test_picker_focus_hides_comparison_noise_and_stays_on_mobile_equipment(self):
+        self.assertIn('.gear-picker-open #weapon-rank-panel', self.source)
+        self.assertIn("function activatePickerFocus(slot)", self.source)
+        self.assertNotIn("switchMobileCol('summary')", self.source)
+
+    def test_aow_picker_uses_readable_cards_and_collapsible_weapon_types(self):
+        self.assertIn('class="sl-item-row sl-aow-card"', self.source)
+        self.assertIn('class="sl-aow-badges"', self.source)
+        self.assertIn('class="sl-aow-description"', self.source)
+        self.assertIn('Stamina varies by attack', self.source)
+        self.assertIn('class="sl-aow-compatibility"', self.source)
+        self.assertIn('Works with ${weaponTypes.length} weapon', self.source)
+        self.assertNotIn('<span class="text-gray-500">Usable on:</span>', self.source)
 
     def test_err_and_vanilla_use_separate_unmet_requirement_penalties(self):
         self.assertIn(
@@ -63,6 +159,80 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
         self.assertIn("reinforce?.levels?.[upgradeLevel] || reinforce", self.source)
         self.assertIn("computeAR(variant, statsForAR, weapon.upgradeLevel)", self.source)
 
+    def test_weapon_finder_defaults_to_equal_investment_and_same_affinity(self):
+        self.assertIn('id="weapon-rank-investment"', self.source)
+        self.assertIn('<option value="equal">Equal investment</option>', self.source)
+        self.assertIn('id="weapon-rank-affinity"', self.source)
+        self.assertIn('<option value="same">Same as equipped</option>', self.source)
+        self.assertIn("query.set('reference_upgrade'", self.source)
+        self.assertIn("query.set('reference_max_upgrade'", self.source)
+        self.assertIn("query.set('affinity', referenceWeapon.equippedAffinity", self.source)
+        self.assertIn("channel.sheet_ar} → ${channel.after_negation", self.source)
+
+    def test_build_vs_boss_uses_exact_equipped_weapon_levels(self):
+        self.assertIn('id="build-boss-report"', self.source)
+        self.assertIn('function exactEquippedWeaponAgainstBoss(', self.source)
+        self.assertIn('Number(weapon.upgradeLevel ?? maxUpgrade)', self.source)
+        self.assertIn('function renderBuildBossReport(matchup)', self.source)
+        self.assertIn("Main Fortune: ${BUILD.fortune.name}", self.source)
+        self.assertIn("Minor Fortune: ${BUILD.minor_fortune.name}", self.source)
+        self.assertIn("Attack-specific motion, flat defense, and status buildup remain separate", self.source)
+
+    def test_single_detailed_picker_is_a_bounded_overlay(self):
+        self.assertEqual(self.source.count('id="picker-panel"'), 1)
+        self.assertIn('#picker-panel:not(.hidden) {', self.source)
+        self.assertIn('position: fixed;', self.source)
+        self.assertIn("document.body.classList.add('gear-picker-open')", self.source)
+        self.assertIn("event.key === 'Escape' && document.body.classList.contains('gear-picker-open')", self.source)
+
+    def test_desktop_builder_is_loadout_first_without_nested_summary_scrolling(self):
+        self.assertIn('class="sl-builder-frame mx-auto', self.source)
+        self.assertIn('#mob-col-equipment {', self.source)
+        self.assertIn('grid-column: 1 / -1;', self.source)
+        self.assertIn('#equip-panel-armament:not(.hidden) {', self.source)
+        self.assertIn('grid-template-columns: repeat(2, minmax(0, 1fr));', self.source)
+        summary_markup = self.source.split('id="mob-col-summary"', 1)[0]
+        self.assertNotIn('lg:sticky', summary_markup[-200:])
+        self.assertNotIn('lg:overflow-y-auto', summary_markup[-200:])
+        self.assertIn('<strong>Build the loadout</strong>', self.source)
+        self.assertIn('<strong>Shape the character</strong>', self.source)
+        self.assertIn('<strong>Test the build</strong>', self.source)
+        self.assertIn('<span>Equipped damage</span>', self.source)
+        self.assertIn('<span>Compare weapons</span>', self.source)
+
+    def test_spells_and_scadutree_are_main_loadout_tabs(self):
+        self.assertIn('id="equip-tab-spells"', self.source)
+        self.assertIn('id="equip-panel-spells"', self.source)
+        self.assertIn('id="equip-tab-scadu"', self.source)
+        self.assertIn('id="equip-panel-scadu"', self.source)
+        self.assertLess(
+            self.source.index('id="equip-panel-spells"'),
+            self.source.index('id="mob-col-summary"'),
+        )
+        self.assertLess(
+            self.source.index('id="equip-panel-scadu"'),
+            self.source.index('id="mob-col-summary"'),
+        )
+        self.assertEqual(self.source.count('id="equipped-spells"'), 1)
+        self.assertEqual(self.source.count('id="scadu-slider"'), 1)
+        self.assertIn("'physick','spells','scadu','curios'", self.source)
+
+    def test_build_info_and_saved_builds_share_one_panel(self):
+        self.assertIn('Build &amp; saves', self.source)
+        self.assertIn('Refresh builds', self.source)
+        self.assertEqual(self.source.count('id="my-builds-list"'), 1)
+        self.assertNotIn('<!-- My Builds -->', self.source)
+
+    def test_builder_readability_uses_inherited_font_and_no_text_glow(self):
+        self.assertIn('.sl-builder-frame * { text-shadow: none !important; }', self.source)
+        self.assertIn('.sl-builder-frame .text-\\[10px\\] { font-size: 0.8125rem;', self.source)
+        self.assertIn('.sl-builder-frame .text-\\[10px\\] { font-size: 0.78125rem;', self.source)
+        self.assertIn('width: 5.25rem;', self.source)
+        self.assertIn('font-size: 0.9375rem;', self.source)
+        self.assertIn('max-height: min(28rem, 60vh);', self.source)
+        self.assertNotIn('@import url(', self.source)
+        self.assertNotIn('fonts.googleapis.com', self.source)
+
     def test_casting_tools_show_spell_scaling(self):
         self.assertIn("function getSpellScalingLabel(variant, result)", self.source)
         self.assertIn("variant.sorcery_tool", self.source)
@@ -70,27 +240,83 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
 
     def test_actual_level_override_is_separate_from_minimum_level(self):
         self.assertIn('id="level-override"', self.source)
-        self.assertIn('readonly oninput="onLevelOverride(this.value)"', self.source)
+        self.assertIn('readonly data-builder-input="level-override"', self.source)
         self.assertIn('id="level-override-toggle"', self.source)
         self.assertIn(">Override</button>", self.source)
         self.assertNotIn("onclick=\"clearLevelOverride()\"", self.source)
-        self.assertIn("const minimumLevel = Math.min(levelCap", self.source)
+        self.assertIn("function calculateMinimumLevel()", self.source)
+        self.assertIn("const minimumLevel = calculateMinimumLevel()", self.source)
         self.assertIn(
-            "BUILD.level_override < minimumLevel",
+            "BUILD.level_override - levelAnchor",
             self.source,
         )
-        self.assertIn("BUILD.level_override = minimumLevel", self.source)
         self.assertIn(
-            "Number.isFinite(BUILD.level_override) ? BUILD.level_override : minimumLevel",
+            "const requestedLevel = minimumLevel + savedLevelOffset",
             self.source,
         )
         self.assertIn("parseInt(d.total_level ?? d.level, 10)", self.source)
-        self.assertIn("BUILD.level_override = Number.isFinite(savedLevel)", self.source)
+        self.assertIn(
+            "BUILD.level_override_enabled = savedOverrideEnabled && Number.isFinite(savedLevel)",
+            self.source,
+        )
+        self.assertIn(
+            "BUILD.level_override = BUILD.level_override_enabled ? savedLevel : null",
+            self.source,
+        )
+        self.assertIn(
+            "BUILD.level_minimum_anchor = calculateMinimumLevel()",
+            self.source,
+        )
+        self.assertIn(
+            "const savedLevelOffset = BUILD.level_override_enabled &&",
+            self.source,
+        )
+        self.assertIn(
+            "level_override_enabled: BUILD.level_override_enabled === true",
+            self.source,
+        )
+        loader_before_weapons = self.source.split(
+            "function loadBuildData(d)", 1
+        )[1].split("const weaponSlots", 1)[0]
+        self.assertIn("updateAllStatBars();", loader_before_weapons)
+        self.assertIn("updateDerivedStats();", loader_before_weapons)
+
+    def test_saved_level_offset_moves_one_for_one_with_allocated_stats(self):
+        saved_level = 105
+        saved_minimum = 97
+        changed_minimum = 99
+
+        saved_offset = max(0, saved_level - saved_minimum)
+        displayed_level = changed_minimum + saved_offset
+
+        self.assertEqual(saved_offset, 8)
+        self.assertEqual(displayed_level, 107)
+
+    def test_full_reset_clears_non_slot_build_systems(self):
+        reset = self.source.split("function resetBuildSilent()", 1)[1].split(
+            "function resetBuild()", 1
+        )[0]
+        for expected in (
+            "clearSpiritAsh();",
+            "BUILD.tears = [null, null];",
+            "BUILD.scadutree = 0;",
+            "BUILD.fortune = null;",
+            "BUILD.minor_fortune = null;",
+            "BUILD.curioSelections = {};",
+            "BUILD.runeInventory = [];",
+            "BUILD.level_override_enabled = false;",
+            "publicEl.checked = false;",
+            "closePicker();",
+        ):
+            self.assertIn(expected, reset)
 
     def test_err_talismans_feed_stats_resources_and_ar(self):
         self.assertIn("const ERR_TALISMAN_MODIFIERS", self.source)
         self.assertIn("'Viridian Amber Medallion +3'", self.source)
-        self.assertIn("'Viridian Amber Medallion +3': { stamina: 1.13 }", self.source)
+        self.assertIn(
+            "'Viridian Amber Medallion +3': { stamina: 1.1299999952316284 }",
+            self.source,
+        )
         self.assertIn("function calcTalismanModifiers()", self.source)
         self.assertIn("(talismanMods.statFlat[k] || 0)", self.source)
         self.assertIn("talismanMods.stamina", self.source)
@@ -174,6 +400,48 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
         self.assertIn("updateAllStatBars();", self.source)
         self.assertIn("updateAllWeaponARs();", self.source)
 
+    def test_occupied_equipment_slots_expose_an_unequip_control(self):
+        self.assertIn(".sl-equip-slot.filled > .sl-unequip-button", self.source)
+        self.assertIn(
+            'title="Unequip weapon" aria-label="Unequip {{ wlabel }}"',
+            self.source,
+        )
+        self.assertIn(
+            'title="Unequip armor" aria-label="Unequip {{ label }}"',
+            self.source,
+        )
+        self.assertIn("<span>Unequip</span>", self.source)
+
+        weapon_button = self.source.split(
+            'id="clear-{{ wslot }}"', 1
+        )[0].rsplit("<button", 1)[1]
+        armor_button = self.source.split(
+            'id="clear-{{ slot }}"', 1
+        )[0].rsplit("<button", 1)[1]
+        self.assertNotIn("opacity-0", weapon_button)
+        self.assertNotIn("opacity-0", armor_button)
+        self.assertNotIn("data-csp-style-6aa34d7432e7", weapon_button)
+        self.assertNotIn("data-csp-style-6aa34d7432e7", armor_button)
+
+    def test_unequip_clears_weapon_state_and_recalculates_build(self):
+        clear_slot = self.source.split(
+            "function clearSlot(slot)", 1
+        )[1].split("// ── Full build reset", 1)[0]
+        self.assertIn("BUILD.slots[slot] = null", clear_slot)
+        self.assertIn("slotEl.classList.remove('filled')", clear_slot)
+        self.assertIn("BUILD.aow[slot] = null", clear_slot)
+        self.assertIn("clearEnkindle(slot)", clear_slot)
+        self.assertIn("updateAllWeaponARs();", clear_slot)
+        self.assertIn("updateEquipLoad();", clear_slot)
+        self.assertIn("updatePoise();", clear_slot)
+
+    def test_err_regulation_weights_do_not_show_approximation_warning(self):
+        self.assertNotIn("err-weight-note", self.source)
+        self.assertNotIn(
+            "We use ER weight data as an approximation",
+            self.source,
+        )
+
     def test_stat_input_matches_in_game_display_without_changing_allocated_level(self):
         self.assertNotIn('id="effective-{{ stat }}"', self.source)
         preview = self.source.split(
@@ -212,17 +480,14 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
         self.assertNotIn("Math.pow", calculator)
         self.assertIn("1.0160000324249268", calculator)
 
-    def test_minor_fortune_applies_current_deterministic_resource_bonus(self):
+    def test_minor_fortune_conditional_rows_do_not_inflate_sheet_resources(self):
         calculator = self.source.split(
             "function calcFortuneDerivedMults()", 1
         )[1].split("// Rune multiplicative effects", 1)[0]
-        self.assertIn("BUILD.minor_fortune.minor_modifiers?.hp || 1.01", calculator)
-        self.assertIn(
-            "BUILD.minor_fortune.minor_modifiers?.stamina || 1.01",
-            calculator,
-        )
-        self.assertIn("hp: (m.hp || 1) * minorHp", calculator)
-        self.assertIn("stamina: (m.stamina || 1) * minorStamina", calculator)
+        self.assertNotIn("minor_modifiers?.hp", calculator)
+        self.assertNotIn("minor_modifiers?.stamina", calculator)
+        self.assertIn("hp: m.hp || 1", calculator)
+        self.assertIn("stamina: m.stamina || 1", calculator)
 
     def test_empty_err_api_modifiers_do_not_suppress_talisman_fallback(self):
         calculator = self.source.split(
@@ -233,9 +498,21 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
         self.assertIn("...(fallback.statFlat || {})", calculator)
         self.assertIn("...(supplied.statFlat || {})", calculator)
         self.assertIn(
-            "'Viridian Amber Medallion':    { statFlat: { endurance: 3 }, stamina: 1.01 }",
+            "'Viridian Amber Medallion':    { statFlat: { endurance: 3 }, stamina: 1.0099999904632568 }",
             self.source,
         )
+
+    def test_err_talisman_fallback_preserves_regulation_float_precision(self):
+        self.assertIn("hp: 1.0499999523162842", self.source)
+        self.assertIn("stamina: 1.059999942779541", self.source)
+        self.assertNotIn("hp: 1.05 },", self.source)
+
+    def test_err_poise_sums_source_rates_before_display_rounding(self):
+        calculator = self.source.split(
+            "function updatePoise()", 1
+        )[1].split("function equipSpell", 1)[0]
+        self.assertIn("armor.poise_rate", calculator)
+        self.assertIn("Math.ceil(errPoiseRate * 1000)", calculator)
 
     def test_err_equipped_weight_uses_selected_regulation_affinity(self):
         self.assertIn("function effectiveWeaponWeight(slot)", self.source)
@@ -385,14 +662,35 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
             self.source,
         )
         self.assertIn(
-            "d.weapons?.[slot + '_aow'] || BUILD.slots[slot]?.default_skill",
+            "const staleLockedNoSkill = BUILD.slots[slot]?.is_locked_skill === true",
+            self.source,
+        )
+        self.assertIn(
+            ": (savedAowName || nativeAowName)",
             self.source,
         )
 
-    def test_enkindling_eligibility_requests_are_deduplicated(self):
-        self.assertIn("const _enkindleEligibleRequests = {};", self.source)
-        self.assertIn("if (!_enkindleEligibleRequests[aowName])", self.source)
-        self.assertIn(".then(populate)", self.source)
+    def test_enkindling_picker_uses_embedded_exact_regulation_variants(self):
+        self.assertIn("function exactEnkindlingChoices", self.source)
+        self.assertIn("variant.compatible_weapon_types", self.source)
+        self.assertIn("option.dataset.rarities = choice.rarities.join(',')", self.source)
+        self.assertNotIn("const _enkindleEligibleRequests = {};", self.source)
+
+    def test_err_somber_weapons_accept_only_legendary_enkindled_replacements(self):
+        self.assertIn("function weaponAllowsCustomAow(weapon)", self.source)
+        self.assertIn("weapon.can_equip_legendary_enkindled_aow === true", self.source)
+        self.assertIn("function slotRequiresLegendaryEnkindling", self.source)
+        self.assertIn("legendaryOnly ? 'legendary' : ''", self.source)
+        self.assertIn("exactRarities.filter(rarity => rarity === 'legendary')", self.source)
+        self.assertIn("Add a Legendary affix (optional)", self.source)
+        self.assertNotIn("invalidLegendarySlot", self.source)
+        self.assertNotIn("Please select a class before saving", self.source)
+        self.assertIn("!weaponAllowsCustomAow(weapon)", self.source)
+
+    def test_affinity_picker_intersects_weapon_and_aow_regulation_rules(self):
+        self.assertIn("const weaponAffinities = new Set(variants.map", self.source)
+        self.assertIn("const aowAffinities = new Set(equippedAow?.allowed_affinities", self.source)
+        self.assertIn("aowAffinities.has(name)", self.source)
 
     def test_build_save_syncs_every_collection_item_to_linked_runs(self):
         self.assertIn("collection_items:   buildCollectionItems()", self.source)

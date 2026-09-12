@@ -1,0 +1,22 @@
+<div class="w-full overflow-x-auto pb-1" data-ms2-primary-nav>
+<nav class="flex min-w-max gap-2" aria-label="Mortal Shell II tools">
+  <a href="{% url 'questlog_web_soulslike_mortal_shell_2' %}" class="rounded-lg border px-3 py-2 text-xs font-bold transition {% if active_page == 'soulslike_mortal_shell_2' %}border-red-500 bg-red-950/50 text-red-200{% else %}border-neutral-700 text-gray-400 hover:border-red-600 hover:text-white{% endif %}">Overview</a>
+  <a href="{% url 'questlog_web_database_ms2' %}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-400 transition hover:border-red-600 hover:text-white">Game Database</a>
+  {% if integration.weapons_ready %}
+  <a href="{% url 'questlog_web_ms2_weapons' %}" class="rounded-lg border px-3 py-2 text-xs font-bold transition {% if active_page == 'soulslike_mortal_shell_2_weapons' %}border-red-500 bg-red-950/50 text-red-200{% else %}border-neutral-700 text-gray-400 hover:border-red-600 hover:text-white{% endif %}">Weapons</a>
+  {% else %}
+  <a href="{% url 'questlog_web_ms2_weapons' %}" class="rounded-lg border px-3 py-2 text-xs font-bold transition {% if active_page == 'soulslike_mortal_shell_2_weapons' %}border-red-500 bg-red-950/50 text-red-200{% else %}border-neutral-800 text-gray-600 hover:border-red-800 hover:text-gray-300{% endif %}">Weapons</a>
+  {% endif %}
+  {% if integration.bosses_ready %}
+  <a href="{% url 'questlog_web_ms2_bosses' %}" class="rounded-lg border px-3 py-2 text-xs font-bold transition {% if active_page == 'soulslike_mortal_shell_2_bosses' %}border-red-500 bg-red-950/50 text-red-200{% else %}border-neutral-700 text-gray-400 hover:border-red-600 hover:text-white{% endif %}">Bosses</a>
+  {% else %}
+  <span class="cursor-not-allowed rounded-lg border border-neutral-800 px-3 py-2 text-xs font-bold text-gray-700" title="Opens after the current data package is mapped">Bosses</span>
+  {% endif %}
+  {% if integration.shells_ready %}<a href="{% url 'questlog_web_ms2_shells' %}" class="rounded-lg border px-3 py-2 text-xs font-bold transition {% if active_page == 'soulslike_mortal_shell_2_shells' %}border-red-500 bg-red-950/50 text-red-200{% else %}border-neutral-700 text-gray-400 hover:border-red-600 hover:text-white{% endif %}">Shells</a>{% endif %}
+  {% if integration.tarstones_ready %}<a href="{% url 'questlog_web_ms2_tarstones' %}" class="rounded-lg border px-3 py-2 text-xs font-bold transition {% if active_page == 'soulslike_mortal_shell_2_tarstones' %}border-red-500 bg-red-950/50 text-red-200{% else %}border-neutral-700 text-gray-400 hover:border-red-600 hover:text-white{% endif %}">Tarstones</a>{% endif %}
+  {% if integration.items_ready %}<a href="{% url 'questlog_web_ms2_items' %}" class="rounded-lg border px-3 py-2 text-xs font-bold transition {% if active_page == 'soulslike_mortal_shell_2_items' %}border-red-500 bg-red-950/50 text-red-200{% else %}border-neutral-700 text-gray-400 hover:border-red-600 hover:text-white{% endif %}">Items</a>{% endif %}
+  {% if web_user %}<a href="{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2" class="rounded-lg border px-3 py-2 text-xs font-bold transition {% if active_page == 'soulslike_mortal_shell_2_builder' %}border-red-500 bg-red-950/50 text-red-200{% else %}border-neutral-700 text-gray-300 hover:border-red-600 hover:text-white{% endif %}"><i class="fas fa-shield-halved mr-1" aria-hidden="true"></i>Build planner</a><a href="{% url 'questlog_web_ms2_builds' %}" class="rounded-lg border px-3 py-2 text-xs font-bold transition {% if active_page == 'soulslike_mortal_shell_2_builds' %}border-cyan-500 bg-cyan-950/40 text-cyan-200{% else %}border-neutral-700 text-gray-400 hover:border-cyan-600 hover:text-white{% endif %}">My builds</a>{% endif %}
+  {% if web_user %}<a href="{% url 'questlog_web_sl_runs' %}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-300 transition hover:border-amber-500 hover:text-white">My Journeys</a>{% endif %}
+  <a href="{% url 'questlog_web_lfg_browse' %}?game=Mortal%20Shell%20II" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-400 transition hover:border-emerald-500 hover:text-white">Find players</a>
+</nav>
+</div>

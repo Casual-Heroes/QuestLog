@@ -1,60 +1,271 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% block title %}QuestLog{% endblock %}
+{% block og_title %}QuestLog - Keep What You Play{% endblock %}
+{% block og_description %}Keep your games, builds, progress, and people together in one place.{% endblock %}
+{% block og_image %}https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png{% endblock %}
+{% block og_image_alt %}QuestLog Logo{% endblock %}
+{% block twitter_title %}QuestLog - Keep What You Play{% endblock %}
+{% block twitter_description %}Keep your games, builds, progress, and people together in one place.{% endblock %}
+{% block twitter_image %}https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png{% endblock %}
+{% block favicon %}{% static 'img/siteassets/ql-logo.png' %}?v=2{% endblock %}
+
 {% block header %}
-<header class="bg-neutral-950/95 border-b border-neutral-800 backdrop-blur-sm sticky top-0 z-50" x-data="{ mobileOpen: false }">
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  /* Apply the saved desktop layout before the page shell paints. */
+  try {
+    var layoutVersion = '2';
+    if (localStorage.getItem('ql_sidebar_layout_version') !== layoutVersion) {
+      /* Older builds saved the full-width sidebar as open. Reset that stale
+         preference once so the compact layout reaches existing users. */
+      localStorage.setItem('ql_sidebar_collapsed', '1');
+      localStorage.setItem('ql_sidebar_layout_version', layoutVersion);
+    }
+    if (window.matchMedia('(min-width: 1024px)').matches &&
+        localStorage.getItem('ql_sidebar_collapsed') !== '0') {
+      document.documentElement.classList.add('ql-sidebar-is-collapsed');
+    }
+  } catch (error) {
+    document.documentElement.classList.add('ql-sidebar-is-collapsed');
+  }
+})();
+</script>
+<style nonce="{{ request.csp_nonce }}">
+:root {
+  --ql-desktop-sidebar-width: 14rem;
+  /* Use the same local system stack QuestLog had before the database work.
+     Do not add hosted typefaces or requests to third-party font providers. */
+  --ql-font-ui: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ql-text-heading: #e2ded6;
+  --ql-text-primary: #c7c3bb;
+  --ql-text-secondary: #aaa7a1;
+  --ql-text-metadata: #8d8a84;
+  --ql-text-subdued: #85827d;
+  --ql-text-on-accent: #f0ecf8;
+}
+
+/* QuestLog is an information-heavy interface. Keep ordinary copy in a clean UI
+   face, avoid synthetic ultra-black weights, and never add a glow to glyphs. */
+body,
+#ql-desktop-header,
+#ql-main-content {
+  font-family: var(--ql-font-ui) !important;
+  font-synthesis: none;
+  font-kerning: normal;
+  text-rendering: auto;
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+}
+#ql-main-content .font-black,
+#ql-desktop-header .font-black { font-weight: 700 !important; }
+#ql-main-content .font-extrabold,
+#ql-desktop-header .font-extrabold { font-weight: 700 !important; }
+#ql-main-content .font-bold,
+#ql-desktop-header .font-bold { font-weight: 600 !important; }
+#ql-main-content :where(h1, h2, h3, h4, h5, h6) {
+  font-weight: 700 !important;
+  letter-spacing: -0.012em;
+}
+#ql-main-content *,
+#ql-desktop-header * {
+  text-shadow: none !important;
+}
+#ql-main-content nav a:hover,
+#ql-main-content button:hover,
+#ql-desktop-header nav a:hover,
+#ql-desktop-header button:hover {
+  text-shadow: none !important;
+}
+
+/* A near-black interface needs readable contrast without turning every label,
+   description, and data cell into glowing white. Preserve a visible hierarchy
+   while keeping even the quietest small copy above the dark-theme floor. */
+.ql-heading, .text-white { color: var(--ql-text-heading) !important; }
+.ql-copy-primary { color: var(--ql-text-primary) !important; }
+.ql-copy-secondary { color: var(--ql-text-secondary) !important; }
+.ql-metadata { color: var(--ql-text-metadata) !important; }
+.ql-subdued { color: var(--ql-text-subdued) !important; }
+body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
+:where(h1, h2, h3, h4, h5, h6) { color: var(--ql-text-heading); }
+:where(.text-gray-200, .text-neutral-200) { color: var(--ql-text-primary) !important; }
+:where(.text-gray-300, .text-neutral-300) { color: var(--ql-text-primary) !important; }
+:where(.text-gray-400, .text-neutral-400, .text-slate-400) { color: var(--ql-text-secondary) !important; }
+:where(.text-gray-500, .text-neutral-500) { color: var(--ql-text-metadata) !important; }
+:where(.text-gray-600, .text-neutral-600, .text-slate-600) { color: var(--ql-text-subdued) !important; }
+:where(.text-gray-700, .text-neutral-700, .text-gray-800, .text-neutral-800) { color: var(--ql-text-subdued) !important; }
+:where(.bg-violet-600,.bg-purple-600,.bg-blue-600,.bg-emerald-600).text-white {
+  color: var(--ql-text-on-accent) !important;
+}
+:where(button, input, select, textarea):disabled,
+[aria-disabled="true"] {
+  color: #a3a3a3 !important;
+  opacity: 0.7;
+}
+@media (min-width: 1024px) {
+  #ql-desktop-header,
+  #ql-email-banner {
+    margin-left: var(--ql-desktop-sidebar-width);
+  }
+  #ql-main-content {
+    flex: 0 0 calc(100% - var(--ql-desktop-sidebar-width));
+    width: calc(100% - var(--ql-desktop-sidebar-width));
+    margin-left: var(--ql-desktop-sidebar-width);
+  }
+  .ql-sidebar-is-collapsed #ql-desktop-header,
+  .ql-sidebar-is-collapsed #ql-email-banner,
+  .ql-sidebar-is-collapsed #ql-main-content {
+    margin-left: 0 !important;
+  }
+  .ql-sidebar-is-collapsed #ql-main-content {
+    flex-basis: 100%;
+    width: 100%;
+  }
+}
+</style>
+<header id="ql-desktop-header" class="relative z-40 bg-neutral-950/95 border-b border-neutral-800 backdrop-blur-sm">
   <div class="max-w-7xl mx-auto px-4 sm:px-6">
     <div class="flex items-center justify-between h-14 gap-4">
 
       <!-- Logo + back to CH -->
       <div class="flex items-center gap-3 flex-shrink-0">
-        <a href="{% url 'questlog_web_home' %}" class="flex items-center gap-2">
-          <img src="{% static 'img/siteassets/ql-logo.png' %}" alt="QuestLog" class="w-7 h-7 rounded-lg object-contain flex-shrink-0" onerror="this.style.display='none'">
+        <a href="{% if web_user %}{% url 'questlog_web_discover' %}{% else %}{% url 'questlog_web_home' %}{% endif %}" class="flex items-center gap-2">
+          <img src="{% static 'img/siteassets/ql-logo.png' %}" alt="QuestLog" class="js-hide-on-error w-7 h-7 rounded-lg object-contain flex-shrink-0">
           <span class="font-bold text-white text-sm tracking-tight">QuestLog</span>
           <span class="text-[10px] font-semibold bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 px-1.5 py-0.5 rounded-full">BETA</span>
         </a>
       </div>
 
-      <!-- Desktop nav links -->
-      <nav class="hidden lg:flex items-center gap-0.5 text-sm flex-1 justify-center">
-        <a href="{% url 'questlog_web_discover' %}" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-neutral-800 transition text-xs font-medium whitespace-nowrap">
-          <i class="fas fa-compass text-xs"></i> Discover
+      <!-- Desktop: the few destinations that answer why people return -->
+      <nav aria-label="QuestLog shortcuts" class="hidden xl:flex flex-1 items-center justify-center gap-1">
+        <div class="relative" data-ql-dropdown>
+          <button type="button" data-ql-dropdown-trigger aria-expanded="false"
+                  class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-gray-400 hover:bg-neutral-800 hover:text-white transition">
+            <i class="fas fa-users text-emerald-400"></i>
+            Community
+            <i class="fas fa-chevron-down text-[9px] text-gray-600"></i>
+          </button>
+          <div data-ql-dropdown-panel
+               class="hidden absolute left-0 top-full z-50 mt-2 w-64 rounded-2xl border border-neutral-700 bg-neutral-900 p-2 shadow-2xl">
+            <a href="{% url 'questlog_web_communities' %}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-neutral-800">
+              <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-500/15 text-purple-400"><i class="fas fa-shield-alt text-xs"></i></span>
+              <span><span class="block text-xs font-bold text-white">Communities</span><span class="block text-[10px] text-gray-500">Find a place to belong</span></span>
+            </a>
+            <a href="{% url 'questlog_web_gamers' %}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-neutral-800">
+              <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400"><i class="fas fa-user-friends text-xs"></i></span>
+              <span><span class="block text-xs font-bold text-white">Find Players</span><span class="block text-[10px] text-gray-500">See who plays your games</span></span>
+            </a>
+            <a href="{% url 'questlog_web_lfg_browse' %}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-neutral-800">
+              <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500/15 text-orange-400"><i class="fas fa-users text-xs"></i></span>
+              <span><span class="block text-xs font-bold text-white">Groups Forming</span><span class="block text-[10px] text-gray-500">Join the next session</span></span>
+            </a>
+          </div>
+        </div>
+        <a href="{% url 'questlog_web_games' %}"
+           class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-gray-400 hover:bg-neutral-800 hover:text-white transition">
+          <i class="fas fa-compass text-indigo-400"></i>
+          Discover Games
         </a>
-        <a href="{% url 'questlog_web_lfg_browse' %}" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-neutral-800 transition text-xs font-medium whitespace-nowrap">
-          <i class="fas fa-users text-xs"></i> Find Groups
+        <a href="{% url 'questlog_web_whats_new' %}"
+           class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-gray-400 hover:bg-neutral-800 hover:text-white transition">
+          <i class="fas fa-bullhorn text-amber-400"></i>
+          What’s New
         </a>
-        <a href="{% url 'questlog_web_communities' %}" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-neutral-800 transition text-xs font-medium whitespace-nowrap">
-          <i class="fas fa-shield-alt text-xs"></i> Communities
-        </a>
-        <a href="{% url 'aboutus' %}" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-neutral-800 transition text-xs font-medium whitespace-nowrap">
-          <i class="fas fa-info-circle text-xs"></i> About Us
-        </a>
-        <a href="{% url 'questlog_web_getting_started' %}" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-emerald-600 hover:text-emerald-400 hover:bg-neutral-800 transition text-xs font-medium whitespace-nowrap">
-          <i class="fas fa-rocket text-xs"></i> Get Started
-        </a>
-        <a href="/soulslike/" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-amber-500 hover:text-amber-400 hover:bg-amber-900/20 transition text-xs font-medium whitespace-nowrap">
-          <i class="fas fa-skull text-xs"></i> SoulsLike Hub
+        <a href="{% url 'questlog_web_getting_started' %}"
+           {% if active_page == 'getting_started' %}aria-current="page"{% endif %}
+           class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold {% if active_page == 'getting_started' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %} transition">
+          <i class="fas fa-question-circle text-cyan-400"></i>
+          Getting Started
         </a>
 
-        <a href="{% url 'questlog_web_whats_new' %}" class="relative flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-yellow-500 hover:text-yellow-400 hover:bg-neutral-800 transition text-xs font-medium whitespace-nowrap">
-          <i class="fas fa-bullhorn text-xs"></i> What's New
-          <span id="navWhatsNewBadge" class="hidden ml-0.5 text-[9px] font-bold bg-yellow-400 text-neutral-900 px-1.5 py-0.5 rounded-full leading-none">NEW</span>
-        </a>
-        <a href="https://ko-fi.com/casualheroes" target="_blank" rel="noopener"
-           class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-sky-400/80 hover:text-sky-300 hover:bg-neutral-800 transition text-xs font-medium whitespace-nowrap">
-          <i class="fas fa-coffee text-xs"></i> Support Us
-        </a>
+        <div class="relative" data-ql-dropdown>
+          <button type="button" data-ql-dropdown-trigger aria-expanded="false"
+                  class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-gray-400 hover:bg-neutral-800 hover:text-white transition">
+            <i class="fas fa-ellipsis text-gray-500"></i>
+            More
+            <i class="fas fa-chevron-down text-[9px] text-gray-600"></i>
+          </button>
+          <div data-ql-dropdown-panel
+               class="hidden absolute left-1/2 top-full z-50 mt-2 w-[29rem] -translate-x-1/2 rounded-2xl border border-neutral-700 bg-neutral-900 p-3 shadow-2xl">
+            <div class="grid grid-cols-2 gap-2">
+              <div class="rounded-xl bg-neutral-950/65 p-2">
+                <p class="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-600">Tools & destinations</p>
+                <a href="{% url 'questlog_web_soulslike' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-skull w-4 text-center text-amber-400"></i>SoulsLike Hub</a>
+                <a href="{% url 'ffxiv_tools' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-toolbox w-4 text-center text-indigo-400"></i>FFXIV Tools</a>
+                <a href="{% url 'survival_hub' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-server w-4 text-center text-emerald-400"></i>Survival Games</a>
+              </div>
+              <div class="rounded-xl bg-neutral-950/65 p-2">
+                <p class="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-600">Community & QuestLog</p>
+                <a href="{% url 'questlog_web_home' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-book-open w-4 text-center text-indigo-400"></i>Explore QuestLog</a>
+                <a href="{% url 'questlog_web_feed' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-stream w-4 text-center text-indigo-400"></i>Community Posts</a>
+                <a href="{% url 'questlog_web_lfg_browse' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-users w-4 text-center text-emerald-400"></i>Groups Forming</a>
+                <a href="{% url 'questlog_web_creators' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-video w-4 text-center text-rose-400"></i>Creator Discovery</a>
+                <a href="{% url 'questlog_web_indie_heroes' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-rocket w-4 text-center text-emerald-400"></i>Indie Heroes</a>
+                <a href="{% url 'questlog_web_blog' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-newspaper w-4 text-center text-violet-400"></i>Blog</a>
+                {% if web_user %}
+                <a href="{% url 'questlog_web_messages' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-envelope w-4 text-center text-sky-400"></i>Messages</a>
+                {% endif %}
+                <a href="{% url 'questlog_web_feedback' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-comment-dots w-4 text-center text-purple-400"></i>Give Feedback</a>
+              </div>
+            </div>
+          </div>
+        </div>
       </nav>
+
+      <div class="flex-1 xl:hidden"></div>
 
       <!-- Right: user menu or login -->
       <div class="flex items-center gap-2 flex-shrink-0">
         {% if web_user %}
-        <a href="{% url 'questlog_web_lfg_create' %}" class="hidden sm:flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-3 py-1.5 rounded-lg transition text-xs">
-          <i class="fas fa-plus text-xs"></i> Start Group
-        </a>
+        <div class="relative hidden xl:block" data-ql-dropdown>
+          <button type="button"
+                  data-ql-dropdown-trigger aria-expanded="false"
+                  class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-emerald-500">
+            <i class="fas fa-plus-circle text-[10px]"></i>
+            Create
+            <i class="fas fa-chevron-down text-[8px] text-emerald-100/70"></i>
+          </button>
+          <div data-ql-dropdown-panel
+               class="hidden absolute right-0 top-full z-50 mt-2 w-72 rounded-2xl border border-neutral-700 bg-neutral-900 p-2 shadow-2xl">
+            <button type="button" data-questlog-create="post"
+                    class="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-neutral-800">
+              <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-400"><i class="fas fa-pen text-xs"></i></span>
+              <span><span class="block text-sm font-bold text-white">Post</span><span class="block text-[11px] text-gray-500">Share with the community</span></span>
+            </button>
+            <a href="{% url 'questlog_web_lfg_create' %}" class="flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-neutral-800">
+              <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400"><i class="fas fa-users text-xs"></i></span>
+              <span><span class="block text-sm font-bold text-white">Start a Group</span><span class="block text-[11px] text-gray-500">Find people to play with</span></span>
+            </a>
+            <a href="{% url 'questlog_web_soulslike_builder' %}" class="flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-neutral-800">
+              <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400"><i class="fas fa-shield-halved text-xs"></i></span>
+              <span><span class="block text-sm font-bold text-white">SoulsLike Build</span><span class="block text-[11px] text-gray-500">Plan and save a build</span></span>
+            </a>
+            <a href="{% url 'questlog_web_sl_runs' %}" class="flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-neutral-800">
+              <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-500/15 text-orange-400"><i class="fas fa-route text-xs"></i></span>
+              <span><span class="block text-sm font-bold text-white">SoulsLike Journey</span><span class="block text-[11px] text-gray-300">Start or continue a journey</span></span>
+            </a>
+            <a href="{% url 'questlog_web_community_register' %}" class="flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-neutral-800">
+              <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-500/15 text-purple-400"><i class="fas fa-shield-alt text-xs"></i></span>
+              <span><span class="block text-sm font-bold text-white">Community</span><span class="block text-[11px] text-gray-500">List your gaming community</span></span>
+            </a>
+          </div>
+        </div>
+        <button id="notif-trigger"
+                type="button"
+                data-notification-action="toggle"
+                class="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:bg-neutral-800 hover:text-white"
+                aria-label="Open notifications"
+                aria-controls="notif-panel"
+                aria-expanded="false"
+                title="Notifications">
+          <i class="fas fa-bell text-sm"></i>
+          <span id="notif-badge"
+                class="hidden absolute -right-1 -top-1 h-[1.1rem] min-w-[1.1rem] flex items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-neutral-950">0</span>
+        </button>
         <!-- User dropdown -->
-        <div class="relative" x-data="{ open: false }">
-          <button @click="open = !open" class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-neutral-800 transition">
+        <div class="relative" data-ql-dropdown>
+          <button type="button" data-ql-dropdown-trigger aria-expanded="false" class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-neutral-800 transition">
             {% if web_user.avatar_url %}
             <img src="{{ web_user.avatar_url }}" class="w-7 h-7 rounded-full object-cover ring-1 ring-indigo-700" id="nav-avatar-desktop" alt="{{ web_user.username }}">
             {% else %}
@@ -63,16 +274,35 @@
             <span class="hidden sm:block text-sm text-gray-300 font-medium">{{ web_user.display_name|default:web_user.username }}</span>
             <i class="fas fa-chevron-down text-gray-500 text-[10px]"></i>
           </button>
-          <div x-show="open" @click.outside="open = false" x-cloak
-               class="absolute right-0 top-full mt-1 w-48 bg-neutral-900 border border-neutral-700 rounded-xl shadow-xl py-1 z-50">
+          <div data-ql-dropdown-panel
+               class="hidden absolute right-0 top-full z-50 mt-1 max-h-[calc(100vh-4.5rem)] w-52 overflow-y-auto rounded-xl border border-neutral-700 bg-neutral-900 py-1 shadow-xl">
             <a href="{% url 'questlog_web_profile' %}" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-neutral-800 transition">
               <i class="fas fa-user text-xs text-gray-500"></i> My Profile
+            </a>
+            <a href="/u/{{ web_user.username }}/" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-neutral-800 transition">
+              <i class="fas fa-external-link-alt text-xs text-sky-400"></i> Public Profile
             </a>
             <a href="{% url 'questlog_web_feed' %}" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-neutral-800 transition">
               <i class="fas fa-stream text-xs text-gray-500"></i> My Feed
             </a>
+            <a href="{% url 'questlog_web_messages' %}" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-neutral-800 transition">
+              <i class="fas fa-envelope text-xs text-gray-500"></i> Messages
+            </a>
+            <a href="{% url 'questlog_web_creator_register' %}" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-neutral-800 transition">
+              <i class="fas fa-video text-xs text-rose-400"></i> Creator Profile
+            </a>
             <a href="{% url 'questlog_web_profile' %}#edit" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-neutral-800 transition">
               <i class="fas fa-cog text-xs text-gray-500"></i> Settings
+            </a>
+            <div class="border-t border-neutral-700 my-1"></div>
+            <a href="{% url 'questlog_web_legacy' %}" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-neutral-800 transition">
+              <i class="fas fa-dragon text-xs text-cyan-400"></i> Legacy Rank &amp; XP
+            </a>
+            <a href="{% url 'questlog_web_shop' %}" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-neutral-800 transition">
+              <i class="fas fa-gem text-xs text-purple-400"></i> Hero Shop
+            </a>
+            <a href="{% url 'questlog_web_giveaways' %}" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-300 hover:text-white hover:bg-neutral-800 transition">
+              <i class="fas fa-gift text-xs text-indigo-400"></i> Giveaways
             </a>
             {% if web_user.is_admin or web_user.is_mod %}
             <div class="border-t border-neutral-700 my-1"></div>
@@ -96,8 +326,9 @@
 
         <!-- Mobile hamburger - opens sidebar drawer on phone, dropdown on tablet -->
         <button
+          type="button"
           class="lg:hidden flex items-center justify-center w-10 h-10 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-white transition"
-          onclick="if(window.innerWidth >= 768) { $data.mobileOpen = !$data.mobileOpen } else { toggleSidebar() }"
+          data-sidebar-action="toggle"
           aria-label="Menu">
           <i class="fas fa-bars text-sm"></i>
         </button>
@@ -105,7 +336,10 @@
     </div>
 
     <!-- Mobile nav (tablet only: md to lg) -->
-    <div x-show="mobileOpen" x-cloak class="md:block lg:hidden border-t border-neutral-800 py-3 space-y-1 px-2">
+    <div class="hidden border-t border-neutral-800 py-3 space-y-1 px-2">
+      <a href="{% url 'questlog_web_home' %}" class="flex items-center gap-3 px-3 py-3 rounded-xl text-gray-200 hover:text-white hover:bg-neutral-800 active:bg-neutral-700 transition text-sm font-medium">
+        <i class="fas fa-book-open text-indigo-400 w-4 text-center"></i> Explore QuestLog
+      </a>
       <a href="{% url 'questlog_web_discover' %}" class="flex items-center gap-3 px-3 py-3 rounded-xl text-gray-200 hover:text-white hover:bg-neutral-800 active:bg-neutral-700 transition text-sm font-medium">
         <i class="fas fa-compass text-indigo-400 w-4 text-center"></i> Discover
       </a>
@@ -114,6 +348,9 @@
       </a>
       <a href="{% url 'questlog_web_communities' %}" class="flex items-center gap-3 px-3 py-3 rounded-xl text-gray-200 hover:text-white hover:bg-neutral-800 active:bg-neutral-700 transition text-sm font-medium">
         <i class="fas fa-shield-alt text-purple-400 w-4 text-center"></i> Communities
+      </a>
+      <a href="{% url 'questlog_web_creators' %}" class="flex items-center gap-3 px-3 py-3 rounded-xl text-gray-200 hover:text-white hover:bg-neutral-800 active:bg-neutral-700 transition text-sm font-medium">
+        <i class="fas fa-video text-rose-400 w-4 text-center"></i> Creators
       </a>
       <a href="/indie-heroes/" class="flex items-center gap-3 px-3 py-3 rounded-xl text-gray-200 hover:text-white hover:bg-neutral-800 active:bg-neutral-700 transition text-sm font-medium">
         <i class="fas fa-rocket text-yellow-400 w-4 text-center"></i> Indie Heroes
@@ -124,9 +361,10 @@
       </a>
       {% if web_user %}
       <div class="border-t border-neutral-800 pt-2 mt-2 space-y-1">
-        <a href="{% url 'questlog_web_lfg_create' %}" class="flex items-center gap-3 px-3 py-3 rounded-xl bg-emerald-600/20 border border-emerald-600/30 text-emerald-400 hover:bg-emerald-600/30 active:bg-emerald-600/40 transition text-sm font-semibold">
-          <i class="fas fa-plus w-4 text-center"></i> Start a Group
-        </a>
+        <button type="button" data-questlog-create="post"
+                class="flex w-full items-center gap-3 rounded-xl border border-emerald-600/30 bg-emerald-600/20 px-3 py-3 text-sm font-semibold text-emerald-400 transition hover:bg-emerald-600/30 active:bg-emerald-600/40">
+          <i class="fas fa-plus-circle w-4 text-center"></i> Create
+        </button>
         <a href="{% url 'questlog_web_profile' %}" class="flex items-center gap-3 px-3 py-3 rounded-xl text-gray-200 hover:text-white hover:bg-neutral-800 active:bg-neutral-700 transition text-sm font-medium">
           <i class="fas fa-user text-indigo-400 w-4 text-center"></i> My Profile
         </a>
@@ -136,7 +374,7 @@
       </div>
       {% else %}
       <div class="border-t border-neutral-800 pt-2 mt-2 space-y-1">
-        <a href="/register/" class="flex items-center justify-center gap-2 px-3 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition text-sm font-semibold">
+        <a href="/register/?next={{ request.path|urlencode }}" class="flex items-center justify-center gap-2 px-3 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition text-sm font-semibold">
           Join Free
         </a>
         <a href="/login/" class="flex items-center justify-center gap-2 px-3 py-3 rounded-xl text-gray-300 hover:text-white hover:bg-neutral-800 transition text-sm font-medium">
@@ -151,16 +389,16 @@
 
 {% block content %}
 <!-- Break out of base.html's max-w-7xl centered container to fill full viewport -->
-<div style="margin-left: calc(-50vw + 50%); margin-right: calc(-50vw + 50%); width: 100vw; position: relative;">
+<div class="relative ml-[calc(-50vw+50%)] mr-[calc(-50vw+50%)] w-screen">
 {% if web_user and not web_user.email_verified %}
-<div id="ql-email-banner" class="lg:ml-64 bg-amber-500/20 border-b-2 border-amber-500/60 px-5 py-3.5 flex items-center justify-between gap-4 flex-wrap">
+<div id="ql-email-banner" class="bg-amber-500/20 border-b-2 border-amber-500/60 px-5 py-3.5 flex items-center justify-between gap-4 flex-wrap">
   <div class="flex items-center gap-3">
     <div class="w-8 h-8 rounded-full bg-amber-500/30 flex items-center justify-center flex-shrink-0">
       <i class="fas fa-envelope text-amber-400 text-sm"></i>
     </div>
     <div>
       <p class="text-amber-200 font-bold text-sm leading-tight">One step left - verify your email</p>
-      <p class="text-amber-400/80 text-xs mt-0.5">Check your inbox or spam for a link from trocco@casual-heroes.com &nbsp;&bull;&nbsp; Saving builds, tracking runs, LFG and leaderboards unlock after verification.</p>
+      <p class="text-amber-400/90 text-xs mt-0.5"><strong>Check Spam or Junk now</strong> for a link from trocco@casual-heroes.com. In Gmail, open it and choose <strong>Not spam</strong>. Saving builds, tracking runs, and LFG unlock after verification.</p>
     </div>
   </div>
   <form method="post" action="/resend-verification/" class="shrink-0">
@@ -176,18 +414,112 @@
   {% include "questlog_web/partials/web_sidebar.html" %}
 
   <!-- Main Content Area -->
-  <div id="ql-main-content" class="flex-1 lg:ml-64 min-w-0 overflow-x-hidden">
+  <div id="ql-main-content" class="flex-1 min-w-0 overflow-x-hidden pb-20 md:pb-0">
     {% block web_content %}
     <!-- Page content goes here -->
     {% endblock %}
   </div>
 </div>
 </div>
+{% if web_user %}
+<nav aria-label="Mobile QuestLog navigation"
+     class="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-neutral-800 bg-neutral-950/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-10px_30px_rgba(0,0,0,0.35)] backdrop-blur md:hidden">
+  <a href="{% url 'questlog_web_discover' %}"
+     class="flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[9px] font-semibold {% if active_page == 'discover' or active_page == 'home' %}text-indigo-300{% else %}text-gray-500{% endif %}">
+    <i class="fas fa-home text-sm"></i><span>Home</span>
+  </a>
+  <a href="{% url 'questlog_web_library' %}"
+     class="flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[9px] font-semibold {% if active_page == 'game_library' %}text-indigo-300{% else %}text-gray-500{% endif %}">
+    <i class="fas fa-gamepad text-sm"></i><span>Games</span>
+  </a>
+  <button type="button" data-questlog-create="post"
+          class="flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-1 text-[9px] font-bold text-emerald-300">
+    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg shadow-emerald-950/50"><i class="fas fa-plus text-xs"></i></span>
+    <span>Create</span>
+  </button>
+  <a href="{% url 'questlog_web_lfg_browse' %}"
+     class="flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[9px] font-semibold {% if active_page == 'lfg_browse' or active_page == 'lfg_calendar' or active_page == 'lfg_my_groups' %}text-emerald-300{% else %}text-gray-500{% endif %}">
+    <i class="fas fa-user-group text-sm"></i><span>Groups</span>
+  </a>
+  <a href="{% url 'questlog_web_profile' %}"
+     class="flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[9px] font-semibold {% if active_page == 'profile' %}text-indigo-300{% else %}text-gray-500{% endif %}">
+    <i class="fas fa-user text-sm"></i><span>Profile</span>
+  </a>
+</nav>
+{% endif %}
+{% include "questlog_web/partials/global_create.html" %}
 {% endblock %}
 
 {% block extra_js %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const FLUXER_ICON_URL = '{% static "img/siteassets/fluxer-favicon.png" %}';
+
+// Shared navigation without expression evaluation.
+document.querySelectorAll('[data-ql-dropdown]').forEach(dropdown => {
+  const trigger = dropdown.querySelector('[data-ql-dropdown-trigger]');
+  const panel = dropdown.querySelector('[data-ql-dropdown-panel]');
+  if (!trigger || !panel) return;
+
+  const close = () => {
+    panel.classList.add('hidden');
+    trigger.setAttribute('aria-expanded', 'false');
+  };
+
+  trigger.addEventListener('click', event => {
+    event.stopPropagation();
+    const willOpen = panel.classList.contains('hidden');
+    document.querySelectorAll('[data-ql-dropdown-panel]').forEach(otherPanel => {
+      otherPanel.classList.add('hidden');
+      const otherTrigger = otherPanel.closest('[data-ql-dropdown]')?.querySelector('[data-ql-dropdown-trigger]');
+      otherTrigger?.setAttribute('aria-expanded', 'false');
+    });
+    if (willOpen) {
+      panel.classList.remove('hidden');
+      trigger.setAttribute('aria-expanded', 'true');
+    }
+  });
+
+  dropdown.addEventListener('click', event => {
+    if (event.target.closest('a, [data-questlog-create]')) close();
+  });
+});
+
+document.addEventListener('click', event => {
+  if (event.target.closest('[data-ql-dropdown]')) return;
+  document.querySelectorAll('[data-ql-dropdown-panel]').forEach(panel => {
+    panel.classList.add('hidden');
+    const trigger = panel.closest('[data-ql-dropdown]')?.querySelector('[data-ql-dropdown-trigger]');
+    trigger?.setAttribute('aria-expanded', 'false');
+  });
+});
+
+document.querySelectorAll('[data-questlog-create]').forEach(button => {
+  button.addEventListener('click', () => {
+    openQuestlogCreate(button.dataset.questlogCreate || 'post');
+  });
+});
+
+document.querySelectorAll('[data-ql-disclosure]').forEach(disclosure => {
+  const trigger = disclosure.querySelector('[data-ql-disclosure-trigger]');
+  const panel = disclosure.querySelector('[data-ql-disclosure-panel]');
+  const chevron = disclosure.querySelector('[data-ql-disclosure-chevron]');
+  if (!trigger || !panel) return;
+
+  trigger.setAttribute('aria-expanded', String(!panel.classList.contains('hidden')));
+  trigger.addEventListener('click', () => {
+    const isOpening = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !isOpening);
+    chevron?.classList.toggle('rotate-180', isOpening);
+    trigger.setAttribute('aria-expanded', String(isOpening));
+  });
+});
+
+document.addEventListener('error', event => {
+  const image = event.target;
+  if (image instanceof HTMLImageElement && image.classList.contains('js-hide-on-error')) {
+    image.classList.add('hidden');
+  }
+}, true);
 
 // ── Global @mention autocomplete ──────────────────────────────────────────
 (function() {
@@ -195,14 +527,13 @@ const FLUXER_ICON_URL = '{% static "img/siteassets/fluxer-favicon.png" %}';
   function _getDropdown() {
     if (!_drop) {
       _drop = document.createElement('div');
-      _drop.className = 'fixed z-[9999] bg-neutral-800 border border-neutral-700 rounded-xl shadow-xl py-1 min-w-[200px] max-w-[280px]';
-      _drop.style.display = 'none';
+      _drop.className = 'hidden fixed bottom-4 left-1/2 z-[9999] min-w-[200px] max-w-[280px] -translate-x-1/2 rounded-xl border border-neutral-700 bg-neutral-800 py-1 shadow-xl';
       document.body.appendChild(_drop);
     }
     return _drop;
   }
   function _hide() {
-    _getDropdown().style.display = 'none';
+    _getDropdown().classList.add('hidden');
     _ta = null; _start = -1; _results = [];
   }
   function _highlight() {
@@ -224,7 +555,7 @@ const FLUXER_ICON_URL = '{% static "img/siteassets/fluxer-favicon.png" %}';
   function _render(users) {
     _results = users; _sel = 0;
     const d = _getDropdown();
-    if (!users.length) { d.style.display = 'none'; return; }
+    if (!users.length) { d.classList.add('hidden'); return; }
     d.innerHTML = users.map(function(u, i) {
       const av = u.avatar_url
         ? '<img src="' + escapeHtml(u.avatar_url) + '" class="w-7 h-7 rounded-full object-cover flex-shrink-0">'
@@ -238,15 +569,7 @@ const FLUXER_ICON_URL = '{% static "img/siteassets/fluxer-favicon.png" %}';
     d.querySelectorAll('.m-item').forEach(function(el) {
       el.addEventListener('mousedown', function(e) { e.preventDefault(); _insert(_results[+el.dataset.idx]); });
     });
-    if (_ta) {
-      const r = _ta.getBoundingClientRect();
-      const dh = d.offsetHeight || 180;
-      d.style.display = 'block';
-      d.style.left = r.left + 'px';
-      d.style.top = ((window.innerHeight - r.bottom > dh + 8)
-        ? r.bottom + window.scrollY + 4
-        : r.top + window.scrollY - dh - 4) + 'px';
-    }
+    if (_ta) d.classList.remove('hidden');
   }
   function _onInput(e) {
     const ta = e.target;
@@ -264,7 +587,7 @@ const FLUXER_ICON_URL = '{% static "img/siteassets/fluxer-favicon.png" %}';
   }
   function _onKeydown(e) {
     const d = _getDropdown();
-    if (d.style.display === 'none') return;
+    if (d.classList.contains('hidden')) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); _sel = Math.min(_sel+1, _results.length-1); _highlight(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); _sel = Math.max(_sel-1, 0); _highlight(); }
     else if (e.key === 'Enter' || e.key === 'Tab') { if (_results.length) { e.preventDefault(); _insert(_results[_sel]); } }
@@ -275,7 +598,7 @@ const FLUXER_ICON_URL = '{% static "img/siteassets/fluxer-favicon.png" %}';
     // Only match @username when preceded by whitespace, start of string, or > (after a tag)
     // NOT when preceded by / (inside a URL like odysee.com/@username)
     return escapedText.replace(/(^|[\s>])@([a-zA-Z0-9_]{1,50})(?![:/])/g, function(m, pre, u) {
-      return pre + '<a href="/u/' + u + '/" class="inline-flex items-center px-1.5 py-0.5 bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 rounded font-medium text-xs transition" style="vertical-align:1px">@' + u + '</a>';
+      return pre + '<a href="/u/' + u + '/" class="inline-flex items-center px-1.5 py-0.5 bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 rounded font-medium text-xs transition align-[1px]">@' + u + '</a>';
     });
   };
   window.attachMention = function(ta) {
@@ -287,10 +610,33 @@ const FLUXER_ICON_URL = '{% static "img/siteassets/fluxer-favicon.png" %}';
   };
 })();
 
-// Inline markdown renderer: **bold**, *italic*, <u>underline</u>, `code`, bare URLs
+// Inline markdown renderer: **bold**, *italic*, <u>underline</u>, `code`,
+// [label](https://example.com), and bare URLs.
 // Call AFTER escapeHtml - input is already escaped (& -> &amp;, < -> &lt; etc.)
 window.renderInlineMarkdown = function(text) {
-  return text
+  const maskedLinks = [];
+  text = text.replace(
+    /\[([^\]\n]{1,120})\]\((https?:\/\/[^\s<>"']+)\)/g,
+    function(match, label, url) {
+      // URLs that end in punctuation are almost always followed by prose.
+      // Keep a closing parenthesis only when it is balanced inside the URL.
+      let cleanUrl = url;
+      while (cleanUrl.endsWith(')') &&
+             (cleanUrl.match(/\(/g) || []).length <
+             (cleanUrl.match(/\)/g) || []).length) {
+        cleanUrl = cleanUrl.slice(0, -1);
+      }
+      const index = maskedLinks.length;
+      maskedLinks.push(
+        '<a href="' + cleanUrl + '" target="_blank" ' +
+        'rel="noopener noreferrer nofollow ugc" ' +
+        'class="text-indigo-400 hover:underline">' + label + '</a>'
+      );
+      return '\uE000' + index + '\uE001';
+    }
+  );
+
+  text = text
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
     .replace(/&lt;u&gt;(.+?)&lt;\/u&gt;/g, '<u>$1</u>')
@@ -301,8 +647,12 @@ window.renderInlineMarkdown = function(text) {
       // Strip trailing punctuation that was likely not part of the URL
       var clean = url.replace(/[.,;:!?)]+$/, '');
       var trail = url.slice(clean.length);
-      return '<a href="' + clean + '" target="_blank" rel="noopener noreferrer" class="text-indigo-400 hover:underline break-all">' + clean + '</a>' + trail;
+      return '<a href="' + clean + '" target="_blank" rel="noopener noreferrer nofollow ugc" class="text-indigo-400 hover:underline break-all">' + clean + '</a>' + trail;
     });
+
+  return text.replace(/\uE000(\d+)\uE001/g, function(match, index) {
+    return maskedLinks[Number(index)] || match;
+  });
 };
 
 // Global formatting toolbar helper.
@@ -339,14 +689,64 @@ window.createFormatBar = function(ta) {
   return bar;
 };
 
+// Discord-style link paste:
+// select plain text in a composer, paste an HTTP(S) URL, and keep the
+// selected words as the clickable label.
+document.addEventListener('paste', function(event) {
+  const textarea = event.target;
+  if (!(textarea instanceof HTMLTextAreaElement)) return;
+
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  if (start === end) return;
+
+  const label = textarea.value.slice(start, end);
+  if (!label.trim() || label.includes('\n') || label.includes(']')) return;
+
+  const pasted = (event.clipboardData?.getData('text/plain') || '').trim();
+  if (!pasted || /\s/.test(pasted)) return;
+
+  let url;
+  try {
+    url = new URL(pasted);
+  } catch (error) {
+    return;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+  event.preventDefault();
+  textarea.setRangeText(
+    '[' + label + '](' + url.href + ')',
+    start,
+    end,
+    'end'
+  );
+  textarea.dispatchEvent(new Event('input', {bubbles: true}));
+});
+
+function renderStoredInlineMarkdown(root) {
+  (root || document).querySelectorAll('[data-inline-markdown]').forEach(
+    function(element) {
+      if (element.dataset.inlineMarkdownRendered === '1') return;
+      const escaped = document.createElement('div');
+      escaped.textContent = element.textContent || '';
+      element.innerHTML = window.renderInlineMarkdown(escaped.innerHTML);
+      element.dataset.inlineMarkdownRendered = '1';
+    }
+  );
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  renderStoredInlineMarkdown(document);
+});
+
 function platformIconHtml(platform, extraClasses) {
   const cls = extraClasses || '';
   if (platform === 'fluxer') {
-    return `<img src="${FLUXER_ICON_URL}" class="inline-block ${cls}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;" alt="Fluxer">`;
+    return `<img src="${FLUXER_ICON_URL}" class="inline-block h-[1em] w-[1em] object-contain align-middle ${cls}" alt="Fluxer">`;
   }
   const icons = {
     discord:   'fab fa-discord text-indigo-400',
-    matrix:    'fas fa-cube text-green-400',
     kloak:     'fas fa-user-shield text-slate-400',
     stoat:     'fas fa-network-wired text-teal-400',
     teamspeak: 'fas fa-headset text-blue-400',
@@ -361,11 +761,10 @@ function platformIconHtml(platform, extraClasses) {
 function setPlatformIcon(el, platform, extraClasses) {
   if (!el) return;
   if (platform === 'fluxer') {
-    el.outerHTML = `<img id="${el.id}" src="${FLUXER_ICON_URL}" class="inline-block ${extraClasses || ''}" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;" alt="Fluxer">`;
+    el.outerHTML = `<img id="${el.id}" src="${FLUXER_ICON_URL}" class="inline-block h-[1em] w-[1em] object-contain align-middle ${extraClasses || ''}" alt="Fluxer">`;
   } else {
     const icons = {
       discord:   'fab fa-discord text-indigo-400',
-      matrix:    'fas fa-cube text-green-400',
       kloak:     'fas fa-user-shield text-slate-400',
       stoat:     'fas fa-network-wired text-teal-400',
       teamspeak: 'fas fa-headset text-blue-400',
@@ -377,7 +776,7 @@ function setPlatformIcon(el, platform, extraClasses) {
 }
 </script>
 {% if web_user and web_user.show_playing_status %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
 (function() {
   const MY_ID = {{ web_user.id }};
   const PLAY_GLOW = ['ring-2', 'ring-cyan-400', 'shadow-[0_0_10px_#22d3ee]'];
@@ -433,7 +832,7 @@ function setPlatformIcon(el, platform, extraClasses) {
 {% if web_user %}
 <!-- E2EE Key Setup Modal - shown when user hasn't generated keys yet -->
 <div id="key-setup-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeKeySetupModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-key-action="close"></div>
   <div class="relative w-full max-w-md bg-neutral-900 border border-neutral-700 rounded-2xl p-6 shadow-2xl">
 
     <!-- Step 1: Generate keys -->
@@ -456,17 +855,17 @@ function setPlatformIcon(el, platform, extraClasses) {
         <p>A <strong class="text-white">12-word recovery phrase</strong> lets you restore access on new devices.</p>
       </div>
 
-      <button onclick="generateAndSetupKeys()" id="generate-keys-btn"
+      <button type="button" data-key-action="generate" id="generate-keys-btn"
         class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition flex items-center justify-center gap-2">
         <span id="generate-keys-spinner" class="hidden">
           <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 12 0 12 12h4z"></path></svg>
         </span>
         Generate Encryption Keys
       </button>
-      <button onclick="openKeyRestoreStep()" id="restore-keys-btn" class="hidden w-full mt-2 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-300 text-sm font-medium transition">
+      <button type="button" data-key-action="open-restore" id="restore-keys-btn" class="hidden w-full mt-2 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-300 text-sm font-medium transition">
         Restore from recovery phrase
       </button>
-      <button onclick="closeKeySetupModal()" class="w-full mt-2 py-2 text-gray-500 hover:text-gray-300 text-sm transition">
+      <button type="button" data-key-action="close" class="w-full mt-2 py-2 text-gray-500 hover:text-gray-300 text-sm transition">
         Maybe later
       </button>
     </div>
@@ -489,7 +888,7 @@ function setPlatformIcon(el, platform, extraClasses) {
         <!-- Filled by JS -->
       </div>
 
-      <button onclick="copyRecoveryPhrase()" id="copy-phrase-btn"
+      <button type="button" data-key-action="copy" id="copy-phrase-btn"
         class="w-full mb-3 py-2 rounded-xl bg-neutral-700 hover:bg-neutral-600 text-gray-200 text-sm font-medium transition flex items-center justify-center gap-2">
         <svg id="copy-phrase-icon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
@@ -506,7 +905,7 @@ function setPlatformIcon(el, platform, extraClasses) {
         <span class="text-sm text-gray-300">I have saved my recovery phrase</span>
       </label>
 
-      <button onclick="finishKeySetup()" id="finish-setup-btn" disabled
+      <button type="button" data-key-action="finish" id="finish-setup-btn" disabled
         class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm transition">
         Done - Start Messaging
       </button>
@@ -527,21 +926,20 @@ function setPlatformIcon(el, platform, extraClasses) {
       </div>
 
       <textarea id="restore-phrase-input" rows="3" placeholder="word1 word2 word3 ... word12"
-        class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500/60 transition resize-none font-mono mb-3"
-        oninput="document.getElementById('restore-btn').disabled = this.value.trim().split(/\s+/).filter(Boolean).length < 12"></textarea>
+        class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500/60 transition resize-none font-mono mb-3"></textarea>
 
       <div id="restore-error" class="hidden mb-3 p-3 rounded-xl bg-red-500/10 border border-red-500/20">
         <p class="text-red-400 text-xs" id="restore-error-msg">Incorrect recovery phrase. Please check and try again.</p>
       </div>
 
-      <button onclick="restoreFromPhrase()" id="restore-btn" disabled
+      <button type="button" data-key-action="restore" id="restore-btn" disabled
         class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm transition flex items-center justify-center gap-2">
         <span id="restore-spinner" class="hidden">
           <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 12 0 12 12h4z"></path></svg>
         </span>
         Restore Keys
       </button>
-      <button onclick="openKeySetupModal()" class="w-full mt-2 py-2 text-gray-500 hover:text-gray-300 text-sm transition">
+      <button type="button" data-key-action="open" class="w-full mt-2 py-2 text-gray-500 hover:text-gray-300 text-sm transition">
         Back
       </button>
     </div>
@@ -549,7 +947,7 @@ function setPlatformIcon(el, platform, extraClasses) {
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // BIP39 word list - 2048 words for 11-bit index extraction
 const BIP39_WORDS = ["abandon","ability","able","about","above","absent","absorb","abstract","absurd","abuse","access","accident","account","accuse","achieve","acid","acoustic","acquire","across","act","action","actor","actress","actual","adapt","add","addict","address","adjust","admit","adult","advance","advice","aerobic","afford","afraid","again","age","agent","agree","ahead","aim","air","airport","aisle","alarm","album","alcohol","alert","alien","all","alley","allow","almost","alone","alpha","already","also","alter","always","amateur","amazing","among","amount","amused","analyst","anchor","ancient","anger","angle","angry","animal","ankle","announce","annual","another","answer","antenna","antique","anxiety","any","apart","apology","appear","apple","approve","april","arch","arctic","area","arena","argue","arm","armed","armor","army","around","arrange","arrest","arrive","arrow","art","artefact","artist","artwork","ask","aspect","assault","asset","assist","assume","asthma","athlete","atom","attack","attend","attitude","attract","auction","audit","august","aunt","author","auto","autumn","average","avocado","avoid","awake","aware","away","awesome","awful","awkward","axis","baby","balance","bamboo","banana","banner","bar","barely","bargain","barrel","base","basic","basket","battle","beach","bean","beauty","because","become","beef","before","begin","behave","behind","believe","below","belt","bench","benefit","best","betray","better","between","beyond","bicycle","bid","bike","bind","biology","bird","birth","bitter","black","blade","blame","blanket","blast","bleak","bless","blind","blood","blossom","blouse","blue","blur","blush","board","boat","body","boil","bomb","bone","book","boost","border","boring","borrow","boss","bottom","bounce","box","boy","bracket","brain","brand","brave","breeze","brick","bridge","brief","bright","bring","brisk","broccoli","broken","bronze","broom","brother","brown","brush","bubble","buddy","budget","buffalo","build","bulb","bulk","bullet","bundle","bunker","burden","burger","burst","bus","business","busy","butter","buyer","buzz"];
 
@@ -758,7 +1156,8 @@ window.copyRecoveryPhrase = async function() {
     await navigator.clipboard.writeText(text);
   } catch(e) {
     const ta = document.createElement('textarea');
-    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    ta.value = text;
+    ta.className = 'fixed opacity-0 pointer-events-none';
     document.body.appendChild(ta); ta.focus(); ta.select();
     document.execCommand('copy'); document.body.removeChild(ta);
   }
@@ -917,34 +1316,60 @@ window.restoreFromPhrase = async function() {
     spinner.classList.add('hidden');
   }
 };
+
+const keyActions = {
+  close: closeKeySetupModal,
+  generate: generateAndSetupKeys,
+  'open-restore': openKeyRestoreStep,
+  copy: copyRecoveryPhrase,
+  finish: finishKeySetup,
+  restore: restoreFromPhrase,
+  open: openKeySetupModal,
+};
+document.querySelectorAll('[data-key-action]').forEach(element => {
+  element.addEventListener('click', () => keyActions[element.dataset.keyAction]?.());
+});
+document.getElementById('restore-phrase-input')?.addEventListener('input', event => {
+  const wordCount = event.target.value.trim().split(/\s+/).filter(Boolean).length;
+  document.getElementById('restore-btn').disabled = wordCount < 12;
+});
 </script>
 {% endif %}
 
-<!-- Global lightbox - works on any image with onclick="openLightbox(this.src)" -->
-<div id="ql-lightbox" class="hidden fixed inset-0 z-[9999] flex items-center justify-center bg-black/90 backdrop-blur-sm" onclick="closeLightbox()">
-  <button class="absolute top-4 right-4 text-white/70 hover:text-white text-2xl z-10" onclick="closeLightbox()"><i class="fas fa-times"></i></button>
-  <img id="ql-lightbox-img" src="" class="max-w-[95vw] max-h-[92vh] object-contain rounded-xl shadow-2xl" onclick="event.stopPropagation()">
-  <a id="ql-lightbox-link" href="" target="_blank" rel="noopener" onclick="event.stopPropagation()"
+<!-- Global lightbox -->
+<div id="ql-lightbox" class="hidden fixed inset-0 z-[9999] flex items-center justify-center bg-black/90 backdrop-blur-sm">
+  <button type="button" data-close-lightbox class="absolute top-4 right-4 text-white/70 hover:text-white text-2xl z-10"><i class="fas fa-times"></i></button>
+  <img id="ql-lightbox-img" src="" class="max-w-[95vw] max-h-[92vh] object-contain rounded-xl shadow-2xl">
+  <a id="ql-lightbox-link" href="" target="_blank" rel="noopener"
      class="absolute bottom-4 right-4 text-white/50 hover:text-white text-xs flex items-center gap-1 transition">
     <i class="fas fa-external-link-alt text-xs"></i> Open full size
   </a>
 </div>
-<script>
+<script nonce="{{ request.csp_nonce }}">
 window.openLightbox = function(src) {
   document.getElementById('ql-lightbox-img').src = src;
   document.getElementById('ql-lightbox-link').href = src;
   document.getElementById('ql-lightbox').classList.remove('hidden');
-  document.body.style.overflow = 'hidden';
+  document.body.classList.add('overflow-hidden');
 };
 window.closeLightbox = function() {
   document.getElementById('ql-lightbox').classList.add('hidden');
   document.getElementById('ql-lightbox-img').src = '';
-  document.body.style.overflow = '';
+  document.body.classList.remove('overflow-hidden');
 };
+document.getElementById('ql-lightbox')?.addEventListener('click', event => {
+  if (event.target === event.currentTarget) closeLightbox();
+});
+document.querySelectorAll('[data-close-lightbox]').forEach(button => {
+  button.addEventListener('click', closeLightbox);
+});
 document.addEventListener('keydown', function(e) {
   if (e.key === 'Escape') closeLightbox();
 });
 </script>
+{% if web_user %}
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/global_create.js' %}"></script>
+{% endif %}
 {% endblock %}
 
 <!-- Verify Email Modal - shown when ?verify_required=1 is in URL -->
@@ -962,13 +1387,13 @@ document.addEventListener('keydown', function(e) {
           Resend Email
         </button>
       </form>
-      <button onclick="closeVerifyModal()" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-white text-sm font-bold rounded-lg transition">
+      <button type="button" data-close-verify-modal class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-white text-sm font-bold rounded-lg transition">
         OK
       </button>
     </div>
   </div>
 </div>
-<script>
+<script nonce="{{ request.csp_nonce }}">
 (function() {
   if (new URLSearchParams(window.location.search).get('verify_required') === '1') {
     document.getElementById('verify-email-modal').classList.remove('hidden');
@@ -981,14 +1406,21 @@ document.addEventListener('keydown', function(e) {
 function closeVerifyModal() {
   document.getElementById('verify-email-modal').classList.add('hidden');
 }
+document.querySelectorAll('[data-close-verify-modal]').forEach(button => {
+  button.addEventListener('click', closeVerifyModal);
+});
 </script>
 
-{% block footer_community_link %}
-{% if web_user and web_user.primary_community_platform == 'discord' %}
-  <a href="https://discord.gg/DrNyP6gSHx" target="_blank" rel="noopener noreferrer" class="text-gray-400 hover:text-white transition" title="Join on Discord"><i class="fab fa-discord"></i></a>
-{% elif web_user and web_user.primary_community_platform == 'fluxer' %}
-  <a href="https://fluxer.gg/zplS0MwI" target="_blank" rel="noopener noreferrer" class="hover:opacity-100 opacity-60 transition" title="Join on Fluxer"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="Fluxer" style="width:18px;height:18px;border-radius:3px;"></a>
-{% else %}
-  <a href="https://discord.gg/DrNyP6gSHx" target="_blank" rel="noopener noreferrer" class="text-gray-400 hover:text-white transition" title="Join on Discord"><i class="fab fa-discord"></i></a>
-{% endif %}
+{% block footer_socials %}
+  <a href="https://github.com/Casual-Heroes/QuestLog" target="_blank" rel="noopener noreferrer" class="text-gray-400 hover:text-white transition" title="QuestLog on GitHub"><i class="fab fa-github"></i></a>
+{% endblock %}
+
+{% block footer_copyright %}
+  <p class="text-gray-600 text-xs">© 2026 QuestLog <span class="mx-1">·</span> Developed by Casual Heroes</p>
+{% endblock %}
+
+{% block footer_disclaimer %}
+  <p class="text-xs text-gray-700 text-center max-w-2xl leading-relaxed">
+    QuestLog is not affiliated with any game publisher or developer. Game names, trademarks, images, logos, and characters belong to their respective owners and are used only for identification and community features.
+  </p>
 {% endblock %}

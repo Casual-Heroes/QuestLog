@@ -13,7 +13,7 @@
       </h1>
       <p class="text-gray-400 mt-1">Create rooms, update topics, rename, and send messages directly.</p>
     </div>
-    <button onclick="openCreateRoom()"
+    <button data-csp-click="openCreateRoom()"
             class="bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold px-4 py-2 rounded-lg transition flex items-center gap-2">
       <i class="fas fa-plus"></i> Create Room
     </button>
@@ -27,7 +27,7 @@
         <div class="relative flex-1">
           <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm"></i>
           <input type="text" id="roomSearch" placeholder="Search rooms..."
-                 oninput="filterRooms(this.value)"
+                 data-csp-input="filterRooms(this.value)"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-teal-600">
         </div>
         <span class="text-gray-500 text-sm" id="roomCount">{{ rooms|length }} room{{ rooms|length|pluralize }}</span>
@@ -41,7 +41,7 @@
           <div class="w-9 h-9 bg-teal-700/20 rounded-lg flex items-center justify-center flex-shrink-0 border border-teal-800/20">
             <i class="fas fa-hashtag text-teal-500 text-sm"></i>
           </div>
-          <div class="flex-1 min-w-0 cursor-pointer" onclick="openRoomPanel('{{ room.room_id|escapejs }}', '{{ room.room_name|default:room.room_id|escapejs }}', '{{ room.topic|default:''|escapejs }}')">
+          <div class="flex-1 min-w-0 cursor-pointer" data-csp-click="openRoomPanel('{{ room.room_id|escapejs }}', '{{ room.room_name|default:room.room_id|escapejs }}', '{{ room.topic|default:''|escapejs }}')">
             <div class="flex items-center gap-2">
               <p class="text-white font-medium truncate hover:text-teal-300 transition">{{ room.room_name|default:room.room_id }}</p>
               {% if room.room_alias %}
@@ -55,11 +55,11 @@
           </div>
           <div class="flex items-center gap-2 flex-shrink-0">
             <span class="text-xs text-gray-600">{{ room.member_count }} members</span>
-            <button onclick="openRoomPanel('{{ room.room_id|escapejs }}', '{{ room.room_name|default:room.room_id|escapejs }}', '{{ room.topic|default:''|escapejs }}')"
+            <button data-csp-click="openRoomPanel('{{ room.room_id|escapejs }}', '{{ room.room_name|default:room.room_id|escapejs }}', '{{ room.topic|default:''|escapejs }}')"
                     class="text-gray-500 hover:text-teal-400 transition p-2 rounded-lg hover:bg-teal-600/10" title="Manage room">
               <i class="fas fa-sliders-h text-sm"></i>
             </button>
-            <button onclick="openSendMessage('{{ room.room_id|escapejs }}', '{{ room.room_name|default:room.room_id|escapejs }}')"
+            <button data-csp-click="openSendMessage('{{ room.room_id|escapejs }}', '{{ room.room_name|default:room.room_id|escapejs }}')"
                     class="text-gray-500 hover:text-yellow-400 transition p-2 rounded-lg hover:bg-yellow-600/10" title="Send message">
               <i class="fas fa-paper-plane text-sm"></i>
             </button>
@@ -84,7 +84,7 @@
         <i class="fas fa-history text-teal-400 text-sm"></i>
         Recent Actions
       </h3>
-      <button onclick="loadActionHistory()" class="text-gray-400 hover:text-teal-400 text-sm transition">
+      <button data-csp-click="loadActionHistory()" class="text-gray-400 hover:text-teal-400 text-sm transition">
         <i class="fas fa-sync-alt mr-1"></i>Refresh
       </button>
     </div>
@@ -99,7 +99,7 @@
      Room Management Panel (full-screen slide-over)
      ============================================================ -->
 <div id="roomPanel" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeRoomPanel()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeRoomPanel()"></div>
   <div class="absolute inset-y-0 right-0 w-full max-w-2xl flex flex-col bg-neutral-950 border-l border-neutral-800 shadow-2xl">
 
     <!-- Panel header -->
@@ -113,26 +113,26 @@
           <p class="text-gray-500 text-xs font-mono truncate" id="panelRoomId"></p>
         </div>
       </div>
-      <button onclick="closeRoomPanel()" class="text-gray-400 hover:text-white ml-4 flex-shrink-0">
+      <button data-csp-click="closeRoomPanel()" class="text-gray-400 hover:text-white ml-4 flex-shrink-0">
         <i class="fas fa-times text-lg"></i>
       </button>
     </div>
 
     <!-- Panel tabs -->
     <div class="flex border-b border-neutral-800 flex-shrink-0">
-      <button onclick="switchPanelTab('members')" id="tab-members"
+      <button data-csp-click="switchPanelTab('members')" id="tab-members"
               class="panel-tab px-5 py-3 text-sm font-medium border-b-2 border-teal-500 text-teal-300 transition">
         <i class="fas fa-users mr-1.5"></i>Members
       </button>
-      <button onclick="switchPanelTab('settings')" id="tab-settings"
+      <button data-csp-click="switchPanelTab('settings')" id="tab-settings"
               class="panel-tab px-5 py-3 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-white transition">
         <i class="fas fa-pencil mr-1.5"></i>Edit Room
       </button>
-      <button onclick="switchPanelTab('message')" id="tab-message"
+      <button data-csp-click="switchPanelTab('message')" id="tab-message"
               class="panel-tab px-5 py-3 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-white transition">
         <i class="fas fa-paper-plane mr-1.5"></i>Send Message
       </button>
-      <button onclick="switchPanelTab('invite')" id="tab-invite"
+      <button data-csp-click="switchPanelTab('invite')" id="tab-invite"
               class="panel-tab px-5 py-3 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-white transition">
         <i class="fas fa-user-plus mr-1.5"></i>Invite
       </button>
@@ -143,15 +143,15 @@
       <!-- Bulk action bar -->
       <div id="panelBulkBar" class="hidden px-4 py-2 bg-teal-900/20 border-b border-teal-800/30 flex items-center gap-3 flex-shrink-0">
         <span id="panelBulkCount" class="text-teal-300 text-sm font-medium">0 selected</span>
-        <button onclick="panelBulkKick()"
+        <button data-csp-click="panelBulkKick()"
                 class="bg-neutral-800 hover:bg-red-600/20 text-red-400 border border-neutral-700 hover:border-red-600/40 text-xs px-3 py-1.5 rounded-lg transition">
           <i class="fas fa-user-times mr-1"></i>Kick from Room
         </button>
-        <button onclick="panelBulkBan()"
+        <button data-csp-click="panelBulkBan()"
                 class="bg-neutral-800 hover:bg-red-700/20 text-red-500 border border-neutral-700 hover:border-red-700/40 text-xs px-3 py-1.5 rounded-lg transition">
           <i class="fas fa-ban mr-1"></i>Ban from Space
         </button>
-        <button onclick="panelClearSelection()" class="ml-auto text-gray-500 hover:text-white text-xs transition">
+        <button data-csp-click="panelClearSelection()" class="ml-auto text-gray-500 hover:text-white text-xs transition">
           <i class="fas fa-times mr-1"></i>Clear
         </button>
       </div>
@@ -159,17 +159,17 @@
       <!-- Search + select-all -->
       <div class="p-4 border-b border-neutral-800 flex items-center gap-3 flex-shrink-0">
         <label class="flex items-center gap-2 cursor-pointer flex-shrink-0">
-          <input type="checkbox" id="panelSelectAll" onchange="panelToggleAll(this.checked)"
+          <input type="checkbox" id="panelSelectAll" data-csp-change="panelToggleAll(this.checked)"
                  class="w-4 h-4 rounded accent-teal-500">
           <span class="text-gray-500 text-xs">All</span>
         </label>
         <div class="relative flex-1">
           <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
           <input type="text" id="panelMemberSearch" placeholder="Search members..."
-                 oninput="panelFilterMembers(this.value)"
+                 data-csp-input="panelFilterMembers(this.value)"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg pl-8 pr-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-teal-600">
         </div>
-        <button onclick="loadPanelMembers()"
+        <button data-csp-click="loadPanelMembers()"
                 class="text-gray-400 hover:text-teal-400 transition text-sm px-3 py-2 rounded-lg hover:bg-teal-600/10" title="Refresh">
           <i class="fas fa-sync-alt"></i>
         </button>
@@ -194,7 +194,7 @@
                   class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-teal-600 resize-none"></textarea>
       </div>
       <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-        <button onclick="submitPanelEdit()"
+        <button data-csp-click="submitPanelEdit()"
                 class="bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition">
           <i class="fas fa-save mr-2"></i>Save Changes
         </button>
@@ -217,7 +217,7 @@
         <span class="text-sm text-gray-300">Send as formatted HTML</span>
       </label>
       <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-        <button onclick="submitPanelMessage()"
+        <button data-csp-click="submitPanelMessage()"
                 class="bg-yellow-600 hover:bg-yellow-500 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition">
           <i class="fas fa-paper-plane mr-2"></i>Send Message
         </button>
@@ -233,7 +233,7 @@
                class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-teal-600">
       </div>
       <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-        <button onclick="submitPanelInvite()"
+        <button data-csp-click="submitPanelInvite()"
                 class="bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition">
           <i class="fas fa-user-plus mr-2"></i>Invite User
         </button>
@@ -245,12 +245,12 @@
 
 <!-- Create Room Modal -->
 <div id="createRoomModal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeCreateRoom()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeCreateRoom()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h2 class="text-lg font-bold text-white">Create Room</h2>
-        <button onclick="closeCreateRoom()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-csp-click="closeCreateRoom()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-4">
         <div>
@@ -274,8 +274,8 @@
           </label>
         </div>
         <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-          <button onclick="closeCreateRoom()" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
-          <button onclick="submitCreateRoom()"
+          <button data-csp-click="closeCreateRoom()" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
+          <button data-csp-click="submitCreateRoom()"
                   class="bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold px-5 py-2 rounded-xl transition">
             Create Room
           </button>
@@ -287,12 +287,12 @@
 
 <!-- Send Message Modal (from room list row) -->
 <div id="sendMsgModal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeSendMessage()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeSendMessage()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h2 class="text-lg font-bold text-white">Send Message</h2>
-        <button onclick="closeSendMessage()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-csp-click="closeSendMessage()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-4">
         <input type="hidden" id="sendMsgRoomId">
@@ -311,8 +311,8 @@
           <span class="text-sm text-gray-300">Send as formatted HTML</span>
         </label>
         <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-          <button onclick="closeSendMessage()" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
-          <button onclick="submitSendMessage()"
+          <button data-csp-click="closeSendMessage()" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
+          <button data-csp-click="submitSendMessage()"
                   class="bg-yellow-600 hover:bg-yellow-500 text-white text-sm font-semibold px-5 py-2 rounded-xl transition">
             <i class="fas fa-paper-plane mr-1"></i> Send
           </button>
@@ -324,12 +324,12 @@
 
 <!-- Kick confirm modal (panel) -->
 <div id="panelKickModal" class="fixed inset-0 z-[60] hidden">
-  <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="document.getElementById('panelKickModal').classList.add('hidden')"></div>
+  <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" data-close-modal="panelKickModal"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h2 class="text-lg font-bold text-white" id="panelKickTitle">Kick from Room</h2>
-        <button onclick="document.getElementById('panelKickModal').classList.add('hidden')" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-close-modal="panelKickModal" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-3">
         <p class="text-gray-400 text-sm" id="panelKickDesc"></p>
@@ -339,8 +339,8 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-red-600">
         </div>
         <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-          <button onclick="document.getElementById('panelKickModal').classList.add('hidden')" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
-          <button onclick="submitPanelKick()" id="panelKickSubmit"
+          <button data-close-modal="panelKickModal" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
+          <button data-csp-click="submitPanelKick()" id="panelKickSubmit"
                   class="bg-red-600 hover:bg-red-500 text-white text-sm font-semibold px-5 py-2 rounded-xl transition">
             Kick
           </button>
@@ -352,12 +352,12 @@
 
 <!-- Ban confirm modal (panel) -->
 <div id="panelBanModal" class="fixed inset-0 z-[60] hidden">
-  <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="document.getElementById('panelBanModal').classList.add('hidden')"></div>
+  <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" data-close-modal="panelBanModal"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h2 class="text-lg font-bold text-white" id="panelBanTitle">Ban from Space</h2>
-        <button onclick="document.getElementById('panelBanModal').classList.add('hidden')" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-close-modal="panelBanModal" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-3">
         <p class="text-gray-400 text-sm" id="panelBanDesc"></p>
@@ -367,8 +367,8 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-red-700">
         </div>
         <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-          <button onclick="document.getElementById('panelBanModal').classList.add('hidden')" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
-          <button onclick="submitPanelBan()" id="panelBanSubmit"
+          <button data-close-modal="panelBanModal" class="text-gray-400 hover:text-white text-sm px-4 py-2 transition">Cancel</button>
+          <button data-csp-click="submitPanelBan()" id="panelBanSubmit"
                   class="bg-red-700 hover:bg-red-600 text-white text-sm font-semibold px-5 py-2 rounded-xl transition">
             Ban User
           </button>
@@ -385,7 +385,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const SPACE_ID_URL = '{{ space_id_url }}';
 
 // Current room panel state
@@ -412,7 +412,7 @@ function filterRooms(query) {
   let count = 0;
   document.querySelectorAll('.room-row').forEach(row => {
     const match = row.dataset.name.includes(q) || row.dataset.alias.includes(q);
-    row.style.display = match ? '' : 'none';
+    cspSetStyle(row, 'display', match ? '' : 'none');
     if (match) count++;
   });
   document.getElementById('roomCount').textContent = count + ' room' + (count !== 1 ? 's' : '');
@@ -508,7 +508,7 @@ function renderPanelMembers(members) {
     html += `<div class="flex items-center gap-3 px-4 py-3 hover:bg-neutral-800/40 transition${isSelected ? ' bg-teal-900/10' : ''}">
       <input type="checkbox" class="panel-member-chk w-4 h-4 rounded accent-teal-500 cursor-pointer flex-shrink-0"
              value="${escapeHtml(m.matrix_id)}" ${isSelected ? 'checked' : ''}
-             onchange="panelToggleMember(this.value, this.checked)">
+             data-csp-change="panelToggleMember(this.value, this.checked)">
       <div class="w-8 h-8 bg-blue-700/20 rounded-full flex items-center justify-center flex-shrink-0 border border-blue-800/20">
         <i class="fas fa-user text-blue-400 text-xs"></i>
       </div>
@@ -517,11 +517,11 @@ function renderPanelMembers(members) {
         <p class="text-gray-500 text-xs font-mono truncate">${escapeHtml(m.matrix_id)}</p>
       </div>
       <span class="text-xs ${plColor} flex-shrink-0">PL:${pl}</span>
-      <button onclick="singleKick('${escapeHtml(m.matrix_id)}')"
+      <button data-csp-click="singleKick('${escapeHtml(m.matrix_id)}')"
               class="text-gray-500 hover:text-red-400 transition p-1.5 rounded-lg hover:bg-red-600/10 text-xs flex-shrink-0" title="Kick from room">
         <i class="fas fa-user-times"></i>
       </button>
-      <button onclick="singleBan('${escapeHtml(m.matrix_id)}')"
+      <button data-csp-click="singleBan('${escapeHtml(m.matrix_id)}')"
               class="text-gray-500 hover:text-red-600 transition p-1.5 rounded-lg hover:bg-red-600/10 text-xs flex-shrink-0" title="Ban from space">
         <i class="fas fa-ban"></i>
       </button>

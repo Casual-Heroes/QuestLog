@@ -36,16 +36,16 @@
         <div class="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
           <!-- Calendar Nav -->
           <div class="flex items-center justify-between px-6 py-4 border-b border-neutral-800">
-            <button onclick="prevMonth()" class="p-2 rounded-lg hover:bg-neutral-800 text-gray-400 hover:text-white transition">
+            <button data-csp-click="prevMonth()" class="p-2 rounded-lg hover:bg-neutral-800 text-gray-400 hover:text-white transition">
               <i class="fas fa-chevron-left"></i>
             </button>
             <div class="flex items-center gap-4">
               <h2 id="cal-month-label" class="text-lg font-bold text-white"></h2>
-              <button onclick="goToday()" class="text-xs bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 px-3 py-1 rounded-full border border-indigo-600/30 transition">
+              <button data-csp-click="goToday()" class="text-xs bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 px-3 py-1 rounded-full border border-indigo-600/30 transition">
                 Today
               </button>
             </div>
-            <button onclick="nextMonth()" class="p-2 rounded-lg hover:bg-neutral-800 text-gray-400 hover:text-white transition">
+            <button data-csp-click="nextMonth()" class="p-2 rounded-lg hover:bg-neutral-800 text-gray-400 hover:text-white transition">
               <i class="fas fa-chevron-right"></i>
             </button>
           </div>
@@ -73,7 +73,7 @@
             <h3 id="sidebar-title" class="text-base font-bold text-white">
               <i class="fas fa-clock text-indigo-400 mr-2"></i>Upcoming Events
             </h3>
-            <button id="sidebar-back-btn" onclick="showUpcomingPanel()" class="hidden text-xs text-gray-400 hover:text-white transition">
+            <button id="sidebar-back-btn" data-csp-click="showUpcomingPanel()" class="hidden text-xs text-gray-400 hover:text-white transition">
               <i class="fas fa-arrow-left mr-1"></i>All
             </button>
           </div>
@@ -90,7 +90,7 @@
       <div class="bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between p-5 border-b border-neutral-800">
           <div id="modal-badges" class="flex items-center gap-2 flex-wrap"></div>
-          <button onclick="closeEventModal()" class="text-gray-400 hover:text-white text-2xl leading-none ml-4">&times;</button>
+          <button data-csp-click="closeEventModal()" class="text-gray-400 hover:text-white text-2xl leading-none ml-4">&times;</button>
         </div>
         <div class="p-5 space-y-4">
           <div>
@@ -116,7 +116,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild.id }}';
 const LFG_BROWSER_URL = '{% url "guild_lfg_browser" guild.id %}';
 const EVENTS = JSON.parse('{{ events_json|escapejs }}');
@@ -264,7 +264,7 @@ function renderCalendar() {
       const chipCls = STATUS_CHIP[e.status] || STATUS_CHIP.closed;
       const eid = String(e.id);
       return `<div class="text-xs px-1.5 py-0.5 rounded border ${chipCls} truncate cursor-pointer hover:opacity-80 transition"
-                   onclick="event.stopPropagation(); showEventModal('${eid}')">${escapeHtml(e.title)}</div>`;
+                   data-stop-propagation data-csp-click="showEventModal('${eid}')">${escapeHtml(e.title)}</div>`;
     }).join('');
     const more = dayEvents.length > 3
       ? `<div class="text-xs text-gray-500 mt-0.5">+${dayEvents.length - 3} more</div>`
@@ -273,7 +273,7 @@ function renderCalendar() {
     const hasEvents = dayEvents.length > 0;
     cells += `
       <div class="min-h-20 border-b border-r border-neutral-800 p-1.5 ${todayCls} ${hasEvents ? 'cursor-pointer hover:bg-neutral-800/30' : ''}"
-           onclick="${hasEvents ? `showDayPanel(${_curYear}, ${_curMonth}, ${d})` : ''}">
+           data-csp-click="${hasEvents ? `showDayPanel(${_curYear}, ${_curMonth}, ${d})` : ''}">
         <div class="flex justify-end mb-1">
           <span class="text-xs ${isToday ? 'bg-indigo-600 text-white w-5 h-5 flex items-center justify-center rounded-full font-bold' : 'text-gray-500'}">${d}</span>
         </div>
@@ -357,7 +357,7 @@ function showDayPanel(year, month, day) {
     const eid = String(e.id);
     return `
       <div class="bg-neutral-800/50 rounded-lg p-3 cursor-pointer hover:bg-neutral-800 transition"
-           onclick="showEventModal('${eid}')">
+           data-csp-click="showEventModal('${eid}')">
         <div class="flex items-start justify-between gap-2 mb-1">
           <span class="text-xs text-gray-400">${fmtTs(e.ts)}</span>
           <span class="text-xs px-1.5 py-0.5 rounded border ${chipCls} flex-shrink-0">${e.status}</span>
@@ -394,7 +394,7 @@ function renderUpcoming() {
     const eid = String(e.id);
     return `
       <div class="bg-neutral-800/50 rounded-lg p-3 cursor-pointer hover:bg-neutral-800 transition"
-           onclick="showEventModal('${eid}')">
+           data-csp-click="showEventModal('${eid}')">
         <div class="flex items-start justify-between gap-2 mb-1">
           <span class="text-xs text-gray-400">${fmtRelative(e.ts)}</span>
           <span class="text-xs px-1.5 py-0.5 rounded border ${chipCls} flex-shrink-0">${e.status}</span>

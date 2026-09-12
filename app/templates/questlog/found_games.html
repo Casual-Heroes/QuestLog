@@ -250,7 +250,7 @@
         {% endif %}
     </div>
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .line-clamp-2 {
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -273,7 +273,7 @@
 {{ popular_keywords|json_script:"popular-keywords-data" }}
 {{ selected_keywords|json_script:"preselected-keywords-data" }}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
     const minHypeFilter = document.getElementById('minHypeFilter');
     const applyBtn = document.getElementById('applyFilters');

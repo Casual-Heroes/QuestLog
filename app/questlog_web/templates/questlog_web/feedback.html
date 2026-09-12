@@ -1,11 +1,16 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Give Feedback | Casual Heroes{% endblock %}
-{% block og_title %}Give Feedback | Casual Heroes{% endblock %}
+{% block title %}Give Feedback | QuestLog{% endblock %}
+{% block og_title %}Give Feedback | QuestLog{% endblock %}
 {% block og_description %}Help us improve QuestLog by sharing your feedback, ideas, and bug reports.{% endblock %}
 
 {% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-7e4b71aeb99e] { vertical-align:-2px }
+</style>
+
 <div class="max-w-2xl mx-auto px-4 lg:px-6 py-10">
 
   <!-- Header -->
@@ -23,19 +28,19 @@
 
   <!-- Category tabs -->
   <div class="flex items-center gap-2 flex-wrap mb-6">
-    <button onclick="setCategory('bug')" id="cat-bug"
+    <button data-csp-click="setCategory('bug')" id="cat-bug"
             class="category-btn px-4 py-2 rounded-lg text-sm font-medium transition border border-neutral-700 text-gray-400 hover:text-white hover:border-neutral-600">
       <i class="fas fa-bug mr-1.5"></i>Bug Report
     </button>
-    <button onclick="setCategory('feature')" id="cat-feature"
+    <button data-csp-click="setCategory('feature')" id="cat-feature"
             class="category-btn px-4 py-2 rounded-lg text-sm font-medium transition border border-neutral-700 text-gray-400 hover:text-white hover:border-neutral-600">
       <i class="fas fa-lightbulb mr-1.5"></i>Feature Idea
     </button>
-    <button onclick="setCategory('suggestion')" id="cat-suggestion"
+    <button data-csp-click="setCategory('suggestion')" id="cat-suggestion"
             class="category-btn px-4 py-2 rounded-lg text-sm font-medium transition border border-neutral-700 text-gray-400 hover:text-white hover:border-neutral-600">
       <i class="fas fa-star mr-1.5"></i>Suggestion
     </button>
-    <button onclick="setCategory('general')" id="cat-general"
+    <button data-csp-click="setCategory('general')" id="cat-general"
             class="category-btn px-4 py-2 rounded-lg text-sm font-medium transition border border-neutral-700 text-gray-400 hover:text-white hover:border-neutral-600">
       <i class="fas fa-comment mr-1.5"></i>General
     </button>
@@ -60,8 +65,8 @@
         <label class="block text-xs font-medium text-gray-400 mb-1.5">Details <span class="text-red-500">*</span></label>
         <textarea id="fbBody" rows="6" maxlength="2000" placeholder="Describe your feedback in detail..."
                   class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 transition resize-y"
-                  oninput="document.getElementById('bodyCount').textContent=this.value.length"
-                  onpaste="fbHandlePaste(event)"></textarea>
+                  data-character-count-target="bodyCount"
+                  data-csp-paste="fbHandlePaste(event)"></textarea>
         <p class="text-xs text-gray-600 mt-1"><span id="bodyCount">0</span>/2000</p>
       </div>
 
@@ -69,7 +74,7 @@
       <div id="fbMediaPreview" class="hidden">
         <div class="relative inline-block">
           <img id="fbMediaImg" src="" class="max-h-48 rounded-xl object-contain bg-neutral-800" alt="">
-          <button onclick="fbClearMedia()" type="button"
+          <button data-csp-click="fbClearMedia()" type="button"
                   class="absolute top-1 right-1 w-5 h-5 bg-black/70 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-xs transition">
             <i class="fas fa-times"></i>
           </button>
@@ -79,12 +84,12 @@
       <!-- Emoji picker -->
       <div id="fbEmojiPicker" class="hidden bg-neutral-800 border border-neutral-700 rounded-xl p-3 max-h-52 overflow-y-auto">
         <div class="flex gap-1 mb-2 border-b border-neutral-700 pb-2 flex-wrap">
-          <button onclick="fbShowEmojiCat('gaming')" class="fb-emoji-cat text-xs px-2 py-1 rounded bg-neutral-700 text-white">🎮 Gaming</button>
-          <button onclick="fbShowEmojiCat('smileys')" class="fb-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">😀 Faces</button>
-          <button onclick="fbShowEmojiCat('hands')" class="fb-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">👍 Hands</button>
-          <button onclick="fbShowEmojiCat('hearts')" class="fb-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">❤️ React</button>
-          <button onclick="fbShowEmojiCat('objects')" class="fb-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">⚡ Misc</button>
-          <button onclick="fbShowEmojiCat('custom')" id="fbCustomEmojiTabBtn" class="fb-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700 flex items-center gap-1"><span id="fbCustomEmojiTabIcon">✨</span> Custom</button>
+          <button data-csp-click="fbShowEmojiCat('gaming')" class="fb-emoji-cat text-xs px-2 py-1 rounded bg-neutral-700 text-white">🎮 Gaming</button>
+          <button data-csp-click="fbShowEmojiCat('smileys')" class="fb-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">😀 Faces</button>
+          <button data-csp-click="fbShowEmojiCat('hands')" class="fb-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">👍 Hands</button>
+          <button data-csp-click="fbShowEmojiCat('hearts')" class="fb-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">❤️ React</button>
+          <button data-csp-click="fbShowEmojiCat('objects')" class="fb-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700">⚡ Misc</button>
+          <button data-csp-click="fbShowEmojiCat('custom')" id="fbCustomEmojiTabBtn" class="fb-emoji-cat text-xs px-2 py-1 rounded text-gray-400 hover:bg-neutral-700 flex items-center gap-1"><span id="fbCustomEmojiTabIcon">✨</span> Custom</button>
         </div>
         <div id="fbEmojiGrid" class="grid grid-cols-10 gap-0.5"></div>
         <div id="fbCustomEmojiGrid" class="hidden grid grid-cols-8 gap-1"></div>
@@ -93,7 +98,7 @@
       <!-- GIF picker -->
       <div id="fbGifPicker" class="hidden bg-neutral-800 border border-neutral-700 rounded-xl overflow-hidden">
         <div class="p-2 border-b border-neutral-700">
-          <input id="fbGifSearch" type="text" placeholder="Search GIFs…" oninput="fbSearchGifs(this.value)"
+          <input id="fbGifSearch" type="text" placeholder="Search GIFs…" data-csp-input="fbSearchGifs(this.value)"
                  class="w-full bg-neutral-900 border border-neutral-600 rounded-lg px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500">
         </div>
         <div id="fbGifGrid" class="grid grid-cols-3 gap-1 p-2 max-h-64 overflow-y-auto">
@@ -113,16 +118,16 @@
     <!-- Toolbar -->
     <div class="flex items-center justify-between px-5 py-3 border-t border-neutral-800">
       <div class="flex items-center gap-0.5">
-        <button type="button" onmousedown="event.preventDefault();fbFmt('bold')" title="Bold" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">B</button>
-        <button type="button" onmousedown="event.preventDefault();fbFmt('italic')" title="Italic" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">I</button>
-        <button type="button" onmousedown="event.preventDefault();fbFmt('underline')" title="Underline" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">U</button>
+        <button type="button" data-csp-mousedown="fbFmt('bold')" data-prevent-mousedown-default title="Bold" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">B</button>
+        <button type="button" data-csp-mousedown="fbFmt('italic')" data-prevent-mousedown-default title="Italic" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">I</button>
+        <button type="button" data-csp-mousedown="fbFmt('underline')" data-prevent-mousedown-default title="Underline" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">U</button>
         <div class="w-px h-4 bg-neutral-700 mx-1"></div>
         <label class="cursor-pointer text-gray-500 hover:text-green-400 px-2 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Attach image">
           <i class="fas fa-image"></i>
-          <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" onchange="fbHandleImageUpload(this)">
+          <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" data-csp-change="fbHandleImageUpload(this)">
         </label>
-        <button type="button" onclick="fbToggleGif()" title="GIF" class="text-gray-500 hover:text-purple-400 px-2 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-bold transition">GIF</button>
-        <button type="button" onclick="fbToggleEmoji()" title="Emoji" class="text-gray-500 hover:text-yellow-400 px-2 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition"><i class="fas fa-smile"></i></button>
+        <button type="button" data-csp-click="fbToggleGif()" title="GIF" class="text-gray-500 hover:text-purple-400 px-2 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-bold transition">GIF</button>
+        <button type="button" data-csp-click="fbToggleEmoji()" title="Emoji" class="text-gray-500 hover:text-yellow-400 px-2 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition"><i class="fas fa-smile"></i></button>
       </div>
       <div class="flex items-center gap-3">
         <p class="text-xs text-gray-600">
@@ -132,7 +137,7 @@
           <a href="/ql/login/?next=/ql/feedback/" class="text-indigo-400 hover:underline">Log in</a> to track your submissions
           {% endif %}
         </p>
-        <button id="fbSubmitBtn" onclick="submitFeedback()"
+        <button id="fbSubmitBtn" data-csp-click="submitFeedback()"
                 class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition">
           Send Feedback
         </button>
@@ -156,7 +161,8 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
+{{ block.super }}
+<script nonce="{{ request.csp_nonce }}">
 const CAT_COLORS = {
   bug: 'border-red-500/30 bg-red-500/5',
   feature: 'border-indigo-500/30 bg-indigo-500/5',
@@ -267,7 +273,7 @@ fetch('/api/emoji/').then(r => r.json()).then(data => {
   const lolUrl = (_fbCustomEmojiCache.find(e => e.shortcode === 'lol') || {}).image_url;
   const iconEl = document.getElementById('fbCustomEmojiTabIcon');
   if (lolUrl && iconEl) {
-    iconEl.innerHTML = `<img src="${lolUrl}" class="w-4 h-4 object-contain inline-block" alt=":lol:" style="vertical-align:-2px">`;
+    iconEl.innerHTML = `<img src="${lolUrl}" class="w-4 h-4 object-contain inline-block" alt=":lol:" data-csp-style-7e4b71aeb99e>`;
   }
 }).catch(() => {});
 
@@ -299,7 +305,7 @@ function fbShowEmojiCat(cat) {
     grid.classList.remove('hidden');
     customGrid.classList.add('hidden');
     grid.innerHTML = (FB_EMOJIS[cat] || []).map(em =>
-      `<button type="button" onclick="fbInsertEmoji('${em}')" class="text-xl hover:bg-neutral-700 rounded p-1 transition cursor-pointer">${em}</button>`
+      `<button type="button" data-csp-click="fbInsertEmoji('${em}')" class="text-xl hover:bg-neutral-700 rounded p-1 transition cursor-pointer">${em}</button>`
     ).join('');
   }
 }
@@ -310,7 +316,7 @@ function fbRenderCustomEmoji(items) {
     return;
   }
   customGrid.innerHTML = items.filter(e => !e.is_sticker).map(e =>
-    `<button type="button" onclick="fbInsertEmoji(':${e.shortcode}:')" title=":${e.shortcode}:"
+    `<button type="button" data-csp-click="fbInsertEmoji(':${e.shortcode}:')" title=":${e.shortcode}:"
              class="flex items-center justify-center hover:bg-neutral-700 rounded p-1 transition cursor-pointer">
        <img src="${e.image_url}" alt=":${e.shortcode}:" class="w-7 h-7 object-contain">
      </button>`
@@ -356,7 +362,7 @@ function fbRenderGifs(gifs) {
   const grid = document.getElementById('fbGifGrid');
   if (!gifs.length) { grid.innerHTML = '<p class="col-span-3 text-gray-500 text-xs text-center py-4">No GIFs found</p>'; return; }
   grid.innerHTML = gifs.map(g =>
-    `<button type="button" onclick="fbSelectGif('${escapeHtml(g.url)}','${escapeHtml(g.preview)}')" class="overflow-hidden rounded hover:ring-2 hover:ring-purple-500 transition cursor-pointer">
+    `<button type="button" data-csp-click="fbSelectGif('${escapeHtml(g.url)}','${escapeHtml(g.preview)}')" class="overflow-hidden rounded hover:ring-2 hover:ring-purple-500 transition cursor-pointer">
       <img src="${escapeHtml(g.preview)}" alt="GIF" class="w-full h-24 object-cover" loading="lazy">
     </button>`
   ).join('');

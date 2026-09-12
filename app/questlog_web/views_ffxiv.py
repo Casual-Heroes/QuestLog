@@ -11,6 +11,12 @@ from django.views.decorators.http import require_POST, require_GET
 from app.db import get_db_session
 from app.questlog_web.models import WebLFGGroup, WebLFGMember, WebUser, WebFfxivCharacter, WebFfxivAchievementReward, WebFfxivClear
 from app.questlog_web.helpers import get_web_user, sanitize_text, web_login_required, add_web_user_context, award_xp, award_legacy
+from app.questlog_web.lfg_service import (
+    LFGError,
+    create_group as create_canonical_lfg,
+    join_group as join_canonical_lfg,
+    leave_group as leave_canonical_lfg,
+)
 from sqlalchemy import desc
 
 logger = logging.getLogger(__name__)
@@ -300,7 +306,7 @@ def ffxiv_gathering(request):
 
 @add_web_user_context
 def ffxiv_fc(request):
-    """FC Progression - CH members with linked characters, mount/minion farming, raid clears."""
+    """FC progression for linked characters, mount/minion farming, and raid clears."""
     web_user = get_web_user(request)
     web_user_id = request.session.get('web_user_id')
 
@@ -496,22 +502,22 @@ def api_ffxiv_ocean_fishing_rsvp(request):
         return JsonResponse({'error': 'That window has already passed'}, status=400)
 
     with get_db_session() as db:
+        user = db.query(WebUser).filter_by(id=web_user_id).first()
+        if not user:
+            return JsonResponse({'error': 'User not found'}, status=400)
         # Find or create the ocean fishing LFG group for this window
         # Title prefix "Ocean Fishing" lets us identify these groups
         group = db.query(WebLFGGroup).filter(
             WebLFGGroup.game_name == 'ffxiv',
             WebLFGGroup.scheduled_time == departure_ts,
-            WebLFGGroup.status == 'open',
+            WebLFGGroup.status.in_(['open', 'full']),
             WebLFGGroup.title.like('Ocean Fishing%'),
         ).first()
 
+        created = False
         if not group:
             widx = int(window_num % 8)
             route = _OF_ROUTES[widx]
-            user = db.query(WebUser).filter_by(id=web_user_id).first()
-            if not user:
-                return JsonResponse({'error': 'User not found'}, status=400)
-            now_ts = int(time.time())
             # Look up FFXIV cover from IGDB (same as LFG create flow)
             ffxiv_cover_url = None
             ffxiv_game_id = None
@@ -529,56 +535,46 @@ def api_ffxiv_ocean_fishing_rsvp(request):
             except Exception as _e:
                 logger.warning(f'IGDB lookup failed for ocean fishing group: {_e}')
 
-            group = WebLFGGroup(
-                creator_id=web_user_id,
-                game_name='ffxiv',
-                game_id=ffxiv_game_id,
-                game_image_url=ffxiv_cover_url,
-                title=f'Ocean Fishing - {route["name"]}',
-                description=f'{route["name"]} ({" / ".join(route["times"])}). Auto-created group for the {datetime.fromtimestamp(departure_ts, tz=timezone.utc).strftime("%b %d %H:%M")} UTC departure.',
-                scheduled_time=departure_ts,
-                group_size=24,
-                current_size=0,
-                use_roles=False,
-                status='open',
-                created_at=now_ts,
-                updated_at=now_ts,
-            )
-            db.add(group)
-            db.flush()
+            try:
+                group = create_canonical_lfg(db, user, {
+                    'game_name': 'ffxiv',
+                    'game_id': ffxiv_game_id,
+                    'game_image_url': ffxiv_cover_url,
+                    'title': f'Ocean Fishing - {route["name"]}',
+                    'description': f'{route["name"]} ({" / ".join(route["times"])}). Auto-created group for the {datetime.fromtimestamp(departure_ts, tz=timezone.utc).strftime("%b %d %H:%M")} UTC departure.',
+                    'scheduled_time': departure_ts,
+                    'group_size': 24,
+                    'use_roles': False,
+                    'selected_role': 'dps',
+                    'allow_network_discovery': True,
+                })
+                created = True
+            except LFGError as error:
+                return JsonResponse({'error': error.message, 'code': error.code}, status=error.status)
 
         # Toggle membership
         existing = db.query(WebLFGMember).filter_by(
-            group_id=group.id, user_id=web_user_id
+            group_id=group.id, user_id=web_user_id, status='joined'
         ).first()
 
-        if existing:
-            db.delete(existing)
-            going = False
-        else:
-            is_creator = group.creator_id == web_user_id
-            member = WebLFGMember(
-                group_id=group.id,
-                user_id=web_user_id,
-                role='dps',
-                is_creator=is_creator,
-                status='joined',
-                joined_at=int(time.time()),
-            )
-            db.add(member)
-            going = True
-
-        # Keep current_size accurate
-        member_count = db.query(WebLFGMember).filter_by(group_id=group.id).count()
-        if not going:
-            member_count -= 1  # we just deleted but haven't flushed yet
-        group.current_size = max(0, member_count)
-        group.updated_at = int(time.time())
+        try:
+            if created:
+                going = True
+            elif existing:
+                leave_canonical_lfg(db, user, group.id, allow_creator=True)
+                going = False
+            else:
+                join_canonical_lfg(db, user, group.id, {'role': 'dps'})
+                going = True
+        except LFGError as error:
+            return JsonResponse({'error': error.message, 'code': error.code}, status=error.status)
 
         db.commit()
 
         # Return updated going list
-        members = db.query(WebLFGMember).filter_by(group_id=group.id).all()
+        members = db.query(WebLFGMember).filter_by(
+            group_id=group.id, status='joined'
+        ).all()
         going_users = []
         for m in members:
             u = db.query(WebUser).filter_by(id=m.user_id).first()

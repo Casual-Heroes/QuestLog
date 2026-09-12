@@ -1,0 +1,113 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Compare sessions | QuestLog Intelligence{% endblock %}
+
+{% block web_content %}
+<div class="mx-auto max-w-6xl px-4 py-7 sm:px-6">
+  <div class="mb-5 flex flex-wrap items-center gap-2 text-xs text-gray-600">
+    <a href="/soulslike/" class="transition hover:text-gray-300">SoulsLike Hub</a>
+    <span>/</span>
+    <a href="/soulslike/runs/{{ run_token }}/" class="transition hover:text-gray-300">{{ run_name }}</a>
+    <span>/</span>
+    <span class="text-gray-400">Sessions</span>
+    <a href="/soulslike/intelligence/compare/{{ run_token }}/" class="ml-auto font-bold text-violet-400 transition hover:text-violet-300"><i class="fas fa-route mr-1"></i>Compare runs</a>
+  </div>
+
+  <section class="relative overflow-hidden rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-cyan-950/35 via-neutral-950 to-violet-950/25 p-6 sm:p-8">
+    <div class="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-cyan-500/10 blur-3xl"></div>
+    <div class="relative max-w-3xl">
+      <p class="mb-2 text-[10px] font-black uppercase tracking-[0.24em] text-cyan-300">QuestLog Intelligence · Play sessions</p>
+      <h1 class="text-3xl font-black text-white sm:text-4xl">How did tonight compare?</h1>
+      <p class="mt-3 max-w-2xl text-sm leading-6 text-gray-300">A run is the whole journey. A session is one sitting inside it. Compare deaths, survival, boss evidence, and the build revisions recorded while you played.</p>
+    </div>
+  </section>
+
+  {% if not sessions %}
+  <section class="mt-5 rounded-2xl border border-neutral-800 bg-neutral-900/70 p-6 text-center">
+    <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-300"><i class="fas fa-stopwatch"></i></span>
+    <h2 class="mt-3 text-xl font-black text-white">Your first baseline starts next session.</h2>
+    <p class="mx-auto mt-2 max-w-xl text-sm leading-6 text-gray-500">QuestLog did not invent session boundaries for older play. Start this run with the website or your connected tracker and the next sitting will be preserved automatically.</p>
+    <a href="/soulslike/runs/{{ run_token }}/" class="mt-5 inline-flex rounded-xl bg-cyan-600 px-5 py-3 text-sm font-black text-white transition hover:bg-cyan-500">Open run</a>
+  </section>
+  {% else %}
+  <section class="mt-5 rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5">
+    {% if sessions|length < 2 %}
+    <div class="mb-4 rounded-xl border border-cyan-500/25 bg-cyan-950/20 p-4">
+      <p class="text-sm font-black text-cyan-200">Your baseline is ready.</p>
+      <p class="mt-1 text-xs leading-5 text-gray-400">Finish one more play session in this run and QuestLog will compare it with this one automatically.</p>
+    </div>
+    {% endif %}
+    <form method="get" class="grid gap-4 lg:grid-cols-[1fr_auto_1fr_auto] lg:items-end">
+      <div>
+        <label for="left" class="mb-2 block text-[10px] font-black uppercase tracking-[0.16em] text-gray-500">Earlier session</label>
+        <select id="left" name="left" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm text-white outline-none transition focus:border-cyan-500" required>
+          <option value="">Choose a session</option>
+          {% for item in sessions %}<option value="{{ item.id }}"{% if left_id == item.id %} selected{% endif %}>{{ item.started_label }} · {{ item.metrics.deaths }} deaths · {{ item.metrics.tracked_play_label }}</option>{% endfor %}
+        </select>
+      </div>
+      <i class="fas fa-arrow-right hidden pb-3 text-gray-700 lg:block"></i>
+      <div>
+        <label for="right" class="mb-2 block text-[10px] font-black uppercase tracking-[0.16em] text-gray-500">Newer session</label>
+        <select id="right" name="right" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm text-white outline-none transition focus:border-violet-500" required>
+          <option value="">Choose a session</option>
+          {% for item in sessions %}<option value="{{ item.id }}"{% if right_id == item.id %} selected{% endif %}>{{ item.started_label }}{% if item.is_live %} · LIVE{% endif %} · {{ item.metrics.deaths }} deaths · {{ item.metrics.tracked_play_label }}</option>{% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="rounded-xl bg-violet-600 px-6 py-3 text-sm font-black text-white transition hover:bg-violet-500 disabled:opacity-50"{% if sessions|length < 2 %} disabled{% endif %}><i class="fas fa-code-compare mr-2"></i>Compare sessions</button>
+    </form>
+    {% if comparison_error %}<p class="mt-3 rounded-lg border border-red-900/60 bg-red-950/30 px-3 py-2 text-xs text-red-300">That comparison is unavailable. Choose two different sessions from this run.</p>{% endif %}
+  </section>
+
+  {% if comparison %}
+    {% if comparison.is_live_comparison %}<div class="mt-5 rounded-xl border border-cyan-500/25 bg-cyan-950/20 px-4 py-3 text-xs leading-5 text-cyan-200"><i class="fas fa-circle-dot mr-2"></i>The newer session is still live. Its numbers will continue changing while you play.</div>{% endif %}
+
+    <section class="mt-5 rounded-2xl border border-violet-500/25 bg-violet-950/15 p-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div><p class="text-[10px] font-black uppercase tracking-[0.18em] text-violet-300">{{ comparison.confidence.label }}</p><p class="mt-1 text-xs leading-5 text-gray-400">{{ comparison.confidence.reason }}</p></div>
+        {% if comparison.build_comparison.mixed_session %}<span class="rounded-full border border-amber-700/50 bg-amber-950/30 px-3 py-1 text-[10px] font-bold text-amber-300">Mixed-build session</span>{% endif %}
+      </div>
+      {% if comparison.insights %}<div class="mt-4 grid gap-3 md:grid-cols-2">{% for insight in comparison.insights %}<article class="rounded-xl border border-white/5 bg-black/20 p-4"><h2 class="text-sm font-black {% if insight.tone == 'positive' %}text-emerald-300{% elif insight.tone == 'warning' %}text-amber-300{% else %}text-white{% endif %}">{{ insight.title }}</h2><p class="mt-1 text-xs leading-5 text-gray-400">{{ insight.body }}</p></article>{% endfor %}</div>{% endif %}
+    </section>
+
+    {% if comparison.debrief %}
+    <section class="mt-5 rounded-2xl border {% if comparison.debrief.status == 'improved' or comparison.debrief.status == 'progressed' %}border-emerald-500/30 bg-emerald-950/15{% elif comparison.debrief.status == 'harder' %}border-amber-500/30 bg-amber-950/15{% else %}border-cyan-500/25 bg-cyan-950/10{% endif %} p-5">
+      <p class="text-[10px] font-black uppercase tracking-[0.18em] {% if comparison.debrief.status == 'improved' or comparison.debrief.status == 'progressed' %}text-emerald-300{% elif comparison.debrief.status == 'harder' %}text-amber-300{% else %}text-cyan-300{% endif %}">Your last-session read · {{ comparison.debrief.label }}</p>
+      <h2 class="mt-1 text-xl font-black text-white">{{ comparison.debrief.title }}</h2>
+      <p class="mt-2 max-w-3xl text-sm leading-6 text-gray-300">{{ comparison.debrief.body }}</p>
+      {% if comparison.debrief.build_note %}<p class="mt-3 border-t border-white/5 pt-3 text-xs leading-5 text-gray-500"><i class="fas fa-shield-halved mr-1"></i>{{ comparison.debrief.build_note }}</p>{% endif %}
+    </section>
+    {% endif %}
+
+    <div class="mt-5 grid gap-4 lg:grid-cols-2">
+      {% for item in comparison.sessions %}
+      <section class="rounded-2xl border {% if forloop.first %}border-neutral-800 bg-neutral-900/70{% else %}border-cyan-500/25 bg-cyan-950/10{% endif %} p-5">
+        <p class="text-[10px] font-black uppercase tracking-[0.18em] {% if forloop.first %}text-gray-500{% else %}text-cyan-300{% endif %}">{% if forloop.first %}Earlier session{% else %}Newer session{% endif %}{% if item.is_live %} · live{% endif %}</p>
+        <h2 class="mt-1 text-lg font-black text-white">{{ item.started_label }}</h2>
+        <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div><p class="text-2xl font-black text-white">{{ item.metrics.deaths }}</p><p class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Deaths</p></div>
+          <div><p class="text-2xl font-black text-white">{{ item.metrics.bosses_defeated }}</p><p class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Bosses</p></div>
+          <div><p class="text-lg font-black text-white">{{ item.metrics.tracked_play_label }}</p><p class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Tracked</p></div>
+          <div><p class="text-lg font-black text-white">{% if item.metrics.deaths_per_tracked_hour != None %}{{ item.metrics.deaths_per_tracked_hour }}{% else %} - {% endif %}</p><p class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Deaths / hr</p></div>
+        </div>
+        <div class="mt-4 border-t border-neutral-800 pt-3">
+          <p class="text-[10px] font-black uppercase tracking-wider text-gray-600">Build evidence</p>
+          {% if item.builds %}<div class="mt-2 space-y-1">{% for build in item.builds %}<p class="text-xs text-gray-400"><span class="font-bold text-white">{{ build.name }}</span>{% if build.version %} · Version {{ build.version }}{% endif %}{% if build.rh1_name %} · {{ build.rh1_name }}{% endif %}</p>{% endfor %}</div>{% else %}<p class="mt-2 text-xs text-gray-600">No linked build revision was recorded for this sitting.</p>{% endif %}
+        </div>
+      </section>
+      {% endfor %}
+    </div>
+
+    <section class="mt-5 overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/60">
+      <div class="border-b border-neutral-800 px-5 py-4"><p class="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">Session over session</p><h2 class="mt-1 text-lg font-black text-white">What changed while you played</h2></div>
+      <div class="divide-y divide-neutral-800">{% for metric in comparison.deltas %}<div class="grid grid-cols-[1fr_auto_auto] items-center gap-4 px-5 py-4 sm:grid-cols-[1fr_9rem_9rem_8rem]"><div><p class="text-sm font-bold text-white">{{ metric.label }}</p>{% if not metric.available %}<p class="text-[10px] text-gray-600">Not recorded on both sessions</p>{% endif %}</div>{% if metric.available %}<p class="text-right text-sm text-gray-500">{{ metric.left_label }}</p><p class="text-right text-sm font-bold text-white">{{ metric.right_label }}</p><p class="hidden text-right text-xs font-black sm:block {% if metric.direction == 'better' %}text-emerald-400{% elif metric.direction == 'worse' %}text-amber-400{% else %}text-gray-500{% endif %}">{% if metric.direction == 'better' %}Improved{% elif metric.direction == 'worse' %}Changed{% else %}No change{% endif %}</p>{% else %}<p class="col-span-2 text-right text-xs text-gray-700"> - </p><span></span>{% endif %}</div>{% endfor %}</div>
+    </section>
+
+    <div class="mt-5 grid gap-5 lg:grid-cols-2">
+      <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><p class="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">Boss rematches</p><h2 class="mt-1 text-lg font-black text-white">Where the fight changed</h2>{% if comparison.boss_matches %}<div class="mt-4 space-y-2">{% for boss in comparison.boss_matches %}<article class="rounded-xl border border-neutral-800 bg-black/20 p-3"><p class="text-sm font-black text-white">{{ boss.name }}</p><div class="mt-2 grid grid-cols-2 gap-3 text-xs"><p class="text-gray-500">Earlier <span class="float-right font-black text-gray-300">{{ boss.left.deaths }} deaths</span></p><p class="text-gray-500">Newer <span class="float-right font-black {% if boss.death_change < 0 %}text-emerald-400{% elif boss.death_change > 0 %}text-amber-400{% else %}text-gray-300{% endif %}">{{ boss.right.deaths }} deaths</span></p></div></article>{% endfor %}</div>{% else %}<p class="mt-4 text-sm leading-6 text-gray-600">These sessions do not contain recorded evidence for the same boss. Overall rates are shown as a trend, not proof of improvement.</p>{% endif %}</section>
+      <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><p class="text-[10px] font-black uppercase tracking-[0.18em] text-fuchsia-300">Build impact</p><h2 class="mt-1 text-lg font-black text-white">What was equipped while you played</h2>{% if comparison.build_comparison.changed %}<p class="mt-4 text-sm leading-6 text-gray-400">The recorded build revision changed between these sittings. QuestLog shows the performance that followed without claiming the build alone caused it.</p>{% else %}<p class="mt-4 text-sm leading-6 text-gray-500">The same recorded build setup was used across both sessions.</p>{% endif %}</section>
+    </div>
+
+    <details class="mt-5 rounded-2xl border border-neutral-800 bg-neutral-950/60 p-5"><summary class="cursor-pointer text-sm font-bold text-gray-300">How QuestLog calculated this</summary><div class="mt-4 space-y-3 text-xs leading-5 text-gray-500"><p><strong class="text-gray-300">Play session:</strong> {{ comparison.definitions.play_session }}</p><p><strong class="text-gray-300">Deaths per hour:</strong> {{ comparison.definitions.deaths_per_hour }}</p><p><strong class="text-gray-300">Boss evidence:</strong> {{ comparison.definitions.boss_evidence }}</p><p><strong class="text-gray-300">Build evidence:</strong> {{ comparison.definitions.build_evidence }}</p><p class="font-mono text-[10px] text-gray-700">Contract {{ schema_version }}</p></div></details>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

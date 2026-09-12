@@ -47,6 +47,9 @@ def subscription_info(request):
         'subscription_tier': 'free',
         'user_network_status': None,
         'custom_emoji_map_json': _get_emoji_map_json(),
+        # Availability only; every CreatorOS page/API independently re-checks
+        # the environment and the signed-in user's access.
+        'creator_os_available': _creator_os_available(),
     }
 
     # If we have a guild_id, fetch the subscription info and network status
@@ -73,3 +76,11 @@ def subscription_info(request):
             pass
 
     return context
+
+
+def _creator_os_available():
+    try:
+        from .questlog_web.creator_os import creator_os_environment_enabled
+        return creator_os_environment_enabled()
+    except Exception:
+        return False

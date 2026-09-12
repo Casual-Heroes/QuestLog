@@ -52,7 +52,7 @@ def exchange_code_for_token(code: str) -> dict:
         "Content-Type": "application/x-www-form-urlencoded"
     }
 
-    response = requests.post(DISCORD_TOKEN_URL, data=data, headers=headers)
+    response = requests.post(DISCORD_TOKEN_URL, data=data, headers=headers, timeout=10)
     response.raise_for_status()
     return response.json()
 
@@ -69,7 +69,7 @@ def refresh_access_token(refresh_token: str) -> dict:
         "Content-Type": "application/x-www-form-urlencoded"
     }
 
-    response = requests.post(DISCORD_TOKEN_URL, data=data, headers=headers)
+    response = requests.post(DISCORD_TOKEN_URL, data=data, headers=headers, timeout=10)
     response.raise_for_status()
     return response.json()
 
@@ -80,7 +80,7 @@ def get_discord_user(access_token: str) -> dict:
         "Authorization": f"Bearer {access_token}"
     }
 
-    response = requests.get(f"{DISCORD_API_ENDPOINT}/users/@me", headers=headers)
+    response = requests.get(f"{DISCORD_API_ENDPOINT}/users/@me", headers=headers, timeout=10)
     response.raise_for_status()
     return response.json()
 
@@ -91,7 +91,7 @@ def get_discord_guilds(access_token: str) -> list:
         "Authorization": f"Bearer {access_token}"
     }
 
-    response = requests.get(f"{DISCORD_API_ENDPOINT}/users/@me/guilds", headers=headers)
+    response = requests.get(f"{DISCORD_API_ENDPOINT}/users/@me/guilds", headers=headers, timeout=10)
     response.raise_for_status()
     return response.json()
 
@@ -122,7 +122,8 @@ def revoke_token(access_token: str) -> bool:
         response = requests.post(
             f"{DISCORD_API_ENDPOINT}/oauth2/token/revoke",
             data=data,
-            headers=headers
+            headers=headers,
+            timeout=10,
         )
         return response.status_code == 200
     except Exception:

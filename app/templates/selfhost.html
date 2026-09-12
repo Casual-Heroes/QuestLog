@@ -8,7 +8,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
-<style>
+<style nonce="{{ request.csp_nonce }}">
 /* =============================================
    PAGE LAYOUT
    ============================================= */
@@ -458,6 +458,12 @@
     .sh-body h2 { font-size: 1.2rem; }
     .sh-body pre code { font-size: 0.8rem; }
 }
+
+[data-csp-style-6075d0887a04] { margin-top:60px;padding:28px 32px;background:linear-gradient(135deg,rgba(79,70,229,.1),rgba(129,140,248,.05));border:1px solid rgba(79,70,229,.2);border-radius:12px;text-align:center; }
+[data-csp-style-cd030ebc7c05] { font-size:1rem;font-weight:700;color:#e5e7eb;margin:0 0 8px; }
+[data-csp-style-ee1438a0a034] { color:#9ca3af;font-size:0.88rem;margin:0 0 18px; }
+[data-csp-style-fd103e3631a5] { display:inline-flex;align-items:center;gap:8px;padding:10px 22px;background:#4f46e5;color:#fff;border-radius:8px;font-weight:600;font-size:0.88rem;text-decoration:none;transition:background 0.2s ease; }
+[data-csp-style-fd103e3631a5]:hover { background:#4338ca; }
 </style>
 {% endblock %}
 
@@ -499,12 +505,11 @@
     </div>
 
     <!-- Footer CTA -->
-    <div style="margin-top:60px;padding:28px 32px;background:linear-gradient(135deg,rgba(79,70,229,.1),rgba(129,140,248,.05));border:1px solid rgba(79,70,229,.2);border-radius:12px;text-align:center;">
-      <p style="font-size:1rem;font-weight:700;color:#e5e7eb;margin:0 0 8px;">Questions or stuck?</p>
-      <p style="color:#9ca3af;font-size:0.88rem;margin:0 0 18px;">Drop into QuestChat - we run this exact stack and can help debug.</p>
+    <div data-csp-style-6075d0887a04>
+      <p data-csp-style-cd030ebc7c05>Questions or stuck?</p>
+      <p data-csp-style-ee1438a0a034>Drop into QuestChat - we run this exact stack and can help debug.</p>
       <a href="https://chat.casual-heroes.com/#/login" target="_blank" rel="noopener noreferrer"
-         style="display:inline-flex;align-items:center;gap:8px;padding:10px 22px;background:#4f46e5;color:#fff;border-radius:8px;font-weight:600;font-size:0.88rem;text-decoration:none;transition:background 0.2s ease;"
-         onmouseover="this.style.background='#4338ca'" onmouseout="this.style.background='#4f46e5'">
+         data-csp-style-fd103e3631a5>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
         Open QuestChat
       </a>
@@ -515,15 +520,15 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-<script>
+<script nonce="{{ request.csp_nonce }}" src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script nonce="{{ request.csp_nonce }}">
 (function() {
     // Syntax highlighting
     document.querySelectorAll('.sh-body pre code').forEach(function(block) {
         hljs.highlightElement(block);
 
         var pre = block.parentElement;
-        pre.style.position = 'relative';
+        cspSetStyle(pre, 'position', 'relative');
 
         // Detect language from class (hljs adds language-xxx)
         var lang = '';
@@ -565,7 +570,7 @@
         var scrollTop = window.scrollY || document.documentElement.scrollTop;
         var docHeight = document.documentElement.scrollHeight - window.innerHeight;
         var pct = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
-        progressBar.style.width = pct + '%';
+        cspSetStyle(progressBar, 'width', pct + '%');
     });
 
     // TOC active section highlighting

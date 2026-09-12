@@ -1,3 +1,7 @@
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-6e22c58a7a6a] { display: none; }
+</style>
 {% extends "questlog/base_guild.html" %}
 {% load static %}
 
@@ -12,7 +16,7 @@
 <div class="flex items-center gap-6 border-b border-neutral-800 mb-4">
   <button id="xpTabSettingsBtn"
           class="pb-3 text-sm font-semibold border-b-2 flex items-center gap-2"
-          onclick="switchXpTab('settings', true)">
+          data-csp-click="switchXpTab('settings', true)">
     <i class="fas fa-cog text-yellow-400"></i> XP Settings
   </button>
   <a id="xpTabLevelupBtn"
@@ -22,7 +26,7 @@
   </a>
   <button id="xpTabBoostsBtn"
           class="pb-3 text-sm font-semibold border-b-2 flex items-center gap-2"
-          onclick="switchXpTab('boosts', true)">
+          data-csp-click="switchXpTab('boosts', true)">
     <i class="fas fa-bolt text-orange-400"></i> XP Boost Events
   </button>
 </div>
@@ -43,7 +47,7 @@
       </div>
     </div>
     <label class="relative inline-flex items-center cursor-pointer">
-      <input type="checkbox" id="xpEnabledToggle" class="sr-only peer" onchange="toggleXPSystem()">
+      <input type="checkbox" id="xpEnabledToggle" class="sr-only peer" data-csp-change="toggleXPSystem()">
       <div class="w-14 h-7 bg-gray-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-yellow-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-yellow-600"></div>
       <span class="ml-3 text-sm font-medium text-white">Enable XP</span>
     </label>
@@ -61,29 +65,29 @@
       </p>
     </div>
     <div class="relative">
-      <button onclick="toggleXpActions()" id="xpActionsBtn"
+      <button data-csp-click="toggleXpActions()" id="xpActionsBtn"
               class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg border border-neutral-700 flex items-center gap-2">
         <i class="fas fa-ellipsis-h"></i>
         <span>XP Actions</span>
         <i class="fas fa-chevron-down text-xs"></i>
       </button>
       <div id="xpActionsMenu" class="hidden absolute right-0 mt-2 w-56 bg-neutral-900 border border-neutral-800 rounded-lg shadow-xl z-20">
-        <button onclick="openConfigModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
+        <button data-csp-click="openConfigModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
           <i class="fas fa-sliders-h text-yellow-400"></i><span>XP Settings</span>
         </button>
-        <button onclick="openLevelRoleModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
+        <button data-csp-click="openLevelRoleModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
           <i class="fas fa-plus text-blue-300"></i><span>Add Level Role</span>
         </button>
-        <button onclick="openBulkLevelRoleModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
+        <button data-csp-click="openBulkLevelRoleModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
           <i class="fas fa-layer-group text-purple-300"></i><span>Bulk Add</span>
         </button>
-        <button onclick="openAddMemberModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
+        <button data-csp-click="openAddMemberModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
           <i class="fas fa-user-plus text-green-300"></i><span>Add Member</span>
         </button>
-        <button onclick="openBulkEditModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
+        <button data-csp-click="openBulkEditModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
           <i class="fas fa-users-cog text-blue-300"></i><span>Bulk Edit XP</span>
         </button>
-        <button onclick="openImportModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
+        <button data-csp-click="openImportModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
           <i class="fas fa-file-import text-green-300"></i><span>Import Excel</span>
         </button>
         <a href="{% url 'api_xp_export_csv' guild.id %}"
@@ -167,7 +171,7 @@
                   <p class="text-gray-500 text-sm">{{ role.role_name|default:role.role_id }}</p>
                 </div>
               </div>
-              <button onclick="deleteLevelRole({{ role.id }})"
+              <button data-csp-click="deleteLevelRole({{ role.id }})"
                       class="text-red-400 hover:text-red-300 transition p-2">
                 <i class="fas fa-trash"></i>
               </button>
@@ -177,7 +181,7 @@
             <div class="p-8 text-center">
               <i class="fas fa-layer-group text-4xl text-gray-600 mb-3"></i>
               <p class="text-gray-400">No level roles configured</p>
-              <button onclick="openLevelRoleModal()" class="text-indigo-400 hover:text-indigo-300 text-sm mt-2">
+              <button data-csp-click="openLevelRoleModal()" class="text-indigo-400 hover:text-indigo-300 text-sm mt-2">
                 <i class="fas fa-plus mr-1"></i>Add your first level role
               </button>
             </div>
@@ -244,12 +248,12 @@
                 <td class="px-5 py-3 text-right text-gray-400">{{ member.message_count }}</td>
                 <td class="px-5 py-3 text-center">
                   <div class="flex items-center justify-center gap-2">
-                    <button onclick="openEditMemberModal('{{ member.user_id }}', '{{ member.display_name }}', {{ member.xp }}, {{ member.hero_tokens }})"
+                    <button data-csp-click="openEditMemberModal('{{ member.user_id }}', '{{ member.display_name }}', {{ member.xp }}, {{ member.hero_tokens }})"
                             class="text-indigo-400 hover:text-indigo-300 transition p-1.5"
                             title="Edit XP/Tokens">
                       <i class="fas fa-edit"></i>
                     </button>
-                    <button onclick="removeMember('{{ member.user_id }}', '{{ member.display_name|escapejs }}')"
+                    <button data-csp-click="removeMember('{{ member.user_id }}', '{{ member.display_name|escapejs }}')"
                             class="text-red-400 hover:text-red-300 transition p-1.5"
                             title="Remove from XP system">
                       <i class="fas fa-trash"></i>
@@ -275,14 +279,14 @@
 
 <!-- XP Config Modal -->
 <div id="config-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeConfigModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeConfigModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-cog text-indigo-400 mr-2"></i>XP Configuration
         </h3>
-        <button onclick="closeConfigModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeConfigModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -422,7 +426,7 @@
         </div>
 
         <div class="flex justify-end gap-3 pt-4 border-t border-neutral-800">
-          <button type="button" onclick="closeConfigModal()"
+          <button type="button" data-csp-click="closeConfigModal()"
                   class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
           <button type="submit"
                   class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium transition">
@@ -436,14 +440,14 @@
 
 <!-- Level Role Modal -->
 <div id="level-role-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeLevelRoleModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeLevelRoleModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-layer-group text-purple-400 mr-2"></i>Add Level Role
         </h3>
-        <button onclick="closeLevelRoleModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeLevelRoleModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -456,8 +460,8 @@
         <div>
           <label class="text-gray-400 text-sm block mb-1">Role</label>
           <div id="level_role_idContainer"></div>
-          
-          
+
+
           <p class="text-gray-500 text-xs mt-1">Select a role to assign at this level</p>
         </div>
         <div>
@@ -471,7 +475,7 @@
           <label for="remove_previous" class="text-gray-400 text-sm">Remove previous level role</label>
         </div>
         <div class="flex justify-end gap-3 pt-4">
-          <button type="button" onclick="closeLevelRoleModal()"
+          <button type="button" data-csp-click="closeLevelRoleModal()"
                   class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
           <button type="submit"
                   class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium transition">
@@ -485,7 +489,7 @@
 
 <!-- Bulk Add Level Roles Modal -->
 <div id="bulk-level-role-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeBulkLevelRoleModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeBulkLevelRoleModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-4xl max-h-[90vh] overflow-hidden">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl flex flex-col max-h-[90vh]">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between flex-shrink-0">
@@ -495,7 +499,7 @@
           </h3>
           <p class="text-sm text-gray-400 mt-1">Configure multiple level roles at once</p>
         </div>
-        <button onclick="closeBulkLevelRoleModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeBulkLevelRoleModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -524,18 +528,18 @@
           </table>
         </div>
 
-        <button onclick="addBulkLevelRoleRow()"
+        <button data-csp-click="addBulkLevelRoleRow()"
                 class="w-full bg-neutral-800 hover:bg-neutral-700 text-gray-300 px-4 py-3 rounded-lg transition border border-neutral-700 border-dashed">
           <i class="fas fa-plus mr-2"></i>Add Another Role
         </button>
       </div>
 
       <div class="p-5 border-t border-neutral-800 flex gap-2 flex-shrink-0">
-        <button type="button" onclick="closeBulkLevelRoleModal()"
+        <button type="button" data-csp-click="closeBulkLevelRoleModal()"
                 class="flex-1 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg transition">
           Cancel
         </button>
-        <button onclick="saveBulkLevelRoles()"
+        <button data-csp-click="saveBulkLevelRoles()"
                 class="flex-1 px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-lg transition">
           <i class="fas fa-save mr-2"></i>Save All Level Roles
         </button>
@@ -546,14 +550,14 @@
 
 <!-- Edit Member Modal -->
 <div id="edit-member-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeEditMemberModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeEditMemberModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-edit text-indigo-400 mr-2"></i>Edit Member: <span id="edit-member-name"></span>
         </h3>
-        <button onclick="closeEditMemberModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeEditMemberModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -564,15 +568,15 @@
           <div class="flex gap-2">
             <input type="number" name="xp" id="edit-xp" step="0.1"
                    class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white">
-            <button type="button" onclick="submitMemberEdit('xp', 'set')"
+            <button type="button" data-csp-click="submitMemberEdit('xp', 'set')"
                     class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg">
               Set
             </button>
-            <button type="button" onclick="submitMemberEdit('xp', 'add')"
+            <button type="button" data-csp-click="submitMemberEdit('xp', 'add')"
                     class="bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded-lg">
               <i class="fas fa-plus"></i>
             </button>
-            <button type="button" onclick="submitMemberEdit('xp', 'subtract')"
+            <button type="button" data-csp-click="submitMemberEdit('xp', 'subtract')"
                     class="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded-lg">
               <i class="fas fa-minus"></i>
             </button>
@@ -583,22 +587,22 @@
           <div class="flex gap-2">
             <input type="number" name="tokens" id="edit-tokens"
                    class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white">
-            <button type="button" onclick="submitMemberEdit('tokens', 'set')"
+            <button type="button" data-csp-click="submitMemberEdit('tokens', 'set')"
                     class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg">
               Set
             </button>
-            <button type="button" onclick="submitMemberEdit('tokens', 'add')"
+            <button type="button" data-csp-click="submitMemberEdit('tokens', 'add')"
                     class="bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded-lg">
               <i class="fas fa-plus"></i>
             </button>
-            <button type="button" onclick="submitMemberEdit('tokens', 'subtract')"
+            <button type="button" data-csp-click="submitMemberEdit('tokens', 'subtract')"
                     class="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded-lg">
               <i class="fas fa-minus"></i>
             </button>
           </div>
         </div>
         <div class="pt-4 border-t border-neutral-800">
-          <button type="button" onclick="closeEditMemberModal()"
+          <button type="button" data-csp-click="closeEditMemberModal()"
                   class="w-full px-4 py-2 text-gray-400 hover:text-white transition text-center">Close</button>
         </div>
       </form>
@@ -608,18 +612,18 @@
 
 <!-- Add Member Modal -->
 <div id="add-member-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeAddMemberModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeAddMemberModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-user-plus text-green-400 mr-2"></i>Add Member to XP System
         </h3>
-        <button onclick="closeAddMemberModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeAddMemberModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
-      <form id="add-member-form" class="p-5 space-y-4" onsubmit="submitAddMember(event)">
+      <form id="add-member-form" class="p-5 space-y-4" data-csp-submit="submitAddMember(event)">
         <div>
           <label class="text-gray-400 text-sm block mb-1">User ID <span class="text-red-400">*</span></label>
           <input type="text" name="user_id" required
@@ -651,7 +655,7 @@
           </div>
         </div>
         <div class="pt-4 border-t border-neutral-800 flex gap-2">
-          <button type="button" onclick="closeAddMemberModal()"
+          <button type="button" data-csp-click="closeAddMemberModal()"
                   class="flex-1 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg transition">
             Cancel
           </button>
@@ -667,7 +671,7 @@
 
 <!-- Bulk Edit XP Modal -->
 <div id="bulk-edit-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeBulkEditModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeBulkEditModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-6xl max-h-[90vh] overflow-hidden">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl flex flex-col max-h-[90vh]">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between flex-shrink-0">
@@ -677,7 +681,7 @@
           </h3>
           <p class="text-sm text-gray-400 mt-1">Edit XP, Level, and {{ token_name|default:"Hero Tokens" }} for all members in the database</p>
         </div>
-        <button onclick="closeBulkEditModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeBulkEditModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -721,11 +725,11 @@
       </div>
 
       <div class="p-5 border-t border-neutral-800 flex gap-2 flex-shrink-0">
-        <button type="button" onclick="closeBulkEditModal()"
+        <button type="button" data-csp-click="closeBulkEditModal()"
                 class="flex-1 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg transition">
           Cancel
         </button>
-        <button onclick="saveBulkEdit()"
+        <button data-csp-click="saveBulkEdit()"
                 class="flex-1 px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white rounded-lg transition">
           <i class="fas fa-save mr-2"></i>Save All Changes
         </button>
@@ -736,14 +740,14 @@
 
 <!-- Import Excel Modal -->
 <div id="import-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeImportModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeImportModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-file-import text-green-400 mr-2"></i>Import XP Data from Excel
         </h3>
-        <button onclick="closeImportModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeImportModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -794,7 +798,7 @@
           </p>
         </div>
 
-        <form id="import-form" class="space-y-4" onsubmit="submitImportFile(event)">
+        <form id="import-form" class="space-y-4" data-csp-submit="submitImportFile(event)">
           <div>
             <label class="text-gray-400 text-sm block mb-2">Select Excel File (.xlsx only)</label>
             <input type="file" name="file" accept=".xlsx" required
@@ -810,7 +814,7 @@
           </div>
           <div id="import-result" class="hidden"></div>
           <div class="pt-4 border-t border-neutral-800 flex gap-2">
-            <button type="button" onclick="closeImportModal()"
+            <button type="button" data-csp-click="closeImportModal()"
                     class="flex-1 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg transition">
               Cancel
             </button>
@@ -853,7 +857,7 @@
         Create timed XP multipliers to reward your community during special events
       </p>
     </div>
-    <button onclick="openCreateBoostModal()"
+    <button data-csp-click="openCreateBoostModal()"
             class="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-medium transition flex items-center gap-2">
       <i class="fas fa-plus"></i>
       <span>Create Custom Event</span>
@@ -878,7 +882,7 @@
       <i class="fas fa-bolt text-6xl text-gray-700 mb-4"></i>
       <h3 class="text-xl font-bold text-white mb-2">No Boost Events Yet</h3>
       <p class="text-gray-400 mb-6">Get started by creating your first XP boost event!</p>
-      <button onclick="openCreateBoostModal()"
+      <button data-csp-click="openCreateBoostModal()"
               class="px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-medium transition">
         <i class="fas fa-plus mr-2"></i>Create Your First Event
       </button>
@@ -888,18 +892,18 @@
 
 <!-- Create Boost Event Modal -->
 <div id="create-boost-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeCreateBoostModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeCreateBoostModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between sticky top-0 bg-neutral-900 z-10">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-bolt text-orange-400 mr-2"></i>Create Custom Boost Event
         </h3>
-        <button onclick="closeCreateBoostModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeCreateBoostModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
-      <form id="create-boost-form" class="p-5 space-y-4" onsubmit="submitCreateBoost(event)">
+      <form id="create-boost-form" class="p-5 space-y-4" data-csp-submit="submitCreateBoost(event)">
         <!-- Name -->
         <div>
           <label class="text-gray-400 text-sm block mb-1">Event Name <span class="text-red-400">*</span></label>
@@ -991,7 +995,7 @@
         </div>
 
         <div class="pt-4 border-t border-neutral-800 flex gap-2">
-          <button type="button" onclick="closeCreateBoostModal()"
+          <button type="button" data-csp-click="closeCreateBoostModal()"
                   class="flex-1 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg transition">
             Cancel
           </button>
@@ -1007,18 +1011,18 @@
 
 <!-- Edit Boost Event Modal -->
 <div id="edit-boost-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeEditBoostModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeEditBoostModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between sticky top-0 bg-neutral-900 z-10">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-edit text-blue-400 mr-2"></i>Edit Boost Event
         </h3>
-        <button onclick="closeEditBoostModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeEditBoostModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
-      <form id="edit-boost-form" class="p-5 space-y-4" onsubmit="submitEditBoost(event)">
+      <form id="edit-boost-form" class="p-5 space-y-4" data-csp-submit="submitEditBoost(event)">
         <input type="hidden" id="edit-event-id">
         <input type="hidden" id="edit-is-default">
 
@@ -1027,7 +1031,7 @@
           <label class="text-gray-400 text-sm block mb-1">Event Name <span class="text-red-400">*</span></label>
           <input type="text" id="edit-boost-name" required maxlength="255"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-          <p class="text-xs text-gray-500 mt-1" id="edit-name-readonly-hint" style="display: none;">
+          <p class="text-xs text-gray-500 mt-1" id="edit-name-readonly-hint" data-csp-style-6e22c58a7a6a>
             <i class="fas fa-lock mr-1"></i>Read-only for default events
           </p>
         </div>
@@ -1037,7 +1041,7 @@
           <label class="text-gray-400 text-sm block mb-1">Description</label>
           <textarea id="edit-boost-description" rows="3" maxlength="500"
                     class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-          <p class="text-xs text-gray-500 mt-1" id="edit-description-readonly-hint" style="display: none;">
+          <p class="text-xs text-gray-500 mt-1" id="edit-description-readonly-hint" data-csp-style-6e22c58a7a6a>
             <i class="fas fa-lock mr-1"></i>Read-only for default events
           </p>
         </div>
@@ -1117,7 +1121,7 @@
         </div>
 
         <div class="pt-4 border-t border-neutral-800 flex gap-2">
-          <button type="button" onclick="closeEditBoostModal()"
+          <button type="button" data-csp-click="closeEditBoostModal()"
                   class="flex-1 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg transition">
             Cancel
           </button>
@@ -1131,7 +1135,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild.id }}';
 const API_BASE = `/api/guild/${GUILD_ID}/xp`;
 
@@ -1415,7 +1419,7 @@ function addBulkLevelRoleRow() {
              class="w-5 h-5 rounded bg-neutral-900 border-neutral-700 text-indigo-600 focus:ring-indigo-500">
     </td>
     <td class="p-3 text-center">
-      <button onclick="removeBulkLevelRoleRow(${rowId})"
+      <button data-csp-click="removeBulkLevelRoleRow(${rowId})"
               class="text-red-400 hover:text-red-300 transition p-2">
         <i class="fas fa-trash"></i>
       </button>
@@ -1842,7 +1846,7 @@ document.getElementById('search-members').addEventListener('input', (e) => {
   document.querySelectorAll('.member-row').forEach(row => {
     const name = row.querySelector('.text-white')?.textContent.toLowerCase() || '';
     const username = row.querySelector('.text-gray-500')?.textContent.toLowerCase() || '';
-    row.style.display = (name.includes(query) || username.includes(query)) ? '' : 'none';
+    cspSetStyle(row, 'display', (name.includes(query) || username.includes(query)) ? '' : 'none');
   });
 });
 
@@ -2146,7 +2150,7 @@ function createBoostEventCard(event) {
       <div class="flex items-center gap-2">
         <label class="relative inline-flex items-center cursor-pointer flex-1">
           <input type="checkbox" ${isActive ? 'checked' : ''}
-                 onchange="toggleBoostEvent(${event.id}, this.checked)"
+                 data-csp-change="toggleBoostEvent(${event.id}, this.checked)"
                  class="sr-only peer">
           <div class="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-orange-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-600"></div>
           <span class="ml-3 text-sm font-medium ${isActive ? 'text-orange-400' : 'text-gray-400'}">
@@ -2154,13 +2158,13 @@ function createBoostEventCard(event) {
           </span>
         </label>
 
-        <button onclick='openEditBoostModal(${JSON.stringify(event)})'
+        <button data-csp-click='openEditBoostModal(${JSON.stringify(event)})'
                 class="p-2 text-blue-400 hover:text-blue-300 hover:bg-blue-900/20 rounded-lg transition">
           <i class="fas fa-edit"></i>
         </button>
 
         ${!isDefault ? `
-        <button onclick="deleteBoostEvent(${event.id})"
+        <button data-csp-click="deleteBoostEvent(${event.id})"
                 class="p-2 text-red-400 hover:text-red-300 hover:bg-red-900/20 rounded-lg transition"
 >
           <i class="fas fa-trash"></i>
@@ -2399,11 +2403,11 @@ async function openEditBoostModal(event) {
 
   nameInput.removeAttribute('readonly');
   nameInput.classList.remove('bg-neutral-800/50', 'cursor-not-allowed');
-  document.getElementById('edit-name-readonly-hint').style.display = 'none';
+  cspSetStyle(document.getElementById('edit-name-readonly-hint'), 'display', 'none');
 
   descriptionInput.removeAttribute('readonly');
   descriptionInput.classList.remove('bg-neutral-800/50', 'cursor-not-allowed');
-  document.getElementById('edit-description-readonly-hint').style.display = 'none';
+  cspSetStyle(document.getElementById('edit-description-readonly-hint'), 'display', 'none');
 
   multiplierInput.removeAttribute('readonly');
   multiplierInput.classList.remove('bg-neutral-800/50', 'cursor-not-allowed');

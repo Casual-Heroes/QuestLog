@@ -11,17 +11,17 @@
 <div class="flex items-center gap-6 border-b border-neutral-800 mb-4 px-6 pt-4">
   <button id="xpTabSettingsBtn"
           class="pb-3 text-sm font-semibold border-b-2 flex items-center gap-2"
-          onclick="switchXpTab('settings', true)">
+          data-csp-click="switchXpTab('settings', true)">
     <i class="fas fa-cog text-yellow-400"></i> XP Settings
   </button>
   <button id="xpTabLevelupBtn"
           class="pb-3 text-sm font-semibold border-b-2 flex items-center gap-2"
-          onclick="switchXpTab('levelup', true)">
+          data-csp-click="switchXpTab('levelup', true)">
     <i class="fas fa-comment text-blue-400"></i> Level-Up Messages
   </button>
   <button id="xpTabBoostsBtn"
           class="pb-3 text-sm font-semibold border-b-2 flex items-center gap-2"
-          onclick="switchXpTab('boosts', true)">
+          data-csp-click="switchXpTab('boosts', true)">
     <i class="fas fa-bolt text-orange-400"></i> XP Boost Events
   </button>
 </div>
@@ -46,7 +46,7 @@
       </div>
     </div>
     <label class="relative inline-flex items-center cursor-pointer">
-      <input type="checkbox" id="xpEnabledToggle" class="sr-only peer" {% if settings.xp_enabled %}checked{% endif %} onchange="toggleXPSystem()">
+      <input type="checkbox" id="xpEnabledToggle" class="sr-only peer" {% if settings.xp_enabled %}checked{% endif %} data-csp-change="toggleXPSystem()">
       <div class="w-14 h-7 bg-gray-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-yellow-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-yellow-600"></div>
       <span class="ml-3 text-sm font-medium text-white">Enable XP</span>
     </label>
@@ -62,17 +62,17 @@
     <p class="text-gray-400 mt-2">Configure XP rates, level roles, and manage member progression for {{ space_name }}</p>
   </div>
   <div class="relative">
-    <button onclick="toggleXpActions()" id="xpActionsBtn"
+    <button data-csp-click="toggleXpActions()" id="xpActionsBtn"
             class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg border border-neutral-700 flex items-center gap-2">
       <i class="fas fa-ellipsis-h"></i>
       <span>XP Actions</span>
       <i class="fas fa-chevron-down text-xs"></i>
     </button>
     <div id="xpActionsMenu" class="hidden absolute right-0 mt-2 w-56 bg-neutral-900 border border-neutral-800 rounded-lg shadow-xl z-20">
-      <button onclick="openConfigModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
+      <button data-csp-click="openConfigModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
         <i class="fas fa-sliders-h text-yellow-400"></i><span>XP Settings</span>
       </button>
-      <button onclick="openLevelRoleModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
+      <button data-csp-click="openLevelRoleModal(); toggleXpActions(true);" class="w-full text-left px-4 py-2 text-sm text-white hover:bg-neutral-800 flex items-center gap-2">
         <i class="fas fa-plus text-blue-300"></i><span>Add Level Role</span>
       </button>
     </div>
@@ -140,7 +140,7 @@
           </h3>
           <p class="text-gray-400 text-sm mt-1">Adjust power levels when members level up</p>
         </div>
-        <button onclick="openLevelRoleModal()" class="text-teal-400 hover:text-teal-300 text-sm">
+        <button data-csp-click="openLevelRoleModal()" class="text-teal-400 hover:text-teal-300 text-sm">
           <i class="fas fa-plus mr-1"></i>Add
         </button>
       </div>
@@ -157,7 +157,7 @@
                 <p class="text-gray-500 text-sm">Power Level {{ lr.power_level }}{% if lr.label %} - {{ lr.label }}{% endif %}</p>
               </div>
             </div>
-            <button onclick="deleteLevelRole({{ lr.id }})"
+            <button data-csp-click="deleteLevelRole({{ lr.id }})"
                     class="text-red-400 hover:text-red-300 transition p-2">
               <i class="fas fa-trash"></i>
             </button>
@@ -167,7 +167,7 @@
           <div id="level-roles-empty" class="p-8 text-center">
             <i class="fas fa-crown text-4xl text-gray-600 mb-3"></i>
             <p class="text-gray-400">No level roles configured</p>
-            <button onclick="openLevelRoleModal()" class="text-teal-400 hover:text-teal-300 text-sm mt-2">
+            <button data-csp-click="openLevelRoleModal()" class="text-teal-400 hover:text-teal-300 text-sm mt-2">
               <i class="fas fa-plus mr-1"></i>Add your first level role
             </button>
           </div>
@@ -202,7 +202,7 @@
         </div>
         <div class="flex items-center gap-2">
           <input type="text" id="search-members" placeholder="Search..."
-                 oninput="filterLeaderboard(this.value)"
+                 data-csp-input="filterLeaderboard(this.value)"
                  class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5 text-sm text-white focus:border-teal-500 focus:outline-none w-48">
         </div>
       </div>
@@ -221,7 +221,7 @@
             <tr>
               <td colspan="5" class="px-5 py-10 text-center text-gray-400">
                 <i class="fas fa-users text-3xl mb-3 opacity-50 block"></i>
-                <button onclick="loadLeaderboard()" class="text-teal-400 hover:text-teal-300 text-sm">Load leaderboard</button>
+                <button data-csp-click="loadLeaderboard()" class="text-teal-400 hover:text-teal-300 text-sm">Load leaderboard</button>
                 <p class="text-xs text-gray-500 mt-1">Data appears once the bot begins tracking XP</p>
               </td>
             </tr>
@@ -243,7 +243,7 @@
       </h1>
       <p class="text-gray-400 mt-2">Configure what happens when a member levels up</p>
     </div>
-    <button onclick="saveLevelUpConfig()" id="levelup-save-btn"
+    <button data-csp-click="saveLevelUpConfig()" id="levelup-save-btn"
             class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition flex items-center gap-2">
       <i class="fas fa-save"></i>Save Settings
     </button>
@@ -281,7 +281,7 @@
         <div class="bg-neutral-800 rounded-lg p-4 border border-neutral-700">
           <p id="lu-preview" class="text-gray-300 text-sm">Your preview will appear here.</p>
         </div>
-        <button onclick="updateLuPreview()" class="mt-3 text-blue-400 hover:text-blue-300 text-xs transition">
+        <button data-csp-click="updateLuPreview()" class="mt-3 text-blue-400 hover:text-blue-300 text-xs transition">
           <i class="fas fa-refresh mr-1"></i>Update preview
         </button>
       </div>
@@ -303,7 +303,7 @@
       </h1>
       <p class="text-gray-400 mt-2">Temporarily multiply XP gains to reward your community during events</p>
     </div>
-    <button onclick="openBoostModal()"
+    <button data-csp-click="openBoostModal()"
             class="px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-medium transition flex items-center gap-2">
       <i class="fas fa-plus"></i>New Boost Event
     </button>
@@ -342,7 +342,7 @@
             {% else %}
             <span class="text-xs text-gray-600">Expired</span>
             {% endif %}
-            <button onclick="deleteBoost({{ b.id }})"
+            <button data-csp-click="deleteBoost({{ b.id }})"
                     class="text-gray-600 hover:text-red-400 transition p-1.5 rounded-lg hover:bg-red-600/10">
               <i class="fas fa-trash text-xs"></i>
             </button>
@@ -365,18 +365,18 @@
 
 <!-- ===== XP CONFIG MODAL ===== -->
 <div id="config-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeConfigModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeConfigModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg max-h-[90vh] overflow-y-auto">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-cog text-yellow-400 mr-2"></i>XP Configuration
         </h3>
-        <button onclick="closeConfigModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeConfigModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
-      <form id="config-form" class="p-5 space-y-6" onsubmit="return false;">
+      <form id="config-form" class="p-5 space-y-6" data-prevent-submit>
         <div>
           <h4 class="text-white font-medium mb-3">XP Rates</h4>
           <div class="grid grid-cols-2 gap-4">
@@ -398,9 +398,9 @@
           <p class="text-gray-500 text-xs mt-1">Messages in these rooms earn no XP.</p>
         </div>
         <div class="flex justify-end gap-3 pt-4 border-t border-neutral-800">
-          <button type="button" onclick="closeConfigModal()"
+          <button type="button" data-csp-click="closeConfigModal()"
                   class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
-          <button type="button" onclick="saveXpConfig()"
+          <button type="button" data-csp-click="saveXpConfig()"
                   class="bg-teal-600 hover:bg-teal-500 text-white px-6 py-2 rounded-lg font-medium transition">
             <i class="fas fa-save mr-2"></i>Save Changes
           </button>
@@ -412,18 +412,18 @@
 
 <!-- ===== ADD LEVEL ROLE MODAL ===== -->
 <div id="level-role-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeLevelRoleModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeLevelRoleModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-crown text-purple-400 mr-2"></i>Add Level Role
         </h3>
-        <button onclick="closeLevelRoleModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeLevelRoleModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
-      <form id="level-role-form" class="p-5 space-y-4" onsubmit="return false;">
+      <form id="level-role-form" class="p-5 space-y-4" data-prevent-submit>
         <div>
           <label class="text-gray-400 text-sm block mb-1">Level Required</label>
           <input type="number" id="lr-level" min="1" max="9999" placeholder="e.g., 5" required
@@ -440,9 +440,9 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white">
         </div>
         <div class="flex justify-end gap-3 pt-4">
-          <button type="button" onclick="closeLevelRoleModal()"
+          <button type="button" data-csp-click="closeLevelRoleModal()"
                   class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
-          <button type="button" onclick="submitLevelRole()"
+          <button type="button" data-csp-click="submitLevelRole()"
                   class="bg-teal-600 hover:bg-teal-500 text-white px-6 py-2 rounded-lg font-medium transition">
             <i class="fas fa-plus mr-2"></i>Add Role
           </button>
@@ -454,18 +454,18 @@
 
 <!-- ===== BOOST MODAL ===== -->
 <div id="boost-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeBoostModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeBoostModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-bolt text-orange-400 mr-2"></i>New Boost Event
         </h3>
-        <button onclick="closeBoostModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="closeBoostModal()" class="text-gray-400 hover:text-white">
           <i class="fas fa-times"></i>
         </button>
       </div>
-      <form class="p-5 space-y-4" onsubmit="return false;">
+      <form class="p-5 space-y-4" data-prevent-submit>
         <div>
           <label class="text-gray-400 text-sm block mb-1">Multiplier <span class="text-red-400">*</span></label>
           <input type="number" id="boostMultiplier" placeholder="e.g. 2" min="1.1" max="10" step="0.1"
@@ -482,9 +482,9 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white">
         </div>
         <div class="flex justify-end gap-3 pt-4">
-          <button type="button" onclick="closeBoostModal()"
+          <button type="button" data-csp-click="closeBoostModal()"
                   class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
-          <button type="button" onclick="submitBoost()"
+          <button type="button" data-csp-click="submitBoost()"
                   class="bg-orange-600 hover:bg-orange-700 text-white px-6 py-2 rounded-lg font-medium transition">
             <i class="fas fa-plus mr-2"></i>Add Boost
           </button>
@@ -502,7 +502,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const SPACE_ID_URL = '{{ space_id_url }}';
 const SETTINGS = JSON.parse('{{ settings_json|escapejs }}');
 const ROOMS = JSON.parse('{{ rooms_json|escapejs }}');
@@ -781,7 +781,7 @@ function renderLeaderboard(entries) {
       <td class="px-5 py-3 text-right text-gray-300 text-sm">${e.level}</td>
       <td class="px-5 py-3 text-right text-teal-400 font-bold text-sm">${e.total_xp.toLocaleString()}</td>
       <td class="px-5 py-3 text-center">
-        <button onclick="openEditMember('${escapeHtml(e.matrix_id)}', ${e.total_xp})"
+        <button data-csp-click="openEditMember('${escapeHtml(e.matrix_id)}', ${e.total_xp})"
                 class="text-gray-500 hover:text-teal-400 transition p-1"><i class="fas fa-pen text-xs"></i></button>
       </td>
     </tr>`;

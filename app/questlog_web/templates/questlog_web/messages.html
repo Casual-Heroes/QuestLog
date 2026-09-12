@@ -1,7 +1,7 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Messages | Casual Heroes{% endblock %}
+{% block title %}Messages | QuestLog{% endblock %}
 
 {% block web_content %}
 <div class="max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-8">
@@ -19,7 +19,7 @@
       <div>
         <p class="text-yellow-200 text-sm font-medium">Set up encrypted messaging</p>
         <p class="text-yellow-300/70 text-xs mt-1">Your messages are end-to-end encrypted. Generate your key to start messaging.</p>
-        <button onclick="openKeySetupModal()" class="mt-2 px-3 py-1.5 rounded-lg bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-200 text-xs font-medium transition">
+        <button data-csp-click="openKeySetupModal()" class="mt-2 px-3 py-1.5 rounded-lg bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-200 text-xs font-medium transition">
           Set Up Keys
         </button>
       </div>
@@ -56,7 +56,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   function timeAgo(ts) {
     const diff = Math.floor(Date.now() / 1000) - ts;
@@ -98,7 +98,7 @@ document.addEventListener('DOMContentLoaded', function() {
           + '<p class="text-xs text-gray-300 group-hover:text-white truncate w-full text-center transition leading-tight">' + name + '</p>'
           + '</a>';
       } else {
-        html += '<button onclick="showNotSetupHint(\'' + name + '\')" class="flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-neutral-800/30 border border-neutral-800 w-20 sm:w-24 opacity-50">'
+        html += '<button data-csp-click="showNotSetupHint(\'' + name + '\')" class="flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-neutral-800/30 border border-neutral-800 w-20 sm:w-24 opacity-50">'
           + '<div class="relative">' + av
           + '<span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-neutral-900 flex items-center justify-center">'
           + '<svg class="w-2.5 h-2.5 text-yellow-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>'

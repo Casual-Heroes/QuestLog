@@ -1,13 +1,18 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 {% block title %}100% Completion Tracker - SoulsLike Hub{% endblock %}
-{% block og_title %}100% Completion Tracker - Casual Heroes{% endblock %}
+{% block og_title %}100% Completion Tracker - QuestLog{% endblock %}
 {% block og_description %}Track every item, site of grace, boss, and questline in Elden Ring. {{ item_count }} items across {{ cat_count }} categories.{% endblock %}
 
 {% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-37b70db41432] { height:340px }
+</style>
+
 
 <!-- Hero -->
-<div class="relative w-full overflow-hidden" style="height:340px">
+<div class="relative w-full overflow-hidden" data-csp-style-37b70db41432>
   <img src="{% static 'img/siteassets/soulslike_hero.jpg' %}" alt="100% Completion Tracker"
        class="w-full h-full object-cover object-center">
   <div class="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/70 to-transparent"></div>
@@ -159,6 +164,20 @@
         </div>
         <span class="px-2.5 py-1 bg-orange-900/40 text-orange-300 text-[10px] font-bold uppercase tracking-wide rounded-full whitespace-nowrap">Up Next</span>
       </div>
+
+      <!-- No Rest for the Wicked -->
+      <a href="{% url 'questlog_web_soulslike_wicked' %}"
+         class="group bg-neutral-900 border border-rose-900/40 hover:border-rose-700/60 rounded-xl p-4 flex items-center gap-4 transition">
+        <div class="w-10 h-10 rounded-lg bg-rose-950/40 border border-rose-800/40 flex items-center justify-center flex-shrink-0">
+          <i class="fas fa-fire-flame-curved text-rose-400 text-lg"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="text-white group-hover:text-rose-200 font-bold text-sm transition">No Rest for the Wicked</div>
+          <div class="text-gray-500 text-xs">Active Early Access game data, builds, bosses, and world tracking</div>
+        </div>
+        <span class="px-2.5 py-1 bg-amber-950/70 text-amber-300 border border-amber-800/40 text-[10px] font-bold uppercase tracking-wide rounded-full whitespace-nowrap">Early Access</span>
+        <i class="fas fa-arrow-right text-gray-600 group-hover:text-rose-300 text-xs transition"></i>
+      </a>
 
       <!-- Remnant 2 -->
       <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center gap-4 opacity-50">

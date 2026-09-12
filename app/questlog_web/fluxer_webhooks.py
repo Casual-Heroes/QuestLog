@@ -17,7 +17,7 @@ import time
 from datetime import datetime, timezone
 from sqlalchemy import text
 from app.db import get_db_session
-from app.questlog_web.models import WebFluxerWebhookConfig
+from app.questlog_web.models import WebFluxerWebhookConfig, WebSiteConfig
 
 logger = logging.getLogger(__name__)
 
@@ -126,27 +126,30 @@ def _queue_notification(event_type: str, embed_data: dict, default_color: int):
 
 
 def queue_lfg_embed_edit(group_id: int, group_platform: str, embed_data: dict,
-                         pin_state: str | None = None):
+                         pin_state: str | None = None,
+                         action: str = 'edit'):
     """
     Queue an in-place embed edit for every channel/thread that has a stored
     message for this LFG group (both Fluxer and Discord).
 
     pin_state: None = no change, "pin" = re-pin, "unpin" = unpin
+    action: "edit" refreshes the embed; "delete" removes its Discord thread
+            or its non-thread platform message.
     """
+    if action not in {'edit', 'delete'}:
+        raise ValueError('Unsupported LFG embed action')
     try:
         with get_db_session() as db:
             rows = db.execute(text(
                 "SELECT platform, guild_id, channel_id, message_id, thread_id "
                 "FROM web_lfg_channel_messages "
-                "WHERE group_id=:gid AND group_platform=:gp"
+                "WHERE group_id=:gid AND group_platform=:gp "
+                "AND platform IN ('discord', 'fluxer')"
             ), {"gid": group_id, "gp": group_platform}).fetchall()
-
-            if not rows:
-                return
 
             now_ts = int(time.time())
             payload = dict(embed_data)
-            payload['action'] = 'edit'
+            payload['action'] = action
             payload['track_group_id'] = group_id
             payload['track_group_platform'] = group_platform
             if pin_state:
@@ -170,6 +173,18 @@ def queue_lfg_embed_edit(group_id: int, group_platform: str, embed_data: dict,
     except Exception as e:
         logger.error(f"Failed to queue LFG embed edit for group {group_id}: {e}")
 
+    # Community webhooks are destination adapters, not bot queues. Edit their
+    # tracked embed directly so roster/status changes stay attached to the LFG.
+    try:
+        from .lfg_delivery import refresh_community_webhook_lfg
+        refresh_community_webhook_lfg(
+            group_id,
+            embed_data,
+            action='delete' if action == 'delete' else 'update',
+        )
+    except Exception as e:
+        logger.warning(f"Failed to refresh community LFG webhook for group {group_id}: {e}")
+
 
 # ---------------------------------------------------------------------------
 # Public API - call these from views
@@ -184,7 +199,8 @@ def build_lfg_embed_data(creator: str, game_name: str, title: str, description: 
                          duration_hours=None, creator_selections: dict | None = None,
                          group_id: int | None = None, voice_link: str | None = None,
                          group_platform: str = 'web', is_full: bool = False,
-                         server_invite_link: str | None = None) -> dict:
+                         server_invite_link: str | None = None,
+                         status: str | None = None) -> dict:
     """Build and return the LFG embed data dict (does not queue anything)."""
     import json as _json
     from app.questlog_web.models import WebLFGMember, WebUser as _WebUser
@@ -406,7 +422,13 @@ def build_lfg_embed_data(creator: str, game_name: str, title: str, description: 
     if voice_link:
         footer += f" | {voice_link}"
 
-    title_prefix = "FULL - " if is_full else "LFG: "
+    status = status or ('full' if is_full else 'open')
+    title_prefix = {
+        'full': 'FULL - ',
+        'started': 'IN PROGRESS - ',
+        'completed': 'COMPLETED - ',
+        'cancelled': 'CANCELLED - ',
+    }.get(status, 'LFG: ')
     embed_data = {
         "title": f"{title_prefix}{title}",
         "description": desc_preview or "",
@@ -419,6 +441,11 @@ def build_lfg_embed_data(creator: str, game_name: str, title: str, description: 
     if group_id:
         embed_data["track_group_id"] = group_id
         embed_data["track_group_platform"] = group_platform
+        embed_data["lfg_controls"] = {
+            "enabled": status not in {"completed", "cancelled"},
+            "use_roles": bool(use_roles),
+            "role_schema": role_schema or [],
+        }
 
     return embed_data
 
@@ -478,7 +505,8 @@ def notify_lfg_post(creator: str, game_name: str, title: str, description: str,
 
 
 def queue_lfg_embed_edit_for_group(group_id: int, group_platform: str = 'web',
-                                   pin_state: str | None = None):
+                                   pin_state: str | None = None,
+                                   action: str = 'edit'):
     """
     Rebuild the full LFG embed from DB and queue an in-place edit to every
     channel/thread that has a stored message for this group.
@@ -518,30 +546,92 @@ def queue_lfg_embed_edit_for_group(group_id: int, group_platform: str = 'web',
                     group_id=group_id,
                     group_platform=group_platform,
                     is_full=is_full,
+                    status=group.status,
                 )
-        queue_lfg_embed_edit(group_id, group_platform, embed_data, pin_state=pin_state)
+        queue_lfg_embed_edit(
+            group_id,
+            group_platform,
+            embed_data,
+            pin_state=pin_state,
+            action=action,
+        )
     except Exception as e:
         logger.error(f"queue_lfg_embed_edit_for_group failed for group {group_id}: {e}")
 
 
-def notify_member_signup_log(username: str, profile_url: str):
-    """Post a staff-only audit log entry when a new QuestLog account is verified.
-    Queues to the private Fluxer and Discord staff log channels defined in warden.env.
-    """
-    _fluxer_ch = os.environ.get('FLUXER_LOG_CHANNEL', '').strip()
-    _discord_ch = os.environ.get('DISCORD_LOG_CHANNEL', '').strip()
-    if not _fluxer_ch and not _discord_ch:
-        return
-    try:
-        FLUXER_LOG_CHANNEL = int(_fluxer_ch) if _fluxer_ch else None
-        DISCORD_LOG_CHANNEL = int(_discord_ch) if _discord_ch else None
-    except ValueError:
-        logger.error("FLUXER_LOG_CHANNEL or DISCORD_LOG_CHANNEL in env is not a valid integer")
-        return
+_SIGNUP_LOG_CONFIG_KEYS = (
+    'signup_log_enabled',
+    'signup_log_fluxer_guild_id',
+    'signup_log_fluxer_channel_id',
+    'signup_log_discord_guild_id',
+    'signup_log_discord_channel_id',
+)
+
+
+def _signup_log_destinations(db):
+    """Resolve Admin-configured signup logs with a legacy environment fallback."""
+    rows = db.query(WebSiteConfig).filter(
+        WebSiteConfig.key.in_(_SIGNUP_LOG_CONFIG_KEYS)
+    ).all()
+    configured = {row.key: (row.value or '').strip() for row in rows}
+
+    if 'signup_log_enabled' in configured:
+        enabled = configured['signup_log_enabled'].lower() in (
+            '1', 'true', 'yes', 'on',
+        )
+        if not enabled:
+            return {}
+        destinations = {}
+        for platform in ('fluxer', 'discord'):
+            guild_id = configured.get(f'signup_log_{platform}_guild_id', '')
+            channel_id = configured.get(f'signup_log_{platform}_channel_id', '')
+            if guild_id.isdigit() and channel_id.isdigit():
+                destinations[platform] = {
+                    'guild_id': int(guild_id),
+                    'channel_id': int(channel_id),
+                }
+        return destinations
+
+    destinations = {}
+    for platform, env_key in (
+        ('fluxer', 'FLUXER_LOG_CHANNEL'),
+        ('discord', 'DISCORD_LOG_CHANNEL'),
+    ):
+        channel_id = os.environ.get(env_key, '').strip()
+        if channel_id.isdigit():
+            destinations[platform] = {
+                'guild_id': 0,
+                'channel_id': int(channel_id),
+            }
+        elif channel_id:
+            logger.error('%s in the environment is not a valid integer', env_key)
+    return destinations
+
+
+def notify_member_signup_log(
+    username: str,
+    profile_url: str,
+    *,
+    is_test: bool = False,
+):
+    """Queue a private, direct staff log when an account is verified."""
 
     embed_data = {
-        "title": "New QuestLog Member",
-        "description": f"**{username}** just verified their account.\n[View Profile]({profile_url})",
+        "action": "direct",
+        "title": (
+            "QuestLog Verification Test"
+            if is_test
+            else "New QuestLog Member"
+        ),
+        "description": (
+            "Verification notices are working.\n"
+            f"[Open QuestLog]({profile_url})"
+            if is_test
+            else (
+                f"**{username}** just verified their account.\n"
+                f"[View Profile]({profile_url})"
+            )
+        ),
         "footer": "QuestLog signup log",
         "color": BRAND_COLOR,
     }
@@ -550,107 +640,56 @@ def notify_member_signup_log(username: str, profile_url: str):
 
     try:
         with get_db_session() as db:
-            if FLUXER_LOG_CHANNEL:
+            destinations = _signup_log_destinations(db)
+            fluxer = destinations.get('fluxer')
+            discord = destinations.get('discord')
+            if fluxer:
                 db.execute(text(
                     "INSERT INTO fluxer_pending_broadcasts (guild_id, channel_id, payload, created_at) "
                     "VALUES (:g, :c, :p, :t)"
-                ), {"g": 0, "c": FLUXER_LOG_CHANNEL, "p": payload_json, "t": now_ts})
-            if DISCORD_LOG_CHANNEL:
+                ), {
+                    "g": fluxer['guild_id'],
+                    "c": fluxer['channel_id'],
+                    "p": payload_json,
+                    "t": now_ts,
+                })
+            if discord:
                 db.execute(text(
                     "INSERT INTO discord_pending_broadcasts (guild_id, channel_id, payload, created_at) "
                     "VALUES (:g, :c, :p, :t)"
-                ), {"g": 0, "c": DISCORD_LOG_CHANNEL, "p": payload_json, "t": now_ts})
-            db.commit()
-    except Exception as e:
-        logger.error(f"Failed to queue member signup log: {e}")
-
-
-def queue_lfg_embed_edit_for_group(group_id: int, group_platform: str = 'web',
-                                   pin_state: str | None = None):
-    """
-    Rebuild the full LFG embed from DB and queue an in-place edit to every
-    channel/thread that has a stored message for this group.
-    Call this after any join, leave, or status change.
-    """
-    try:
-        from app.questlog_web.models import WebLFGGroup, WebUser as _WU
-        with get_db_session() as db:
-            if group_platform == 'web':
-                group = db.query(WebLFGGroup).filter_by(id=group_id).first()
-                if not group:
-                    return
-                creator_row = db.query(_WU).filter_by(id=group.creator_id).first()
-                creator_name = (creator_row.display_name or creator_row.username) if creator_row else 'Unknown'
-                lfg_url = f"https://questlog.casual-heroes.com/lfg/{group.share_token or group.id}/"
-                is_full = group.status == 'full'
-
-                from app.questlog_web.views_discovery import _parse_role_schema
-                embed_data = build_lfg_embed_data(
-                    creator=creator_name,
-                    game_name=group.game_name,
-                    title=group.title,
-                    description=group.description or '',
-                    group_size=group.group_size,
-                    current_size=group.current_size,
-                    scheduled_time=group.scheduled_time,
-                    lfg_url=lfg_url,
-                    game_image_url=group.game_image_url,
-                    use_roles=group.use_roles or False,
-                    tanks_needed=group.tanks_needed or 0,
-                    healers_needed=group.healers_needed or 0,
-                    dps_needed=group.dps_needed or 0,
-                    support_needed=group.support_needed or 0,
-                    role_schema=_parse_role_schema(group.role_schema),
-                    duration_hours=group.duration_hours,
-                    voice_link=group.voice_link,
-                    group_id=group_id,
-                    group_platform=group_platform,
-                    is_full=is_full,
+                ), {
+                    "g": discord['guild_id'],
+                    "c": discord['channel_id'],
+                    "p": payload_json,
+                    "t": now_ts,
+                })
+            if fluxer or discord:
+                db.commit()
+                logger.info(
+                    "Queued QuestLog verification%s for: %s",
+                    " test" if is_test else "",
+                    ", ".join(sorted(destinations)),
                 )
-        queue_lfg_embed_edit(group_id, group_platform, embed_data, pin_state=pin_state)
-    except Exception as e:
-        logger.error(f"queue_lfg_embed_edit_for_group failed for group {group_id}: {e}")
-
-
-def notify_member_signup_log(username: str, profile_url: str):
-    """Post a staff-only audit log entry when a new QuestLog account is verified.
-    Queues to the private Fluxer and Discord staff log channels defined in warden.env.
-    """
-    _fluxer_ch = os.environ.get('FLUXER_LOG_CHANNEL', '').strip()
-    _discord_ch = os.environ.get('DISCORD_LOG_CHANNEL', '').strip()
-    if not _fluxer_ch and not _discord_ch:
-        return
-    try:
-        FLUXER_LOG_CHANNEL = int(_fluxer_ch) if _fluxer_ch else None
-        DISCORD_LOG_CHANNEL = int(_discord_ch) if _discord_ch else None
-    except ValueError:
-        logger.error("FLUXER_LOG_CHANNEL or DISCORD_LOG_CHANNEL in env is not a valid integer")
-        return
-
-    embed_data = {
-        "title": "New QuestLog Member",
-        "description": f"**{username}** just verified their account.\n[View Profile]({profile_url})",
-        "footer": "QuestLog signup log",
-        "color": BRAND_COLOR,
-    }
-    payload_json = json.dumps(embed_data)
-    now_ts = int(time.time())
-
-    try:
-        with get_db_session() as db:
-            if FLUXER_LOG_CHANNEL:
-                db.execute(text(
-                    "INSERT INTO fluxer_pending_broadcasts (guild_id, channel_id, payload, created_at) "
-                    "VALUES (:g, :c, :p, :t)"
-                ), {"g": 0, "c": FLUXER_LOG_CHANNEL, "p": payload_json, "t": now_ts})
-            if DISCORD_LOG_CHANNEL:
-                db.execute(text(
-                    "INSERT INTO discord_pending_broadcasts (guild_id, channel_id, payload, created_at) "
-                    "VALUES (:g, :c, :p, :t)"
-                ), {"g": 0, "c": DISCORD_LOG_CHANNEL, "p": payload_json, "t": now_ts})
-            db.commit()
+            else:
+                logger.warning(
+                    "QuestLog verification log was not queued because no "
+                    "enabled destination is configured"
+                )
+            return {
+                'queued': [
+                    platform
+                    for platform in ('fluxer', 'discord')
+                    if destinations.get(platform)
+                ],
+                'configured': bool(destinations),
+            }
     except Exception as e:
         logger.error(f"Failed to queue member signup log: {e}")
+        return {
+            'queued': [],
+            'configured': False,
+            'error': str(e),
+        }
 
 
 def notify_new_member(username: str, profile_url: str):
@@ -722,9 +761,25 @@ def _post_embed_data(username: str, game: str, content: str, post_url: str, imag
         "url": post_url,
         "footer": "QuestLog - questlog.casual-heroes.com/",
     }
+    image_url = _public_post_media_url(image_url)
     if image_url:
         embed["image"] = image_url
     return embed
+
+
+def _public_post_media_url(image_url: str | None) -> str | None:
+    """Convert a stored post image path into a URL external embeds can load."""
+    from urllib.parse import urlparse
+
+    value = str(image_url or '').strip()
+    if not value:
+        return None
+    parsed = urlparse(value)
+    if parsed.scheme in {'http', 'https'} and parsed.netloc:
+        return value
+    if value.startswith('/') and not value.startswith('//'):
+        return f"https://questlog.casual-heroes.com{value}"
+    return None
 
 
 def notify_new_post(username: str, game: str, content: str, post_url: str,
@@ -845,11 +900,58 @@ def notify_post_delete_discord(post_id: int):
         logger.error(f"notify_post_delete_discord failed: {e}")
 
 
+def _request_discord_webhook(method: str, url: str, payload: dict,
+                             *, wait_for_message: bool = False,
+                             max_attempts: int = 3):
+    """Send a Discord webhook request, retrying explicit transient responses."""
+    import requests as _req
+
+    response = None
+    for attempt in range(max(1, max_attempts)):
+        try:
+            response = _req.request(
+                method,
+                url,
+                params={'wait': 'true'} if wait_for_message else None,
+                json=payload,
+                timeout=8,
+            )
+        except _req.RequestException as exc:
+            # A timeout can happen after Discord accepted the message. Do not
+            # blindly retry an uncertain request and create duplicate posts.
+            logger.error(
+                "Discord post webhook request failed before confirmation: %s",
+                exc,
+            )
+            return None
+
+        if 200 <= response.status_code < 300:
+            return response
+
+        retryable = response.status_code == 429 or response.status_code >= 500
+        if not retryable or attempt + 1 >= max_attempts:
+            logger.error(
+                "Discord post webhook returned HTTP %s after %s attempt(s)",
+                response.status_code,
+                attempt + 1,
+            )
+            return response
+
+        retry_after = 0.5 * (attempt + 1)
+        if response.status_code == 429:
+            try:
+                retry_after = float(response.json().get('retry_after', retry_after))
+            except (TypeError, ValueError, AttributeError):
+                pass
+        time.sleep(max(0.05, min(retry_after, 5.0)))
+
+    return response
+
+
 def _send_post_discord_webhook(username: str, game: str, content: str, post_url: str,
                                image_url: str | None, prefix: str,
                                post_id: int | None = None, action: str = 'new'):
     try:
-        import requests as _req
         with get_db_session() as db:
             cfg = db.query(WebFluxerWebhookConfig).filter_by(
                 event_type='new_post', is_enabled=True
@@ -875,20 +977,26 @@ def _send_post_discord_webhook(username: str, game: str, content: str, post_url:
             "color": BRAND_COLOR,
             "footer": {"text": "QuestLog - questlog.casual-heroes.com/"},
         }
-        if image_url:
-            embed["image"] = {"url": image_url}
+        public_image_url = _public_post_media_url(image_url)
+        if public_image_url:
+            embed["image"] = {"url": public_image_url}
 
         if action == 'edit' and existing_msg_id:
             # Edit the existing webhook message
-            resp = _req.patch(
+            resp = _request_discord_webhook(
+                'PATCH',
                 f"{webhook_url}/messages/{existing_msg_id}",
-                json={"embeds": [embed]},
-                timeout=5,
+                {"embeds": [embed]},
             )
         else:
-            # New post - use ?wait=true to get message ID back
-            resp = _req.post(f"{webhook_url}?wait=true", json={"embeds": [embed]}, timeout=5)
-            if post_id and resp.status_code == 200:
+            # wait=true returns the created message so delivery can be tracked.
+            resp = _request_discord_webhook(
+                'POST',
+                webhook_url,
+                {"embeds": [embed]},
+                wait_for_message=True,
+            )
+            if post_id and resp is not None and 200 <= resp.status_code < 300:
                 msg_id = resp.json().get('id')
                 if msg_id:
                     with get_db_session() as db:
@@ -902,6 +1010,11 @@ def _send_post_discord_webhook(username: str, game: str, content: str, post_url:
                             'wurl': webhook_url, 'now': int(time.time()),
                         })
                         db.commit()
+                else:
+                    logger.error(
+                        "Discord accepted post %s but did not return a message ID",
+                        post_id,
+                    )
     except Exception as e:
         logger.error(f"Failed to send Discord post webhook: {e}")
 

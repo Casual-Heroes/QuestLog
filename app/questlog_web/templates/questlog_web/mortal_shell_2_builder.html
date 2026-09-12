@@ -1,0 +1,336 @@
+{% extends "questlog_web/soulslike_builder.html" %}
+{% block title %}{% if is_editing %}Edit {{ snapshot.name }}{% else %}Mortal Shell II Build Planner{% endif %} | QuestLog{% endblock %}
+{% block og_description %}Plan a Mortal Shell II build with the same QuestLog builder used across supported SoulsLike games.{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style nonce="{{ request.csp_nonce }}">
+  .ms2-choice:has(input:checked){border-color:rgba(180,140,60,.72);background:rgba(180,140,60,.1)}
+  .ms2-field{width:100%;border:1px solid #3f3f46;border-radius:4px;background:#171717;padding:.55rem .65rem;color:var(--ql-text-primary);font-size:.96875rem;outline:none}.ms2-field:focus{border-color:#b48c3c}
+  .ms2-equipment-source.enhanced{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+  @media(min-width:1024px){
+    #ms2-builder-shell{grid-template-columns:minmax(20rem,.78fr) minmax(32rem,1.42fr);align-items:start;gap:1.25rem}
+    #ms2-col-equipment{grid-column:1/-1;grid-row:1}
+    #ms2-col-character{grid-column:1;grid-row:2}
+    #ms2-col-summary{grid-column:2;grid-row:2}
+    #ms2-panel-armament:not(.hidden){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto 1fr;column-gap:1rem;row-gap:.5rem;padding:1rem}
+    #ms2-panel-armament>:nth-child(1){grid-column:1;grid-row:1}
+    #ms2-panel-armament>:nth-child(2){grid-column:1;grid-row:2}
+    #ms2-panel-armament>:nth-child(3){grid-column:1;grid-row:3}
+    #ms2-panel-armament>:nth-child(4){grid-column:2;grid-row:1;margin-top:0}
+    #ms2-panel-armament>:nth-child(5){grid-column:2;grid-row:2}
+    #ms2-panel-armament>:nth-child(6){grid-column:2;grid-row:3}
+  }
+  .ms2-progress{appearance:none;width:100%;height:.375rem;border:0;border-radius:999px;overflow:hidden;background:#262626}
+  .ms2-progress::-webkit-progress-bar{background:#262626}.ms2-progress::-webkit-progress-value{background:#b48c3c}.ms2-progress::-moz-progress-bar{background:#b48c3c}
+  .ms2-progress-violet::-webkit-progress-value{background:#8b5cf6}.ms2-progress-violet::-moz-progress-bar{background:#8b5cf6}
+  @media(max-width:1023px){.ms2-builder-column{display:none}.ms2-builder-column.mob-active{display:block}}
+</style>
+{% endblock %}
+
+{% block game_builder_panel %}
+  {% if error %}<div class="mb-4 rounded border border-red-800 bg-red-950/30 px-4 py-3 text-sm font-bold text-red-200" role="alert">{{ error }}</div>{% endif %}
+
+  <form method="post" id="ms2-builder-form">
+    {% csrf_token %}<input type="hidden" name="game" value="mortal_shell_2">{% if build_id %}<input type="hidden" name="build_id" value="{{ build_id }}">{% endif %}
+
+    <section class="sl-panel mb-4" aria-labelledby="ms2-build-progress-title">
+      <div class="sl-panel-title" id="ms2-build-progress-title">Build Progress</div>
+      <div class="grid grid-cols-2 gap-px overflow-hidden bg-neutral-800 lg:grid-cols-4">
+        <div class="bg-neutral-950 p-3">
+          <div class="mb-2 flex items-center justify-between gap-2"><span class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Shell</span><strong id="ms2-shell-status" class="text-[10px] text-gray-500">Open</strong></div>
+          <progress id="ms2-shell-bar" class="ms2-progress block" value="0" max="100" aria-label="Shell selection progress">0%</progress>
+        </div>
+        <div class="bg-neutral-950 p-3">
+          <div class="mb-2 flex items-center justify-between gap-2"><span class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Primary</span><strong id="ms2-primary-status" class="text-[10px] text-gray-500">Open</strong></div>
+          <progress id="ms2-primary-bar" class="ms2-progress block" value="0" max="100" aria-label="Primary weapon upgrade progress">0%</progress>
+        </div>
+        <div class="bg-neutral-950 p-3">
+          <div class="mb-2 flex items-center justify-between gap-2"><span class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Second</span><strong id="ms2-sidearm-status" class="text-[10px] text-gray-500">Open</strong></div>
+          <progress id="ms2-sidearm-bar" class="ms2-progress block" value="0" max="100" aria-label="Second weapon upgrade progress">0%</progress>
+        </div>
+        <div class="bg-neutral-950 p-3">
+          <div class="mb-2 flex items-center justify-between gap-2"><span class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Tarstones</span><strong id="ms2-tarstone-count" class="text-[10px] text-gray-500">0</strong></div>
+          <progress id="ms2-tarstone-bar" class="ms2-progress block" value="0" max="100" aria-label="Tarstone slot usage">0%</progress>
+        </div>
+      </div>
+    </section>
+
+    <div id="ms2-builder-shell" class="grid grid-cols-1 gap-4">
+      <div id="ms2-col-character" class="ms2-builder-column mob-active space-y-3">
+        <div class="sl-workspace-heading"><span class="sl-workspace-step">2</span><span><strong>Shape the shell</strong><br>Choose the shell, Bond Tier, and unlocked abilities.</span></div>
+        <section class="sl-panel"><div class="sl-panel-title">Shell</div><div class="p-2"><label class="block text-[10px] uppercase tracking-wider text-gray-500" for="ms2-shell-combobox">Starting shell</label><select name="shell_id" id="ms2-shell" class="ms2-field ms2-equipment-source mt-1.5" data-ms2-combobox-label="Shells" data-ms2-combobox-placeholder="Choose or search shells…"><option value="">Not chosen yet</option>{% for shell in shells %}<option value="{{ shell.source_id }}" {% if snapshot.shell_id == shell.source_id %}selected{% endif %}>{{ shell.name }}</option>{% endfor %}</select><p class="mt-2 text-[10px] leading-5 text-gray-300">Your shell is the foundation of this build. Change it without losing earlier saved revisions.</p><div id="ms2-shell-bond" class="mt-3 hidden rounded-lg border border-amber-900/50 bg-amber-950/15 p-3"><label class="block text-[10px] font-black uppercase tracking-wider text-amber-300" for="ms2-shell-bond-tier">Bond Tier</label><select name="shell_bond_tier" id="ms2-shell-bond-tier" class="ms2-field mt-1.5"><option value="0">Unbonded · 0 Glimpses · no ability rows</option><option value="1">Tier I · 1 total Glimpse · unlock row 1</option><option value="2">Tier II · 5 total Glimpses · unlock rows 1–2</option><option value="3">Tier III · 15 total Glimpses · unlock rows 1–3</option><option value="4">Tier IV · 27 total Glimpses · unlock all 4 rows</option></select><div id="ms2-bond-copy" class="mt-2 space-y-1 text-[10px] leading-5 text-amber-100/90"><p><strong>Glimpses unlock Bond rows only.</strong> They do not give you Shell Points.</p><p>Shell Points come from leveling with Gloom. You spend and refund those points on the abilities below.</p></div></div><div id="ms2-shell-profile" class="mt-3 hidden border-t border-neutral-800 pt-3"></div></div></section>
+        <section id="ms2-shell-upgrade-section" class="sl-panel hidden">
+          <div class="sl-panel-title flex items-center justify-between gap-2"><span>Shell abilities</span><strong id="summary-shell-upgrades" class="text-[9px] text-violet-300">0 Shell Points</strong></div>
+          <div class="p-2">
+            <div class="mb-3 rounded-lg border border-violet-900/50 bg-violet-950/15 p-3">
+              <div class="flex items-center justify-between gap-3"><strong id="ms2-shell-point-heading" class="text-xs text-violet-200">Assign Shell Points</strong><span id="ms2-shell-path-count" class="text-[9px] font-bold uppercase tracking-wider text-gray-500">12 paths available</span></div>
+              <p class="mt-1 text-[10px] leading-4 text-gray-300">Leveling with Gloom gives you Shell Points. Spend them on abilities in the rows your Bond Tier has unlocked; these points can be refunded and reassigned.</p>
+              <progress id="ms2-shell-point-bar" class="ms2-progress ms2-progress-violet mt-3 block" value="0" max="100" aria-label="Assigned Shell Points">0%</progress>
+              <div id="ms2-shell-point-remaining" class="mt-2 text-[8px] font-bold uppercase tracking-wider text-gray-500"></div>
+              <p id="ms2-shell-upgrade-error" class="mt-2 hidden text-[10px] font-bold text-red-300" role="status"></p>
+            </div>
+            <p class="mb-3 text-[10px] leading-5 text-gray-600">Choose each rank you have unlocked. Exact source values feed the calculator when an effect changes a decoded combat stat.</p>
+            <div id="ms2-shell-upgrade-list" class="space-y-2"></div>
+          </div>
+        </section>
+      </div>
+
+      <div id="ms2-col-equipment" class="ms2-builder-column space-y-3">
+        <div class="sl-workspace-heading"><span class="sl-workspace-step">1</span><span><strong>Build the loadout</strong><br>Choose both weapons, their upgrades, and supporting Tarstones.</span></div>
+        <section class="sl-panel">
+          <div class="sl-panel-title flex flex-wrap items-center gap-0 border-b border-white/5 pb-0"><button type="button" data-ms2-equip-tab="armament" class="sl-section-tab active">Armament</button><button type="button" data-ms2-equip-tab="tarstones" class="sl-section-tab">Tarstones</button><button type="button" data-ms2-equip-tab="support" class="sl-section-tab">Support</button></div>
+          <div id="ms2-panel-armament" class="space-y-3 p-2">
+            <div class="px-1 text-[10px] uppercase tracking-widest text-gray-600"><i class="fas fa-hand-fist mr-1"></i>Primary weapon</div>
+            <div class="overflow-visible rounded-lg border border-dashed border-amber-900/30"><div id="primary-slot" class="sl-equip-slot border-0"><div class="flex h-9 w-7 flex-shrink-0 items-center justify-center rounded bg-neutral-800"><i class="fas fa-gavel text-xs text-gray-600"></i></div><div class="min-w-0 flex-1"><div class="sl-slot-name">Primary</div><select name="primary_weapon_id" id="primary-weapon" class="ms2-equipment-source" data-ms2-combobox-label="Primary weapons" data-ms2-combobox-placeholder="Choose or search weapons…"><option value="">Empty</option>{% for weapon in weapons %}<option value="{{ weapon.source_id }}" {% if snapshot.primary_weapon_id == weapon.source_id %}selected{% endif %}>{{ weapon.name }}</option>{% endfor %}</select></div></div><div class="flex items-center gap-2 border-t border-neutral-700/30 bg-neutral-950/50 px-2 py-1"><i class="fas fa-hammer text-[10px] text-sky-700"></i><label for="primary-level" class="flex-1 text-[10px] uppercase tracking-wider text-gray-500">Upgrade</label><select name="primary_weapon_level" id="primary-level" class="w-20 rounded border border-neutral-700 bg-neutral-900 px-1 py-0.5 text-[11px] text-sky-400 outline-none">{% for level in "012345678901234567890" %}<option value="{{ forloop.counter0 }}" {% if snapshot.primary_weapon_level == forloop.counter0 %}selected{% endif %}>+{{ forloop.counter0 }}</option>{% endfor %}</select></div></div>
+            <div id="primary-metrics" class="grid gap-2 sm:grid-cols-2"></div>
+            <div class="mt-4 px-1 text-[10px] uppercase tracking-widest text-gray-600"><i class="fas fa-crosshairs mr-1"></i>Second weapon</div>
+            <div class="overflow-visible rounded-lg border border-dashed border-neutral-700/40"><div id="sidearm-slot" class="sl-equip-slot border-0"><div class="flex h-9 w-7 flex-shrink-0 items-center justify-center rounded bg-neutral-800"><i class="fas fa-gun text-xs text-gray-600"></i></div><div class="min-w-0 flex-1"><div class="sl-slot-name">Second weapon</div><select name="sidearm_weapon_id" id="sidearm-weapon" class="ms2-equipment-source" data-ms2-combobox-label="Second weapons" data-ms2-combobox-placeholder="Choose or search weapons…"><option value="">Empty</option>{% for weapon in sidearm_weapons %}<option value="{{ weapon.source_id }}" {% if snapshot.sidearm_weapon_id == weapon.source_id %}selected{% endif %}>{{ weapon.name }}</option>{% endfor %}</select></div></div><div class="flex items-center gap-2 border-t border-neutral-700/30 bg-neutral-950/50 px-2 py-1"><i class="fas fa-hammer text-[10px] text-sky-700"></i><label for="sidearm-level" class="flex-1 text-[10px] uppercase tracking-wider text-gray-500">Upgrade</label><select name="sidearm_weapon_level" id="sidearm-level" class="w-20 rounded border border-neutral-700 bg-neutral-900 px-1 py-0.5 text-[11px] text-sky-400 outline-none">{% for level in "012345678901234567890" %}<option value="{{ forloop.counter0 }}" {% if snapshot.sidearm_weapon_level == forloop.counter0 %}selected{% endif %}>+{{ forloop.counter0 }}</option>{% endfor %}</select></div></div>
+            <div id="sidearm-metrics" class="grid gap-2 sm:grid-cols-2"></div>
+          </div>
+          <div id="ms2-panel-tarstones" class="hidden space-y-5 p-3">
+            <div class="rounded-lg border border-amber-900/40 bg-amber-950/15 p-3 text-[10px] leading-5 text-amber-100/90"><strong class="block text-xs text-amber-300">Three slots per weapon</strong>Each weapon has one blue, one purple, and one red slot. Damage, Critical, Break, Stagger, Resolve, and other decoded effects are included in the Combat Snapshot at their selected level.</div>
+            <div><div class="mb-2 text-[10px] font-bold uppercase tracking-wider text-amber-400">Primary weapon</div><div id="primary-tarstone-slots" class="space-y-2"></div></div>
+            <div><div class="mb-2 text-[10px] font-bold uppercase tracking-wider text-violet-400">Second weapon</div><div id="sidearm-tarstone-slots" class="space-y-2"></div></div>
+          </div>
+          <div id="ms2-panel-support" class="hidden p-3"><div class="mb-3 rounded-lg border border-emerald-900/40 bg-emerald-950/15 p-3 text-[10px] leading-5 text-emerald-100/90"><strong class="block text-xs text-emerald-300">Four character-wide slots</strong>Support Tarstones apply across the build. Their exact Critical, Resolve, defense, damage, and other decoded modifiers appear in the Combat Snapshot without pretending a conditional bonus is always active.</div><div id="support-tarstone-slots" class="space-y-2"></div></div>
+        </section>
+      </div>
+
+      <aside id="ms2-col-summary" class="ms2-builder-column space-y-3">
+        <div class="sl-workspace-heading"><span class="sl-workspace-step">3</span><span><strong>Review the build</strong><br>Check combat results, warnings, and save options.</span></div>
+        <section class="sl-panel"><div class="sl-panel-title">Build Summary</div><div class="grid grid-cols-2 gap-px bg-neutral-800"><div class="col-span-2 bg-neutral-950 p-3"><div class="text-[10px] uppercase tracking-wider text-gray-500">Build</div><strong id="summary-name" class="mt-1 block truncate text-sm text-white">{{ snapshot.name|default:'Untitled build' }}</strong></div><div class="bg-neutral-950 p-3"><div class="text-[10px] uppercase tracking-wider text-gray-500">Shell</div><strong id="summary-shell" class="mt-1 block truncate text-xs text-amber-300">Not chosen</strong></div><div class="bg-neutral-950 p-3"><div class="text-[10px] uppercase tracking-wider text-gray-500">Tarstones</div><strong id="summary-tarstones" class="mt-1 block text-xs text-cyan-300">0 equipped</strong></div><div class="col-span-2 bg-neutral-950 p-3"><div class="text-[10px] uppercase tracking-wider text-gray-500">Primary</div><strong id="summary-primary" class="mt-1 block truncate text-xs text-white">Not chosen</strong></div><div class="col-span-2 bg-neutral-950 p-3"><div class="text-[10px] uppercase tracking-wider text-gray-500">Second weapon</div><strong id="summary-sidearm" class="mt-1 block truncate text-xs text-white">Not chosen</strong></div></div></section>
+        <section class="sl-panel"><div class="sl-panel-title">Combat Snapshot</div><div id="ms2-calculation-summary" class="space-y-3 p-3 text-xs text-gray-500">Choose a shell or weapon to calculate this loadout.</div><div id="ms2-build-checks" class="border-t border-neutral-800 p-3 text-[10px] leading-5 text-gray-600"></div></section>
+        <section class="sl-panel">
+          <div class="sl-panel-title">Build Info &amp; Actions</div>
+          <div class="space-y-4 p-3">
+            <label class="block text-[10px] font-bold uppercase tracking-wider text-gray-500">Description<textarea name="description" maxlength="1200" rows="4" placeholder="What is this setup trying to do?" class="ms2-field mt-1.5 resize-y normal-case tracking-normal">{{ snapshot.description|default:'' }}</textarea></label>
+            <label class="flex cursor-pointer items-start gap-2 text-xs text-gray-400"><input type="checkbox" name="is_public" value="1" class="mt-0.5 accent-amber-600" {% if snapshot.is_public %}checked{% endif %}><span><strong class="block text-gray-200">Share With QuestLog</strong><span class="mt-1 block text-[10px] leading-4 text-gray-600">Let other players discover your build and include it in community leaderboards. Private builds are visible only to you.</span></span></label>
+            <div class="border-t border-neutral-800 pt-3">
+              <p class="mb-3 text-[10px] leading-5 text-gray-600"><i class="fas fa-clock-rotate-left mr-2 text-cyan-500"></i>Saving a changed setup creates a new revision. The earlier setup stays in history.</p>
+              <div class="space-y-2">
+                <button type="submit" class="w-full rounded bg-amber-700 px-4 py-2.5 text-xs font-black text-white transition hover:bg-amber-600"><i class="fas fa-save mr-2"></i>{% if is_editing %}Save new revision{% else %}Save build{% endif %}</button>
+                <a href="{% url 'questlog_web_ms2_builds' %}" class="block w-full rounded border border-neutral-700 bg-neutral-800 px-4 py-2.5 text-center text-xs font-bold text-gray-300 transition hover:text-white">My Mortal Shell II builds</a>
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </form>
+{{ builder_data|json_script:"ms2-builder-data" }}
+<script nonce="{{ request.csp_nonce }}">
+(function(){
+  const data=JSON.parse(document.getElementById('ms2-builder-data').textContent);
+  const weapons=new Map(data.weapons.map(weapon=>[weapon.id,weapon]));
+  const shells=new Map(data.shells.map(shell=>[shell.id,shell]));
+  const supportTarstones=data.support||[];
+  const shellTierThresholds=(data.shellProgression||{}).tierThresholds||[1,5,15,27];
+  const tarstoneCapacity=(data.tarstoneSlots.primary||[]).length+(data.tarstoneSlots.sidearm||[]).length+Number(data.tarstoneSlots.support||0);
+  const form=document.getElementById('ms2-builder-form');
+  const gameButton=document.getElementById('game-selector-btn');
+  const gameMenu=document.getElementById('game-menu');
+  const initialShellUpgradeLevels={...data.selectedShellUpgrades};
+  const initialBondTier=Number(data.selectedBondTier||0);
+  const bondTierSelect=document.getElementById('ms2-shell-bond-tier');
+  bondTierSelect.value=String(initialBondTier);
+  let shellUpgradeDraft={...initialShellUpgradeLevels};
+  let renderedShellUpgradeId='';
+  const tarstoneDraft={
+    primary:[...(data.selectedTarstones.primary||[])],
+    sidearm:[...(data.selectedTarstones.sidearm||[])],
+    support:[...(data.selectedTarstones.support||[])],
+  };
+  const tarstoneLevels={
+    primary:{...(data.selectedTarstoneLevels.primary||{})},
+    sidearm:{...(data.selectedTarstoneLevels.sidearm||{})},
+    support:{...(data.selectedTarstoneLevels.support||{})},
+  };
+  const text=(id,value)=>{const node=document.getElementById(id);if(node)node.textContent=value;};
+  const percent=level=>Math.max(0,Math.min(100,Number(level||0)*5));
+  function escapeHtml(value){const node=document.createElement('div');node.textContent=value;return node.innerHTML;}
+  const enhancedEquipmentSelects=new Set();
+  function closeEquipmentComboboxes(except=null){
+    enhancedEquipmentSelects.forEach(api=>{if(api!==except)api.close();});
+  }
+  function enhanceEquipmentSelect(select, groupLabel='Equipment'){
+    if(!select||select.dataset.ms2Enhanced==='1')return;
+    select.dataset.ms2Enhanced='1';select.classList.add('enhanced');select.tabIndex=-1;
+    const wrapper=document.createElement('div');wrapper.className='sl-weapon-combobox min-w-0 flex-1';
+    const input=document.createElement('input');input.type='text';input.className='sl-weapon-combobox-input';input.id=select.id+'-combobox';input.autocomplete='off';input.role='combobox';input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');input.placeholder=select.dataset.ms2ComboboxPlaceholder||'Choose or search…';
+    const menu=document.createElement('div');menu.className='sl-weapon-combobox-menu hidden';menu.id=select.id+'-options';menu.role='listbox';input.setAttribute('aria-controls',menu.id);
+    const toggle=document.createElement('button');toggle.type='button';toggle.className='sl-weapon-combobox-toggle';toggle.setAttribute('aria-label','Show '+groupLabel.toLowerCase());const icon=document.createElement('i');icon.className='fas fa-chevron-down';icon.setAttribute('aria-hidden','true');toggle.append(icon);
+    wrapper.append(input,toggle,menu);select.before(wrapper);
+    const choices=()=>Array.from(select.options).filter(option=>option.value);
+    const sync=()=>{input.value=select.selectedOptions[0]?.value?select.selectedOptions[0].textContent:'';};
+    const close=()=>{wrapper.classList.remove('open','open-up');menu.classList.add('hidden');input.setAttribute('aria-expanded','false');sync();};
+    const render=query=>{
+      const term=String(query||'').trim().toLocaleLowerCase();const fragment=document.createDocumentFragment();
+      const matches=choices().filter(option=>!term||option.textContent.toLocaleLowerCase().includes(term));
+      matches.forEach(option=>{const button=document.createElement('button');button.type='button';button.role='option';button.className='sl-weapon-combobox-option'+(option.value===select.value?' selected':'');button.setAttribute('aria-selected',option.value===select.value?'true':'false');const name=document.createElement('span');name.textContent=option.textContent;button.append(name);const weapon=weapons.get(option.value);const shell=shells.get(option.value);const metaText=option.dataset.meta||(weapon?[weapon.kind==='melee'?'Main weapon':'Second weapon','Up to +'+weapon.maxLevel,weapon.upgrades.length+' compatible Tarstones'].join(' · '):shell?['Health '+formatNumber(shell.health),'Avg resistance '+formatNumber(shell.resistanceAverage),shell.upgradeCount+' upgrade paths'].join(' · '):'');if(metaText){const meta=document.createElement('span');meta.className='sl-gear-option-meta';meta.textContent=metaText;button.append(meta);}button.addEventListener('click',()=>{select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));close();});fragment.append(button);});
+      if(!matches.length){const empty=document.createElement('div');empty.className='px-3 py-5 text-center text-xs text-gray-500';empty.textContent='No matching '+groupLabel.toLowerCase()+'.';fragment.append(empty);}
+      menu.replaceChildren(fragment);
+    };
+    const open=()=>{closeEquipmentComboboxes(api);wrapper.classList.add('open');const rect=input.getBoundingClientRect();wrapper.classList.toggle('open-up',window.innerHeight-rect.bottom<280&&rect.top>320);menu.classList.remove('hidden');input.setAttribute('aria-expanded','true');render(input.value===select.selectedOptions[0]?.textContent?'':input.value);};
+    const api={close,open,sync};enhancedEquipmentSelects.add(api);
+    input.addEventListener('focus',()=>{input.select();open();});input.addEventListener('input',()=>{open();render(input.value);});
+    input.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();close();input.blur();}if(event.key==='ArrowDown'){event.preventDefault();open();menu.querySelector('.sl-weapon-combobox-option')?.focus();}if(event.key==='Enter'){const first=menu.querySelector('.sl-weapon-combobox-option');if(first){event.preventDefault();first.click();}}});
+    menu.addEventListener('keydown',event=>{const option=event.target.closest('.sl-weapon-combobox-option');if(!option)return;const options=Array.from(menu.querySelectorAll('.sl-weapon-combobox-option'));const index=options.indexOf(option);if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();options[Math.max(0,Math.min(options.length-1,index+(event.key==='ArrowDown'?1:-1)))]?.focus();}if(event.key==='Escape'){event.preventDefault();close();input.focus();}});
+    toggle.addEventListener('click',()=>{if(wrapper.classList.contains('open'))close();else{open();input.focus();}});select.addEventListener('change',sync);sync();
+  }
+  function formatNumber(value,decimals=1){const number=Number(value);if(!Number.isFinite(number))return ' - ';return Number.isInteger(number)?String(number):number.toFixed(decimals);}
+  function selectedBondTier(){return Math.max(0,Math.min(4,Number(document.getElementById('ms2-shell-bond-tier').value||0)));}
+  function shellPointCapacity(shell){return Math.max(0,Number((shell||{}).shellPointCapacity||0));}
+  function glimpseCostForTier(tier){return tier>0?Number(shellTierThresholds[tier-1]||0):0;}
+  function statCard(label,value,note='',tone='text-white'){return '<div class="rounded-lg border border-neutral-800 bg-black/30 p-2.5"><span class="block text-[8px] font-black uppercase tracking-wider text-gray-600">'+escapeHtml(label)+'</span><strong class="mt-1 block text-sm '+tone+'">'+escapeHtml(value)+'</strong>'+(note?'<span class="mt-1 block text-[9px] leading-4 text-gray-600">'+escapeHtml(note)+'</span>':'')+'</div>';}
+  function impactLabel(metric){return metric.impact_label||metric.impactLabel||'Utility';}
+  function impactKey(metric){return metric.impact_key||metric.impactKey||'utility';}
+  function impactTone(key){return key==='damage'?'border-red-900/60 bg-red-950/25 text-red-300':key==='defense'?'border-sky-900/60 bg-sky-950/25 text-sky-300':key==='resistance'?'border-cyan-900/60 bg-cyan-950/25 text-cyan-300':key==='resolve'?'border-violet-900/60 bg-violet-950/25 text-violet-300':key==='critical'?'border-fuchsia-900/60 bg-fuchsia-950/25 text-fuchsia-300':key==='break'||key==='stagger'?'border-amber-900/60 bg-amber-950/25 text-amber-300':key==='sustain'?'border-emerald-900/60 bg-emerald-950/25 text-emerald-300':'border-neutral-700 bg-neutral-900 text-gray-300';}
+  function impactBadge(metric){const key=impactKey(metric);return '<span class="rounded-full border px-2 py-0.5 text-[8px] font-black uppercase tracking-wider '+impactTone(key)+'">'+escapeHtml(impactLabel(metric))+'</span>';}
+  function selectedTarstoneCount(){return Object.values(tarstoneDraft).reduce((total,items)=>total+items.filter(Boolean).length,0);}
+  function updateTarstones(){const count=selectedTarstoneCount();text('ms2-tarstone-count',String(count));text('summary-tarstones',count+' / '+tarstoneCapacity+' slots');document.getElementById('ms2-tarstone-bar').value=tarstoneCapacity?Math.min(100,count/tarstoneCapacity*100):0;renderCalculationSummary();}
+  function tarstoneById(family,id){if(!id)return null;if(family==='support')return supportTarstones.find(stone=>stone.id===id)||null;const weapon=weapons.get(document.getElementById(family+'-weapon').value);return weapon?weapon.upgrades.find(stone=>stone.id===id)||null:null;}
+  function tarstoneSlotCard(family,position,label,color,options,selectedId){
+    const card=document.createElement('article');card.className='rounded-lg border border-neutral-800 bg-black/25 p-2.5';
+    const top=document.createElement('div');top.className='flex items-center gap-2';
+    const marker=document.createElement('span');marker.className='h-3 w-3 flex-shrink-0 rounded-full border '+(color==='red'?'border-red-400 bg-red-500/40':color==='purple'?'border-violet-400 bg-violet-500/40':color==='support'?'border-emerald-400 bg-emerald-500/40':'border-sky-400 bg-sky-500/40');
+    const select=document.createElement('select');select.name=family+'_tarstone_ids';select.dataset.tarstoneSelect=family;select.className='ms2-field ms2-equipment-source min-w-0 flex-1';select.dataset.ms2ComboboxPlaceholder='Choose or search Tarstones…';
+    const empty=document.createElement('option');empty.value='';empty.textContent=label+'  -  Empty';select.append(empty);
+    options.forEach(stone=>{const option=document.createElement('option');option.value=stone.id;option.textContent=stone.name;option.dataset.meta=stone.description||stone.category||'Compatible Tarstone';select.append(option);});
+    if(options.some(stone=>stone.id===selectedId))select.value=selectedId;else selectedId='';
+    const level=document.createElement('select');level.name=family+'_tarstone_levels';level.dataset.tarstoneLevel=family;level.className='w-20 flex-shrink-0 rounded border border-neutral-700 bg-neutral-900 px-1.5 py-2 text-[10px] font-bold text-cyan-300 outline-none';
+    function syncLevel(){const stone=options.find(item=>item.id===select.value);level.replaceChildren();level.disabled=!stone;if(!stone){const option=document.createElement('option');option.value='';option.textContent='Level';level.append(option);return;}const maximum=Math.max(1,Number(stone.maxLevel||1));const saved=Math.max(1,Math.min(maximum,Number(tarstoneLevels[family][stone.id]||1)));for(let value=1;value<=maximum;value+=1){const option=document.createElement('option');option.value=stone.id+':'+value;option.textContent='Lv '+value;if(value===saved)option.selected=true;level.append(option);}}
+    syncLevel();top.append(marker,select,level);card.append(top);enhanceEquipmentSelect(select,label.replace(' slot',' Tarstones'));
+    const effect=document.createElement('div');effect.className='mt-2 text-[9px] leading-4 text-gray-300';
+    function syncEffect(){const stone=options.find(item=>item.id===select.value);if(!stone){effect.textContent=options.length?'Choose a compatible Tarstone.':'No '+color+' Tarstones are in this weapon pool.';return;}const chosenLevel=Number(String(level.value).split(':').pop()||1);const levelRow=(stone.levels||[])[chosenLevel-1];const metrics=(levelRow&&levelRow.metrics)||[];const uniqueImpacts=[];metrics.forEach(metric=>{if(!uniqueImpacts.some(item=>impactKey(item)===impactKey(metric)))uniqueImpacts.push(metric);});const description=stone.description||'';const levelEffect=(levelRow&&levelRow.effect)||'';const sameText=description&&levelEffect&&description.trim().toLowerCase()===levelEffect.trim().toLowerCase();const exact=metrics.length?'<span class="text-emerald-300">Tracked in Combat Snapshot</span>':'<span class="text-gray-400">Effect tracked; no numeric value was decoded</span>';effect.innerHTML=(description?'<p><strong class="text-white">How it works:</strong> '+escapeHtml(description)+'</p>':'')+(levelEffect&&!sameText?'<p class="mt-1"><strong class="text-cyan-300">At Lv '+chosenLevel+':</strong> '+escapeHtml(levelEffect)+'</p>':(!description?'<p>This Tarstone has no decoded effect text yet.</p>':''))+'<div class="mt-2 flex flex-wrap items-center gap-1.5">'+uniqueImpacts.map(impactBadge).join('')+exact+'</div>';}
+    syncEffect();card.append(effect);
+    select.addEventListener('change',()=>{const previous=tarstoneDraft[family][position]||'';if(previous)delete tarstoneLevels[family][previous];tarstoneDraft[family][position]=select.value;if(select.value&&!tarstoneLevels[family][select.value])tarstoneLevels[family][select.value]=1;syncLevel();syncEffect();if(family==='support')renderSupportTarstones();updateTarstones();});
+    level.addEventListener('change',()=>{if(select.value)tarstoneLevels[family][select.value]=Number(String(level.value).split(':').pop()||1);syncEffect();updateTarstones();});
+    return card;
+  }
+  function renderWeaponTarstones(family){const target=document.getElementById(family+'-tarstone-slots');const weapon=weapons.get(document.getElementById(family+'-weapon').value);target.replaceChildren();const colors=data.tarstoneSlots[family]||[];if(!weapon){const empty=document.createElement('p');empty.className='py-4 text-center text-xs text-gray-600';empty.textContent='Choose a weapon to fill its Tarstone slots.';target.append(empty);tarstoneDraft[family]=[];return;}const validIds=new Set(weapon.upgrades.map(stone=>stone.id));const previous=tarstoneDraft[family].filter(id=>validIds.has(id));tarstoneDraft[family]=[];colors.forEach((color,index)=>{const options=weapon.upgrades.filter(stone=>(stone.color||'blue')===color);const selected=previous.find(id=>options.some(stone=>stone.id===id))||'';tarstoneDraft[family][index]=selected;target.append(tarstoneSlotCard(family,index,color[0].toUpperCase()+color.slice(1)+' slot',color,options,selected));});}
+  function renderSupportTarstones(){const target=document.getElementById('support-tarstone-slots');target.replaceChildren();const used=new Set(tarstoneDraft.support.filter(Boolean));for(let index=0;index<Number(data.tarstoneSlots.support||0);index+=1){const selected=tarstoneDraft.support[index]||'';const options=supportTarstones.filter(stone=>stone.id===selected||!used.has(stone.id));target.append(tarstoneSlotCard('support',index,'Support slot '+(index+1),'support',options,selected));}}
+  function shellUpgradeSelections(shell){
+    if(!shell)return [];
+    const list=document.getElementById('ms2-shell-upgrade-list');
+    return Array.from(list.querySelectorAll('[data-shell-upgrade-level]')).map(select=>{
+      const level=Math.max(0,Number(String(select.value).split(':').pop()||0));
+      return {upgrade:shell.upgrades.find(item=>item.id===select.dataset.upgradeId),level};
+    }).filter(item=>item.upgrade&&item.level>0);
+  }
+  function shellUpgradeCalculation(shell){
+    const stats=new Map((shell? shell.combatStats:[]).map(stat=>[stat.key,Number(stat.value)]));
+    const selections=shellUpgradeSelections(shell);const activeMetrics=new Map();
+    selections.forEach(item=>item.upgrade.levels.slice(0,item.level).forEach(level=>level.metrics.forEach(metric=>activeMetrics.set(metric.tag,metric))));
+    let calculated=0;let tracked=0;
+    activeMetrics.forEach(metric=>{
+      const operation=metric.calculationOperation||'multiply';
+      if(metric.calculationKey&&operation==='replace'){stats.set(metric.calculationKey,Math.max(Number(stats.get(metric.calculationKey)||0),Number(metric.value)));calculated+=1;}
+      else if(metric.calculationKey&&operation==='add'&&stats.has(metric.calculationKey)){stats.set(metric.calculationKey,Number(stats.get(metric.calculationKey))+Number(metric.value));calculated+=1;}
+      else if(metric.calculationKey&&stats.has(metric.calculationKey)){stats.set(metric.calculationKey,stats.get(metric.calculationKey)*Number(metric.value));calculated+=1;}
+      else tracked+=1;
+    });
+    return {stats,selections,calculated,tracked,levels:selections.reduce((total,item)=>total+item.level,0)};
+  }
+  function requiredBondTier(shell){return shell?Math.max(0,...shell.upgrades.filter(upgrade=>Number(shellUpgradeDraft[upgrade.id]||0)>0).map(upgrade=>Number(upgrade.bondTier||1))):0;}
+  function renderShellUpgradeEditor(shell){
+    if(renderedShellUpgradeId===(shell? shell.id:''))return;
+    renderedShellUpgradeId=shell? shell.id:'';
+    const list=document.getElementById('ms2-shell-upgrade-list');list.replaceChildren();
+    if(!shell)return;
+    shell.upgrades.forEach(upgrade=>{
+      const card=document.createElement('article');card.className='rounded-lg border border-neutral-800 bg-black/25 p-2.5';
+      const top=document.createElement('div');top.className='flex items-start justify-between gap-3';
+      const copy=document.createElement('div');copy.className='min-w-0';
+      const titleRow=document.createElement('div');titleRow.className='flex flex-wrap items-center gap-2';
+      const title=document.createElement('strong');title.className='block text-xs text-white';title.textContent=upgrade.name;titleRow.append(title);
+      const tierBadge=document.createElement('span');tierBadge.className='rounded-full border border-amber-900/60 bg-amber-950/20 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-amber-300';tierBadge.textContent='Bond Tier '+['','I','II','III','IV'][Number(upgrade.bondTier||1)];titleRow.append(tierBadge);copy.append(titleRow);
+      if(upgrade.description){const description=document.createElement('p');description.className='mt-1 text-[9px] leading-4 text-gray-500';description.textContent=upgrade.description;copy.append(description);}
+      const select=document.createElement('select');select.name='shell_upgrade_levels';select.dataset.shellUpgradeLevel='';select.dataset.upgradeId=upgrade.id;select.className='w-20 flex-shrink-0 rounded border border-neutral-700 bg-neutral-900 px-1.5 py-1 text-[10px] font-bold text-violet-300 outline-none';
+      const off=document.createElement('option');off.value=upgrade.id+':0';off.textContent='Off';select.append(off);
+      upgrade.levels.forEach(level=>{const option=document.createElement('option');option.value=upgrade.id+':'+level.level;option.textContent='Lv '+level.level;select.append(option);});
+      const saved=Math.min(upgrade.maxLevel,Math.max(0,Number(shellUpgradeDraft[upgrade.id]||0)));select.value=upgrade.id+':'+saved;
+      select.disabled=selectedBondTier()<Number(upgrade.bondTier||1);
+      if(select.disabled)select.title='Requires Bond Tier '+Number(upgrade.bondTier||1);
+      select.addEventListener('change',()=>{const previous=Number(shellUpgradeDraft[upgrade.id]||0);const level=Number(String(select.value).split(':').pop()||0);const requestedPoints=Array.from(document.querySelectorAll('[data-shell-upgrade-level]')).reduce((total,node)=>total+Number(String(node.value).split(':').pop()||0),0);const pointCap=shellPointCapacity(shell);const error=document.getElementById('ms2-shell-upgrade-error');if(pointCap&&requestedPoints>pointCap){select.value=upgrade.id+':'+previous;error.textContent='That would assign '+requestedPoints+' Shell Points. '+shell.name+' has a '+pointCap+'-point capacity.';error.classList.remove('hidden');return;}error.classList.add('hidden');error.textContent='';if(level)shellUpgradeDraft[upgrade.id]=level;else delete shellUpgradeDraft[upgrade.id];syncShellUpgradePanels(shell);renderCalculationSummary();});
+      top.append(copy,select);card.append(top);
+      const effect=document.createElement('div');effect.dataset.upgradeEffect=upgrade.id;effect.className='mt-2 hidden space-y-1 rounded bg-violet-950/20 px-2 py-1.5 text-[9px] leading-4 text-violet-200';card.append(effect);
+      const badge=document.createElement('span');badge.className=upgrade.calculationReady?'mt-2 inline-flex rounded-full border border-emerald-900/60 bg-emerald-950/20 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-emerald-300':'mt-2 inline-flex rounded-full border border-neutral-700 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-gray-500';badge.textContent=upgrade.calculationReady?'Included in calculations':'Conditional effect';card.append(badge);list.append(card);
+    });
+  }
+  function syncShellUpgradePanels(shell){
+    const section=document.getElementById('ms2-shell-upgrade-section');section.classList.toggle('hidden',!shell);
+    renderShellUpgradeEditor(shell);
+    const calculation=shellUpgradeCalculation(shell);
+    const pointCap=shellPointCapacity(shell);
+    text('summary-shell-upgrades',calculation.levels+' / '+pointCap+' Shell Points');
+    text('ms2-shell-point-heading','Assign up to '+pointCap+' Shell Points');
+    text('ms2-shell-path-count',(shell? shell.upgradeCount:0)+' paths available');
+    const pointBar=document.getElementById('ms2-shell-point-bar');if(pointBar)pointBar.value=pointCap?Math.min(100,calculation.levels/pointCap*100):0;
+    text('ms2-shell-point-remaining',Math.max(0,pointCap-calculation.levels)+' Shell Points available to reassign');
+    const budgetError=document.getElementById('ms2-shell-upgrade-error');if(budgetError&&pointCap&&calculation.levels>pointCap){budgetError.textContent='This saved setup assigns '+calculation.levels+' Shell Points. Reduce it to '+pointCap+' before saving.';budgetError.classList.remove('hidden');}
+    form.querySelectorAll('[data-upgrade-effect]').forEach(node=>{node.classList.add('hidden');node.textContent='';});
+    calculation.selections.forEach(item=>{
+      const node=Array.from(form.querySelectorAll('[data-upgrade-effect]')).find(itemNode=>itemNode.dataset.upgradeEffect===item.upgrade.id);
+      const unlocked=item.upgrade.levels.slice(0,item.level);
+      if(node&&unlocked.length){node.innerHTML=unlocked.map(level=>'<p><strong class="text-violet-400">Lv '+level.level+'</strong> · '+escapeHtml(level.effect)+'</p>').join('');node.classList.remove('hidden');}
+    });
+    return calculation;
+  }
+  function renderCalculationSummary(){
+    const sections=[];let invested=0;let possible=0;let compatible=0;
+    const shell=shells.get(document.getElementById('ms2-shell').value);
+    if(shell){
+      const upgradeCalc=shellUpgradeCalculation(shell);
+      const pointCap=shellPointCapacity(shell);const bondTier=selectedBondTier();const glimpseCost=glimpseCostForTier(bondTier);
+      const healthDelta=shell.health-data.shellRoster.averageHealth;
+      const resistanceDelta=shell.resistanceAverage-data.shellRoster.averageResistance;
+      const defenseCards=[
+        statCard('Shell health',formatNumber(shell.health),((healthDelta>=0?'+':'')+healthDelta.toFixed(1)+' vs shell average'),'text-emerald-300'),
+        statCard('Average resistance',formatNumber(shell.resistanceAverage),((resistanceDelta>=0?'+':'')+resistanceDelta.toFixed(1)+' vs shell average'),'text-sky-300'),
+      ];
+      const resistanceCards=shell.resistances.map(stat=>statCard(stat.label,stat.display,'Resistance','text-sky-200')).join('');
+      const mitigationCards=Array.from(upgradeCalc.stats.entries()).filter(([key,value])=>key.startsWith('status_mitigation_')&&Number(value)>0).map(([key,value])=>{const condition=key.replace('status_mitigation_','').replaceAll('_',' ');const label=condition==='common'?'Poison, Burn, Lightning & Frost':condition==='bleed'?'Bloodcurse':condition.replace(/\b\w/g,letter=>letter.toUpperCase());return statCard(label+' mitigation',(Number(value)*100).toFixed(0)+'%','Separate from resistance','text-emerald-300');}).join('');
+      const abilityCards=shell.combatStats.map(stat=>{
+        const base=Number(stat.value);const effective=upgradeCalc.stats.has(stat.key)?upgradeCalc.stats.get(stat.key):base;const changed=Number.isFinite(effective)&&effective!==base;
+        let shown=stat.display;
+        if(changed){if(stat.key==='damage_reduction')shown=(effective*100).toFixed(0)+'%';else if(stat.key==='resolve_gain')shown=effective.toFixed(2)+'×';else if(stat.key.includes('cooldown')||stat.key.includes('duration'))shown=formatNumber(effective)+'s';else shown=formatNumber(effective);}
+        return statCard(stat.label,shown,changed?'Base '+stat.display+' → upgraded':'From extracted shell data',changed?'text-emerald-300':'text-violet-200');
+      }).join('');
+      const upgradeEffects=upgradeCalc.selections.flatMap(item=>item.upgrade.levels.slice(0,item.level).map(level=>item.upgrade.name+' Lv '+level.level+'  -  '+level.effect));
+      sections.push('<section><div class="mb-2 flex items-center justify-between gap-2"><div><span class="block text-[8px] font-black uppercase tracking-widest text-amber-500">Shell & defense</span><strong class="text-sm text-white">'+escapeHtml(shell.name)+'</strong><span class="mt-1 block text-[9px] text-amber-300">'+(bondTier?'Bond Tier '+['','I','II','III','IV'][bondTier]+' · '+glimpseCost+' Glimpses invested':'Unbonded · 0 Glimpses')+'</span></div><span class="rounded-full border border-violet-900/60 bg-violet-950/20 px-2 py-1 text-[8px] font-black uppercase tracking-wider text-violet-300">'+upgradeCalc.levels+' / '+pointCap+' Shell Points</span></div><div class="grid grid-cols-2 gap-2">'+defenseCards.join('')+'</div>'+(resistanceCards?'<div class="mt-2 grid grid-cols-2 gap-2">'+resistanceCards+'</div>':'')+(mitigationCards?'<div class="mt-3 border-t border-white/5 pt-3"><span class="mb-2 block text-[8px] font-black uppercase tracking-widest text-emerald-400">Upgrade mitigation</span><div class="grid grid-cols-1 gap-2">'+mitigationCards+'</div></div>':'')+(abilityCards?'<div class="mt-3 border-t border-white/5 pt-3"><span class="mb-2 block text-[8px] font-black uppercase tracking-widest text-violet-400">Shell ability</span><div class="grid grid-cols-2 gap-2">'+abilityCards+'</div></div>':'')+(upgradeEffects.length?'<details class="mt-3 border-t border-white/5 pt-3"><summary class="cursor-pointer text-xs font-bold text-violet-300">'+upgradeEffects.length+' unlocked shell effects</summary><ul class="mt-2 space-y-1.5 text-[9px] leading-4 text-gray-500">'+upgradeEffects.map(effect=>'<li class="rounded bg-black/20 px-2 py-1.5">'+escapeHtml(effect)+'</li>').join('')+'</ul></details>':'')+'<p class="mt-2 text-[9px] leading-4 text-gray-600">'+upgradeCalc.calculated+' selected effects change totals here. '+upgradeCalc.tracked+' conditional or move-specific effects stay listed without being folded into the wrong stat.</p></section>');
+    }
+    ['primary','sidearm'].forEach(slot=>{
+      const weapon=weapons.get(document.getElementById(slot+'-weapon').value);if(!weapon)return;
+      const level=Number(document.getElementById(slot+'-level').value||0);invested+=level;possible+=20;compatible+=weapon.upgrades.length;
+      const metricCards=weapon.metrics.filter(metric=>metric.levels.length).map(metric=>{const current=metric.levels[Math.min(level,metric.levels.length-1)];const start=metric.levels[0];if(metric.mode==='percent_of_base'){const saved=100-Number(current);return statCard(metric.label,Number(current).toFixed(0)+'% of base',saved.toFixed(0)+'% lower than +0','text-violet-200');}const gain=start?((current/start-1)*100):0;return statCard(metric.label+' multiplier',Number(current).toFixed(3)+'×',(gain>=0?'+':'')+gain.toFixed(1)+'% from +0','text-amber-300');}).join('');
+      sections.push('<section class="border-t border-white/5 pt-3"><div class="mb-2 flex items-center justify-between gap-2"><div><span class="block text-[8px] font-black uppercase tracking-widest text-amber-500">'+(slot==='primary'?'Primary weapon':'Second weapon')+'</span><strong class="text-sm text-white">'+escapeHtml(weapon.name)+'</strong></div><span class="text-xs font-black text-amber-400">+'+level+'</span></div>'+(metricCards?'<div class="grid grid-cols-2 gap-2">'+metricCards+'</div>':'<div class="rounded-lg border border-neutral-800 bg-black/30 p-2.5 text-[9px] leading-4 text-gray-600">The extracted data does not contain a complete upgrade curve for this weapon yet.</div>')+'</section>');
+    });
+    const equipped=[];['primary','sidearm','support'].forEach(family=>tarstoneDraft[family].filter(Boolean).forEach(id=>{const stone=tarstoneById(family,id);if(!stone)return;const level=Math.max(1,Number(tarstoneLevels[family][id]||1));const levelRow=(stone.levels||[])[level-1]||{};const metrics=levelRow.metrics||[];const impacts=[];metrics.forEach(metric=>{if(!impacts.some(item=>impactKey(item)===impactKey(metric)))impacts.push(metric);});equipped.push({family:family==='primary'?'Primary weapon':family==='sidearm'?'Second weapon':'Character-wide',name:stone.name,level,description:stone.description||'',effect:levelRow.effect||'',metrics,impacts});}));
+    if(equipped.length){const impactTotals=new Map();equipped.forEach(item=>item.impacts.forEach(metric=>impactTotals.set(impactKey(metric),{metric,count:(impactTotals.get(impactKey(metric))||{count:0}).count+1})));const impactSummary=Array.from(impactTotals.values()).map(item=>impactBadge(item.metric).replace('</span>',' · '+item.count+'</span>')).join('');const rows=equipped.map(item=>{const sameText=item.description&&item.effect&&item.description.trim().toLowerCase()===item.effect.trim().toLowerCase();return '<article class="rounded-lg border border-neutral-800 bg-black/25 p-2.5"><div class="flex flex-wrap items-center justify-between gap-2"><div><span class="block text-[8px] font-black uppercase tracking-wider text-gray-500">'+escapeHtml(item.family)+'</span><strong class="text-xs text-white">'+escapeHtml(item.name)+' · Lv '+item.level+'</strong></div><div class="flex flex-wrap gap-1">'+item.impacts.map(impactBadge).join('')+'</div></div>'+(item.description?'<p class="mt-2 text-[9px] leading-4 text-gray-200"><strong class="text-white">How it works:</strong> '+escapeHtml(item.description)+'</p>':'')+(item.effect&&!sameText?'<p class="mt-1 text-[9px] leading-4 text-cyan-200"><strong>At Lv '+item.level+':</strong> '+escapeHtml(item.effect)+'</p>':'')+(item.metrics.length?'<div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[8px] text-cyan-200">'+item.metrics.map(metric=>'<span>'+escapeHtml(metric.label)+': <strong>'+escapeHtml(metric.display)+'</strong></span>').join('')+'</div>':'')+'</article>';}).join('');sections.push('<section class="border-t border-white/5 pt-3"><div class="mb-2"><span class="block text-[8px] font-black uppercase tracking-widest text-cyan-400">Tarstone build impact</span><strong class="text-sm text-white">'+equipped.length+' equipped effects</strong><div class="mt-2 flex flex-wrap gap-1.5">'+impactSummary+'</div></div><div class="space-y-2">'+rows+'</div><p class="mt-2 text-[9px] leading-4 text-gray-300">Exact values are shown as scoped build modifiers. A finisher, critical hit, on-kill, low-health, or other conditional effect stays tied to that trigger instead of being added to every attack or defense value.</p></section>');}
+    if(sections.length)sections.push('<div class="grid grid-cols-2 gap-2 border-t border-white/5 pt-3">'+statCard('Weapon upgrades',invested+' / '+possible,'Levels invested')+statCard('Compatible options',compatible+' Tarstones','Across equipped weapons')+'</div>');
+    document.getElementById('ms2-calculation-summary').innerHTML=sections.length?sections.join(''):'Choose a shell or weapon to calculate this loadout.';
+    const shellPoints=shell?shellUpgradeCalculation(shell).levels:0;const pointCap=shellPointCapacity(shell);const checks=[];checks.push(document.getElementById('ms2-shell').value?'Shell selected':'Choose a shell');checks.push(document.getElementById('primary-weapon').value?'Primary weapon ready':'Add a primary weapon');checks.push(shellPoints+' of '+pointCap+' refundable Shell Points assigned');const selected=selectedTarstoneCount();checks.push(selected?selected+' of '+tarstoneCapacity+' Tarstone slots filled':'No Tarstones equipped');document.getElementById('ms2-build-checks').innerHTML=checks.map((check,index)=>'<div><i class="fas '+((index===0&&document.getElementById('ms2-shell').value)||(index===1&&document.getElementById('primary-weapon').value)||(index===2&&(!pointCap||shellPoints<=pointCap))||(index===3&&selected)?'fa-check text-emerald-400':'fa-circle text-amber-500')+' mr-2"></i>'+escapeHtml(check)+'</div>').join('');
+  }
+  function renderMetrics(slot){const select=document.getElementById(slot+'-weapon');const levelSelect=document.getElementById(slot+'-level');const weapon=weapons.get(select.value);const level=Math.max(0,Math.min(20,Number(levelSelect.value||0)));const target=document.getElementById(slot+'-metrics');target.replaceChildren();document.getElementById(slot+'-slot').classList.toggle('filled',Boolean(weapon));document.getElementById('ms2-'+slot+'-bar').value=weapon?percent(level):0;text('ms2-'+slot+'-status',weapon?'+'+level:'Open');if(weapon){weapon.metrics.forEach(metric=>{if(!metric.levels.length)return;const current=metric.levels[Math.min(level,metric.levels.length-1)];const start=metric.levels[0];const gain=typeof start==='number'&&start!==0?((current/start-1)*100):null;const card=document.createElement('div');card.className='rounded border border-neutral-800 bg-black/30 p-2.5';const top=document.createElement('div');top.className='flex items-center justify-between gap-2';const label=document.createElement('span');label.className='text-[9px] font-black uppercase tracking-wider text-gray-600';label.textContent=metric.label;const value=document.createElement('strong');value.className='text-xs text-white';value.textContent=metric.mode==='percent_of_base'?Number(current).toFixed(0)+'% of base cost':Number(current).toFixed(3)+'×';const bar=document.createElement('progress');bar.className='ms2-progress mt-2 block';bar.max=100;bar.value=percent(level);bar.setAttribute('aria-label',metric.label+' upgrade progress');const note=document.createElement('p');note.className='mt-1.5 text-[9px] text-gray-600';note.textContent=gain===null?'Level '+level:(gain>=0?'+':'')+gain.toFixed(1)+'% from +0';top.append(label,value);card.append(top,bar,note);target.append(card);});}renderWeaponTarstones(slot);text('summary-'+slot,weapon?weapon.name+' · +'+level:'Not chosen');renderCalculationSummary();updateTarstones();}
+  function renderShell(){
+    const select=document.getElementById('ms2-shell');const shell=shells.get(select.value);const chosen=Boolean(shell);const profile=document.getElementById('ms2-shell-profile');
+    text('summary-shell',select.options[select.selectedIndex].text);text('ms2-shell-status',chosen?'Set':'Open');document.getElementById('ms2-shell-bar').value=chosen?100:0;profile.classList.toggle('hidden',!chosen);document.getElementById('ms2-shell-bond').classList.toggle('hidden',!chosen);
+    const upgradeCalc=syncShellUpgradePanels(shell);
+    if(shell){const energy=shell.combatStats.find(stat=>stat.key==='ability_energy_cost');const cooldown=shell.combatStats.find(stat=>stat.key==='ability_cooldown');const resistance=shell.resistances.map(item=>item.label+' '+item.display).join(' · ');const effectiveEnergy=energy?upgradeCalc.stats.get('ability_energy_cost'):null;profile.innerHTML='<div class="grid grid-cols-2 gap-2"><div class="rounded bg-black/30 p-2"><span class="block text-[8px] uppercase text-gray-600">Shell health</span><strong class="text-sm text-white">'+shell.health+'</strong></div><div class="rounded bg-black/30 p-2"><span class="block text-[8px] uppercase text-gray-600">Avg resistance</span><strong class="text-sm text-white">'+shell.resistanceAverage+'</strong></div><div class="rounded bg-black/30 p-2"><span class="block text-[8px] uppercase text-gray-600">Ability energy</span><strong class="text-sm text-white">'+(energy?(effectiveEnergy!==Number(energy.value)?Number(energy.value).toFixed(0)+' → '+effectiveEnergy.toFixed(1):escapeHtml(energy.display)):' - ')+'</strong></div><div class="rounded bg-black/30 p-2"><span class="block text-[8px] uppercase text-gray-600">Cooldown</span><strong class="text-sm text-white">'+(cooldown?escapeHtml(cooldown.display):' - ')+'</strong></div></div><p class="mt-2 text-[9px] leading-4 text-gray-600">'+escapeHtml(resistance)+'</p>'+(shell.edges.length?'<p class="mt-2 text-[9px] font-bold text-emerald-400">'+escapeHtml(shell.edges.join(' · '))+'</p>':'')+'<p class="mt-2 text-[9px] text-violet-400">'+shell.upgradeCount+' shell upgrade paths</p>';}
+    renderCalculationSummary();
+  }
+  gameButton.addEventListener('click',()=>gameMenu.classList.toggle('hidden'));document.addEventListener('click',event=>{if(!document.getElementById('game-selector-wrap').contains(event.target))gameMenu.classList.add('hidden');if(!event.target.closest('.sl-weapon-combobox'))closeEquipmentComboboxes();});
+  document.querySelectorAll('[data-ms2-column]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-ms2-column]').forEach(item=>item.classList.toggle('active',item===button));document.querySelectorAll('.ms2-builder-column').forEach(column=>column.classList.toggle('mob-active',column.id==='ms2-col-'+button.dataset.ms2Column));}));
+  document.querySelectorAll('[data-ms2-equip-tab]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-ms2-equip-tab]').forEach(item=>item.classList.toggle('active',item===button));['armament','tarstones','support'].forEach(panel=>document.getElementById('ms2-panel-'+panel).classList.toggle('hidden',panel!==button.dataset.ms2EquipTab));}));
+  document.querySelector('input[name="name"]').addEventListener('input',event=>text('summary-name',event.target.value||'Untitled build'));
+  enhanceEquipmentSelect(document.getElementById('ms2-shell'),'Shells');
+  enhanceEquipmentSelect(document.getElementById('primary-weapon'),'Primary weapons');
+  enhanceEquipmentSelect(document.getElementById('sidearm-weapon'),'Second weapons');
+  ['primary','sidearm'].forEach(slot=>{document.getElementById(slot+'-weapon').addEventListener('change',()=>renderMetrics(slot));document.getElementById(slot+'-level').addEventListener('change',()=>renderMetrics(slot));renderMetrics(slot);});
+  let previousBondTier=selectedBondTier();
+  bondTierSelect.addEventListener('change',()=>{const shell=shells.get(document.getElementById('ms2-shell').value);const required=requiredBondTier(shell);const error=document.getElementById('ms2-shell-upgrade-error');if(selectedBondTier()<required){bondTierSelect.value=String(previousBondTier);error.textContent='Your selected abilities require Bond Tier '+['','I','II','III','IV'][required]+'. Remove them before lowering the Bond Tier.';error.classList.remove('hidden');return;}previousBondTier=selectedBondTier();renderedShellUpgradeId='';syncShellUpgradePanels(shell);renderCalculationSummary();});
+  document.getElementById('ms2-shell').addEventListener('change',renderShell);renderShell();renderSupportTarstones();updateTarstones();form.addEventListener('reset',()=>window.setTimeout(()=>{shellUpgradeDraft={...initialShellUpgradeLevels};bondTierSelect.value=String(initialBondTier);previousBondTier=initialBondTier;renderedShellUpgradeId='';tarstoneDraft.primary=[...(data.selectedTarstones.primary||[])];tarstoneDraft.sidearm=[...(data.selectedTarstones.sidearm||[])];tarstoneDraft.support=[...(data.selectedTarstones.support||[])];renderShell();renderMetrics('primary');renderMetrics('sidearm');renderSupportTarstones();updateTarstones();enhancedEquipmentSelects.forEach(api=>api.sync());},0));
+})();
+</script>
+{% endblock %}

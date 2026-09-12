@@ -18,13 +18,17 @@ from django.urls import reverse
 from django.http import JsonResponse
 from django.contrib import messages
 from django.conf import settings as django_settings
-from sqlalchemy import or_, and_, text
+from sqlalchemy import and_, func, or_, text
 
 from .models import (
     WebUser, WebUserBlock, WebNotification, WebLike, WebPost,
     AdminAuditLog, WebHeroPointEvent, WebRSSFeed, WebRSSArticle,
     WebXpEvent, WebFlair, WebUserFlair, WebRankTitle, WebCommunity,
     WebLegacyEvent,
+)
+from .legacy_rewards import (
+    crossed_xp_milestone_rewards,
+    earned_legacy_milestone_rewards,
 )
 from app.db import get_db_session
 
@@ -224,6 +228,56 @@ def require_verified(request):
     return None
 
 
+def community_creation_access(web_user):
+    """Return the server-authoritative community creation access state.
+
+    Community ownership affects discovery, invitations, LFG, and other real
+    players. It therefore unlocks after a verified member has established a
+    small amount of QuestLog history. Administrators and moderators retain a
+    support bypass; existing community management uses separate endpoints.
+    """
+    required = max(
+        0,
+        safe_int(
+            getattr(django_settings, 'COMMUNITY_CREATION_MIN_LEGACY', 100),
+            default=100,
+            min_val=0,
+        ),
+    )
+    score = max(
+        0,
+        safe_int(getattr(web_user, 'legacy_score', 0), default=0, min_val=0),
+    ) if web_user else 0
+    verified = bool(web_user and getattr(web_user, 'email_verified', False))
+    staff_bypass = bool(
+        web_user and (
+            getattr(web_user, 'is_admin', False)
+            or getattr(web_user, 'is_mod', False)
+        )
+    )
+    allowed = staff_bypass or (verified and score >= required)
+    return {
+        'allowed': allowed,
+        'verified': verified,
+        'staff_bypass': staff_bypass,
+        'score': score,
+        'required': required,
+        'needed': max(0, required - score),
+    }
+
+
+def _request_expects_json(request):
+    """Return True when an API/client request must receive JSON, never a redirect."""
+    path = getattr(request, 'path_info', '') or getattr(request, 'path', '')
+    accept = request.headers.get('Accept', '')
+    requested_with = request.headers.get('X-Requested-With', '')
+    return (
+        path.startswith('/api/')
+        or 'application/json' in accept
+        or requested_with == 'XMLHttpRequest'
+    )
+
+
 def web_verified_required(view_func):
     """Requires login AND email_verified=True. Returns 403 JSON for API calls, redirect for pages."""
     @wraps(view_func)
@@ -232,12 +286,15 @@ def web_verified_required(view_func):
         web_user = get_web_user(request)
         if not web_user:
             login_url = reverse('questlog_web_login')
-            if 'application/json' in request.headers.get('Accept', ''):
+            if _request_expects_json(request):
                 return _JsonResponse({'error': 'Login required.'}, status=401)
             return redirect(f'{login_url}?next={quote(request.get_full_path())}')
         if not web_user.email_verified:
-            if 'application/json' in request.headers.get('Accept', ''):
-                return _JsonResponse({'error': 'Please verify your email before using this feature.'}, status=403)
+            if _request_expects_json(request):
+                return _JsonResponse({
+                    'error': 'Please verify your email before using this feature.',
+                    'code': 'verify_email',
+                }, status=403)
             # Stay on current page - JS will show verify modal via ?verify_required=1
             current = request.get_full_path()
             sep = '&' if '?' in current else '?'
@@ -743,6 +800,10 @@ def add_web_user_context(view_func):
             request.web_user = get_web_user(request)
         # Award daily visit HP once per calendar day (tracked via session to avoid per-request DB hits)
         if request.web_user:
+            from .legacy_rewards import post_character_limit
+            request.web_user.post_character_limit = post_character_limit(
+                request.web_user
+            )
             today_str = datetime.now(timezone.utc).strftime('%Y-%m-%d')
             if not request.session.get('hp_visit_last') == today_str:
                 award_hero_points(request.web_user.id, 'daily_visit', ref_id=today_str)
@@ -774,7 +835,8 @@ def add_web_user_context(view_func):
                                 "SELECT c.id FROM web_communities c "
                                 "JOIN web_community_members m ON m.community_id = c.id "
                                 "WHERE m.user_id = :uid AND c.is_active = 1 "
-                                "AND c.network_status = 'approved' LIMIT 2"
+                                "AND c.network_status = 'approved' "
+                                "AND c.platform <> 'matrix' LIMIT 2"
                             ),
                             {'uid': request.web_user.id}
                         ).fetchall()
@@ -784,7 +846,8 @@ def add_web_user_context(view_func):
                                 sa_text(
                                     "SELECT id FROM web_communities "
                                     "WHERE owner_id = :uid AND is_active = 1 "
-                                    "AND network_status = 'approved' LIMIT 2"
+                                    "AND network_status = 'approved' "
+                                    "AND platform <> 'matrix' LIMIT 2"
                                 ),
                                 {'uid': request.web_user.id}
                             ).fetchall()
@@ -831,28 +894,19 @@ def add_web_user_context(view_func):
                             pass
                 if _pc_id:
                     with get_db_session() as _db:
-                        # Prefer is_primary=1 sibling owned by same owner - ensures
-                        # the user's chosen primary platform is shown, not a stale one
+                        # Honor the exact community row selected by the user. A community
+                        # group may contain separate Discord and Fluxer rows; replacing
+                        # the selected row with its is_primary sibling makes the sidebar
+                        # show the wrong platform.
                         _pc_row = _db.execute(
                             sa_text(
-                                "SELECT c2.name, c2.icon_url, c2.platform "
-                                "FROM web_communities c1 "
-                                "JOIN web_communities c2 ON c2.owner_id = c1.owner_id "
-                                "WHERE c1.id = :id AND c1.is_active = 1 "
-                                "AND c2.is_active = 1 AND c2.is_primary = 1 "
+                                "SELECT name, icon_url, platform FROM web_communities "
+                                "WHERE id = :id AND is_active = 1 "
+                                "AND platform <> 'matrix' "
                                 "LIMIT 1"
                             ),
                             {'id': _pc_id}
                         ).fetchone()
-                        if not _pc_row:
-                            # Fallback: use the stored community directly
-                            _pc_row = _db.execute(
-                                sa_text(
-                                    "SELECT name, icon_url, platform FROM web_communities "
-                                    "WHERE id=:id AND is_active=1 LIMIT 1"
-                                ),
-                                {'id': _pc_id}
-                            ).fetchone()
                     if _pc_row:
                         _plat_raw = _pc_row[2]
                         request.web_user.primary_community_name = _pc_row[0]
@@ -998,7 +1052,8 @@ XP_ACTIONS = {
     'steam_hours':       {'xp': 1,  'daily_max': None},
     'steam_game_launch': {'xp': 2,  'daily_max': None},  # cooldown enforced in update_steam_now_playing (30 min)
     'invite':            {'xp': 50, 'daily_max': None},
-    'champion_sub':      {'xp': 100, 'daily_max': 1},  # one-time bonus on first Champion sub
+    # Kept for historical ledger compatibility. Subscriptions do not buy XP.
+    'champion_sub':      {'xp': 0, 'daily_max': 1},
     # QuestChat native activity - cooldown enforced by _award_chat_xp (60s), no daily cap
     'qc_chat':           {'xp': 2,  'daily_max': None},
     # Fluxer bot activity - cooldowns enforced by bot, no daily caps
@@ -1067,6 +1122,11 @@ XP_ACTIONS = {
     'article_comment':        {'xp': 3,   'daily_max': 10},    # leaving a comment on an article
     'guide_published':        {'xp': 25,  'daily_max': 2},     # publishing a soulslike guide
     'guide_comment':          {'xp': 3,   'daily_max': 10},    # commenting on a guide
+    # --- Existing feature calls recovered by the Phase 3 activity audit ---
+    'post_create':            {'xp': 25,  'daily_max': 2},     # FFXIV job guide published
+    'comment_create':         {'xp': 3,   'daily_max': 10},    # FFXIV guide comment
+    'sl_build_create':        {'xp': 25,  'daily_max': 5},     # historical key: Remnant 2 build
+    'sl_run_complete':        {'xp': 100, 'daily_max': 3},     # historical key: Remnant 2 run
 }
 
 # HP conversion: every XP_TO_HP_THRESHOLD XP earns HP_PER_THRESHOLD HP
@@ -1132,19 +1192,34 @@ def award_xp(user_id, action_type, source='web', ref_id=None):
         return 0
 
     xp_amount = config['xp']
+    if xp_amount <= 0:
+        return 0
     daily_max = config['daily_max']
     now = int(time.time())
     today_midnight = int(datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    normalized_ref = str(ref_id)[:100] if ref_id is not None else None
 
     try:
         with get_db_session() as db:
+            # Serialize progression writes per user. This makes the duplicate
+            # and daily-cap checks authoritative even when two providers send
+            # the same event at nearly the same time.
+            user = (
+                db.query(WebUser)
+                .filter_by(id=user_id)
+                .with_for_update()
+                .first()
+            )
+            if not user:
+                return 0
+
             # If a ref_id is provided, XP for this action can only be earned once
             # per unique ref (prevents like/unlike/like exploit on the same post/user)
-            if ref_id is not None:
+            if normalized_ref is not None:
                 already = db.query(WebXpEvent).filter(
                     WebXpEvent.user_id == user_id,
                     WebXpEvent.action_type == action_type,
-                    WebXpEvent.ref_id == str(ref_id),
+                    WebXpEvent.ref_id == normalized_ref,
                 ).first()
                 if already:
                     return 0
@@ -1159,28 +1234,16 @@ def award_xp(user_id, action_type, source='web', ref_id=None):
                 if count_today >= daily_max:
                     return 0
 
-            # Log XP event
+            # The ledger records the exact amount added to the account. Paid
+            # subscriptions never multiply XP; progression must remain earned.
             db.add(WebXpEvent(
                 user_id=user_id,
                 action_type=action_type,
                 xp=xp_amount,
                 source=source,
-                ref_id=str(ref_id) if ref_id is not None else None,
+                ref_id=normalized_ref,
                 created_at=now,
             ))
-
-            user = db.query(WebUser).filter_by(id=user_id).first()
-            if not user:
-                db.commit()
-                return xp_amount
-
-            # Hero +25% XP multiplier for active subscribers
-            if (
-                getattr(user, 'is_hero', 0)
-                and getattr(user, 'hero_expires_at', None)
-                and user.hero_expires_at > now
-            ):
-                xp_amount = max(1, int(xp_amount * 1.25))
 
             old_xp = user.web_xp or 0
             new_xp = old_xp + xp_amount
@@ -1219,65 +1282,50 @@ def award_xp(user_id, action_type, source='web', ref_id=None):
                     created_at=now,
                 ))
 
+                # Larger one-time milestones make leveling feel meaningful
+                # without changing, replacing, or automatically granting flair.
+                for milestone_level, milestone_hp in crossed_xp_milestone_rewards(
+                    old_level, new_level
+                ):
+                    milestone_ref = f'level_{milestone_level}'
+                    milestone_balance = db.query(
+                        func.coalesce(func.sum(WebHeroPointEvent.points), 0)
+                    ).filter(
+                        WebHeroPointEvent.user_id == user_id,
+                        WebHeroPointEvent.action_type.in_((
+                            'level_milestone',
+                            'level_milestone_reversal',
+                        )),
+                        WebHeroPointEvent.ref_id == milestone_ref,
+                    ).scalar() or 0
+                    if milestone_balance > 0:
+                        continue
+                    user.hero_points = (user.hero_points or 0) + milestone_hp
+                    db.add(WebHeroPointEvent(
+                        user_id=user_id,
+                        action_type='level_milestone',
+                        points=milestone_hp,
+                        source='system',
+                        ref_id=milestone_ref,
+                        created_at=now,
+                    ))
+
             db.commit()
 
-            # Back-write to primary guild leaderboard if user has one and guild opts in
-            _backwrite_xp_to_guild(db, user, xp_amount)
-
-            return xp_amount
+        # Destination delivery is deliberately outside the authoritative
+        # ledger transaction. A Discord/Fluxer failure cannot erase the award.
+        from .activity_delivery import deliver_xp_award_to_primary_community
+        deliver_xp_award_to_primary_community(user_id, xp_amount)
+        return xp_amount
     except Exception as e:
         logger.error(f"award_xp failed for user {user_id} action {action_type}: {e}")
         return 0
 
 
 def _backwrite_xp_to_guild(db, user, xp_amount):
-    """
-    If the user has a primary community with site_xp_to_guild enabled (admin-approved),
-    write the site XP into that guild's local leaderboard.
-    Silently no-ops if anything is missing - never blocks the main XP award.
-    """
-    try:
-        if not user.primary_community_id:
-            return
-
-        community = db.query(WebCommunity).filter_by(
-            id=user.primary_community_id,
-            is_active=True,
-            network_status='approved',
-            site_xp_to_guild=True,
-        ).first()
-        if not community:
-            return
-
-        from sqlalchemy import text
-        platform = community.platform.value if hasattr(community.platform, 'value') else community.platform
-        guild_id = community.platform_id
-        if not guild_id:
-            return
-
-        if platform == 'fluxer' and user.fluxer_id:
-            now_ts = int(time.time())
-            db.execute(
-                text(
-                    "INSERT INTO fluxer_member_xp "
-                    "(guild_id, user_id, username, xp, level, message_count, last_message_ts, first_seen, last_active) "
-                    "VALUES (:gid, :uid, :uname, :xp, 1, 0, :now, :now, :now) "
-                    "ON DUPLICATE KEY UPDATE xp = xp + :xp, last_active = :now"
-                ),
-                {"gid": guild_id, "uid": str(user.fluxer_id),
-                 "uname": user.username, "xp": xp_amount, "now": now_ts}
-            )
-            db.commit()
-
-        elif platform == 'discord' and user.discord_id:
-            db.execute(
-                text("UPDATE guild_members SET xp = xp + :xp WHERE guild_id = :gid AND user_id = :uid"),
-                {"xp": xp_amount, "gid": int(guild_id), "uid": int(user.discord_id)}
-            )
-            db.commit()
-
-    except Exception as e:
-        logger.warning(f"_backwrite_xp_to_guild failed for user {user.id}: {e}")
+    """Compatibility wrapper for the destination adapter."""
+    from .activity_delivery import deliver_xp_award_to_primary_community
+    deliver_xp_award_to_primary_community(user.id, xp_amount)
 
 
 def award_hero_points(user_id, action_type, source='web', ref_id=None):
@@ -1472,7 +1520,7 @@ def award_legacy(user_id, action_type, source='web', ref_id=None):
     Returns points awarded (0 if capped, unknown action, or duplicate).
     """
     from sqlalchemy import text
-    from app.questlog_web.models import WebLegacyEvent, WebUser
+    from app.questlog_web.models import WebHeroPointEvent, WebLegacyEvent, WebUser
     from app.db import get_db_session
 
     config = LEGACY_ACTIONS.get(action_type)
@@ -1482,17 +1530,27 @@ def award_legacy(user_id, action_type, source='web', ref_id=None):
 
     points = config['points']
     daily_max = config['daily_max']
+    normalized_ref = str(ref_id)[:100] if ref_id is not None else None
 
     try:
         with get_db_session() as db:
             now = int(time.time())
 
+            # Lock the member row before duplicate/cap checks so concurrent
+            # provider deliveries cannot both award the same evidence.
+            user_row = db.execute(text(
+                "SELECT id, legacy_score FROM web_users "
+                "WHERE id=:uid FOR UPDATE"
+            ), {'uid': user_id}).fetchone()
+            if not user_row:
+                return 0
+
             # Duplicate check via ref_id
-            if ref_id is not None:
+            if normalized_ref is not None:
                 existing = db.execute(text(
                     "SELECT id FROM web_legacy_events "
                     "WHERE user_id=:uid AND action_type=:act AND ref_id=:ref LIMIT 1"
-                ), {'uid': user_id, 'act': action_type, 'ref': str(ref_id)}).fetchone()
+                ), {'uid': user_id, 'act': action_type, 'ref': normalized_ref}).fetchone()
                 if existing:
                     return 0
 
@@ -1511,7 +1569,7 @@ def award_legacy(user_id, action_type, source='web', ref_id=None):
                 "INSERT INTO web_legacy_events (user_id, action_type, points, source, ref_id, created_at) "
                 "VALUES (:uid, :act, :pts, :src, :ref, :ts)"
             ), {'uid': user_id, 'act': action_type, 'pts': points,
-                'src': source, 'ref': str(ref_id) if ref_id else None, 'ts': now})
+                'src': source, 'ref': normalized_ref, 'ts': now})
 
             # Update legacy_score and recalculate tier on web_users
             db.execute(text(
@@ -1527,12 +1585,282 @@ def award_legacy(user_id, action_type, source='web', ref_id=None):
                 "UPDATE web_users SET legacy_tier = :tier WHERE id = :uid"
             ), {'tier': new_tier, 'uid': user_id})
 
+            # Legacy milestones pay real spendable Hero Points. Check every
+            # earned threshold so established accounts receive an idempotent
+            # catch-up award on their next legitimate Legacy event.
+            milestone_hp = 0
+            earned_milestones = (
+                earned_legacy_milestone_rewards(new_score) if points > 0 else ()
+            )
+            for threshold, bonus in earned_milestones:
+                milestone_ref = f'legacy_{threshold}'
+                from .legacy_history import record_legacy_history
+                milestone_name = {
+                    100: 'Community Builder', 500: 'Ranger', 2000: 'Warden',
+                    7500: 'Champion', 25000: 'Ascendant',
+                }.get(int(threshold), f'{int(threshold):,} Legacy')
+                record_legacy_history(
+                    db,
+                    user_id=user_id,
+                    record_type='milestone',
+                    source_type='legacy_milestone',
+                    source_id=milestone_ref,
+                    title=f'Reached {milestone_name}',
+                    summary=(
+                        f'Left enough of a mark on QuestLog to reach '
+                        f'{int(threshold):,} Legacy.'
+                    ),
+                    occurred_at=now,
+                    is_public=True,
+                    metadata={'threshold': int(threshold), 'hero_points': int(bonus)},
+                )
+                milestone_balance = db.query(
+                    func.coalesce(func.sum(WebHeroPointEvent.points), 0)
+                ).filter(
+                    WebHeroPointEvent.user_id == user_id,
+                    WebHeroPointEvent.action_type.in_((
+                        'legacy_milestone',
+                        'legacy_milestone_reversal',
+                    )),
+                    WebHeroPointEvent.ref_id == milestone_ref,
+                ).scalar() or 0
+                # Reward values may be improved over time. Credit only the
+                # difference between the member's net milestone payout and the
+                # current target so established members are treated fairly
+                # without ever receiving the same value twice.
+                milestone_due = max(0, int(bonus) - int(milestone_balance))
+                if not milestone_due:
+                    continue
+                db.add(WebHeroPointEvent(
+                    user_id=user_id,
+                    action_type='legacy_milestone',
+                    points=milestone_due,
+                    source='system',
+                    ref_id=milestone_ref,
+                    created_at=now,
+                ))
+                milestone_hp += milestone_due
+            if milestone_hp:
+                db.execute(text(
+                    "UPDATE web_users SET hero_points = COALESCE(hero_points, 0) + :hp "
+                    "WHERE id=:uid"
+                ), {'hp': milestone_hp, 'uid': user_id})
+
             db.commit()
             return points
 
     except Exception as e:
         logger.error(f"award_legacy failed for user {user_id} action {action_type}: {e}")
         return 0
+
+
+def reverse_xp_award(event_id):
+    """Reverse one XP ledger event exactly once and reconcile derived HP."""
+    now = int(time.time())
+    reversal_ref = f'event:{int(event_id)}'
+    with get_db_session() as db:
+        original = (
+            db.query(WebXpEvent)
+            .filter(WebXpEvent.id == int(event_id))
+            .with_for_update()
+            .first()
+        )
+        if not original or original.xp <= 0 or original.action_type == 'xp_reversal':
+            return None
+        user = (
+            db.query(WebUser)
+            .filter(WebUser.id == original.user_id)
+            .with_for_update()
+            .first()
+        )
+        if not user:
+            return None
+        reversal_events = db.query(WebXpEvent).filter(
+            WebXpEvent.user_id == original.user_id,
+            WebXpEvent.action_type == 'xp_reversal',
+            WebXpEvent.ref_id == reversal_ref,
+        ).all()
+        reversed_in_ledger = max(
+            0, -sum(int(event.xp or 0) for event in reversal_events)
+        )
+        reversal_needed = max(0, int(original.xp) - reversed_in_ledger)
+        if not reversal_needed:
+            return {'already_reversed': True, 'user_id': original.user_id}
+
+        old_xp = max(0, int(user.web_xp or 0))
+        balance_xp_reversed = min(reversal_needed, old_xp)
+        new_xp = max(0, old_xp - balance_xp_reversed)
+        old_level = int(user.web_level or 1)
+        new_level = _get_level_for_xp(new_xp, db)
+        hp_from_xp = max(
+            0,
+            (old_xp // XP_TO_HP_THRESHOLD - new_xp // XP_TO_HP_THRESHOLD)
+            * HP_PER_THRESHOLD,
+        )
+        hp_from_levels = max(0, old_level - new_level) * HP_PER_LEVEL
+        milestone_hp = 0
+        milestone_reversals = []
+        for level, bonus in crossed_xp_milestone_rewards(new_level, old_level):
+            milestone_ref = f'level_{level}'
+            milestone_balance = db.query(
+                func.coalesce(func.sum(WebHeroPointEvent.points), 0)
+            ).filter(
+                WebHeroPointEvent.user_id == original.user_id,
+                WebHeroPointEvent.action_type.in_((
+                    'level_milestone',
+                    'level_milestone_reversal',
+                )),
+                WebHeroPointEvent.ref_id == milestone_ref,
+            ).scalar() or 0
+            amount = min(int(bonus), max(0, int(milestone_balance)))
+            if amount:
+                milestone_hp += amount
+                milestone_reversals.append((milestone_ref, amount))
+        base_hp_to_reverse = hp_from_xp + hp_from_levels
+        hp_to_reverse = base_hp_to_reverse + milestone_hp
+        hp_reversed = min(int(user.hero_points or 0), hp_to_reverse)
+        base_hp_reversed = min(base_hp_to_reverse, hp_reversed)
+        milestone_hp_available = hp_reversed - base_hp_reversed
+
+        user.web_xp = new_xp
+        user.web_level = new_level
+        user.hero_points = max(0, int(user.hero_points or 0) - hp_reversed)
+        db.add(WebXpEvent(
+            user_id=original.user_id,
+            action_type='xp_reversal',
+            # The immutable ledger always cancels the invalid award in full,
+            # even if the member balance was already zero for another reason.
+            xp=-reversal_needed,
+            source='admin',
+            ref_id=reversal_ref,
+            created_at=now,
+        ))
+        if base_hp_reversed:
+            db.add(WebHeroPointEvent(
+                user_id=original.user_id,
+                action_type='xp_reversal',
+                points=-base_hp_reversed,
+                source='admin',
+                ref_id=reversal_ref,
+                created_at=now,
+            ))
+        for milestone_ref, amount in milestone_reversals:
+            event_amount = min(amount, milestone_hp_available)
+            if not event_amount:
+                break
+            db.add(WebHeroPointEvent(
+                user_id=original.user_id,
+                action_type='level_milestone_reversal',
+                points=-event_amount,
+                source='admin',
+                ref_id=milestone_ref,
+                created_at=now,
+            ))
+            milestone_hp_available -= event_amount
+        db.commit()
+        return {
+            'already_reversed': False,
+            'user_id': original.user_id,
+            'xp_reversed': reversal_needed,
+            'xp_balance_reversed': balance_xp_reversed,
+            'hero_points_reversed': hp_reversed,
+            'new_xp': new_xp,
+            'new_level': new_level,
+        }
+
+
+def reverse_legacy_award(event_id):
+    """Reverse one positive Legacy ledger event exactly once."""
+    now = int(time.time())
+    reversal_ref = f'event:{int(event_id)}'
+    with get_db_session() as db:
+        original = db.execute(text(
+            "SELECT id, user_id, points FROM web_legacy_events "
+            "WHERE id=:event_id FOR UPDATE"
+        ), {'event_id': int(event_id)}).fetchone()
+        if not original or int(original[2] or 0) <= 0:
+            return None
+        user = db.execute(text(
+            "SELECT id, legacy_score, hero_points FROM web_users "
+            "WHERE id=:uid FOR UPDATE"
+        ), {'uid': original[1]}).fetchone()
+        if not user:
+            return None
+        duplicate = db.execute(text(
+            "SELECT id FROM web_legacy_events WHERE user_id=:uid "
+            "AND action_type='legacy_reversal' AND ref_id=:ref LIMIT 1"
+        ), {'uid': original[1], 'ref': reversal_ref}).fetchone()
+        if duplicate:
+            return {'already_reversed': True, 'user_id': original[1]}
+
+        old_score = max(0, int(user[1] or 0))
+        points_reversed = min(int(original[2]), old_score)
+        new_score = max(0, old_score - points_reversed)
+        new_tier = _calculate_legacy_tier(new_score)
+        milestone_hp = 0
+        milestone_reversals = []
+        for threshold, bonus in earned_legacy_milestone_rewards(old_score):
+            if threshold <= new_score:
+                continue
+            milestone_ref = f'legacy_{threshold}'
+            milestone_balance = db.query(
+                func.coalesce(func.sum(WebHeroPointEvent.points), 0)
+            ).filter(
+                WebHeroPointEvent.user_id == original[1],
+                WebHeroPointEvent.action_type.in_((
+                    'legacy_milestone',
+                    'legacy_milestone_reversal',
+                )),
+                WebHeroPointEvent.ref_id == milestone_ref,
+            ).scalar() or 0
+            amount = min(int(bonus), max(0, int(milestone_balance)))
+            if amount:
+                milestone_hp += amount
+                milestone_reversals.append((milestone_ref, amount))
+        hp_reversed = min(max(0, int(user[2] or 0)), milestone_hp)
+        db.execute(text(
+            "INSERT INTO web_legacy_events "
+            "(user_id, action_type, points, source, ref_id, created_at) "
+            "VALUES (:uid, 'legacy_reversal', :points, 'admin', :ref, :now)"
+        ), {
+            'uid': original[1],
+            'points': -points_reversed,
+            'ref': reversal_ref,
+            'now': now,
+        })
+        db.execute(text(
+            "UPDATE web_users SET legacy_score=:score, legacy_tier=:tier, "
+            "hero_points=GREATEST(0, COALESCE(hero_points, 0) - :hp) "
+            "WHERE id=:uid"
+        ), {
+            'score': new_score,
+            'tier': new_tier,
+            'hp': hp_reversed,
+            'uid': original[1],
+        })
+        remaining_hp_reversal = hp_reversed
+        for milestone_ref, amount in milestone_reversals:
+            event_amount = min(amount, remaining_hp_reversal)
+            if not event_amount:
+                break
+            db.add(WebHeroPointEvent(
+                user_id=original[1],
+                action_type='legacy_milestone_reversal',
+                points=-event_amount,
+                source='admin',
+                ref_id=milestone_ref,
+                created_at=now,
+            ))
+            remaining_hp_reversal -= event_amount
+        db.commit()
+        return {
+            'already_reversed': False,
+            'user_id': original[1],
+            'legacy_reversed': points_reversed,
+            'hero_points_reversed': hp_reversed,
+            'new_legacy': new_score,
+            'new_tier': new_tier,
+        }
 
 
 # =============================================================================

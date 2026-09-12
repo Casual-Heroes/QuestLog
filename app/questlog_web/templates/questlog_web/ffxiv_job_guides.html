@@ -25,10 +25,10 @@
         {% endif %}
       </div>
       <div class="flex items-center gap-3">
-        <a href="{{ fluxer_channel }}" target="_blank" rel="noopener"
+        <a href="{{ discord_channel }}" target="_blank" rel="noopener"
            class="flex items-center gap-2 px-4 py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg text-sm hover:bg-indigo-600/30 transition">
-          <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;" alt="Fluxer">
-          Discuss in Fluxer
+          <i class="fab fa-discord" aria-hidden="true"></i>
+          Discuss in Discord
         </a>
       </div>
     </div>
@@ -49,8 +49,7 @@
       <a href="/ffxiv/tools/job-guides/{{ job.key }}/"
          class="group relative bg-neutral-900 border {{ job.border }} hover:border-opacity-100 rounded-xl p-4 flex flex-col items-center gap-2 transition hover:bg-neutral-800/60 hover:-translate-y-0.5">
         <img src="{{ job.icon_url }}" alt="{{ job.abbr }}"
-             class="w-12 h-12 rounded-lg object-contain opacity-90 group-hover:opacity-100 transition"
-             onerror="this.style.display='none'">
+             class="js-hide-on-error w-12 h-12 rounded-lg object-contain opacity-90 group-hover:opacity-100 transition">
         <div class="text-center">
           <p class="text-white font-semibold text-sm leading-tight">{{ job.abbr }}</p>
           <p class="text-gray-500 text-xs leading-tight">{{ job.name }}</p>
@@ -73,10 +72,10 @@
       <p class="text-gray-400 text-sm">Pick your job above and submit your rotation, BiS list, or theory craft. All playstyles welcome - Casual to Savage.</p>
     </div>
     <div class="flex gap-3">
-      <a href="{{ fluxer_channel }}" target="_blank" rel="noopener"
+      <a href="{{ discord_channel }}" target="_blank" rel="noopener"
          class="flex items-center gap-2 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded-lg text-sm transition">
-        <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;" alt="Fluxer">
-        Discuss first in Fluxer
+        <i class="fab fa-discord" aria-hidden="true"></i>
+        Discuss first in Discord
       </a>
     </div>
   </div>

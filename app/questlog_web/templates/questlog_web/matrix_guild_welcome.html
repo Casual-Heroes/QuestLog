@@ -14,7 +14,7 @@
       <p class="text-gray-400 mt-1">Configure messages for new and departing members in {{ space_name }}</p>
     </div>
     <div class="flex gap-3 flex-wrap">
-      <button onclick="saveConfig()" id="saveBtn" class="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="saveConfig()" id="saveBtn" class="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-save mr-2"></i>Save Changes
       </button>
     </div>
@@ -82,13 +82,13 @@
         <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
           <label class="block text-sm text-gray-400">Message</label>
           <div class="flex gap-2 text-xs items-center flex-wrap">
-            <button type="button" onclick="insertVariable('welcomeMessage', '{user}')"
+            <button type="button" data-csp-click="insertVariable('welcomeMessage', '{user}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">+{user}</button>
-            <button type="button" onclick="insertVariable('welcomeMessage', '{user_id}')"
+            <button type="button" data-csp-click="insertVariable('welcomeMessage', '{user_id}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">+{user_id}</button>
-            <button type="button" onclick="insertVariable('welcomeMessage', '{space}')"
+            <button type="button" data-csp-click="insertVariable('welcomeMessage', '{space}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">+{space}</button>
-            <button type="button" onclick="insertVariable('welcomeMessage', '{member_count}')"
+            <button type="button" data-csp-click="insertVariable('welcomeMessage', '{member_count}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">+{member_count}</button>
           </div>
         </div>
@@ -151,11 +151,11 @@
         <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
           <label class="block text-sm text-gray-400">Message</label>
           <div class="flex gap-2 text-xs flex-wrap">
-            <button type="button" onclick="insertVariable('leaveMessage', '{user}')"
+            <button type="button" data-csp-click="insertVariable('leaveMessage', '{user}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">+{user}</button>
-            <button type="button" onclick="insertVariable('leaveMessage', '{user_id}')"
+            <button type="button" data-csp-click="insertVariable('leaveMessage', '{user_id}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">+{user_id}</button>
-            <button type="button" onclick="insertVariable('leaveMessage', '{space}')"
+            <button type="button" data-csp-click="insertVariable('leaveMessage', '{space}')"
                     class="px-2 py-1 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded transition">+{space}</button>
           </div>
         </div>
@@ -182,11 +182,11 @@
       </div>
       <div id="send-result" class="hidden text-sm px-4 py-3 rounded-lg font-medium"></div>
       <div class="flex gap-3 flex-wrap">
-        <button onclick="sendWelcomeTest()"
+        <button data-csp-click="sendWelcomeTest()"
                 class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm flex items-center gap-2">
           <i class="fas fa-flask"></i>Test (send to me)
         </button>
-        <button onclick="sendWelcomeNow()"
+        <button data-csp-click="sendWelcomeNow()"
                 class="bg-teal-600 hover:bg-teal-500 text-white px-4 py-2 rounded-lg font-medium transition text-sm flex items-center gap-2">
           <i class="fas fa-paper-plane"></i>Send Now
         </button>
@@ -226,7 +226,7 @@
 
   </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const SPACE_ID_URL = '{{ space_id_url }}';
 const WELCOME_API = 'api/dashboard/matrix/' + SPACE_ID_URL + '/welcome/';
 

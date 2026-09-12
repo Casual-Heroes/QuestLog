@@ -4,7 +4,7 @@
 {% block title %}Message System - {{ guild.name }}{% endblock %}
 
 {% block guild_content %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   const CSRF_TOKEN = '{{ csrf_token }}';
   // Global helper so discord_resource_selects can use it
 </script>
@@ -69,16 +69,16 @@
             <div id="schedMsgEmojiContainer"></div>
           </div>
           <div class="lg:col-span-3 flex gap-2 text-xs">
-            <button type="button" onclick="insertFromSelect('schedMsgContent', schedMsgRoleSelect, '<@&', '>')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add Role</button>
-            <button type="button" onclick="insertFromSelect('schedMsgContent', schedMsgUserSelect, '<@', '>')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add User</button>
-            <button type="button" onclick="insertEmoji('schedMsgContent', 'schedMsgEmoji')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add Emoji</button>
+            <button type="button" data-csp-click="insertFromSelect('schedMsgContent', schedMsgRoleSelect, '<@&', '>')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add Role</button>
+            <button type="button" data-csp-click="insertFromSelect('schedMsgContent', schedMsgUserSelect, '<@', '>')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add User</button>
+            <button type="button" data-csp-click="insertEmoji('schedMsgContent', 'schedMsgEmoji')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add Emoji</button>
           </div>
         </div>
         <div>
           <label class="text-sm text-gray-300">Message</label>
           <textarea id="schedMsgContent" rows="4" class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white"></textarea>
         </div>
-        <button onclick="scheduleMessage()" class="w-full bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg py-2 font-semibold">Schedule Message</button>
+        <button data-csp-click="scheduleMessage()" class="w-full bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg py-2 font-semibold">Schedule Message</button>
       </div>
     </div>
 
@@ -113,9 +113,9 @@
             <div id="embedEmojiContainer"></div>
           </div>
           <div class="lg:col-span-3 flex gap-2 text-xs">
-            <button type="button" onclick="insertFromSelect('embedDesc', embedRoleSelect, '<@&', '>')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add Role</button>
-            <button type="button" onclick="insertFromSelect('embedDesc', embedUserSelect, '<@', '>')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add User</button>
-            <button type="button" onclick="insertEmoji('embedDesc', 'embedEmoji')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add Emoji</button>
+            <button type="button" data-csp-click="insertFromSelect('embedDesc', embedRoleSelect, '<@&', '>')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add Role</button>
+            <button type="button" data-csp-click="insertFromSelect('embedDesc', embedUserSelect, '<@', '>')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add User</button>
+            <button type="button" data-csp-click="insertEmoji('embedDesc', 'embedEmoji')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add Emoji</button>
           </div>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -136,7 +136,7 @@
           <label class="text-sm text-gray-300">Footer</label>
           <input id="embedFooter" class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white">
         </div>
-        <button onclick="sendEmbed()" class="w-full bg-purple-600 hover:bg-purple-700 text-white rounded-lg py-2 font-semibold">Send Embed</button>
+        <button data-csp-click="sendEmbed()" class="w-full bg-purple-600 hover:bg-purple-700 text-white rounded-lg py-2 font-semibold">Send Embed</button>
       </div>
     </div>
   </div>
@@ -177,9 +177,9 @@
             <div id="schedEmbedEmojiContainer"></div>
           </div>
           <div class="lg:col-span-3 flex gap-2 text-xs">
-            <button type="button" onclick="insertFromSelect('schedEmbedDesc', schedEmbedRoleSelect, '<@&', '>')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add Role</button>
-            <button type="button" onclick="insertFromSelect('schedEmbedDesc', schedEmbedUserSelect, '<@', '>')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add User</button>
-            <button type="button" onclick="insertEmoji('schedEmbedDesc', 'schedEmbedEmoji')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add Emoji</button>
+            <button type="button" data-csp-click="insertFromSelect('schedEmbedDesc', schedEmbedRoleSelect, '<@&', '>')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add Role</button>
+            <button type="button" data-csp-click="insertFromSelect('schedEmbedDesc', schedEmbedUserSelect, '<@', '>')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add User</button>
+            <button type="button" data-csp-click="insertEmoji('schedEmbedDesc', 'schedEmbedEmoji')" class="px-3 py-1 bg-neutral-800 border border-neutral-700 rounded text-gray-200">Add Emoji</button>
           </div>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -200,7 +200,7 @@
           <label class="text-sm text-gray-300">Footer</label>
           <input id="schedEmbedFooter" class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white">
         </div>
-        <button onclick="scheduleEmbed()" class="w-full bg-purple-600 hover:bg-purple-700 text-white rounded-lg py-2 font-semibold">Schedule Embed</button>
+        <button data-csp-click="scheduleEmbed()" class="w-full bg-purple-600 hover:bg-purple-700 text-white rounded-lg py-2 font-semibold">Schedule Embed</button>
       </div>
     </div>
 
@@ -229,7 +229,7 @@
           <label class="text-sm text-gray-300">Message</label>
           <textarea id="schedBroadcastContent" rows="3" class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white"></textarea>
         </div>
-        <button onclick="scheduleBroadcast()" class="w-full bg-pink-600 hover:bg-pink-700 text-white rounded-lg py-2 font-semibold">Schedule Broadcast</button>
+        <button data-csp-click="scheduleBroadcast()" class="w-full bg-pink-600 hover:bg-pink-700 text-white rounded-lg py-2 font-semibold">Schedule Broadcast</button>
       </div>
     </div>
   </div>
@@ -248,7 +248,7 @@
           <label class="text-sm text-gray-300">New Content</label>
           <textarea id="editMsgContent" rows="3" placeholder="Enter new message content..." class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white"></textarea>
         </div>
-        <button onclick="editMessage()" class="w-full bg-amber-600 hover:bg-amber-700 text-white rounded-lg py-2 font-semibold">Update Message</button>
+        <button data-csp-click="editMessage()" class="w-full bg-amber-600 hover:bg-amber-700 text-white rounded-lg py-2 font-semibold">Update Message</button>
       </div>
     </div>
 
@@ -279,7 +279,7 @@
             <input id="editEmbedFooter" placeholder="Footer text..." class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white">
           </div>
         </div>
-        <button onclick="editEmbed()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg py-2 font-semibold">Update Embed</button>
+        <button data-csp-click="editEmbed()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg py-2 font-semibold">Update Embed</button>
       </div>
     </div>
   </div>
@@ -306,7 +306,7 @@
         <textarea id="broadcastContent" rows="3" class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white"></textarea>
       </div>
     </div>
-    <button onclick="broadcastMessage()" class="w-full bg-pink-600 hover:bg-pink-700 text-white rounded-lg py-2 font-semibold">Broadcast</button>
+    <button data-csp-click="broadcastMessage()" class="w-full bg-pink-600 hover:bg-pink-700 text-white rounded-lg py-2 font-semibold">Broadcast</button>
   </div>
 
   <!-- Scheduled Messages List -->
@@ -316,18 +316,18 @@
         <h3 class="text-xl font-semibold text-white">Scheduled Messages</h3>
         <p class="text-gray-400 text-sm">View and manage all scheduled messages</p>
       </div>
-      <button onclick="loadScheduledMessages()" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 rounded text-white text-sm">
+      <button data-csp-click="loadScheduledMessages()" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 rounded text-white text-sm">
         <i class="fas fa-sync-alt mr-2"></i>Refresh
       </button>
     </div>
 
     <!-- Filter tabs -->
     <div class="flex gap-2 mb-4 border-b border-neutral-800 pb-2">
-      <button onclick="filterScheduledMessages('all')" id="filter-all" class="px-3 py-1 text-sm rounded bg-cyan-600 text-white">All</button>
-      <button onclick="filterScheduledMessages('pending')" id="filter-pending" class="px-3 py-1 text-sm rounded bg-neutral-800 text-gray-300 hover:bg-neutral-700">Pending</button>
-      <button onclick="filterScheduledMessages('sent')" id="filter-sent" class="px-3 py-1 text-sm rounded bg-neutral-800 text-gray-300 hover:bg-neutral-700">Sent</button>
-      <button onclick="filterScheduledMessages('cancelled')" id="filter-cancelled" class="px-3 py-1 text-sm rounded bg-neutral-800 text-gray-300 hover:bg-neutral-700">Cancelled</button>
-      <button onclick="filterScheduledMessages('failed')" id="filter-failed" class="px-3 py-1 text-sm rounded bg-neutral-800 text-gray-300 hover:bg-neutral-700">Failed</button>
+      <button data-csp-click="filterScheduledMessages('all')" id="filter-all" class="px-3 py-1 text-sm rounded bg-cyan-600 text-white">All</button>
+      <button data-csp-click="filterScheduledMessages('pending')" id="filter-pending" class="px-3 py-1 text-sm rounded bg-neutral-800 text-gray-300 hover:bg-neutral-700">Pending</button>
+      <button data-csp-click="filterScheduledMessages('sent')" id="filter-sent" class="px-3 py-1 text-sm rounded bg-neutral-800 text-gray-300 hover:bg-neutral-700">Sent</button>
+      <button data-csp-click="filterScheduledMessages('cancelled')" id="filter-cancelled" class="px-3 py-1 text-sm rounded bg-neutral-800 text-gray-300 hover:bg-neutral-700">Cancelled</button>
+      <button data-csp-click="filterScheduledMessages('failed')" id="filter-failed" class="px-3 py-1 text-sm rounded bg-neutral-800 text-gray-300 hover:bg-neutral-700">Failed</button>
     </div>
 
     <div id="scheduledMessagesList" class="space-y-3">
@@ -341,16 +341,16 @@
 
 <div id="toast-container" class="fixed top-4 right-4 z-50 space-y-2"></div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
   const guildId = '{{ guild.id }}';
   let resources = { channels: [], roles: [], members: [], categories: [], emojis: [] };
   let scheduledMessages = [];
   let currentFilter = 'all';
 
   // Custom select instances
-  let schedMsgChannelSelect, schedMsgRoleSelect, schedMsgUserSelect, schedMsgEmojiSelect;
-  let embedChannelSelect, embedRoleSelect, embedUserSelect, embedEmojiSelect;
-  let schedEmbedChannelSelect, schedEmbedRoleSelect, schedEmbedUserSelect, schedEmbedEmojiSelect;
+  var schedMsgChannelSelect, schedMsgRoleSelect, schedMsgUserSelect, schedMsgEmojiSelect;
+  var embedChannelSelect, embedRoleSelect, embedUserSelect, embedEmojiSelect;
+  var schedEmbedChannelSelect, schedEmbedRoleSelect, schedEmbedUserSelect, schedEmbedEmojiSelect;
   let schedBroadcastCategorySelect;
   let broadcastCategorySelect;
 
@@ -996,7 +996,7 @@
           </div>
           <div class="flex gap-2 ml-4">
             ${msg.status === 'pending' ? `
-              <button onclick="cancelScheduledMessage(${msg.id})" class="px-3 py-1 bg-red-600 hover:bg-red-700 text-white text-sm rounded">
+              <button data-csp-click="cancelScheduledMessage(${msg.id})" class="px-3 py-1 bg-red-600 hover:bg-red-700 text-white text-sm rounded">
                 <i class="fas fa-times mr-1"></i>Cancel
               </button>
             ` : ''}

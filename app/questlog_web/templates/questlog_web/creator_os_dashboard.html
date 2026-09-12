@@ -1,0 +1,96 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}CreatorOS · QuestLog{% endblock %}
+{% block web_content %}
+<main class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+  <header class="rounded-3xl border border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-950/30 via-neutral-950 to-cyan-950/20 p-6 sm:p-8">
+    <div class="flex flex-wrap items-center gap-3"><p class="text-xs font-black uppercase tracking-[.2em] text-fuchsia-400">CreatorOS</p><span class="rounded-full border border-amber-500/30 px-2 py-1 text-[9px] font-black text-amber-300">PRIVATE TST</span></div>
+    <h1 class="mt-3 max-w-4xl text-3xl font-black text-white sm:text-5xl">Turn your real gaming journey into content only you could make.</h1>
+    <p class="mt-4 max-w-3xl text-gray-400">Capture why a moment matters while it is happening. CreatorOS keeps the journey, session, build, moment, idea, and finished story connected.</p>
+    <div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div class="rounded-xl border border-neutral-800 bg-black/30 p-4"><strong class="text-2xl text-white">{{ creator_os.journeys|length }}</strong><p class="text-xs text-gray-500">Journeys available</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-black/30 p-4"><strong class="text-2xl text-white">{{ creator_os.streams|length }}</strong><p class="text-xs text-gray-500">Streams & recordings</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-black/30 p-4"><strong class="text-2xl text-white">{{ creator_os.inbox|length }}</strong><p class="text-xs text-gray-500">Moments to review</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-black/30 p-4"><strong class="text-2xl text-white">{{ creator_os.projects|length }}</strong><p class="text-xs text-gray-500">Content projects</p></div>
+    </div>
+  </header>
+
+  <div id="creator-os-message" class="mt-4 hidden rounded-xl border px-4 py-3 text-sm" role="status"></div>
+  <div class="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(320px,.7fr)]">
+    <div class="space-y-6">
+      <section class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5">
+        <p class="text-[10px] font-black uppercase tracking-widest text-cyan-400">Start with the journey</p>
+        <h2 class="mt-1 text-xl font-black text-white">Plan a stream or recording</h2>
+        <form data-creator-form data-endpoint="{% url 'questlog_web_api_creator_os_stream_create' %}" class="mt-5 grid gap-3 sm:grid-cols-2">
+          {% csrf_token %}
+          <input name="title" required maxlength="200" placeholder="What is this session about?" class="rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm text-white sm:col-span-2">
+          <select name="run_id" class="rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm text-white sm:col-span-2">
+            <option value="">Choose a QuestLog journey</option>
+            {% for journey in creator_os.journeys %}<option value="{{ journey.id }}">{{ journey.build_name|default:"Untitled journey" }} · {{ journey.game }}{% if journey.last_attempted_boss %} · {{ journey.last_attempted_boss }}{% endif %}</option>{% endfor %}
+          </select>
+          <select name="play_session_id" class="rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm text-white sm:col-span-2">
+            <option value="">Whole journey / session not selected</option>
+            {% for session in creator_os.play_sessions %}<option value="{{ session.id }}">{{ session.journey_name|default:"Journey" }} · gameplay session {{ session.public_id }} · {{ session.status }}</option>{% endfor %}
+          </select>
+          <select name="kind" class="rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm text-white"><option value="stream">Livestream</option><option value="recording">Recording</option></select>
+          <select name="platform" class="rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm text-white"><option value="twitch">Twitch</option><option value="youtube">YouTube</option><option value="local">Local recording</option></select>
+          <input name="vod_url" type="url" maxlength="1000" placeholder="VOD URL (optional)" class="rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm text-white sm:col-span-2">
+          <button class="rounded-xl bg-fuchsia-600 px-4 py-3 text-sm font-black text-white hover:bg-fuchsia-500 sm:col-span-2">Create session workspace</button>
+        </form>
+      </section>
+
+      <section class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5">
+        <p class="text-[10px] font-black uppercase tracking-widest text-amber-400">Creator intent</p><h2 class="mt-1 text-xl font-black text-white">Mark the moment</h2>
+        <form data-creator-form data-endpoint="{% url 'questlog_web_api_creator_os_marker_create' %}" class="mt-5 grid gap-3 sm:grid-cols-2">
+          {% csrf_token %}
+          <select name="stream_id" required class="rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm text-white sm:col-span-2"><option value="">Choose the active stream or recording</option>{% for stream in creator_os.streams %}<option value="{{ stream.id }}">{{ stream.title }}{% if stream.journey_name %} · {{ stream.journey_name }}{% endif %}</option>{% endfor %}</select>
+          <select name="marker_type" class="rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm text-white">{% for marker_type in marker_types %}<option value="{{ marker_type }}">{{ marker_type|title }}</option>{% endfor %}</select>
+          <input name="note" maxlength="1000" placeholder="Why does this matter?" class="rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm text-white">
+          <button class="rounded-xl bg-amber-500 px-4 py-3 text-sm font-black text-neutral-950 hover:bg-amber-400 sm:col-span-2">Capture moment now</button>
+        </form>
+      </section>
+
+      <section class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5">
+        <p class="text-[10px] font-black uppercase tracking-widest text-emerald-400">From memory to material</p><h2 class="mt-1 text-xl font-black text-white">Creator Inbox</h2>
+        <div class="mt-4 space-y-3">
+          {% for item in creator_os.inbox %}<article class="rounded-xl border border-neutral-800 bg-neutral-950 p-4">
+            <div class="flex flex-wrap items-center gap-2"><span class="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-black uppercase text-amber-300">{{ item.marker_type }}</span><span class="text-xs text-gray-500">{{ item.stream_title|default:"Unattached moment" }} · {{ item.journey_name|default:"No journey" }}</span></div>
+            <p class="mt-2 text-sm text-gray-200">{{ item.note|default:"Moment captured without a note." }}</p>
+            <form data-creator-form data-endpoint="{% url 'questlog_web_api_creator_os_inbox_convert' item.id %}" class="mt-3 grid gap-2 sm:grid-cols-[1fr_150px_auto]">{% csrf_token %}<input name="title" required maxlength="200" value="{{ item.note|default:item.marker_type }}" class="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs text-white"><select name="format" class="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs text-white">{% for format in project_formats %}<option value="{{ format }}">{{ format|title }}</option>{% endfor %}</select><button class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white">Make project</button></form>
+          </article>{% empty %}<p class="rounded-xl border border-dashed border-neutral-800 p-8 text-center text-sm text-gray-500">Captured moments will wait here until you decide what they should become.</p>{% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <aside class="space-y-6">
+      <section class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5"><p class="text-[10px] font-black uppercase tracking-widest text-violet-400">Content pipeline</p><h2 class="mt-1 text-xl font-black text-white">Projects</h2><div class="mt-4 space-y-3">{% for project in creator_os.projects %}<article class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><div class="flex justify-between gap-3"><h3 class="font-bold text-white">{{ project.title }}</h3><span class="text-[10px] font-bold uppercase text-violet-300">{{ project.status }}</span></div><p class="mt-1 text-xs text-gray-500">{{ project.format|title }} · {{ project.source_count }} source moment{{ project.source_count|pluralize }}</p>{% if project.promise %}<p class="mt-3 text-xs text-gray-300">{{ project.promise }}</p>{% endif %}</article>{% empty %}<p class="text-sm text-gray-500">Turn an inbox moment into your first project.</p>{% endfor %}</div></section>
+      <section class="rounded-2xl border border-cyan-500/20 bg-cyan-950/10 p-5"><p class="text-[10px] font-black uppercase tracking-widest text-cyan-400">Creator compass · next layer</p><h2 class="mt-2 font-black text-white">Know what you make and why.</h2><p class="mt-2 text-sm leading-relaxed text-gray-400">CreatorOS will learn from the stories you choose, the moments you save, and the work you finish. The playbook starts with your evidence - not somebody else’s formula.</p></section>
+    </aside>
+  </div>
+</main>
+{% endblock %}
+{% block extra_js %}{{ block.super }}
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  const message = document.getElementById('creator-os-message');
+  document.querySelectorAll('[data-creator-form]').forEach(form => form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = form.querySelector('button');
+    button.disabled = true;
+    const payload = Object.fromEntries(new FormData(form).entries());
+    delete payload.csrfmiddlewaretoken;
+    try {
+      const response = await fetch(form.dataset.endpoint, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': form.querySelector('[name=csrfmiddlewaretoken]').value}, body: JSON.stringify(payload)});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'CreatorOS could not save that.');
+      message.className = 'mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200';
+      message.textContent = 'Saved. Refreshing your CreatorOS workspace…';
+      window.location.reload();
+    } catch (error) {
+      message.className = 'mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200';
+      message.textContent = error.message;
+      button.disabled = false;
+    }
+  }));
+})();
+</script>
+{% endblock %}

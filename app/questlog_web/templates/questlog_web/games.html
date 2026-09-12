@@ -1,43 +1,79 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Found Games - QuestLog{% endblock %}
+{% block title %}Discover Games - QuestLog{% endblock %}
 
 {% block web_content %}
 {% include 'questlog/partials/custom_select.html' %}
+{{ discovery_preferences|json_script:"game-discovery-preferences" }}
 
-<script>
-</script>
-
-<!-- Header -->
-<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-6 mb-6">
-  <div class="max-w-7xl mx-auto flex items-center justify-between flex-wrap gap-3">
-    <div>
-      <h1 class="text-3xl font-bold text-white flex items-center gap-3">
-        <i class="fas fa-gamepad text-green-400"></i>
-        Found Games
-      </h1>
-      <p class="text-gray-400 mt-1">Discover new and upcoming games curated by the community</p>
-    </div>
-    <div class="flex items-center gap-3">
-      <span id="resultCount" class="text-gray-500 text-sm"></span>
-      <a href="/gamesuggest/" class="inline-flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-300 hover:text-white text-sm px-4 py-2 rounded-lg transition">
-        <i class="fas fa-lightbulb text-yellow-400"></i> Suggest a Game
-      </a>
+<div class="border-b border-neutral-800 bg-gradient-to-br from-indigo-950/35 via-neutral-950 to-neutral-950">
+  <div class="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
+    <div class="grid grid-cols-1 gap-8 lg:grid-cols-5 lg:items-end">
+      <div class="lg:col-span-3">
+        <p class="mb-2 text-xs font-bold uppercase tracking-[0.17em] text-indigo-400">QuestLog game discovery</p>
+        <h1 class="text-3xl font-black tracking-tight text-white sm:text-4xl">Find your next game and your next crew.</h1>
+        <p class="mt-3 max-w-2xl text-base leading-relaxed text-gray-400">
+          See what QuestLog members play, who wants company, where groups are forming, and which communities, servers, and tools are ready for you.
+        </p>
+        <div class="relative mt-6 max-w-2xl">
+          <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-gray-600"></i>
+          <input type="search" id="searchFilter" placeholder="Search by game, genre, developer, or description…"
+                 class="w-full rounded-2xl border border-neutral-700 bg-neutral-950 py-4 pl-11 pr-4 text-white shadow-xl shadow-black/20 placeholder-gray-600 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/10">
+        </div>
+      </div>
+      <aside class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5 lg:col-span-2">
+        <p class="text-xs font-bold uppercase tracking-[0.14em] text-emerald-400">How discovery works</p>
+        <p class="mt-2 text-sm leading-relaxed text-gray-400">
+          Member activity drives this page. Steam data fills in useful details and brings in fresh candidates, while QuestLog connects each game to people and places to play.
+        </p>
+        <p class="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-300">
+          <i class="fas fa-gamepad" aria-hidden="true"></i>
+          <span id="catalogCount">Loading searchable games</span>
+        </p>
+        <div class="mt-4 flex flex-wrap items-center gap-2">
+          <a href="{% url 'questlog_web_steamquest' %}" class="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white hover:bg-amber-500 transition">
+            <i class="fas fa-dice"></i>Choose for me
+          </a>
+          <a href="/gamesuggest/" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-500 transition">
+            <i class="fas fa-lightbulb"></i>Suggest a game
+          </a>
+          <a href="/indie-heroes/" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-bold text-gray-300 hover:text-white transition">
+            <i class="fas fa-rocket text-rose-400"></i>Indie Heroes
+          </a>
+        </div>
+        <p class="mt-3 text-[11px] leading-relaxed text-gray-500">
+          Choose for me opens SteamQuest and picks from your linked Steam library.
+        </p>
+      </aside>
     </div>
   </div>
 </div>
 
-<!-- Filters -->
-<div class="max-w-7xl mx-auto px-4">
-  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-4 mb-6">
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
-      <!-- Search -->
-      <div class="xl:col-span-2">
-        <label class="text-xs text-gray-400 mb-1 block uppercase tracking-wide">Search</label>
-        <input type="text" id="searchFilter" placeholder="Name or description..."
-          class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-green-500 focus:outline-none transition-colors">
+<div class="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+  <section class="mb-7">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-[0.14em] text-gray-600">Choose a discovery lane</p>
+        <h2 class="mt-1 text-xl font-bold text-white">What are you in the mood for?</h2>
       </div>
+      <span id="resultCount" class="text-sm text-gray-500"></span>
+    </div>
+    <div class="flex flex-wrap gap-2" id="discoveryModes">
+      <button type="button" data-discovery-mode="play_together" data-mode="play_together" class="discovery-mode rounded-full border border-indigo-500/35 bg-indigo-500/15 px-3.5 py-2 text-xs font-bold text-indigo-300 transition"><i class="fas fa-user-group mr-1.5"></i>Play Together</button>
+      <button type="button" data-discovery-mode="popular" data-mode="popular" class="discovery-mode rounded-full border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-gray-400 hover:text-white transition"><i class="fas fa-fire mr-1.5"></i>Popular on QuestLog</button>
+      <button type="button" data-discovery-mode="for_you" data-mode="for_you" class="discovery-mode rounded-full border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-gray-400 hover:text-white transition"><i class="fas fa-magic mr-1.5"></i>For you</button>
+      <button type="button" data-discovery-mode="groups" data-mode="groups" class="discovery-mode rounded-full border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-gray-400 hover:text-white transition"><i class="fas fa-people-group mr-1.5"></i>Groups Forming</button>
+      <button type="button" data-discovery-mode="communities" data-mode="communities" class="discovery-mode rounded-full border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-gray-400 hover:text-white transition"><i class="fas fa-shield-halved mr-1.5"></i>Communities &amp; Servers</button>
+      <button type="button" data-discovery-mode="fresh" data-mode="fresh" class="discovery-mode rounded-full border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-gray-400 hover:text-white transition"><i class="fas fa-compass mr-1.5"></i>Fresh Finds</button>
+      <button type="button" data-discovery-mode="coming" data-mode="coming" class="discovery-mode rounded-full border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-gray-400 hover:text-white transition"><i class="fas fa-calendar mr-1.5"></i>New & upcoming</button>
+      <button type="button" data-discovery-mode="hidden" data-mode="hidden" class="discovery-mode rounded-full border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-gray-400 hover:text-white transition"><i class="fas fa-gem mr-1.5"></i>Hidden gems</button>
+      <button type="button" data-discovery-mode="free" data-mode="free" class="discovery-mode rounded-full border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-gray-400 hover:text-white transition"><i class="fas fa-gift mr-1.5"></i>Free to play</button>
+    </div>
+  </section>
+
+  <div class="mb-7 rounded-xl border border-neutral-800 bg-neutral-900/50 p-4">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <!-- Genre -->
       <div>
         <label class="text-xs text-gray-400 mb-1 block uppercase tracking-wide">Genre</label>
@@ -61,15 +97,17 @@
     </div>
   </div>
 
-  <!-- Featured row -->
   <div id="featuredSection" class="hidden mb-8">
-    <h2 class="text-lg font-semibold text-white mb-3 flex items-center gap-2">
-      <i class="fas fa-star text-yellow-400 text-sm"></i> Featured
+    <h2 class="mb-3 flex items-center gap-2 text-lg font-semibold text-white">
+      <i class="fas fa-star text-sm text-yellow-400"></i> Featured by QuestLog
     </h2>
     <div id="featuredList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
   </div>
 
-  <!-- Games grid -->
+  <div class="mb-4">
+    <h2 id="resultHeading" class="text-xl font-bold text-white">Ready to play together</h2>
+    <p id="resultSummary" class="mt-1 text-sm text-gray-500">Games QuestLog members have explicitly said they want people to play with.</p>
+  </div>
   <div id="gamesList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-10">
     <div class="col-span-full text-center text-gray-500 py-16">
       <i class="fas fa-spinner fa-spin text-4xl mb-3"></i>
@@ -78,9 +116,130 @@
   </div>
 </div>
 
-<script>
+<div id="interestedPlayersModal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-labelledby="interestedPlayersTitle">
+  <div class="w-full max-w-md rounded-2xl border border-neutral-700 bg-neutral-950 shadow-2xl">
+    <div class="flex items-start justify-between border-b border-neutral-800 p-5">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-400">Play Together</p>
+        <h2 id="interestedPlayersTitle" class="mt-1 text-xl font-black text-white">Members ready to play</h2>
+      </div>
+      <button type="button" data-discovery-action="close-players" class="rounded-lg p-2 text-gray-500 hover:bg-neutral-800 hover:text-white" aria-label="Close">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div id="interestedPlayersList" class="max-h-[55vh] space-y-2 overflow-y-auto p-5"></div>
+    <div id="interestedPlayersActions" class="flex gap-2 border-t border-neutral-800 p-5"></div>
+  </div>
+</div>
+
+<script nonce="{{ request.csp_nonce }}">
 let allGames = [];
 let genreSelect, platformSelect, priceSelect, sortSelect;
+let discoveryMode = 'play_together';
+let discoverySearchUrlTimer = null;
+let suppressDiscoveryHistory = false;
+const discoveryPreferences = JSON.parse(document.getElementById('game-discovery-preferences').textContent || '{}');
+const viewerFavoriteGenres = new Set((discoveryPreferences.favorite_genres || []).map(v => String(v).toLowerCase()));
+const viewerGameNames = new Set((discoveryPreferences.game_names || []).map(v => String(v).toLowerCase()));
+const isSignedIn = {% if web_user %}true{% else %}false{% endif %};
+
+const discoveryCopy = {
+  play_together: ['Ready to play together', 'Games QuestLog members have explicitly said they want people to play with.'],
+  popular: ['Popular on QuestLog', 'Games with the most active interest across member libraries, groups, and communities.'],
+  for_you: ['Picked around your games', 'Recommendations use your favorite genres, member activity, and strong fresh finds.'],
+  groups: ['Groups forming now', 'Games with an open QuestLog group you can join.'],
+  communities: ['Communities and servers', 'Games with a discoverable community or a Casual Heroes hosted server.'],
+  fresh: ['Fresh finds', 'New candidates surfaced by QuestLog’s curated Steam searches.'],
+  coming: ['New and upcoming', 'Recently released games and titles still on the horizon.'],
+  hidden: ['Hidden gems', 'Well-reviewed games that have not yet drawn a massive review crowd.'],
+  free: ['Free to play', 'Games you can try without an upfront purchase.'],
+};
+
+const discoveryUrlDefaults = {
+  lane: 'play_together',
+  q: '',
+  genre: '',
+  platform: '',
+  price: '',
+  sort: 'activity',
+};
+
+const discoveryModeHashes = {
+  play_together: 'playtogether',
+  popular: 'popular',
+  for_you: 'foryou',
+  groups: 'groups',
+  communities: 'communities',
+  fresh: 'fresh',
+  coming: 'upcoming',
+  hidden: 'hidden',
+  free: 'freetoplay',
+};
+const discoveryHashModes = Object.fromEntries(
+  Object.entries(discoveryModeHashes).map(([mode, hash]) => [hash, mode])
+);
+
+function readDiscoveryUrlState() {
+  const params = new URLSearchParams(window.location.search);
+  const hashName = window.location.hash.replace(/^#/, '').trim().toLowerCase();
+  const hashLane = discoveryHashModes[hashName];
+  const legacyLane = params.get('lane') || params.get('mode');
+  const requestedLane = hashLane || legacyLane || discoveryUrlDefaults.lane;
+  const requestedPlatform = params.get('platform') || discoveryUrlDefaults.platform;
+  const requestedPrice = params.get('price') || discoveryUrlDefaults.price;
+  const requestedSort = params.get('sort') || discoveryUrlDefaults.sort;
+  return {
+    lane: discoveryCopy[requestedLane] ? requestedLane : discoveryUrlDefaults.lane,
+    q: params.get('q') || discoveryUrlDefaults.q,
+    genre: params.get('genre') || discoveryUrlDefaults.genre,
+    platform: ['', 'pc', 'playstation', 'xbox', 'nintendo', 'mac', 'linux'].includes(requestedPlatform)
+      ? requestedPlatform : discoveryUrlDefaults.platform,
+    price: ['', 'free', 'paid'].includes(requestedPrice) ? requestedPrice : discoveryUrlDefaults.price,
+    sort: ['activity', 'newest', 'name', 'score', 'release'].includes(requestedSort)
+      ? requestedSort : discoveryUrlDefaults.sort,
+    hasExplicitLane: Boolean(hashLane || legacyLane),
+  };
+}
+
+function writeDiscoveryUrl(method = 'replace') {
+  if (suppressDiscoveryHistory) return;
+  const url = new URL(window.location.href);
+  const search = (document.getElementById('searchFilter').value || '').trim();
+  const genre = genreSelect ? genreSelect.getValue() : '';
+  const platform = platformSelect ? platformSelect.getValue() : '';
+  const price = priceSelect ? priceSelect.getValue() : '';
+  const sort = sortSelect ? sortSelect.getValue() : discoveryUrlDefaults.sort;
+
+  url.searchParams.delete('mode');
+  url.searchParams.delete('lane');
+  url.hash = discoveryModeHashes[discoveryMode] || '';
+  search ? url.searchParams.set('q', search) : url.searchParams.delete('q');
+  genre ? url.searchParams.set('genre', genre) : url.searchParams.delete('genre');
+  platform ? url.searchParams.set('platform', platform) : url.searchParams.delete('platform');
+  price ? url.searchParams.set('price', price) : url.searchParams.delete('price');
+  sort && sort !== discoveryUrlDefaults.sort
+    ? url.searchParams.set('sort', sort)
+    : url.searchParams.delete('sort');
+
+  const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+  if (`${window.location.pathname}${window.location.search}${window.location.hash}` === nextUrl) return;
+  const historyMethod = method === 'push' ? 'pushState' : 'replaceState';
+  window.history[historyMethod]({questlogDiscovery: true}, '', nextUrl);
+}
+
+function restoreDiscoveryUrlState() {
+  const state = readDiscoveryUrlState();
+  suppressDiscoveryHistory = true;
+  discoveryMode = state.lane;
+  document.getElementById('searchFilter').value = state.q;
+  if (genreSelect) genreSelect.setValue(state.genre);
+  if (platformSelect) platformSelect.setValue(state.platform);
+  if (priceSelect) priceSelect.setValue(state.price);
+  if (sortSelect) sortSelect.setValue(state.sort);
+  suppressDiscoveryHistory = false;
+  paintDiscoveryMode();
+  filterAndRender();
+}
 
 // ── Platform helpers ──────────────────────────────────────────────────────────
 
@@ -140,6 +299,74 @@ function _priceBadge(price) {
 
 // ── Card builder ──────────────────────────────────────────────────────────────
 
+const steamArtworkQueued = new Set();
+const steamArtworkQueue = [];
+let steamArtworkActive = 0;
+const steamArtworkMaxConcurrent = 3;
+let steamArtworkObserver = null;
+
+function updateSteamArtwork(appId, headerUrl) {
+  if (!headerUrl) return;
+  allGames.forEach(game => {
+    if (String(game.steam_app_id || '') === String(appId)) {
+      game.header_url = headerUrl;
+      game.artwork_needs_refresh = false;
+    }
+  });
+  document.querySelectorAll('img[data-steam-app-id]').forEach(image => {
+    if (image.dataset.steamAppId === String(appId)) {
+      image.src = headerUrl;
+      image.dataset.refreshSteamArtwork = 'false';
+    }
+  });
+}
+
+function drainSteamArtworkQueue() {
+  while (steamArtworkActive < steamArtworkMaxConcurrent && steamArtworkQueue.length) {
+    const appId = steamArtworkQueue.shift();
+    steamArtworkActive += 1;
+    fetch(`/api/steam/app-details/?appid=${encodeURIComponent(appId)}`, {
+      credentials: 'same-origin',
+    })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => updateSteamArtwork(appId, data && data.header_url))
+      .catch(() => {})
+      .finally(() => {
+        steamArtworkActive -= 1;
+        drainSteamArtworkQueue();
+      });
+  }
+}
+
+function queueSteamArtworkRefresh(image) {
+  const appId = image && image.dataset.steamAppId;
+  if (!appId || steamArtworkQueued.has(appId)) return;
+  steamArtworkQueued.add(appId);
+  steamArtworkQueue.push(appId);
+  drainSteamArtworkQueue();
+}
+
+function observeSteamArtwork() {
+  const images = document.querySelectorAll(
+    'img[data-refresh-steam-artwork="true"]'
+  );
+  if (!images.length) return;
+  if (!('IntersectionObserver' in window)) {
+    Array.from(images).slice(0, 12).forEach(queueSteamArtworkRefresh);
+    return;
+  }
+  if (!steamArtworkObserver) {
+    steamArtworkObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        steamArtworkObserver.unobserve(entry.target);
+        queueSteamArtworkRefresh(entry.target);
+      });
+    }, {rootMargin: '300px'});
+  }
+  images.forEach(image => steamArtworkObserver.observe(image));
+}
+
 function buildCard(game, featured = false) {
   const img = game.header_url || game.cover_url;
   const consoleBadges = (game.console_platforms || []).map(_platformBadge).join('');
@@ -149,21 +376,80 @@ function buildCard(game, featured = false) {
   const priceBadge = _priceBadge(game.price);
   const genres = (game.genres || []).slice(0, 3);
   const summary = game.summary ? game.summary.slice(0, 120) + (game.summary.length > 120 ? '…' : '') : '';
+  const lookingCount = Number(game.play_together_count || 0);
+  const playingCount = Number(game.playing_count || 0);
+  const memberCount = Number(game.questlog_member_count || 0);
+  const lfgCount = Number(game.lfg_count || 0);
+  const communityCount = Number(game.community_count || 0);
+  const hostedCount = Number(game.hosted_server_count || 0);
+  const encodedName = encodeURIComponent(game.name || '');
+  const gameId = String(game.id || '');
+  const avatars = (game.play_together_members || []).map(member => `
+    <a href="${escapeHtml(member.profile_url)}" title="${escapeHtml(member.display_name)}"
+       class="-ml-1.5 first:ml-0 block h-7 w-7 overflow-hidden rounded-full border-2 border-neutral-900 bg-neutral-800">
+      ${member.avatar_url
+        ? `<img src="${escapeHtml(member.avatar_url)}" alt="" class="h-full w-full object-cover">`
+        : `<span class="flex h-full w-full items-center justify-center text-[9px] font-bold text-gray-400">${escapeHtml((member.display_name || '?').slice(0, 2).toUpperCase())}</span>`}
+    </a>`).join('');
+  const viewerLooking = game.viewer_status === 'play_together';
+  const primaryAction = !isSignedIn
+    ? `<a href="/login/?next=${encodeURIComponent(window.location.pathname)}"
+          class="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-center text-xs font-bold text-white hover:bg-indigo-500 transition">
+         Sign in to join
+       </a>`
+    : viewerLooking
+      ? `<a href="/library/" class="flex-1 rounded-lg bg-emerald-600/20 px-3 py-2 text-center text-xs font-bold text-emerald-300">
+           <i class="fas fa-check mr-1"></i>Looking to play
+         </a>`
+      : `<button type="button" data-discovery-action="play-together" data-game-id="${escapeHtml(gameId)}"
+           class="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-500 transition">
+           <i class="fas fa-user-plus mr-1"></i>I want to play
+         </button>`;
+  const communityLinks = (game.communities || []).map(community => `
+    <a href="${escapeHtml(community.url)}"
+       class="inline-flex items-center gap-1.5 rounded-full border border-violet-500/20 bg-violet-500/10 px-2 py-1 text-[10px] font-semibold text-violet-300 hover:bg-violet-500/20 transition">
+      ${community.icon_url ? `<img src="${escapeHtml(community.icon_url)}" alt="" class="h-3.5 w-3.5 rounded-full object-cover">` : '<i class="fas fa-shield-halved"></i>'}
+      ${escapeHtml(community.name)}
+    </a>`).join('');
+  const groupLinks = (game.lfg_groups || []).map(group => `
+    <a href="${escapeHtml(group.url)}"
+       class="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-2.5 py-2 text-[11px] text-emerald-300 hover:bg-emerald-500/10 transition">
+      <span class="truncate"><i class="fas fa-people-group mr-1.5"></i>${escapeHtml(group.title)}</span>
+      <span class="shrink-0 text-emerald-400">${Number(group.current_size)}/${Number(group.group_size)}</span>
+    </a>`).join('');
+  const soulslikeProfiles = (game.soulslike_profiles || []).map(profile => `
+    <div class="rounded-xl border border-rose-500/25 bg-rose-500/5 p-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <a href="${escapeHtml(profile.hub_url)}" class="text-xs font-black text-rose-200 hover:text-white">
+          <i class="fas fa-fire-flame-curved mr-1.5"></i>${escapeHtml(profile.name)} tools
+        </a>
+        <span class="text-[9px] font-bold uppercase tracking-widest text-rose-400/70">${escapeHtml(profile.status)}</span>
+      </div>
+      <div class="mt-2 flex flex-wrap gap-1">
+        ${(profile.capabilities || []).map(capability => `<span class="rounded-full border border-neutral-700 bg-neutral-950/70 px-2 py-0.5 text-[9px] text-gray-500">${escapeHtml(capability)}</span>`).join('')}
+      </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        ${(profile.tools || []).map(tool => `<a href="${escapeHtml(tool.url)}" class="rounded-lg border border-rose-500/20 bg-rose-950/30 px-2.5 py-1.5 text-[10px] font-bold text-rose-300 hover:border-rose-400 hover:text-white"><i class="fas ${escapeHtml(tool.icon)} mr-1"></i>${escapeHtml(tool.label)}</a>`).join('')}
+      </div>
+    </div>`).join('');
 
   return `
-    <div class="bg-neutral-900/60 border ${featured ? 'border-yellow-500/40' : 'border-neutral-800'} rounded-xl overflow-hidden hover:border-green-500/40 transition-colors group flex flex-col">
+    <article class="bg-neutral-900/60 border ${featured ? 'border-yellow-500/40' : 'border-neutral-800'} rounded-xl overflow-hidden hover:border-indigo-500/40 transition-colors group flex flex-col">
       <!-- Banner image -->
-      <div class="relative overflow-hidden bg-neutral-800" style="aspect-ratio:16/7">
+      <div class="relative overflow-hidden bg-neutral-800 aspect-[16/7]">
+        <div class="game-artwork-fallback absolute inset-0 flex items-center justify-center">
+          <i class="fas fa-gamepad text-neutral-600 text-5xl"></i>
+        </div>
         ${img
-          ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(game.name)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" loading="lazy">`
-          : `<div class="w-full h-full flex items-center justify-center"><i class="fas fa-gamepad text-neutral-600 text-5xl"></i></div>`}
+          ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(game.name)}" class="relative z-10 w-full h-full object-cover group-hover:scale-105 transition duration-300" loading="lazy" data-steam-app-id="${escapeHtml(game.steam_app_id || '')}" data-refresh-steam-artwork="${game.artwork_needs_refresh ? 'true' : 'false'}" data-hide-on-error data-error-show-selector=".game-artwork-fallback">`
+          : ''}
         <!-- Price overlay -->
         ${priceBadge ? `<div class="absolute top-2 right-2">${priceBadge}</div>` : ''}
         ${featured ? `<div class="absolute top-2 left-2"><span class="px-2 py-0.5 rounded text-xs bg-yellow-500/80 text-yellow-900 font-bold"><i class="fas fa-star mr-1"></i>Featured</span></div>` : ''}
       </div>
 
       <!-- Body -->
-      <div class="p-3 flex flex-col gap-2 flex-1">
+      <div class="p-4 flex flex-col gap-2.5 flex-1">
         <!-- Name + review -->
         <div class="flex items-start justify-between gap-2">
           <h3 class="text-white font-semibold text-sm leading-tight line-clamp-2">${escapeHtml(game.name)}</h3>
@@ -185,23 +471,49 @@ function buildCard(game, featured = false) {
         <!-- Summary -->
         ${summary ? `<p class="text-xs text-gray-500 leading-relaxed line-clamp-2">${escapeHtml(summary)}</p>` : ''}
 
+        <div class="mt-1 rounded-xl border border-neutral-800 bg-neutral-950/55 p-3">
+          ${lookingCount ? `
+            <button type="button" data-discovery-action="show-players" data-game-id="${escapeHtml(gameId)}"
+                    class="flex w-full items-center justify-between gap-3 text-left">
+              <span class="flex items-center">
+                ${avatars ? `<span class="mr-2 flex">${avatars}</span>` : ''}
+                <span class="text-xs font-bold text-white">${lookingCount} ${lookingCount === 1 ? 'member wants' : 'members want'} to play</span>
+              </span>
+              <i class="fas fa-chevron-right text-[10px] text-gray-600"></i>
+            </button>`
+            : `<p class="text-xs text-gray-500"><i class="fas fa-user-group mr-1.5"></i>Be the first to look for a crew.</p>`}
+          <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-gray-500">
+            ${playingCount ? `<span><i class="fas fa-gamepad mr-1 text-indigo-400"></i>${playingCount} playing</span>` : ''}
+            ${memberCount ? `<span><i class="fas fa-bookmark mr-1 text-gray-400"></i>${memberCount} in libraries</span>` : ''}
+            ${lfgCount ? `<span><i class="fas fa-people-group mr-1 text-emerald-400"></i>${lfgCount} open ${lfgCount === 1 ? 'group' : 'groups'}</span>` : ''}
+            ${communityCount ? `<span><i class="fas fa-shield-halved mr-1 text-violet-400"></i>${communityCount} ${communityCount === 1 ? 'community' : 'communities'}</span>` : ''}
+            ${hostedCount ? `<span><i class="fas fa-server mr-1 text-cyan-400"></i>Hosted server</span>` : ''}
+          </div>
+        </div>
+
+        ${groupLinks ? `<div class="space-y-1.5">${groupLinks}</div>` : ''}
+        ${communityLinks ? `<div class="flex flex-wrap gap-1.5">${communityLinks}</div>` : ''}
+        ${soulslikeProfiles ? `<div class="space-y-2">${soulslikeProfiles}</div>` : ''}
+
+        ${game.is_fresh_find ? `<p class="text-[10px] text-indigo-400/70"><i class="fas fa-compass mr-1"></i>Fresh find enriched with Steam data</p>` : ''}
+
         <!-- Actions -->
-        <div class="flex gap-2 mt-auto pt-1">
-          ${game.steam_url
-            ? `<a href="${escapeHtml(game.steam_url)}" target="_blank" rel="noopener noreferrer"
-                class="flex-1 text-center bg-blue-700/20 text-blue-400 hover:bg-blue-700/30 px-2 py-1.5 rounded text-xs transition font-medium">
-                <i class="fab fa-steam mr-1"></i>Steam
-               </a>`
-            : ''}
-          ${game.igdb_url
-            ? `<a href="${escapeHtml(game.igdb_url)}" target="_blank" rel="noopener noreferrer"
-                class="flex-1 text-center bg-purple-700/20 text-purple-400 hover:bg-purple-700/30 px-2 py-1.5 rounded text-xs transition font-medium">
-                <i class="fas fa-info-circle mr-1"></i>IGDB
-               </a>`
-            : ''}
+        <div class="mt-auto flex gap-2 pt-1">
+          ${primaryAction}
+          <a href="/lfg/create/?game=${encodedName}"
+             class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-center text-xs font-bold text-gray-300 hover:border-emerald-500/30 hover:text-emerald-300 transition"
+             title="Start a group for ${escapeHtml(game.name)}">
+            <i class="fas fa-plus mr-1"></i>Group
+          </a>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 border-t border-neutral-800 pt-2 text-[10px] font-semibold">
+          ${lfgCount ? `<a href="/lfg/?game=${encodedName}" class="text-emerald-400 hover:text-emerald-300">View groups</a>` : ''}
+          ${hostedCount ? `<a href="${escapeHtml(game.hosted_server_url)}" class="text-cyan-400 hover:text-cyan-300">Server details</a>` : ''}
+          ${game.steam_url ? `<a href="${escapeHtml(game.steam_url)}" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:text-blue-300"><i class="fab fa-steam mr-1"></i>Steam</a>` : ''}
+          ${game.igdb_url ? `<a href="${escapeHtml(game.igdb_url)}" target="_blank" rel="noopener noreferrer" class="text-purple-400 hover:text-purple-300">IGDB</a>` : ''}
         </div>
       </div>
-    </div>
+    </article>
   `;
 }
 
@@ -223,19 +535,89 @@ function _matchesPlatform(game, val) {
 
 function _isFree(game) {
   const p = String(game.price || '').toLowerCase().trim();
-  return p === '' || p === '0' || p === '0.0' || p === '0.00' || p === 'free';
+  return p === '0' || p === '0.0' || p === '0.00' || p === 'free' || p === 'free to play';
 }
+
+function _gameDiscoveryText(game) {
+  return [
+    game.name,
+    game.summary,
+    game.developer,
+    ...(game.genres || []),
+    ...(game.steam_tags || []),
+  ].filter(Boolean).join(' ').toLowerCase();
+}
+
+function _matchesDiscoveryMode(game) {
+  if (discoveryMode === 'play_together') return Number(game.play_together_count || 0) > 0;
+  if (discoveryMode === 'popular') {
+    return Number(game.questlog_member_count || 0) > 0 ||
+      Number(game.lfg_count || 0) > 0 ||
+      Number(game.community_count || 0) > 0;
+  }
+  if (discoveryMode === 'groups') return Number(game.lfg_count || 0) > 0;
+  if (discoveryMode === 'communities') {
+    return Number(game.community_count || 0) > 0 || Number(game.hosted_server_count || 0) > 0;
+  }
+  if (discoveryMode === 'fresh') return Boolean(game.is_fresh_find);
+  const text = _gameDiscoveryText(game);
+  if (discoveryMode === 'free') return _isFree(game);
+  if (discoveryMode === 'hidden') {
+    return Number(game.review_score || 0) >= 75 && Number(game.review_count || 0) > 0 && Number(game.review_count || 0) < 10000;
+  }
+  if (discoveryMode === 'coming') {
+    if (text.includes('coming soon') || text.includes('to be announced')) return true;
+    const released = new Date(game.release_date || '');
+    if (Number.isNaN(released.getTime())) return false;
+    const sixMonthsAgo = Date.now() - (183 * 86400000);
+    return released.getTime() >= sixMonthsAgo;
+  }
+  if (discoveryMode === 'for_you') {
+    const genreMatch = (game.genres || []).some(genre => viewerFavoriteGenres.has(String(genre).toLowerCase()));
+    const alreadySaved = viewerGameNames.has(String(game.name || '').toLowerCase());
+    const questlogSignal = Number(game.play_together_count || 0) +
+      Number(game.playing_count || 0) +
+      Number(game.lfg_count || 0) +
+      Number(game.community_count || 0);
+    return !alreadySaved && (genreMatch || questlogSignal > 0 || game.is_featured || Number(game.review_score || 0) >= 80);
+  }
+  return true;
+}
+
+function paintDiscoveryMode() {
+  discoveryMode = discoveryCopy[discoveryMode] ? discoveryMode : discoveryUrlDefaults.lane;
+  document.querySelectorAll('.discovery-mode').forEach(button => {
+    const active = button.dataset.mode === discoveryMode;
+    button.classList.toggle('border-indigo-500/35', active);
+    button.classList.toggle('bg-indigo-500/15', active);
+    button.classList.toggle('text-indigo-300', active);
+    button.classList.toggle('border-neutral-700', !active);
+    button.classList.toggle('bg-neutral-900', !active);
+    button.classList.toggle('text-gray-400', !active);
+    button.classList.toggle('font-bold', active);
+    button.classList.toggle('font-semibold', !active);
+  });
+  document.getElementById('resultHeading').textContent = discoveryCopy[discoveryMode][0];
+  document.getElementById('resultSummary').textContent = discoveryCopy[discoveryMode][1];
+}
+
+window.setDiscoveryMode = function(mode, historyMethod = 'push') {
+  discoveryMode = discoveryCopy[mode] ? mode : discoveryUrlDefaults.lane;
+  paintDiscoveryMode();
+  filterAndRender();
+  writeDiscoveryUrl(historyMethod);
+};
 
 function filterAndRender() {
   const search   = (document.getElementById('searchFilter').value || '').toLowerCase().trim();
   const genre    = genreSelect    ? genreSelect.getValue()    : '';
   const platform = platformSelect ? platformSelect.getValue() : '';
   const price    = priceSelect    ? priceSelect.getValue()    : '';
-  const sort     = sortSelect     ? sortSelect.getValue()     : 'newest';
+  const sort     = sortSelect     ? sortSelect.getValue()     : 'activity';
 
   let filtered = allGames.filter(g => {
-    if (search && !g.name.toLowerCase().includes(search) &&
-        !(g.summary && g.summary.toLowerCase().includes(search))) return false;
+    if (!_matchesDiscoveryMode(g)) return false;
+    if (search && !_gameDiscoveryText(g).includes(search)) return false;
     if (genre && !(g.genres || []).some(gg => gg.toLowerCase().includes(genre.toLowerCase()))) return false;
     if (!_matchesPlatform(g, platform)) return false;
     if (price === 'free' && !_isFree(g)) return false;
@@ -244,7 +626,20 @@ function filterAndRender() {
   });
 
   // Sort
-  if (sort === 'newest')  filtered.sort((a, b) => (b.found_at || 0) - (a.found_at || 0));
+  const activityScore = game =>
+    (Number(game.play_together_count || 0) * 4) +
+    (Number(game.playing_count || 0) * 2) +
+    Number(game.questlog_member_count || 0) +
+    (Number(game.lfg_count || 0) * 5) +
+    (Number(game.community_count || 0) * 3) +
+    (Number(game.hosted_server_count || 0) * 4);
+
+  if (['play_together', 'popular', 'groups', 'communities'].includes(discoveryMode)) {
+    filtered.sort((a, b) => activityScore(b) - activityScore(a));
+  } else if (discoveryMode === 'hidden' || discoveryMode === 'for_you') {
+    filtered.sort((a, b) => (b.review_score || 0) - (a.review_score || 0));
+  } else if (sort === 'activity') filtered.sort((a, b) => activityScore(b) - activityScore(a));
+  else if (sort === 'newest')  filtered.sort((a, b) => (b.found_at || 0) - (a.found_at || 0));
   else if (sort === 'name')    filtered.sort((a, b) => a.name.localeCompare(b.name));
   else if (sort === 'score')   filtered.sort((a, b) => (b.review_score || 0) - (a.review_score || 0));
   else if (sort === 'release') filtered.sort((a, b) => {
@@ -254,8 +649,10 @@ function filterAndRender() {
   });
 
   // Featured pinned at top (only in default / no active filters)
-  const featured = filtered.filter(g => g.is_featured);
-  const normal   = filtered.filter(g => !g.is_featured);
+  const featured = discoveryMode === 'fresh' ? filtered.filter(g => g.is_featured) : [];
+  const normal = discoveryMode === 'fresh'
+    ? filtered.filter(g => !g.is_featured)
+    : filtered;
 
   const featuredSection = document.getElementById('featuredSection');
   const featuredList    = document.getElementById('featuredList');
@@ -267,27 +664,138 @@ function filterAndRender() {
   }
 
   const count = document.getElementById('resultCount');
-  count.textContent = filtered.length === allGames.length
-    ? `${allGames.length} games`
-    : `${filtered.length} of ${allGames.length} games`;
+  const laneCount = filtered.length.toLocaleString();
+  if (discoveryMode === 'play_together') {
+    count.textContent = `${laneCount} ${filtered.length === 1 ? 'game' : 'games'} ready to play together`;
+  } else if (discoveryMode === 'fresh') {
+    count.textContent = `${laneCount} Fresh ${filtered.length === 1 ? 'Find' : 'Finds'}`;
+  } else {
+    count.textContent = `${laneCount} ${filtered.length === 1 ? 'game' : 'games'}`;
+  }
 
   const container = document.getElementById('gamesList');
   if (!normal.length) {
-    const msg = allGames.length ? 'No games match your filters.' : 'Games curated by the community will appear here.';
+    const msg = allGames.length
+      ? 'No games match this discovery lane and your current filters.'
+      : 'No discovery results have been loaded in this environment yet.';
     container.innerHTML = `
-      <div class="col-span-full text-center text-gray-500 py-16">
-        <i class="fas fa-gamepad text-5xl mb-4 opacity-40"></i>
-        <p class="text-lg mb-1">${featured.length ? '' : 'No games found'}</p>
-        <p class="text-sm">${msg}</p>
+      <div class="col-span-full rounded-2xl border border-dashed border-neutral-800 bg-neutral-900/35 px-6 py-14 text-center text-gray-500">
+        <i class="fas fa-compass text-4xl mb-4 text-gray-700"></i>
+        <p class="text-lg font-bold text-white">${featured.length ? 'Featured games are shown above' : 'Nothing in this lane yet'}</p>
+        <p class="mx-auto mt-1 max-w-lg text-sm">${msg}</p>
+        <div class="mt-5 flex flex-wrap justify-center gap-2">
+          <button type="button" data-discovery-mode="popular" class="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-500 transition">Show popular games</button>
+          <a href="/gamesuggest/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-bold text-gray-300 hover:text-white transition">Suggest a game</a>
+        </div>
       </div>`;
+    observeSteamArtwork();
     return;
   }
   container.innerHTML = normal.map(g => buildCard(g)).join('');
+  observeSteamArtwork();
 }
+
+function _csrfToken() {
+  const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
+window.setPlayTogether = async function(gameId, button) {
+  const game = allGames.find(value => String(value.id) === String(gameId));
+  if (!game || !button || button.disabled) return;
+  button.disabled = true;
+  button.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i>Saving';
+  try {
+    const response = await fetch('/api/library/add/', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': _csrfToken()},
+      body: JSON.stringify({
+        name: game.name,
+        status: 'play_together',
+        steam_app_id: game.steam_app_id || null,
+        igdb_id: game.igdb_id || null,
+        cover_url: game.cover_url || game.header_url || null,
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || 'Could not save game');
+    viewerGameNames.add(String(game.name || '').toLowerCase());
+    button.innerHTML = '<i class="fas fa-check mr-1"></i>Looking to play';
+    button.className = 'flex-1 rounded-lg bg-emerald-600/20 px-3 py-2 text-xs font-bold text-emerald-300';
+    await loadGames(true);
+  } catch (error) {
+    button.disabled = false;
+    button.innerHTML = '<i class="fas fa-rotate mr-1"></i>Try again';
+    button.title = error.message;
+  }
+};
+
+window.showInterestedPlayers = async function(gameId) {
+  const game = allGames.find(value => String(value.id) === String(gameId));
+  if (!game) return;
+  const modal = document.getElementById('interestedPlayersModal');
+  const list = document.getElementById('interestedPlayersList');
+  const actions = document.getElementById('interestedPlayersActions');
+  document.getElementById('interestedPlayersTitle').textContent = `Ready for ${game.name}`;
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  list.innerHTML = '<div class="py-8 text-center text-gray-500"><i class="fas fa-circle-notch fa-spin mr-2"></i>Loading members</div>';
+  actions.innerHTML = `
+    <a href="/lfg/create/?game=${encodeURIComponent(game.name)}" class="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-center text-xs font-bold text-white hover:bg-emerald-500 transition">
+      <i class="fas fa-plus mr-1"></i>Start a group
+    </a>
+    <a href="/lfg/?game=${encodeURIComponent(game.name)}" class="flex-1 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-center text-xs font-bold text-gray-300 hover:text-white transition">
+      View open groups
+    </a>`;
+  const params = new URLSearchParams();
+  if (game.steam_app_id) params.set('steam_app_id', game.steam_app_id);
+  else if (game.igdb_id) params.set('igdb_id', game.igdb_id);
+  else params.set('name', game.name);
+  try {
+    const response = await fetch(`/api/library/play-together/?${params.toString()}`, {credentials: 'same-origin'});
+    const responseType = response.headers.get('content-type') || '';
+    if (!responseType.includes('application/json')) {
+      throw new Error('Could not load members. Please try again.');
+    }
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || 'Could not load members');
+    if (!data.members.length) {
+      list.innerHTML = '<p class="py-8 text-center text-sm text-gray-500">No discoverable members are listed yet.</p>';
+      return;
+    }
+    list.innerHTML = data.members.map(member => `
+      <a href="/u/${encodeURIComponent(member.username)}/" class="flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-900/70 p-3 hover:border-indigo-500/30 transition">
+        ${member.avatar_url
+          ? `<img src="${escapeHtml(member.avatar_url)}" alt="" class="h-11 w-11 rounded-full object-cover">`
+          : `<span class="flex h-11 w-11 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-black text-indigo-300">${escapeHtml((member.display_name || '?').slice(0, 2).toUpperCase())}</span>`}
+        <span class="min-w-0 flex-1">
+          <span class="block truncate text-sm font-bold text-white">${escapeHtml(member.display_name)}</span>
+          <span class="block truncate text-xs text-gray-500">@${escapeHtml(member.username)}</span>
+        </span>
+        <i class="fas fa-chevron-right text-xs text-gray-700"></i>
+      </a>`).join('');
+  } catch (error) {
+    list.innerHTML = `<p class="py-8 text-center text-sm text-red-400">${escapeHtml(error.message)}</p>`;
+  }
+};
+
+window.closeInterestedPlayers = function() {
+  const modal = document.getElementById('interestedPlayersModal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+};
+
+document.getElementById('interestedPlayersModal').addEventListener('click', event => {
+  if (event.target.id === 'interestedPlayersModal') closeInterestedPlayers();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeInterestedPlayers();
+});
 
 // ── Genre select (built from data) ────────────────────────────────────────────
 
-function buildGenreSelect(games) {
+function buildGenreSelect(games, selected = '') {
   const seen = new Set();
   games.forEach(g => (g.genres || []).forEach(gg => seen.add(gg)));
   const sorted = [...seen].sort();
@@ -296,21 +804,38 @@ function buildGenreSelect(games) {
     container: '#genreFilterContainer',
     name: 'genreFilter',
     items,
-    selected: '',
+    selected,
     color: 'green',
-    onSelect: filterAndRender,
+    onSelect: handleDiscoveryFilterChange,
   });
+}
+
+function handleDiscoveryFilterChange() {
+  filterAndRender();
+  if (!suppressDiscoveryHistory) writeDiscoveryUrl('push');
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 
-async function loadGames() {
+async function loadGames(refreshOnly = false, initialState = null) {
   try {
     const resp = await fetch('{% url "questlog_web_api_games" %}');
     const data = await resp.json();
     allGames = data.games || [];
-    buildGenreSelect(allGames);
+    const catalogCount = document.getElementById('catalogCount');
+    if (catalogCount) {
+      catalogCount.textContent = `${allGames.length.toLocaleString()} searchable games`;
+    }
+    if (!refreshOnly) buildGenreSelect(allGames, initialState ? initialState.genre : '');
+    if (!refreshOnly && discoveryMode === 'play_together' &&
+        !(initialState && initialState.hasExplicitLane) &&
+        !allGames.some(game => Number(game.play_together_count || 0) > 0)) {
+      setDiscoveryMode('popular', 'replace');
+      return;
+    }
+    paintDiscoveryMode();
     filterAndRender();
+    if (!refreshOnly) writeDiscoveryUrl('replace');
   } catch (err) {
     console.error('Failed to load games:', err);
     document.getElementById('gamesList').innerHTML = `
@@ -322,6 +847,10 @@ async function loadGames() {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
+  const initialState = readDiscoveryUrlState();
+  discoveryMode = initialState.lane;
+  document.getElementById('searchFilter').value = initialState.q;
+
   platformSelect = createCustomSelect({
     container: '#platformFilterContainer',
     name: 'platformFilter',
@@ -334,9 +863,9 @@ document.addEventListener('DOMContentLoaded', function() {
       { value: 'mac',         label: 'Mac' },
       { value: 'linux',       label: 'Linux' },
     ],
-    selected: '',
+    selected: initialState.platform,
     color: 'green',
-    onSelect: filterAndRender,
+    onSelect: handleDiscoveryFilterChange,
   });
 
   priceSelect = createCustomSelect({
@@ -347,27 +876,47 @@ document.addEventListener('DOMContentLoaded', function() {
       { value: 'free', label: 'Free' },
       { value: 'paid', label: 'Paid' },
     ],
-    selected: '',
+    selected: initialState.price,
     color: 'green',
-    onSelect: filterAndRender,
+    onSelect: handleDiscoveryFilterChange,
   });
 
   sortSelect = createCustomSelect({
     container: '#sortFilterContainer',
     name: 'sortFilter',
     items: [
+      { value: 'activity', label: 'QuestLog Activity' },
       { value: 'newest',  label: 'Newest Found' },
       { value: 'name',    label: 'Name A-Z' },
       { value: 'score',   label: 'Review Score' },
       { value: 'release', label: 'Release Date' },
     ],
-    selected: 'newest',
+    selected: initialState.sort,
     color: 'green',
-    onSelect: filterAndRender,
+    onSelect: handleDiscoveryFilterChange,
   });
 
-  document.getElementById('searchFilter').addEventListener('input', filterAndRender);
-  loadGames();
+  document.getElementById('searchFilter').addEventListener('input', () => {
+    filterAndRender();
+    window.clearTimeout(discoverySearchUrlTimer);
+    discoverySearchUrlTimer = window.setTimeout(() => writeDiscoveryUrl('replace'), 250);
+  });
+  document.addEventListener('click', event => {
+    const modeButton = event.target.closest('[data-discovery-mode]');
+    if (modeButton) {
+      setDiscoveryMode(modeButton.dataset.discoveryMode);
+      return;
+    }
+    const actionButton = event.target.closest('[data-discovery-action]');
+    if (!actionButton) return;
+    if (actionButton.dataset.discoveryAction === 'close-players') closeInterestedPlayers();
+    if (actionButton.dataset.discoveryAction === 'show-players') showInterestedPlayers(actionButton.dataset.gameId);
+    if (actionButton.dataset.discoveryAction === 'play-together') setPlayTogether(actionButton.dataset.gameId, actionButton);
+  });
+  window.addEventListener('popstate', restoreDiscoveryUrlState);
+  window.addEventListener('hashchange', restoreDiscoveryUrlState);
+  paintDiscoveryMode();
+  loadGames(false, initialState);
 });
 </script>
 {% endblock %}

@@ -5,6 +5,7 @@ from django.test import SimpleTestCase
 from app.questlog_web.views_admin import (
     _qc_client_config,
     _qc_extract_amp_server_password,
+    _qc_legacy_guild_link,
 )
 
 
@@ -56,3 +57,14 @@ class QuestControlAmpPasswordSyncTests(SimpleTestCase):
         self.assertNotIn('server_password', public_config)
         self.assertEqual(public_config['show_password'], 1)
         self.assertIn('server_password', config)
+
+    def test_legacy_guild_link_prefers_discord_when_both_are_linked(self):
+        self.assertEqual(
+            _qc_legacy_guild_link('discord-1', 'fluxer-1'),
+            ('discord-1', 'discord'),
+        )
+        self.assertEqual(
+            _qc_legacy_guild_link(None, 'fluxer-1'),
+            ('fluxer-1', 'fluxer'),
+        )
+        self.assertEqual(_qc_legacy_guild_link(None, None), (None, None))

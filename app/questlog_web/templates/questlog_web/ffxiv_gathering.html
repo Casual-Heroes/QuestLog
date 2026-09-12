@@ -1,6 +1,6 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
-{% block title %}Gathering Timers - FFXIV Tools | Casual Heroes{% endblock %}
+{% block title %}Gathering Timers - FFXIV Tools | QuestLog{% endblock %}
 
 {% block web_content %}
 <div class="p-4 sm:p-6 max-w-7xl mx-auto">
@@ -65,13 +65,13 @@
   <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-4 mb-5 flex flex-wrap gap-3 items-center">
     <!-- Job filter -->
     <div class="flex items-center gap-1.5">
-      <button onclick="setFilter('job','all')" id="fj-all"
+      <button type="button" data-gather-filter="job" data-gather-value="all" id="fj-all"
               class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">All Jobs</button>
-      <button onclick="setFilter('job','BTN')" id="fj-BTN"
+      <button type="button" data-gather-filter="job" data-gather-value="BTN" id="fj-BTN"
               class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
         <i class="fas fa-seedling mr-1 text-green-400"></i>BTN
       </button>
-      <button onclick="setFilter('job','MIN')" id="fj-MIN"
+      <button type="button" data-gather-filter="job" data-gather-value="MIN" id="fj-MIN"
               class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
         <i class="fas fa-hammer mr-1 text-yellow-400"></i>MIN
       </button>
@@ -79,27 +79,27 @@
     <div class="w-px h-5 bg-neutral-700"></div>
     <!-- Type filter -->
     <div class="flex items-center gap-1.5">
-      <button onclick="setFilter('type','all')" id="ft-all"
+      <button type="button" data-gather-filter="type" data-gather-value="all" id="ft-all"
               class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">All Types</button>
-      <button onclick="setFilter('type','Unspoiled')" id="ft-Unspoiled"
+      <button type="button" data-gather-filter="type" data-gather-value="Unspoiled" id="ft-Unspoiled"
               class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Unspoiled</button>
-      <button onclick="setFilter('type','Legendary')" id="ft-Legendary"
+      <button type="button" data-gather-filter="type" data-gather-value="Legendary" id="ft-Legendary"
               class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
         <i class="fas fa-book mr-1 text-amber-400"></i>Legendary
       </button>
-      <button onclick="setFilter('type','Ephemeral')" id="ft-Ephemeral"
+      <button type="button" data-gather-filter="type" data-gather-value="Ephemeral" id="ft-Ephemeral"
               class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Ephemeral</button>
     </div>
     <div class="w-px h-5 bg-neutral-700"></div>
     <!-- Status filter -->
     <div class="flex items-center gap-1.5">
-      <button onclick="setFilter('status','all')" id="fs-all"
+      <button type="button" data-gather-filter="status" data-gather-value="all" id="fs-all"
               class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">All</button>
-      <button onclick="setFilter('status','active')" id="fs-active"
+      <button type="button" data-gather-filter="status" data-gather-value="active" id="fs-active"
               class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
         <span class="w-1.5 h-1.5 rounded-full bg-green-400 inline-block mr-1"></span>Active
       </button>
-      <button onclick="setFilter('status','soon')" id="fs-soon"
+      <button type="button" data-gather-filter="status" data-gather-value="soon" id="fs-soon"
               class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
         <span class="w-1.5 h-1.5 rounded-full bg-yellow-400 inline-block mr-1"></span>Soon
       </button>
@@ -107,7 +107,7 @@
     <!-- Search -->
     <div class="ml-auto">
       <input type="text" id="node-search" placeholder="Search item or zone..."
-             oninput="renderNodes()"
+             data-gather-search
              class="bg-neutral-800 border border-neutral-700 text-white text-xs rounded-lg px-3 py-1.5 w-48 focus:outline-none focus:border-green-500/60 placeholder-gray-600">
     </div>
   </div>
@@ -130,7 +130,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const ET_MULT = 3600 / 175; // real ms -> ET seconds multiplier
 
 function getET() {
@@ -356,9 +356,20 @@ document.addEventListener('DOMContentLoaded', function() {
       document.getElementById('node-list').innerHTML = '<p class="text-red-400 text-sm">Failed to load node data.</p>';
     });
 });
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-gather-filter]');
+  if (button) {
+    setFilter(button.dataset.gatherFilter, button.dataset.gatherValue);
+  }
+});
+
+document.addEventListener('input', (event) => {
+  if (event.target.matches('[data-gather-search]')) renderNodes();
+});
 </script>
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .filter-btn { border: 1px solid transparent; }
 .filter-btn:hover { opacity: 0.85; }
 </style>

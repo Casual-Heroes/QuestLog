@@ -4,7 +4,12 @@
 {% block title %}Settings - QuestLog{% endblock %}
 
 {% block web_content %}
-<script>
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-75de3f2e9f3e] { width:24px;height:24px;border-radius:4px }
+</style>
+
+<script nonce="{{ request.csp_nonce }}">
   const CSRF_TOKEN = '{{ csrf_token }}';
 </script>
 
@@ -52,7 +57,7 @@
       <!-- Fluxer -->
       <div class="flex items-center justify-between p-3 bg-neutral-800/60 rounded-lg border border-neutral-700">
         <div class="flex items-center gap-3">
-          <img src="/static/img/siteassets/fluxer-favicon.png" alt="Fluxer" style="width:24px;height:24px;border-radius:4px">
+          <img src="/static/img/siteassets/fluxer-favicon.png" alt="Fluxer" data-csp-style-75de3f2e9f3e>
           <div>
             <div class="text-sm font-semibold text-white">Fluxer</div>
             {% if web_user.fluxer_id %}
@@ -106,8 +111,8 @@
         <div>
           <label class="text-sm text-gray-400 block mb-1">Upload an image</label>
           <div class="flex items-center gap-2">
-            <input type="file" id="avatarFileInput" accept="image/*" class="hidden" onchange="uploadAvatarFile(this)">
-            <button onclick="document.getElementById('avatarFileInput').click()"
+            <input type="file" id="avatarFileInput" accept="image/*" class="hidden" data-csp-change="uploadAvatarFile(this)">
+            <button data-open-file-input="avatarFileInput"
                     class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg text-sm transition">
               <i class="fas fa-upload mr-2"></i>Choose File
             </button>
@@ -117,13 +122,13 @@
         <!-- Pull from linked accounts -->
         <div class="flex flex-wrap gap-2">
           {% if web_user.steam_avatar %}
-          <button onclick="pullAvatar('steam')"
+          <button data-csp-click="pullAvatar('steam')"
                   class="flex items-center gap-2 bg-blue-900/30 hover:bg-blue-900/50 border border-blue-800/40 text-blue-300 px-3 py-2 rounded-lg text-sm transition">
             <i class="fab fa-steam"></i>Use Steam Avatar
           </button>
           {% endif %}
           {% if web_user.discord_id %}
-          <button onclick="pullAvatar('discord')"
+          <button data-csp-click="pullAvatar('discord')"
                   class="flex items-center gap-2 bg-indigo-900/30 hover:bg-indigo-900/50 border border-indigo-800/40 text-indigo-300 px-3 py-2 rounded-lg text-sm transition">
             <i class="fab fa-discord"></i>Use Discord Avatar
           </button>
@@ -143,21 +148,21 @@
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="showSteamProfile"
                {% if web_user.show_steam_profile %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-green-500 focus:ring-green-500">
         <span class="text-sm text-gray-300">Show my Steam profile link on my profile</span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="showActivity"
                {% if web_user.show_activity %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-green-500 focus:ring-green-500">
         <span class="text-sm text-gray-300">Show my recent activity (groups joined, etc.)</span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="allowMessages"
                {% if web_user.allow_messages %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-green-500 focus:ring-green-500">
         <span class="text-sm text-gray-300">Allow other users to message me</span>
       </label>
@@ -165,7 +170,7 @@
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="showAsChampion"
                {% if web_user.show_as_champion %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-amber-500 focus:ring-amber-500">
         <span class="text-sm text-gray-300">
           <i class="fas fa-shield-alt text-amber-400 mr-1"></i>
@@ -188,35 +193,35 @@
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="tickerShowLive"
                {% if web_user.ticker_show_live %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-indigo-500 focus:ring-indigo-500">
         <span class="text-sm text-gray-300">Show when I go live <span class="text-gray-500">(Twitch / YouTube)</span></span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="tickerShowPlaying"
                {% if web_user.ticker_show_playing %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-indigo-500 focus:ring-indigo-500">
         <span class="text-sm text-gray-300">Show when I start playing a game</span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="tickerShowPosts"
                {% if web_user.ticker_show_posts %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-indigo-500 focus:ring-indigo-500">
         <span class="text-sm text-gray-300">Show when I create a post</span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="tickerShowFollows"
                {% if web_user.ticker_show_follows %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-indigo-500 focus:ring-indigo-500">
         <span class="text-sm text-gray-300">Show when I follow someone</span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="tickerShowLfg"
                {% if web_user.ticker_show_lfg %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-indigo-500 focus:ring-indigo-500">
         <span class="text-sm text-gray-300">Show LFG activity <span class="text-gray-500">(creating, joining, or leaving groups)</span></span>
       </label>
@@ -237,42 +242,42 @@
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="notifyFollows"
                {% if web_user.notify_follows %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-yellow-500 focus:ring-yellow-500">
         <span class="text-sm text-gray-300">Someone follows me</span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="notifyLikes"
                {% if web_user.notify_likes %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-yellow-500 focus:ring-yellow-500">
         <span class="text-sm text-gray-300">Someone likes my post</span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="notifyComments"
                {% if web_user.notify_comments %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-yellow-500 focus:ring-yellow-500">
         <span class="text-sm text-gray-300">Comment or reply on my content</span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="notifyCommentLikes"
                {% if web_user.notify_comment_likes %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-yellow-500 focus:ring-yellow-500">
         <span class="text-sm text-gray-300">Someone likes my comment</span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="notifyShares"
                {% if web_user.notify_shares %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-yellow-500 focus:ring-yellow-500">
         <span class="text-sm text-gray-300">Someone shares my post</span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="notifyMentions"
                {% if web_user.notify_mentions %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-yellow-500 focus:ring-yellow-500">
         <span class="text-sm text-gray-300">Someone mentions me (<span class="text-gray-500">@you</span>)</span>
       </label>
@@ -284,28 +289,28 @@
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="notifyLfgJoin"
                {% if web_user.notify_lfg_join %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-yellow-500 focus:ring-yellow-500">
         <span class="text-sm text-gray-300">Someone joins my LFG group</span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="notifyLfgLeave"
                {% if web_user.notify_lfg_leave %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-yellow-500 focus:ring-yellow-500">
         <span class="text-sm text-gray-300">Someone leaves my LFG group</span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="notifyLfgFull"
                {% if web_user.notify_lfg_full %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-yellow-500 focus:ring-yellow-500">
         <span class="text-sm text-gray-300">My LFG group is full</span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="notifyNowPlaying"
                {% if web_user.notify_now_playing %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-yellow-500 focus:ring-yellow-500">
         <span class="text-sm text-gray-300">Someone I follow starts playing a game</span>
       </label>
@@ -317,21 +322,21 @@
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="notifyGiveaways"
                {% if web_user.notify_giveaways %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-yellow-500 focus:ring-yellow-500">
         <span class="text-sm text-gray-300">New giveaway launched</span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="notifyCommunity"
                {% if web_user.notify_community_join %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-yellow-500 focus:ring-yellow-500">
         <span class="text-sm text-gray-300">New member joins my community</span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer">
         <input type="checkbox" id="notifyLevelUp"
                {% if web_user.notify_level_up %}checked{% endif %}
-               onchange="saveUserPrefs()"
+               data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-yellow-500 focus:ring-yellow-500">
         <span class="text-sm text-gray-300">Level up <span class="text-gray-500">(XP milestones)</span></span>
       </label>
@@ -349,7 +354,7 @@
       <input id="inviteLinkInput" type="text" readonly
              class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-gray-300 focus:outline-none select-all"
              value="Loading…">
-      <button onclick="copyInviteLink()"
+      <button data-csp-click="copyInviteLink()"
               class="flex-shrink-0 bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2">
         <i class="fas fa-copy" id="copyIcon"></i><span id="copyLabel">Copy</span>
       </button>
@@ -383,7 +388,7 @@
         <p class="text-white font-medium text-sm">Delete Account</p>
         <p class="text-gray-400 text-xs">Permanently delete your account and all associated data. This cannot be undone.</p>
       </div>
-      <button onclick="showDeleteConfirm()" id="deleteAccountBtn"
+      <button data-csp-click="showDeleteConfirm()" id="deleteAccountBtn"
               class="bg-red-600/20 hover:bg-red-600/30 text-red-400 px-4 py-2 rounded-lg text-sm font-medium transition border border-red-600/30">
         <i class="fas fa-trash mr-1"></i>Delete Account
       </button>
@@ -398,11 +403,11 @@
       <input type="text" id="deleteConfirmInput" placeholder="Type your username…"
              class="w-full bg-neutral-800 border border-red-800/50 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-red-500">
       <div class="flex gap-3">
-        <button onclick="executeDeleteAccount()" id="executeDeleteBtn"
+        <button data-csp-click="executeDeleteAccount()" id="executeDeleteBtn"
                 class="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition">
           <i class="fas fa-trash mr-1"></i>Permanently Delete My Account
         </button>
-        <button onclick="hideDeleteConfirm()"
+        <button data-csp-click="hideDeleteConfirm()"
                 class="bg-neutral-700 hover:bg-neutral-600 text-gray-300 px-4 py-2 rounded-lg text-sm transition">
           Cancel
         </button>
@@ -412,7 +417,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 async function uploadAvatarFile(input) {
   if (!input.files || !input.files[0]) return;
   const file = input.files[0];
@@ -425,7 +430,11 @@ async function uploadAvatarFile(input) {
   const formData = new FormData();
   formData.append('image', file);
   try {
-    const res = await csrfFetch('/api/upload/avatar/', { method: 'POST', body: formData });
+    const res = await csrfFetch('/api/upload/avatar/', {
+      method: 'POST',
+      headers: { 'Accept': 'application/json' },
+      body: formData,
+    });
     const data = await res.json();
     if (data.avatar_url) {
       document.getElementById('avatarPreviewWrap').innerHTML =

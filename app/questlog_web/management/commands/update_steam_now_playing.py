@@ -16,6 +16,8 @@ from django.core.management.base import BaseCommand
 
 from app.db import get_db_session
 from app.questlog_web.models import WebUser
+from app.security_logging import safe_exception_summary
+from app.utils.secure_http import steam_api_get
 
 GAME_LAUNCH_COOLDOWN = 1800  # 30 minutes between XP awards for game launches
 
@@ -34,15 +36,17 @@ def _fetch_now_playing_batch(steam_ids: list[str]) -> dict[str, str | None]:
     """
     url = f'{STEAM_API_URL}/ISteamUser/GetPlayerSummaries/v2/'
     params = {
-        'key': STEAM_API_KEY,
         'steamids': ','.join(steam_ids),
     }
     try:
-        resp = requests.get(url, params=params, timeout=10)
+        resp = steam_api_get(url, STEAM_API_KEY, params=params, timeout=10)
         resp.raise_for_status()
         players = resp.json().get('response', {}).get('players', [])
-    except requests.RequestException as exc:
-        logger.error('update_steam_now_playing: API request failed: %s', exc)
+    except (requests.RequestException, ValueError) as exc:
+        logger.error(
+            'update_steam_now_playing: API request failed: %s',
+            safe_exception_summary(exc),
+        )
         return {}
 
     result = {}
@@ -195,7 +199,7 @@ class Command(BaseCommand):
             # award_xp() uses get_db_session() internally (scoped_session = same
             # thread-local session), so calling it inside the outer session would
             # close the shared session mid-flight and silently discard our writes.
-            xp_queue = []     # list of (user_id, username, last_launched_at)
+            xp_queue = []     # list of (user_id, username, appid, last_launched_at)
             status_queue = [] # list of (user_id, username, access_token_enc, refresh_token_enc, expires_at, status_text)
 
             with get_db_session() as db:
@@ -216,7 +220,7 @@ class Command(BaseCommand):
                                 now_ts = int(time.time())
                                 last = u.last_game_launched_at or 0
                                 if now_ts - last >= GAME_LAUNCH_COOLDOWN:
-                                    xp_queue.append((u.id, u.username, now_ts))
+                                    xp_queue.append((u.id, u.username, game_appid, now_ts))
                                     u.last_game_launched_at = now_ts
                         else:
                             cleared += 1
@@ -237,9 +241,14 @@ class Command(BaseCommand):
 
             # Award XP outside the session (award_xp opens its own session)
             from app.questlog_web.helpers import award_xp
-            for uid, uname, launch_ts in xp_queue:
+            for uid, uname, appid, launch_ts in xp_queue:
                 try:
-                    award_xp(uid, 'steam_game_launch', source='steam', ref_id=None)
+                    award_xp(
+                        uid,
+                        'steam_game_launch',
+                        source='steam',
+                        ref_id=f'{appid or "unknown"}:{launch_ts // GAME_LAUNCH_COOLDOWN}',
+                    )
                     self.stdout.write(f'    -> +2 XP game launch for {uname}')
                 except Exception as xp_exc:
                     logger.warning(f'update_steam_now_playing: XP award failed for {uid}: {xp_exc}')

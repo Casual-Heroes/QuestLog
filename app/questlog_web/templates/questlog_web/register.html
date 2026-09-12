@@ -1,531 +1,836 @@
 {% extends "questlog_web/base_web.html" %}
-{% load static %}
-
-{% block title %}Create Account - QuestLog{% endblock %}
-{% block og_title %}Create Account - QuestLog{% endblock %}
-{% block og_description %}Create your Casual Heroes QuestLog account.{% endblock %}
+{% block title %}Create Your Free QuestLog{% endblock %}
+{% block og_title %}Create Your Free QuestLog{% endblock %}
+{% block og_description %}Keep your builds, runs, progress, and gaming connections together in one free QuestLog.{% endblock %}
+{% block twitter_title %}Create Your Free QuestLog{% endblock %}
+{% block twitter_description %}Keep your builds, runs, progress, and gaming connections together in one free QuestLog.{% endblock %}
 
 {% block extra_css %}
-<style>
-.ql-login-page {
-    min-height: calc(100vh - 200px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 40px 16px;
-}
-@media (max-width: 640px) {
-    .ql-login-page { flex-direction: column !important; align-items: center !important; }
-    .ql-login-page > div:first-child { max-width: 100% !important; }
-}
-
-.ql-login-card {
-    background: #0f0f1a;
-    border: 1px solid #1e1e3a;
-    border-radius: 16px;
-    padding: 48px 40px;
-    width: 100%;
-    max-width: 440px;
-}
-
-.ql-login-logo {
-    font-size: 2.5rem;
-    margin-bottom: 8px;
-    text-align: center;
-}
-
-.ql-login-title {
-    font-size: 1.6rem;
-    font-weight: 800;
-    color: #fff;
-    margin-bottom: 6px;
-    text-align: center;
-}
-
-.ql-login-subtitle {
-    font-size: 0.9rem;
-    color: #6b7280;
-    margin-bottom: 32px;
-    text-align: center;
-}
-
-/* Form fields */
-.ql-field {
-    margin-bottom: 16px;
-}
-
-.ql-field label {
-    display: block;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: #9ca3af;
-    margin-bottom: 6px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-.ql-field input {
-    width: 100%;
-    padding: 11px 14px;
-    background: #111827;
-    border: 1px solid #1f2937;
-    border-radius: 8px;
-    color: #e5e7eb;
-    font-size: 0.95rem;
-    outline: none;
-    transition: border-color 0.15s ease;
-    box-sizing: border-box;
-}
-
-.ql-field input:focus {
-    border-color: #4f46e5;
-}
-
-.ql-field input::placeholder {
-    color: #4b5563;
-}
-
-.ql-field-hint {
-    font-size: 0.75rem;
-    color: #4b5563;
-    margin-top: 4px;
-}
-
-/* Submit button */
-.ql-btn-primary {
-    display: block;
-    width: 100%;
-    padding: 13px 20px;
-    background: #4f46e5;
-    color: #fff;
-    font-size: 1rem;
-    font-weight: 700;
-    border-radius: 10px;
-    border: none;
-    cursor: pointer;
-    transition: background 0.15s ease, transform 0.1s ease;
-    margin-top: 8px;
-    text-align: center;
-}
-
-.ql-btn-primary:hover {
-    background: #4338ca;
-    transform: translateY(-1px);
-}
-
-/* Messages */
-.ql-messages {
-    margin-bottom: 20px;
-}
-
-.ql-alert {
-    padding: 10px 14px;
-    border-radius: 8px;
-    font-size: 0.85rem;
-    margin-bottom: 8px;
-}
-
-.ql-alert-error   { background: rgba(220, 38, 38, 0.1); border: 1px solid rgba(220, 38, 38, 0.3); color: #fca5a5; }
-.ql-alert-success { background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); color: #6ee7b7; }
-.ql-alert-info    { background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.3); color: #93c5fd; }
-.ql-alert-warning { background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); color: #fcd34d; }
-
-.ql-footer-links {
-    font-size: 0.82rem;
-    color: #6b7280;
-    text-align: center;
-    margin-top: 20px;
-}
-
-.ql-footer-links a {
-    color: #6366f1;
-    text-decoration: none;
-}
-
-.ql-footer-links a:hover {
-    color: #818cf8;
-}
-
-@media (max-width: 480px) {
-    .ql-login-card { padding: 36px 20px; }
-}
-</style>
+{% include "questlog_web/partials/auth_shared_styles.html" %}
 {% endblock %}
 
 {% block web_content %}
-<div class="ql-login-page" style="align-items:flex-start;max-width:900px;margin:0 auto;gap:40px;flex-direction:row;flex-wrap:wrap;">
+<main class="auth-shell"
+      data-registration-intent="{{ registration_intent.key|default:'general' }}"
+      data-registration-game="{{ onboarding_game|default:'' }}"
+      data-registration-goal="{{ onboarding_goal|default:'' }}"
+      data-registration-destination="{{ onboarding_destination|default:'' }}"
+      data-registration-next="{{ next|default:'/discover/' }}">
+  <div class="auth-layout auth-register-layout">
+    {% include "questlog_web/partials/auth_promise.html" with auth_mode="register" %}
 
-  <!-- Left: What is QuestLog -->
-  <div style="flex:1;min-width:280px;max-width:400px;padding-top:8px;">
-    <div style="margin-bottom:24px;">
-      <p style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#6366f1;margin-bottom:8px;">Welcome to QuestLog</p>
-      <h2 style="font-size:1.8rem;font-weight:900;color:#fff;line-height:1.2;margin-bottom:12px;">Gaming, but with people who actually get it.</h2>
-      <p style="font-size:0.9rem;color:#9ca3af;line-height:1.6;">QuestLog is the web platform for Casual Heroes - a community built for working adults, parents, and gamers who grew up but never quite left Neverland.</p>
-    </div>
-
-    <div style="display:flex;flex-direction:column;gap:16px;">
-      <div style="display:flex;gap:12px;align-items:flex-start;">
-        <div style="width:36px;height:36px;border-radius:10px;background:rgba(99,102,241,0.15);border:1px solid rgba(99,102,241,0.3);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-          <i class="fas fa-users" style="color:#818cf8;font-size:14px;"></i>
-        </div>
-        <div>
-          <p style="color:#fff;font-weight:600;font-size:0.875rem;margin-bottom:2px;">Find Your Group</p>
-          <p style="color:#6b7280;font-size:0.8rem;line-height:1.5;">LFG system built for casual schedules. Post or join groups for any game, on any platform.</p>
-        </div>
-      </div>
-
-      <div style="display:flex;gap:12px;align-items:flex-start;">
-        <div style="width:36px;height:36px;border-radius:10px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-          <i class="fas fa-gamepad" style="color:#34d399;font-size:14px;"></i>
-        </div>
-        <div>
-          <p style="color:#fff;font-weight:600;font-size:0.875rem;margin-bottom:2px;">Your Gaming Identity</p>
-          <p style="color:#6b7280;font-size:0.8rem;line-height:1.5;">Profile, library, achievements, and a Legacy score that reflects your real contribution to the community.</p>
-        </div>
-      </div>
-
-      <div style="display:flex;gap:12px;align-items:flex-start;">
-        <div style="width:36px;height:36px;border-radius:10px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-          <i class="fas fa-rocket" style="color:#fbbf24;font-size:14px;"></i>
-        </div>
-        <div>
-          <p style="color:#fff;font-weight:600;font-size:0.875rem;margin-bottom:2px;">Indie Heroes</p>
-          <p style="color:#6b7280;font-size:0.8rem;line-height:1.5;">Discover indie games before they blow up. Devs share directly with gamers who actually care.</p>
-        </div>
-      </div>
-
-      <div style="display:flex;gap:12px;align-items:flex-start;">
-        <div style="width:36px;height:36px;border-radius:10px;background:rgba(139,92,246,0.15);border:1px solid rgba(139,92,246,0.3);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-          <i class="fas fa-shield-alt" style="color:#a78bfa;font-size:14px;"></i>
-        </div>
-        <div>
-          <p style="color:#fff;font-weight:600;font-size:0.875rem;margin-bottom:2px;">Real Communities</p>
-          <p style="color:#6b7280;font-size:0.8rem;line-height:1.5;">Browse gaming communities on Fluxer and Discord. Find your people or list your own for free.</p>
-        </div>
-      </div>
-      <a href="/soulslike/" style="display:flex;align-items:center;gap:12px;padding:12px;background:rgba(180,83,9,0.1);border:1px solid rgba(217,119,6,0.3);border-radius:12px;text-decoration:none;margin-top:4px;transition:border-color 0.15s;" onmouseover="this.style.borderColor='rgba(217,119,6,0.6)'" onmouseout="this.style.borderColor='rgba(217,119,6,0.3)'">
-        <div style="width:36px;height:36px;border-radius:8px;background:rgba(180,83,9,0.2);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-          <span style="font-size:1.1rem;">💀</span>
-        </div>
-        <div>
-          <p style="color:#fbbf24;font-weight:700;font-size:0.875rem;margin-bottom:2px;">SoulsLike Hub <span style="font-size:0.65rem;background:#92400e;color:#fcd34d;padding:1px 6px;border-radius:10px;margin-left:4px;">NEW</span></p>
-          <p style="color:#6b7280;font-size:0.78rem;line-height:1.4;">Boss tracker, character builder, death tracker, leaderboards and community guides for Elden Ring, ERR and more SoulsLike games.</p>
-        </div>
-        <span style="color:#92400e;margin-left:auto;flex-shrink:0;">›</span>
+    <section class="auth-card" aria-labelledby="register-heading">
+      <a href="{% url 'questlog_web_home' %}" class="auth-mobile-back-link">
+        <i class="fas fa-arrow-left" aria-hidden="true"></i>Explore QuestLog
       </a>
-    </div>
+      <div class="auth-card-mark"><i class="fas fa-gamepad" aria-hidden="true"></i></div>
+      <h2 id="register-heading">{{ registration_intent.card_title|default:"Create your QuestLog" }}</h2>
+      <p class="auth-card-subtitle">{{ registration_intent.card_subtitle|default:"Start with your games and unlock everything built around them." }}</p>
 
-  </div>
-
-  <!-- Right: Registration form -->
-  <div class="ql-login-card" style="flex-shrink:0;">
-
-    <div class="ql-login-logo">🎮</div>
-    <h1 class="ql-login-title">Create your account</h1>
-    <p class="ql-login-subtitle">Join the Casual Heroes community</p>
-
-    <!-- SSO buttons -->
-    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px">
-      <a href="{% url 'questlog_web_discord_sso' %}{% if next %}?next={{ next }}{% endif %}"
-         style="display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;background:#5865f2;color:#fff;font-weight:700;font-size:14px;border-radius:10px;text-decoration:none;transition:background 0.15s"
-         onmouseover="this.style.background='#4752c4'" onmouseout="this.style.background='#5865f2'">
-        <i class="fab fa-discord" style="font-size:18px"></i> Continue with Discord
-      </a>
-      <a href="{% url 'questlog_web_fluxer_sso' %}{% if next %}?next={{ next }}{% endif %}"
-         style="display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;background:#7c3aed;color:#fff;font-weight:700;font-size:14px;border-radius:10px;text-decoration:none;transition:background 0.15s"
-         onmouseover="this.style.background='#6d28d9'" onmouseout="this.style.background='#7c3aed'">
-        <img src="/static/img/siteassets/fluxer-favicon.png" alt="" style="width:18px;height:18px;border-radius:3px"> Continue with Fluxer
-      </a>
-    </div>
-
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px">
-      <div style="flex:1;height:1px;background:#1f2937"></div>
-      <span style="color:#4b5563;font-size:12px;font-weight:600">OR SIGN UP WITH EMAIL</span>
-      <div style="flex:1;height:1px;background:#1f2937"></div>
-    </div>
-
-    {% if messages %}
-    <div class="ql-messages">
-      {% for msg in messages %}
-      <div class="ql-alert ql-alert-{{ msg.tags }}">{{ msg }}</div>
-      {% endfor %}
-    </div>
-    {% endif %}
-
-    {% if registrations_disabled %}
-    <!-- Coming soon teaser -->
-    <div style="background: linear-gradient(135deg, rgba(99,102,241,0.12), rgba(139,92,246,0.12)); border: 1px solid rgba(99,102,241,0.4); border-radius: 12px; padding: 20px 24px; margin-bottom: 24px; text-align: center;">
-      <p style="color: #a78bfa; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; margin: 0 0 6px 0;">Public Beta 6/6/2026</p>
-      <p style="color: #fff; font-size: 1.15rem; font-weight: 800; margin: 0 0 8px 0;">QuestLog Early Access is open!</p>
-      <p style="color: #c4b5fd; font-size: 0.85rem; margin: 0 0 10px 0;">A social network built for gamers! Posts, profiles, game and streamer discovery, and more. Get in early.</p>
-      <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(99,102,241,0.2); border: 1px solid rgba(99,102,241,0.4); border-radius: 999px; padding: 5px 14px;">
-        <span style="width: 7px; height: 7px; border-radius: 50%; background: #818cf8; display: inline-block; animation: pulse 2s infinite;"></span>
-        <span style="color: #a5b4fc; font-size: 0.78rem; font-weight: 600;">Early access open now - Public beta June 6th</span>
+      {% if onboarding_game %}
+      <div class="auth-onboarding-choice">
+        <i class="fas fa-gamepad" aria-hidden="true"></i>
+        <span>You picked <strong>{{ onboarding_game }}</strong></span>
       </div>
-    </div>
+      {% endif %}
 
-    <!-- Invite code gate -->
-    <div id="invite-gate">
-      <p style="color: #9ca3af; font-size: 0.82rem; text-align: center; margin: 0 0 16px 0;">
-        Have an early access invite code? Enter it below to unlock registration.
-      </p>
-      <div class="ql-field">
-        <label for="gate-code-input">Invite Code</label>
-        <input type="text" id="gate-code-input" placeholder="XXXXXXXXXX" autocomplete="off" maxlength="16"
-          style="text-transform: uppercase; letter-spacing: 0.15em; font-family: monospace; font-size: 1.05rem;">
+      {% if registration_intent.return_note %}
+      <div class="auth-return-note">
+        <i class="fas fa-undo" aria-hidden="true"></i>
+        <span>{{ registration_intent.return_note }}</span>
       </div>
-      <p id="gate-error" style="color: #fca5a5; font-size: 0.82rem; margin: -8px 0 12px 0; display: none;"></p>
-      <button id="gate-submit" class="ql-btn-primary" style="margin-top: 0;">Unlock Early Access</button>
-      <!-- How to get a code -->
-      <div style="background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.25); border-radius: 10px; padding: 14px 18px; margin-top: 14px; display: flex; align-items: flex-start; gap: 12px;">
-        <span style="font-size: 1.2rem; flex-shrink: 0;">🎟</span>
-        <div>
-          <p style="color: #c4b5fd; font-size: 0.82rem; font-weight: 700; margin: 0 0 4px 0;">Don't have a code?</p>
-          <p style="color: #9ca3af; font-size: 0.78rem; margin: 0 0 8px 0;">Join our Fluxer or Discord server and run <code style="background:#1f2937;padding:1px 5px;border-radius:4px;color:#a5b4fc;">!invite</code> in any channel to get yours instantly.</p>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <a href="/bot/fluxer/" style="display: inline-flex; align-items: center; gap: 5px; background: rgba(124,58,237,0.2); border: 1px solid rgba(124,58,237,0.4); color: #c4b5fd; font-size: 0.75rem; font-weight: 600; padding: 5px 12px; border-radius: 6px; text-decoration: none;">
-              <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:0.7rem;height:0.7rem;object-fit:contain;vertical-align:middle;"> Join Fluxer
-            </a>
-            <a href="/bot/discord/" style="display: inline-flex; align-items: center; gap: 5px; background: rgba(88,101,242,0.2); border: 1px solid rgba(88,101,242,0.4); color: #a5b4fc; font-size: 0.75rem; font-weight: 600; padding: 5px 12px; border-radius: 6px; text-decoration: none;">
-              <i class="fab fa-discord" style="font-size: 0.7rem;"></i> Join Discord
-            </a>
-          </div>
+      {% endif %}
+
+      <div class="auth-sso">
+        <a id="registration-discord-link" class="auth-discord" data-registration-method="discord"
+           href="{% url 'questlog_web_discord_sso' %}?flow=register{% if next %}&amp;next={{ next|urlencode }}{% endif %}">
+          <i class="fab fa-discord" aria-hidden="true"></i>
+          {{ registration_intent.discord_cta|default:"Create My QuestLog with Discord" }}
+        </a>
+      </div>
+      <p class="auth-oauth-note"><i class="fas fa-lock" aria-hidden="true"></i>Discord is only used to create and sign in to your account. QuestLog cannot post as you or join servers for you.</p>
+
+      <details class="auth-email-option"{% if registrations_disabled or early_access_mode or messages or username or email %} open{% endif %}>
+        <summary>
+          <span><i class="fas fa-envelope" aria-hidden="true"></i>{% if registrations_disabled %}Use an invite code{% else %}Use email instead{% endif %}</span>
+          <small>{% if registrations_disabled %}Early access{% else %}About a minute{% endif %}</small>
+        </summary>
+        <div class="auth-email-body">
+
+      {% if messages %}
+      <div aria-live="polite">
+        {% for msg in messages %}
+        <div class="auth-alert auth-alert-{{ msg.tags }}">{{ msg }}</div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if registrations_disabled %}
+      <div class="auth-notice">
+        <strong>Early access registration</strong><br>
+        Enter an invite code to unlock account creation. You can get a code from the QuestLog team on Discord.
+      </div>
+
+      <div id="invite-gate">
+        <div class="auth-field">
+          <label for="gate-code-input">Invite code</label>
+          <input type="text" id="gate-code-input" class="auth-code-input"
+                 placeholder="XXXXXXXXXX" autocomplete="off" maxlength="16">
+        </div>
+        <p id="gate-error" class="auth-alert auth-alert-error" hidden></p>
+        <button id="gate-submit" class="auth-primary" type="button"
+                data-next="{{ next|default:'/discover/' }}">
+          <i class="fas fa-unlock-alt" aria-hidden="true"></i>
+          Unlock early access
+        </button>
+        <div class="auth-secondary-action">
+          <p>Need an invite? Join a community and run <code>!invite</code> in the bot chat.</p>
+          <a href="/bot/discord/"><i class="fab fa-discord" aria-hidden="true"></i> Join Discord</a>
         </div>
       </div>
-    </div>
-
-    {% else %}
-
-    {% if early_access_mode %}
-    <div style="background: linear-gradient(135deg, rgba(99,102,241,0.10), rgba(139,92,246,0.10)); border: 1px solid rgba(99,102,241,0.35); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: flex-start; gap: 12px;">
-      <span style="font-size: 1.4rem; flex-shrink: 0; line-height: 1;">🎟</span>
-      <div>
-        <p style="color: #c4b5fd; font-size: 0.82rem; font-weight: 700; margin: 0 0 2px 0;">Early Access Only</p>
-        <p style="color: #9ca3af; font-size: 0.77rem; margin: 0;">An invite code is required to create an account. Get yours in our <strong style="color: #a78bfa;">Fluxer</strong> or <strong style="color: #818cf8;">Discord</strong> community by running <code style="background:#1f2937;padding:1px 5px;border-radius:4px;color:#a5b4fc;">!invite</code> in the bot chat.</p>
-      </div>
-    </div>
-    {% endif %}
-
-    <form id="reg-form" method="post" action="{% url 'questlog_web_register' %}" autocomplete="on">
-      {% csrf_token %}
-
-      <!-- Anti-bot: timing (filled by JS on page load) -->
-      <input type="hidden" name="_ts" value="0">
-
-      <!-- Honeypot: bots fill every field; humans never see this -->
-      <div style="position:absolute;left:-9999px;top:-9999px;" aria-hidden="true">
-        <label for="id_website">Leave this blank</label>
-        <input type="text" id="id_website" name="website" tabindex="-1" autocomplete="off">
-      </div>
+      {% else %}
 
       {% if early_access_mode %}
-      <div class="ql-field">
-        <label for="id_invite_code">Invite Code</label>
-        <input type="text" id="id_invite_code" name="invite_code" value="{{ invite_code|default:'' }}"
-          placeholder="XXXXXXXXXX" autocomplete="off" maxlength="16"
-          style="text-transform: uppercase; letter-spacing: 0.15em; font-family: monospace; font-size: 1.05rem;">
-        <div class="ql-field-hint">Required during Early Access - get yours in our Fluxer or Discord community.</div>
+      <div class="auth-notice">
+        <strong>Early access</strong><br>
+        An invite code is required. Get yours in our Discord community by running <code>!invite</code> in the bot chat.
       </div>
       {% endif %}
 
-      <div class="ql-field">
-        <label for="id_username">Username</label>
-        <input type="text" id="id_username" name="username" value="{{ username|default:'' }}" placeholder="pick a username" autocomplete="username" autofocus required minlength="3" maxlength="30">
-        <div class="ql-field-hint">3–30 characters. Letters, numbers, hyphens, underscores.</div>
-      </div>
+      <form id="reg-form" method="post" action="{% url 'questlog_web_register' %}" autocomplete="on">
+        {% csrf_token %}
+        <input type="hidden" name="_ts" value="0">
+        <input type="hidden" name="next" value="{{ next|default:'/discover/' }}">
 
-      <div class="ql-field">
-        <label for="id_email">Email</label>
-        <input type="email" id="id_email" name="email" value="{{ email|default:'' }}" placeholder="you@example.com" autocomplete="email" required>
-      </div>
-
-      <div class="ql-field">
-        <label for="id_password">Password</label>
-        <div style="position:relative;">
-          <input type="password" id="id_password" name="password" placeholder="choose a strong password" autocomplete="new-password" required style="padding-right:44px;">
-          <button type="button" onclick="togglePw('id_password','pw-eye-1')" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1.1rem;line-height:1;" id="pw-eye-1" aria-label="Toggle password visibility">🙈</button>
+        <div class="auth-honeypot" aria-hidden="true">
+          <label for="id_website">Leave this blank</label>
+          <input type="text" id="id_website" name="website" tabindex="-1" autocomplete="off">
         </div>
-      </div>
 
-      <div class="ql-field">
-        <label for="id_password2">Confirm Password</label>
-        <div style="position:relative;">
-          <input type="password" id="id_password2" name="password2" placeholder="type it again" autocomplete="new-password" required style="padding-right:44px;">
-          <button type="button" onclick="togglePw('id_password2','pw-eye-2')" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1.1rem;line-height:1;" id="pw-eye-2" aria-label="Toggle password visibility">🙈</button>
+        {% if early_access_mode %}
+        <div class="auth-field">
+          <label for="id_invite_code">Invite code</label>
+          <input type="text" id="id_invite_code" name="invite_code" class="auth-code-input"
+                 value="{{ invite_code|default:'' }}" placeholder="XXXXXXXXXX"
+                 autocomplete="off" maxlength="16">
+          <div class="auth-field-hint">Get your invite from the QuestLog team on Discord.</div>
         </div>
-      </div>
+        {% endif %}
 
-      <!-- Indie dev toggle -->
-      <div style="margin: 18px 0 6px;">
-        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;">
-          <div id="dev-toggle-track" onclick="toggleDevSection()"
-            style="width:44px;height:24px;border-radius:12px;background:{% if is_dev %}#6d28d9{% else %}#3f3f46{% endif %};position:relative;transition:background 0.2s;flex-shrink:0;cursor:pointer;">
-            <div id="dev-toggle-thumb"
-              style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:3px;left:{% if is_dev %}23px{% else %}3px{% endif %};transition:left 0.2s;"></div>
+        <div class="auth-field">
+          <label for="id_username">Username</label>
+          <input type="text" id="id_username" name="username" value="{{ username|default:'' }}"
+                 placeholder="Pick a username" autocomplete="username" required minlength="3" maxlength="30"
+                 pattern="[A-Za-z0-9_-]{3,30}">
+          <div class="auth-field-hint">3-30 characters. Letters, numbers, hyphens, and underscores.</div>
+        </div>
+
+        <div class="auth-field">
+          <label for="id_email">Email</label>
+          <input type="email" id="id_email" name="email" value="{{ email|default:'' }}"
+                 placeholder="you@example.com" autocomplete="email" required>
+        </div>
+
+        <div class="auth-field">
+          <label for="id_password">Password</label>
+          <div class="auth-password-wrap">
+            <input type="password" id="id_password" name="password" placeholder="Choose a strong password"
+                   autocomplete="new-password" required minlength="12">
+            <button class="auth-password-toggle" type="button"
+                    data-password-target="id_password" aria-label="Show password">
+              <i class="fas fa-eye" aria-hidden="true"></i>
+            </button>
           </div>
-          <span style="font-size:0.88rem;color:#d4d4d8;font-weight:500;">I'm an indie game developer</span>
-        </label>
-        <input type="hidden" name="is_dev" id="is_dev_input" value="{% if is_dev %}1{% else %}0{% endif %}">
-      </div>
+          <ul class="auth-password-rules" aria-label="Password requirements">
+            <li data-password-rule="length"><i class="fas fa-check-circle" aria-hidden="true"></i>At least 12 characters</li>
+            <li data-password-rule="numeric"><i class="fas fa-check-circle" aria-hidden="true"></i>Not entirely numbers</li>
+            <li><i class="fas fa-info-circle" aria-hidden="true"></i>Avoid common passwords and personal information</li>
+          </ul>
+        </div>
 
-      <!-- Dev game submission section (revealed when toggle is on) -->
-      <div id="dev-game-section" style="display:{% if is_dev %}block{% else %}none{% endif %};background:#1c1c27;border:1px solid #4c1d95;border-radius:12px;padding:16px;margin-bottom:12px;">
-        <p style="font-size:0.8rem;color:#a78bfa;font-weight:600;margin:0 0 12px;text-transform:uppercase;letter-spacing:0.08em;">Your Game</p>
-        <div class="ql-field" style="margin-bottom:10px;">
-          <label for="dev_game_name" style="font-size:0.75rem;">Game Name</label>
-          <input type="text" id="dev_game_name" name="dev_game_name" value="{{ dev_game_name|default:'' }}" placeholder="e.g. Hollow Knight, Celeste..." maxlength="200">
+        <div class="auth-field">
+          <label for="id_password2">Confirm password</label>
+          <div class="auth-password-wrap">
+            <input type="password" id="id_password2" name="password2" placeholder="Type it again"
+                   autocomplete="new-password" required minlength="12">
+            <button class="auth-password-toggle" type="button"
+                    data-password-target="id_password2" aria-label="Show password">
+              <i class="fas fa-eye" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div id="password-match-status" class="auth-field-hint" aria-live="polite">Both passwords must match.</div>
         </div>
-        <div class="ql-field" style="margin-bottom:10px;">
-          <label for="dev_game_pitch" style="font-size:0.75rem;">Short Pitch <span style="color:#6b7280;font-weight:400;">(what makes it special?)</span></label>
-          <textarea id="dev_game_pitch" name="dev_game_pitch" placeholder="1-2 sentences. What is your game and what makes it stand out?" maxlength="1000" rows="3" style="width:100%;background:#0a0a0f;border:1px solid #3f3f46;border-radius:8px;padding:10px 12px;color:#f4f4f5;font-size:0.88rem;resize:vertical;">{{ dev_game_pitch|default:'' }}</textarea>
-        </div>
-        <div class="ql-field" style="margin-bottom:0;">
-          <label for="dev_game_link" style="font-size:0.75rem;">Steam or itch.io Link</label>
-          <input type="url" id="dev_game_link" name="dev_game_link" value="{{ dev_game_link|default:'' }}" placeholder="https://store.steampowered.com/app/... or https://yourname.itch.io/..." maxlength="500">
-        </div>
-        <p style="font-size:0.75rem;color:#6b7280;margin:10px 0 0;">Your game page goes live once approved. Fill it out fully after sign-up.</p>
-      </div>
 
-      {% if turnstile_site_key %}
-      <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" style="margin: 14px 0 6px;"></div>
+        <details class="auth-dev-options"{% if is_dev %} open{% endif %}>
+          <summary>Are you an indie developer?</summary>
+          <div class="auth-dev-options-body">
+            <label class="auth-dev-toggle">
+              <span id="dev-toggle-track" class="auth-dev-track{% if is_dev %} is-active{% endif %}">
+                <span class="auth-dev-thumb"></span>
+              </span>
+              <input id="dev-toggle-input" type="checkbox" class="auth-dev-checkbox"
+                     {% if is_dev %}checked{% endif %} aria-label="I am an indie game developer">
+              <span>I want to submit my game</span>
+            </label>
+            <input type="hidden" name="is_dev" id="is_dev_input" value="{% if is_dev %}1{% else %}0{% endif %}">
+
+            <div id="dev-game-section" class="auth-dev-panel{% if is_dev %} is-active{% endif %}">
+              <div class="auth-dev-panel-title">Introduce your game</div>
+              <div class="auth-field">
+                <label for="dev_game_name">Game name</label>
+                <input type="text" id="dev_game_name" name="dev_game_name" value="{{ dev_game_name|default:'' }}"
+                       placeholder="Your game" maxlength="200">
+              </div>
+              <div class="auth-field">
+                <label for="dev_game_pitch">Short pitch</label>
+                <textarea id="dev_game_pitch" name="dev_game_pitch" rows="3" maxlength="1000"
+                          placeholder="What is your game, and what makes it special?">{{ dev_game_pitch|default:'' }}</textarea>
+              </div>
+              <div class="auth-field">
+                <label for="dev_game_link">Steam or itch.io link</label>
+                <input type="url" id="dev_game_link" name="dev_game_link" value="{{ dev_game_link|default:'' }}"
+                       placeholder="https://..." maxlength="500">
+              </div>
+              <div class="auth-field-hint">Your game page goes live after approval. You can finish the full listing after sign-up.</div>
+            </div>
+          </div>
+        </details>
+
+        {% if turnstile_site_key %}
+        <div id="registration-turnstile" class="auth-turnstile" data-sitekey="{{ turnstile_site_key }}"></div>
+        {% endif %}
+
+        <button type="submit" class="auth-primary" id="reg-submit-btn"
+                data-default-label="{{ registration_intent.email_cta|default:'Create My QuestLog' }}">
+          <i class="fas fa-arrow-right" aria-hidden="true"></i>
+          <span>{{ registration_intent.email_cta|default:"Create My QuestLog" }}</span>
+        </button>
+      </form>
       {% endif %}
+        </div>
+      </details>
 
-      <button type="submit" class="ql-btn-primary" id="reg-submit-btn">Create Account</button>
-    </form>
+      <div class="auth-secondary-action">
+        <p>Already have a QuestLog?</p>
+        <a id="registration-sign-in-link" href="{% url 'questlog_web_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign in</a>
+      </div>
 
-    {% endif %}{# registrations_disabled #}
-
-    <p class="ql-footer-links" style="margin-top: 20px;">
-      Already have an account? <a href="{% url 'questlog_web_login' %}">Sign in</a>
-    </p>
-
-    <p class="ql-footer-links" style="margin-top: 24px; font-size: 0.78rem;">
-      By creating an account you agree to our
-      <a href="/privacy/">Privacy Policy</a> and
-      <a href="/terms/">Terms of Service</a>.
-    </p>
-
+      <p class="auth-footer">
+        By creating an account, you agree to our
+        <a href="/privacy/">Privacy Policy</a> and <a href="/terms/">Terms of Service</a>.
+      </p>
+    </section>
   </div>
-</div>
+</main>
 {% endblock %}
 
 {% block extra_js %}
-{% if turnstile_site_key %}
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-{% endif %}
-<script>
-  function togglePw(inputId, btnId) {
-    var inp = document.getElementById(inputId);
-    var btn = document.getElementById(btnId);
-    if (inp.type === 'password') {
-      inp.type = 'text';
-      btn.textContent = '🙉';
+{{ block.super }}
+<script nonce="{{ request.csp_nonce }}">
+window.registrationTurnstileReady = function () {
+  var widget = document.getElementById('registration-turnstile');
+  var emailOption = document.querySelector('.auth-email-option');
+  if (!widget || widget.dataset.rendered === 'true' || !window.turnstile) return;
+  if (emailOption && !emailOption.open) return;
+  window.turnstile.render('#registration-turnstile', {
+    sitekey: widget.dataset.sitekey,
+    theme: 'dark',
+    size: 'flexible'
+  });
+  widget.dataset.rendered = 'true';
+};
+
+function togglePw(button) {
+  var input = document.getElementById(button.dataset.passwordTarget);
+  if (!input || !button) return;
+  var show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  var icon = button.querySelector('i');
+  if (icon) {
+    icon.classList.toggle('fa-eye', !show);
+    icon.classList.toggle('fa-eye-slash', show);
+  }
+}
+
+function toggleDevSection(checkbox) {
+  var input = document.getElementById('is_dev_input');
+  var section = document.getElementById('dev-game-section');
+  var track = document.getElementById('dev-toggle-track');
+  var buttonLabel = document.querySelector('#reg-submit-btn span');
+  if (!input || !section || !track || !checkbox) return;
+  var turnOn = checkbox.checked;
+  input.value = turnOn ? '1' : '0';
+  track.classList.toggle('is-active', turnOn);
+  section.classList.toggle('is-active', turnOn);
+  if (buttonLabel) {
+    buttonLabel.textContent = turnOn
+      ? 'Create QuestLog and Submit My Game'
+      : (buttonLabel.closest('button').dataset.defaultLabel || 'Create My QuestLog');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+  var authShell = document.querySelector('[data-registration-intent]');
+  var funnelIntent = authShell ? authShell.dataset.registrationIntent : 'general';
+  var emailMethodSelected = false;
+  var emailFormStarted = false;
+  var submitAttempted = false;
+  var nativeValidationRecorded = false;
+
+  function trackRegistration(eventName, methodName, detailName) {
+    csrfFetch('/api/register/interaction/', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      keepalive: true,
+      body: JSON.stringify({
+        event: eventName,
+        intent: funnelIntent,
+        method: methodName || 'none',
+        detail: detailName || 'none'
+      })
+    }).catch(function () {
+      // Analytics must never interrupt registration.
+    });
+  }
+
+  trackRegistration('registration_viewed', 'none', 'none');
+
+  var gamePickerTrigger = document.getElementById('registration-game-picker-trigger');
+  var gamePicker = document.getElementById('registration-game-picker');
+  var gameSearch = document.getElementById('registration-game-search');
+  var gameResults = document.getElementById('registration-game-results');
+  var gameSpinner = document.getElementById('registration-game-spinner');
+  var gameTools = document.getElementById('registration-game-tools');
+  var gameSearchTimer = null;
+  var selectedRegistrationGame = null;
+  var selectedRegistrationDestination = 'generic';
+  var onboardingSave = Promise.resolve();
+
+  function registrationDestinationForGame(gameName, forcedDestination) {
+    if (forcedDestination) return forcedDestination;
+    var name = String(gameName || '').trim().toLowerCase();
+    if (name.indexOf('final fantasy xiv') !== -1 || name === 'ffxiv' || name === 'final fantasy 14') return 'ffxiv';
+    var soulslike = [
+      'elden ring', 'nightreign', 'dark souls', "demon's souls", 'demons souls',
+      'bloodborne', 'sekiro', 'lies of p', 'lords of the fallen', 'nioh',
+      'no rest for the wicked', 'nrftw', 'remnant ii', 'remnant 2'
+    ];
+    if (soulslike.some(function (value) { return name.indexOf(value) !== -1; })) return 'soulslike';
+    var survival = [
+      'palworld', 'enshrouded', 'minecraft', 'valheim', 'ark:', 'ark survival',
+      'rust', '7 days to die', 'sons of the forest', 'the forest', 'grounded',
+      'conan exiles', 'v rising', 'raft', 'dayz', 'project zomboid', 'soulmask',
+      'once human', 'voyagers of nera', 'smalland', 'icarus', 'terraria'
+    ];
+    if (survival.some(function (value) { return name.indexOf(value) !== -1; })) return 'survival';
+    return 'generic';
+  }
+
+  function registrationCoverForGame(game) {
+    if (game && game.cover_url) return game.cover_url;
+    var steamId = game && (game.steam_id || game.steam_app_id);
+    if (steamId && /^\d+$/.test(String(steamId))) {
+      return 'https://shared.steamstatic.com/store_item_assets/steam/apps/' +
+        encodeURIComponent(String(steamId)) + '/library_600x900.jpg';
+    }
+    return '';
+  }
+
+  function registrationActionsForGame(game, destination) {
+    var gameName = String(game.name || 'Your game');
+    var encodedGame = encodeURIComponent(gameName);
+    var normalized = gameName.trim().toLowerCase();
+    var isNrftw = normalized.indexOf('no rest for the wicked') !== -1 || normalized === 'nrftw';
+    var isPalworld = normalized.indexOf('palworld') !== -1;
+    if (destination === 'soulslike') {
+      return [
+        {intent: 'build', next: isNrftw ? '/soulslike/builder/?game=nrftw' : '/soulslike/builder/', icon: 'shield-halved', title: 'Make a build', copy: 'Plan it and keep every version'},
+        {intent: 'tracker', next: '/soulslike/tracker/', icon: 'route', title: 'Track a run', copy: 'Keep deaths, bosses, and progress'},
+        {intent: 'tracker', next: isNrftw ? '/soulslike/nrftw/' : '/soulslike/', icon: 'skull', title: 'Open game tools', copy: 'See everything QuestLog supports'},
+        {intent: 'players', next: '/gamers/?game=' + encodedGame + '#by-game', icon: 'users', title: 'Find players', copy: 'See who else plays it'}
+      ];
+    }
+    if (destination === 'ffxiv') {
+      return [
+        {intent: 'tracker', next: '/ffxiv/tools/', icon: 'toolbox', title: 'Use FFXIV tools', copy: 'Collections, hunts, and progress'},
+        {intent: 'community', next: '/ffxiv/tools/fc/', icon: 'house', title: 'Find an FC', copy: 'See recruiting and community tools'},
+        {intent: 'players', next: '/gamers/?game=' + encodedGame + '#by-game', icon: 'users', title: 'Find players', copy: 'See who else plays FFXIV'},
+        {intent: 'community', next: '/communities/?game=' + encodedGame, icon: 'shield-alt', title: 'Find communities', copy: 'Find an FFXIV home'}
+      ];
+    }
+    if (destination === 'survival') {
+      return [
+        {intent: 'tracker', next: isPalworld ? '/survival/palworld/' : '/survival/', icon: 'toolbox', title: isPalworld ? 'Use Palworld tools' : 'Open survival tools', copy: 'See the tools available for this game'},
+        {intent: 'community', next: '/hosted-games/?game=' + encodedGame, icon: 'server', title: 'Find a server', copy: 'Check status and connection details'},
+        {intent: 'players', next: '/gamers/?game=' + encodedGame + '#by-game', icon: 'users', title: 'Find players', copy: 'See who else plays it'},
+        {intent: 'community', next: '/communities/?game=' + encodedGame, icon: 'shield-alt', title: 'Find communities', copy: 'Find a lasting group'}
+      ];
+    }
+    return [
+      {intent: 'players', next: '/gamers/?game=' + encodedGame + '#by-game', icon: 'user-group', title: 'Find players', copy: 'See who else plays it'},
+      {intent: 'players', next: '/lfg/?game=' + encodedGame, icon: 'users', title: 'Find a group', copy: 'See who is planning a session'},
+      {intent: 'community', next: '/communities/?game=' + encodedGame, icon: 'shield-alt', title: 'Find communities', copy: 'Find a place built around it'},
+      {intent: 'tracker', next: '/gameswefound/?q=' + encodedGame, icon: 'compass', title: 'Explore the game', copy: 'See posts, guides, and game data'}
+    ];
+  }
+
+  function saveRegistrationOnboarding(eventName, details) {
+    onboardingSave = onboardingSave.catch(function () {}).then(function () {
+      return csrfFetch('/api/onboarding/interaction/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        keepalive: true,
+        body: JSON.stringify({
+          event: eventName,
+          game: details.game || '',
+          intent: details.intent || '',
+          destination: details.destination || 'generic',
+          next: details.next || ''
+        })
+      });
+    }).catch(function () {
+      // The picker still updates the form even if analytics/session storage is unavailable.
+    });
+    return onboardingSave;
+  }
+
+  function updateRegistrationNext(next, intent) {
+    if (!next) return;
+    funnelIntent = intent || 'general';
+    if (authShell) {
+      authShell.dataset.registrationIntent = funnelIntent;
+      authShell.dataset.registrationNext = next;
+    }
+    document.querySelectorAll('#reg-form input[name="next"]').forEach(function (input) {
+      input.value = next;
+    });
+    var gateSubmit = document.getElementById('gate-submit');
+    if (gateSubmit) gateSubmit.dataset.next = next;
+    ['registration-discord-link', 'registration-sign-in-link'].forEach(function (id) {
+      var link = document.getElementById(id);
+      if (!link) return;
+      var linkUrl = new URL(link.href, window.location.origin);
+      linkUrl.searchParams.set('next', next);
+      link.href = linkUrl.pathname + linkUrl.search + linkUrl.hash;
+    });
+    var pageUrl = new URL(window.location.href);
+    pageUrl.searchParams.set('next', next);
+    window.history.replaceState({}, '', pageUrl.pathname + pageUrl.search + pageUrl.hash);
+  }
+
+  function selectRegistrationAction(game, destination, action, button) {
+    document.querySelectorAll('.auth-game-tool-action').forEach(function (candidate) {
+      candidate.classList.toggle('is-selected', candidate === button);
+      candidate.setAttribute('aria-pressed', candidate === button ? 'true' : 'false');
+    });
+    updateRegistrationNext(action.next, action.intent);
+    var note = document.getElementById('registration-game-return-note');
+    if (note) {
+      note.textContent = 'After you join, we will open “' + action.title + '” for ' + game.name + '.';
+      note.hidden = false;
+    }
+    var details = {
+      game: game.name || '',
+      intent: action.intent,
+      destination: destination,
+      next: action.next
+    };
+    saveRegistrationOnboarding('onboarding_intent_selected', details);
+  }
+
+  function showRegistrationGame(game, forcedDestination, initialIntent, initialNext) {
+    if (!game || !game.name || !gameTools) return;
+    selectedRegistrationGame = game;
+    selectedRegistrationDestination = registrationDestinationForGame(game.name, forcedDestination);
+    var name = document.getElementById('registration-selected-game-name');
+    var toolsName = document.getElementById('registration-game-tools-name');
+    var label = document.getElementById('registration-game-destination-label');
+    var copy = document.getElementById('registration-game-tools-copy');
+    var cover = document.getElementById('registration-game-cover');
+    var fallback = document.getElementById('registration-game-cover-fallback');
+    var actionsRoot = document.getElementById('registration-game-tool-actions');
+    var defaultActions = document.getElementById('registration-preview-default-actions');
+    var resolvedCover = registrationCoverForGame(game);
+    if (name) name.textContent = game.name;
+    if (toolsName) toolsName.textContent = game.name;
+    if (gameSearch) gameSearch.value = game.name;
+    if (resolvedCover && cover) {
+      cover.src = resolvedCover;
+      cover.hidden = false;
+      if (fallback) fallback.hidden = true;
     } else {
-      inp.type = 'password';
-      btn.textContent = '🙈';
+      if (cover) cover.hidden = true;
+      if (fallback) fallback.hidden = false;
+    }
+    if (selectedRegistrationDestination === 'soulslike') {
+      label.textContent = 'SoulsLike tools';
+      copy.textContent = 'Builds, run tracking, progress, and players around this game.';
+    } else if (selectedRegistrationDestination === 'ffxiv') {
+      label.textContent = 'Final Fantasy XIV';
+      copy.textContent = 'Collections, progression, Free Companies, communities, and players.';
+    } else if (selectedRegistrationDestination === 'survival') {
+      label.textContent = 'Survival tools and community';
+      copy.textContent = 'Available tools, hosted servers, communities, and players.';
+    } else {
+      label.textContent = 'QuestLog game community';
+      copy.textContent = 'Players, groups, communities, posts, and guides around this game.';
+    }
+
+    var actions = registrationActionsForGame(game, selectedRegistrationDestination);
+    actionsRoot.innerHTML = '';
+    var selectedButton = null;
+    actions.forEach(function (action) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'auth-game-tool-action';
+      button.setAttribute('aria-pressed', 'false');
+      var icon = document.createElement('i');
+      icon.className = 'fas fa-' + action.icon;
+      icon.setAttribute('aria-hidden', 'true');
+      var text = document.createElement('span');
+      var title = document.createElement('strong');
+      var description = document.createElement('small');
+      title.textContent = action.title;
+      description.textContent = action.copy;
+      text.appendChild(title);
+      text.appendChild(description);
+      button.appendChild(icon);
+      button.appendChild(text);
+      button.addEventListener('click', function () {
+        selectRegistrationAction(game, selectedRegistrationDestination, action, button);
+      });
+      actionsRoot.appendChild(button);
+      if (
+        (initialNext && action.next === initialNext) ||
+        (!selectedButton && initialIntent && action.intent === initialIntent)
+      ) {
+        selectedButton = button;
+        selectedButton.registrationAction = action;
+      }
+    });
+    gameTools.hidden = false;
+    if (defaultActions) defaultActions.hidden = true;
+    if (gamePicker) gamePicker.hidden = false;
+    if (gamePickerTrigger) gamePickerTrigger.setAttribute('aria-expanded', 'true');
+    if (gameResults) gameResults.hidden = true;
+    saveRegistrationOnboarding('onboarding_game_selected', {
+      game: game.name,
+      destination: selectedRegistrationDestination
+    });
+    if (selectedButton && selectedButton.registrationAction) {
+      selectRegistrationAction(
+        game,
+        selectedRegistrationDestination,
+        selectedButton.registrationAction,
+        selectedButton
+      );
     }
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    // Timing anti-bot field
-    var ts = document.querySelector('#reg-form [name="_ts"]');
-    if (ts) ts.value = Math.floor(Date.now() / 1000);
+  if (gamePickerTrigger && gamePicker) {
+    gamePickerTrigger.addEventListener('click', function () {
+      var willOpen = gamePicker.hidden;
+      gamePicker.hidden = !willOpen;
+      gamePickerTrigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (willOpen && gameSearch) gameSearch.focus({preventScroll: true});
+    });
+  }
 
-    // Auto-focus invite code field when linked from #invite on landing page
-    if (window.location.hash === '#invite') {
-      var inviteField = document.getElementById('gate-code-input') || document.getElementById('id_invite_code');
-      if (inviteField) {
-        inviteField.scrollIntoView({behavior: 'smooth', block: 'center'});
-        inviteField.focus();
-      }
-    }
-
-    // Invite code gate
-    var gateSubmit = document.getElementById('gate-submit');
-    var gateInput  = document.getElementById('gate-code-input');
-    var gateError  = document.getElementById('gate-error');
-    if (gateSubmit && gateInput) {
-      function doGateCheck() {
-        var code = gateInput.value.trim();
-        if (!code) { showGateError('Enter an invite code.'); return; }
-        gateSubmit.disabled = true;
-        gateSubmit.textContent = 'Checking...';
-        csrfFetch('/api/register/check-invite/', {
-          method: 'POST',
-          body: JSON.stringify({code: code})
-        })
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-          if (data.valid && data.redirect) {
-            window.location.href = data.redirect;
-          } else {
-            showGateError(data.error || 'Invalid code. Please try again.');
-            gateSubmit.disabled = false;
-            gateSubmit.textContent = 'Unlock Early Access';
-          }
-        })
-        .catch(function() {
-          showGateError('Network error. Please try again.');
-          gateSubmit.disabled = false;
-          gateSubmit.textContent = 'Unlock Early Access';
-        });
-      }
-      function showGateError(msg) {
-        gateError.textContent = msg;
-        gateError.style.display = 'block';
-        gateInput.style.borderColor = 'rgba(220,38,38,0.6)';
-      }
-      gateSubmit.addEventListener('click', doGateCheck);
-      gateInput.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') { e.preventDefault(); doGateCheck(); }
+  document.querySelectorAll('.auth-game-chips [data-registration-game]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      showRegistrationGame({
+        name: button.dataset.registrationGame,
+        steam_id: button.dataset.steamId || ''
       });
-      gateInput.addEventListener('input', function() {
-        gateError.style.display = 'none';
-        gateInput.style.borderColor = '';
-      });
-    }
+    });
   });
 
-  function toggleDevSection() {
-    var input   = document.getElementById('is_dev_input');
-    var section = document.getElementById('dev-game-section');
-    var track   = document.getElementById('dev-toggle-track');
-    var thumb   = document.getElementById('dev-toggle-thumb');
-    var btn     = document.getElementById('reg-submit-btn');
-    var isOn    = input.value === '1';
-    if (isOn) {
-      input.value = '0';
-      track.style.background = '#3f3f46';
-      thumb.style.left = '3px';
-      section.style.display = 'none';
-      btn.textContent = 'Create Account';
-    } else {
-      input.value = '1';
-      track.style.background = '#6d28d9';
-      thumb.style.left = '23px';
-      section.style.display = 'block';
-      btn.textContent = 'Create Account & Submit Game';
+  function hideRegistrationGameResults() {
+    if (gameResults) gameResults.hidden = true;
+  }
+
+  if (gameSearch && gameResults && gameSpinner) {
+    gameSearch.addEventListener('input', function () {
+      clearTimeout(gameSearchTimer);
+      var query = gameSearch.value.trim();
+      if (query.length < 2) {
+        hideRegistrationGameResults();
+        gameSpinner.hidden = true;
+        return;
+      }
+      gameSpinner.hidden = false;
+      gameSearchTimer = window.setTimeout(function () {
+        fetch('/api/igdb/search/?q=' + encodeURIComponent(query) + '&limit=8', {credentials: 'same-origin'})
+          .then(function (response) {
+            if (!response.ok) throw new Error('Search failed');
+            return response.json();
+          })
+          .then(function (data) {
+            gameResults.innerHTML = '';
+            var games = data.games || [];
+            if (!games.length) {
+              var empty = document.createElement('p');
+              empty.className = 'auth-game-result-empty';
+              empty.textContent = 'No matching games found.';
+              gameResults.appendChild(empty);
+            }
+            games.forEach(function (game) {
+              var button = document.createElement('button');
+              button.type = 'button';
+              button.className = 'auth-game-result';
+              if (game.cover_url) {
+                var image = document.createElement('img');
+                image.src = game.cover_url;
+                image.alt = '';
+                image.addEventListener('error', function () { image.hidden = true; });
+                button.appendChild(image);
+              } else {
+                var visual = document.createElement('span');
+                visual.className = 'auth-game-result-fallback';
+                visual.innerHTML = '<i class="fas fa-gamepad" aria-hidden="true"></i>';
+                button.appendChild(visual);
+              }
+              var text = document.createElement('span');
+              var title = document.createElement('strong');
+              var details = document.createElement('small');
+              title.textContent = game.name || 'Unknown game';
+              details.textContent = [game.release_year, game.platforms].filter(Boolean).join(' · ');
+              text.appendChild(title);
+              text.appendChild(details);
+              button.appendChild(text);
+              button.addEventListener('click', function () { showRegistrationGame(game); });
+              gameResults.appendChild(button);
+            });
+            gameResults.hidden = false;
+          })
+          .catch(function () {
+            gameResults.innerHTML = '';
+            var error = document.createElement('p');
+            error.className = 'auth-game-result-empty';
+            error.textContent = 'Game search is temporarily unavailable.';
+            gameResults.appendChild(error);
+            gameResults.hidden = false;
+          })
+          .finally(function () { gameSpinner.hidden = true; });
+      }, 300);
+    });
+    gameSearch.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') hideRegistrationGameResults();
+    });
+  }
+
+  var initialRegistrationGame = authShell ? authShell.dataset.registrationGame : '';
+  if (initialRegistrationGame) {
+    showRegistrationGame(
+      {name: initialRegistrationGame},
+      authShell.dataset.registrationDestination || '',
+      authShell.dataset.registrationGoal || '',
+      authShell.dataset.registrationNext || ''
+    );
+  }
+
+  var discordRegistrationLink = document.getElementById('registration-discord-link');
+  if (discordRegistrationLink) {
+    discordRegistrationLink.addEventListener('click', function (event) {
+      if (!selectedRegistrationGame) return;
+      event.preventDefault();
+      var destination = discordRegistrationLink.href;
+      saveRegistrationOnboarding('onboarding_action_started', {
+        game: selectedRegistrationGame.name,
+        intent: funnelIntent,
+        destination: selectedRegistrationDestination,
+        next: authShell ? authShell.dataset.registrationNext : ''
+      });
+      var moved = false;
+      function continueToDiscord() {
+        if (moved) return;
+        moved = true;
+        window.location.href = destination;
+      }
+      onboardingSave.finally(continueToDiscord);
+      window.setTimeout(continueToDiscord, 650);
+    });
+  }
+
+  document.querySelectorAll('[data-registration-method]').forEach(function (link) {
+    link.addEventListener('click', function () {
+      trackRegistration('registration_method_selected', link.dataset.registrationMethod, 'none');
+    });
+  });
+
+  var registrationForm = document.getElementById('reg-form');
+  if (registrationForm) {
+    function recordEmailSelection() {
+      if (emailMethodSelected) return;
+      emailMethodSelected = true;
+      trackRegistration('registration_method_selected', 'email', 'none');
+    }
+
+    function recordEmailStart() {
+      if (emailFormStarted) return;
+      emailFormStarted = true;
+      recordEmailSelection();
+      trackRegistration('email_form_started', 'email', 'none');
+    }
+
+    function recordSubmitAttempt() {
+      recordEmailStart();
+      if (submitAttempted) return;
+      submitAttempted = true;
+      trackRegistration('registration_submit_attempted', 'email', 'none');
+    }
+
+    function validationDetail(field) {
+      if (!field) return 'none';
+      if (field.name === 'username') return 'username';
+      if (field.name === 'email') return 'email';
+      if (field.name === 'password' || field.name === 'password2') return 'password';
+      if (field.name === 'invite_code') return 'invite';
+      return 'none';
+    }
+
+    registrationForm.addEventListener('input', function (event) {
+      var field = event.target;
+      if (!field || !['username', 'email', 'password', 'password2'].includes(field.name)) return;
+      if (!String(field.value || '').length) return;
+      recordEmailStart();
+    });
+
+    registrationForm.addEventListener('invalid', function (event) {
+      recordSubmitAttempt();
+      if (nativeValidationRecorded) return;
+      nativeValidationRecorded = true;
+      trackRegistration(
+        'registration_native_validation_failed',
+        'email',
+        validationDetail(event.target)
+      );
+    }, true);
+
+    registrationForm.addEventListener('submit', recordSubmitAttempt);
+
+    var submitButton = document.getElementById('reg-submit-btn');
+    if (submitButton) submitButton.addEventListener('click', recordSubmitAttempt);
+
+    var emailOption = document.querySelector('.auth-email-option');
+    if (emailOption) {
+      emailOption.addEventListener('toggle', function () {
+        if (!emailOption.open) return;
+        recordEmailSelection();
+        window.registrationTurnstileReady();
+        var usernameField = document.getElementById('id_username');
+        if (usernameField && !usernameField.value) usernameField.focus({preventScroll: true});
+      });
+    }
+
+    var passwordInput = document.getElementById('id_password');
+    var confirmationInput = document.getElementById('id_password2');
+    var lengthRule = document.querySelector('[data-password-rule="length"]');
+    var numericRule = document.querySelector('[data-password-rule="numeric"]');
+    var matchStatus = document.getElementById('password-match-status');
+
+    function updatePasswordFeedback() {
+      var password = passwordInput ? passwordInput.value : '';
+      var confirmation = confirmationInput ? confirmationInput.value : '';
+      if (lengthRule) lengthRule.classList.toggle('is-met', password.length >= 12);
+      if (numericRule) numericRule.classList.toggle('is-met', Boolean(password) && !/^\d+$/.test(password));
+      if (!confirmationInput || !matchStatus) return;
+      var matches = Boolean(confirmation) && password === confirmation;
+      confirmationInput.setCustomValidity(confirmation && !matches ? 'Passwords do not match.' : '');
+      matchStatus.classList.toggle('is-met', matches);
+      matchStatus.classList.toggle('is-error', Boolean(confirmation) && !matches);
+      matchStatus.textContent = !confirmation
+        ? 'Both passwords must match.'
+        : (matches ? 'Passwords match.' : 'Passwords do not match yet.');
+    }
+
+    if (passwordInput) passwordInput.addEventListener('input', updatePasswordFeedback);
+    if (confirmationInput) confirmationInput.addEventListener('input', updatePasswordFeedback);
+    updatePasswordFeedback();
+  }
+
+  document.querySelectorAll('[data-password-target]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      togglePw(button);
+    });
+  });
+
+  var devToggle = document.getElementById('dev-toggle-input');
+  if (devToggle) {
+    devToggle.addEventListener('change', function () {
+      toggleDevSection(devToggle);
+    });
+  }
+
+  var timestamp = document.querySelector('#reg-form [name="_ts"]');
+  if (timestamp) timestamp.value = Math.floor(Date.now() / 1000);
+
+  if (window.location.hash === '#invite') {
+    var inviteField = document.getElementById('gate-code-input') || document.getElementById('id_invite_code');
+    if (inviteField) {
+      inviteField.scrollIntoView({behavior: 'smooth', block: 'center'});
+      inviteField.focus();
     }
   }
-</script>
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-  var sidebar = document.getElementById('web-sidebar');
-  var tab = document.getElementById('sidebar-expand-tab');
-  var main = document.getElementById('ql-main-content');
-  if (sidebar) sidebar.style.display = 'none';
-  if (tab) tab.style.display = 'none';
-  if (main) { main.style.marginLeft = '0'; main.style.width = '100%'; }
+
+  var gateSubmit = document.getElementById('gate-submit');
+  var gateInput = document.getElementById('gate-code-input');
+  var gateError = document.getElementById('gate-error');
+  if (!gateSubmit || !gateInput || !gateError) return;
+
+  function showGateError(message) {
+    gateError.textContent = message;
+    gateError.hidden = false;
+    gateInput.classList.add('auth-field-invalid');
+  }
+
+  function checkInvite() {
+    var code = gateInput.value.trim();
+    if (!code) {
+      showGateError('Enter an invite code.');
+      return;
+    }
+    gateSubmit.disabled = true;
+    gateSubmit.textContent = 'Checking...';
+    csrfFetch('/api/register/check-invite/', {
+      method: 'POST',
+      body: JSON.stringify({
+        code: code,
+        next: gateSubmit.dataset.next || '/discover/'
+      })
+    })
+    .then(function (response) { return response.json(); })
+    .then(function (data) {
+      if (data.valid && data.redirect) {
+        window.location.href = data.redirect;
+        return;
+      }
+      showGateError(data.error || 'Invalid code. Please try again.');
+      gateSubmit.disabled = false;
+      gateSubmit.textContent = 'Unlock early access';
+    })
+    .catch(function () {
+      showGateError('Network error. Please try again.');
+      gateSubmit.disabled = false;
+      gateSubmit.textContent = 'Unlock early access';
+    });
+  }
+
+  gateSubmit.addEventListener('click', checkInvite);
+  gateInput.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      checkInvite();
+    }
+  });
+  gateInput.addEventListener('input', function () {
+    gateError.hidden = true;
+    gateInput.classList.remove('auth-field-invalid');
+  });
 });
 </script>
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-  var sidebar = document.getElementById('web-sidebar');
-  var tab = document.getElementById('sidebar-expand-tab');
-  var main = document.getElementById('ql-main-content');
-  if (sidebar) sidebar.style.display = 'none';
-  if (tab) tab.style.display = 'none';
-  if (main) { main.style.marginLeft = '0'; main.style.width = '100%'; }
-});
-</script>
+{% if turnstile_site_key %}
+<script nonce="{{ request.csp_nonce }}" src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=registrationTurnstileReady&amp;render=explicit" async defer></script>
+{% endif %}
 {% endblock %}

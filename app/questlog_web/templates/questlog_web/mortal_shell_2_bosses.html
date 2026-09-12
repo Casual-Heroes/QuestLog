@@ -1,0 +1,151 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Mortal Shell II Boss Tracker - QuestLog{% endblock %}
+{% block og_description %}Track Mortal Shell II boss attempts, deaths, clears, rewards, and build changes on QuestLog.{% endblock %}
+
+{% block extra_css %}
+<style nonce="{{ request.csp_nonce }}">
+  .ms2-boss-hero{background:radial-gradient(circle at 82% 12%,rgba(127,29,29,.28),transparent 34%),linear-gradient(145deg,#160707,#080808 62%,#111014)}
+  .ms2-boss-card{background:linear-gradient(145deg,rgba(24,24,27,.96),rgba(8,8,8,.98));transition:border-color .16s,transform .16s}.ms2-boss-card:hover{border-color:rgba(185,28,28,.72);transform:translateY(-1px)}
+  .ms2-filter.active{border-color:#dc2626;background:rgba(127,29,29,.32);color:#fecaca}
+</style>
+{% endblock %}
+
+{% block web_content %}
+<main>
+  <section class="ms2-boss-hero border-b border-red-950/60">
+    <div class="mx-auto max-w-7xl px-4 py-9 sm:px-6">
+      <div>
+        <a href="{% url 'questlog_web_soulslike_mortal_shell_2' %}" class="text-xs font-bold text-gray-500 transition hover:text-white"><i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>Mortal Shell II</a>
+      </div>
+      <div class="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1fr)_430px] lg:items-end">
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-[.2em] text-red-400">Encounter tracker</p>
+          <h1 class="mt-2 max-w-3xl text-4xl font-black leading-tight text-white sm:text-5xl">Know the fight. Track the wall.</h1>
+          <p class="mt-3 max-w-2xl text-sm leading-7 text-gray-400">Check health, poise, break pressure, and status resistances before the fight. Once your run has evidence, the same page shows what happened when you faced it and whether a build change helped.</p>
+        </div>
+        <div class="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-800 sm:grid-cols-4 lg:grid-cols-2">
+          <div class="bg-neutral-950/95 p-4"><strong class="text-2xl text-white">{{ bosses|length }}</strong><span class="block text-[9px] font-black uppercase tracking-wider text-red-300">Bosses</span></div>
+          <div class="bg-neutral-950/95 p-4"><strong class="text-2xl text-white">{{ minibosses|length }}</strong><span class="block text-[9px] font-black uppercase tracking-wider text-violet-300">Minibosses</span></div>
+          <div class="bg-neutral-950/95 p-4"><strong class="text-2xl text-white">{{ combat_profile_count }}</strong><span class="block text-[9px] font-black uppercase tracking-wider text-amber-300">Combat profiles</span></div>
+          <div class="bg-neutral-950/95 p-4"><strong class="text-xl text-white">{% if highest_health %}{{ highest_health.health_display }}{% else %} - {% endif %}</strong><span class="block text-[9px] font-black uppercase tracking-wider text-cyan-300">Highest health</span></div>
+        </div>
+      </div>
+      <div class="mt-7">{% include "questlog_web/partials/ms2_nav.html" %}</div>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
+    {% if boss_analysis %}
+    <section class="overflow-hidden rounded-2xl border {% if boss_analysis.conclusion.status == 'wall' %}border-red-800/70{% elif boss_analysis.conclusion.status == 'breakthrough' %}border-emerald-800/60{% else %}border-violet-900/60{% endif %} bg-neutral-950">
+      <div class="grid gap-px bg-neutral-800 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div class="bg-neutral-950 p-5 sm:p-6">
+          <div class="flex flex-wrap items-center gap-2"><span class="rounded-full bg-violet-950 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-violet-300">Your latest run</span>{% if latest_run.is_active %}<span class="rounded-full bg-emerald-950 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-emerald-300">Active</span>{% else %}<span class="rounded-full bg-neutral-800 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-gray-400">Ended</span>{% endif %}</div>
+          <h2 class="mt-3 text-2xl font-black text-white">{{ boss_analysis.conclusion.title }}</h2>
+          <p class="mt-2 max-w-3xl text-sm leading-6 text-gray-400">{{ boss_analysis.conclusion.body }}</p>
+          <p class="mt-3 text-xs text-gray-600">From <strong class="text-gray-400">{{ latest_run.build_name }}</strong>. QuestLog only counts attempts it actually observed.</p>
+          <div class="mt-5 flex flex-wrap gap-2"><a href="{% url 'questlog_web_sl_boss_wall_intelligence' boss_analysis.run_token %}" class="rounded-lg bg-violet-700 px-4 py-2 text-xs font-black text-white hover:bg-violet-600">Open full boss analysis</a><a href="/soulslike/runs/{{ boss_analysis.run_token }}/" class="rounded-lg border border-neutral-700 px-4 py-2 text-xs font-bold text-gray-300 hover:text-white">Open run</a></div>
+        </div>
+        <div class="grid grid-cols-3 gap-px bg-neutral-800">
+          <div class="bg-neutral-950 p-4"><strong class="text-2xl text-white">{{ boss_analysis.encounters_with_evidence }}</strong><span class="mt-1 block text-[9px] uppercase tracking-wider text-gray-500">Tracked fights</span></div>
+          <div class="bg-neutral-950 p-4"><strong class="text-2xl text-red-300">{{ boss_analysis.wall_count }}</strong><span class="mt-1 block text-[9px] uppercase tracking-wider text-gray-500">Walls</span></div>
+          <div class="bg-neutral-950 p-4"><strong class="text-2xl text-emerald-300">{{ boss_analysis.conquered|length }}</strong><span class="mt-1 block text-[9px] uppercase tracking-wider text-gray-500">Cleared</span></div>
+        </div>
+      </div>
+      {% if boss_analysis.primary_wall %}
+      <div class="border-t border-neutral-800 bg-red-950/10 p-5 sm:p-6">
+        <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_repeat(3,130px)] md:items-center">
+          <div><p class="text-[9px] font-black uppercase tracking-wider text-red-400">Fight under pressure</p><h3 class="mt-1 text-xl font-black text-white">{{ boss_analysis.primary_wall.name }}</h3><div class="mt-2 flex flex-wrap gap-2"><span class="rounded-full border border-red-900/60 px-2 py-1 text-[9px] font-bold text-red-300">{{ boss_analysis.primary_wall.severity_label }}</span><span class="rounded-full border border-neutral-700 px-2 py-1 text-[9px] font-bold text-gray-400">{{ boss_analysis.primary_wall.confidence_label }}</span>{% if boss_analysis.primary_wall.has_revision_evidence %}<span class="rounded-full border border-amber-800/70 px-2 py-1 text-[9px] font-bold text-amber-300">Build change detected</span>{% endif %}</div></div>
+          <div class="rounded-xl bg-black/30 p-3"><strong class="text-xl text-white">{{ boss_analysis.primary_wall.recorded_deaths }}</strong><span class="block text-[9px] uppercase tracking-wider text-gray-500">Deaths</span></div>
+          <div class="rounded-xl bg-black/30 p-3"><strong class="text-xl text-white">{{ boss_analysis.primary_wall.observed_attempts }}</strong><span class="block text-[9px] uppercase tracking-wider text-gray-500">Observed attempts</span></div>
+          <div class="rounded-xl bg-black/30 p-3"><strong class="text-xl text-white">{{ boss_analysis.primary_wall.session_count }}</strong><span class="block text-[9px] uppercase tracking-wider text-gray-500">Sessions</span></div>
+        </div>
+      </div>
+      {% endif %}
+    </section>
+    {% elif web_user %}
+    <section class="rounded-2xl border border-violet-900/50 bg-violet-950/10 p-5 sm:p-6">
+      <p class="text-[9px] font-black uppercase tracking-wider text-violet-400">Your boss report</p>
+      <h2 class="mt-1 text-xl font-black text-white">{% if latest_run %}No boss evidence in {{ latest_run.build_name }} yet.{% else %}Start a run and this becomes personal.{% endif %}</h2>
+      <p class="mt-2 max-w-3xl text-sm leading-6 text-gray-500">Focus a boss while the tracker is running. QuestLog will connect attributed deaths, survival, clears, sessions, and later build revisions to that fight.</p>
+      <a href="{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2" class="mt-4 inline-flex rounded-lg bg-violet-700 px-4 py-2 text-xs font-black text-white hover:bg-violet-600">{% if latest_run %}Open build planner{% else %}Build and start a run{% endif %}</a>
+    </section>
+    {% endif %}
+
+    {% if encounters %}
+    <section>
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div><p class="text-[10px] font-black uppercase tracking-[.18em] text-red-400">Encounter roster</p><h2 class="mt-1 text-2xl font-black text-white">Find a fight</h2><p class="mt-1 text-xs text-gray-600">Combat values and rewards come from the current game data. Your attempts, deaths, and clears come from your QuestLog run.</p></div>
+        <label class="w-full max-w-sm text-[9px] font-black uppercase tracking-wider text-gray-600">Search encounters<div class="mt-1.5 flex items-center rounded-xl border border-neutral-700 bg-neutral-950 px-3"><i class="fas fa-search text-gray-600" aria-hidden="true"></i><input id="ms2-boss-search" type="search" autocomplete="off" value="{{ boss_query }}" placeholder="Boss or miniboss name..." data-csp-input="filterMs2Bosses()" class="w-full bg-transparent px-3 py-2.5 text-sm font-normal normal-case tracking-normal text-white outline-none"></div></label>
+      </div>
+      <div class="mt-4 flex flex-wrap gap-2" id="ms2-boss-filters">
+        <button type="button" class="ms2-filter active rounded-full border border-neutral-700 px-3 py-1.5 text-[10px] font-black text-gray-400" data-filter="all" data-csp-click="filterMs2Bosses('all')" aria-pressed="true">All {{ encounters|length }}</button>
+        <button type="button" class="ms2-filter rounded-full border border-neutral-700 px-3 py-1.5 text-[10px] font-black text-gray-400" data-filter="boss" data-csp-click="filterMs2Bosses('boss')" aria-pressed="false">Bosses {{ bosses|length }}</button>
+        <button type="button" class="ms2-filter rounded-full border border-neutral-700 px-3 py-1.5 text-[10px] font-black text-gray-400" data-filter="miniboss" data-csp-click="filterMs2Bosses('miniboss')" aria-pressed="false">Minibosses {{ minibosses|length }}</button>
+        {% if boss_analysis %}<button type="button" class="ms2-filter rounded-full border border-neutral-700 px-3 py-1.5 text-[10px] font-black text-gray-400" data-filter="tracked" data-csp-click="filterMs2Bosses('tracked')" aria-pressed="false">Tracked {{ boss_analysis.encounters_with_evidence }}</button><button type="button" class="ms2-filter rounded-full border border-neutral-700 px-3 py-1.5 text-[10px] font-black text-gray-400" data-filter="cleared" data-csp-click="filterMs2Bosses('cleared')" aria-pressed="false">Cleared {{ boss_analysis.conquered|length }}</button>{% endif %}
+      </div>
+
+      <div id="ms2-boss-grid" class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {% for boss in encounters %}
+        <article class="ms2-boss-card rounded-2xl border border-neutral-800 p-5" data-boss-card data-name="{{ boss.name|lower }}" data-tier="{{ boss.tier|lower }}" data-tracked="{% if boss.progress %}true{% else %}false{% endif %}" data-cleared="{% if boss.progress.defeated %}true{% else %}false{% endif %}">
+          <div class="flex items-start justify-between gap-3">
+            <span class="rounded-full border {% if boss.tier == 'Boss' %}border-red-900/70 bg-red-950/30 text-red-300{% else %}border-violet-900/70 bg-violet-950/30 text-violet-300{% endif %} px-2.5 py-1 text-[9px] font-black uppercase tracking-wider">{{ boss.tier }}</span>
+            {% if boss.progress %}<span class="text-[9px] font-black uppercase tracking-wider {% if boss.progress.defeated %}text-emerald-400{% elif boss.progress.stuck %}text-red-400{% else %}text-amber-400{% endif %}">{% if boss.progress.defeated %}<i class="fas fa-check mr-1"></i>Cleared{% else %}{{ boss.progress.severity_label }}{% endif %}</span>{% endif %}
+          </div>
+          <h3 class="mt-4 text-lg font-black text-white">{{ boss.name }}</h3>
+          {% if boss.combat_profile_available %}
+          <div class="mt-4 grid grid-cols-2 gap-2">
+            <div class="rounded-lg bg-black/30 p-3"><strong class="text-base text-white">{{ boss.health_display }}</strong><span class="block text-[9px] uppercase tracking-wider text-gray-600">Health</span></div>
+            <div class="rounded-lg bg-black/30 p-3"><strong class="text-base text-white">{{ boss.poise_display }}</strong><span class="block text-[9px] uppercase tracking-wider text-gray-600">Poise</span></div>
+            <div class="rounded-lg bg-black/30 p-3"><strong class="text-sm text-white">{{ boss.break_resistance_display }}</strong><span class="block text-[9px] uppercase tracking-wider text-gray-600">Break resistance</span></div>
+            <div class="rounded-lg bg-black/30 p-3"><strong class="text-sm text-amber-300">{{ boss.lowest_resistance.label }} {{ boss.lowest_resistance.display }}</strong><span class="block text-[9px] uppercase tracking-wider text-gray-600">Lowest resistance</span></div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-1.5">{% for resistance in boss.resistances %}<span class="rounded-full border {% if resistance.key == boss.lowest_resistance.key %}border-amber-800/70 bg-amber-950/25 text-amber-200{% else %}border-neutral-700 text-gray-400{% endif %} px-2 py-1 text-[9px] font-bold">{{ resistance.label }} {{ resistance.display }}</span>{% endfor %}</div>
+          <details class="mt-3 border-t border-neutral-800 pt-3"><summary class="cursor-pointer text-[10px] font-bold text-gray-500 hover:text-white">More fight values</summary><div class="mt-3 grid grid-cols-2 gap-2 text-[10px]"><div><span class="block text-gray-600">Gloom reward</span><strong class="text-gray-300">{% if boss.gloom_reward %}{{ boss.gloom_reward_display }}{% else %} - {% endif %}</strong></div><div><span class="block text-gray-600">Parry resistance</span><strong class="text-gray-300">{{ boss.parry_resistance_display }}</strong></div><div><span class="block text-gray-600">Stasis weakness</span><strong class="text-gray-300">{{ boss.stasis_weakness_display }}</strong></div><div><span class="block text-gray-600">Stone stun time</span><strong class="text-gray-300">{% if boss.stone_stun_time != None %}{{ boss.stone_stun_time_display }} sec{% else %} - {% endif %}</strong></div></div></details>
+          {% else %}
+          <div class="mt-4 rounded-lg border border-neutral-800 bg-black/25 p-3"><strong class="text-sm text-white">{% if boss.gloom_reward %}{{ boss.gloom_reward_display }} Gloom{% else %}Combat profile not matched yet{% endif %}</strong><span class="block text-[9px] uppercase tracking-wider text-gray-600">Known fight data</span></div>
+          {% endif %}
+          {% if boss.progress %}<div class="mt-3 rounded-lg border border-violet-900/40 bg-violet-950/15 p-3"><div class="flex items-center justify-between gap-3"><span class="text-[9px] uppercase tracking-wider text-gray-500">Your recorded run</span><strong class="text-sm text-white">{{ boss.progress.recorded_deaths }} death{{ boss.progress.recorded_deaths|pluralize }}</strong></div></div>{% endif %}
+          {% if boss.progress %}<div class="mt-3 flex items-center justify-between border-t border-neutral-800 pt-3 text-[10px] text-gray-500"><span>{{ boss.progress.observed_attempts }} observed attempt{{ boss.progress.observed_attempts|pluralize }}</span><span>{{ boss.progress.session_count }} session{{ boss.progress.session_count|pluralize }}</span></div>{% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      <div id="ms2-boss-empty" class="mt-5 hidden rounded-2xl border border-dashed border-neutral-800 p-8 text-center"><i class="fas fa-search text-2xl text-gray-700"></i><p class="mt-3 text-sm font-bold text-gray-400">No encounters match that search.</p></div>
+    </section>
+
+    <section class="grid gap-3 md:grid-cols-3">
+      <article class="rounded-xl border border-neutral-800 bg-neutral-900/35 p-4"><span class="text-lg font-black text-red-400">1</span><h3 class="mt-2 text-sm font-black text-white">Focus the fight</h3><p class="mt-1 text-xs leading-5 text-gray-600">Choose the boss in your active run so deaths land on the right encounter.</p></article>
+      <article class="rounded-xl border border-neutral-800 bg-neutral-900/35 p-4"><span class="text-lg font-black text-amber-400">2</span><h3 class="mt-2 text-sm font-black text-white">Keep the session running</h3><p class="mt-1 text-xs leading-5 text-gray-600">QuestLog records attempts, survival, and the eventual clear across sessions.</p></article>
+      <article class="rounded-xl border border-neutral-800 bg-neutral-900/35 p-4"><span class="text-lg font-black text-violet-400">3</span><h3 class="mt-2 text-sm font-black text-white">Change the build when needed</h3><p class="mt-1 text-xs leading-5 text-gray-600">A saved revision boundary lets QuestLog compare evidence before and after the change.</p></article>
+    </section>
+    {% else %}
+    <section class="rounded-2xl border border-red-900/50 bg-red-950/20 p-6"><h2 class="font-black text-white">The encounter roster could not be read.</h2><p class="mt-2 text-sm text-gray-400">QuestLog did not substitute another game's bosses.</p></section>
+    {% endif %}
+  </div>
+</main>
+
+<script nonce="{{ request.csp_nonce }}">
+let ms2BossFilter='all';
+function filterMs2Bosses(nextFilter){
+  if(nextFilter) ms2BossFilter=nextFilter;
+  const search=document.getElementById('ms2-boss-search');
+  const cards=[...document.querySelectorAll('[data-boss-card]')];
+  const filters=[...document.querySelectorAll('.ms2-filter')];
+  const query=(search?.value||'').trim().toLowerCase();
+  let shown=0;
+  filters.forEach(button=>{
+    const selected=button.dataset.filter===ms2BossFilter;
+    button.classList.toggle('active',selected);
+    button.setAttribute('aria-pressed',selected?'true':'false');
+  });
+  cards.forEach(card=>{
+    const matchesName=!query||card.dataset.name.includes(query);
+    const matchesFilter=ms2BossFilter==='all'||card.dataset.tier===ms2BossFilter||(ms2BossFilter==='tracked'&&card.dataset.tracked==='true')||(ms2BossFilter==='cleared'&&card.dataset.cleared==='true');
+    const visible=matchesName&&matchesFilter;
+    card.classList.toggle('hidden',!visible);
+    if(visible) shown+=1;
+  });
+  document.getElementById('ms2-boss-empty')?.classList.toggle('hidden',shown!==0);
+}
+filterMs2Bosses();
+</script>
+{% endblock %}

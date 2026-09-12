@@ -7,6 +7,7 @@ while retaining an atomically cached copy for offline use.
 
 import hashlib
 import json
+from functools import lru_cache
 from pathlib import Path
 
 from django.http import HttpResponse, JsonResponse
@@ -16,8 +17,20 @@ from sqlalchemy import text
 
 from app.db import get_db_session
 from .soulslike_boss_catalog import supplemental_bosses
+from .nrftw_releases import (
+    DATASET_FILES as NRFTW_DATASET_FILES,
+    active_artifact as nrftw_active_artifact,
+    active_release as nrftw_active_release,
+    entity_media_assets as nrftw_entity_media_assets,
+    entity_media_path as nrftw_entity_media_path,
+    media_index as nrftw_media_index,
+    media_path as nrftw_media_path,
+    world_media_index as nrftw_world_media_index,
+    world_media_path as nrftw_world_media_path,
+)
 from .views_pages import (
     _err_builder_regulation,
+    _soulslike_aow_regulation,
     _vanilla_builder_regulation,
 )
 
@@ -31,6 +44,27 @@ _CLIENT_HANDOFF_PATH = _APP_ROOT / 'docs' / 'eldentracker_data_sync_handoff.md'
 _REFERENCE_CLIENT_PATH = (
     _APP_ROOT / 'docs' / 'examples' / 'eldentracker_catalog_sync.py'
 )
+_STATIC_DATASETS = {
+    'boss_combat': {
+        'path': (
+            _APP_ROOT / 'questlog_web' / 'data'
+            / 'soulslike_boss_combat_v1.json'
+        ),
+        'schema_version': 1,
+        'dataset': 'boss_combat',
+        'game': 'elden_ring_and_err',
+    },
+    'err_maps': {
+        'path': (
+            _APP_ROOT / 'questlog_web' / 'data'
+            / 'err_map_entities_v2_3_2_2.json'
+        ),
+        'schema_version': 1,
+        'dataset': 'err_maps',
+        'game': 'err',
+        'regulation_version': '2.3.2.2',
+    },
+}
 
 
 def _canonical_json(payload):
@@ -82,7 +116,9 @@ def _dataset_payload(dataset):
             'schema_version': CATALOG_SCHEMA_VERSION,
             'dataset': dataset,
             'game': 'elden_ring',
+            'regulation_version': regulation['regulation_version'],
             'regulation_sha256': regulation['regulation_sha256'],
+            'source_archive_sha256': regulation.get('source_archive_sha256', ''),
             'calculation_contract_version': CALCULATION_CONTRACT_VERSION,
             'payload': regulation,
         }
@@ -93,17 +129,96 @@ def _dataset_payload(dataset):
             'dataset': dataset,
             'game': 'err',
             'regulation_version': regulation['regulation_version'],
+            'source_archive_sha256': regulation.get('source_archive_sha256', ''),
             'calculation_contract_version': CALCULATION_CONTRACT_VERSION,
             'payload': regulation,
+        }
+    if dataset == 'aow_regulation':
+        regulation = _soulslike_aow_regulation()
+        return {
+            'schema_version': CATALOG_SCHEMA_VERSION,
+            'dataset': dataset,
+            'games': regulation['games'],
+            'notes': regulation.get('notes', {}),
         }
     if dataset == 'bosses_err':
         return _boss_dataset('err')
     if dataset == 'bosses_vanilla':
         return _boss_dataset('vanilla')
+    if dataset == 'ms2_reference':
+        from .mortal_shell_2_releases import (
+            active_release as ms2_active_release,
+            mortal_shell_2_boss_registry,
+        )
+        from .mortal_shell_2_reference import (
+            item_reference_rows,
+            shell_reference_rows,
+            tarstone_reference_rows,
+            weapon_reference_rows,
+        )
+        release = ms2_active_release()
+        if not release:
+            return None
+        items = item_reference_rows(release)
+        return {
+            'schema_version': CATALOG_SCHEMA_VERSION,
+            'dataset': dataset,
+            'game': 'mortal_shell_2',
+            'steam_build_id': str(release.get('steam_build_id') or ''),
+            'release_id': str(release.get('release_id') or ''),
+            'source_manifest_sha256': str(release.get('manifest_sha256') or ''),
+            'weapons': weapon_reference_rows(release),
+            'shells': shell_reference_rows(release),
+            'tarstones': tarstone_reference_rows(release),
+            'items': items,
+            'bosses': mortal_shell_2_boss_registry(),
+            'coverage': {
+                'items': (
+                    'withheld: item localization IDs are unresolved'
+                    if not items else 'verified'
+                ),
+                'scope': 'Only source-identified and adapter-validated records are published.',
+            },
+        }
     return None
 
 
+@lru_cache(maxsize=len(_STATIC_DATASETS))
+def _static_dataset_artifact(dataset):
+    """Load immutable bytes once without decoding a large map graph per worker."""
+    metadata = _STATIC_DATASETS.get(dataset)
+    if metadata is None:
+        return None
+    try:
+        content = metadata['path'].read_bytes()
+    except OSError:
+        return None
+    # The canonical generator writes the identity first. This catches a wrong
+    # file without retaining a second, fully decoded 20+ MB object in memory.
+    if not content.startswith(f'{{"dataset":"{dataset}"'.encode('utf-8')):
+        return None
+    digest = hashlib.sha256(content).hexdigest()
+    payload = {
+        key: value for key, value in metadata.items() if key != 'path'
+    }
+    return payload, content, digest
+
+
 def _dataset_artifact(dataset):
+    static_artifact = _static_dataset_artifact(dataset)
+    if static_artifact is not None:
+        return static_artifact
+    nrftw_artifact = nrftw_active_artifact(dataset)
+    if nrftw_artifact is not None:
+        metadata, content = nrftw_artifact
+        try:
+            payload = json.loads(content.decode('utf-8'))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return None
+        digest = metadata.get('sha256', '')
+        if hashlib.sha256(content).hexdigest() != digest:
+            return None
+        return payload, content, digest
     payload = _dataset_payload(dataset)
     if payload is None:
         return None
@@ -188,8 +303,13 @@ def api_sl_data_manifest(request):
     for dataset in (
         'vanilla_calculations',
         'err_calculations',
+        'aow_regulation',
         'bosses_err',
         'bosses_vanilla',
+        'boss_combat',
+        'ms2_reference',
+        'err_maps',
+        *NRFTW_DATASET_FILES,
     ):
         artifact = _dataset_artifact(dataset)
         if artifact is None:
@@ -208,6 +328,10 @@ def api_sl_data_manifest(request):
         if payload.get('regulation_sha256'):
             datasets[dataset]['regulation_sha256'] = payload[
                 'regulation_sha256'
+            ]
+        if payload.get('source_archive_sha256'):
+            datasets[dataset]['source_archive_sha256'] = payload[
+                'source_archive_sha256'
             ]
 
     manifest = {
@@ -332,4 +456,84 @@ def api_sl_data_download(request, dataset, revision):
     response = HttpResponse(content, content_type='application/json; charset=utf-8')
     return _set_public_headers(
         response, digest, 'public, max-age=31536000, immutable'
+    )
+
+
+@ratelimit(key='ip', rate='1200/m', block=True)
+@require_GET
+def api_nrftw_item_media(request, revision, item_id):
+    """Serve one image from the current validated NRFTW media release."""
+    release = nrftw_active_release()
+    media_artifact = nrftw_active_artifact('nrftw_media')
+    if not release or not media_artifact:
+        return _public_error({'error': 'NRFTW media unavailable'}, status=404)
+    if revision != media_artifact[0].get('revision'):
+        return _public_error({'error': 'NRFTW media revision is not current'}, status=404)
+    record = nrftw_media_index().get(item_id)
+    path = nrftw_media_path(item_id)
+    if not record or not path:
+        return _public_error({'error': 'NRFTW item image not found'}, status=404)
+    try:
+        content = path.read_bytes()
+    except OSError:
+        return _public_error({'error': 'NRFTW item image not found'}, status=404)
+    digest = hashlib.sha256(content).hexdigest()
+    if digest != record.get('sha256') or len(content) != record.get('bytes'):
+        return _public_error({'error': 'NRFTW item image failed validation'}, status=404)
+    if _etag_matches(request, digest):
+        return _set_public_headers(
+            HttpResponse(status=304), digest,
+            'public, max-age=31536000, immutable',
+        )
+    return _set_public_headers(
+        HttpResponse(content, content_type='image/png'), digest,
+        'public, max-age=31536000, immutable',
+    )
+
+
+def _verified_nrftw_png(request, revision, dataset, record, path):
+    artifact = nrftw_active_artifact(dataset)
+    if not artifact or revision != artifact[0].get('revision'):
+        return _public_error({'error': 'NRFTW media revision is not current'}, status=404)
+    if not record or not path:
+        return _public_error({'error': 'NRFTW image not found'}, status=404)
+    try:
+        content = path.read_bytes()
+    except OSError:
+        return _public_error({'error': 'NRFTW image not found'}, status=404)
+    digest = hashlib.sha256(content).hexdigest()
+    if digest != record.get('sha256') or len(content) != record.get('bytes'):
+        return _public_error({'error': 'NRFTW image failed validation'}, status=404)
+    if _etag_matches(request, digest):
+        return _set_public_headers(
+            HttpResponse(status=304), digest,
+            'public, max-age=31536000, immutable',
+        )
+    return _set_public_headers(
+        HttpResponse(content, content_type='image/png'), digest,
+        'public, max-age=31536000, immutable',
+    )
+
+
+@ratelimit(key='ip', rate='120/m', block=True)
+@require_GET
+def api_nrftw_entity_media(request, revision, asset_slug):
+    asset_key = {
+        'boss-map-icon': 'boss_map_icon',
+        'caretaker-portrait': 'caretaker_portrait',
+    }.get(asset_slug)
+    record = nrftw_entity_media_assets().get(asset_key) if asset_key else None
+    path = nrftw_entity_media_path(asset_key) if asset_key else None
+    return _verified_nrftw_png(
+        request, revision, 'nrftw_entity_media', record, path,
+    )
+
+
+@ratelimit(key='ip', rate='120/m', block=True)
+@require_GET
+def api_nrftw_world_media(request, revision, category, record_id):
+    record = nrftw_world_media_index().get((category, record_id))
+    path = nrftw_world_media_path(category, record_id)
+    return _verified_nrftw_png(
+        request, revision, 'nrftw_world_media', record, path,
     )

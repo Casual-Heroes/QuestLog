@@ -18,6 +18,79 @@ https://questlog.casual-heroes.com/api/soulslike/data/reference-client/
 Both URLs are developer references. The production app must only auto-download the JSON
 manifest, immutable datasets, and advertised JSON live resources.
 
+## Mandatory desktop login security contract
+
+QuestLog rejects desktop login requests that do not contain a valid, high-entropy
+`state` value. The desktop app must complete every step below before opening a new
+login session:
+
+1. Generate a fresh value with `secrets.token_urlsafe(32)` for every login attempt.
+2. Bind the callback listener only to `127.0.0.1:9457`.
+3. Open `/listener/auth/?state=<url-encoded-state>` in the browser.
+4. Accept only `GET /callback` on the local callback listener.
+5. Require both `code` and `state` in that callback.
+6. Compare the returned state with the expected value using
+   `secrets.compare_digest()` before exchanging the code.
+7. Reject missing or mismatched state and stop the callback listener. Never exchange
+   a code from a rejected callback.
+
+Reference flow:
+
+```python
+import secrets
+from urllib.parse import parse_qs, urlencode, urlparse
+
+expected_state = secrets.token_urlsafe(32)
+login_url = (
+    f"{base_url}/listener/auth/?"
+    + urlencode({"state": expected_state})
+)
+
+# Open login_url, then receive the loopback request.
+parsed = urlparse(callback_path)
+params = parse_qs(parsed.query)
+code = params.get("code", [""])[0]
+returned_state = params.get("state", [""])[0]
+
+if parsed.path != "/callback":
+    raise LoginError("Unexpected desktop login callback path")
+if not code or not returned_state:
+    raise LoginError("Desktop login callback was incomplete")
+if not secrets.compare_digest(returned_state, expected_state):
+    raise LoginError("Desktop login state did not match")
+
+# Exchange the code only after every check succeeds.
+```
+
+Do not reuse or log the state, one-time code, or API key.
+
+### Windows credential storage
+
+Store the listener API key in Windows Credential Manager through `keyring`. Use a
+stable service and account name:
+
+```python
+KEYRING_SERVICE = "QuestLog.EldenTracker"
+KEYRING_ACCOUNT = "listener_api_key"
+```
+
+After a successful exchange:
+
+1. Store the key with `keyring.set_password()`.
+2. Read it back with `keyring.get_password()` and verify the exact value using
+   `secrets.compare_digest()`.
+3. Remove `api_key`, `listener_api_key`, tokens, and authorization headers from the
+   in-memory settings object, then save the sanitized settings atomically.
+4. If Credential Manager fails, keep the key in memory for the current process only.
+   Never write a plaintext fallback. Tell the user that login cannot persist until
+   Windows Credential Manager is available.
+
+For a legacy `settings.json`, first store and verify its key in Credential Manager.
+Only after that succeeds may the app remove the plaintext fields and atomically replace
+the settings file. If secure migration fails, leave the old file untouched, do not use
+its plaintext key for a normal signed-in session, and show a migration error. On logout,
+delete the Credential Manager entry and sanitize any legacy secret fields.
+
 ## Decision
 
 An account is **not** required to run EldenTracker or receive game-data updates.
@@ -39,6 +112,71 @@ and ERR regulation data. Formula implementations remain versioned app code. A bu
 show an update-required notice instead of silently calculating with an incompatible
 algorithm.
 
+## Desktop build history and restore API
+
+Saved Elden Ring and Elden Ring Reforged builds have immutable, owner-only history.
+History uses the same listener key, app-version header, and stable build identifier as
+the desktop build-detail API:
+
+```http
+GET /api/soulslike/desktop/builds/<id-or-share-token>/history/?game=err
+X-Listener-Key: ql_...
+X-App-Version: <installed app version>
+```
+
+The list response is newest first. Each `versions` entry contains:
+
+- `version`: the permanent revision number;
+- `status`: `current`, `old`, or `archived`;
+- `status_label`: the server's player-facing lifecycle label;
+- `reason`: `created`, `save`, `restore`, or `imported`;
+- `created_at`: Unix seconds;
+- `changes`: the player-readable differences from the immediately preceding revision;
+- `summary`: build name, description, level, class, RH1, and LH1;
+- `retention_protected` and `expires_at`: archive-retention metadata.
+
+The top-level response also supplies `build_id`, `share_token`, `game`, `can_restore`,
+and the active retention policy. The app must render the returned `status_label` and
+must not infer lifecycle from dates. Version 1 normally has no changes because it has
+no predecessor.
+
+Fetch one exact snapshot by adding its version:
+
+```http
+GET /api/soulslike/desktop/builds/42/history/?game=err&version=3
+X-Listener-Key: ql_...
+X-App-Version: <installed app version>
+```
+
+That response adds `selected_version` and `snapshot`. To restore it, POST the snapshot
+to the existing desktop collection endpoint, adding the stable current build ID and
+the source history version:
+
+```python
+history = get_json(
+    f"/api/soulslike/desktop/builds/{build_id}/history/",
+    params={"game": game, "version": selected_version},
+)
+payload = dict(history["snapshot"])
+payload["build_id"] = history["build_id"]
+payload["history_restore_version"] = history["selected_version"]
+post_json(
+    "/api/soulslike/desktop/builds/",
+    params={"game": game},
+    json=payload,
+)
+```
+
+A restore never deletes or rewinds history. It saves the selected snapshot as a new
+Current revision, moves the former Current revision to Old, and moves older revisions
+through Archived. Always send `build_id`; matching only by name is retained solely for
+older desktop releases and can select the wrong identity after a rename.
+
+Expected errors are `400` for an unsupported game or invalid request, `401` for a
+missing or invalid listener key, `404` when the build or requested version is not owned
+by that account, and `409` if restoring an older name would collide with another owned
+build. Do not use the browser-session history endpoints from the desktop app.
+
 ## Public API added to QuestLog
 
 No authentication or CSRF token is required:
@@ -50,19 +188,109 @@ GET /api/soulslike/data/<dataset>/<sha256-revision>/
 
 Current content-addressed datasets:
 
-- `vanilla_calculations`: Vanilla classes, all 3,216 named weapon/affinity
-  variants, armor, deterministic talisman and selected-Physick modifiers,
+- `vanilla_calculations`: Elden Ring 1.17's 12 starting classes, 3,216 verified
+  named weapon/affinity variants, 723 armor rows, 153 talismans, 245 named
+  spells, deterministic talisman and selected-Physick modifiers,
   AR curves, AEC rows, every reinforcement level, and exact HP/FP/Stamina/
   equip-load curves verified against the supplied `regulation.bin`. Conditional
   combat and move-specific buffs are intentionally descriptive-only.
-- `err_calculations`: ERR v2.2.9.5 classes, weapons and every affinity variant,
-  armor, regulation-named talismans, AR curves, AEC rows, reinforcement levels,
-  HP/FP/Stamina lookup curves, ERR weight sources, and the deterministic
+- `err_calculations`: ERR v2.3.3.2 classes, 529 named weapons and all 6,302
+  named affinity variants, armor (including defenses and resistances),
+  regulation-named talismans and magic, AR curves, AEC rows, reinforcement
+  levels, HP/FP/Stamina lookup curves, ERR weight sources, and the deterministic
   Enkindling calculation contract (rarity tiers, non-stacking rule, stats,
   HP/FP/Stamina, equip load, poise, and typed sheet-AR bonuses), plus the
   deterministic ERR talisman calculation contract.
+- `aow_regulation`: regulation-derived ER 1.17 and ERR 2.3.3.2 Ash of War
+  compatibility, affinity rules, exact FP inputs, native weapon skills, and
+  ERR Enkindling affix/rarity variants.
+- `boss_combat`: exact ER 1.17 and ERR 2.3.3.2 `NpcParam` base HP,
+  stance, defenses, damage negation, and status thresholds for safely joined
+  boss identities. Final map/event scaling is not included.
 - `bosses_err`: canonical ERR boss registry plus supplemental encounters.
 - `bosses_vanilla`: canonical vanilla boss registry.
+- `err_maps`: ERR-only decoded MSB entities for 964 maps. Vanilla maps were
+  not supplied. See the resolution contract below before displaying names.
+- `nrftw_items`: No Rest for the Wicked item, weapon, armor, ring, recipe,
+  housing, rune, and gem catalog for the pinned Steam build.
+- `nrftw_entities` (schema v2): combat profiles, level-scaled HP and base
+  damage, affixes, defenses, weaknesses, resistances, and resolved loot rows.
+- `nrftw_modifiers`: localized runes, gems, enchantments, and effects.
+- `nrftw_balance`: versioned balance sections and source values.
+- `nrftw_calculations`: intrinsic weapon progression and calculation inputs.
+- `nrftw_media`: item-media index for immutable item artwork.
+- `nrftw_world`: armor sets, boons, loot sources, reward tables, regions,
+  activities, events, town projects, vendors, and interactive objects.
+- `nrftw_entity_media`: boss-map and genuine entity-portrait assignments.
+- `nrftw_world_media`: source icon assignments for world records.
+- `ms2_reference`: Mortal Shell II's active retail-build weapons, Shells,
+  Tarstones, safely joined boss/miniboss combat profiles, and any item rows
+  whose localization IDs resolve. Unresolved item names remain withheld.
+
+Remnant 2 is intentionally absent until its refreshed authoritative scan is
+imported and validated. The manifest never advertises the legacy database as a
+new source-backed catalog.
+
+## ERR boss-region refresh contract
+
+QuestLog is authoritative for boss identity, location, region, and tier. The
+desktop app must not maintain a second handwritten ERR region table. The
+regulation-backed region correction is published through the existing
+`bosses_err` dataset; changing any boss location or region changes that
+dataset's SHA-256 revision in the manifest automatically.
+
+Every app startup must:
+
+1. Refresh the manifest through `CatalogStore.refresh()`.
+2. If `bosses_err` changed, load the newly verified dataset and rebuild all
+   in-memory boss indexes before starting or restoring the listener.
+3. Index bosses by `key`. A display name is not an identity because several
+   encounters share names such as `Erdtree Avatar`, `Deathbird`, and
+   `Night's Cavalry`.
+4. Use the downloaded `location`, `region`, and `tier` for display, filtering,
+   spoiler grouping, and newly created local run rows.
+5. Reconcile cached/local run rows by `boss_key`: update only their descriptive
+   `name`, `location`, `region`, and `tier`. Preserve deaths, completion state,
+   timestamps, order, and the key itself.
+6. Keep the last verified cache when refresh fails. Never replace it with a
+   partial download or an empty boss list.
+
+Reference reconciliation:
+
+```python
+err_bosses = catalog.load("bosses_err")["bosses"]
+bosses_by_key = {boss["key"]: boss for boss in err_bosses}
+
+for run_boss in local_run.bosses:
+    canonical = bosses_by_key.get(run_boss.boss_key)
+    if canonical is None:
+        continue
+    run_boss.name = canonical["name"]
+    run_boss.location = canonical["location"]
+    run_boss.region = canonical["region"]
+    run_boss.tier = canonical["tier"]
+```
+
+Do not rename or regenerate `boss_key` from the corrected display location.
+QuestLog deliberately keeps that stable key so old death events and completed
+bosses remain attached to the same encounter.
+
+For a diagnostic/manual refresh, the same current rows are available from:
+
+```http
+GET /api/soulslike/bosses/?game=elden_ring&mode=err
+```
+
+Production sync should still prefer the manifest dataset because it provides
+an immutable URL, exact byte count, SHA-256 verification, ETag behavior, and
+offline fallback. Existing server runs already receive their corrected region
+from QuestLog; the desktop reconciliation above is only for app-local cached
+copies and UI indexes.
+
+The three NRFTW media datasets are JSON indexes. Their advertised records point to
+separate immutable, versioned PNG endpoints. Dataset schemas are independent; clients
+must honor each manifest entry's `schema_version` instead of assuming the manifest's
+top-level schema applies to every payload.
 
 The manifest also advertises existing public database-backed resources under
 `live_resources`: Vanilla and ERR classes, weapons, armor, talismans, spells,
@@ -93,7 +321,8 @@ Example shape:
   "datasets": {
     "vanilla_calculations": {
       "schema_version": 1,
-      "regulation_sha256": "7b6d07c357b639c902d48403ffe3612db35e0cf8d6fcc82d3fb24ea6eb6cf30a",
+      "regulation_version": "1.17",
+      "regulation_sha256": "fb4afd25e70effc9f9523d3aba89b1fb3e08b0800d8efb9a535cab038c5e8bbd",
       "revision": "<64-character dataset SHA-256>",
       "sha256": "<same dataset SHA-256>",
       "bytes": 123,
@@ -101,11 +330,19 @@ Example shape:
     },
     "err_calculations": {
       "schema_version": 1,
-      "regulation_version": "2.2.9.5",
+      "regulation_version": "2.3.3.2",
       "revision": "<64-character SHA-256>",
       "sha256": "<same SHA-256>",
       "bytes": 123,
       "url": "https://questlog.casual-heroes.com/api/soulslike/data/err_calculations/<SHA-256>/"
+    },
+    "err_maps": {
+      "schema_version": 1,
+      "regulation_version": "2.3.2.2",
+      "revision": "<64-character SHA-256>",
+      "sha256": "<same SHA-256>",
+      "bytes": 123,
+      "url": "https://questlog.casual-heroes.com/api/soulslike/data/err_maps/<SHA-256>/"
     }
   },
   "live_resource_poll_seconds": 21600,
@@ -114,6 +351,13 @@ Example shape:
   }
 }
 ```
+
+`err_maps` belongs only to Elden Ring Reforged. It contains the 964 decoded
+ERR map files and their verified entity IDs, coordinates, item-lot IDs, and
+character parameter IDs. Vanilla maps were not supplied. Pickup, enemy, and
+boss names remain intentionally unresolved until ItemLotParam, NpcParam, and
+English FMG data can be joined; clients must not infer names or regions from
+map stems.
 
 ## App files and cache layout
 
@@ -131,6 +375,16 @@ Use a local application-data directory, not OneDrive and not the source checkout
     err_calculations.json
     bosses_err.json
     bosses_vanilla.json
+    err_maps.json
+    nrftw_items.json
+    nrftw_entities.json
+    nrftw_modifiers.json
+    nrftw_balance.json
+    nrftw_calculations.json
+    nrftw_media.json
+    nrftw_world.json
+    nrftw_entity_media.json
+    nrftw_world_media.json
   live/
     weapons_err.json
     talismans_err.json
@@ -176,13 +430,13 @@ def refresh_catalog_then_start_tracker():
         "runeforging_err", "aow_skills_err", "enkindling_err",
     })
     log.info(
-        "Catalog sync — updated=%s unchanged=%s offline=%s",
+        "Catalog sync  -  updated=%s unchanged=%s offline=%s",
         result.updated + live.updated,
         result.unchanged + live.unchanged,
         result.offline,
     )
     for warning in result.warnings + live.warnings:
-        log.warning("Catalog sync — %s", warning)
+        log.warning("Catalog sync  -  %s", warning)
     if result.app_update_required:
         ui.show_nonblocking_update_notice(
             "QuestLog calculation rules have changed. Update EldenTracker before "
@@ -209,7 +463,7 @@ threading.Thread(
 # This stays independent and may run in parallel:
 # Profile API status=200
 # Auto-restoring session for 'Ryven'
-# Server runs — active=2 history=2
+# Server runs  -  active=2 history=2
 ```
 
 For ERR Enkindling calculations, use
@@ -281,6 +535,284 @@ The reference updater implements these rules:
     datasets, retain the compatible cached/bundled versions, and prompt for an
     app update.
 
+## ER and ERR starting-class optimizer
+
+The website's **Optimizer** is a starting-class optimizer, not an automatic
+equipment or damage-build optimizer. A player enters desired base attributes
+and it ranks every class by the lowest rune level required to reach those
+attributes. Equipment bonuses, talismans, Crystal Tears, Fortunes, Binding
+Runes, Enkindling, two-handing, and conditional effects do not reduce the rune
+level returned by this optimizer.
+
+The calculation runs locally. Do not call a server endpoint on every edit.
+Classes can be loaded in either of these ways:
+
+1. Preferred for offline use: download `vanilla_calculations` and
+   `err_calculations` through the versioned manifest. Read
+   `dataset["payload"]["classes"]`.
+2. Convenient live resource:
+
+   ```http
+   GET /api/soulslike/classes/?game=elden_ring
+   GET /api/soulslike/classes/?game=err
+   ```
+
+   These public `GET` requests require no account, listener key, or CSRF token.
+
+Live response shape:
+
+```json
+{
+  "classes": [
+    {
+      "id": 8,
+      "name": "Wretch",
+      "level": 1,
+      "vigor": 10,
+      "mind": 10,
+      "endurance": 10,
+      "strength": 10,
+      "dexterity": 10,
+      "intelligence": 10,
+      "faith": 10,
+      "arcane": 10
+    }
+  ],
+  "regulation_sha256": "<vanilla regulation hash>"
+}
+```
+
+ERR has the same class shape. Vanilla returns both `regulation_version` and
+`regulation_sha256`; ERR returns `regulation_version`. The current live data
+has 12 Vanilla classes and 14 ERR classes. Vanilla 1.17 adds Idus Knight and
+Heavy Knight. ERR includes Gladiator, Scout, Perfumer, and Guide and currently
+pins to regulation `2.3.3.2`.
+
+The 2.3.2.2 handoff did not include the English FMG/message bundles. QuestLog
+therefore updates every already-named row by its stable regulation ID but does
+not invent names for new unnamed rows. The import report lists those IDs. Add
+the English item, armor, accessory, magic, and class-name FMG exports before a
+client exposes those newly added records.
+
+The corrected vanilla and ERR handoffs include `AttackElementCorrectParam`,
+`CalcCorrectGraph`, and `SwordArtsParam`. QuestLog rebuilds those tables from
+the active regulation exports instead of retaining values from an older
+release. Carian Sorcery Sword is included in the verified 1.17 calculator with
+its new AEC row `20010800`, physical base attack `38`, and magic base attack
+`69`. The live vanilla bundle contains 480 named weapons and 3,216 variants.
+
+The immutable calculation bundles use `regulation_id` instead of the live
+database `id`. `regulation_id` is calculation metadata. Never send it as
+`class_id` when saving a QuestLog build. For cloud build saves, match the
+selected class name case-insensitively to the live Classes API and send that
+row's `id`.
+
+Exact reference implementation:
+
+```python
+STAT_KEYS = (
+    "vigor", "mind", "endurance", "strength",
+    "dexterity", "intelligence", "faith", "arcane",
+)
+
+
+def optimize_starting_classes(classes, raw_targets, game):
+    """Return classes ranked by the minimum level needed for base targets.
+
+    A target of 0 means "do not care". Values 1 through 99 are valid targets.
+    A target below a class's base stat costs no levels and never refunds levels.
+    """
+    cap = 200 if game == "err" else 713
+    targets = {}
+    for stat in STAT_KEYS:
+        try:
+            value = int(raw_targets.get(stat, 0) or 0)
+        except (TypeError, ValueError):
+            value = 0
+        targets[stat] = max(0, min(99, value))
+
+    ranked = []
+    for source_order, character_class in enumerate(classes):
+        points_needed = sum(
+            max(0, targets[stat] - int(character_class[stat]))
+            for stat in STAT_KEYS
+            if targets[stat] > 0
+        )
+        required_level = int(character_class["level"]) + points_needed
+        ranked.append({
+            "class": character_class,
+            "required_level": required_level,
+            # Do not clamp an impossible result to the cap; that would make an
+            # unattainable target look valid.
+            "over_cap": required_level > cap,
+            "source_order": source_order,
+        })
+
+    ranked.sort(key=lambda row: (row["required_level"], row["source_order"]))
+    best_level = ranked[0]["required_level"] if ranked else None
+    for row in ranked:
+        row["is_optimal"] = row["required_level"] == best_level
+        row["levels_vs_best"] = row["required_level"] - best_level
+    return ranked
+```
+
+The site's spreadsheet form is equivalent:
+
+```text
+required level = SUM(MAX(class base stat, target stat)) - 79
+```
+
+Using `class.level + points_needed` is preferred because it explains the rule,
+does not depend on the `79` invariant, and works directly with both class
+catalogs. Preserve every tie as optimal. Use the source/API order as the final
+stable tie breaker.
+
+UI behavior matching the website:
+
+- Eight numeric inputs: Vigor, Mind, Endurance, Strength, Dexterity,
+  Intelligence, Faith, Arcane.
+- `0` means the stat is ignored.
+- Show required level for every class, mark all lowest-level ties as
+  **Optimal**, and show `+N vs best` for the others.
+- Mark a result above level 200 in ERR as unattainable. Do not silently display
+  it as level 200.
+- Selecting a result chooses that starting class. The target fields are search
+  criteria; they are not permanent equipment bonuses.
+- Base allocated attributes determine rune level. Apply equipment and other
+  permanent bonuses only later when calculating effective stats.
+
+Regression fixture:
+
+```json
+{
+  "targets": {
+    "vigor": 40,
+    "mind": 0,
+    "endurance": 25,
+    "strength": 40,
+    "dexterity": 20,
+    "intelligence": 0,
+    "faith": 0,
+    "arcane": 0
+  },
+  "vanilla_best": {"required_level": 81, "classes": ["Vagabond", "Hero"]},
+  "err_best": {"required_level": 81, "classes": ["Hero"]}
+}
+```
+
+### Calculator API quick reference
+
+The optimizer above needs only class data. Full site calculator parity also
+requires the following public, read-only resources:
+
+| Purpose | Endpoint or immutable payload |
+| --- | --- |
+| Version and cache bootstrap | `GET /api/soulslike/data/manifest/` |
+| Offline Vanilla calculation source | Manifest dataset `vanilla_calculations` |
+| Offline ERR calculation source | Manifest dataset `err_calculations` |
+| Classes and QuestLog `class_id` | `GET /api/soulslike/classes/?game=<elden_ring-or-err>` |
+| Soft/hard-cap display | `GET /api/soulslike/stat-caps/?game=<elden_ring-or-err>` |
+| HP, FP, Stamina, equip-load curves | `GET /api/soulslike/derived-curves/?game=<elden_ring-or-err>` |
+| AR curves, AEC, reinforcement levels | `GET /api/soulslike/ar-data/?game=<elden_ring-or-err>` |
+| Weapon catalog | `GET /api/soulslike/weapons/?game=<elden_ring-or-err>&limit=1000` |
+| Per-weapon affinity variants | `GET /api/soulslike/weapons/<URL-encoded-name>/ar-variants/?game=<elden_ring-or-err>` |
+| Armor | `GET /api/soulslike/armor/?game=<elden_ring-or-err>&limit=1000` |
+| Talismans | `GET /api/soulslike/talismans/?game=<elden_ring-or-err>&limit=1000` |
+| Spells | `GET /api/soulslike/spells/?game=<elden_ring-or-err>&limit=1000` |
+| Vanilla Ashes of War | `GET /api/soulslike/aow/?game=elden_ring&limit=1000` |
+| ERR Ashes of War | `GET /api/soulslike/err/aow-skills/?limit=1000` |
+| ERR affinities and passive descriptions | Manifest `live_resources.affinities_err` |
+| ERR Fortunes, Binding Runes, Enkindling | Immutable `err_calculations` contract plus the corresponding manifest live resources for descriptions/eligibility |
+
+The immutable calculation datasets are authoritative for math and offline use.
+The live resources provide QuestLog database IDs, presentation catalogs, and
+descriptive data. Cache/pin the regulation identifier shown in API responses so
+the app can show which Vanilla regulation hash or ERR version produced a result.
+
+### Ash of War compatibility and cost contract
+
+Both Ash-of-War endpoints return the same regulation-verified fields. Clients
+must use `compatible_weapon_types` for exact matching; do not interpret broad
+editorial phrases such as `all melee` or use substring matching. This matters
+for exclusions such as Cragblade, which is available on the listed melee
+categories but not Whips in either game.
+
+```json
+{
+  "name": "Cragblade",
+  "affinity": "Heavy",
+  "allowed_affinities": ["Standard", "Heavy", "Keen", "Quality"],
+  "compatible_weapon_types": ["Dagger", "Straight Sword", "Greatsword"],
+  "compatibility_label": "Dagger, Straight Sword, Greatsword",
+  "fp_cost": 16,
+  "fp_costs": [{"input": "L2", "cost": 16}],
+  "stamina_cost": null,
+  "stamina_costs": [],
+  "stamina_cost_note": "Action-dependent; the regulation does not store one Ash of War stamina cost.",
+  "enkindling_variants": [
+    {
+      "regulation_id": 123456,
+      "affix": "Mundane",
+      "rarity": "legendary",
+      "rarity_star": 3,
+      "affinity": "Standard",
+      "sp_effect_ids": [2001310],
+      "compatible_weapon_types": ["Katana"]
+    }
+  ],
+  "description": "Player-facing description text",
+  "regulation_verified": true
+}
+```
+
+`EquipParamGem` is authoritative for the exact weapon-category allow-list and
+affinity. `SwordArtsParam` is authoritative for FP spent by L2 and follow-up
+inputs. A single verified stamina value is not present in those params; it
+depends on attack/animation behavior, so clients must show it as
+action-dependent until that separate behavior dataset is published. ERR uses
+the same response shape but may return its own affinities and balance values.
+
+The weapon catalog also returns the regulation-derived mounting side of the
+contract:
+
+```json
+{
+  "name": "Meteoric Ore Blade",
+  "available_affinities": ["Standard"],
+  "disable_gem_attr": true,
+  "gem_mount_type": 2,
+  "can_equip_standard_aow": false,
+  "can_equip_legendary_enkindled_aow": true,
+  "aow_rules_verified": true
+}
+```
+
+ERR's `enkindling_variants` are extracted from the unnamed inventory-variant
+rows in `EquipParamGem`. Each entry is one real regulation row: the affix,
+rarity, affinity, SpEffect IDs, and compatible weapon categories must be used
+together. Do not combine an affix from one row, a rarity from another, or the
+broader compatibility of the named base Ash.
+
+Validate an equipped Ash in this order:
+
+1. For an ordinary Ash swap, its `compatible_weapon_types` must contain the
+   weapon's exact `type`.
+2. An ordinary swap requires `can_equip_standard_aow`.
+3. In ERR only, a weapon with `can_equip_legendary_enkindled_aow` may replace
+   its fixed skill only when one exact `enkindling_variants` entry has rarity
+   `legendary` and contains the weapon's exact `type`. Vanilla ER never
+   receives this override. `No Skill` is the intentional non-Enkindled
+   exception when its named base Ash supports the weapon category.
+4. A chosen infusion must exist in both `weapon.available_affinities` and
+   `aow.allowed_affinities`. A one-variant unique weapon has a fixed effect,
+   not a player-selectable infusion.
+
+The current checked-in ERR contract contains 1,710 exact variant rows: 570 at
+each rarity across 39 affixes and 111 inventory Ashes. The generator treats
+those counts as a build-time audit and fails closed if a future extraction is
+partial. QuestLog validates the same rules again when a build is saved, so clients
+should use these fields to prevent an invalid selection before submitting it.
+
 ## Saved level rules
 
 `level` stored in the build is authoritative. It represents the player's current rune
@@ -312,7 +844,8 @@ replace a valid level such as 105 with the calculated minimum such as 97.
 
 ## ERR level-up cost
 
-ERR and vanilla use different progression. For ERR v2.2.9.5:
+ERR and vanilla use different progression. For ERR v2.3.3.2 (the
+player-common level formula is unchanged):
 
 ```python
 import math
@@ -416,6 +949,21 @@ Excel optimizer formula for regulation AR.
 
 Do not permanently apply conditional affinity text to AR unless it has a deterministic,
 always-active structured effect in the contract.
+
+### Weapon scaling letters
+
+Never read `str_scaling`, `dex_scaling`, `int_scaling`, `fai_scaling`, or
+`arc_scaling` from the legacy live catalog as authoritative letters. Read the
+variant's exact numeric `scaling`, multiply it by the selected reinforcement
+level's stat-specific scaling multiplier, and map the result through the
+downloaded calculation bundle's `scaling_tiers` in descending `minimum` order.
+Use `-` when no threshold matches.
+
+Reforged and vanilla do not share a grade ladder. Reforged includes `S+`, plus
+and minus grades, and `F`. For example, Meteoric Ore Blade's Reforged values
+`1.35 STR / 0.22 DEX / 1.08 INT` display as `B- / E / C`. The weapon-variant
+API also returns `scaling_values`, `scaling_grades`, and
+`scaling_by_upgrade` for clients that do not calculate these locally.
 
 ## ERR weapon, armor, and equip weight
 

@@ -1,6 +1,6 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
-{% block title %}Triple Triad Tracker | FFXIV Tools | Casual Heroes{% endblock %}
+{% block title %}Triple Triad Tracker | FFXIV Tools | QuestLog{% endblock %}
 {% block web_content %}
 
 {{ my_owned_data|json_script:"my-owned-data" }}
@@ -33,15 +33,15 @@
 
   <!-- Tabs -->
   <div class="flex gap-1 mb-5 bg-neutral-900 border border-neutral-800 rounded-xl p-1 w-fit">
-    <button onclick="ttSwitchTab('collection')" id="tab-collection"
+    <button type="button" data-tt-action="switch-tab" data-tt-tab="collection" id="tab-collection"
             class="px-4 py-1.5 rounded-lg text-sm font-medium transition tab-btn active-tab">
       <i class="fas fa-clone mr-1.5"></i>Collection
     </button>
-    <button onclick="ttSwitchTab('decks')" id="tab-decks"
+    <button type="button" data-tt-action="switch-tab" data-tt-tab="decks" id="tab-decks"
             class="px-4 py-1.5 rounded-lg text-sm font-medium transition tab-btn">
       <i class="fas fa-layer-group mr-1.5"></i>My Decks
     </button>
-    <button onclick="ttSwitchTab('leaderboard')" id="tab-leaderboard"
+    <button type="button" data-tt-action="switch-tab" data-tt-tab="leaderboard" id="tab-leaderboard"
             class="px-4 py-1.5 rounded-lg text-sm font-medium transition tab-btn">
       <i class="fas fa-trophy mr-1.5"></i>FC Leaderboard
     </button>
@@ -52,10 +52,10 @@
     <!-- Filter bar -->
     <div class="flex flex-col sm:flex-row gap-3 mb-4">
       <input id="card-search" type="text" placeholder="Search cards..."
-             oninput="ttFilterCards()"
+             data-tt-input="filter-cards"
              class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-teal-600">
       <div class="flex gap-2">
-        <select id="filter-stars" onchange="ttFilterCards()"
+        <select id="filter-stars" data-tt-input="filter-cards"
                 class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-gray-300 focus:outline-none focus:border-teal-600">
           <option value="">All Stars</option>
           <option value="1">1 Star</option>
@@ -64,18 +64,18 @@
           <option value="4">4 Stars</option>
           <option value="5">5 Stars</option>
         </select>
-        <select id="filter-owned" onchange="ttFilterCards()"
+        <select id="filter-owned" data-tt-input="filter-cards"
                 class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-gray-300 focus:outline-none focus:border-teal-600">
           <option value="">All Cards</option>
           <option value="owned">Owned</option>
           <option value="missing">Missing</option>
         </select>
         {% if is_logged_in %}
-        <button onclick="ttBulkMark()" id="bulk-btn"
+        <button type="button" data-tt-action="bulk-mark" id="bulk-btn"
                 class="px-3 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded-lg text-sm font-medium transition hidden">
           <i class="fas fa-check-double mr-1"></i><span id="bulk-label">Mark All Visible</span>
         </button>
-        <button onclick="ttClearAll()" id="clear-all-btn"
+        <button type="button" data-tt-action="clear-all" id="clear-all-btn"
                 class="px-3 py-2 bg-red-900/50 hover:bg-red-800/70 text-red-400 hover:text-red-300 rounded-lg text-sm font-medium transition"
                 title="Clear all owned cards">
           <i class="fas fa-trash-alt mr-1"></i>Clear All
@@ -96,7 +96,7 @@
   <div id="panel-decks" class="hidden">
     {% if is_logged_in %}
     <div class="flex justify-end mb-4">
-      <button onclick="ttOpenDeckModal(null)"
+      <button type="button" data-tt-action="open-deck"
               class="px-4 py-2 bg-teal-700 hover:bg-teal-600 text-white text-sm font-semibold rounded-lg transition">
         <i class="fas fa-plus mr-1.5"></i>New Deck
       </button>
@@ -128,18 +128,18 @@
     <p class="text-gray-400 text-xs mb-2">Select 5 cards (type to search):</p>
     <div id="deck-card-slots" class="space-y-2 mb-4"></div>
     <input id="deck-card-search" type="text" placeholder="Search to add a card..."
-           oninput="ttDeckCardSearch()"
+           data-tt-input="deck-search"
            class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-teal-600 mb-2">
     <div id="deck-card-results" class="max-h-40 overflow-y-auto space-y-1 mb-4"></div>
     <div id="deck-modal-error" class="hidden text-red-400 text-xs mb-3"></div>
     <div class="flex gap-2 justify-end">
-      <button onclick="ttCloseDeckModal()" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-sm font-medium rounded-lg transition">Cancel</button>
-      <button onclick="ttSaveDeck()" class="px-4 py-2 bg-teal-700 hover:bg-teal-600 text-white text-sm font-semibold rounded-lg transition">Save Deck</button>
+      <button type="button" data-tt-action="close-deck" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-sm font-medium rounded-lg transition">Cancel</button>
+      <button type="button" data-tt-action="save-deck" class="px-4 py-2 bg-teal-700 hover:bg-teal-600 text-white text-sm font-semibold rounded-lg transition">Save Deck</button>
     </div>
   </div>
 </div>
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .tab-btn { color: #9ca3af; }
 .active-tab { background: #14532d; color: #6ee7b7; }
 .card-tile { cursor: pointer; transition: all 0.15s; }
@@ -147,7 +147,7 @@
 .card-owned { ring: 2px; }
 </style>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // ---------------------------------------------------------------------------
 // Globals
 // ---------------------------------------------------------------------------
@@ -274,12 +274,11 @@ function ttFilterCards() {
 function ttCardTile(card) {
     var isOwned = _ttOwned.has(card.id);
     var stars   = '★'.repeat(card.stars) || '';
-    var login   = !_ttIsLoggedIn;
-    var onclick = login ? '' : 'onclick="ttToggleCard(' + card.id + ')"';
-    return '<div ' + onclick + ' class="card-tile bg-neutral-900 border rounded-xl overflow-hidden ' +
+    var cardAction = _ttIsLoggedIn ? 'data-tt-action="toggle-card" data-tt-card="' + card.id + '"' : '';
+    return '<div ' + cardAction + ' class="card-tile bg-neutral-900 border rounded-xl overflow-hidden ' +
         (isOwned ? 'border-teal-700/60 ring-1 ring-teal-700/40' : 'border-neutral-800 opacity-50') + '">' +
-        (card.icon ? '<img src="' + escapeHtml(card.icon) + '" class="w-full object-contain bg-neutral-800" alt="' + escapeHtml(card.name) + '" loading="lazy" onerror="this.src=\'\'">' :
-            '<div class="w-full bg-neutral-800 flex items-center justify-center" style="aspect-ratio:1"><i class="fas fa-clone text-gray-600 text-2xl"></i></div>') +
+        (card.icon ? '<img src="' + escapeHtml(card.icon) + '" class="js-hide-on-error w-full object-contain bg-neutral-800" alt="' + escapeHtml(card.name) + '" loading="lazy">' :
+            '<div class="aspect-square w-full bg-neutral-800 flex items-center justify-center"><i class="fas fa-clone text-gray-600 text-2xl"></i></div>') +
         '<div class="p-1.5">' +
         '<p class="text-white text-[10px] font-semibold leading-tight truncate" title="' + escapeHtml(card.name) + '">' + escapeHtml(card.name) + '</p>' +
         (stars ? '<p class="text-yellow-400 text-[9px] leading-none">' + stars + '</p>' : '') +
@@ -376,7 +375,7 @@ function ttRenderDecks() {
         var cardPips = deck.card_ids.slice(0, 5).map(function(cid) {
             var c = _ttCards.find(function(x) { return x.id === cid; }) || null;
             if (c && c.icon) {
-                return '<img src="' + escapeHtml(c.icon) + '" class="w-8 h-8 rounded object-cover bg-neutral-800" title="' + escapeHtml(c.name || '') + '" onerror="this.src=\'\'">';
+                return '<img src="' + escapeHtml(c.icon) + '" class="js-hide-on-error w-8 h-8 rounded object-cover bg-neutral-800" title="' + escapeHtml(c.name || '') + '">';
             }
             return '<div class="w-8 h-8 rounded bg-neutral-700 flex items-center justify-center"><i class="fas fa-clone text-gray-600 text-xs"></i></div>';
         }).join('');
@@ -385,8 +384,8 @@ function ttRenderDecks() {
             '<div class="flex items-center justify-between mb-3">' +
             '<h3 class="text-white font-bold text-sm">' + escapeHtml(deck.name) + '</h3>' +
             '<div class="flex gap-1.5">' +
-            '<button onclick="ttOpenDeckModal(' + deck.id + ')" class="text-gray-500 hover:text-teal-400 transition text-xs"><i class="fas fa-edit"></i></button>' +
-            '<button onclick="ttDeleteDeck(' + deck.id + ')" class="text-gray-500 hover:text-red-400 transition text-xs"><i class="fas fa-trash"></i></button>' +
+            '<button type="button" data-tt-action="open-deck" data-tt-deck="' + deck.id + '" class="text-gray-500 hover:text-teal-400 transition text-xs"><i class="fas fa-edit"></i></button>' +
+            '<button type="button" data-tt-action="delete-deck" data-tt-deck="' + deck.id + '" class="text-gray-500 hover:text-red-400 transition text-xs"><i class="fas fa-trash"></i></button>' +
             '</div></div>' +
             '<div class="flex gap-1.5">' + cardPips + '</div>' +
             '</div>';
@@ -432,9 +431,9 @@ function ttRenderDeckSlots() {
         var c = _ttDeckCards[i];
         if (c) {
             html += '<div class="flex items-center gap-2 bg-neutral-800 rounded-lg px-3 py-2">' +
-                (c.icon ? '<img src="' + escapeHtml(c.icon) + '" class="w-6 h-6 rounded object-cover" onerror="this.src=\'\'">' : '<div class="w-6 h-6 rounded bg-neutral-700"></div>') +
+                (c.icon ? '<img src="' + escapeHtml(c.icon) + '" class="js-hide-on-error w-6 h-6 rounded object-cover">' : '<div class="w-6 h-6 rounded bg-neutral-700"></div>') +
                 '<span class="text-white text-sm flex-1">' + escapeHtml(c.name) + '</span>' +
-                '<button onclick="ttRemoveDeckSlot(' + i + ')" class="text-gray-500 hover:text-red-400 transition"><i class="fas fa-times text-xs"></i></button>' +
+                '<button type="button" data-tt-action="remove-slot" data-tt-slot="' + i + '" class="text-gray-500 hover:text-red-400 transition"><i class="fas fa-times text-xs"></i></button>' +
                 '</div>';
         } else {
             html += '<div class="flex items-center gap-2 bg-neutral-800/50 border border-dashed border-neutral-700 rounded-lg px-3 py-2">' +
@@ -462,9 +461,9 @@ function ttDeckCardSearch() {
 
     results.innerHTML = matches.map(function(c) {
         var already = _ttDeckCards.some(function(dc) { return dc && dc.id === c.id; });
-        return '<button onclick="ttAddDeckCard(' + c.id + ')" ' + (already ? 'disabled' : '') + ' ' +
+        return '<button type="button" data-tt-action="add-card" data-tt-card="' + c.id + '" ' + (already ? 'disabled' : '') + ' ' +
             'class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs hover:bg-neutral-700 transition text-left ' + (already ? 'opacity-40 cursor-not-allowed' : '') + '">' +
-            (c.icon ? '<img src="' + escapeHtml(c.icon) + '" class="w-5 h-5 rounded object-cover flex-shrink-0" onerror="this.src=\'\'">' : '<div class="w-5 h-5 rounded bg-neutral-700 flex-shrink-0"></div>') +
+            (c.icon ? '<img src="' + escapeHtml(c.icon) + '" class="js-hide-on-error w-5 h-5 rounded object-cover flex-shrink-0">' : '<div class="w-5 h-5 rounded bg-neutral-700 flex-shrink-0"></div>') +
             '<span class="text-white flex-1">' + escapeHtml(c.name) + '</span>' +
             (already ? '<span class="text-gray-500">In deck</span>' : '') +
             '</button>';
@@ -569,6 +568,36 @@ function ttRenderLeaderboard() {
         }).join('') +
         '</tbody></table></div>';
 }
+
+document.addEventListener('click', function(event) {
+    var target = event.target.closest('[data-tt-action]');
+    if (!target) return;
+    var action = target.dataset.ttAction;
+    var cardId = Number(target.dataset.ttCard);
+    var deckId = target.dataset.ttDeck ? Number(target.dataset.ttDeck) : null;
+    var handlers = {
+        'switch-tab': function() { ttSwitchTab(target.dataset.ttTab); },
+        'bulk-mark': function() { ttBulkMark(); },
+        'clear-all': function() { ttClearAll(); },
+        'toggle-card': function() { ttToggleCard(cardId); },
+        'open-deck': function() { ttOpenDeckModal(deckId); },
+        'close-deck': function() { ttCloseDeckModal(); },
+        'save-deck': function() { ttSaveDeck(); },
+        'delete-deck': function() { ttDeleteDeck(deckId); },
+        'remove-slot': function() { ttRemoveDeckSlot(Number(target.dataset.ttSlot)); },
+        'add-card': function() { ttAddDeckCard(cardId); },
+    };
+    if (handlers[action]) handlers[action]();
+});
+
+document.addEventListener('input', function(event) {
+    if (event.target.matches('[data-tt-input="filter-cards"]')) ttFilterCards();
+    if (event.target.matches('[data-tt-input="deck-search"]')) ttDeckCardSearch();
+});
+
+document.addEventListener('change', function(event) {
+    if (event.target.matches('[data-tt-input="filter-cards"]')) ttFilterCards();
+});
 </script>
 
 {% endblock web_content %}

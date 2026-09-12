@@ -163,3 +163,77 @@ Official publisher references reviewed during this design discussion:
 - https://www.arcgames.com/en/games/remnant-ii/media
 - https://account.arcgames.com/en/about/terms
 - https://www.neowiz.com/en/media/press-release-detail/3344
+
+## Survival game hubs and Realm pages
+
+Status: future product design. This is not a current product promise.
+
+The existing Survival Hub remains the parent destination. Every supported
+survival game may have its own child hub beneath it, following the current
+Survival Hub and Palworld pattern. Games We Play remains the administrative
+source that controls which hosted games appear publicly.
+
+Each child hub can use a shared Realm foundation for:
+
+- Live server state and player count
+- Uptime, server version, and public connection information
+- Last successful world save and save freshness
+- Last successful backup and backup health
+- Next scheduled backup and restart
+- Recent joins, leaves, crashes, restarts, and updates when reliable data exists
+- LFG groups, scheduled game nights, community links, and Realm goals
+- Game-specific statistics and tools
+
+Palworld keeps its snapshot analytics as a game-specific module. Enshrouded can
+add world information, save health, reliable log events, and manually managed
+community progression goals when that work is prioritized. Other survival
+games can add their own modules without creating a disconnected product.
+
+Public pages may expose server health, player counts, schedules, and community
+activity. CPU, memory, filesystem paths, credentials, raw logs, and server
+controls remain restricted to authorized administrators.
+
+## Future FFXIV community expansion
+
+Status: product backlog. These ideas are not live features or promised release
+items.
+
+QuestLog can expand its existing FFXIV tools by connecting them to the site's
+profiles, LFG, calendar, communities, and creator systems. The experience should
+remain open to all FFXIV players while allowing the Casual Heroes Free Company
+to be featured as one available community.
+
+### Recommended order
+
+1. FFXIV player finder
+   - Lodestone character, data center, world, languages, and time zone
+   - Playstyle, preferred jobs and content, and typical availability
+   - Looking-for intent such as friends, static, Free Company, or casual groups
+   - Recruitment availability and preferred contact method
+2. FFXIV events and LFG presets
+   - Dungeon, trial, raid, alliance raid, savage, ultimate, treasure map, deep
+     dungeon, field operation, PvP, crafting, roleplay, and other activities
+   - Data center, world, job or role, start time, duration, and recurrence
+   - Personal views for listings and registrations
+3. Expanded FFXIV community directory
+   - Free Companies, cross-world linkshells, statics, social groups, raiding
+     groups, roleplay groups, and Discord communities
+   - Recruitment status, data center, world, schedule, focus, and application
+     requirements
+4. Housing showcase
+   - Personal homes, apartments, Free Company estates, venues, and photo studios
+   - Scheduled venue events connected to the QuestLog calendar
+   - Keep this separate from the existing housing availability tool
+5. Unified FFXIV discovery page
+   - Players, creators, communities, upcoming events, Free Company recruitment,
+     job guides, and existing FFXIV tools in one destination
+
+### Product and data boundaries
+
+- Reuse QuestLog profiles, LFG, calendar, communities, feed, and creator tools.
+- Do not build a duplicate shoutbox or a second social feed.
+- Do not copy third-party prose, visual design, or member data.
+- Use public or authorized FFXIV data sources and include required attribution
+  and license notices.
+- Introduce these features gradually, starting with player discovery and FFXIV
+  LFG presets before adding more specialized directories.

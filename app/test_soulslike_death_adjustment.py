@@ -4,13 +4,17 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth.models import AnonymousUser
+from django.conf import settings
+from django.middleware.csrf import _get_new_csrf_string
 from django.test import RequestFactory, SimpleTestCase
 from django.urls import resolve
 
 from app.questlog_web.views_soulslike import (
     HOLLOW_STREAK_DB_MAX,
+    _boss_fury_recovery,
     _fury_after_death,
     _fury_after_recovery,
+    _normalize_rage_tier,
     api_sl_set_deaths,
     api_sl_set_session_deaths,
     api_sl_subtract_death,
@@ -27,6 +31,14 @@ COMBINED_OVERLAY = (
     Path(__file__).parent
     / 'questlog_web/templates/questlog_web/sl_overlay_combined.html'
 )
+
+
+def _add_valid_csrf(request):
+    token = _get_new_csrf_string()
+    request.COOKIES[settings.CSRF_COOKIE_NAME] = token
+    request.META['HTTP_X_CSRFTOKEN'] = token
+
+
 COLLECTION_OVERLAY = (
     Path(__file__).parent
     / 'questlog_web/templates/questlog_web/sl_overlay_collection.html'
@@ -170,6 +182,7 @@ class SoulslikeDeathAdjustmentTests(SimpleTestCase):
             content_type='application/json',
         )
         request.session = {'web_user_id': 7}
+        _add_valid_csrf(request)
         request.user = AnonymousUser()
         db = _CorrectionDb()
         with patch(
@@ -196,6 +209,8 @@ class SoulslikeDeathAdjustmentTests(SimpleTestCase):
         request.resolver_match = resolve(
             '/api/soulslike/session/test/subtract-death/'
         )
+        request.session = {'web_user_id': 7}
+        _add_valid_csrf(request)
         db = _UndoDb()
         with patch(
             'app.questlog_web.views_soulslike.get_db_session',
@@ -228,6 +243,7 @@ class SoulslikeDeathAdjustmentTests(SimpleTestCase):
             content_type='application/json',
         )
         request.session = {'web_user_id': 7}
+        _add_valid_csrf(request)
         request.user = AnonymousUser()
         db = _SessionCorrectionDb()
         with patch(
@@ -289,6 +305,30 @@ class SoulslikeDeathAdjustmentTests(SimpleTestCase):
             _fury_after_recovery(100, 127, recovery_units=1, reset=True),
             (0, 0),
         )
+
+    def test_every_boss_tier_recovers_the_documented_hollow_units(self):
+        expected = {
+            'enemy': (1, 718),
+            'great_enemy': (2, 717),
+            'legend': (4, 715),
+            'demigod': (5, 714),
+            'god': (723, 0),
+        }
+        for tier, (units, streak) in expected.items():
+            with self.subTest(tier=tier):
+                recovered = _boss_fury_recovery(100, 719, tier)
+                self.assertEqual(recovered['recovery_units'], units)
+                self.assertEqual(recovered['hollow_streak'], streak)
+                self.assertEqual(
+                    recovered['rage_pct'],
+                    0 if tier == 'god' else 100,
+                )
+
+    def test_boss_tier_variants_do_not_silently_lose_recovery(self):
+        self.assertEqual(_normalize_rage_tier('Great Enemy'), 'great_enemy')
+        self.assertEqual(_normalize_rage_tier('great-enemy'), 'great_enemy')
+        self.assertEqual(_normalize_rage_tier('Demi God'), 'demigod')
+        self.assertEqual(_normalize_rage_tier('Legendary'), 'legend')
 
     def test_event_history_rebuild_recovers_stacks_lost_to_old_cap(self):
         state = _rage_from_event_history(
@@ -366,6 +406,25 @@ class SoulslikeDeathAdjustmentTests(SimpleTestCase):
         )
         self.assertIn(
             'optimistically increment a second local copy',
+            handoff,
+        )
+
+    def test_heartbeat_reconciles_authoritative_fury_state(self):
+        view = VIEW_SOURCE.read_text(encoding='utf-8')
+        handoff = APP_HANDOFF.read_text(encoding='utf-8')
+        heartbeat = view[
+            view.index('def api_sl_heartbeat'):
+            view.index('def api_sl_reset_deaths')
+        ]
+        for field in (
+            "'rage_pct':",
+            "'rage_name':",
+            "'is_hollow':",
+            "'hollow_streak':",
+        ):
+            self.assertIn(field, heartbeat)
+        self.assertIn(
+            'Apply them on every\nsuccessful heartbeat',
             handoff,
         )
 

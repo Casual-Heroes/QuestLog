@@ -4,7 +4,7 @@
 {% block title %}{{ job.abbr }} Guides - FFXIV QuestLog{% endblock %}
 
 {% block web_content %}
-<script>const CSRF_TOKEN = '{{ csrf_token }}';</script>
+<script nonce="{{ request.csp_nonce }}">const CSRF_TOKEN = '{{ csrf_token }}';</script>
 
 <!-- Header -->
 <div class="bg-gradient-to-br from-neutral-900 via-neutral-900 to-indigo-950/30 border-b border-neutral-800 p-6 mb-6">
@@ -18,8 +18,7 @@
     </div>
     <div class="flex items-start justify-between gap-4 flex-wrap">
       <div class="flex items-center gap-4">
-        <img src="{{ job_icon_url }}" alt="{{ job.abbr }}" class="w-14 h-14 rounded-xl object-contain"
-             onerror="this.style.display='none'">
+        <img src="{{ job_icon_url }}" alt="{{ job.abbr }}" class="js-hide-on-error w-14 h-14 rounded-xl object-contain">
         <div>
           <h1 class="text-3xl font-bold text-white">{{ job.name }}</h1>
           <p class="{{ role_color }} text-sm font-medium">{{ job.role }}</p>
@@ -29,10 +28,10 @@
         </div>
       </div>
       <div class="flex items-center gap-3">
-        <a href="{{ fluxer_channel }}" target="_blank" rel="noopener"
+        <a href="{{ discord_channel }}" target="_blank" rel="noopener"
            class="flex items-center gap-2 px-3 py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg text-sm hover:bg-indigo-600/30 transition">
-          <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" style="width:1em;height:1em;object-fit:contain;" alt="Fluxer">
-          Discuss in Fluxer
+          <i class="fab fa-discord" aria-hidden="true"></i>
+          Discuss in Discord
         </a>
         {% if web_user %}
         <a href="/ffxiv/tools/job-guides/{{ job_key }}/create/"
@@ -131,8 +130,7 @@
       {% else %}
       <!-- Empty state -->
       <div class="text-center py-16 bg-neutral-900/40 rounded-xl border border-neutral-800">
-        <img src="{{ job_icon_url }}" alt="{{ job.abbr }}" class="w-16 h-16 rounded-xl object-contain mx-auto mb-4 opacity-30"
-             onerror="this.remove()">
+        <img src="{{ job_icon_url }}" alt="{{ job.abbr }}" class="js-hide-on-error w-16 h-16 rounded-xl object-contain mx-auto mb-4 opacity-30">
         <p class="text-gray-400 text-lg mb-1">No {{ job.name }} guides yet</p>
         <p class="text-gray-500 text-sm mb-6">Be the first to share your rotation, BiS, or theory craft.</p>
         {% if web_user %}

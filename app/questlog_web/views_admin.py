@@ -12,7 +12,7 @@ from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 from django.contrib import messages
-from sqlalchemy import or_, text as sa_text
+from sqlalchemy import asc, desc, func, or_, text as sa_text
 
 from django.contrib.auth.models import User as DjangoUser
 
@@ -35,7 +35,7 @@ from .models import (
     WebEarlyAccessCode,
     WebSubscriptionEvent,
     WebBridgeConfig, WebBridgeRelayQueue,
-    WebFluxerGuildChannel,
+    WebFluxerGuildChannel, WebFluxerGuildRole,
     WebCustomEmoji,
     WebFluxerGuildSettings, WebFluxerLfgGroup, WebFluxerRssFeed,
     WebFluxerReactionRole, WebFluxerWelcomeConfig, WebFluxerXpBoostEvent,
@@ -47,14 +47,66 @@ from .models import (
 from django_ratelimit.decorators import ratelimit
 from app.security_middleware import MAINTENANCE_FLAG
 from app.db import get_db_session
-from .fluxer_webhooks import notify_giveaway_start as _fluxer_giveaway_start, notify_giveaway_winner as _fluxer_giveaway_winner
+from .fluxer_webhooks import (
+    notify_giveaway_start as _fluxer_giveaway_start,
+    notify_giveaway_winner as _fluxer_giveaway_winner,
+    notify_member_signup_log as _notify_member_signup_log,
+)
+from .member_welcome import ensure_member_joined_post
+from .game_artwork import normalize_game_artwork_url
 from app.models import SiteActivityGame, SiteActivityGuildRole, SiteActivityFluxerRole
 from .helpers import (
     web_login_required, web_admin_required, web_mod_required, add_web_user_context, log_admin_action,
     serialize_post, fetch_rss_feed, create_notification,
     serialize_user_brief, safe_int, validate_admin_image_url,
     process_uploaded_image, fluxer_or_web_admin_required, get_web_user,
+    reverse_xp_award, reverse_legacy_award,
 )
+
+
+@web_admin_required
+@require_http_methods(['POST'])
+def api_admin_activity_reversal(request):
+    """Reverse a bad XP/Legacy event with a required audited reason."""
+    try:
+        body = json.loads(request.body)
+    except (json.JSONDecodeError, ValueError):
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+    ledger = (body.get('ledger') or '').strip().lower()
+    event_id = safe_int(body.get('event_id'), None, min_val=1)
+    reason = (body.get('reason') or '').strip()
+    if ledger not in {'xp', 'legacy'} or not event_id:
+        return JsonResponse({
+            'error': 'ledger must be xp or legacy, with a valid event_id.'
+        }, status=400)
+    if len(reason) < 10 or len(reason) > 500:
+        return JsonResponse({
+            'error': 'Give a clear reversal reason between 10 and 500 characters.'
+        }, status=400)
+
+    result = (
+        reverse_xp_award(event_id)
+        if ledger == 'xp'
+        else reverse_legacy_award(event_id)
+    )
+    if result is None:
+        return JsonResponse({
+            'error': 'Award not found or it cannot be reversed.'
+        }, status=404)
+
+    log_admin_action(
+        request,
+        f'reverse_{ledger}_award',
+        target_type=f'{ledger}_event',
+        target_id=event_id,
+        details={
+            'reason': reason,
+            'affected_user_id': result.get('user_id'),
+            'result': result,
+        },
+    )
+    return JsonResponse({'success': True, **result})
 
 logger = logging.getLogger(__name__)
 
@@ -567,7 +619,7 @@ def api_quest_control_backup_timing(request):
     try:
         body = json.loads(request.body)
     except Exception:
-        return JsonResponse({'ok': False, 'error': 'Invalid JSON'})
+        return JsonResponse({'ok': False, 'error': 'Invalid JSON'}, status=400)
 
     instance_name = body.get('bot', '')
     if not _validate_instance_name(instance_name):
@@ -724,6 +776,7 @@ def api_quest_control_channels(request):
     allowed_fields = ['notif_channel_id', 'stats_channel_id',
                       'discord_stats_channel_id', 'admin_role_id',
                       'discord_manager_role_id', 'fluxer_manager_role_id',
+                      'join_leave_discord_channel_id', 'join_leave_fluxer_channel_id',
                       'live_log_discord_channel_id', 'live_log_fluxer_channel_id',
                       'server_update_discord_channel_id', 'server_update_fluxer_channel_id',
                       'backup_notice_discord_channel_id', 'backup_notice_fluxer_channel_id',
@@ -1146,48 +1199,31 @@ def api_quest_control_server_action(request):
         return JsonResponse({'ok': False, 'error': 'Invalid action'})
 
     try:
-        import asyncio
-        from ampapi.dataclass import APIParams
-        from ampapi.bridge import Bridge
-        from ampapi.controller import AMPControllerInstance as _AMPCtrl
-
-        async def _do_action():
-            _params = APIParams(url=os.getenv('AMP_URL'), user=os.getenv('AMP_USER'), password=os.getenv('AMP_PASSWORD'))
-            Bridge(api_params=_params)
-            ctrl = _AMPCtrl()
-            await ctrl.get_instances()
-            instance = next((i for i in ctrl.instances if i.instance_name == instance_name), None)
-            if not instance:
-                raise ValueError(f'Instance "{instance_name}" not found in AMP')
-            if action == 'start':
-                await instance.start_application()
-            elif action == 'stop':
-                await instance.stop_application()
-            elif action == 'restart':
-                await instance.restart_application()
-
-        loop = asyncio.new_event_loop()
-        try:
-            loop.run_until_complete(_do_action())
-        finally:
-            loop.close()
-
-        return JsonResponse({'ok': True, 'action': action, 'instance': instance_name})
+        from .quest_control_mods import perform_server_action
+        result = perform_server_action(instance_name, action)
+        return JsonResponse({'ok': True, **result})
 
     except Exception as e:
         logger.error('api_quest_control_server_action: %s', e)
-        return JsonResponse({'ok': False, 'error': 'Server action failed'})
+        from .quest_control_mods import ModManagerError
+        if isinstance(e, ModManagerError):
+            return JsonResponse({'ok': False, 'error': str(e)}, status=403)
+        return JsonResponse({'ok': False, 'error': 'Server action failed'}, status=502)
 
 
 @web_admin_or_instance_manager_required
 @ratelimit(key='ip', rate='20/h', method='POST', block=True)
 @require_http_methods(['POST'])
 def api_quest_control_god_action(request):
-    """POST: Execute a God Mode action on a game server via AMP console commands."""
+    """POST: Execute an allowlisted game-administration action through AMP."""
+    if request.content_type != 'application/json':
+        return JsonResponse({'ok': False, 'error': 'JSON content type required'}, status=415)
     try:
         body = json.loads(request.body)
-    except Exception:
-        return JsonResponse({'ok': False, 'error': 'Invalid JSON'})
+    except (json.JSONDecodeError, TypeError, ValueError):
+        return JsonResponse({'ok': False, 'error': 'Invalid JSON'}, status=400)
+    if not isinstance(body, dict):
+        return JsonResponse({'ok': False, 'error': 'A JSON object is required'}, status=400)
 
     instance_name = str(body.get('bot', '')).strip()
     action        = str(body.get('action', '')).strip()
@@ -1195,7 +1231,7 @@ def api_quest_control_god_action(request):
     VALID_ACTIONS = ('broadcast', 'spawn', 'kick', 'ban', 'teleport', 'give_item',
                      'trigger_horde', 'blood_moon', 'set_time')
     if not _validate_instance_name(instance_name) or action not in VALID_ACTIONS:
-        return JsonResponse({'ok': False, 'error': 'Invalid action or missing bot'})
+        return JsonResponse({'ok': False, 'error': 'Invalid action or missing bot'}, status=400)
 
     # Verify the instance exists and is configured
     from app.db import get_engine
@@ -1205,15 +1241,16 @@ def api_quest_control_god_action(request):
     try:
         with engine.connect() as conn:
             row = conn.execute(sa_text2(
-                "SELECT instance_name FROM gamebot_configs "
+                "SELECT instance_name, game_type FROM gamebot_configs "
                 "WHERE LOWER(instance_name) = LOWER(:name) AND configured = 1 LIMIT 1"
             ), {'name': instance_name}).fetchone()
             if not row:
-                return JsonResponse({'ok': False, 'error': f'Instance not found or not configured: {instance_name}'})
+                return JsonResponse({'ok': False, 'error': 'Instance not found or not configured'}, status=404)
             instance_name = row[0]  # Use canonical casing from DB
+            game_type = str(row[1] or '').strip().lower()
     except Exception as e:
         logger.error('api_quest_control_god_action: config lookup: %s', e)
-        return JsonResponse({'ok': False, 'error': 'Config lookup failed'})
+        return JsonResponse({'ok': False, 'error': 'Config lookup failed'}, status=503)
 
     # Build the AMP console command(s) for this action
     commands = []
@@ -1221,10 +1258,10 @@ def api_quest_control_god_action(request):
         if action == 'broadcast':
             message = str(body.get('message', '')).strip()
             if not message:
-                return JsonResponse({'ok': False, 'error': 'Message is required'})
+                return JsonResponse({'ok': False, 'error': 'Message is required'}, status=400)
             if not re.match(r'^[^\n\r;|&`]{1,500}$', message):
-                return JsonResponse({'ok': False, 'error': 'Message contains invalid characters'})
-            commands = [f'say {message}']
+                return JsonResponse({'ok': False, 'error': 'Message contains invalid characters'}, status=400)
+            commands = [f'announce {message}' if game_type == 'v rising' else f'say {message}']
 
         elif action == 'spawn':
             import random as _random
@@ -1248,7 +1285,7 @@ def api_quest_control_god_action(request):
                 pool = _FACTIONS[entity]
                 entity_list = [_random.choice(pool) for _ in range(quantity)]
             elif not entity or not re.match(r'^[A-Za-z0-9_]+$', entity):
-                return JsonResponse({'ok': False, 'error': 'Invalid entity type'})
+                return JsonResponse({'ok': False, 'error': 'Invalid entity type'}, status=400)
             else:
                 entity_list = [entity] * quantity
 
@@ -1286,36 +1323,41 @@ def api_quest_control_god_action(request):
         elif action == 'kick':
             player = str(body.get('player', '')).strip()
             if not player:
-                return JsonResponse({'ok': False, 'error': 'Player name required'})
+                return JsonResponse({'ok': False, 'error': 'Player name required'}, status=400)
             if not re.match(r'^[A-Za-z0-9_ \-]{1,64}$', player):
-                return JsonResponse({'ok': False, 'error': 'Invalid player name'})
+                return JsonResponse({'ok': False, 'error': 'Invalid player name'}, status=400)
             commands = [f'kick {player}']
 
         elif action == 'ban':
             player = str(body.get('player', '')).strip()
             if not player:
-                return JsonResponse({'ok': False, 'error': 'Player name required'})
+                return JsonResponse({'ok': False, 'error': 'Player name required'}, status=400)
             if not re.match(r'^[A-Za-z0-9_ \-]{1,64}$', player):
-                return JsonResponse({'ok': False, 'error': 'Invalid player name'})
-            commands = [f'ban add {player} 36500 "Banned via God Mode"']
+                return JsonResponse({'ok': False, 'error': 'Invalid player name'}, status=400)
+            commands = [f'ban {player}' if game_type == 'v rising' else f'ban add {player} 36500 "Banned via Game Admin"']
 
         elif action == 'teleport':
+            if game_type == 'v rising':
+                return JsonResponse({
+                    'ok': False,
+                    'error': 'V Rising teleport requires coordinates or a destination player.',
+                }, status=400)
             player = str(body.get('player', '')).strip()
             if not player:
-                return JsonResponse({'ok': False, 'error': 'Player name required'})
+                return JsonResponse({'ok': False, 'error': 'Player name required'}, status=400)
             if not re.match(r'^[A-Za-z0-9_ \-]{1,64}$', player):
-                return JsonResponse({'ok': False, 'error': 'Invalid player name'})
+                return JsonResponse({'ok': False, 'error': 'Invalid player name'}, status=400)
             commands = [f'teleportplayer {player} 0 0 0']
 
         elif action == 'give_item':
             player = str(body.get('player', '')).strip()
             item   = str(body.get('item', '')).strip()
             if not player or not item:
-                return JsonResponse({'ok': False, 'error': 'Player and item required'})
+                return JsonResponse({'ok': False, 'error': 'Player and item required'}, status=400)
             if not re.match(r'^[A-Za-z0-9_ \-]{1,64}$', player):
-                return JsonResponse({'ok': False, 'error': 'Invalid player name'})
+                return JsonResponse({'ok': False, 'error': 'Invalid player name'}, status=400)
             if not re.match(r'^[A-Za-z0-9_ ]+$', item):
-                return JsonResponse({'ok': False, 'error': 'Invalid item name'})
+                return JsonResponse({'ok': False, 'error': 'Invalid item name'}, status=400)
             commands = [f'give {player} {item} 1']
 
         elif action == 'trigger_horde':
@@ -1328,8 +1370,8 @@ def api_quest_control_god_action(request):
             hour = max(0, min(int(body.get('hour', 6)), 23))
             commands = [f'settime {hour} 0']
 
-    except (ValueError, TypeError) as e:
-        return JsonResponse({'ok': False, 'error': f'Bad parameter: {e}'})
+    except (ValueError, TypeError):
+        return JsonResponse({'ok': False, 'error': 'Invalid action parameter'}, status=400)
 
     # Execute commands via AMP console
     try:
@@ -1350,45 +1392,33 @@ def api_quest_control_god_action(request):
             inst = next((i for i in ctrl.instances if i.instance_name == instance_name), None)
             if not inst:
                 raise ValueError(f'Instance "{instance_name}" not found in AMP')
-            # Flush any buffered updates before sending so get_updates only returns new lines
-            try:
-                await inst.get_updates()
-            except Exception:
-                pass
             for cmd in commands:
                 await inst.send_console_message(cmd)
-            # Brief pause then collect console output as confirmation
-            await asyncio.sleep(1.5)
-            console_lines = []
-            try:
-                updates = await inst.get_updates()
-                entries = getattr(updates, 'console_entries', None) or []
-                for entry in entries[-10:]:
-                    contents = getattr(entry, 'contents', None) or ''
-                    if contents:
-                        console_lines.append(contents)
-            except Exception:
-                pass
-            return console_lines
 
         loop = asyncio.new_event_loop()
         try:
-            console_lines = loop.run_until_complete(_run_commands())
+            loop.run_until_complete(_run_commands())
         finally:
             loop.close()
 
         log_admin_action(request, 'god_action', instance_name, 0,
-                         f'action={action} instance={instance_name} params={json.dumps({k: body.get(k) for k in ("player","message","entity","item","hour") if body.get(k)})}')
+                         f'action={action} instance={instance_name} params={json.dumps({k: body.get(k) for k in ("player","entity","item","hour") if body.get(k)})}')
         result_msg = f'{action} sent ({len(commands)} command(s))'
         return JsonResponse({
             'ok': True,
             'result': result_msg,
-            'console': console_lines,
         })
 
-    except Exception as e:
-        logger.error('api_quest_control_god_action: %s', e)
-        return JsonResponse({'ok': False, 'error': f'Command failed: {e}'})
+    except Exception:
+        logger.exception(
+            'api_quest_control_god_action failed for instance=%s action=%s',
+            instance_name,
+            action,
+        )
+        return JsonResponse({
+            'ok': False,
+            'error': 'AMP could not complete the game administration action.',
+        }, status=502)
 
 
 @web_admin_or_instance_manager_required
@@ -1548,13 +1578,22 @@ def api_quest_control_claim(request):
     return JsonResponse({'ok': True})
 
 
+def _qc_legacy_guild_link(discord_guild_id, fluxer_guild_id):
+    """Return the compatibility values for the old single-platform columns."""
+    if discord_guild_id:
+        return discord_guild_id, 'discord'
+    if fluxer_guild_id:
+        return fluxer_guild_id, 'fluxer'
+    return None, None
+
+
 @web_admin_required
 @require_http_methods(['POST'])
 def api_quest_control_link_guild(request):
     """
     POST: Set or clear which Discord and/or Fluxer guild a QuestLog-owned instance
     should notify. Independent per platform - an instance can be linked to a Discord
-    guild, a Fluxer guild, both, or neither, at any time, regardless of the other.
+    guild, a Fluxer guild, or both. An active instance must retain at least one link.
     Site-admin only (this whole page is admin-gated) - no separate guild-ownership
     proof is required, since only trusted admins can reach this endpoint at all.
     """
@@ -1578,11 +1617,54 @@ def api_quest_control_link_guild(request):
         updates['fluxer_guild_id'] = str(body['fluxer_guild_id']).strip() or None
     if not updates:
         return JsonResponse({'ok': False, 'error': 'No guild fields to update'})
+    for field, value in updates.items():
+        if value is not None and not value.isdigit():
+            return JsonResponse({
+                'ok': False,
+                'error': f'Invalid {field}',
+            })
 
-    set_clause = ', '.join(f'{f} = :{f}' for f in updates)
-    updates['n'] = instance_name
     try:
         with engine.connect() as conn:
+            current = conn.execute(sa_text2(
+                "SELECT configured, discord_guild_id, fluxer_guild_id "
+                "FROM gamebot_configs WHERE instance_name = :n LIMIT 1"
+            ), {'n': instance_name}).fetchone()
+            if not current:
+                return JsonResponse({'ok': False, 'error': 'Instance not found'})
+
+            current_values = dict(current._mapping)
+            resulting_discord = updates.get(
+                'discord_guild_id',
+                current_values.get('discord_guild_id'),
+            )
+            resulting_fluxer = updates.get(
+                'fluxer_guild_id',
+                current_values.get('fluxer_guild_id'),
+            )
+            if current_values.get('configured') and not (
+                resulting_discord or resulting_fluxer
+            ):
+                return JsonResponse({
+                    'ok': False,
+                    'error': (
+                        'An active server must remain linked to Discord, '
+                        'Fluxer, or both'
+                    ),
+                })
+
+            # Keep the original single-platform columns synchronized for older
+            # bot readers and admin database views. The split platform columns
+            # above are authoritative. When both are linked, Discord is the
+            # preferred legacy representation.
+            legacy_guild_id, legacy_platform = _qc_legacy_guild_link(
+                resulting_discord,
+                resulting_fluxer,
+            )
+            updates['guild_id'] = legacy_guild_id
+            updates['platform'] = legacy_platform
+            set_clause = ', '.join(f'{field} = :{field}' for field in updates)
+            updates['n'] = instance_name
             conn.execute(sa_text2(
                 f"UPDATE gamebot_configs SET {set_clause} WHERE instance_name = :n"
             ), updates)
@@ -1596,9 +1678,20 @@ def api_quest_control_link_guild(request):
 @web_mod_required
 def api_admin_stats(request):
     """API: Get admin dashboard stats."""
+    now = int(time.time())
+    seven_days_ago = now - (7 * 24 * 60 * 60)
     with get_db_session() as db:
         stats = {
             'users': db.query(WebUser).count(),
+            'verified_users': db.query(WebUser).filter(
+                WebUser.email_verified == True,
+            ).count(),
+            'unverified_users': db.query(WebUser).filter(
+                WebUser.email_verified == False,
+            ).count(),
+            'users_joined_7d': db.query(WebUser).filter(
+                WebUser.created_at >= seven_days_ago,
+            ).count(),
             'communities': db.query(WebCommunity).count(),
             'pending_communities': db.query(WebCommunity).filter_by(network_status='pending').count(),
             'banned_communities': db.query(WebCommunity).filter_by(is_banned=True).count(),
@@ -2099,16 +2192,25 @@ def api_admin_creator_action(request, creator_id):
 
 
 def _do_rotate_cotw(db):
-    """Pick a random COTW. Requires allow_discovery, 14-day cooldown, and not already COTM."""
-    import secrets
+    """Select a fair COTW from safe, discoverable creator profiles."""
     now = int(time.time())
     cooldown_ts = now - (14 * 24 * 60 * 60)
 
-    db.query(WebCreatorProfile).filter(WebCreatorProfile.is_current_cotw == True).update({'is_current_cotw': False})
-
-    eligible = db.query(WebCreatorProfile).filter(
+    eligible = db.query(WebCreatorProfile).join(
+        WebUser, WebUser.id == WebCreatorProfile.user_id
+    ).filter(
         WebCreatorProfile.allow_discovery == True,
         WebCreatorProfile.is_current_cotm == False,
+        WebUser.allow_discovery == True,
+        WebUser.is_banned == False,
+        WebUser.is_disabled == False,
+        WebUser.is_hidden == False,
+        or_(
+            WebCreatorProfile.twitch_url.isnot(None),
+            WebCreatorProfile.youtube_url.isnot(None),
+            WebCreatorProfile.kick_url.isnot(None),
+            WebCreatorProfile.website_url.isnot(None),
+        ),
         (WebCreatorProfile.cotw_last_featured == None) |
         (WebCreatorProfile.cotw_last_featured < cooldown_ts),
     ).all()
@@ -2116,7 +2218,14 @@ def _do_rotate_cotw(db):
     if not eligible:
         return None
 
-    winner = secrets.choice(eligible)
+    winner = min(eligible, key=lambda creator: (
+        0 if creator.is_verified else 1,
+        creator.times_featured or 0,
+        creator.cotw_last_featured or 0,
+        creator.created_at or 0,
+        creator.id,
+    ))
+    db.query(WebCreatorProfile).filter(WebCreatorProfile.is_current_cotw == True).update({'is_current_cotw': False})
     winner.is_current_cotw = True
     winner.cotw_last_featured = now
     winner.times_featured = (winner.times_featured or 0) + 1
@@ -2126,16 +2235,25 @@ def _do_rotate_cotw(db):
 
 
 def _do_rotate_cotm(db):
-    """Pick a random COTM. Requires allow_discovery, 60-day cooldown, and not already COTW."""
-    import secrets
+    """Select a fair COTM from safe, discoverable creator profiles."""
     now = int(time.time())
     cooldown_ts = now - (60 * 24 * 60 * 60)
 
-    db.query(WebCreatorProfile).filter(WebCreatorProfile.is_current_cotm == True).update({'is_current_cotm': False})
-
-    eligible = db.query(WebCreatorProfile).filter(
+    eligible = db.query(WebCreatorProfile).join(
+        WebUser, WebUser.id == WebCreatorProfile.user_id
+    ).filter(
         WebCreatorProfile.allow_discovery == True,
         WebCreatorProfile.is_current_cotw == False,
+        WebUser.allow_discovery == True,
+        WebUser.is_banned == False,
+        WebUser.is_disabled == False,
+        WebUser.is_hidden == False,
+        or_(
+            WebCreatorProfile.twitch_url.isnot(None),
+            WebCreatorProfile.youtube_url.isnot(None),
+            WebCreatorProfile.kick_url.isnot(None),
+            WebCreatorProfile.website_url.isnot(None),
+        ),
         (WebCreatorProfile.cotm_last_featured == None) |
         (WebCreatorProfile.cotm_last_featured < cooldown_ts),
     ).all()
@@ -2143,7 +2261,14 @@ def _do_rotate_cotm(db):
     if not eligible:
         return None
 
-    winner = secrets.choice(eligible)
+    winner = min(eligible, key=lambda creator: (
+        0 if creator.is_verified else 1,
+        creator.times_featured or 0,
+        creator.cotm_last_featured or 0,
+        creator.created_at or 0,
+        creator.id,
+    ))
+    db.query(WebCreatorProfile).filter(WebCreatorProfile.is_current_cotm == True).update({'is_current_cotm': False})
     winner.is_current_cotm = True
     winner.cotm_last_featured = now
     winner.times_featured = (winner.times_featured or 0) + 1
@@ -2754,18 +2879,21 @@ def api_admin_tracker_stats(request):
         with get_db_session() as db:
             # Site-wide totals
             total_views = db.execute(_t(
-                "SELECT COUNT(*) FROM web_page_views WHERE created_at >= :s"
+                "SELECT COUNT(*) FROM web_page_views "
+                "WHERE created_at >= :s AND section != 'interaction'"
             ), {'s': since}).scalar() or 0
 
             unique_visitors = db.execute(_t(
-                "SELECT COUNT(DISTINCT ip_hash) FROM web_page_views WHERE created_at >= :s"
+                "SELECT COUNT(DISTINCT ip_hash) FROM web_page_views "
+                "WHERE created_at >= :s AND section != 'interaction'"
             ), {'s': since}).scalar() or 0
 
             # Views + unique visitors per section
             section_rows = db.execute(_t(
                 "SELECT section, COUNT(*) as views, COUNT(DISTINCT ip_hash) as uniques "
                 "FROM web_page_views "
-                "WHERE created_at >= :s GROUP BY section ORDER BY views DESC"
+                "WHERE created_at >= :s AND section != 'interaction' "
+                "GROUP BY section ORDER BY views DESC"
             ), {'s': since}).fetchall()
             sections = [
                 {
@@ -2780,17 +2908,18 @@ def api_admin_tracker_stats(request):
             # New vs returning
             new_visitors = db.execute(_t(
                 "SELECT COUNT(DISTINCT ip_hash) FROM web_page_views "
-                "WHERE created_at >= :s AND is_new_visitor = 1"
+                "WHERE created_at >= :s AND section != 'interaction' AND is_new_visitor = 1"
             ), {'s': since}).scalar() or 0
             returning_visitors = db.execute(_t(
                 "SELECT COUNT(DISTINCT ip_hash) FROM web_page_views "
-                "WHERE created_at >= :s AND is_new_visitor = 0"
+                "WHERE created_at >= :s AND section != 'interaction' AND is_new_visitor = 0"
             ), {'s': since}).scalar() or 0
 
             # Traffic sources (utm_source)
             source_rows = db.execute(_t(
                 "SELECT utm_source, COUNT(*) as views, COUNT(DISTINCT ip_hash) as uniques "
-                "FROM web_page_views WHERE created_at >= :s AND utm_source IS NOT NULL "
+                "FROM web_page_views WHERE created_at >= :s AND section != 'interaction' "
+                "AND utm_source IS NOT NULL "
                 "GROUP BY utm_source ORDER BY views DESC LIMIT 15"
             ), {'s': since}).fetchall()
 
@@ -2815,9 +2944,61 @@ def api_admin_tracker_stats(request):
             # Daily trend (last 14 days)
             daily = db.execute(_t(
                 "SELECT DATE(FROM_UNIXTIME(created_at)) as day, COUNT(*) as cnt "
-                "FROM web_page_views WHERE created_at >= :s "
+                "FROM web_page_views WHERE created_at >= :s AND section != 'interaction' "
                 "GROUP BY day ORDER BY day DESC LIMIT 14"
             ), {'s': now - 14 * 86400}).fetchall()
+
+            interaction_rows = db.execute(_t(
+                "SELECT path, utm_campaign, COUNT(*) AS uses, "
+                "COUNT(DISTINCT user_id) AS members "
+                "FROM web_page_views "
+                "WHERE section='interaction' AND utm_source='questlog_home' "
+                "AND created_at >= :s "
+                "GROUP BY path, utm_campaign "
+                "ORDER BY uses DESC LIMIT 40"
+            ), {'s': since}).fetchall()
+
+            onboarding_rows = db.execute(_t(
+                "SELECT path, COUNT(*) AS events, COUNT(DISTINCT ip_hash) AS visitors "
+                "FROM web_page_views "
+                "WHERE section='interaction' AND utm_source='onboarding' "
+                "AND created_at >= :s "
+                "GROUP BY path"
+            ), {'s': since}).fetchall()
+            onboarding_detail_rows = db.execute(_t(
+                "SELECT path, utm_campaign, COUNT(*) AS events, "
+                "COUNT(DISTINCT ip_hash) AS visitors "
+                "FROM web_page_views "
+                "WHERE section='interaction' AND utm_source='onboarding' "
+                "AND created_at >= :s "
+                "GROUP BY path, utm_campaign ORDER BY events DESC LIMIT 60"
+            ), {'s': since}).fetchall()
+
+            registration_rows = db.execute(_t(
+                "SELECT path, COUNT(*) AS events, COUNT(DISTINCT ip_hash) AS visitors "
+                "FROM web_page_views "
+                "WHERE section='interaction' AND utm_source='registration' "
+                "AND created_at >= :s "
+                "GROUP BY path"
+            ), {'s': since}).fetchall()
+            registration_detail_rows = db.execute(_t(
+                "SELECT path, utm_campaign, COUNT(*) AS events, "
+                "COUNT(DISTINCT ip_hash) AS visitors "
+                "FROM web_page_views "
+                "WHERE section='interaction' AND utm_source='registration' "
+                "AND created_at >= :s "
+                "GROUP BY path, utm_campaign ORDER BY events DESC LIMIT 80"
+            ), {'s': since}).fetchall()
+            registration_failure_rows = db.execute(_t(
+                "SELECT "
+                "SUBSTRING_INDEX(SUBSTRING_INDEX(utm_campaign, 'detail=', -1), '|', 1) AS reason, "
+                "COUNT(*) AS events, COUNT(DISTINCT ip_hash) AS visitors "
+                "FROM web_page_views "
+                "WHERE section='interaction' AND utm_source='registration' "
+                "AND created_at >= :s "
+                "AND path LIKE '%registration_validation_failed' "
+                "GROUP BY reason ORDER BY visitors DESC, events DESC"
+            ), {'s': since}).fetchall()
 
             # Tracker downloads
             total_dl = db.execute(_t("SELECT COUNT(*) FROM web_tracker_download_stats")).scalar() or 0
@@ -2851,6 +3032,79 @@ def api_admin_tracker_stats(request):
                 for r in internal_nav_rows
             ],
             'daily_trend': [{'day': str(r[0]), 'views': r[1]} for r in daily],
+            'interactions': [
+                {
+                    'event': (r[0] or '').replace('/interaction/', '', 1),
+                    'context': r[1] or 'none',
+                    'uses': r[2],
+                    'members': r[3],
+                }
+                for r in interaction_rows
+            ],
+            'onboarding_funnel': {
+                'steps': [
+                    {
+                        'event': event,
+                        'events': next((r[1] for r in onboarding_rows
+                                        if (r[0] or '').endswith(event)), 0),
+                        'visitors': next((r[2] for r in onboarding_rows
+                                          if (r[0] or '').endswith(event)), 0),
+                    }
+                    for event in (
+                        'onboarding_viewed',
+                        'onboarding_game_selected',
+                        'onboarding_intent_selected',
+                        'onboarding_action_started',
+                    )
+                ],
+                'details': [
+                    {
+                        'event': (r[0] or '').replace('/interaction/', '', 1),
+                        'context': r[1] or 'none',
+                        'events': r[2],
+                        'visitors': r[3],
+                    }
+                    for r in onboarding_detail_rows
+                ],
+            },
+            'registration_funnel': {
+                'steps': [
+                    {
+                        'event': event,
+                        'events': next((r[1] for r in registration_rows
+                                        if (r[0] or '').endswith(event)), 0),
+                        'visitors': next((r[2] for r in registration_rows
+                                          if (r[0] or '').endswith(event)), 0),
+                    }
+                    for event in (
+                        'registration_viewed',
+                        'registration_method_selected',
+                        'email_form_started',
+                        'registration_submit_attempted',
+                        'registration_native_validation_failed',
+                        'registration_submitted',
+                        'registration_validation_failed',
+                        'registration_succeeded',
+                    )
+                ],
+                'details': [
+                    {
+                        'event': (r[0] or '').replace('/interaction/', '', 1),
+                        'context': r[1] or 'none',
+                        'events': r[2],
+                        'visitors': r[3],
+                    }
+                    for r in registration_detail_rows
+                ],
+                'failure_reasons': [
+                    {
+                        'reason': r[0] or 'none',
+                        'events': r[1],
+                        'visitors': r[2],
+                    }
+                    for r in registration_failure_rows
+                ],
+            },
             'tracker': {
                 'total_downloads': total_dl,
                 'by_platform': dl_by_platform,
@@ -2863,15 +3117,94 @@ def api_admin_tracker_stats(request):
 
 @web_mod_required
 def api_admin_users(request):
-    """API: List users for admin."""
+    """API: List members with account lifecycle context for admins."""
     q = request.GET.get('q', '').strip()
+    status = request.GET.get('status', 'all').strip().lower()
+    sort = request.GET.get('sort', 'newest').strip().lower()
+    period = request.GET.get('period', 'all').strip().lower()
+    valid_statuses = {'all', 'verified', 'unverified', 'disabled', 'banned'}
+    valid_sorts = {'newest', 'oldest', 'username', 'last_login', 'verified'}
+    valid_periods = {'all', '1d', '7d', '30d'}
+    if status not in valid_statuses:
+        status = 'all'
+    if sort not in valid_sorts:
+        sort = 'newest'
+    if period not in valid_periods:
+        period = 'all'
+
+    now = int(time.time())
     with get_db_session() as db:
-        query = db.query(WebUser).order_by(WebUser.username)
+        verified_times = db.query(
+            WebPost.author_id.label('author_id'),
+            func.min(WebPost.created_at).label('verified_at'),
+        ).filter(
+            WebPost.post_type == 'member_joined',
+        ).group_by(WebPost.author_id).subquery()
+
+        query = db.query(
+            WebUser,
+            verified_times.c.verified_at,
+        ).outerjoin(
+            verified_times,
+            verified_times.c.author_id == WebUser.id,
+        )
         if q:
             query = query.filter(
                 or_(WebUser.username.ilike(f'%{q}%'), WebUser.display_name.ilike(f'%{q}%'))
             )
-        users = query.limit(200).all()
+        if status == 'verified':
+            query = query.filter(WebUser.email_verified == True)
+        elif status == 'unverified':
+            query = query.filter(WebUser.email_verified == False)
+        elif status == 'disabled':
+            query = query.filter(WebUser.is_disabled == True)
+        elif status == 'banned':
+            query = query.filter(WebUser.is_banned == True)
+
+        if period != 'all':
+            days = int(period[:-1])
+            query = query.filter(
+                WebUser.created_at >= now - (days * 24 * 60 * 60),
+            )
+
+        if sort == 'oldest':
+            query = query.order_by(asc(WebUser.created_at), asc(WebUser.id))
+        elif sort == 'username':
+            query = query.order_by(asc(WebUser.username))
+        elif sort == 'last_login':
+            query = query.order_by(
+                desc(func.coalesce(WebUser.last_login_at, 0)),
+                desc(WebUser.created_at),
+            )
+        elif sort == 'verified':
+            query = query.order_by(
+                desc(func.coalesce(verified_times.c.verified_at, 0)),
+                desc(WebUser.created_at),
+            )
+        else:
+            query = query.order_by(desc(WebUser.created_at), desc(WebUser.id))
+
+        result_rows = query.limit(200).all()
+        users = [row[0] for row in result_rows]
+        verified_at_map = {
+            row[0].id: row[1]
+            for row in result_rows
+        }
+
+        total_members = db.query(WebUser).count()
+        verified_members = db.query(WebUser).filter(
+            WebUser.email_verified == True,
+        ).count()
+        joined_1d = db.query(WebUser).filter(
+            WebUser.created_at >= now - (24 * 60 * 60),
+        ).count()
+        joined_7d = db.query(WebUser).filter(
+            WebUser.created_at >= now - (7 * 24 * 60 * 60),
+        ).count()
+        newest = db.query(WebUser).order_by(
+            WebUser.created_at.desc(),
+            WebUser.id.desc(),
+        ).first()
         # Fetch all admin-only flairs once for grant/revoke UI
         admin_flairs = db.query(WebFlair).filter(
             WebFlair.admin_only == 1, WebFlair.enabled == True
@@ -2915,9 +3248,49 @@ def api_admin_users(request):
             'created_at': u.created_at,
             'last_login_at': u.last_login_at,
             'email_verified': bool(u.email_verified),
+            'discord_id': u.discord_id,
+            'discord_email_verified': u.discord_email_verified,
+            'discord_account_created_at': u.discord_account_created_at,
+            'discord_protection_status': u.discord_protection_status,
+            'discord_protection_reasons': (
+                json.loads(u.discord_protection_reasons or '[]')
+                if (u.discord_protection_reasons or '').startswith('[') else []
+            ),
+            'discord_appeal_message': u.discord_appeal_message,
+            'discord_appealed_at': u.discord_appealed_at,
+            'verified_at': (
+                verified_at_map.get(u.id)
+                or (u.created_at if u.email_verified else None)
+            ),
+            'verification_time_source': (
+                'activity'
+                if verified_at_map.get(u.id)
+                else ('account' if u.email_verified else None)
+            ),
             'owned_admin_flair_ids': list(owned_map.get(u.id, set())),
         } for u in users]
-    return JsonResponse({'users': data, 'admin_flairs': admin_flair_list})
+        newest_data = None
+        if newest:
+            newest_data = {
+                'id': newest.id,
+                'username': newest.username,
+                'display_name': newest.display_name,
+                'avatar_url': newest.avatar_url,
+                'created_at': newest.created_at,
+                'email_verified': bool(newest.email_verified),
+            }
+    return JsonResponse({
+        'users': data,
+        'admin_flairs': admin_flair_list,
+        'summary': {
+            'total': total_members,
+            'verified': verified_members,
+            'unverified': total_members - verified_members,
+            'joined_1d': joined_1d,
+            'joined_7d': joined_7d,
+            'newest_member': newest_data,
+        },
+    })
 
 
 @web_mod_required
@@ -2941,6 +3314,7 @@ def api_admin_user_action(request, user_id):
                    'grant_contributor', 'revoke_contributor',
                    'grant_founder', 'revoke_founder',
                    'verify_email',
+                   'approve_discord_appeal', 'reject_discord_appeal',
                    'grant_flair', 'revoke_flair',
                    'hide_user', 'unhide_user',
                    'approve_dev', 'reject_dev')
@@ -2954,6 +3328,7 @@ def api_admin_user_action(request, user_id):
         return JsonResponse({'error': 'Access denied - admin only action'}, status=403)
 
     now = int(time.time())
+    verification_notice = None
     with get_db_session() as db:
         user = db.query(WebUser).filter_by(id=user_id).first()
         if not user:
@@ -3102,7 +3477,27 @@ def api_admin_user_action(request, user_id):
             user.indie_dev_pending = False
 
         elif action == 'verify_email':
-            user.email_verified = True
+            if not user.email_verified:
+                user.email_verified = True
+                ensure_member_joined_post(db, user, created_at=now)
+                verification_notice = {
+                    'username': user.username,
+                    'profile_url': (
+                        f'https://questlog.casual-heroes.com/u/'
+                        f'{user.username}/'
+                    ),
+                }
+
+        elif action == 'approve_discord_appeal':
+            if user.discord_protection_status != 'appeal_pending':
+                return JsonResponse({'error': 'No pending Discord appeal'}, status=400)
+            user.discord_protection_status = 'exempt'
+            ensure_member_joined_post(db, user, created_at=now)
+
+        elif action == 'reject_discord_appeal':
+            if user.discord_protection_status != 'appeal_pending':
+                return JsonResponse({'error': 'No pending Discord appeal'}, status=400)
+            user.discord_protection_status = 'restricted'
 
         elif action == 'grant_flair':
             flair_id = safe_int(body.get('flair_id'), 0)
@@ -3196,6 +3591,9 @@ def api_admin_user_action(request, user_id):
         user.updated_at = now
         db.commit()
 
+    if verification_notice:
+        _notify_member_signup_log(**verification_notice)
+
     # Award negative legacy for ban actions (outside session to avoid DetachedInstanceError)
     if action == 'ban':
         try:
@@ -3227,6 +3625,150 @@ def api_admin_user_action(request, user_id):
 
 # --- Admin Audit Log ---
 
+_AUDIT_ACTION_LABELS = {
+    'repair_duplicate_xp_event': 'Duplicate XP repaired',
+    'repair_duplicate_legacy_event': 'Duplicate Legacy repaired',
+    'restore_discord_progress': 'Discord progress restored',
+    'admin_login': 'Admin signed in',
+    'admin_login_failed': 'Admin sign-in failed',
+    'ban_user': 'Member banned',
+    'unban_user': 'Member unbanned',
+    'purge_user': 'Member permanently removed',
+    'purge_community': 'Community permanently removed',
+}
+
+
+def _audit_action_label(action):
+    return _AUDIT_ACTION_LABELS.get(
+        action,
+        str(action or 'admin action').replace('_', ' ').strip().title(),
+    )
+
+
+def _audit_target_label(target_type, target_id):
+    if not target_type:
+        return ''
+    known_labels = {
+        'xp_event': 'XP event',
+        'legacy_event': 'Legacy event',
+        'user': 'Member',
+        'community': 'Community',
+        'post': 'Post',
+        'comment': 'Comment',
+    }
+    label = known_labels.get(
+        str(target_type),
+        str(target_type).replace('_', ' ').strip().title(),
+    )
+    return f'{label} #{target_id}' if target_id is not None else label
+
+
+def _audit_details(value):
+    if not value:
+        return None
+    try:
+        parsed = json.loads(value)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return {'recorded_value': str(value)}
+    return parsed if isinstance(parsed, dict) else {'recorded_value': parsed}
+
+
+def _format_admin_audit_entry(action, target_type, target_id, details, usernames=None):
+    """Build a readable audit summary without discarding raw evidence."""
+    usernames = usernames or {}
+    display = {
+        'action_label': _audit_action_label(action),
+        'target_label': _audit_target_label(target_type, target_id),
+        'summary': '',
+        'reason': '',
+        'facts': [],
+    }
+    if not details:
+        return display
+
+    if action == 'restore_discord_progress':
+        result = details.get('result') if isinstance(details.get('result'), dict) else {}
+        member = str(details.get('target_username') or 'Member')
+        display['summary'] = f'Restored {member} from their verified Discord balance.'
+        display['facts'] = [
+            {
+                'label': 'XP restored',
+                'value': f"{safe_int(result.get('web_xp'), default=0, min_val=0):,}",
+            },
+            {
+                'label': 'Level restored',
+                'value': str(safe_int(result.get('web_level'), default=1, min_val=1)),
+            },
+            {
+                'label': 'Hero Points preserved',
+                'value': f"{safe_int(result.get('hero_points'), default=0, min_val=0):,}",
+            },
+        ]
+        return display
+
+    display['reason'] = str(details.get('reason') or '').strip()
+    if action in ('repair_duplicate_xp_event', 'repair_duplicate_legacy_event'):
+        result = details.get('result') if isinstance(details.get('result'), dict) else {}
+        user_id = safe_int(result.get('user_id'), default=0, min_val=0)
+        member = usernames.get(user_id) or (f'Member #{user_id}' if user_id else 'Member')
+        action_type = str(details.get('action_type') or 'duplicate award').replace('_', ' ')
+        ledger_name = 'XP' if action == 'repair_duplicate_xp_event' else 'Legacy'
+        reversed_key = 'xp_reversed' if ledger_name == 'XP' else 'legacy_reversed'
+        reversed_amount = max(0, safe_int(result.get(reversed_key), default=0, min_val=0))
+        hp_reversed = max(0, safe_int(result.get('hero_points_reversed'), default=0, min_val=0))
+        kept_event_id = safe_int(details.get('kept_event_id'), default=0, min_val=0)
+        already_reversed = bool(result.get('already_reversed'))
+
+        if already_reversed:
+            display['summary'] = f'This duplicate {ledger_name} event had already been reversed.'
+        else:
+            display['summary'] = (
+                f'Removed a duplicate {action_type} award from {member}.'
+            )
+        display['facts'] = [
+            {'label': 'Member', 'value': member},
+            {
+                'label': f'{ledger_name} reversed',
+                'value': str(reversed_amount),
+                'tone': 'negative' if reversed_amount else 'neutral',
+            },
+            {
+                'label': 'Hero Points',
+                'value': f'{hp_reversed} reversed' if hp_reversed else 'Unchanged',
+                'tone': 'negative' if hp_reversed else 'neutral',
+            },
+        ]
+        if kept_event_id:
+            display['facts'].append({
+                'label': 'Original kept',
+                'value': f'{ledger_name} event #{kept_event_id}',
+            })
+        if result.get('new_xp') is not None:
+            display['facts'].append({
+                'label': 'New XP balance',
+                'value': f"{safe_int(result.get('new_xp'), default=0, min_val=0):,}",
+            })
+        if result.get('new_legacy') is not None:
+            display['facts'].append({
+                'label': 'New Legacy balance',
+                'value': f"{safe_int(result.get('new_legacy'), default=0, min_val=0):,}",
+            })
+        if result.get('new_level') is not None:
+            display['facts'].append({
+                'label': 'Level after repair',
+                'value': str(safe_int(result.get('new_level'), default=1, min_val=1)),
+            })
+        return display
+
+    target_username = str(details.get('target_username') or '').strip()
+    if target_username:
+        display['summary'] = f'Applied to {target_username}.'
+    elif display['reason']:
+        display['summary'] = display['reason']
+        display['reason'] = ''
+    return display
+
+
 @web_mod_required
 def api_admin_audit_log(request):
     """API: View admin audit log."""
@@ -3236,22 +3778,40 @@ def api_admin_audit_log(request):
             AdminAuditLog.created_at.desc()
         ).limit(limit).all()
 
+        parsed_details = {e.id: _audit_details(e.details) for e in entries}
         admin_ids = set(e.admin_user_id for e in entries)
+        affected_user_ids = {
+            safe_int((details.get('result') or {}).get('user_id'), default=0)
+            for details in parsed_details.values()
+            if isinstance(details, dict) and isinstance(details.get('result'), dict)
+        }
+        affected_user_ids.discard(0)
         admins = {}
-        if admin_ids:
-            for admin in db.query(WebUser).filter(WebUser.id.in_(admin_ids)).all():
+        user_ids = admin_ids | affected_user_ids
+        if user_ids:
+            for admin in db.query(WebUser).filter(WebUser.id.in_(user_ids)).all():
                 admins[admin.id] = admin.username
 
-        data = [{
-            'id': e.id,
-            'admin_username': e.admin_username or admins.get(e.admin_user_id, 'Unknown'),
-            'action': e.action,
-            'target_type': e.target_type,
-            'target_id': e.target_id,
-            'details': json.loads(e.details) if e.details else None,
-            'ip_address': e.ip_address,
-            'created_at': e.created_at,
-        } for e in entries]
+        data = []
+        for entry in entries:
+            details = parsed_details[entry.id]
+            data.append({
+                'id': entry.id,
+                'admin_username': entry.admin_username or admins.get(entry.admin_user_id, 'Unknown'),
+                'action': entry.action,
+                'target_type': entry.target_type,
+                'target_id': entry.target_id,
+                'details': details,
+                'display': _format_admin_audit_entry(
+                    entry.action,
+                    entry.target_type,
+                    entry.target_id,
+                    details,
+                    admins,
+                ),
+                'ip_address': entry.ip_address,
+                'created_at': entry.created_at,
+            })
     return JsonResponse({'entries': data})
 
 
@@ -3551,10 +4111,10 @@ def admin_quest_control(request):
     except Exception as e:
         logger.warning('admin_quest_control: gamebot_configs query failed: %s', e)
 
-    # The bot's historical startup sync can leave a stale blank in the DB.
-    # Refresh from AMP's authoritative GenericModule setting whenever Quest
-    # Control loads, while preserving the last known value on API failures.
-    _qc_sync_amp_server_passwords(engine, all_rows)
+    # Do not contact AMP while rendering Quest Control. The Fluxer bot's
+    # discovery loop already refreshes AMP-owned values in gamebot_configs.
+    # Keeping the admin page DB-only avoids making every page load wait on a
+    # series of remote AMP requests.
 
     # Cache channel/role lookups per guild id so an instance's own linked guild(s)
     # aren't refetched if another instance happens to link the same guild.
@@ -4222,11 +4782,16 @@ def api_admin_steam_game_search(request):
         results = []
         for item in items:
             appid = str(item.get('id', ''))
+            current_image = normalize_game_artwork_url(
+                item.get('tiny_image'),
+                appid,
+                landscape=True,
+            )
             results.append({
                 'appid': appid,
                 'name': item.get('name', ''),
                 'tiny_image': item.get('tiny_image', ''),
-                'header_url': f'https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/header.jpg' if appid else '',
+                'header_url': current_image,
             })
         return JsonResponse({'results': results})
     except Exception as e:
@@ -4749,6 +5314,712 @@ def api_admin_giveaway_pick_winner(request, giveaway_id):
 # FLUXER WEBHOOK CONFIGURATION
 # =============================================================================
 
+_SIGNUP_LOG_CONFIG_KEYS = (
+    'signup_log_enabled',
+    'signup_log_fluxer_guild_id',
+    'signup_log_fluxer_channel_id',
+    'signup_log_discord_guild_id',
+    'signup_log_discord_channel_id',
+)
+
+
+def _signup_log_config_dict(rows):
+    values = {row.key: (row.value or '') for row in rows}
+    return {
+        'is_configured': 'signup_log_enabled' in values,
+        'is_enabled': values.get('signup_log_enabled', '').lower() in (
+            '1', 'true', 'yes', 'on',
+        ),
+        'fluxer_guild_id': values.get('signup_log_fluxer_guild_id', ''),
+        'fluxer_channel_id': values.get('signup_log_fluxer_channel_id', ''),
+        'discord_guild_id': values.get('signup_log_discord_guild_id', ''),
+        'discord_channel_id': values.get('signup_log_discord_channel_id', ''),
+    }
+
+
+def _discord_channel_is_cached(db, guild_id, channel_id):
+    row = db.execute(sa_text(
+        "SELECT cached_channels FROM guilds "
+        "WHERE guild_id = :guild_id LIMIT 1"
+    ), {'guild_id': int(guild_id)}).fetchone()
+    if not row or not row[0]:
+        return False
+    try:
+        channels = json.loads(row[0])
+    except (TypeError, ValueError):
+        return False
+    return any(
+        str(channel.get('id')) == channel_id
+        and channel.get('type') not in (2, 4)
+        for channel in channels
+    )
+
+
+@web_admin_required
+@require_http_methods(['GET', 'PUT', 'POST'])
+def api_admin_signup_log_config(request):
+    """Choose Discord and Fluxer destinations for account verification logs."""
+    if request.method == 'POST':
+        result = _notify_member_signup_log(
+            request.web_user.username,
+            'https://questlog.casual-heroes.com/admin/',
+            is_test=True,
+        )
+        if result.get('error'):
+            return JsonResponse({
+                'error': result['error'],
+            }, status=500)
+        if not result.get('configured'):
+            return JsonResponse({
+                'error': (
+                    'Enable verification logs and select at least one '
+                    'destination first'
+                ),
+            }, status=400)
+        log_admin_action(
+            request,
+            'test_signup_log_channels',
+            'site_config',
+            0,
+            {'queued': result.get('queued', [])},
+        )
+        return JsonResponse({
+            'success': True,
+            'queued': result.get('queued', []),
+        })
+
+    with get_db_session() as db:
+        if request.method == 'GET':
+            rows = db.query(WebSiteConfig).filter(
+                WebSiteConfig.key.in_(_SIGNUP_LOG_CONFIG_KEYS)
+            ).all()
+            config = _signup_log_config_dict(rows)
+            pending = {'discord': 0, 'fluxer': 0}
+            if config['discord_channel_id']:
+                pending['discord'] = db.execute(sa_text(
+                    "SELECT COUNT(*) FROM discord_pending_broadcasts "
+                    "WHERE guild_id = :guild_id AND channel_id = :channel_id"
+                ), {
+                    'guild_id': int(config['discord_guild_id']),
+                    'channel_id': int(config['discord_channel_id']),
+                }).scalar() or 0
+            if config['fluxer_channel_id']:
+                pending['fluxer'] = db.execute(sa_text(
+                    "SELECT COUNT(*) FROM fluxer_pending_broadcasts "
+                    "WHERE guild_id = :guild_id AND channel_id = :channel_id "
+                    "AND dispatched_at IS NULL"
+                ), {
+                    'guild_id': int(config['fluxer_guild_id']),
+                    'channel_id': int(config['fluxer_channel_id']),
+                }).scalar() or 0
+            return JsonResponse({
+                'config': config,
+                'pending': pending,
+            })
+
+        try:
+            data = json.loads(request.body)
+        except (json.JSONDecodeError, AttributeError):
+            return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+        values = {}
+        for platform in ('fluxer', 'discord'):
+            for field in ('guild_id', 'channel_id'):
+                key = f'{platform}_{field}'
+                value = str(data.get(key, '') or '').strip()
+                if value and not value.isdigit():
+                    return JsonResponse({
+                        'error': f'{key} must be a numeric ID',
+                    }, status=400)
+                values[key] = value
+
+            if bool(values[f'{platform}_guild_id']) != bool(
+                values[f'{platform}_channel_id']
+            ):
+                return JsonResponse({
+                    'error': (
+                        f'Select both a {platform.title()} guild and channel'
+                    ),
+                }, status=400)
+
+        is_enabled = bool(data.get('is_enabled', False))
+        if is_enabled and not (
+            values['fluxer_channel_id'] or values['discord_channel_id']
+        ):
+            return JsonResponse({
+                'error': 'Select at least one destination before enabling logs',
+            }, status=400)
+
+        if values['fluxer_channel_id']:
+            fluxer_match = db.execute(sa_text(
+                "SELECT 1 FROM web_fluxer_guild_channels "
+                "WHERE guild_id = :guild_id AND channel_id = :channel_id "
+                "LIMIT 1"
+            ), {
+                'guild_id': int(values['fluxer_guild_id']),
+                'channel_id': int(values['fluxer_channel_id']),
+            }).fetchone()
+            if not fluxer_match:
+                return JsonResponse({
+                    'error': 'The selected Fluxer channel is not available',
+                }, status=400)
+
+        if values['discord_channel_id'] and not _discord_channel_is_cached(
+            db,
+            values['discord_guild_id'],
+            values['discord_channel_id'],
+        ):
+            return JsonResponse({
+                'error': 'The selected Discord channel is not available',
+            }, status=400)
+
+        stored = {
+            'signup_log_enabled': '1' if is_enabled else '0',
+            'signup_log_fluxer_guild_id': values['fluxer_guild_id'],
+            'signup_log_fluxer_channel_id': values['fluxer_channel_id'],
+            'signup_log_discord_guild_id': values['discord_guild_id'],
+            'signup_log_discord_channel_id': values['discord_channel_id'],
+        }
+        now = int(time.time())
+        existing = {
+            row.key: row
+            for row in db.query(WebSiteConfig).filter(
+                WebSiteConfig.key.in_(_SIGNUP_LOG_CONFIG_KEYS)
+            ).all()
+        }
+        for key, value in stored.items():
+            if key in existing:
+                existing[key].value = value or None
+                existing[key].updated_at = now
+            else:
+                db.add(WebSiteConfig(
+                    key=key,
+                    value=value or None,
+                    updated_at=now,
+                ))
+        db.commit()
+
+        log_admin_action(
+            request,
+            'update_signup_log_channels',
+            'site_config',
+            0,
+            {
+                'enabled': is_enabled,
+                'fluxer_configured': bool(values['fluxer_channel_id']),
+                'discord_configured': bool(values['discord_channel_id']),
+            },
+        )
+        rows = db.query(WebSiteConfig).filter(
+            WebSiteConfig.key.in_(_SIGNUP_LOG_CONFIG_KEYS)
+        ).all()
+        return JsonResponse({
+            'success': True,
+            'config': _signup_log_config_dict(rows),
+        })
+
+
+# =============================================================================
+# COMMUNITY STAFF BOARDS
+# =============================================================================
+
+_STAFF_BOARD_CONFIG_KEY = 'community_staff_board_v1'
+_STAFF_BOARD_PLATFORMS = ('discord', 'fluxer')
+_STAFF_BOARD_DEFAULTS = {
+    'title': 'Meet the QuestLog Team',
+    'description': (
+        'The people who help lead, support, and care for this community.'
+    ),
+    'footer': 'Casual Heroes | QuestLog',
+    'color': '#5865F2',
+    'discord': {
+        'enabled': False,
+        'guild_id': '',
+        'channel_id': '',
+        'roles': [],
+        'members': [],
+    },
+    'fluxer': {
+        'enabled': False,
+        'guild_id': '',
+        'channel_id': '',
+        'roles': [],
+        'members': [],
+    },
+}
+_STAFF_BOARD_UNICODE_EMOJI = (
+    '👑', '🛡️', '⚔️', '⭐', '💜', '💙', '💚', '🧭',
+    '🎮', '🛠️', '📣', '🤝', '🧙', '🏰', '🔥', '✨',
+)
+
+
+def _staff_board_default_config():
+    """Return an independent copy suitable for JSON mutation."""
+    return json.loads(json.dumps(_STAFF_BOARD_DEFAULTS))
+
+
+def _staff_board_load(db):
+    config = _staff_board_default_config()
+    row = db.query(WebSiteConfig).filter_by(
+        key=_STAFF_BOARD_CONFIG_KEY
+    ).first()
+    if not row or not row.value:
+        return config
+    try:
+        stored = json.loads(row.value)
+    except (TypeError, ValueError):
+        logger.warning('Invalid community staff board JSON, using defaults')
+        return config
+
+    for key in ('title', 'description', 'footer', 'color'):
+        if key in stored:
+            config[key] = stored[key]
+    for platform in _STAFF_BOARD_PLATFORMS:
+        incoming = stored.get(platform)
+        if isinstance(incoming, dict):
+            config[platform].update({
+                key: incoming.get(key, config[platform][key])
+                for key in (
+                    'enabled', 'guild_id', 'channel_id', 'roles', 'members'
+                )
+            })
+    return config
+
+
+def _staff_board_platform_cache(db, platform, guild_id):
+    """Return cached channels, roles, members, and emoji for one community."""
+    if platform == 'discord':
+        row = db.execute(sa_text(
+            "SELECT cached_channels, cached_members, cached_emojis, cached_roles "
+            "FROM guilds WHERE guild_id = :guild_id LIMIT 1"
+        ), {'guild_id': int(guild_id)}).fetchone()
+        if not row:
+            return None
+        raw_channels, raw_members, raw_emojis, raw_roles = row
+    else:
+        settings = db.query(WebFluxerGuildSettings).filter_by(
+            guild_id=str(guild_id),
+            bot_present=1,
+        ).first()
+        if not settings:
+            return None
+        raw_channels = settings.cached_channels
+        raw_members = settings.cached_members
+        raw_emojis = settings.cached_emojis
+        role_rows = db.query(WebFluxerGuildRole).filter_by(
+            guild_id=str(guild_id),
+        ).order_by(WebFluxerGuildRole.position.desc()).all()
+        raw_roles = json.dumps([
+            {
+                'id': role.role_id,
+                'name': role.role_name,
+                'color': role.role_color,
+                'position': role.position,
+                'managed': bool(role.is_managed),
+            }
+            for role in role_rows
+        ])
+        if not raw_channels:
+            channel_rows = db.query(WebFluxerGuildChannel).filter_by(
+                guild_id=str(guild_id),
+            ).all()
+            raw_channels = json.dumps([
+                {
+                    'id': row.channel_id,
+                    'name': row.channel_name,
+                    'type': row.channel_type,
+                }
+                for row in channel_rows
+            ])
+
+    def decode(value):
+        try:
+            decoded = json.loads(value or '[]')
+            return decoded if isinstance(decoded, list) else []
+        except (TypeError, ValueError):
+            return []
+
+    channels = [
+        {
+            'id': str(channel.get('id', '')),
+            'name': str(channel.get('name', '') or ''),
+            'type': channel.get('type'),
+        }
+        for channel in decode(raw_channels)
+        if channel.get('id')
+        and channel.get('type') not in (2, 4, 'voice', 'category')
+    ]
+    roles = [
+        {
+            'id': str(role.get('id', '') or ''),
+            'name': str(role.get('name', '') or '')[:200],
+            'color': role.get('color', 0) or 0,
+            'position': role.get('position', 0) or 0,
+            'managed': bool(role.get('managed', role.get('is_managed', False))),
+        }
+        for role in decode(raw_roles)
+        if role.get('id')
+        and role.get('name')
+        and str(role.get('name')).strip().lower() != '@everyone'
+    ]
+    members = []
+    for member in decode(raw_members):
+        member_id = str(member.get('id', '') or '')
+        if not member_id:
+            continue
+        name = (
+            member.get('display_name')
+            or member.get('global_name')
+            or member.get('username')
+            or member_id
+        )
+        raw_member_roles = member.get('roles') or member.get('role_ids') or []
+        if isinstance(raw_member_roles, str):
+            try:
+                decoded_roles = json.loads(raw_member_roles)
+                raw_member_roles = (
+                    decoded_roles if isinstance(decoded_roles, list) else []
+                )
+            except (TypeError, ValueError):
+                raw_member_roles = [
+                    value.strip()
+                    for value in raw_member_roles.split(',')
+                    if value.strip()
+                ]
+        elif not isinstance(raw_member_roles, list):
+            raw_member_roles = []
+        role_ids = []
+        for role in raw_member_roles:
+            role_id = (
+                role.get('id')
+                if isinstance(role, dict)
+                else role
+            )
+            role_id = str(role_id or '').strip()
+            if role_id:
+                role_ids.append(role_id)
+        members.append({
+            'id': member_id,
+            'name': str(name)[:100],
+            'username': str(member.get('username', '') or '')[:100],
+            'role_ids': role_ids,
+            'is_bot': bool(member.get('bot', member.get('is_bot', False))),
+        })
+    emojis = []
+    for emoji in decode(raw_emojis):
+        emoji_id = str(emoji.get('id', '') or '')
+        name = re.sub(r'[^A-Za-z0-9_]', '', str(emoji.get('name', '') or ''))
+        if not emoji_id or not name:
+            continue
+        animated = bool(emoji.get('animated', False))
+        emojis.append({
+            'id': emoji_id,
+            'name': name,
+            'animated': animated,
+            'value': f"<{'a' if animated else ''}:{name}:{emoji_id}>",
+        })
+    channels.sort(key=lambda item: item['name'].lower())
+    roles.sort(
+        key=lambda item: (
+            -int(item['position']) if str(item['position']).lstrip('-').isdigit() else 0,
+            item['name'].lower(),
+        )
+    )
+    members.sort(key=lambda item: item['name'].lower())
+    emojis.sort(key=lambda item: item['name'].lower())
+    return {
+        'channels': channels,
+        'roles': roles,
+        'members': members,
+        'emojis': emojis,
+        'unicode_emojis': list(_STAFF_BOARD_UNICODE_EMOJI),
+    }
+
+
+def _staff_board_clean_config(db, data):
+    config = _staff_board_default_config()
+    config['title'] = str(data.get('title', '') or '').strip()[:256]
+    config['description'] = str(
+        data.get('description', '') or ''
+    ).strip()[:1000]
+    config['footer'] = str(data.get('footer', '') or '').strip()[:256]
+    color = str(data.get('color', '#5865F2') or '').strip().upper()
+    if not re.fullmatch(r'#[0-9A-F]{6}', color):
+        raise ValueError('Embed color must use #RRGGBB format')
+    config['color'] = color
+    if not config['title']:
+        raise ValueError('Enter a board title')
+
+    custom_emoji_pattern = re.compile(r'^<(?:a)?:[A-Za-z0-9_]+:\d+>$')
+    for platform in _STAFF_BOARD_PLATFORMS:
+        incoming = data.get(platform) or {}
+        guild_id = str(incoming.get('guild_id', '') or '').strip()
+        channel_id = str(incoming.get('channel_id', '') or '').strip()
+        enabled = bool(incoming.get('enabled', False))
+        if guild_id and not guild_id.isdigit():
+            raise ValueError(f'Invalid {platform.title()} server')
+        if channel_id and not channel_id.isdigit():
+            raise ValueError(f'Invalid {platform.title()} channel')
+        if enabled and (not guild_id or not channel_id):
+            raise ValueError(
+                f'Select a {platform.title()} server and channel before enabling it'
+            )
+
+        cache = (
+            _staff_board_platform_cache(db, platform, guild_id)
+            if guild_id else None
+        )
+        if guild_id and cache is None:
+            raise ValueError(
+                f'The selected {platform.title()} server is not available'
+            )
+        if channel_id and not any(
+            channel['id'] == channel_id for channel in cache['channels']
+        ):
+            raise ValueError(
+                f'The selected {platform.title()} channel is not available'
+            )
+
+        cached_members = (cache or {}).get('members', [])
+        cached_roles = {
+            role['id']: role for role in (cache or {}).get('roles', [])
+        }
+        cached_roles_by_name = {
+            role['name'].casefold(): role
+            for role in (cache or {}).get('roles', [])
+        }
+        cached_emoji = {
+            emoji['value'] for emoji in (cache or {}).get('emojis', [])
+        }
+
+        incoming_roles = incoming.get('roles') or []
+        if not incoming_roles:
+            # Preserve boards saved by the earlier per-person editor. Matching
+            # role names are converted into one role section on the next save.
+            incoming_roles = [
+                {
+                    'id': item.get('role_id', ''),
+                    'name': item.get('role', ''),
+                    'emoji': item.get('emoji', ''),
+                }
+                for item in (incoming.get('members') or [])
+            ]
+
+        clean_roles = []
+        seen_role_ids = set()
+        for item in incoming_roles[:20]:
+            role_id = str(item.get('id', item.get('role_id', '')) or '').strip()
+            role_name = str(
+                item.get('name', item.get('role', '')) or ''
+            ).strip()[:200]
+            selected_role = cached_roles.get(role_id)
+            if not selected_role and role_name:
+                selected_role = cached_roles_by_name.get(role_name.casefold())
+            if not role_id and not role_name:
+                continue
+            if not selected_role:
+                raise ValueError(
+                    f'A selected {platform.title()} role is no longer available'
+                )
+            if selected_role['id'] in seen_role_ids:
+                continue
+            emoji = str(item.get('emoji', '') or '').strip()[:100]
+            if emoji and (
+                emoji not in _STAFF_BOARD_UNICODE_EMOJI
+                and (
+                    not custom_emoji_pattern.fullmatch(emoji)
+                    or emoji not in cached_emoji
+                )
+            ):
+                raise ValueError(
+                    f'A selected {platform.title()} emoji is not available'
+                )
+            role_members = [
+                {
+                    'id': member['id'],
+                    'name': member['name'],
+                }
+                for member in cached_members
+                if not member.get('is_bot')
+                and selected_role['id'] in member.get('role_ids', [])
+            ]
+            clean_roles.append({
+                'id': selected_role['id'],
+                'name': selected_role['name'],
+                'emoji': emoji or '🛡️',
+                'members': role_members,
+            })
+            seen_role_ids.add(selected_role['id'])
+
+        config[platform] = {
+            'enabled': enabled,
+            'guild_id': guild_id,
+            'channel_id': channel_id,
+            'roles': clean_roles,
+            'members': [],
+        }
+    return config
+
+
+def _staff_board_role_value(role):
+    """Format current role members without exceeding an embed field."""
+    members = role.get('members') or []
+    if not members:
+        return 'No members currently assigned.'
+
+    lines = []
+    for index, member in enumerate(members):
+        line = f"• <@{member['id']}>"
+        remaining = len(members) - index
+        suffix = f"\n... and {remaining} more" if remaining else ''
+        if len('\n'.join(lines + [line])) + len(suffix) > 1000:
+            lines.append(f"... and {remaining} more")
+            break
+        lines.append(line)
+    return '\n'.join(lines)
+
+
+def _staff_board_embed_payload(config, target):
+    """Build the platform-neutral embed consumed by both community bots."""
+    return {
+        # Leadership boards are one tracked channel message. The bot creates
+        # the direct embed on first publish and edits that same message after
+        # selected-role membership changes.
+        'action': 'upsert_direct',
+        'message_key': 'community_staff_board',
+        'title': config['title'],
+        'description': config['description'],
+        'color': int(config['color'].lstrip('#'), 16),
+        'fields': [
+            {
+                'name': f"{role['emoji']} {role['name']}",
+                'value': _staff_board_role_value(role),
+                'inline': False,
+            }
+            for role in target['roles']
+        ],
+        'footer': config['footer'],
+    }
+
+
+@web_admin_required
+@require_http_methods(['GET', 'PUT'])
+def api_admin_staff_board(request):
+    """Load or save the Discord and Fluxer community staff boards."""
+    with get_db_session() as db:
+        if request.method == 'GET':
+            return JsonResponse({'config': _staff_board_load(db)})
+        try:
+            data = json.loads(request.body)
+            config = _staff_board_clean_config(db, data)
+        except (json.JSONDecodeError, AttributeError):
+            return JsonResponse({'error': 'Invalid JSON'}, status=400)
+        except ValueError as error:
+            return JsonResponse({'error': str(error)}, status=400)
+
+        row = db.query(WebSiteConfig).filter_by(
+            key=_STAFF_BOARD_CONFIG_KEY
+        ).first()
+        now = int(time.time())
+        if row:
+            row.value = json.dumps(config, separators=(',', ':'))
+            row.updated_at = now
+        else:
+            db.add(WebSiteConfig(
+                key=_STAFF_BOARD_CONFIG_KEY,
+                value=json.dumps(config, separators=(',', ':')),
+                updated_at=now,
+            ))
+        db.commit()
+        log_admin_action(
+            request,
+            'save_staff_board',
+            'site_config',
+            0,
+            {
+                platform: len(config[platform]['roles'])
+                for platform in _STAFF_BOARD_PLATFORMS
+            },
+        )
+        return JsonResponse({'success': True, 'config': config})
+
+
+@web_admin_required
+@require_http_methods(['GET'])
+def api_admin_staff_board_assets(request, platform, guild_id):
+    """Return cached channels, roles, members, and emoji for a staff board."""
+    if platform not in _STAFF_BOARD_PLATFORMS or not str(guild_id).isdigit():
+        return JsonResponse({'error': 'Invalid platform or server'}, status=400)
+    with get_db_session() as db:
+        assets = _staff_board_platform_cache(db, platform, str(guild_id))
+    if assets is None:
+        return JsonResponse({'error': 'Server is not available'}, status=404)
+    return JsonResponse(assets)
+
+
+@web_admin_required
+@require_http_methods(['POST'])
+def api_admin_staff_board_publish(request):
+    """Queue a fresh leadership embed for each enabled platform."""
+    try:
+        data = json.loads(request.body or b'{}')
+    except (json.JSONDecodeError, AttributeError):
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+    selected_platform = str(data.get('platform', 'both') or 'both').lower()
+    if selected_platform not in ('both',) + _STAFF_BOARD_PLATFORMS:
+        return JsonResponse({'error': 'Invalid platform'}, status=400)
+
+    with get_db_session() as db:
+        try:
+            config = _staff_board_clean_config(db, _staff_board_load(db))
+        except ValueError as error:
+            return JsonResponse({'error': str(error)}, status=400)
+        targets = [
+            platform for platform in _STAFF_BOARD_PLATFORMS
+            if config[platform]['enabled']
+            and selected_platform in ('both', platform)
+        ]
+        if not targets:
+            return JsonResponse({
+                'error': 'Enable and configure at least one selected platform'
+            }, status=400)
+
+        now = int(time.time())
+        queued = []
+        for platform in targets:
+            target = config[platform]
+            if not target['roles']:
+                return JsonResponse({
+                    'error': f'Add at least one {platform.title()} leadership role'
+                }, status=400)
+            payload = _staff_board_embed_payload(config, target)
+            table = (
+                'discord_pending_broadcasts'
+                if platform == 'discord'
+                else 'fluxer_pending_broadcasts'
+            )
+            db.execute(sa_text(
+                f"INSERT INTO {table} "
+                "(guild_id, channel_id, payload, created_at) "
+                "VALUES (:guild_id, :channel_id, :payload, :created_at)"
+            ), {
+                'guild_id': int(target['guild_id']),
+                'channel_id': int(target['channel_id']),
+                'payload': json.dumps(payload),
+                'created_at': now,
+            })
+            queued.append(platform)
+        db.commit()
+        log_admin_action(
+            request,
+            'publish_staff_board',
+            'site_config',
+            0,
+            {'platforms': queued},
+        )
+    return JsonResponse({'success': True, 'queued': queued})
+
+
 def _fluxer_config_dict(cfg: WebFluxerWebhookConfig) -> dict:
     return {
         'id': cfg.id,
@@ -4766,6 +6037,11 @@ def _fluxer_config_dict(cfg: WebFluxerWebhookConfig) -> dict:
         'mention_role_id': cfg.mention_role_id or '',
         'updated_at': cfg.updated_at,
     }
+
+
+def _notification_config_has_destination(cfg: WebFluxerWebhookConfig) -> bool:
+    """A notification may use a bot channel, a Discord webhook, or both."""
+    return bool(cfg.channel_id or cfg.discord_webhook_url)
 
 
 @web_admin_required
@@ -4868,16 +6144,20 @@ def api_admin_fluxer_webhook_detail(request, config_id):
         if not cfg:
             return JsonResponse({'error': 'Config not found'}, status=404)
 
-        cfg.guild_id            = guild_id or cfg.guild_id
-        cfg.channel_id          = channel_id or cfg.channel_id
-        cfg.channel_name        = channel_name or cfg.channel_name
-        cfg.discord_webhook_url = discord_webhook_url or cfg.discord_webhook_url
+        if 'guild_id' in data:
+            cfg.guild_id = guild_id or None
+        if 'channel_id' in data:
+            cfg.channel_id = channel_id or None
+        if 'channel_name' in data:
+            cfg.channel_name = channel_name or None
+        if 'discord_webhook_url' in data:
+            cfg.discord_webhook_url = discord_webhook_url or None
         cfg.embed_color         = embed_color or cfg.embed_color
         cfg.message_template    = message_template or cfg.message_template
         cfg.embed_title         = embed_title or cfg.embed_title
         cfg.embed_footer        = embed_footer or cfg.embed_footer
         cfg.mention_role_id     = mention_role_id or None
-        cfg.is_enabled          = is_enabled and bool(cfg.channel_id)
+        cfg.is_enabled          = is_enabled and _notification_config_has_destination(cfg)
         cfg.updated_at          = int(time.time())
         db.commit()
 

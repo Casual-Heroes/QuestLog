@@ -8,10 +8,13 @@ connects to or modifies the database.
 """
 
 import argparse
+import dataclasses
+import hashlib
 import json
 import math
 import unicodedata
 import xml.etree.ElementTree as ET
+import zipfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -225,6 +228,60 @@ def load_param(path):
     return rows
 
 
+def load_binary_param(path):
+    """Read a raw ER/ERR ``.param`` with Soulstruct's typed Param classes.
+
+    Soulstruct is a build-time dependency only. The generated calculator JSON
+    has no runtime dependency on it.
+    """
+    try:
+        from soulstruct.base.params.param import TypedParam
+        from soulstruct.eldenring.params import paramdef
+    except ImportError as error:
+        raise RuntimeError(
+            "Binary parameter extraction requires Soulstruct 2.3.2 or newer"
+        ) from error
+
+    param_types = {
+        "EquipParamWeapon": "EQUIP_PARAM_WEAPON_ST",
+        "ReinforceParamWeapon": "REINFORCE_PARAM_WEAPON_ST",
+        "CalcCorrectGraph": "CACL_CORRECT_GRAPH_ST",
+        "AttackElementCorrectParam": "ATTACK_ELEMENT_CORRECT_PARAM_ST",
+        "CharaInitParam": "CHARACTER_INIT_PARAM",
+        "EquipParamProtector": "EQUIP_PARAM_PROTECTOR_ST",
+        "EquipParamAccessory": "EQUIP_PARAM_ACCESSORY_ST",
+        "SpEffectParam": "SP_EFFECT_PARAM_ST",
+    }
+    class_name = param_types.get(path.stem)
+    if not class_name:
+        raise RuntimeError(f"No typed binary reader configured for {path.name}")
+    row_type = getattr(paramdef, class_name)
+    parsed = TypedParam(row_type)(path)
+    rows = {}
+    for row_id, row in parsed.items():
+        values = {}
+        for field in dataclasses.fields(row_type):
+            metadata = field.metadata.get("param")
+            if metadata is None or metadata.is_pad:
+                continue
+            raw_name = metadata.internal_name.split(":", 1)[0]
+            value = getattr(row, field.name)
+            if isinstance(value, bytes):
+                continue
+            if isinstance(value, bool):
+                value = int(value)
+            values[raw_name] = value
+        values["paramdexName"] = row.Name or ""
+        rows[int(row_id)] = values
+    return rows
+
+
+def load_regulation_param(regulation_dir, name, binary=False):
+    if binary:
+        return load_binary_param(regulation_dir / f"{name}.param")
+    return load_param(regulation_dir / f"{name}.param.xml")
+
+
 def evaluate_curve(row):
     stages = [
         {
@@ -293,6 +350,144 @@ def reinforce_row_base(profile_id):
     return profile_id
 
 
+def reinforcement_levels(profile_id, reinforce_rows):
+    """Return the regulation-defined contiguous upgrade path for a profile."""
+    levels = []
+    base = reinforce_row_base(profile_id)
+    for upgrade in range(26):
+        row = reinforce_rows.get(base + upgrade)
+        if row is None:
+            break
+        levels.append({
+            "attack": {
+                damage: row[field]
+                for damage, field in REINFORCE_ATTACK_FIELDS.items()
+            },
+            "scaling": {
+                stat: row[field]
+                for stat, field in REINFORCE_SCALING_FIELDS.items()
+            },
+        })
+    if not levels:
+        raise RuntimeError(
+            f"No ReinforceParamWeapon rows for profile {profile_id} "
+            f"(expected base row {base})"
+        )
+    return levels
+
+
+def weapon_role(row):
+    """Translate regulation equipment flags into a stable comparison role."""
+    if row.get("arrowSlotEquipable") or row.get("boltSlotEquipable"):
+        return "ranged"
+    if row.get("enableMagic") or row.get("enableSorcery") or row.get("enableMiracle"):
+        return "casting"
+    if int(row.get("weaponCategory", 0)) == 12:
+        return "shields"
+    return "melee"
+
+
+def weapon_variant(row_id, row, reinforce_rows):
+    profile_id = int(row["reinforceTypeId"])
+    levels = reinforcement_levels(profile_id, reinforce_rows)
+    graphs = {
+        damage: int(row[field])
+        for damage, field in GRAPH_FIELDS.items()
+        if int(row.get(field, 0)) != 0
+    }
+    return {
+        "requirements": {
+            stat: row[field]
+            for stat, field in REQUIREMENT_FIELDS.items()
+            if row.get(field, 0)
+        },
+        "attack": {
+            damage: row[field]
+            for damage, field in DAMAGE_FIELDS.items()
+            if row.get(field, 0)
+        },
+        "scaling": {
+            stat: round(float(row[field]) / 100, 6)
+            for stat, field in SCALING_FIELDS.items()
+            if row.get(field, 0)
+        },
+        "aec_id": int(row["attackElementCorrectId"]),
+        "calc_correct_graph_ids": graphs,
+        "reinforce_type_id": profile_id,
+        "max_upgrade": len(levels) - 1,
+        "weight": round(float(row.get("weight", 0)), 4),
+        "weapon_category_id": int(row.get("weaponCategory", 0)),
+        "weapon_type_id": int(row.get("wepType", 0)),
+        "weapon_role": weapon_role(row),
+        "sorcery_tool": bool(row.get("enableMagic") or row.get("enableSorcery")),
+        "incantation_tool": bool(row.get("enableMiracle")),
+        "regulation_id": row_id,
+    }
+
+
+def support_contracts(weapons, reinforce_rows, curve_rows, aec_rows):
+    used_reinforce = set()
+    used_curves = {0}
+    used_aec = set()
+    for variants in weapons.values():
+        for variant in variants.values():
+            used_reinforce.add(int(variant["reinforce_type_id"]))
+            used_curves.update(variant["calc_correct_graph_ids"].values())
+            used_aec.add(int(variant["aec_id"]))
+
+    reinforce = {}
+    for profile_id in sorted(used_reinforce):
+        levels = reinforcement_levels(profile_id, reinforce_rows)
+        reinforce[str(profile_id)] = {
+            "levels": levels,
+            "max_level": len(levels) - 1,
+            "attack": levels[-1]["attack"],
+            "scaling": levels[-1]["scaling"],
+        }
+
+    damage_names = {
+        "0": "Physics", "1": "Magic", "2": "Fire",
+        "3": "Thunder", "4": "Dark",
+    }
+    stat_names = {
+        "str": "Strength", "dex": "Dexterity", "int": "Magic",
+        "fai": "Faith", "arc": "Luck",
+    }
+    aec = {}
+    for aec_id in sorted(used_aec):
+        row = aec_rows[aec_id]
+        damage_values = {}
+        for damage, damage_name in damage_names.items():
+            attributes = {}
+            for stat, stat_name in stat_names.items():
+                if not row.get(f"is{stat_name}Correct_by{damage_name}"):
+                    continue
+                overwrite = row.get(
+                    f"overwrite{stat_name}CorrectRate_by{damage_name}", -1
+                )
+                attributes[stat] = True if overwrite == -1 else overwrite / 100
+            if attributes:
+                damage_values[damage] = attributes
+        aec[str(aec_id)] = damage_values
+
+    curves = {
+        str(curve_id): evaluate_curve(curve_rows[curve_id])
+        for curve_id in sorted(used_curves)
+    }
+    return reinforce, aec, curves
+
+
+def round_float_tree(value, places=6):
+    """Canonicalize float32 noise without changing integer/string contracts."""
+    if isinstance(value, dict):
+        return {key: round_float_tree(item, places) for key, item in value.items()}
+    if isinstance(value, list):
+        return [round_float_tree(item, places) for item in value]
+    if isinstance(value, float):
+        return round(value, places)
+    return value
+
+
 def build_armor_export(armor_rows):
     return dict(sorted({
         row["paramdexName"]: {
@@ -319,21 +514,101 @@ def build_talisman_export(accessory_rows, sp_effect_rows):
         talismans[name] = {
             "regulation_id": row_id,
             "weight": row.get("weight", 0),
-            "equip_load_mult": effect.get("equipWeightChangeRate", 1),
+            "equip_load_mult": round(
+                float(effect.get("equipWeightChangeRate", 1)), 6
+            ),
         }
     return dict(sorted(talismans.items()))
+
+
+def refresh_armor_export(existing_armor, armor_rows):
+    """Preserve display labels while refreshing every armor number by row ID."""
+    refreshed = {}
+    missing = []
+    for name, existing in existing_armor.items():
+        row_id = int(existing.get("regulation_id", -1))
+        row = armor_rows.get(row_id)
+        if row is None:
+            missing.append(f"{name} / {row_id}")
+            continue
+        exact = dict(existing)
+        exact.update({
+            "regulation_id": row_id,
+            "type": ARMOR_SLOTS[int(row["protectorCategory"])],
+            "weight": round(float(row.get("weight", 0)), 4),
+            "poise": round(float(row.get("toughnessCorrectRate", 0)) * 1000, 3),
+            "poise_rate": row.get("toughnessCorrectRate", 0),
+            "defense": {
+                key: round((1 - float(row.get(field, 1))) * 100, 3)
+                for key, field in {
+                    "phy": "neutralDamageCutRate",
+                    "slash": "slashDamageCutRate",
+                    "strike": "blowDamageCutRate",
+                    "pierce": "thrustDamageCutRate",
+                    "mag": "magicDamageCutRate",
+                    "fir": "fireDamageCutRate",
+                    "lit": "thunderDamageCutRate",
+                    "hol": "darkDamageCutRate",
+                }.items()
+            },
+            "resistances": {
+                key: int(row.get(field, 0))
+                for key, field in {
+                    "immunity": "resistPoison",
+                    "disease": "resistDisease",
+                    "robustness": "resistBlood",
+                    "vitality": "resistCurse",
+                    "focus": "resistSleep",
+                    "madness": "resistMadness",
+                    "frost": "resistFreeze",
+                }.items()
+            },
+        })
+        refreshed[name] = exact
+    if missing:
+        raise RuntimeError("Armor rows missing from regulation: " + ", ".join(missing))
+    return dict(sorted(refreshed.items()))
+
+
+def refresh_talisman_export(existing_talismans, accessory_rows, sp_effect_rows):
+    """Preserve display labels while refreshing talisman values by row ID."""
+    refreshed = {}
+    missing = []
+    for name, existing in existing_talismans.items():
+        row_id = int(existing.get("regulation_id", -1))
+        row = accessory_rows.get(row_id)
+        if row is None:
+            missing.append(f"{name} / {row_id}")
+            continue
+        effect = sp_effect_rows.get(int(row.get("refId", -1)), {})
+        exact = dict(existing)
+        exact.update({
+            "regulation_id": row_id,
+            "weight": round(float(row.get("weight", 0)), 4),
+            "equip_load_mult": round(
+                float(effect.get("equipWeightChangeRate", 1)), 6
+            ),
+        })
+        refreshed[name] = exact
+    if missing:
+        raise RuntimeError(
+            "Talisman rows missing from regulation: " + ", ".join(missing)
+        )
+    return dict(sorted(refreshed.items()))
 
 
 def build_weight_source_export(sp_effect_rows):
     return {
         "fortunes": {
-            name: sp_effect_rows[row_id].get("equipWeightChangeRate", 1)
+            name: round(
+                float(sp_effect_rows[row_id].get("equipWeightChangeRate", 1)), 6
+            )
             for name, row_id in FORTUNE_SPEFFECT_IDS.items()
         },
         "crystal_tears": {
-            "Winged Crystal Tear": sp_effect_rows[511012].get(
-                "equipWeightChangeRate", 1
-            ),
+            "Winged Crystal Tear": round(float(
+                sp_effect_rows[511012].get("equipWeightChangeRate", 1)
+            ), 6),
         },
     }
 
@@ -380,99 +655,18 @@ def build_dataset(reference, regulation_dir, version):
             continue
 
         affinity = AFFINITY_NAMES[affinity_id]
-        graphs = {
-            damage: int(row[field])
-            for damage, field in GRAPH_FIELDS.items()
-            if int(row.get(field, 0)) != 0
-        }
-        used_curves.update(graphs.values())
-        used_reinforce.add(int(row["reinforceTypeId"]))
-        used_aec.add(int(row["attackElementCorrectId"]))
-        weapons[weapon_name][affinity] = {
-            "requirements": {
-                stat: row[field]
-                for stat, field in REQUIREMENT_FIELDS.items()
-                if row.get(field, 0)
-            },
-            "attack": {
-                damage: row[field]
-                for damage, field in DAMAGE_FIELDS.items()
-                if row.get(field, 0)
-            },
-            "scaling": {
-                stat: row[field] / 100
-                for stat, field in SCALING_FIELDS.items()
-                if row.get(field, 0)
-            },
-            "aec_id": int(row["attackElementCorrectId"]),
-            "calc_correct_graph_ids": graphs,
-            "reinforce_type_id": int(row["reinforceTypeId"]),
-            "max_upgrade": 10 if int(row["reinforceTypeId"]) >= 19000 else 25,
-            "weight": row.get("weight", 0),
-            "sorcery_tool": bool(row.get("enableMagic") or row.get("enableSorcery")),
-            "incantation_tool": bool(row.get("enableMiracle")),
-        }
+        variant = weapon_variant(row_id, row, reinforce_rows)
+        used_curves.update(variant["calc_correct_graph_ids"].values())
+        used_reinforce.add(variant["reinforce_type_id"])
+        used_aec.add(variant["aec_id"])
+        weapons[weapon_name][affinity] = variant
 
     if missing:
         raise RuntimeError("Unmapped ERR weapons: " + ", ".join(sorted(missing)))
 
-    reinforce = {}
-    for profile_id in sorted(used_reinforce):
-        base = reinforce_row_base(profile_id)
-        levels = []
-        for upgrade in range(26):
-            row = reinforce_rows.get(base + upgrade)
-            if row is None:
-                break
-            levels.append({
-                "attack": {
-                    damage: row[field]
-                    for damage, field in REINFORCE_ATTACK_FIELDS.items()
-                },
-                "scaling": {
-                    stat: row[field]
-                    for stat, field in REINFORCE_SCALING_FIELDS.items()
-                },
-            })
-            if upgrade >= 10 and profile_id >= 19000:
-                break
-        if not levels:
-            raise RuntimeError(
-                f"No ReinforceParamWeapon rows for profile {profile_id} "
-                f"(expected base row {base})"
-            )
-        reinforce[str(profile_id)] = {
-            "levels": levels,
-            "max_level": len(levels) - 1,
-            "attack": levels[-1]["attack"],
-            "scaling": levels[-1]["scaling"],
-        }
-
-    damage_names = {
-        "0": "Physics", "1": "Magic", "2": "Fire", "3": "Thunder", "4": "Dark"
-    }
-    stat_names = {
-        "str": "Strength", "dex": "Dexterity", "int": "Magic", "fai": "Faith", "arc": "Luck"
-    }
-    aec = {}
-    for aec_id in sorted(used_aec):
-        row = aec_rows[aec_id]
-        damage_values = {}
-        for damage, damage_name in damage_names.items():
-            attributes = {}
-            for stat, stat_name in stat_names.items():
-                if not row.get(f"is{stat_name}Correct_by{damage_name}"):
-                    continue
-                overwrite = row.get(f"overwrite{stat_name}CorrectRate_by{damage_name}", -1)
-                attributes[stat] = True if overwrite == -1 else overwrite / 100
-            if attributes:
-                damage_values[damage] = attributes
-        aec[str(aec_id)] = damage_values
-
-    curves = {
-        str(curve_id): evaluate_curve(curve_rows[curve_id])
-        for curve_id in sorted(used_curves)
-    }
+    reinforce, aec, curves = support_contracts(
+        weapons, reinforce_rows, curve_rows, aec_rows
+    )
     classes = []
     for row_id, class_name in CLASS_NAMES.items():
         row = class_rows[row_id]
@@ -506,6 +700,93 @@ def build_dataset(reference, regulation_dir, version):
     }
 
 
+def refresh_existing_dataset(dataset, regulation_dir, version, binary=False):
+    """Refresh every numeric calculator contract from one regulation dump.
+
+    The existing dataset supplies player-facing weapon and affinity labels only;
+    no prior numeric value is trusted or carried forward.
+    """
+    weapon_rows = load_regulation_param(
+        regulation_dir, "EquipParamWeapon", binary
+    )
+    reinforce_rows = load_regulation_param(
+        regulation_dir, "ReinforceParamWeapon", binary
+    )
+    curve_rows = load_regulation_param(regulation_dir, "CalcCorrectGraph", binary)
+    aec_rows = load_regulation_param(
+        regulation_dir, "AttackElementCorrectParam", binary
+    )
+    class_rows = load_regulation_param(regulation_dir, "CharaInitParam", binary)
+    armor_rows = load_regulation_param(
+        regulation_dir, "EquipParamProtector", binary
+    )
+    accessory_rows = load_regulation_param(
+        regulation_dir, "EquipParamAccessory", binary
+    )
+    sp_effect_rows = load_regulation_param(regulation_dir, "SpEffectParam", binary)
+
+    refreshed_weapons = {}
+    missing_rows = []
+    for weapon_name, variants in dataset.get("weapons", {}).items():
+        refreshed_variants = {}
+        for affinity, existing in variants.items():
+            row_id = int(existing.get("regulation_id", -1))
+            row = weapon_rows.get(row_id)
+            if row is None:
+                missing_rows.append(f"{weapon_name} / {affinity} / {row_id}")
+                continue
+            refreshed_variants[affinity] = weapon_variant(
+                row_id, row, reinforce_rows
+            )
+        if refreshed_variants:
+            refreshed_weapons[weapon_name] = refreshed_variants
+    if missing_rows:
+        raise RuntimeError(
+            "Existing weapon variants missing from regulation: "
+            + ", ".join(missing_rows)
+        )
+
+    reinforce, aec, curves = support_contracts(
+        refreshed_weapons, reinforce_rows, curve_rows, aec_rows
+    )
+    if (dataset.get("game") or "err") == "err":
+        reinforce = round_float_tree(reinforce)
+    dataset["game"] = dataset.get("game") or "err"
+    dataset["regulation_version"] = version
+    dataset["weapons"] = dict(sorted(refreshed_weapons.items()))
+    dataset["reinforce"] = reinforce
+    dataset["aec"] = aec
+    dataset["curves"] = curves
+    existing_classes = dataset.get("classes") or [
+        {"regulation_id": row_id, "name": class_name}
+        for row_id, class_name in CLASS_NAMES.items()
+    ]
+    dataset["classes"] = [{
+        "regulation_id": int(existing["regulation_id"]),
+        "name": existing["name"],
+        "level": int(class_rows[int(existing["regulation_id"])]["soulLv"]),
+        **{
+            stat: int(class_rows[int(existing["regulation_id"])][field])
+            for stat, field in CLASS_STAT_FIELDS.items()
+        },
+    } for existing in existing_classes]
+    dataset["derived_curves"] = {
+        **dataset.get("derived_curves", {}),
+        "vigor_hp": evaluate_derived_curve(curve_rows[100]),
+        "mind_fp": evaluate_derived_curve(curve_rows[101]),
+        "endurance_stamina": evaluate_derived_curve(curve_rows[104]),
+    }
+    dataset["armor"] = refresh_armor_export(
+        dataset.get("armor", {}), armor_rows
+    )
+    dataset["talismans"] = refresh_talisman_export(
+        dataset.get("talismans", {}), accessory_rows, sp_effect_rows
+    )
+    if dataset["game"] == "err" or dataset.get("weight_sources"):
+        dataset["weight_sources"] = build_weight_source_export(sp_effect_rows)
+    return dataset
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--reference", type=Path)
@@ -517,22 +798,32 @@ def main():
     parser.add_argument("--regulation-dir", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--version", default="2.2.9.5")
+    parser.add_argument(
+        "--binary",
+        action="store_true",
+        help="Read raw .param files with Soulstruct instead of generated XML",
+    )
+    parser.add_argument(
+        "--source-archive",
+        type=Path,
+        help="Pin the generated bundle to the supplied ZIP hash and entry count",
+    )
     args = parser.parse_args()
     if args.existing_dataset:
         dataset = json.loads(args.existing_dataset.read_text(encoding="utf-8"))
-        armor_rows = load_param(args.regulation_dir / "EquipParamProtector.param.xml")
-        accessory_rows = load_param(args.regulation_dir / "EquipParamAccessory.param.xml")
-        sp_effect_rows = load_param(args.regulation_dir / "SpEffectParam.param.xml")
-        dataset["armor"] = build_armor_export(armor_rows)
-        dataset["talismans"] = build_talisman_export(
-            accessory_rows, sp_effect_rows
+        dataset = refresh_existing_dataset(
+            dataset, args.regulation_dir, args.version, args.binary
         )
-        dataset["weight_sources"] = build_weight_source_export(sp_effect_rows)
-        dataset["regulation_version"] = args.version
     else:
         if not args.reference:
             parser.error("--reference is required unless --existing-dataset is used")
         dataset = build_dataset(args.reference, args.regulation_dir, args.version)
+    if args.source_archive:
+        digest = hashlib.sha256(args.source_archive.read_bytes()).hexdigest()
+        with zipfile.ZipFile(args.source_archive) as archive:
+            entries = len(archive.infolist())
+        dataset["source_archive_sha256"] = digest
+        dataset["source_archive_entries"] = entries
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
         json.dumps(dataset, ensure_ascii=False, separators=(",", ":")) + "\n",

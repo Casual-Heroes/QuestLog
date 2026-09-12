@@ -1,0 +1,55 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Mortal Shell II Tarstones - QuestLog{% endblock %}
+{% block og_description %}Browse current-build Mortal Shell II melee, sidearm, and support Tarstones on QuestLog.{% endblock %}
+
+{% block web_content %}
+<main class="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+  <a href="{% url 'questlog_web_soulslike_mortal_shell_2' %}" class="text-xs font-bold text-gray-500 transition hover:text-white"><i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>Mortal Shell II</a>
+  <div class="mt-6"><p class="text-[11px] font-black uppercase tracking-[.18em] text-cyan-400">Mortal Shell II</p><h1 class="mt-1 text-4xl font-black text-white">Tarstones</h1><p class="mt-2 max-w-2xl text-sm leading-6 text-gray-500">{{ integration.tarstone_count }} effects across melee, sidearm, and support slots.</p></div>
+  <div class="mt-6">{% include "questlog_web/partials/ms2_nav.html" %}</div>
+
+  <section class="mt-7 rounded-2xl border border-neutral-800 bg-neutral-900/55 p-4 sm:p-5">
+    <label for="ms2-tarstone-search" class="text-[9px] font-black uppercase tracking-wider text-gray-500">Find a Tarstone</label>
+    <div class="mt-2 flex items-center rounded-xl border border-neutral-700 bg-neutral-950 px-3"><i class="fas fa-search text-gray-600" aria-hidden="true"></i><input id="ms2-tarstone-search" type="search" autocomplete="off" placeholder="Search by name or effect..." data-csp-input="filterMs2Tarstones()" class="w-full bg-transparent px-3 py-3 text-sm text-white outline-none placeholder:text-gray-700"></div>
+    <div class="mt-4 flex flex-wrap items-center gap-2" id="ms2-tarstone-filters">
+      <button type="button" class="ms2-tarstone-filter rounded-full border border-cyan-600 bg-cyan-950/40 px-3 py-1.5 text-[10px] font-black text-cyan-200" data-category="all" data-csp-click="filterMs2Tarstones('all')" aria-pressed="true">All {{ integration.tarstone_count }}</button>
+      <button type="button" class="ms2-tarstone-filter rounded-full border border-neutral-700 px-3 py-1.5 text-[10px] font-black text-gray-500" data-category="melee" data-csp-click="filterMs2Tarstones('melee')" aria-pressed="false">Melee {{ melee_stones|length }}</button>
+      <button type="button" class="ms2-tarstone-filter rounded-full border border-neutral-700 px-3 py-1.5 text-[10px] font-black text-gray-500" data-category="sidearm" data-csp-click="filterMs2Tarstones('sidearm')" aria-pressed="false">Sidearm {{ sidearm_stones|length }}</button>
+      <button type="button" class="ms2-tarstone-filter rounded-full border border-neutral-700 px-3 py-1.5 text-[10px] font-black text-gray-500" data-category="support" data-csp-click="filterMs2Tarstones('support')" aria-pressed="false">Support {{ support_stones|length }}</button>
+      <span id="ms2-tarstone-result-count" class="ml-auto text-[10px] font-bold text-gray-600"></span>
+    </div>
+  </section>
+
+  <section class="mt-8 space-y-10">
+    <div data-tarstone-section><p class="text-[10px] font-black uppercase tracking-[.16em] text-red-400">Weapon effects</p><h2 class="mt-1 text-2xl font-black text-white">{{ melee_stones|length }} melee Tarstones</h2><div class="mt-4 grid gap-3 md:grid-cols-2">{% for stone in melee_stones %}{% include "questlog_web/partials/ms2_tarstone_card.html" %}{% endfor %}</div></div>
+    <div data-tarstone-section><p class="text-[10px] font-black uppercase tracking-[.16em] text-violet-400">Ranged effects</p><h2 class="mt-1 text-2xl font-black text-white">{{ sidearm_stones|length }} sidearm Tarstones</h2><div class="mt-4 grid gap-3 md:grid-cols-2">{% for stone in sidearm_stones %}{% include "questlog_web/partials/ms2_tarstone_card.html" %}{% endfor %}</div></div>
+    <div data-tarstone-section><p class="text-[10px] font-black uppercase tracking-[.16em] text-emerald-400">Utility effects</p><h2 class="mt-1 text-2xl font-black text-white">{{ support_stones|length }} support Tarstones</h2><div class="mt-4 grid gap-3 md:grid-cols-2">{% for stone in support_stones %}{% include "questlog_web/partials/ms2_tarstone_card.html" %}{% endfor %}</div></div>
+    <div id="ms2-tarstone-empty" class="hidden rounded-2xl border border-dashed border-neutral-800 p-10 text-center"><i class="fas fa-gem text-2xl text-gray-700"></i><p class="mt-3 text-sm font-bold text-gray-400">No Tarstones match that search.</p></div>
+  </section>
+</main>
+<script nonce="{{ request.csp_nonce }}">
+let ms2TarstoneCategory='all';
+function filterMs2Tarstones(nextCategory){
+  if(nextCategory) ms2TarstoneCategory=nextCategory;
+  const query=(document.getElementById('ms2-tarstone-search')?.value||'').trim().toLowerCase();
+  const cards=[...document.querySelectorAll('[data-tarstone-card]')];
+  let shown=0;
+  cards.forEach(card=>{
+    const categoryMatches=ms2TarstoneCategory==='all'||card.dataset.category===ms2TarstoneCategory;
+    const searchMatches=!query||(card.dataset.search||'').includes(query);
+    const visible=categoryMatches&&searchMatches;
+    card.classList.toggle('hidden',!visible);
+    if(visible) shown+=1;
+  });
+  document.querySelectorAll('[data-tarstone-section]').forEach(section=>section.classList.toggle('hidden',!section.querySelector('[data-tarstone-card]:not(.hidden)')));
+  document.querySelectorAll('.ms2-tarstone-filter').forEach(button=>{
+    const active=button.dataset.category===ms2TarstoneCategory;
+    button.classList.toggle('border-cyan-600',active);button.classList.toggle('bg-cyan-950/40',active);button.classList.toggle('text-cyan-200',active);
+    button.classList.toggle('border-neutral-700',!active);button.classList.toggle('text-gray-500',!active);button.setAttribute('aria-pressed',active?'true':'false');
+  });
+  document.getElementById('ms2-tarstone-empty')?.classList.toggle('hidden',shown!==0);
+  const count=document.getElementById('ms2-tarstone-result-count');if(count) count.textContent=shown+' found';
+}
+filterMs2Tarstones();
+</script>
+{% endblock %}

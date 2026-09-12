@@ -1,36 +1,32 @@
+import os
+
+
 def home(request):
-    if request.get_host().split(':')[0].lower() == 'questlog.casual-heroes.com':
+    host = request.get_host().split(':')[0].lower()
+    environment = os.getenv('QUESTLOG_ENVIRONMENT', 'production').strip().lower()
+    preview_questlog = (
+        environment != 'production'
+        and os.getenv('QUESTLOG_PREVIEW_DOMAIN', '').strip() == '1'
+    )
+    if host == 'questlog.casual-heroes.com' or preview_questlog:
         from app.questlog_web.helpers import get_web_user
-        from app.questlog_web.models import WebCommunity
-        from app.db import get_db_session as _gds
+        from app.questlog_web.landing_context import build_public_landing_context
         web_user = get_web_user(request)
-        primary_community = None
-        try:
-            with _gds() as db:
-                c = db.query(WebCommunity).filter_by(
-                    is_primary=True, network_status='approved',
-                    is_active=True, owner_id=1,
-                ).first()
-                if c:
-                    plat = c.platform.value if hasattr(c.platform, 'value') else str(c.platform)
-                    primary_community = {
-                        'name': c.name, 'platform': plat,
-                        'icon_url': c.icon_url or '',
-                        'invite_url': c.invite_url or '',
-                        'short_description': c.short_description or '',
-                    }
-        except Exception:
-            pass
-        return render(request, 'questlog_web/landing.html', {
+        context = {
             'web_user': web_user,
             'active_page': 'home',
-            'primary_community': primary_community,
-        })
+        }
+        context.update(build_public_landing_context())
+        return render(request, 'questlog_web/landing.html', context)
     return render(request, 'index.html')
 
 def ql_legacy_redirect(request, rest):
     from django.shortcuts import redirect as _redirect
-    return _redirect(f'/{rest}', permanent=False)
+    target = f'/{rest}'
+    query_string = request.META.get('QUERY_STRING', '')
+    if query_string:
+        target = f'{target}?{query_string}'
+    return _redirect(target, permanent=False)
 
 from django.shortcuts import render
 import requests
@@ -41,7 +37,6 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
 from dotenv import load_dotenv
-import os
 import asyncio
 import logging
 
@@ -56,6 +51,8 @@ from django_ratelimit.decorators import ratelimit
 from django.conf import settings
 from casualsite.settings import get_client_ip
 from .decorators import validate_json_schema, require_subscription_tier, bot_owner_required, discovery_approvers_required, server_owner_required
+from app.security_logging import redact_text, safe_exception_summary
+from app.utils.secure_http import require_secure_transport
 
 load_dotenv()
 
@@ -79,7 +76,10 @@ def _safe_int(value, default=0, min_val=None, max_val=None):
     return result
 
 # Discord bot API configuration
-DISCORD_BOT_API_URL = os.getenv('DISCORD_BOT_API_URL', 'http://localhost:8001')
+DISCORD_BOT_API_URL = require_secure_transport(
+    os.getenv('DISCORD_BOT_API_URL', 'http://localhost:8001'),
+    allow_loopback_http=True,
+).rstrip('/')
 DISCORD_BOT_API_TOKEN = os.getenv('DISCORD_BOT_API_TOKEN', '')
 
 # Site configuration
@@ -734,7 +734,7 @@ class DiscordBotSession:
     """Wrapper for making Discord API calls with bot token"""
 
     def __init__(self, base_url='https://discord.com/api/v10'):
-        self.base_url = base_url
+        self.base_url = require_secure_transport(base_url).rstrip('/')
         bot_token = os.getenv('DISCORD_BOT_TOKEN')
         if not bot_token or bot_token == 'your_bot_token_here':
             self.headers = None
@@ -753,6 +753,8 @@ class DiscordBotSession:
             return MockResponse()
 
         url = f"{self.base_url}{path}"
+        kwargs.setdefault('timeout', 10)
+        kwargs.setdefault('allow_redirects', False)
         return requests.get(url, headers=self.headers, **kwargs)
 
     def post(self, path, **kwargs):
@@ -767,6 +769,8 @@ class DiscordBotSession:
             return MockResponse()
 
         url = f"{self.base_url}{path}"
+        kwargs.setdefault('timeout', 10)
+        kwargs.setdefault('allow_redirects', False)
         return requests.post(url, headers=self.headers, **kwargs)
 
     def put(self, path, **kwargs):
@@ -780,6 +784,8 @@ class DiscordBotSession:
             return MockResponse()
 
         url = f"{self.base_url}{path}"
+        kwargs.setdefault('timeout', 10)
+        kwargs.setdefault('allow_redirects', False)
         return requests.put(url, headers=self.headers, **kwargs)
 
     def patch(self, path, **kwargs):
@@ -793,6 +799,8 @@ class DiscordBotSession:
             return MockResponse()
 
         url = f"{self.base_url}{path}"
+        kwargs.setdefault('timeout', 10)
+        kwargs.setdefault('allow_redirects', False)
         return requests.patch(url, headers=self.headers, **kwargs)
 
     def delete(self, path, **kwargs):
@@ -806,6 +814,8 @@ class DiscordBotSession:
             return MockResponse()
 
         url = f"{self.base_url}{path}"
+        kwargs.setdefault('timeout', 10)
+        kwargs.setdefault('allow_redirects', False)
         return requests.delete(url, headers=self.headers, **kwargs)
 
 
@@ -1381,7 +1391,7 @@ DISCORD_GAMES = [
 # Lower value = more real-time updates, but more API calls
 # Higher value = fewer API calls, but slower to show status changes
 #
-AMP_CACHE_TTL = 900  # 15 minutes - reduces blocking AMP calls during cache misses
+AMP_CACHE_TTL = 60  # Near-live public status without calling AMP on every page view
 #
 # Common values:
 #   60   = 1 minute  (very responsive, good for game servers)
@@ -2401,7 +2411,7 @@ articles = [
         "games": [
             {
                 "title": "Dune: Awakening",
-                "summary": """Set on the unforgiving planet of Arrakis, Dune: Awakening blends survival mechanics with MMO elements. 
+                "summary": """Set on the unforgiving planet of Arrakis, Dune: Awakening blends survival mechanics with MMO elements.
                 Players must navigate sandstorms, harvest spice, and avoid colossal sandworms. The game emphasizes base-building, resource management, and PvP combat.
                 While the world-building and atmosphere have been praised, some players have noted that combat mechanics feel clunky and could use refinement.
                 The game's success will likely hinge on how well it balances its ambitious features.""",
@@ -2409,31 +2419,31 @@ articles = [
             },
             {
                 "title": "Subnautica 2",
-                "summary": """Diving back into the depths, Subnautica 2 offers a new alien ocean world to explore. 
-                The sequel introduces co-op gameplay, allowing up to four players to explore together. Players can expect new biomes, creatures, and crafting options. 
-                Early impressions highlight the game's immersive environment and improved mechanics. 
+                "summary": """Diving back into the depths, Subnautica 2 offers a new alien ocean world to explore.
+                The sequel introduces co-op gameplay, allowing up to four players to explore together. Players can expect new biomes, creatures, and crafting options.
+                Early impressions highlight the game's immersive environment and improved mechanics.
                 However, some fans express concerns about the game's shorter story length, aiming for around 15 hours, and the introduction of microtransactions.""",
                 "image": "img/games/survivalgames/sub2.jpg"
             },
             {
                 "title": "The Alters",
-                "summary": """The Alters presents a unique survival experience where players create alternate versions of themselves to survive on a hostile planet. 
-                Each "alter" possesses different skills, aiding in tasks like base-building and exploration. 
-                The game's narrative-driven approach has been lauded for its depth and originality. 
+                "summary": """The Alters presents a unique survival experience where players create alternate versions of themselves to survive on a hostile planet.
+                Each "alter" possesses different skills, aiding in tasks like base-building and exploration.
+                The game's narrative-driven approach has been lauded for its depth and originality.
                 However, some players feel that the gameplay leans heavily on dialogue and could benefit from more interactive elements.""",
                 "image": "img/games/survivalgames/Alters.jpg"
             },
             {
                 "title": "RuneScape: Dragonwilds",
-                "summary": """A spin-off from the classic MMO, RuneScape: Dragonwilds ventures into survival territory. 
-                Set in the continent of Ashenfall, players engage in base-building, crafting, and combat against dragons. 
-                The game has seen a strong start, with over 600,000 copies sold and positive reviews highlighting its engaging mechanics. 
+                "summary": """A spin-off from the classic MMO, RuneScape: Dragonwilds ventures into survival territory.
+                Set in the continent of Ashenfall, players engage in base-building, crafting, and combat against dragons.
+                The game has seen a strong start, with over 600,000 copies sold and positive reviews highlighting its engaging mechanics.
                 Nonetheless, some players feel that the game lacks depth in its current state and hope for more content in future updates.""",
                 "image": "img/games/survivalgames/dragonwilds_static.jpg"
             },
             {
                 "title": "V Rising: Invaders of Oakveil",
-                "summary": """V Rising: Invaders of Oakveil is out now and it’s a massive step forward for the game. 
+                "summary": """V Rising: Invaders of Oakveil is out now and it’s a massive step forward for the game.
                 It builds smartly on what V Rising already did well - from world design to progression - and adds meaningful features like the cursed forest biome, PvP duel arenas, and deeper character customization.
                 What really stands out in this update is how it pushes both PvE and PvP players forward. The cursed forest introduces new tactical layers with poison-based enemies and new gear, while the duel arenas finally give PvP-focused players a structured way to test their builds.
                 If you were already a fan of V Rising, this update makes the game feel more complete. And if you're new? There’s never been a better time to jump in.""",
@@ -2441,37 +2451,37 @@ articles = [
             },
             {
                 "title": "The Forever Winter",
-                "summary": """Set in a post-apocalyptic world, The Forever Winter combines survival horror with extraction shooter mechanics. 
-                Players scavenge resources while avoiding massive war machines. The game's unique art style, inspired by anime and dystopian themes, has garnered attention. 
+                "summary": """Set in a post-apocalyptic world, The Forever Winter combines survival horror with extraction shooter mechanics.
+                Players scavenge resources while avoiding massive war machines. The game's unique art style, inspired by anime and dystopian themes, has garnered attention.
                 While the dynamic encounter system keeps gameplay fresh, some players have criticized certain mechanics, like the water system, though recent updates have addressed these concerns.""",
                 "image": "img/games/survivalgames/TheForeverWinter_SteamImage.jpg"
             },
             {
                 "title": "Oppidum",
-                "summary": """Aimed at a broader audience, Oppidum offers a more accessible survival experience. 
-                With its colorful visuals and simplified mechanics, it's reminiscent of titles like The Legend of Zelda. Players can engage in crafting, farming, and exploration. 
+                "summary": """Aimed at a broader audience, Oppidum offers a more accessible survival experience.
+                With its colorful visuals and simplified mechanics, it's reminiscent of titles like The Legend of Zelda. Players can engage in crafting, farming, and exploration.
                 While the game has been praised for its charm and cooperative gameplay, some have pointed out issues like limited inventory space and a cumbersome travel system.""",
                 "image": "img/games/survivalgames/Oppidum.png"
             },
             {
                 "title": "Autonomica",
-                "summary": """Autonomica stands out with its solarpunk aesthetic and ambitious blend of farming, automation, and time-travel elements. 
-                Players can build automated farms, engage in mech battles, and even pursue romantic relationships with NPCs. 
+                "summary": """Autonomica stands out with its solarpunk aesthetic and ambitious blend of farming, automation, and time-travel elements.
+                Players can build automated farms, engage in mech battles, and even pursue romantic relationships with NPCs.
                 The game's Kickstarter success indicates strong interest, but some are cautious about how all these features will integrate seamlessly.""",
                 "image": "img/games/survivalgames/autonomica.jpg"
             },
             {
                 "title": "Terminator: Survivors",
-                "summary": """Set between Judgment Day and the rise of John Connor's resistance, Terminator: Survivors is an open-world survival game where players scavenge resources while evading Skynet's machines. 
-                The game emphasizes co-op gameplay and base-building. 
+                "summary": """Set between Judgment Day and the rise of John Connor's resistance, Terminator: Survivors is an open-world survival game where players scavenge resources while evading Skynet's machines.
+                The game emphasizes co-op gameplay and base-building.
                 While the premise is intriguing, some players are concerned about the game's delayed release and hope that it delivers a polished experience upon launch.""",
                 "image": "img/games/survivalgames/Terminiator.webp"
             },
             {
                 "title": "Outward 2",
-                "summary": """Building upon its predecessor, Outward 2 offers a challenging action RPG experience with survival elements. 
-                Players can expect improved combat mechanics, a richer world, and the ability to drop backpacks to manage weight. 
-                While early impressions are positive, some have noted issues like unpredictable enemy movements and occasional bugs. 
+                "summary": """Building upon its predecessor, Outward 2 offers a challenging action RPG experience with survival elements.
+                Players can expect improved combat mechanics, a richer world, and the ability to drop backpacks to manage weight.
+                While early impressions are positive, some have noted issues like unpredictable enemy movements and occasional bugs.
                 The developers' shift from Unity to Unreal Engine 5 suggests a commitment to enhancing the game's quality.""",
                 "image": "img/games/survivalgames/outward2.jpg"
             }
@@ -2591,7 +2601,11 @@ def api_gamesuggest(request):
     FLUXER_CHANNEL_ID = 1499983754188304844
 
     steam_url = f'https://store.steampowered.com/app/{game_tag_steam_id}/' if game_tag_steam_id else None
-    banner_url = f'https://cdn.cloudflare.steamstatic.com/steam/apps/{game_tag_steam_id}/header.jpg' if game_tag_steam_id else None
+    banner_url = (
+        'https://shared.steamstatic.com/store_item_assets/steam/apps/'
+        f'{game_tag_steam_id}/header.jpg'
+        if game_tag_steam_id else None
+    )
 
     # Build description: game desc + why support
     desc_parts = []
@@ -3255,7 +3269,9 @@ def discord_refresh_guilds(request):
         # Fetch fresh guild list from Discord
         guilds_response = requests.get(
             'https://discord.com/api/users/@me/guilds',
-            headers={'Authorization': f'Bearer {access_token}'}
+            headers={'Authorization': f'Bearer {access_token}'},
+            timeout=10,
+            allow_redirects=False,
         )
 
         if guilds_response.status_code != 200:
@@ -5692,7 +5708,9 @@ def api_guild_leave(request, guild_id):
         # Make Discord API call to leave the guild
         response = requests.delete(
             f'https://discord.com/api/v10/users/@me/guilds/{guild_id}',
-            headers={'Authorization': f'Bot {bot_token}'}
+            headers={'Authorization': f'Bot {bot_token}'},
+            timeout=10,
+            allow_redirects=False,
         )
 
         if response.status_code == 204:
@@ -5710,7 +5728,11 @@ def api_guild_leave(request, guild_id):
             }, status=500)
 
     except Exception as e:
-        logger.error(f"Error leaving guild {guild_id}: {e}")
+        logger.error(
+            "Error leaving guild %s: %s",
+            guild_id,
+            safe_exception_summary(e),
+        )
         return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
@@ -8480,19 +8502,6 @@ def guild_bridge(request, guild_id):
                 fluxer_guilds.append({'id': str(r[0]), 'name': r[1] or str(r[0]), 'channels': channels})
             fluxer_guilds_json = _json.dumps(fluxer_guilds)
 
-            # Matrix spaces + rooms
-            from .questlog_web.models import WebMatrixSpaceSettings, WebMatrixRoom
-            space_rows = db.query(WebMatrixSpaceSettings).filter_by(bot_present=1).order_by(
-                WebMatrixSpaceSettings.space_name
-            ).all()
-            matrix_spaces = []
-            for s in space_rows:
-                room_rows = db.query(WebMatrixRoom).filter_by(space_id=s.space_id, is_space=0).order_by(
-                    WebMatrixRoom.room_name
-                ).all()
-                rooms = [{'value': r.room_id, 'label': r.room_name} for r in room_rows if r.room_name and r.room_name != r.room_id]
-                matrix_spaces.append({'id': s.space_id, 'name': s.space_name or s.space_id, 'channels': rooms})
-            matrix_spaces_json = _json.dumps(matrix_spaces)
     except Exception:
         pass
 
@@ -8543,12 +8552,12 @@ def _discord_bridge_dict(b):
         'discord_channel_id': b.discord_channel_id or '',
         'fluxer_guild_id': b.fluxer_guild_id or '',
         'fluxer_channel_id': b.fluxer_channel_id or '',
-        'matrix_space_id': b.matrix_space_id or '',
-        'matrix_room_id': b.matrix_room_id or '',
+        'matrix_space_id': (b.matrix_space_id or '') if settings.PUBLIC_MATRIX_ENABLED else '',
+        'matrix_room_id': (b.matrix_room_id or '') if settings.PUBLIC_MATRIX_ENABLED else '',
         'relay_discord_to_fluxer': bool(b.relay_discord_to_fluxer),
         'relay_fluxer_to_discord': bool(b.relay_fluxer_to_discord),
-        'relay_matrix_outbound': bool(getattr(b, 'relay_matrix_outbound', 1)),
-        'relay_matrix_inbound': bool(getattr(b, 'relay_matrix_inbound', 1)),
+        'relay_matrix_outbound': settings.PUBLIC_MATRIX_ENABLED and bool(getattr(b, 'relay_matrix_outbound', 1)),
+        'relay_matrix_inbound': settings.PUBLIC_MATRIX_ENABLED and bool(getattr(b, 'relay_matrix_inbound', 1)),
         'max_msg_len': b.max_msg_len,
         'enabled': bool(b.enabled),
         'created_at': b.created_at,
@@ -8583,20 +8592,15 @@ def api_discord_guild_bridges(request, guild_id):
     discord_channel_id = str(data.get('discord_channel_id', '') or '').strip()[:20]
     fluxer_guild_id = str(data.get('fluxer_guild_id', '') or '').strip()[:20]
     fluxer_channel_id = str(data.get('fluxer_channel_id', '') or '').strip()[:20]
-    matrix_space_id = str(data.get('matrix_space_id', '') or '').strip()[:255]
-    matrix_room_id = str(data.get('matrix_room_id', '') or '').strip()[:255]
+    matrix_space_id = ''
+    matrix_room_id = ''
 
     if not discord_channel_id:
         return JsonResponse({'error': 'discord_channel_id is required'}, status=400)
 
     now = int(_time.time())
     with get_db_session() as db:
-        from .questlog_web.models import WebBridgeConfig, WebMatrixRoom
-        # If matrix_room_id is set, resolve the correct space_id from web_matrix_rooms
-        if matrix_room_id and not matrix_space_id:
-            room_row = db.query(WebMatrixRoom).filter_by(room_id=matrix_room_id).first()
-            if room_row:
-                matrix_space_id = room_row.space_id
+        from .questlog_web.models import WebBridgeConfig
         bridge = WebBridgeConfig(
             name=str(data.get('name', '') or '').strip()[:100] or None,
             discord_guild_id=str(guild_id),
@@ -8607,8 +8611,8 @@ def api_discord_guild_bridges(request, guild_id):
             matrix_room_id=matrix_room_id or None,
             relay_discord_to_fluxer=1 if data.get('relay_discord_to_fluxer', True) else 0,
             relay_fluxer_to_discord=1 if data.get('relay_fluxer_to_discord', True) else 0,
-            relay_matrix_outbound=1 if data.get('relay_matrix_outbound', True) else 0,
-            relay_matrix_inbound=1 if data.get('relay_matrix_inbound', True) else 0,
+            relay_matrix_outbound=0,
+            relay_matrix_inbound=0,
             max_msg_len=max(50, min(2000, int(data.get('max_msg_len', 1000) or 1000))),
             enabled=1,
             created_at=now,
@@ -8669,13 +8673,13 @@ def api_discord_guild_bridge_detail(request, guild_id, bridge_id):
             bridge.fluxer_guild_id = str(data['fluxer_guild_id'] or '')[:20] or None
         if 'fluxer_channel_id' in data:
             bridge.fluxer_channel_id = str(data['fluxer_channel_id'] or '')[:20] or None
-        if 'matrix_space_id' in data:
+        if settings.PUBLIC_MATRIX_ENABLED and 'matrix_space_id' in data:
             bridge.matrix_space_id = str(data['matrix_space_id'] or '')[:255] or None
-        if 'matrix_room_id' in data:
+        if settings.PUBLIC_MATRIX_ENABLED and 'matrix_room_id' in data:
             bridge.matrix_room_id = str(data['matrix_room_id'] or '')[:255] or None
-        if 'relay_matrix_outbound' in data:
+        if settings.PUBLIC_MATRIX_ENABLED and 'relay_matrix_outbound' in data:
             bridge.relay_matrix_outbound = 1 if data['relay_matrix_outbound'] else 0
-        if 'relay_matrix_inbound' in data:
+        if settings.PUBLIC_MATRIX_ENABLED and 'relay_matrix_inbound' in data:
             bridge.relay_matrix_inbound = 1 if data['relay_matrix_inbound'] else 0
         db.commit()
         db.refresh(bridge)
@@ -23780,7 +23784,7 @@ def clear_network_creator_of_month(request):
 
 @csrf_exempt
 @require_http_methods(["POST"])
-@ratelimit(key='ip', rate='30/m', method='POST', block=True)
+@ratelimit(key='ip', rate='30/m', method='POST', block=False)
 def csp_violation_report(request):
     """
     Endpoint to receive CSP violation reports.
@@ -23788,28 +23792,63 @@ def csp_violation_report(request):
     Rate limited to 30/minute per IP to prevent log spam attacks.
     """
     import json as json_lib
+    import re as re_lib
+
+    max_report_bytes = 16 * 1024
     try:
-        # Parse CSP violation report
-        report = json_lib.loads(request.body.decode('utf-8'))
+        content_length = int(request.META.get('CONTENT_LENGTH') or 0)
+    except (TypeError, ValueError):
+        content_length = 0
+    if content_length > max_report_bytes:
+        return JsonResponse({'status': 'report_too_large'}, status=413)
+    if getattr(request, 'limited', False):
+        # Browsers can emit a burst of duplicate reports while a page loads.
+        # Silently accept reports over the logging budget so CSP telemetry
+        # never creates a second wave of visible 403 errors.
+        return HttpResponse(status=204)
+
+    try:
+        raw_report = request.body
+        if len(raw_report) > max_report_bytes:
+            return JsonResponse({'status': 'report_too_large'}, status=413)
+        report = json_lib.loads(raw_report.decode('utf-8'))
+        if not isinstance(report, dict):
+            raise ValueError('CSP report must be a JSON object')
+        csp_report = report.get('csp-report', {})
+        if not isinstance(csp_report, dict):
+            raise ValueError('csp-report must be a JSON object')
+
+        def safe_field(name, default='unknown', limit=512):
+            value = redact_text(csp_report.get(name, default))
+            value = re_lib.sub(r'[\x00-\x1f\x7f]+', ' ', value)
+            return re_lib.sub(r'\s+', ' ', value).strip()[:limit] or default
 
         # Extract key information
-        violated_directive = report.get('csp-report', {}).get('violated-directive', 'unknown')
-        blocked_uri = report.get('csp-report', {}).get('blocked-uri', 'unknown')
-        document_uri = report.get('csp-report', {}).get('document-uri', 'unknown')
-        source_file = report.get('csp-report', {}).get('source-file', 'unknown')
-        line_number = report.get('csp-report', {}).get('line-number', 'unknown')
+        violated_directive = safe_field('violated-directive', limit=128)
+        blocked_uri = safe_field('blocked-uri')
+        document_uri = safe_field('document-uri')
+        source_file = safe_field('source-file')
+        line_number = safe_field('line-number', limit=32)
 
         # Log the violation
         logger.warning(
-            f"CSP VIOLATION: directive={violated_directive}, "
-            f"blocked_uri={blocked_uri}, document={document_uri}, "
-            f"source={source_file}:{line_number}"
+            "CSP VIOLATION: directive=%s, blocked_uri=%s, document=%s, source=%s:%s",
+            violated_directive,
+            blocked_uri,
+            document_uri,
+            source_file,
+            line_number,
         )
 
-        return JsonResponse({'status': 'ok'}, status=204)
+        # A 204 response cannot contain a body. Returning JsonResponse here
+        # caused browsers to report ERR_INVALID_HTTP_RESPONSE.
+        return HttpResponse(status=204)
 
     except Exception as e:
-        logger.error(f"Error processing CSP violation report: {e}", exc_info=True)
+        logger.error(
+            "Error processing CSP violation report: %s",
+            safe_exception_summary(e),
+        )
         return JsonResponse({'status': 'error'}, status=400)
 
 
@@ -23899,7 +23938,7 @@ def youtube_oauth_callback(request):
     state_data = request.session.get(session_key)
 
     if not state_data:
-        logger.error(f"YouTube OAuth invalid state token: {state}")
+        logger.error("YouTube OAuth rejected an invalid state token")
         messages.error(request, "Invalid or expired OAuth session. Please try again.")
         return redirect('questlog_dashboard')
 

@@ -1,0 +1,12 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}CreatorOS setup · QuestLog{% endblock %}
+{% block web_content %}
+<main class="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+  <section class="rounded-2xl border border-amber-500/25 bg-neutral-900 p-8">
+    <p class="text-xs font-black uppercase tracking-[.18em] text-fuchsia-400">CreatorOS · TST</p>
+    <h1 class="mt-3 text-3xl font-black text-white">The CreatorOS schema is not installed yet.</h1>
+    <p class="mt-3 text-gray-400">Run the isolated TST schema command before using this private workspace.</p>
+    <code class="mt-5 block rounded-xl bg-black p-4 text-sm text-amber-200">python manage.py ensure_creator_os_schema</code>
+  </section>
+</main>
+{% endblock %}

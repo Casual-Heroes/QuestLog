@@ -81,7 +81,7 @@
     <i class="fas fa-search text-gray-500 text-5xl mb-4"></i>
     <h2 class="text-xl font-bold text-gray-400 mb-2">No Articles Found</h2>
     <p class="text-gray-500">No articles match your search. Try different keywords.</p>
-    <button onclick="document.getElementById('articleSearch').value=''; document.getElementById('articleSearch').dispatchEvent(new Event('input'));"
+    <button type="button" data-articles-action="clear-search"
             class="inline-block mt-4 px-6 py-3 bg-orange-600 hover:bg-orange-700 rounded-lg transition-colors cursor-pointer text-sm text-white">
       <i class="fas fa-times mr-2"></i>Clear Search
     </button>
@@ -93,7 +93,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 let allArticles = [];
 let sortSelect;
 
@@ -192,7 +192,7 @@ function renderArticles(articles) {
     const thumb = a.image_url
       ? `<img src="${escapeHtml(a.image_url)}" alt="${escapeHtml(a.title)}"
               class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              data-image-fallback>
          <div class="w-full h-full items-center justify-center text-orange-400/50 hidden absolute inset-0">
            <i class="fas fa-newspaper text-5xl"></i>
          </div>`
@@ -242,5 +242,19 @@ function formatDate(ts) {
   if (diffD < 7) return `${diffD}d ago`;
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
+
+document.addEventListener('click', event => {
+  if (!event.target.closest('[data-articles-action="clear-search"]')) return;
+  const search = document.getElementById('articleSearch');
+  search.value = '';
+  search.dispatchEvent(new Event('input'));
+});
+
+document.addEventListener('error', event => {
+  if (!event.target.matches('[data-image-fallback]')) return;
+  event.target.classList.add('hidden');
+  event.target.nextElementSibling?.classList.remove('hidden');
+  event.target.nextElementSibling?.classList.add('flex');
+}, true);
 </script>
 {% endblock %}

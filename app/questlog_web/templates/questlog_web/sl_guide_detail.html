@@ -54,7 +54,7 @@
         </div>
       </div>
       <div class="flex items-center gap-3">
-        <button id="like-btn" onclick="toggleLike()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition
+        <button id="like-btn" data-csp-click="toggleLike()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition
           {% if guide.liked %}bg-red-900/30 border-red-700/50 text-red-400{% else %}bg-neutral-800 border-neutral-700 text-gray-400 hover:border-red-700/50 hover:text-red-400{% endif %}">
           <i class="fas fa-heart"></i>
           <span id="like-count">{{ guide.like_count }}</span>
@@ -62,7 +62,7 @@
         <span class="text-gray-600 text-xs"><i class="fas fa-eye mr-1"></i>{{ guide.view_count }}</span>
         {% if guide.is_owner or guide.is_admin %}
         <a href="/soulslike/guides/{{ guide.slug }}/edit/" class="text-xs text-gray-500 hover:text-amber-400 transition"><i class="fas fa-pen"></i></a>
-        <button onclick="deleteGuide()" class="text-xs text-gray-500 hover:text-red-400 transition"><i class="fas fa-trash"></i></button>
+        <button data-csp-click="deleteGuide()" class="text-xs text-gray-500 hover:text-red-400 transition"><i class="fas fa-trash"></i></button>
         {% endif %}
       </div>
     </div>
@@ -99,7 +99,7 @@
             <p class="text-gray-300 text-sm">{{ c.body }}</p>
           </div>
           {% if c.is_owner or guide.is_admin %}
-          <button onclick="deleteComment({{ c.id }})" class="text-[10px] text-gray-700 hover:text-red-400 transition mt-1 ml-3">delete</button>
+          <button data-csp-click="deleteComment({{ c.id }})" class="text-[10px] text-gray-700 hover:text-red-400 transition mt-1 ml-3">delete</button>
           {% endif %}
         </div>
       </div>
@@ -123,7 +123,7 @@
                   placeholder="Add a comment..."
                   class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500 resize-none placeholder-gray-600"></textarea>
         <div class="flex justify-end mt-2">
-          <button onclick="submitComment()" id="comment-btn"
+          <button data-csp-click="submitComment()" id="comment-btn"
                   class="px-4 py-1.5 bg-amber-700 hover:bg-amber-600 text-white text-xs font-bold rounded-lg transition">
             Post Comment
           </button>
@@ -139,7 +139,7 @@
 
 </div>
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .guide-body h1,.guide-body h2,.guide-body h3 { color:#fff; font-weight:700; margin-top:1.5rem; margin-bottom:.5rem; }
 .guide-body h1 { font-size:1.25rem; }
 .guide-body h2 { font-size:1.1rem; }
@@ -159,7 +159,7 @@
 .guide-body p { margin:.5rem 0; }
 </style>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 var GUIDE_ID = {{ guide.id }};
 var LIKED    = {% if guide.liked %}true{% else %}false{% endif %};
 
@@ -215,7 +215,7 @@ function submitComment() {
           <p class="text-xs font-bold text-gray-300 mb-0.5">${escapeHtml(c.author)} <span class="text-gray-600 font-normal">- ${escapeHtml(c.date)}</span></p>
           <p class="text-gray-300 text-sm">${escapeHtml(c.body)}</p>
         </div>
-        <button onclick="deleteComment(${c.id})" class="text-[10px] text-gray-700 hover:text-red-400 transition mt-1 ml-3">delete</button>
+        <button data-csp-click="deleteComment(${c.id})" class="text-[10px] text-gray-700 hover:text-red-400 transition mt-1 ml-3">delete</button>
       </div>`;
     document.getElementById('comment-list').appendChild(el);
   }).catch(()=>{btn.disabled=false;btn.textContent='Post Comment';});

@@ -8,6 +8,11 @@
 {% block og_url %}https://questlog.casual-heroes.com/gamesweplay/{% endblock %}
 
 {% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-0798348a8431] { aspect-ratio:16/7 }
+</style>
+
 
 <!-- Header -->
 <div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-6 mb-6">
@@ -28,7 +33,7 @@
     <div class="rounded-xl overflow-hidden border border-neutral-800 bg-neutral-900 group hover:border-indigo-500/40 transition-all duration-300 flex flex-col">
 
       <!-- Banner image -->
-      <div class="relative overflow-hidden flex-shrink-0" style="aspect-ratio:16/7">
+      <div class="relative overflow-hidden flex-shrink-0" data-csp-style-0798348a8431>
         {% if game.custom_img %}
         <img src="{{ game.custom_img }}" alt="{{ game.name }}"
              class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
@@ -36,7 +41,7 @@
         <img src="{{ game.steam_header_url }}" alt="{{ game.name }}"
              class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
         {% elif game.steam_appid %}
-        <img src="https://cdn.cloudflare.steamstatic.com/steam/apps/{{ game.steam_appid }}/header.jpg"
+        <img src="https://shared.steamstatic.com/store_item_assets/steam/apps/{{ game.steam_appid }}/header.jpg"
              alt="{{ game.name }}"
              class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
         {% else %}
@@ -97,7 +102,7 @@
           <div class="flex items-center gap-2">
             <span class="text-indigo-400 font-semibold text-xs w-5">IP</span>
             <span class="text-white font-mono text-xs flex-1">{{ game.ip }}</span>
-            <button onclick="copyText('{{ game.ip|escapejs }}')" class="text-gray-500 hover:text-indigo-400 transition" title="Copy IP">
+            <button data-csp-click="copyText('{{ game.ip|escapejs }}')" class="text-gray-500 hover:text-indigo-400 transition" title="Copy IP">
               <i class="fas fa-copy text-xs"></i>
             </button>
           </div>
@@ -105,7 +110,7 @@
           <div class="flex items-center gap-2">
             <span class="text-indigo-400 font-semibold text-xs w-5">PW</span>
             <span class="text-white font-mono text-xs flex-1">{{ game.connect_pw }}</span>
-            <button onclick="copyText('{{ game.connect_pw|escapejs }}')" class="text-gray-500 hover:text-indigo-400 transition" title="Copy password">
+            <button data-csp-click="copyText('{{ game.connect_pw|escapejs }}')" class="text-gray-500 hover:text-indigo-400 transition" title="Copy password">
               <i class="fas fa-copy text-xs"></i>
             </button>
           </div>
@@ -167,7 +172,7 @@
   Copied!
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 function copyText(text) {
   navigator.clipboard.writeText(text).then(() => {
     const toast = document.getElementById('copy-toast');

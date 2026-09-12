@@ -1,9 +1,9 @@
 {% load static %}
 
 <!-- Web QuestLog Sidebar Navigation (No Discord dependency) -->
-<div id="web-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-neutral-900 border-r border-neutral-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col overflow-hidden">
+<div id="web-sidebar" class="fixed inset-y-0 left-0 z-50 w-56 bg-neutral-900 border-r border-neutral-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col overflow-hidden">
   <!-- Collapse button -->
-  <button onclick="collapseSidebar()" title="Hide sidebar"
+  <button type="button" data-sidebar-action="collapse" title="Hide sidebar"
           class="absolute top-3 right-2 z-10 text-gray-600 hover:text-gray-300 transition p-1 rounded hover:bg-neutral-800">
     <i class="fas fa-chevron-left text-xs"></i>
   </button>
@@ -33,7 +33,6 @@
           {% if web_user.steam_id %}<span><i class="fab fa-steam text-blue-400 mr-0.5"></i>Steam</span>{% endif %}
           {% if web_user.primary_community_platform == 'discord' %}<span><i class="fab fa-discord text-indigo-400 mr-0.5"></i>Discord</span>
           {% elif web_user.primary_community_platform == 'fluxer' %}<span><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" class="w-3.5 h-3.5 rounded-sm inline mr-0.5" alt="">Fluxer</span>
-          {% elif web_user.primary_community_platform == 'matrix' %}<span><i class="fas fa-comments text-green-400 mr-0.5"></i>Matrix</span>
           {% endif %}
         </p>
         {% if web_user.primary_community_name %}
@@ -44,8 +43,6 @@
           <i class="fab fa-discord text-[9px] text-indigo-400 flex-shrink-0"></i>
           {% elif web_user.primary_community_platform == 'fluxer' %}
           <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" class="w-3 h-3 rounded-sm flex-shrink-0" alt="">
-          {% elif web_user.primary_community_platform == 'matrix' %}
-          <i class="fas fa-comments text-[9px] text-green-400 flex-shrink-0"></i>
           {% else %}
           <i class="fas fa-shield-alt text-[9px] text-indigo-400 flex-shrink-0"></i>
           {% endif %}
@@ -68,10 +65,78 @@
     <a href="{% url 'questlog_web_login' %}"
        class="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-4 rounded-lg transition">
       <i class="fas fa-gamepad"></i>
-      <span>Login to Casual Heroes</span>
+      <span>Sign in to QuestLog</span>
     </a>
     {% endif %}
   </div>
+    {% if web_user %}
+    <!-- Keep both progression systems readable at the sidebar's narrow width. -->
+    <div class="mx-3 mt-3 overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950/55">
+      <a href="{% url 'questlog_web_shop' %}"
+         class="group block min-w-0 border-b border-neutral-800 px-3 py-2.5 hover:bg-neutral-800/70 transition"
+         title="View XP progress and spend Hero Points">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-white group-hover:text-amber-300">
+            <i class="fas fa-star mr-1.5 text-amber-400"></i>Level {{ web_user.web_level|default:1 }}
+          </span>
+          <span class="shrink-0 text-[10px] font-semibold text-purple-300">{{ web_user.hero_points|default:0 }} Hero Points</span>
+        </div>
+        <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-800">
+          <progress id="sidebar-xp-compact-bar" class="ql-progress ql-progress-xp h-full w-full" value="0" max="100"></progress>
+        </div>
+        <p class="mt-1 text-[10px] text-gray-500">{{ web_user.web_xp|default:0 }} XP earned</p>
+      </a>
+
+      {% with t=web_user.legacy_tier|default:1 %}
+      <a href="{% url 'questlog_web_legacy' %}"
+         class="group block min-w-0 px-3 py-2.5 hover:bg-neutral-800/70 transition"
+         title="View Legacy Rank progress">
+        <div class="flex items-center justify-between gap-2">
+          <span class="flex min-w-0 items-center gap-1.5 text-xs font-bold text-gray-200 group-hover:text-cyan-300">
+            {% if t == 1 %}<img src="{% static 'img/legacy/Common.png' %}" alt="" class="h-5 w-5 shrink-0 object-contain">
+            {% elif t == 2 %}<img src="{% static 'img/legacy/Rare.png' %}" alt="" class="h-5 w-5 shrink-0 object-contain">
+            {% elif t == 3 %}<img src="{% static 'img/legacy/Epic.png' %}" alt="" class="h-5 w-5 shrink-0 object-contain">
+            {% elif t == 4 %}<img src="{% static 'img/legacy/Legendary.png' %}" alt="" class="h-5 w-5 shrink-0 object-contain">
+            {% else %}<img src="{% static 'img/legacy/Mythic.png' %}" alt="" class="h-5 w-5 shrink-0 object-contain">
+            {% endif %}
+            <span>{% if t == 1 %}Wanderer{% elif t == 2 %}Ranger{% elif t == 3 %}Warden{% elif t == 4 %}Champion{% else %}Ascendant{% endif %}</span>
+          </span>
+          <span class="shrink-0 text-[10px] font-semibold text-cyan-400">{{ web_user.legacy_score|default:0 }} points</span>
+        </div>
+        <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-800">
+          <progress id="sidebar-legacy-compact-bar" class="ql-progress ql-progress-legacy ql-progress-tier-{{ t }} h-full w-full" value="0" max="100"></progress>
+        </div>
+        <p class="mt-1 text-[10px] text-gray-500">Legacy Rank</p>
+      </a>
+      {% endwith %}
+    </div>
+    <script nonce="{{ request.csp_nonce }}">
+    (function () {
+      var level = {{ web_user.web_level|default:1 }};
+      var xp = {{ web_user.web_xp|default:0 }};
+      function xpForLevel(l) {
+        var total = 0;
+        for (var i = 1; i < l; i++) total += Math.trunc(7 * Math.pow(i + 1, 1.5));
+        return total;
+      }
+      var levelStart = xpForLevel(level);
+      var levelEnd = xpForLevel(level + 1);
+      var xpPercent = Math.max(0, Math.min(100, ((xp - levelStart) / Math.max(1, levelEnd - levelStart)) * 100));
+      var xpBar = document.getElementById('sidebar-xp-compact-bar');
+      if (xpBar) xpBar.value = xpPercent;
+
+      var score = {{ web_user.legacy_score|default:0 }};
+      var tier = {{ web_user.legacy_tier|default:1 }};
+      var thresholds = [0, 500, 2000, 7500, 25000];
+      var current = thresholds[Math.max(0, tier - 1)];
+      var next = tier < 5 ? thresholds[tier] : null;
+      var legacyPercent = next ? Math.max(0, Math.min(100, ((score - current) / (next - current)) * 100)) : 100;
+      var legacyBar = document.getElementById('sidebar-legacy-compact-bar');
+      if (legacyBar) legacyBar.value = legacyPercent;
+    })();
+    </script>
+    {% endif %}
+    {% if False %}
     {% if web_user %}
     <!-- XP / Level / HP quick-stat widget -->
     <a href="{% url 'questlog_web_shop' %}" class="block mx-2 mb-1 bg-neutral-800/60 hover:bg-neutral-700/60 border border-neutral-700/50 rounded-lg px-3 py-2 transition group">
@@ -83,12 +148,12 @@
       </div>
       <!-- XP bar -->
       <div class="w-full bg-neutral-700 rounded-full h-1.5">
-        <div class="bg-gradient-to-r from-yellow-500 to-amber-400 h-1.5 rounded-full" id="sidebar-xp-bar" style="width:0%"></div>
+        <div class="bg-gradient-to-r from-yellow-500 to-amber-400 h-1.5 rounded-full" id="sidebar-xp-bar" data-csp-style-5225e5b7d763></div>
       </div>
       <p class="text-xs text-gray-500 mt-1">{{ web_user.web_xp|default:0 }} XP · <span class="text-purple-400/80">Hero Shop →</span></p>
     </a>
 
-    <!-- Legacy Mark widget -->
+    <!-- Legacy Rank widget -->
     {% with t=web_user.legacy_tier|default:1 %}
     <a href="{% url 'questlog_web_legacy' %}" class="block mx-2 mb-1 rounded-lg px-3 py-2 transition group border
       {% if t == 1 %}bg-neutral-800/60 hover:bg-neutral-700/60 border-neutral-700/50
@@ -104,11 +169,11 @@
         {% elif t == 4 %}<img src="{% static 'img/legacy/Legendary.png' %}" alt="Champion"   class="w-5 h-5 object-contain flex-shrink-0 drop-shadow-[0_0_4px_#fb923c]"><span class="text-xs text-orange-400 font-semibold group-hover:text-white transition">Champion</span>
         {% elif t == 5 %}<img src="{% static 'img/legacy/Mythic.png' %}"    alt="Ascendant"  class="w-5 h-5 object-contain flex-shrink-0 drop-shadow-[0_0_6px_#facc15]"><span class="text-xs text-yellow-400 font-semibold group-hover:text-white transition">Ascendant</span>
         {% endif %}
-        <span class="text-xs text-gray-600 ml-auto font-medium">Legacy Mark</span>
+        <span class="text-xs text-gray-600 ml-auto font-medium">Legacy Rank</span>
       </div>
       <!-- Progress bar - width + color calculated by inline script below -->
       <div class="w-full bg-neutral-700 rounded-full h-1.5 mb-1">
-        <div id="sidebar-legacy-bar" class="h-1.5 rounded-full" style="width:0%"></div>
+        <div id="sidebar-legacy-bar" class="h-1.5 rounded-full" data-csp-style-5225e5b7d763></div>
       </div>
       <p class="text-xs text-gray-500">
         <span id="sidebar-legacy-score">{{ web_user.legacy_score|default:0 }}</span> Legacy
@@ -116,7 +181,7 @@
       </p>
     </a>
     {% endwith %}
-    <script>
+    <script nonce="{{ request.csp_nonce }}">
     (function() {
       var score = {{ web_user.legacy_score|default:0 }};
       var tier  = {{ web_user.legacy_tier|default:1 }};
@@ -130,8 +195,8 @@
       var bar = document.getElementById('sidebar-legacy-bar');
       var nextEl = document.getElementById('sidebar-legacy-next');
       if (bar) {
-        bar.style.width = pct + '%';
-        bar.style.background = 'linear-gradient(to right, ' + colors[tier] + ', ' + colors[Math.min(tier + 1, 5)] + ')';
+        cspSetStyle(bar, 'width', pct + '%');
+        cspSetStyle(bar, 'background', 'linear-gradient(to right, ' + colors[tier] + ', ' + colors[Math.min(tier + 1, 5)] + ')');
       }
       if (nextEl && nxt) nextEl.textContent = ' - ' + (nxt - score) + ' to ' + names[tier + 1];
       if (nextEl && !nxt) nextEl.textContent = ' - Max';
@@ -162,7 +227,7 @@
           <span>Posts</span>
         </a>
         {% if web_user %}
-        <a href="#" onclick="event.preventDefault(); toggleNotifPanel()"
+        <a href="#" data-notification-action="toggle"
            class="nav-item flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group relative">
           <i class="fas fa-bell text-gray-400 group-hover:text-yellow-400"></i>
           <span>Notifications</span>
@@ -185,14 +250,14 @@
 
     <!-- SoulsLike Section -->
     {% with sl_active=active_page|slice:":9" %}
-    <div x-data="{ open: {% if active_page == 'soulslike_hub' or active_page == 'soulslike_builder' or active_page == 'soulslike_builds_browse' or active_page == 'soulslike_leaderboards' or active_page == 'soulslike_tracker' or active_page == 'questlog_web_sl_runs' or active_page == 'soulslike_guides' or active_page == 'sl_my_builds' or active_page == 'sl_community_runs' or active_page == 'sl_checklist' %}true{% else %}false{% endif %} }">
-      <button @click="open = !open"
+    <div data-ql-disclosure>
+      <button type="button" data-ql-disclosure-trigger
               class="nav-item w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group {% if active_page == 'soulslike_hub' or active_page == 'soulslike_builder' or active_page == 'soulslike_builds_browse' or active_page == 'soulslike_leaderboards' or active_page == 'soulslike_tracker' or active_page == 'questlog_web_sl_runs' or active_page == 'soulslike_guides' or active_page == 'sl_my_builds' or active_page == 'sl_community_runs' or active_page == 'sl_checklist' %}active{% endif %}">
         <i class="fas fa-skull text-gray-400 group-hover:text-amber-400 w-4 flex-shrink-0"></i>
         <span class="flex-1 text-left">SoulsLike</span>
-        <i class="fas fa-chevron-down text-gray-600 text-[10px] transition-transform" :class="open ? 'rotate-180' : ''"></i>
+        <i data-ql-disclosure-chevron class="fas fa-chevron-down text-gray-600 text-[10px] transition-transform {% if active_page == 'soulslike_hub' or active_page == 'soulslike_builder' or active_page == 'soulslike_builds_browse' or active_page == 'soulslike_leaderboards' or active_page == 'soulslike_tracker' or active_page == 'questlog_web_sl_runs' or active_page == 'soulslike_guides' or active_page == 'sl_my_builds' or active_page == 'sl_community_runs' or active_page == 'sl_checklist' %}rotate-180{% endif %}"></i>
       </button>
-      <div x-show="open" x-collapse class="ml-4 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
+      <div data-ql-disclosure-panel class="{% if not active_page == 'soulslike_hub' and not active_page == 'soulslike_builder' and not active_page == 'soulslike_builds_browse' and not active_page == 'soulslike_leaderboards' and not active_page == 'soulslike_tracker' and not active_page == 'questlog_web_sl_runs' and not active_page == 'soulslike_guides' and not active_page == 'sl_my_builds' and not active_page == 'sl_community_runs' and not active_page == 'sl_checklist' %}hidden {% endif %}ml-4 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
         <a href="/soulslike/"
            class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'soulslike_hub' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
           <i class="fas fa-home w-3.5 text-center"></i>
@@ -213,12 +278,12 @@
         <a href="/soulslike/runs/"
            class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'questlog_web_sl_runs' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
           <i class="fas fa-skull w-3.5 text-center"></i>
-          <span>My Runs</span>
+          <span>My Journeys</span>
         </a>
         <a href="/soulslike/community-runs/"
            class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'sl_community_runs' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
           <i class="fas fa-eye w-3.5 text-center"></i>
-          <span>Community Runs</span>
+          <span>Community Journeys</span>
         </a>
         <a href="/soulslike/builds/"
            class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'soulslike_builds_browse' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
@@ -230,11 +295,6 @@
           <i class="fas fa-trophy w-3.5 text-center"></i>
           <span>Leaderboards</span>
         </a>
-        <a href="/soulslike/checklist/"
-           class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'sl_checklist' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
-          <i class="fas fa-list-check w-3.5 text-center"></i>
-          <span>100% Tracker</span>
-        </a>
         <a href="/soulslike/guides/"
            class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'soulslike_guides' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
           <i class="fas fa-book-open w-3.5 text-center"></i>
@@ -245,14 +305,14 @@
     {% endwith %}
 
     <!-- Survival Hub Section -->
-    <div x-data="{ open: {% if active_page == 'survival_hub' or active_page == 'survival_palworld' %}true{% else %}false{% endif %} }">
-      <button @click="open = !open"
+    <div data-ql-disclosure>
+      <button type="button" data-ql-disclosure-trigger
               class="nav-item w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group {% if active_page == 'survival_hub' or active_page == 'survival_palworld' %}active{% endif %}">
         <i class="fas fa-campground text-gray-400 group-hover:text-emerald-400 w-4 flex-shrink-0"></i>
         <span class="flex-1 text-left">Survival Hub</span>
-        <i class="fas fa-chevron-down text-gray-600 text-[10px] transition-transform" :class="open ? 'rotate-180' : ''"></i>
+        <i data-ql-disclosure-chevron class="fas fa-chevron-down text-gray-600 text-[10px] transition-transform {% if active_page == 'survival_hub' or active_page == 'survival_palworld' %}rotate-180{% endif %}"></i>
       </button>
-      <div x-show="open" x-collapse class="ml-4 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
+      <div data-ql-disclosure-panel class="{% if not active_page == 'survival_hub' and not active_page == 'survival_palworld' %}hidden {% endif %}ml-4 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
         <a href="/survival/"
            class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'survival_hub' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
           <i class="fas fa-home w-3.5 text-center"></i>
@@ -341,10 +401,10 @@
       </div>
     </div>
 
-    <!-- Casual Heroes Section -->
+    <!-- Games and tools section -->
     <div>
       <div class="flex items-center justify-between px-3 mb-1">
-        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Casual Heroes</h3>
+        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Games &amp; Tools</h3>
       </div>
       <div class="space-y-1">
         <a href="/gamesweplay/"
@@ -357,13 +417,13 @@
           <i class="fas fa-search text-gray-400 group-hover:text-emerald-400"></i>
           <span>Games We Found</span>
         </a>
-        <div x-data="{ open: {% if active_page == 'ffxiv' or active_page == 'ffxiv_apply' or active_page|slice:':5' == 'ffxiv' %}true{% else %}false{% endif %} }">
-          <button @click="open = !open" class="nav-item w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group {% if active_page == 'ffxiv' or active_page == 'ffxiv_apply' or active_page|slice:':5' == 'ffxiv' %}active{% endif %}">
+        <div data-ql-disclosure>
+          <button type="button" data-ql-disclosure-trigger class="nav-item w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group {% if active_page == 'ffxiv' or active_page == 'ffxiv_apply' or active_page|slice:':5' == 'ffxiv' %}active{% endif %}">
             <img src="{% static 'img/games/guilds/ffxiv.png' %}" alt="FFXIV" class="w-4 h-4 rounded-sm object-cover opacity-60 group-hover:opacity-100 flex-shrink-0">
             <span class="flex-1 text-left">FFXIV</span>
-            <i class="fas fa-chevron-down text-[10px] text-gray-600 transition-transform duration-200" :class="open ? 'rotate-180' : ''"></i>
+            <i data-ql-disclosure-chevron class="fas fa-chevron-down text-[10px] text-gray-600 transition-transform duration-200 {% if active_page == 'ffxiv' or active_page == 'ffxiv_apply' or active_page|slice:':5' == 'ffxiv' %}rotate-180{% endif %}"></i>
           </button>
-          <div x-show="open" x-cloak class="ml-4 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
+          <div data-ql-disclosure-panel class="{% if not active_page == 'ffxiv' and not active_page == 'ffxiv_apply' and not active_page|slice:':5' == 'ffxiv' %}hidden {% endif %}ml-4 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
             <a href="/ffxiv/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv' %}text-white bg-neutral-800{% endif %}">
               <i class="fas fa-users text-[10px] text-indigo-400 flex-shrink-0"></i> Guild Page
             </a>
@@ -420,12 +480,7 @@
         <a href="{% url 'content' %}"
            class="nav-item {% if active_page == 'content' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
           <i class="fas fa-photo-video text-gray-400 group-hover:text-rose-400"></i>
-          <span>CH Content</span>
-        </a>
-        <a href="{% url 'questchat' %}"
-           class="nav-item {% if active_page == 'questchat' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
-          <i class="fas fa-comments text-gray-400 group-hover:text-teal-400"></i>
-          <span>QuestChat</span>
+          <span>QuestLog Content</span>
         </a>
         <a href="{% url 'bot_fluxer' %}"
            class="nav-item {% if active_page == 'bot_fluxer' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
@@ -451,14 +506,14 @@
       <div class="space-y-1">
 
         <!-- My Profile collapsible -->
-        <div x-data="{ open: {% if active_page == 'profile' or active_page == 'game_library' or active_page == 'public_profile' or active_page == 'creator_register' %}true{% else %}false{% endif %} }">
-          <button @click="open = !open"
+        <div data-ql-disclosure>
+          <button type="button" data-ql-disclosure-trigger
                   class="nav-item w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group {% if active_page == 'profile' or active_page == 'game_library' or active_page == 'public_profile' or active_page == 'creator_register' %}text-white{% else %}text-gray-400 hover:text-white{% endif %}">
             <i class="fas fa-user-circle text-gray-400 group-hover:text-blue-400 flex-shrink-0"></i>
             <span class="flex-1 text-left">My Profile</span>
-            <i class="fas fa-chevron-down text-[10px] text-gray-600 transition-transform duration-200" :class="open ? 'rotate-180' : ''"></i>
+            <i data-ql-disclosure-chevron class="fas fa-chevron-down text-[10px] text-gray-600 transition-transform duration-200 {% if active_page == 'profile' or active_page == 'game_library' or active_page == 'public_profile' or active_page == 'creator_register' %}rotate-180{% endif %}"></i>
           </button>
-          <div x-show="open" x-cloak class="ml-4 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
+          <div data-ql-disclosure-panel class="{% if not active_page == 'profile' and not active_page == 'game_library' and not active_page == 'public_profile' and not active_page == 'creator_register' %}hidden {% endif %}ml-4 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
             <a href="{% url 'questlog_web_profile' %}"
                class="nav-item {% if active_page == 'profile' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
               <i class="fas fa-user text-gray-400 group-hover:text-blue-400 text-xs"></i>
@@ -498,9 +553,14 @@
         </div>
 
         <a href="{% url 'questlog_web_legacy' %}"
-           class="nav-item {% if active_page == 'legacy' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
+           class="nav-item {% if active_page == 'legacy' or active_page == 'legacy_hall' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
           <i class="fas fa-dragon text-gray-400 group-hover:text-cyan-400"></i>
-          <span>Legacy Mark</span>
+          <span>Legacy Rank</span>
+        </a>
+        <a href="{% url 'questlog_web_legacy_hall' %}"
+           class="nav-item flex items-center gap-3 pl-8 pr-3 py-1.5 rounded-lg text-xs transition group {% if active_page == 'legacy_hall' %}text-cyan-300{% else %}text-gray-500 hover:text-cyan-300{% endif %}">
+          <i class="fas fa-monument text-cyan-700 group-hover:text-cyan-400 text-[10px]"></i>
+          <span>Legacy Hall</span>
         </a>
         <a href="{% url 'questlog_web_legacy_nominate' %}"
            class="nav-item flex items-center gap-3 pl-8 pr-3 py-1.5 rounded-lg text-xs transition group text-gray-500 hover:text-yellow-300">
@@ -531,7 +591,7 @@
       </div>
     </div>
 
-    <script>
+    <script nonce="{{ request.csp_nonce }}">
     {% if web_user %}
     (function(){
       const xp = {{ web_user.web_xp|default:0 }};
@@ -541,7 +601,7 @@
       const start = xpForLevel(lvl), end = xpForLevel(lvl+1);
       const pct = end>start ? Math.min(100, Math.round(((xp-start)/(end-start))*100)) : 100;
       const bar = document.getElementById('sidebar-xp-bar');
-      if (bar) bar.style.width = pct + '%';
+      if (bar) cspSetStyle(bar, 'width', pct + '%');
     })();
     {% endif %}
     </script>
@@ -549,7 +609,7 @@
     {% if False %}
     <!-- Early Access - hidden until ready -->
     <div>
-      <button onclick="toggleEarlyAccess()" class="w-full flex items-center justify-between px-3 py-1.5 rounded-lg hover:bg-neutral-800 transition group">
+      <button data-csp-click="toggleEarlyAccess()" class="w-full flex items-center justify-between px-3 py-1.5 rounded-lg hover:bg-neutral-800 transition group">
         <span class="text-xs font-bold text-amber-500 uppercase tracking-wider flex items-center gap-1.5">
           <i class="fas fa-flask"></i>Early Access
         </span>
@@ -573,7 +633,7 @@
         <!-- My Servers (collapsible) -->
         {% if web_user.member_fluxer_guilds or web_user.member_discord_guilds %}
         <div class="pt-2 mt-1 border-t border-neutral-800">
-          <button onclick="toggleMyServers()" class="w-full flex items-center justify-between px-3 py-1 rounded-lg hover:bg-neutral-800 transition group mb-1">
+          <button type="button" data-sidebar-action="my-servers" class="w-full flex items-center justify-between px-3 py-1 rounded-lg hover:bg-neutral-800 transition group mb-1">
             <span class="text-xs text-gray-600 uppercase tracking-wider font-semibold flex items-center gap-1.5">
               <i class="fas fa-users text-gray-700 text-[10px]"></i>My Servers
             </span>
@@ -617,7 +677,7 @@
     {% if web_user.owned_fluxer_guilds or web_user.owned_discord_guilds %}
     <!-- Server Admin Section (collapsible) -->
     <div class="border-t border-neutral-800 pt-2 mt-1">
-      <button onclick="toggleServerAdmin()" class="w-full flex items-center justify-between px-3 py-1 rounded-lg hover:bg-neutral-800 transition group mb-1">
+      <button type="button" data-sidebar-action="server-admin" class="w-full flex items-center justify-between px-3 py-1 rounded-lg hover:bg-neutral-800 transition group mb-1">
         <span class="text-xs font-bold text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
           <i class="fas fa-server text-[10px]"></i>Server Admin
         </span>
@@ -692,32 +752,42 @@
     </div>
     {% endif %}
   </nav>
+    {% endif %}
+    {% include "questlog_web/partials/web_primary_navigation.html" %}
 
   </div><!-- /scrollable area -->
 
   <!-- Footer - always visible at bottom -->
-  <div class="p-4 border-t border-neutral-800 space-y-3 flex-shrink-0">
-    <!-- Give Feedback - always visible -->
-    <a href="{% url 'questlog_web_feedback' %}"
-       class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-sm font-medium {% if active_page == 'feedback' %}bg-indigo-600 text-white{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %} transition">
-      <i class="fas fa-comment-dots"></i>
-      <span>Give Feedback</span>
-    </a>
+  <div class="p-2 border-t border-neutral-800 space-y-1.5 flex-shrink-0">
     {% if web_user %}
-    <!-- Logout Button -->
-    <form method="post" action="{% url 'questlog_web_logout' %}" class="m-0 p-0 w-full">
-      {% csrf_token %}
-      <button type="submit" class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-neutral-800 transition group">
-        <i class="fas fa-sign-out-alt"></i>
-        <span>Logout</span>
-      </button>
-    </form>
+    <!-- Keep utility actions compact so they do not crowd navigation on
+         standard-height desktop displays. -->
+    <div class="grid grid-cols-2 gap-1">
+      <a href="{% url 'questlog_web_feedback' %}"
+         class="flex min-w-0 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium {% if active_page == 'feedback' %}bg-indigo-600 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %} transition">
+        <i class="fas fa-comment-dots text-[10px]"></i>
+        <span>Feedback</span>
+      </a>
+      <form method="post" action="{% url 'questlog_web_logout' %}" class="m-0 min-w-0 p-0">
+        {% csrf_token %}
+        <button type="submit" class="flex w-full items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-gray-400 transition hover:bg-neutral-800 hover:text-white">
+          <i class="fas fa-sign-out-alt text-[10px]"></i>
+          <span>Logout</span>
+        </button>
+      </form>
+    </div>
     {% else %}
+    <!-- Feedback remains available to guests without competing with signup. -->
+    <a href="{% url 'questlog_web_feedback' %}"
+       class="flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium {% if active_page == 'feedback' %}bg-indigo-600 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %} transition">
+      <i class="fas fa-comment-dots text-[10px]"></i>
+      <span>Feedback</span>
+    </a>
     <!-- Guest CTA -->
     <a href="{% url 'questlog_web_register' %}"
        class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white transition">
       <i class="fas fa-user-plus"></i>
-      <span>Create Free Account</span>
+      <span>Build My QuestLog</span>
     </a>
     <a href="{% url 'questlog_web_login' %}"
        class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-neutral-800 transition">
@@ -727,8 +797,8 @@
     {% endif %}
 
     <!-- Footer Branding -->
-    <div class="flex items-center justify-between text-xs text-gray-500">
-      <span>QuestLog Web <span class="text-[9px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-1.5 py-0.5 rounded-full font-semibold ml-1">BETA</span></span>
+    <div class="flex items-center justify-between px-1 text-[10px] text-gray-600">
+      <span>QuestLog <span class="ml-1 rounded-full border border-indigo-500/30 bg-indigo-500/20 px-1 py-px text-[8px] font-semibold text-indigo-300">BETA</span></span>
       <div class="flex items-center gap-2">
         {% if DISCORD_INVITE_URL %}<a href="{{ DISCORD_INVITE_URL }}" target="_blank" class="hover:text-indigo-400 transition">
           <i class="fab fa-discord"></i>
@@ -742,21 +812,106 @@
 </div>
 
 <!-- Mobile Overlay -->
-<div id="sidebar-overlay" class="fixed inset-0 bg-black/60 z-40 lg:hidden hidden" onclick="toggleSidebar()"></div>
+<div id="sidebar-overlay" class="fixed inset-0 bg-black/60 z-40 lg:hidden hidden" data-sidebar-action="toggle"></div>
 
 <!-- Mobile Menu Button (desktop-tablet only - mobile uses header hamburger) -->
-<button onclick="toggleSidebar()" type="button"
+<button data-sidebar-action="toggle" type="button"
         class="fixed top-4 left-4 z-40 hidden md:block lg:hidden bg-neutral-900 border border-neutral-800 text-white p-2 rounded-lg shadow-lg hover:bg-neutral-800 transition">
   <i class="fas fa-bars"></i>
 </button>
 
 <!-- Sidebar expand tab (shown when sidebar is collapsed on desktop) -->
-<button id="sidebar-expand-tab" onclick="expandSidebar()" title="Show sidebar"
-        class="hidden fixed top-1/2 -translate-y-1/2 left-0 z-40 flex-col items-center justify-center bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 border-l-0 text-gray-400 hover:text-white transition rounded-r-lg px-1 py-4 gap-1.5 shadow-lg">
+<button id="sidebar-expand-tab" type="button" data-sidebar-action="expand" title="Show sidebar"
+        aria-label="Open navigation"
+        class="hidden fixed top-1/2 -translate-y-1/2 left-0 z-40 flex-col items-center justify-center bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 border-l-0 text-gray-400 hover:text-white transition rounded-r-lg px-1.5 py-3 gap-1.5 shadow-lg">
   <i class="fas fa-chevron-right text-xs"></i>
+  <span class="ql-sidebar-menu-label text-[9px] font-bold uppercase tracking-wider">Menu</span>
 </button>
 
-<style>
+<style nonce="{{ request.csp_nonce }}">
+/* Native progress elements avoid CSP-blocked dynamic style attributes. */
+.ql-progress {
+  appearance: none;
+  display: block;
+  overflow: hidden;
+  border: 0;
+  border-radius: 9999px;
+  background: #262626;
+}
+.ql-progress::-webkit-progress-bar {
+  background: #262626;
+}
+.ql-progress::-webkit-progress-value {
+  border-radius: 9999px;
+}
+.ql-progress::-moz-progress-bar {
+  border-radius: 9999px;
+}
+.ql-progress-xp::-webkit-progress-value {
+  background: linear-gradient(to right, #f59e0b, #fde047);
+}
+.ql-progress-xp::-moz-progress-bar {
+  background: linear-gradient(to right, #f59e0b, #fde047);
+}
+.ql-progress-tier-1::-webkit-progress-value {
+  background: linear-gradient(to right, #6b7280, #9ca3af);
+}
+.ql-progress-tier-1::-moz-progress-bar {
+  background: linear-gradient(to right, #6b7280, #9ca3af);
+}
+.ql-progress-tier-2::-webkit-progress-value {
+  background: linear-gradient(to right, #2563eb, #60a5fa);
+}
+.ql-progress-tier-2::-moz-progress-bar {
+  background: linear-gradient(to right, #2563eb, #60a5fa);
+}
+.ql-progress-tier-3::-webkit-progress-value {
+  background: linear-gradient(to right, #9333ea, #c084fc);
+}
+.ql-progress-tier-3::-moz-progress-bar {
+  background: linear-gradient(to right, #9333ea, #c084fc);
+}
+.ql-progress-tier-4::-webkit-progress-value {
+  background: linear-gradient(to right, #ea580c, #fb923c);
+}
+.ql-progress-tier-4::-moz-progress-bar {
+  background: linear-gradient(to right, #ea580c, #fb923c);
+}
+.ql-progress-tier-5::-webkit-progress-value {
+  background: linear-gradient(to right, #eab308, #fde047);
+}
+.ql-progress-tier-5::-moz-progress-bar {
+  background: linear-gradient(to right, #eab308, #fde047);
+}
+.ql-sidebar-collapsed {
+  transform: translateX(-100%) !important;
+}
+.ql-main-sidebar-collapsed,
+.ql-banner-sidebar-collapsed {
+  margin-left: 0 !important;
+}
+.ql-sidebar-menu-label {
+  writing-mode: vertical-rl;
+}
+
+/* Keep the full navigation optional on desktop. A single root class lets the
+   sidebar, content and verification banner settle before first paint. */
+@media (min-width: 1024px) {
+  .ql-sidebar-is-collapsed #web-sidebar {
+    transform: translateX(-100%) !important;
+  }
+  .ql-sidebar-is-collapsed #ql-main-content,
+  .ql-sidebar-is-collapsed #ql-email-banner {
+    margin-left: 0 !important;
+  }
+  .ql-sidebar-is-collapsed #notif-panel {
+    left: 0 !important;
+  }
+  .ql-sidebar-is-collapsed #sidebar-expand-tab {
+    display: flex;
+  }
+}
+
 /* Active nav item */
 .nav-item.active {
   background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(139, 92, 246, 0.2));
@@ -777,6 +932,21 @@
   color: white;
 }
 
+.sidebar-subnav {
+  display: block;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.5rem;
+  color: #9ca3af;
+  font-size: 0.75rem;
+  line-height: 1.15rem;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.sidebar-subnav:hover {
+  color: white;
+  background: rgba(55, 65, 81, 0.5);
+}
+
 /* Sidebar scrollbar */
 #web-sidebar *::-webkit-scrollbar {
   width: 4px;
@@ -791,23 +961,25 @@
 #web-sidebar *::-webkit-scrollbar-thumb:hover {
   background: rgba(99, 102, 241, 0.6);
 }
+
+[data-csp-style-5225e5b7d763] { width:0% }
 </style>
 
 <!-- Notification Panel (slide-in overlay) -->
-<div id="notif-panel" class="fixed inset-y-0 left-64 z-50 w-80 bg-neutral-900 border-r border-neutral-800 transform -translate-x-full opacity-0 transition-all duration-300 ease-in-out overflow-y-auto hidden">
+<div id="notif-panel" class="fixed inset-y-0 left-0 z-[70] w-full max-w-sm bg-neutral-900 border-r border-neutral-800 transform -translate-x-full opacity-0 transition-all duration-300 ease-in-out overflow-y-auto hidden lg:left-56">
   <div class="p-4 border-b border-neutral-800">
     <div class="flex items-center justify-between mb-2">
       <h3 class="text-white font-semibold">Notifications</h3>
-      <button onclick="toggleNotifPanel()" class="text-gray-500 hover:text-white transition">
+      <button type="button" data-notification-action="toggle" class="text-gray-500 hover:text-white transition">
         <i class="fas fa-times"></i>
       </button>
     </div>
     <div class="flex items-center gap-2">
-      <button onclick="markAllRead()"
+      <button type="button" data-notification-action="mark-all"
               class="flex-1 text-xs text-gray-400 hover:text-indigo-400 border border-neutral-700 hover:border-indigo-500/50 rounded-lg py-1.5 transition">
         <i class="fas fa-check-double mr-1"></i>Mark all read
       </button>
-      <button onclick="clearAllNotifs()"
+      <button type="button" data-notification-action="clear-all"
               class="flex-1 text-xs text-gray-400 hover:text-red-400 border border-neutral-700 hover:border-red-500/50 rounded-lg py-1.5 transition">
         <i class="fas fa-trash mr-1"></i>Clear all
       </button>
@@ -816,7 +988,7 @@
   <div id="notif-list" class="p-2 space-y-1"></div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 function toggleSidebar() {
   const sidebar = document.getElementById('web-sidebar');
   const overlay = document.getElementById('sidebar-overlay');
@@ -825,12 +997,52 @@ function toggleSidebar() {
   overlay.classList.toggle('hidden');
 }
 
+document.querySelectorAll('[data-sidebar-action]').forEach(element => {
+  element.addEventListener('click', event => {
+    event.preventDefault();
+    const actions = {
+      toggle: toggleSidebar,
+      collapse: collapseSidebar,
+      expand: expandSidebar,
+      'my-servers': toggleMyServers,
+      'server-admin': toggleServerAdmin,
+    };
+    actions[element.dataset.sidebarAction]?.();
+  });
+});
+document.querySelectorAll('[data-notification-action]').forEach(element => {
+  element.addEventListener('click', event => {
+    event.preventDefault();
+    const actions = {
+      toggle: toggleNotifPanel,
+      'mark-all': markAllRead,
+      'clear-all': clearAllNotifs,
+    };
+    actions[element.dataset.notificationAction]?.();
+  });
+});
+document.getElementById('notif-list')?.addEventListener('click', event => {
+  if (event.target.closest('a')) return;
+  const notification = event.target.closest('[data-notification-id]');
+  if (!notification) return;
+  markReadAndGo(
+    Number(notification.dataset.notificationId),
+    notification.dataset.notificationHref || '#'
+  );
+});
+
 // Notification system
 let notifPanelOpen = false;
 
 function toggleNotifPanel() {
   const panel = document.getElementById('notif-panel');
+  const trigger = document.getElementById('notif-trigger');
+  if (!panel) return;
   notifPanelOpen = !notifPanelOpen;
+  if (trigger) {
+    trigger.setAttribute('aria-expanded', notifPanelOpen ? 'true' : 'false');
+    trigger.setAttribute('aria-label', notifPanelOpen ? 'Close notifications' : 'Open notifications');
+  }
   if (notifPanelOpen) {
     panel.classList.remove('hidden', '-translate-x-full', 'opacity-0');
     panel.classList.add('translate-x-0', 'opacity-100');
@@ -911,11 +1123,11 @@ async function loadNotifications() {
 
       const actorHtml = isSystem
         ? ''
-        : `<a href="/u/${esc(actor.username)}/" class="text-white font-medium hover:underline" onclick="event.stopPropagation()">${esc(actor.display_name || actor.username)}</a> `;
+        : `<a href="/u/${esc(actor.username)}/" class="text-white font-medium hover:underline">${esc(actor.display_name || actor.username)}</a> `;
 
       return `
-        <div class="flex items-start gap-2 p-2 rounded-lg border ${unread} cursor-pointer hover:bg-neutral-800/50 transition"
-             onclick="markReadAndGo(${n.id}, '${href}')">
+        <div class="js-notification flex items-start gap-2 p-2 rounded-lg border ${unread} cursor-pointer hover:bg-neutral-800/50 transition"
+             data-notification-id="${n.id}" data-notification-href="${esc(href)}">
           <i class="${icon} mt-1 text-sm flex-shrink-0"></i>
           <div class="flex-1 min-w-0">
             <p class="text-sm text-gray-300 leading-snug">${actorHtml}${esc(n.message || n.type)}</p>
@@ -1014,10 +1226,11 @@ function collapseSidebar() {
   var tab = document.getElementById('sidebar-expand-tab');
   var main = document.getElementById('ql-main-content');
   var banner = document.getElementById('ql-email-banner');
-  if (sidebar) sidebar.style.transform = 'translateX(-100%)';
-  if (tab) { tab.classList.remove('hidden'); tab.style.display = 'flex'; }
-  if (main) main.style.marginLeft = '0';
-  if (banner) banner.style.marginLeft = '0';
+  document.documentElement.classList.add('ql-sidebar-is-collapsed');
+  if (sidebar) sidebar.classList.add('ql-sidebar-collapsed');
+  if (tab) { tab.classList.remove('hidden'); tab.classList.add('flex'); }
+  if (main) main.classList.add('ql-main-sidebar-collapsed');
+  if (banner) banner.classList.add('ql-banner-sidebar-collapsed');
   try { localStorage.setItem('ql_sidebar_collapsed', '1'); } catch(e) {}
 }
 
@@ -1026,17 +1239,19 @@ function expandSidebar() {
   var tab = document.getElementById('sidebar-expand-tab');
   var main = document.getElementById('ql-main-content');
   var banner = document.getElementById('ql-email-banner');
-  if (sidebar) sidebar.style.transform = '';
-  if (tab) { tab.classList.add('hidden'); tab.style.display = 'none'; }
-  if (main) main.style.marginLeft = '';
-  if (banner) banner.style.marginLeft = '';
+  document.documentElement.classList.remove('ql-sidebar-is-collapsed');
+  if (sidebar) sidebar.classList.remove('ql-sidebar-collapsed');
+  if (tab) { tab.classList.add('hidden'); tab.classList.remove('flex'); }
+  if (main) main.classList.remove('ql-main-sidebar-collapsed');
+  if (banner) banner.classList.remove('ql-banner-sidebar-collapsed');
   try { localStorage.setItem('ql_sidebar_collapsed', '0'); } catch(e) {}
 }
 
 // Restore collapsed states on page load
 (function() {
   try {
-    if (localStorage.getItem('ql_sidebar_collapsed') === '1') {
+    if (window.matchMedia('(min-width: 1024px)').matches &&
+        localStorage.getItem('ql_sidebar_collapsed') !== '0') {
       setTimeout(collapseSidebar, 0);
     }
     if (localStorage.getItem('ql_my_servers_collapsed') === '1') {
@@ -1044,7 +1259,7 @@ function expandSidebar() {
         var p = document.getElementById('my-servers-panel');
         var c = document.getElementById('my-servers-chevron');
         if (p) p.classList.add('hidden');
-        if (c) c.style.transform = '';
+        if (c) c.classList.remove('rotate-180');
       }, 0);
     }
     if (localStorage.getItem('ql_server_admin_collapsed') === '1') {
@@ -1052,7 +1267,7 @@ function expandSidebar() {
         var p = document.getElementById('server-admin-panel');
         var c = document.getElementById('server-admin-chevron');
         if (p) p.classList.add('hidden');
-        if (c) c.style.transform = '';
+        if (c) c.classList.remove('rotate-180');
       }, 0);
     }
   } catch(e) {}
@@ -1063,7 +1278,7 @@ function toggleMyServers() {
   var chevron = document.getElementById('my-servers-chevron');
   if (!panel) return;
   var hidden = panel.classList.toggle('hidden');
-  if (chevron) chevron.style.transform = hidden ? '' : 'rotate(180deg)';
+  if (chevron) chevron.classList.toggle('rotate-180', !hidden);
   try { localStorage.setItem('ql_my_servers_collapsed', hidden ? '1' : '0'); } catch(e) {}
 }
 
@@ -1072,7 +1287,7 @@ function toggleServerAdmin() {
   var chevron = document.getElementById('server-admin-chevron');
   if (!panel) return;
   var hidden = panel.classList.toggle('hidden');
-  if (chevron) chevron.style.transform = hidden ? '' : 'rotate(180deg)';
+  if (chevron) chevron.classList.toggle('rotate-180', !hidden);
   try { localStorage.setItem('ql_server_admin_collapsed', hidden ? '1' : '0'); } catch(e) {}
 }
 
@@ -1081,6 +1296,6 @@ function toggleEarlyAccess() {
   var chevron = document.getElementById('early-access-chevron');
   if (!panel) return;
   var hidden = panel.classList.toggle('hidden');
-  if (chevron) chevron.style.transform = hidden ? '' : 'rotate(180deg)';
+  if (chevron) chevron.classList.toggle('rotate-180', !hidden);
 }
 </script>

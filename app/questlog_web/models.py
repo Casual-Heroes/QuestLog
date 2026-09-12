@@ -31,9 +31,9 @@ class PlatformType(enum.Enum):
 
 class WebUser(Base):
     """
-    Web-native user account.
-    Can be linked to Steam, Discord, Twitch, etc.
-    Primary auth is Steam OAuth.
+    Canonical QuestLog product profile associated with the signed-in web account.
+    External providers such as Steam and Discord are optional linked identities;
+    they are not the canonical QuestLog identity.
     """
     __tablename__ = 'web_users'
 
@@ -62,6 +62,11 @@ class WebUser(Base):
     twitch_username = Column(String(100), nullable=True)
     youtube_channel_id = Column(String(100), nullable=True)
     youtube_channel_name = Column(String(100), nullable=True)
+
+    # Public community invite links. These are profile links, not login providers.
+    # ``revolt_url`` keeps the established database/API name for Stoat.
+    revolt_url = Column(String(500), nullable=True)
+    root_url = Column(String(500), nullable=True)
 
     # Contact (optional) - stored Fernet-encrypted; use .email property for access
     email_enc = Column(Text, nullable=True)
@@ -123,6 +128,14 @@ class WebUser(Base):
     discord_access_token_enc = Column(Text, nullable=True)
     discord_refresh_token_enc = Column(Text, nullable=True)
     discord_token_expires_at = Column(BigInteger, nullable=True)
+    # Discord anti-abuse assessment. Kept separate from QuestLog email verification.
+    discord_email_verified = Column(Boolean, nullable=True)
+    discord_account_created_at = Column(BigInteger, nullable=True)
+    discord_protection_status = Column(String(20), nullable=True, index=True)
+    discord_protection_reasons = Column(Text, nullable=True)
+    discord_protection_checked_at = Column(BigInteger, nullable=True)
+    discord_appeal_message = Column(Text, nullable=True)
+    discord_appealed_at = Column(BigInteger, nullable=True)
 
     # Preferences
     allow_discovery = Column(Boolean, default=True)  # Show in public directories
@@ -462,6 +475,25 @@ class WebCommunityPost(Base):
     )
 
 
+class WebCommunityPostImage(Base):
+    """Additional uploaded images attached to a community wall post."""
+    __tablename__ = 'web_community_post_images'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    post_id = Column(Integer, ForeignKey('web_community_posts.id', ondelete='CASCADE'), nullable=False)
+    image_url = Column(String(500), nullable=False)
+    thumbnail_url = Column(String(500), nullable=False)
+    sort_order = Column(Integer, default=0)
+    file_size = Column(Integer, default=0)
+    width = Column(Integer, nullable=True)
+    height = Column(Integer, nullable=True)
+    created_at = Column(BigInteger, nullable=False)
+
+    __table_args__ = (
+        Index('idx_community_post_image_post', 'post_id', 'sort_order'),
+    )
+
+
 class WebCommunityPostLike(Base):
     """Like on a community wall post."""
     __tablename__ = 'web_community_post_likes'
@@ -477,7 +509,7 @@ class WebCommunityPostLike(Base):
 
 
 class WebCommunityEvent(Base):
-    """Game night / scheduled event on a community Space."""
+    """Scheduled community activity (game night, movie night, meetup, etc.)."""
     __tablename__ = 'web_community_events'
 
     id               = Column(Integer, primary_key=True, autoincrement=True)
@@ -488,6 +520,8 @@ class WebCommunityEvent(Base):
     game_tag_name    = Column(String(200), nullable=True)
     game_tag_steam_id = Column(Integer, nullable=True)
     game_cover_url   = Column(String(500), nullable=True)
+    activity_type    = Column(String(30), default='game_night')
+    location         = Column(String(100), nullable=True)
     starts_at        = Column(BigInteger, nullable=False)
     duration_mins    = Column(Integer, default=120)
     max_attendees    = Column(Integer, nullable=True)
@@ -497,6 +531,11 @@ class WebCommunityEvent(Base):
     recurrence_parent_id = Column(Integer, nullable=True)        # set on spawned instances
     is_cancelled     = Column(Boolean, default=False)
     webhook_sent     = Column(Boolean, default=False)
+    create_discord_event = Column(Boolean, default=False)
+    discord_guild_id = Column(String(32), nullable=True)
+    discord_scheduled_event_id = Column(String(32), nullable=True)
+    discord_sync_status = Column(String(20), nullable=True)
+    discord_sync_error = Column(String(500), nullable=True)
     created_at       = Column(BigInteger, nullable=False)
     updated_at       = Column(BigInteger, nullable=False)
 

@@ -1,0 +1,15 @@
+<form id="database-game-switcher" method="get" action="{% url 'questlog_web_soulslike_database' %}">
+  <label class="sr-only" for="database-game-select">Switch game database</label>
+  <select id="database-game-select" name="game" class="{% if database_game == 'err' %}focus:border-violet-500{% elif database_game == 'nrftw' %}focus:border-rose-500{% elif database_game == 'mortal_shell_2' %}focus:border-red-500{% elif database_game == 'remnant_2' %}focus:border-rose-400{% else %}focus:border-cyan-500{% endif %} min-w-48 rounded-lg border border-neutral-600 bg-neutral-900 px-3 py-2.5 text-sm font-bold text-neutral-100 focus:outline-none" aria-label="Switch game database" aria-describedby="database-game-select-help">
+    {% for option in database_game_options %}<option value="{{ option.key }}" {% if option.key == database_game %}selected{% endif %}>{{ option.label }}</option>{% endfor %}
+  </select>
+  <span id="database-game-select-help" class="sr-only">Selecting a game opens its database immediately.</span>
+</form>
+
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const gameSelect = document.getElementById('database-game-select');
+  const gameSwitcher = document.getElementById('database-game-switcher');
+  gameSelect?.addEventListener('change', () => gameSwitcher?.requestSubmit());
+})();
+</script>

@@ -17,15 +17,15 @@
 
   <!-- Tabs -->
   <div class="flex gap-2 px-6 mb-6 border-b border-neutral-800 overflow-x-auto">
-    <button onclick="switchTab('room')" id="tab-room"
+    <button data-csp-click="switchTab('room')" id="tab-room"
             class="px-5 py-3 font-medium text-white border-b-2 border-yellow-500 transition whitespace-nowrap text-sm">
       <i class="fas fa-hashtag mr-2"></i>Send to Room
     </button>
-    <button onclick="switchTab('dm')" id="tab-dm"
+    <button data-csp-click="switchTab('dm')" id="tab-dm"
             class="px-5 py-3 font-medium text-gray-400 hover:text-white border-b-2 border-transparent transition whitespace-nowrap text-sm">
       <i class="fas fa-envelope mr-2"></i>Direct Message
     </button>
-    <button onclick="switchTab('broadcast')" id="tab-broadcast"
+    <button data-csp-click="switchTab('broadcast')" id="tab-broadcast"
             class="px-5 py-3 font-medium text-gray-400 hover:text-white border-b-2 border-transparent transition whitespace-nowrap text-sm">
       <i class="fas fa-broadcast-tower mr-2"></i>Broadcast All Rooms
     </button>
@@ -55,7 +55,7 @@
             </div>
             <span class="text-sm text-gray-300">Send as formatted HTML</span>
           </label>
-          <button onclick="sendRoomMessage()"
+          <button data-csp-click="sendRoomMessage()"
                   class="bg-yellow-600 hover:bg-yellow-700 text-white text-sm font-semibold px-5 py-2 rounded-lg transition flex items-center gap-2">
             <i class="fas fa-paper-plane"></i> Send
           </button>
@@ -64,13 +64,13 @@
       <div class="mt-4 pt-4 border-t border-neutral-800">
         <p class="text-gray-500 text-xs mb-2">Quick HTML templates:</p>
         <div class="flex flex-wrap gap-2">
-          <button onclick="insertTemplate('announcement')"
+          <button data-csp-click="insertTemplate('announcement')"
                   class="text-xs text-gray-400 hover:text-white bg-neutral-800 hover:bg-neutral-700 px-2 py-1 rounded-lg transition">Announcement</button>
-          <button onclick="insertTemplate('bold')"
+          <button data-csp-click="insertTemplate('bold')"
                   class="text-xs text-gray-400 hover:text-white bg-neutral-800 hover:bg-neutral-700 px-2 py-1 rounded-lg transition">Bold text</button>
-          <button onclick="insertTemplate('list')"
+          <button data-csp-click="insertTemplate('list')"
                   class="text-xs text-gray-400 hover:text-white bg-neutral-800 hover:bg-neutral-700 px-2 py-1 rounded-lg transition">Bullet list</button>
-          <button onclick="insertTemplate('code')"
+          <button data-csp-click="insertTemplate('code')"
                   class="text-xs text-gray-400 hover:text-white bg-neutral-800 hover:bg-neutral-700 px-2 py-1 rounded-lg transition">Code block</button>
         </div>
       </div>
@@ -92,7 +92,7 @@
                     class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-3 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-blue-600 resize-none"></textarea>
         </div>
         <div class="flex justify-end">
-          <button onclick="sendDm()"
+          <button data-csp-click="sendDm()"
                   class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2 rounded-lg transition flex items-center gap-2">
             <i class="fas fa-paper-plane"></i> Send DM
           </button>
@@ -136,7 +136,7 @@
             </div>
             <span class="text-sm text-gray-300">Send as HTML</span>
           </label>
-          <button onclick="confirmBroadcast()"
+          <button data-csp-click="confirmBroadcast()"
                   class="bg-red-700 hover:bg-red-800 text-white text-sm font-semibold px-5 py-2 rounded-lg transition flex items-center gap-2">
             <i class="fas fa-broadcast-tower"></i> Broadcast
           </button>
@@ -154,7 +154,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const SPACE_ID_URL = '{{ space_id_url }}';
 const ROOMS = JSON.parse('{{ rooms_json|escapejs }}');
 let csMsgRoom = null;

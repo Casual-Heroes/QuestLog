@@ -15,7 +15,7 @@
       <p class="text-gray-400 mt-1">Configure bot behavior for {{ space_name }}</p>
     </div>
     <div class="flex gap-3 items-center">
-      <button onclick="saveSettings()" id="saveBtn"
+      <button data-csp-click="saveSettings()" id="saveBtn"
               class="bg-teal-600 hover:bg-teal-500 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-save mr-2"></i>Save Changes
       </button>
@@ -150,7 +150,7 @@
       </div>
       <div class="mt-4 pt-4 border-t border-neutral-800">
         <p class="text-gray-600 text-xs font-mono break-all">{{ space_id }}</p>
-        <button onclick="requestSync()"
+        <button data-csp-click="requestSync()"
                 class="mt-2 text-teal-400 hover:text-teal-300 text-sm transition flex items-center gap-2">
           <i class="fas fa-sync-alt"></i> Request Space Sync
         </button>
@@ -169,7 +169,7 @@
           <p class="text-white font-medium">Remove Space from Dashboard</p>
           <p class="text-gray-400 text-sm">Remove this space from QuestLog. The bot will remain in your rooms.</p>
         </div>
-        <button onclick="confirmRemove()"
+        <button data-csp-click="confirmRemove()"
                 class="bg-red-800 hover:bg-red-900 text-white px-4 py-2 rounded-lg font-medium transition text-sm whitespace-nowrap">
           Remove Space
         </button>
@@ -185,7 +185,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   // Format last sync timestamp
   const el = document.getElementById('lastSyncTime');

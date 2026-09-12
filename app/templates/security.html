@@ -6,7 +6,7 @@
 {% block og_description %}Responsible disclosure policy, bug bounty program, and safe harbour for security researchers at Casual Heroes.{% endblock %}
 
 {% block extra_css %}
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .sh-layout { display: grid; grid-template-columns: 260px 1fr; gap: 40px; max-width: 1100px; margin: 0 auto; padding: 40px 24px 80px; align-items: start; }
 .sh-sidebar { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #374151 transparent; }
 .sh-sidebar::-webkit-scrollbar { width: 4px; }
@@ -62,6 +62,14 @@
 .sh-body blockquote { margin: 20px 0; padding: 14px 18px; background: rgba(16,185,129,0.06); border-left: 3px solid #10b981; border-radius: 0 8px 8px 0; color: #d1d5db; }
 .sh-body blockquote p { margin: 0; }
 @media (max-width: 900px) { .sh-layout { grid-template-columns: 1fr; padding: 24px 16px 60px; gap: 0; } .sh-sidebar { display: none; } .sh-mobile-toc { display: block; } .sh-hero { flex-direction: column; text-align: center; padding: 24px 20px; gap: 12px; } }
+
+[data-csp-style-79e3fa2a12c7] { display:flex;gap:10px;margin-top:14px;flex-wrap:wrap; }
+[data-csp-style-9ce27c5f4f28] { display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.35);color:#6ee7b7;border-radius:8px;font-weight:600;font-size:0.82rem;text-decoration:none; }
+[data-csp-style-aee9f7b4c07c] { display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.2);color:#34d399;border-radius:8px;font-weight:600;font-size:0.82rem;text-decoration:none; }
+[data-csp-style-03b98c8fe5a3] { margin-top:60px;padding:28px 32px;background:linear-gradient(135deg,rgba(16,185,129,.08),rgba(5,150,105,.04));border:1px solid rgba(16,185,129,.2);border-radius:12px;text-align:center; }
+[data-csp-style-cd030ebc7c05] { font-size:1rem;font-weight:700;color:#e5e7eb;margin:0 0 8px; }
+[data-csp-style-ee1438a0a034] { color:#9ca3af;font-size:0.88rem;margin:0 0 18px; }
+[data-csp-style-cfa03b3602ad] { display:inline-flex;align-items:center;gap:8px;padding:10px 22px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.35);color:#6ee7b7;border-radius:8px;font-weight:600;font-size:0.88rem;text-decoration:none; }
 </style>
 {% endblock %}
 
@@ -78,11 +86,11 @@
       <div>
         <h1>Security &amp; Bug Bounty</h1>
         <p>Responsible disclosure policy for Casual Heroes. Found a vulnerability? We want to hear from you.</p>
-        <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
-          <a href="mailto:security@casual-heroes.com" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.35);color:#6ee7b7;border-radius:8px;font-weight:600;font-size:0.82rem;text-decoration:none;">
+        <div data-csp-style-79e3fa2a12c7>
+          <a href="mailto:security@casual-heroes.com" data-csp-style-9ce27c5f4f28>
             <i class="fas fa-envelope"></i> security@casual-heroes.com
           </a>
-          <a href="/security/hall-of-fame/" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.2);color:#34d399;border-radius:8px;font-weight:600;font-size:0.82rem;text-decoration:none;">
+          <a href="/security/hall-of-fame/" data-csp-style-aee9f7b4c07c>
             <i class="fas fa-trophy"></i> Hall of Fame
           </a>
         </div>
@@ -96,10 +104,10 @@
       {{ toc|safe }}
     </details>
     <div class="sh-body">{{ content|safe }}</div>
-    <div style="margin-top:60px;padding:28px 32px;background:linear-gradient(135deg,rgba(16,185,129,.08),rgba(5,150,105,.04));border:1px solid rgba(16,185,129,.2);border-radius:12px;text-align:center;">
-      <p style="font-size:1rem;font-weight:700;color:#e5e7eb;margin:0 0 8px;">Found something?</p>
-      <p style="color:#9ca3af;font-size:0.88rem;margin:0 0 18px;">Email us at security@casual-heroes.com. We respond within 3 business days.</p>
-      <a href="mailto:security@casual-heroes.com" style="display:inline-flex;align-items:center;gap:8px;padding:10px 22px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.35);color:#6ee7b7;border-radius:8px;font-weight:600;font-size:0.88rem;text-decoration:none;">
+    <div data-csp-style-03b98c8fe5a3>
+      <p data-csp-style-cd030ebc7c05>Found something?</p>
+      <p data-csp-style-ee1438a0a034>Email us at security@casual-heroes.com. We respond within 3 business days.</p>
+      <a href="mailto:security@casual-heroes.com" data-csp-style-cfa03b3602ad>
         <i class="fas fa-envelope"></i> Report a Vulnerability
       </a>
     </div>
@@ -108,13 +116,13 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
 (function() {
     var progressBar = document.getElementById('sh-progress');
     window.addEventListener('scroll', function() {
         var scrollTop = window.scrollY || document.documentElement.scrollTop;
         var docHeight = document.documentElement.scrollHeight - window.innerHeight;
-        progressBar.style.width = (docHeight > 0 ? (scrollTop / docHeight) * 100 : 0) + '%';
+        cspSetStyle(progressBar, 'width', (docHeight > 0 ? (scrollTop / docHeight) * 100 : 0) + '%');
     });
     var headings = document.querySelectorAll('.sh-body h2[id], .sh-body h3[id]');
     var tocLinks = document.querySelectorAll('.sh-sidebar .toc a');

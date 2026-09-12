@@ -4,31 +4,39 @@
 {% block title %}My Profile - QuestLog{% endblock %}
 
 {% block web_content %}
-<div x-data="{ tab: window.location.hash === '#library' ? 'library' : window.location.hash === '#connected' ? 'connected' : window.location.hash === '#edit' ? 'edit' : window.location.hash === '#achievements' ? 'achievements' : window.location.hash === '#dev' ? 'dev' : 'overview' }" class="max-w-4xl mx-auto px-4 pb-10">
+{% include "questlog_web/partials/profile_mobile_styles.html" %}
+{% include "questlog_web/partials/connected_account_styles.html" %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-5225e5b7d763] { width:0% }
+[data-csp-style-a13003aa01d9] { height:4.5rem }
+</style>
+
+<div x-data="{ tab: window.location.hash === '#library' ? 'library' : window.location.hash === '#connected' ? 'connected' : window.location.hash === '#edit' ? 'edit' : window.location.hash === '#content' ? 'content' : window.location.hash === '#achievements' ? 'achievements' : window.location.hash === '#dev' ? 'dev' : 'overview' }" class="ql-profile-page max-w-4xl mx-auto px-4 pb-10">
 
   <!-- ── Profile Header ─────────────────────────────────────────── -->
   <!-- Banner -->
-  <div class="relative rounded-xl overflow-hidden mb-0 h-36 bg-gradient-to-br from-indigo-900/60 via-purple-900/40 to-neutral-900">
+  <div class="ql-profile-banner relative rounded-xl overflow-hidden mb-0 h-36 bg-gradient-to-br from-indigo-900/60 via-purple-900/40 to-neutral-900">
     {% if web_user.banner_url %}
     <img src="{{ web_user.banner_url }}" alt="banner" class="w-full h-full object-cover absolute inset-0">
     {% endif %}
   </div>
 
   <!-- Avatar + name row -->
-  <div class="bg-neutral-900/80 border border-neutral-800 border-t-0 rounded-b-xl px-6 pb-5 mb-6">
-    <div class="flex items-end gap-4 -mt-10 mb-4">
+  <div class="ql-profile-card bg-neutral-900/80 border border-neutral-800 border-t-0 rounded-b-xl px-6 pb-5 mb-6">
+    <div class="ql-profile-identity-row flex items-end gap-4 -mt-10 mb-4">
       <!-- Avatar -->
       {% if web_user.avatar_url %}
       <img src="{{ web_user.avatar_url }}" alt="{{ web_user.username }}"
-           class="w-20 h-20 rounded-xl object-cover ring-4 {% if web_user.is_live %}ring-rose-500 shadow-[0_0_14px_#f43f5e]{% elif web_user.show_playing_status and web_user.current_game %}ring-cyan-400 shadow-[0_0_14px_#22d3ee]{% else %}ring-neutral-900{% endif %} flex-shrink-0">
+           class="ql-profile-avatar w-20 h-20 rounded-xl object-cover ring-4 {% if web_user.is_live %}ring-rose-500 shadow-[0_0_14px_#f43f5e]{% elif web_user.show_playing_status and web_user.current_game %}ring-cyan-400 shadow-[0_0_14px_#22d3ee]{% else %}ring-neutral-900{% endif %} flex-shrink-0">
       {% else %}
-      <div class="w-20 h-20 rounded-xl ring-4 {% if web_user.is_live %}ring-rose-500 shadow-[0_0_14px_#f43f5e]{% elif web_user.show_playing_status and web_user.current_game %}ring-cyan-400 shadow-[0_0_14px_#22d3ee]{% else %}ring-neutral-900{% endif %} flex-shrink-0 bg-indigo-600 flex items-center justify-center">
+      <div class="ql-profile-avatar w-20 h-20 rounded-xl ring-4 {% if web_user.is_live %}ring-rose-500 shadow-[0_0_14px_#f43f5e]{% elif web_user.show_playing_status and web_user.current_game %}ring-cyan-400 shadow-[0_0_14px_#22d3ee]{% else %}ring-neutral-900{% endif %} flex-shrink-0 bg-indigo-600 flex items-center justify-center">
         <span class="text-2xl font-bold text-white">{{ web_user.username|slice:":2"|upper }}</span>
       </div>
       {% endif %}
 
-      <div class="flex-1 min-w-0 pt-12">
-        <div class="flex flex-wrap items-center gap-2 mb-0.5">
+      <div class="ql-profile-copy flex-1 min-w-0 pt-12">
+        <div class="ql-profile-name-row flex flex-wrap items-center gap-2 mb-0.5">
           <h1 class="text-xl font-bold text-white">{{ web_user.display_name|default:web_user.username }}</h1>
           {% if web_user.is_admin %}<span class="px-2 py-0.5 bg-yellow-500/20 text-yellow-400 text-xs rounded-full font-medium"><i class="fas fa-crown mr-1"></i>Admin</span>{% endif %}
           {% if web_user.is_mod and not web_user.is_admin %}<span class="px-2 py-0.5 bg-blue-600/20 text-blue-400 text-xs rounded-full font-medium"><i class="fas fa-user-shield mr-1"></i>Mod</span>{% endif %}
@@ -40,7 +48,7 @@
         <p id="profile-rank-title" class="text-xs text-amber-400 font-medium mt-0.5"></p>
         {% if web_user.is_live %}
         <a href="{{ web_user.live_url }}" target="_blank" rel="noopener"
-           class="inline-flex items-center gap-1.5 text-rose-500 text-xs font-semibold mt-1 hover:text-rose-400">
+           class="ql-profile-status inline-flex items-center gap-1.5 text-rose-500 text-xs font-semibold mt-1 hover:text-rose-400">
           <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse flex-shrink-0"></span>
           Live on {{ web_user.live_platform|title }}{% if web_user.live_title %} &middot; {{ web_user.live_title|truncatechars:60 }}{% endif %}
         </a>
@@ -49,20 +57,20 @@
     </div>
 
     <!-- Stats row -->
-    <div class="flex flex-wrap gap-4 text-sm border-t border-neutral-800 pt-4 items-center">
-      <span class="text-white font-semibold">{{ web_user.post_count|default:"0" }} <span class="text-gray-500 font-normal">Posts</span></span>
-      <span class="text-white font-semibold">{{ web_user.follower_count|default:"0" }} <span class="text-gray-500 font-normal">Followers</span></span>
-      <span class="text-white font-semibold">{{ web_user.following_count|default:"0" }} <span class="text-gray-500 font-normal">Following</span></span>
-      <span class="text-white font-semibold">{{ web_user.hero_points|default:"0" }} <span class="text-gray-500 font-normal">Hero Points</span></span>
-      <span class="text-white font-semibold">Level {{ web_user.web_level|default:"1" }} <span class="text-gray-500 font-normal">/ {{ web_user.web_xp|default:"0" }} XP</span></span>
-      <!-- Legacy Mark badge -->
+    <div class="ql-profile-stats flex flex-wrap gap-4 text-sm border-t border-neutral-800 pt-4 items-center">
+      <span class="ql-profile-stat text-white font-semibold">{{ web_user.post_count|default:"0" }} <span class="ql-profile-stat-label text-gray-500 font-normal">Posts</span></span>
+      <span class="ql-profile-stat text-white font-semibold">{{ web_user.follower_count|default:"0" }} <span class="ql-profile-stat-label text-gray-500 font-normal">Followers</span></span>
+      <span class="ql-profile-stat text-white font-semibold">{{ web_user.following_count|default:"0" }} <span class="ql-profile-stat-label text-gray-500 font-normal">Following</span></span>
+      <span class="ql-profile-stat text-white font-semibold">{{ web_user.hero_points|default:"0" }} <span class="ql-profile-stat-label text-gray-500 font-normal">Hero Points</span></span>
+      <span class="ql-profile-stat text-white font-semibold">Level {{ web_user.web_level|default:"1" }} <span class="ql-profile-stat-label text-gray-500 font-normal">/ {{ web_user.web_xp|default:"0" }} XP</span></span>
+      <!-- Legacy Rank badge -->
       {% with t=web_user.legacy_tier|default:1 s=web_user.legacy_score|default:0 %}
-      <a href="{% url 'questlog_web_legacy' %}" class="flex items-center gap-1.5 hover:opacity-80 transition" title="Your Legacy Mark">
-        {% if t == 1 %}<img src="{% static 'img/legacy/Common.png' %}"    alt="Common"    class="w-5 h-5 object-contain"><span class="font-semibold text-gray-400">{{ s }}</span><span class="text-gray-500 font-normal">Common</span>
-        {% elif t == 2 %}<img src="{% static 'img/legacy/Rare.png' %}"    alt="Rare"      class="w-5 h-5 object-contain"><span class="font-semibold text-blue-400">{{ s }}</span><span class="text-gray-500 font-normal">Rare</span>
-        {% elif t == 3 %}<img src="{% static 'img/legacy/Epic.png' %}"    alt="Epic"      class="w-5 h-5 object-contain"><span class="font-semibold text-purple-400">{{ s }}</span><span class="text-gray-500 font-normal">Epic</span>
-        {% elif t == 4 %}<img src="{% static 'img/legacy/Legendary.png' %}" alt="Legendary" class="w-5 h-5 object-contain"><span class="font-semibold text-orange-400">{{ s }}</span><span class="text-gray-500 font-normal">Legendary</span>
-        {% elif t == 5 %}<img src="{% static 'img/legacy/Mythic.png' %}"  alt="Mythic"    class="w-5 h-5 object-contain"><span class="font-semibold text-yellow-400">{{ s }}</span><span class="text-gray-500 font-normal">Mythic</span>
+      <a href="{% url 'questlog_web_legacy' %}" class="ql-profile-stat ql-profile-legacy flex items-center gap-1.5 hover:opacity-80 transition" title="Your Legacy Rank">
+        {% if t == 1 %}<img src="{% static 'img/legacy/Common.png' %}"    alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-gray-400">{{ s }}</span><span class="text-gray-500 font-normal">Wanderer points</span>
+        {% elif t == 2 %}<img src="{% static 'img/legacy/Rare.png' %}"    alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-blue-400">{{ s }}</span><span class="text-gray-500 font-normal">Ranger points</span>
+        {% elif t == 3 %}<img src="{% static 'img/legacy/Epic.png' %}"    alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-purple-400">{{ s }}</span><span class="text-gray-500 font-normal">Warden points</span>
+        {% elif t == 4 %}<img src="{% static 'img/legacy/Legendary.png' %}" alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-orange-400">{{ s }}</span><span class="text-gray-500 font-normal">Champion points</span>
+        {% elif t == 5 %}<img src="{% static 'img/legacy/Mythic.png' %}"  alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-yellow-400">{{ s }}</span><span class="text-gray-500 font-normal">Ascendant points</span>
         {% endif %}
       </a>
       {% endwith %}
@@ -70,7 +78,7 @@
   </div>
 
   <!-- Tab bar -->
-  <div class="flex gap-1 mb-5 bg-neutral-900/50 border border-neutral-800 rounded-xl p-1">
+  <div class="ql-profile-tabs flex gap-1 mb-5 overflow-x-auto bg-neutral-900/50 border border-neutral-800 rounded-xl p-1">
     <button @click="tab='overview'; history.replaceState(null,'',location.pathname)"
             :class="tab==='overview' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
             class="flex-1 py-2 rounded-lg text-sm font-semibold transition">
@@ -85,8 +93,12 @@
       <i class="fas fa-layer-group mr-1.5"></i>Library</button>
     <button @click="tab='connected'; history.replaceState(null,'',location.pathname+'#connected')"
             :class="tab==='connected' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
-            class="flex-1 py-2 rounded-lg text-sm font-semibold transition">
+            class="flex-1 min-w-24 py-2 rounded-lg text-sm font-semibold transition">
       <i class="fas fa-link mr-1.5"></i>Connected</button>
+    <button @click="tab='content'; history.replaceState(null,'',location.pathname+'#content')"
+            :class="tab==='content' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
+            class="flex-1 min-w-24 py-2 rounded-lg text-sm font-semibold transition">
+      <i class="fas fa-folder-open mr-1.5"></i>My Content</button>
     <button @click="tab='achievements'; history.replaceState(null,'',location.pathname+'#achievements')"
             :class="tab==='achievements' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
             class="flex-1 py-2 rounded-lg text-sm font-semibold transition">
@@ -113,7 +125,7 @@
         <span id="xp-label" class="text-xs text-gray-400">{{ web_user.web_xp|default:"0" }} XP total</span>
       </div>
       <div class="w-full bg-neutral-800 rounded-full h-2.5">
-        <div id="xp-bar" class="bg-gradient-to-r from-yellow-500 to-amber-400 h-2.5 rounded-full transition-all duration-500" style="width:0%"></div>
+        <div id="xp-bar" class="bg-gradient-to-r from-yellow-500 to-amber-400 h-2.5 rounded-full transition-all duration-500" data-csp-style-5225e5b7d763></div>
       </div>
       <p id="xp-next-label" class="text-xs text-gray-500 mt-1.5"></p>
     </div>
@@ -129,7 +141,7 @@
         {% if playstyle_list %}
         <div class="flex items-center gap-2">
           <i class="fas fa-gamepad text-indigo-400 text-xs w-4 flex-shrink-0"></i>
-          <div class="flex flex-wrap gap-1">
+          <div class="ql-profile-tags flex flex-wrap gap-1">
             {% for s in playstyle_list %}
             <span class="px-2 py-0.5 bg-indigo-900/30 text-indigo-300 text-xs rounded">{{ s }}</span>
             {% endfor %}
@@ -139,7 +151,7 @@
         {% if gaming_platforms_list %}
         <div class="flex items-center gap-2">
           <i class="fas fa-desktop text-gray-500 text-xs w-4"></i>
-          <div class="flex flex-wrap gap-1">
+          <div class="ql-profile-tags flex flex-wrap gap-1">
             {% for p in gaming_platforms_list %}
             <span class="px-2 py-0.5 bg-neutral-700 text-gray-300 text-xs rounded">{{ p }}</span>
             {% endfor %}
@@ -149,7 +161,7 @@
         {% if favorite_genres_list %}
         <div class="flex items-center gap-2">
           <i class="fas fa-tag text-gray-500 text-xs w-4"></i>
-          <div class="flex flex-wrap gap-1">
+          <div class="ql-profile-tags flex flex-wrap gap-1">
             {% for g in favorite_genres_list %}
             <span class="px-2 py-0.5 bg-indigo-900/40 text-indigo-300 text-xs rounded">{{ g }}</span>
             {% endfor %}
@@ -182,21 +194,14 @@
         <button @click="tab='connected'; history.replaceState(null,'',location.pathname+'#connected')"
                 class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg transition">Manage</button>
       </div>
-      <div class="flex flex-wrap gap-2">
-        {% if web_user.steam_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-blue-900/30 border border-blue-800/40 rounded-lg text-xs text-blue-300"><i class="fab fa-steam"></i>Steam</span>{% endif %}
-        {% if web_user.discord_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-indigo-900/30 border border-indigo-800/40 rounded-lg text-xs text-indigo-300"><i class="fab fa-discord"></i>Discord</span>{% endif %}
-        {% if web_user.fluxer_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-purple-900/30 border border-purple-800/40 rounded-lg text-xs text-purple-300"><span class="font-bold">F</span>Fluxer</span>{% endif %}
-        {% if web_user.matrix_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-teal-900/30 border border-teal-800/40 rounded-lg text-xs text-teal-300"><i class="fas fa-comment-dots"></i>QuestChat</span>{% endif %}
-        {% if web_user.twitch_username %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-purple-900/30 border border-purple-800/40 rounded-lg text-xs text-purple-300"><i class="fab fa-twitch"></i>Twitch</span>{% endif %}
-        {% if not web_user.steam_id and not web_user.discord_id and not web_user.fluxer_id %}<p class="text-gray-600 text-xs">No accounts connected yet. <button @click="tab='connected'" class="text-indigo-400 hover:underline">Connect one</button></p>{% endif %}
-      </div>
-      <div class="flex flex-wrap gap-2">
-        {% if web_user.steam_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-blue-900/30 border border-blue-800/40 rounded-lg text-xs text-blue-300"><i class="fab fa-steam"></i>Steam</span>{% endif %}
-        {% if web_user.discord_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-indigo-900/30 border border-indigo-800/40 rounded-lg text-xs text-indigo-300"><i class="fab fa-discord"></i>Discord</span>{% endif %}
-        {% if web_user.fluxer_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-purple-900/30 border border-purple-800/40 rounded-lg text-xs text-purple-300"><span class="font-bold">F</span>Fluxer</span>{% endif %}
-        {% if web_user.matrix_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-teal-900/30 border border-teal-800/40 rounded-lg text-xs text-teal-300"><i class="fas fa-comment-dots"></i>QuestChat</span>{% endif %}
-        {% if web_user.twitch_username %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-purple-900/30 border border-purple-800/40 rounded-lg text-xs text-purple-300"><i class="fab fa-twitch"></i>Twitch</span>{% endif %}
-        {% if not web_user.steam_id and not web_user.discord_id and not web_user.fluxer_id %}<p class="text-gray-600 text-xs">No accounts connected yet. <button @click="tab='connected'" class="text-indigo-400 hover:underline">Connect one</button></p>{% endif %}
+      <div class="ql-profile-links flex flex-wrap gap-2">
+        {% for account in connected_account_summary %}
+        <span class="flex items-center gap-1.5 px-2.5 py-1 bg-neutral-800 border border-neutral-700 rounded-lg text-xs text-gray-300">
+          {% if account.icon_class %}<i class="{{ account.icon_class }}"></i>{% else %}<strong>{{ account.icon_text }}</strong>{% endif %}{{ account.name }}
+        </span>
+        {% empty %}
+        <p class="text-gray-600 text-xs">No accounts connected yet. <button @click="tab='connected'" class="text-indigo-400 hover:underline">Connect one</button></p>
+        {% endfor %}
       </div>
     </div>
 
@@ -213,7 +218,7 @@
         <input id="inviteLinkInput" type="text" readonly
                class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-gray-300 focus:outline-none"
                value="Loading…">
-        <button onclick="copyInviteLink()"
+        <button data-csp-click="copyInviteLink()"
                 class="flex-shrink-0 bg-orange-600 hover:bg-orange-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2">
           <i class="fas fa-copy" id="copyIcon"></i><span id="copyLabel">Copy</span>
         </button>
@@ -255,19 +260,19 @@
           <div class="sm:col-span-2">
             <label class="text-xs text-gray-400 mb-1 block">Profile Picture</label>
             <div class="flex flex-wrap items-center gap-2 mb-2">
-              <input type="file" id="avatarFileInput" accept="image/*" class="hidden" onchange="uploadAvatarFile(this)">
-              <button type="button" onclick="document.getElementById('avatarFileInput').click()"
+              <input type="file" id="avatarFileInput" accept="image/*" class="hidden" data-csp-change="uploadAvatarFile(this)">
+              <button type="button" data-open-file-input="avatarFileInput"
                       class="bg-neutral-700 hover:bg-neutral-600 text-white px-3 py-1.5 rounded-lg text-xs transition">
                 <i class="fas fa-upload mr-1"></i>Upload
               </button>
               {% if web_user.steam_avatar %}
-              <button type="button" onclick="pullAvatar('steam')"
+              <button type="button" data-csp-click="pullAvatar('steam')"
                       class="flex items-center gap-1.5 bg-blue-900/30 hover:bg-blue-900/50 border border-blue-800/40 text-blue-300 px-3 py-1.5 rounded-lg text-xs transition">
                 <i class="fab fa-steam"></i>Use Steam
               </button>
               {% endif %}
               {% if web_user.discord_id %}
-              <button type="button" onclick="pullAvatar('discord')"
+              <button type="button" data-csp-click="pullAvatar('discord')"
                       class="flex items-center gap-1.5 bg-indigo-900/30 hover:bg-indigo-900/50 border border-indigo-800/40 text-indigo-300 px-3 py-1.5 rounded-lg text-xs transition">
                 <i class="fab fa-discord"></i>Use Discord
               </button>
@@ -276,10 +281,34 @@
             </div>
             <input type="url" id="pe-avatarUrl" value="{{ web_user.avatar_url|default:'' }}"
                    placeholder="Or paste a URL directly..."
-                   oninput="previewAvatar(this.value)"
+                   data-csp-input="previewAvatar(this.value)"
                    class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-blue-500 focus:outline-none">
           </div>
         </div>
+      </div>
+      <div class="border-t border-neutral-800 pt-4">
+        <label class="text-xs text-gray-400 mb-2 block">Profile Banner</label>
+        <div id="bannerPreviewWrap" class="h-24 w-full overflow-hidden rounded-xl border border-neutral-700 bg-neutral-800 mb-3">
+          {% if web_user.banner_url %}
+          <img id="bannerPreview" src="{{ web_user.banner_url }}" alt="Profile banner" class="h-full w-full object-cover">
+          {% else %}
+          <div id="bannerPreview" class="h-full w-full bg-gradient-to-r from-indigo-950 via-neutral-900 to-purple-950"></div>
+          {% endif %}
+        </div>
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+          <input type="file" id="bannerFileInput" accept="image/jpeg,image/png,image/gif,image/webp"
+                 class="hidden" data-csp-change="uploadBannerFile(this)">
+          <button type="button" data-open-file-input="bannerFileInput"
+                  class="bg-neutral-700 hover:bg-neutral-600 text-white px-3 py-1.5 rounded-lg text-xs transition">
+            <i class="fas fa-upload mr-1"></i>Upload Banner
+          </button>
+          <span class="text-[11px] text-gray-600">JPEG, PNG, GIF, or WebP. Maximum 5 MB.</span>
+          <span id="bannerUploadStatus" class="text-xs text-gray-500"></span>
+        </div>
+        <input type="url" id="pe-bannerUrl" value="{{ web_user.banner_url|default:'' }}"
+               placeholder="Or paste a banner URL directly..."
+               data-csp-input="previewBanner(this.value)"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-blue-500 focus:outline-none">
       </div>
     </div>
 
@@ -360,17 +389,17 @@
         </label>
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="showSteamProfile" {% if web_user.show_steam_profile %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-green-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-green-500">
           <p class="text-white text-sm">Show my Steam profile link on my public profile</p>
         </label>
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="showActivity" {% if web_user.show_activity %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-green-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-green-500">
           <p class="text-white text-sm">Show my recent activity (groups joined, etc.)</p>
         </label>
         <label class="flex items-center gap-3 cursor-pointer p-3 rounded-xl border border-indigo-500/20 bg-indigo-500/5 hover:bg-indigo-500/10 transition">
           <input type="checkbox" id="allowMessages" {% if web_user.allow_messages %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-indigo-500 flex-shrink-0">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-indigo-500 flex-shrink-0">
           <div>
             <p class="text-white text-sm font-medium flex items-center gap-2">
               <i class="fas fa-envelope text-indigo-400 text-xs"></i>
@@ -382,7 +411,7 @@
         {% if web_user.is_hero %}
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="showAsChampion" {% if web_user.show_as_champion %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-amber-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-amber-500">
           <div>
             <p class="text-white text-sm"><i class="fas fa-shield-alt text-amber-400 mr-1"></i>List me on the public Champions page</p>
             <p class="text-gray-500 text-xs">Show your name in the Champions credits on the support page.</p>
@@ -403,32 +432,32 @@
       <div class="space-y-3 mb-5">
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="notifyFollows" {% if web_user.notify_follows %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
           <p class="text-white text-sm">Someone follows me</p>
         </label>
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="notifyLikes" {% if web_user.notify_likes %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
           <p class="text-white text-sm">Someone likes my post</p>
         </label>
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="notifyComments" {% if web_user.notify_comments %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
           <p class="text-white text-sm">Someone comments on my post</p>
         </label>
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="notifyCommentLikes" {% if web_user.notify_comment_likes %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
           <p class="text-white text-sm">Someone likes my comment</p>
         </label>
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="notifyShares" {% if web_user.notify_shares %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
           <p class="text-white text-sm">Someone shares my post</p>
         </label>
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="notifyMentions" {% if web_user.notify_mentions %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
           <p class="text-white text-sm">Someone mentions me</p>
         </label>
       </div>
@@ -438,27 +467,27 @@
       <div class="space-y-3 mb-5">
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="notifyLfgJoin" {% if web_user.notify_lfg_join %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
           <p class="text-white text-sm">Someone joins my LFG group</p>
         </label>
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="notifyLfgLeave" {% if web_user.notify_lfg_leave %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
           <p class="text-white text-sm">Someone leaves my LFG group</p>
         </label>
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="notifyLfgFull" {% if web_user.notify_lfg_full %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
           <p class="text-white text-sm">My LFG group is full</p>
         </label>
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="notifyLfgGameOwned" {% if web_user.notify_lfg_game_owned %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
           <p class="text-white text-sm">LFG group created for a game I own <span class="text-xs text-gray-500">(requires Steam library linked)</span></p>
         </label>
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="notifyNowPlaying" {% if web_user.notify_now_playing %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
           <p class="text-white text-sm">Friends start playing a game I play</p>
         </label>
       </div>
@@ -468,17 +497,17 @@
       <div class="space-y-3">
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="notifyGiveaways" {% if web_user.notify_giveaways %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
           <p class="text-white text-sm">Giveaway results and updates</p>
         </label>
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="notifyCommunity" {% if web_user.notify_community_join %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
           <p class="text-white text-sm">New member joins my community</p>
         </label>
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="notifyLevelUp" {% if web_user.notify_level_up %}checked{% endif %}
-                 onchange="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
+                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-yellow-500">
           <p class="text-white text-sm">Level up <span class="text-gray-500 text-xs">(XP milestones)</span></p>
         </label>
       </div>
@@ -486,7 +515,7 @@
 
     <!-- Save -->
     <div class="flex justify-end">
-      <button id="pe-save" onclick="saveProfile()"
+      <button id="pe-save" data-csp-click="saveProfile()"
               class="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3 rounded-lg font-semibold text-sm transition">
         <i class="fas fa-save mr-2"></i>Save Changes
       </button>
@@ -499,11 +528,11 @@
       <h2 class="text-base font-semibold text-white mb-1"><i class="fas fa-shield-alt text-indigo-400 mr-2"></i>Your Data</h2>
       <p class="text-gray-400 text-sm mb-4">Your data is yours. Download a full copy or permanently delete your account.</p>
       <div class="flex flex-wrap gap-3">
-        <button onclick="downloadMyData()" id="downloadBtn"
+        <button data-csp-click="downloadMyData()" id="downloadBtn"
                 class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
           <i class="fas fa-download"></i>Download My Data
         </button>
-        <button onclick="confirmDeleteAccount()"
+        <button data-csp-click="confirmDeleteAccount()"
                 class="flex items-center gap-2 bg-red-900/40 hover:bg-red-800/60 text-red-400 border border-red-700/40 px-4 py-2 rounded-lg text-sm font-medium transition">
           <i class="fas fa-trash-alt"></i>Delete My Account
         </button>
@@ -527,7 +556,51 @@
 
     <!-- Connected Accounts -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-5">
-      <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3"><i class="fas fa-link text-indigo-400 mr-1"></i>Connected Accounts</h3>
+      <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider"><i class="fas fa-link text-indigo-400 mr-1"></i>Connected Accounts</h3>
+      <p class="text-xs text-gray-500 mt-1 mb-5">Your QuestLog is the main account. These connections bring in the games, communities, or channels you choose.</p>
+
+      <div class="ql-connection-groups">
+        {% for group in connected_account_groups %}
+        <section>
+          <div class="ql-connection-group-head">
+            <h3>{{ group.label }}</h3>
+            <p>{{ group.description }}</p>
+          </div>
+          <div class="ql-connection-list">
+            {% for account in group.accounts %}
+              {% include "questlog_web/partials/connected_account_card.html" with account=account %}
+            {% endfor %}
+          </div>
+        </section>
+        {% endfor %}
+      </div>
+
+      <section class="ql-community-links">
+        <div class="ql-community-links-head">
+          <h3>Community links</h3>
+          <p>These are links shown on your profile. They do not sign in, sync data, or connect an account.</p>
+        </div>
+        <div class="ql-community-link-grid">
+          <div class="ql-community-link-card">
+            <header><i class="fas fa-paw"></i><strong>Stoat invite</strong></header>
+            <input type="url" id="stoatInviteInput" value="{{ web_user.revolt_url|default:'' }}" placeholder="https://stoat.gg/invite/...">
+            <div class="ql-community-link-actions">
+              <button data-csp-click="saveCommunityLink('revolt_url', 'stoatInviteInput', this)">Save link</button>
+              {% if web_user.revolt_url %}<button class="remove" data-csp-click="clearCommunityLink('revolt_url', 'stoatInviteInput', this)">Remove</button>{% endif %}
+            </div>
+          </div>
+          <div class="ql-community-link-card">
+            <header><i class="fas fa-leaf"></i><strong>Root invite</strong></header>
+            <input type="url" id="rootInviteInput" value="{{ web_user.root_url|default:'' }}" placeholder="https://rootapp.gg/invite/...">
+            <div class="ql-community-link-actions">
+              <button data-csp-click="saveCommunityLink('root_url', 'rootInviteInput', this)">Save link</button>
+              {% if web_user.root_url %}<button class="remove" data-csp-click="clearCommunityLink('root_url', 'rootInviteInput', this)">Remove</button>{% endif %}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {% comment %}Legacy hard-coded account list retained temporarily for migration reference.
       <div class="space-y-2">
         <!-- Steam -->
         <div class="bg-neutral-800/50 rounded-lg overflow-hidden">
@@ -542,7 +615,7 @@
             {% if web_user.steam_id %}
             <div class="flex items-center gap-3">
               <span class="text-green-400 text-xs"><i class="fas fa-check-circle mr-1"></i>Connected</span>
-              <form method="post" action="{% url 'questlog_web_steam_unlink' %}" onsubmit="return confirm('Disconnect Steam? You can re-link anytime.');" class="inline">
+              <form method="post" action="{% url 'questlog_web_steam_unlink' %}" data-confirm="Disconnect Steam? You can re-link anytime." class="inline">
                 {% csrf_token %}
                 <button type="submit" class="text-red-400 hover:text-red-300 text-xs font-medium transition">Disconnect</button>
               </form>
@@ -557,22 +630,22 @@
             <div class="space-y-1.5">
               <label class="flex items-center gap-2 cursor-pointer group">
                 <input type="checkbox" id="trackAchievements" {% if web_user.track_achievements %}checked{% endif %}
-                       onchange="saveSteamPrefs()" class="rounded bg-neutral-700 border-neutral-600 text-yellow-500">
+                       data-csp-change="saveSteamPrefs()" class="rounded bg-neutral-700 border-neutral-600 text-yellow-500">
                 <span class="text-xs text-gray-300 group-hover:text-white transition">Track achievements <span class="text-yellow-500">+5 XP each</span></span>
               </label>
               <label class="flex items-center gap-2 cursor-pointer group">
                 <input type="checkbox" id="trackHoursPlayed" {% if web_user.track_hours_played %}checked{% endif %}
-                       onchange="saveSteamPrefs()" class="rounded bg-neutral-700 border-neutral-600 text-yellow-500">
+                       data-csp-change="saveSteamPrefs()" class="rounded bg-neutral-700 border-neutral-600 text-yellow-500">
                 <span class="text-xs text-gray-300 group-hover:text-white transition">Track hours played <span class="text-yellow-500">+1 XP / hour</span></span>
               </label>
               <label class="flex items-center gap-2 cursor-pointer group">
                 <input type="checkbox" id="showPlayingStatus" {% if web_user.show_playing_status %}checked{% endif %}
-                       onchange="saveSteamPrefs()" class="rounded bg-neutral-700 border-neutral-600 text-cyan-500">
+                       data-csp-change="saveSteamPrefs()" class="rounded bg-neutral-700 border-neutral-600 text-cyan-500">
                 <span class="text-xs text-gray-300 group-hover:text-white transition">Show currently playing game <span class="text-cyan-400">neon glow</span></span>
               </label>
               <label class="flex items-center gap-2 cursor-pointer group">
                 <input type="checkbox" id="trackGameLaunches" {% if web_user.track_game_launches %}checked{% endif %}
-                       onchange="saveSteamPrefs()" class="rounded bg-neutral-700 border-neutral-600 text-yellow-500">
+                       data-csp-change="saveSteamPrefs()" class="rounded bg-neutral-700 border-neutral-600 text-yellow-500">
                 <span class="text-xs text-gray-300 group-hover:text-white transition">Earn XP when launching a game <span class="text-yellow-500">+2 XP</span> <span class="text-gray-500">(30 min cooldown)</span></span>
               </label>
               {# fluxer_sync_custom_status: hidden until Fluxer exposes a write scope for custom status #}
@@ -581,7 +654,7 @@
               <p class="text-xs text-gray-400 mb-1.5 flex items-center gap-1"><i class="fas fa-dice text-blue-400 text-xs"></i>SteamQuest</p>
               <label class="flex items-center gap-2 cursor-pointer group">
                 <input type="checkbox" id="shareSteamLibrary" {% if web_user.share_steam_library %}checked{% endif %}
-                       onchange="saveSteamPrefs()" class="rounded bg-neutral-700 border-neutral-600 text-blue-500">
+                       data-csp-change="saveSteamPrefs()" class="rounded bg-neutral-700 border-neutral-600 text-blue-500">
                 <span class="text-xs text-gray-300 group-hover:text-white transition">Share my library <span class="text-blue-400">- let members see if you own the same game</span></span>
               </label>
               <p id="steamLibraryWarning" class="hidden mt-1.5 text-xs text-yellow-400 flex items-start gap-1.5">
@@ -605,7 +678,7 @@
           {% if web_user.discord_id %}
           <div class="flex items-center gap-3">
             <span class="text-green-400 text-xs"><i class="fas fa-check-circle mr-1"></i>Connected</span>
-            <form method="post" action="{% url 'questlog_web_discord_unlink' %}" onsubmit="return confirm('Disconnect Discord?');" class="inline">
+            <form method="post" action="{% url 'questlog_web_discord_unlink' %}" data-confirm="Disconnect Discord?" class="inline">
               {% csrf_token %}
               <button type="submit" class="text-red-400 hover:text-red-300 text-xs font-medium transition">Disconnect</button>
             </form>
@@ -626,34 +699,13 @@
           {% if web_user.fluxer_id %}
           <div class="flex items-center gap-3">
             <span class="text-green-400 text-xs"><i class="fas fa-check-circle mr-1"></i>Connected</span>
-            <form method="post" action="{% url 'questlog_web_fluxer_unlink' %}" onsubmit="return confirm('Disconnect Fluxer?');" class="inline">
+            <form method="post" action="{% url 'questlog_web_fluxer_unlink' %}" data-confirm="Disconnect Fluxer?" class="inline">
               {% csrf_token %}
               <button type="submit" class="text-red-400 hover:text-red-300 text-xs font-medium transition">Disconnect</button>
             </form>
           </div>
           {% else %}
           <a href="{% url 'questlog_web_fluxer_link' %}" class="text-xs bg-purple-700 hover:bg-purple-600 text-white px-3 py-1.5 rounded-lg transition">Connect</a>
-          {% endif %}
-        </div>
-        <!-- Matrix / QuestChat -->
-        <div class="flex items-center justify-between p-3 bg-neutral-800/50 rounded-lg">
-          <div class="flex items-center gap-3">
-            <i class="fas fa-comment-dots text-xl text-teal-400"></i>
-            <div>
-              <p class="text-white text-sm font-medium">QuestChat (Matrix)</p>
-              {% if web_user.matrix_id %}<p class="text-xs text-gray-400">{{ web_user.matrix_id }}</p>{% else %}<p class="text-xs text-gray-500">Not connected</p>{% endif %}
-            </div>
-          </div>
-          {% if web_user.matrix_id %}
-          <div class="flex items-center gap-3">
-            <span class="text-green-400 text-xs"><i class="fas fa-check-circle mr-1"></i>Connected</span>
-            <form method="post" action="{% url 'questlog_web_matrix_unlink' %}" onsubmit="return confirm('Disconnect QuestChat account?');" class="inline">
-              {% csrf_token %}
-              <button type="submit" class="text-red-400 hover:text-red-300 text-xs font-medium transition">Disconnect</button>
-            </form>
-          </div>
-          {% else %}
-          <a href="{% url 'questlog_web_matrix_link' %}" class="text-xs bg-teal-700 hover:bg-teal-600 text-white px-3 py-1.5 rounded-lg transition">Connect</a>
           {% endif %}
         </div>
         <!-- Stoat -->
@@ -674,10 +726,10 @@
             <input type="url" id="stoatInviteInput" value="{{ web_user.revolt_url|default:'' }}"
                    placeholder="https://stoat.gg/invite/..."
                    class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-orange-500 focus:outline-none">
-            <button onclick="saveCommunityLink('revolt_url', 'stoatInviteInput', this)"
+            <button data-csp-click="saveCommunityLink('revolt_url', 'stoatInviteInput', this)"
                     class="mt-2 text-xs bg-orange-600/30 hover:bg-orange-600/50 text-orange-300 border border-orange-700/50 px-3 py-1.5 rounded-lg transition">Save</button>
             {% if web_user.revolt_url %}
-            <button onclick="clearCommunityLink('revolt_url', 'stoatInviteInput', this)"
+            <button data-csp-click="clearCommunityLink('revolt_url', 'stoatInviteInput', this)"
                     class="mt-2 ml-2 text-xs text-red-400 hover:text-red-300 transition">Remove</button>
             {% endif %}
           </div>
@@ -698,12 +750,12 @@
           </div>
           <div class="border-t border-neutral-700/50 px-4 py-3 bg-neutral-900/30">
             <input type="url" id="rootInviteInput" value="{{ web_user.root_url|default:'' }}"
-                   placeholder="https://rootapp.io/invite/..."
+                   placeholder="https://rootapp.gg/invite/..."
                    class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-rose-500 focus:outline-none">
-            <button onclick="saveCommunityLink('root_url', 'rootInviteInput', this)"
+            <button data-csp-click="saveCommunityLink('root_url', 'rootInviteInput', this)"
                     class="mt-2 text-xs bg-rose-600/30 hover:bg-rose-600/50 text-rose-300 border border-rose-700/50 px-3 py-1.5 rounded-lg transition">Save</button>
             {% if web_user.root_url %}
-            <button onclick="clearCommunityLink('root_url', 'rootInviteInput', this)"
+            <button data-csp-click="clearCommunityLink('root_url', 'rootInviteInput', this)"
                     class="mt-2 ml-2 text-xs text-red-400 hover:text-red-300 transition">Remove</button>
             {% endif %}
           </div>
@@ -809,6 +861,7 @@
           {% endif %}
         {% endif %}
       </div>
+      {% endcomment %}
 
       {% if user_communities|length >= 1 %}
       <!-- Primary Community picker -->
@@ -820,7 +873,7 @@
         <div id="primaryCommunityContainer"></div>
         <p id="primaryCommunityStatus" class="text-xs mt-1.5 hidden"></p>
       </div>
-      <script>
+      <script nonce="{{ request.csp_nonce }}">
       document.addEventListener('DOMContentLoaded', function() {
         const communityItems = [
           {value: '', label: 'None'},
@@ -846,6 +899,10 @@
   <!-- ══════════════════════════════════════════════════════════════ -->
   <!-- ACHIEVEMENTS TAB                                               -->
   <!-- ══════════════════════════════════════════════════════════════ -->
+  <div x-show="tab==='content'" class="space-y-5">
+    {% include "questlog_web/partials/profile_activity.html" with activity_prefix="owner-profile-activity" manage_mode=True %}
+  </div>
+
   <div x-show="tab==='achievements'" class="space-y-5">
 
     <!-- Site Achievements -->
@@ -864,7 +921,7 @@
           </div>
         </div>
 
-        <!-- Legacy Mark -->
+        <!-- Legacy Rank -->
         <div class="bg-neutral-800/60 rounded-lg p-4 flex items-center gap-3">
           <div class="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center flex-shrink-0">
             {% with t=web_user.legacy_tier|default:1 %}
@@ -882,7 +939,7 @@
               {% if t == 1 %}Wanderer{% elif t == 2 %}Ranger{% elif t == 3 %}Warden{% elif t == 4 %}Champion{% elif t == 5 %}Ascendant{% endif %}
             </p>
             {% endwith %}
-            <p class="text-gray-400 text-xs">{{ web_user.legacy_score|default:"0" }} Legacy Score</p>
+            <p class="text-gray-400 text-xs">{{ web_user.legacy_score|default:"0" }} Legacy Rank points</p>
           </div>
         </div>
 
@@ -925,7 +982,7 @@
           <span class="text-gray-300 text-sm truncate mr-3">{{ r.name }}</span>
           <div class="flex items-center gap-2 flex-shrink-0">
             {% if r.xp %}<span class="text-yellow-400 text-xs font-medium">+{{ r.xp }} XP</span>{% endif %}
-            {% if r.legacy %}<span class="text-purple-400 text-xs font-medium">+{{ r.legacy }} Legacy</span>{% endif %}
+            {% if r.legacy %}<span class="text-purple-400 text-xs font-medium">+{{ r.legacy }} Rank Points</span>{% endif %}
           </div>
         </div>
         {% endfor %}
@@ -956,7 +1013,7 @@
             <p class="text-xs text-gray-600 mt-0.5">Pin up to 10 achievements on your public profile</p>
           </div>
         </div>
-        <button id="ach-sync-btn" onclick="syncAchievements()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-700 hover:bg-neutral-600 text-gray-200 transition flex items-center gap-1.5">
+        <button id="ach-sync-btn" data-csp-click="syncAchievements()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-700 hover:bg-neutral-600 text-gray-200 transition flex items-center gap-1.5">
           <i class="fab fa-steam"></i> Sync Achievements
         </button>
       </div>
@@ -991,7 +1048,7 @@
       <div class="border-t border-neutral-800 pt-4 mb-4">
         <div class="flex items-center justify-between mb-2">
           <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Pinned to Profile</p>
-          <button onclick="saveShowcase()" id="showcase-save-btn" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">Save Showcase</button>
+          <button data-csp-click="saveShowcase()" id="showcase-save-btn" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">Save Showcase</button>
         </div>
         <div id="showcase-pinned" class="flex flex-wrap gap-2 min-h-[52px]">
           <div class="text-gray-600 text-xs flex items-center gap-2"><i class="fas fa-spinner fa-spin"></i>Loading...</div>
@@ -1012,9 +1069,9 @@
         </div>
         <!-- Pagination -->
         <div id="ach-pagination" class="flex items-center justify-between mt-3 hidden">
-          <button id="ach-prev-btn" onclick="loadAchievements(achPage-1)" class="px-3 py-1.5 text-xs bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded-lg transition disabled:opacity-40">Prev</button>
+          <button id="ach-prev-btn" data-csp-click="loadAchievements(achPage-1)" class="px-3 py-1.5 text-xs bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded-lg transition disabled:opacity-40">Prev</button>
           <span id="ach-page-info" class="text-xs text-gray-500"></span>
-          <button id="ach-next-btn" onclick="loadAchievements(achPage+1)" class="px-3 py-1.5 text-xs bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded-lg transition disabled:opacity-40">Next</button>
+          <button id="ach-next-btn" data-csp-click="loadAchievements(achPage+1)" class="px-3 py-1.5 text-xs bg-neutral-700 hover:bg-neutral-600 text-gray-300 rounded-lg transition disabled:opacity-40">Next</button>
         </div>
       </div>
     </div>
@@ -1039,9 +1096,9 @@
     <div class="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
       <div class="flex items-center gap-4 p-5 border-b border-neutral-800">
         {% if game.cover_url %}
-        <img src="{{ game.cover_url }}" alt="{{ game.name }}" class="w-14 rounded-xl object-cover flex-shrink-0" style="height:4.5rem">
+        <img src="{{ game.cover_url }}" alt="{{ game.name }}" class="w-14 rounded-xl object-cover flex-shrink-0" data-csp-style-a13003aa01d9>
         {% else %}
-        <div class="w-14 rounded-xl bg-neutral-800 flex items-center justify-center flex-shrink-0" style="height:4.5rem">
+        <div class="w-14 rounded-xl bg-neutral-800 flex items-center justify-center flex-shrink-0" data-csp-style-a13003aa01d9>
           <i class="fas fa-gamepad text-gray-600 text-xl"></i>
         </div>
         {% endif %}
@@ -1055,10 +1112,10 @@
           <p class="text-xs text-amber-400/80 font-semibold"><i class="fas fa-rocket mr-1"></i>Indie Heroes</p>
         </div>
         <div class="flex gap-2 flex-shrink-0">
-          <a href="/ql/indie-heroes/{{ game.slug }}/" class="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-gray-300 hover:text-white text-xs font-semibold rounded-lg transition">
+          <a href="/indie-heroes/{{ game.slug }}/" class="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-gray-300 hover:text-white text-xs font-semibold rounded-lg transition">
             <i class="fas fa-external-link-alt mr-1"></i>View Page
           </a>
-          <a href="/ql/indie-heroes/{{ game.slug }}/#manage" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition">
+          <a href="/indie-heroes/{{ game.slug }}/#manage" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition">
             <i class="fas fa-pen mr-1"></i>Edit Dev Profile
           </a>
         </div>
@@ -1072,7 +1129,7 @@
         {% else %}
         <div class="text-center py-5 border border-dashed border-neutral-700 rounded-xl">
           <p class="text-xs text-gray-600 mb-2">No dev bio yet - tell the community about yourself and your game</p>
-          <a href="/ql/indie-heroes/{{ game.slug }}/#manage" class="text-xs text-indigo-400 hover:text-indigo-300 transition font-semibold">Fill out your dev profile &rarr;</a>
+          <a href="/indie-heroes/{{ game.slug }}/#manage" class="text-xs text-indigo-400 hover:text-indigo-300 transition font-semibold">Fill out your dev profile &rarr;</a>
         </div>
         {% endif %}
         {% if game.dev_devlog %}
@@ -1133,7 +1190,7 @@
           <p class="text-xs text-gray-500">Update your pitch and link, then resubmit for review.</p>
           <textarea id="resubPitch_{{ sub.slug }}" rows="3" class="w-full bg-neutral-800 border border-neutral-700 text-gray-200 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-indigo-500 resize-none" placeholder="Updated pitch (what is your game about?)">{{ sub.submission_pitch }}</textarea>
           <input id="resubLink_{{ sub.slug }}" type="url" value="{{ sub.submission_link }}" class="w-full bg-neutral-800 border border-neutral-700 text-gray-200 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-indigo-500" placeholder="Steam or itch.io URL">
-          <button onclick="submitResubmit('{{ sub.slug }}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition">
+          <button data-csp-click="submitResubmit('{{ sub.slug }}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition">
             <i class="fas fa-redo mr-1"></i>Resubmit for Review
           </button>
           <span id="resubMsg_{{ sub.slug }}" class="text-xs ml-2 hidden"></span>
@@ -1149,7 +1206,7 @@
 
     <!-- Submit another project -->
     <div class="text-center pt-2">
-      <button onclick="document.getElementById('devSubmitModal').classList.remove('hidden')"
+      <button data-open-modal="devSubmitModal"
               class="inline-flex items-center gap-2 px-4 py-2.5 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 hover:border-indigo-500 text-gray-300 hover:text-white text-sm font-semibold rounded-xl transition">
         <i class="fas fa-plus-circle text-indigo-400"></i>Submit Another Project
       </button>
@@ -1158,11 +1215,11 @@
 
   <!-- Dev Submit Modal -->
   <div id="devSubmitModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
-    <div class="absolute inset-0 bg-black/70" onclick="document.getElementById('devSubmitModal').classList.add('hidden')"></div>
+    <div class="absolute inset-0 bg-black/70" data-close-modal="devSubmitModal"></div>
     <div class="relative bg-neutral-900 border border-neutral-700 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between mb-1">
         <h3 class="text-lg font-bold text-white"><i class="fas fa-rocket text-indigo-400 mr-2"></i>Submit a Project</h3>
-        <button onclick="document.getElementById('devSubmitModal').classList.add('hidden')" class="text-gray-500 hover:text-white text-xl leading-none">&times;</button>
+        <button data-close-modal="devSubmitModal" class="text-gray-500 hover:text-white text-xl leading-none">&times;</button>
       </div>
       <p class="text-xs text-gray-400">We review all submissions to make sure they're a good fit for our community. No adult content, no spam.</p>
       <div class="space-y-3">
@@ -1181,8 +1238,8 @@
       </div>
       <div id="devSubmitError" class="hidden text-xs text-red-400 bg-red-900/20 border border-red-800/40 rounded-lg px-3 py-2"></div>
       <div class="flex gap-3 pt-1">
-        <button onclick="document.getElementById('devSubmitModal').classList.add('hidden')" class="flex-1 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm font-semibold rounded-xl transition">Cancel</button>
-        <button onclick="submitDevProject()" id="devSubmitBtn" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Submit for Review</button>
+        <button data-close-modal="devSubmitModal" class="flex-1 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm font-semibold rounded-xl transition">Cancel</button>
+        <button data-csp-click="submitDevProject()" id="devSubmitBtn" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Submit for Review</button>
       </div>
     </div>
   </div>
@@ -1204,9 +1261,9 @@
     <input type="text" id="deleteConfirmInput" placeholder="Type DELETE here"
            class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm mb-4 focus:border-red-500 focus:outline-none">
     <div class="flex gap-3">
-      <button onclick="document.getElementById('deleteModal').classList.add('hidden')"
+      <button data-close-modal="deleteModal"
               class="flex-1 bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Cancel</button>
-      <button onclick="executeDelete()" id="deleteConfirmBtn"
+      <button data-csp-click="executeDelete()" id="deleteConfirmBtn"
               class="flex-1 bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-trash-alt mr-1"></i>Permanently Delete
       </button>
@@ -1216,11 +1273,12 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ block.super }}
 {{ playstyle_list|default:"[]"|json_script:"profile-playstyle-data" }}
 {{ gaming_platforms_list|default:"[]"|json_script:"profile-platforms-data" }}
 {{ favorite_genres_list|default:"[]"|json_script:"profile-genres-data" }}
 {% include "questlog/partials/custom_select.html" %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
 (function() {
   // ── XP bar ────────────────────────────────────────────────────
   const currentXp  = {{ web_user.web_xp|default:0 }};
@@ -1234,7 +1292,7 @@
   const xpInLvl  = currentXp - xpStart;
   const xpNeeded = xpEnd - xpStart;
   const pct      = xpNeeded > 0 ? Math.min(100, Math.round((xpInLvl / xpNeeded) * 100)) : 100;
-  document.getElementById('xp-bar').style.width = pct + '%';
+  cspSetStyle(document.getElementById('xp-bar'), 'width', pct + '%');
   document.getElementById('xp-next-label').textContent =
     currentLvl < 99 ? `${xpInLvl} / ${xpNeeded} XP to Level ${currentLvl + 1}` : 'Max level reached!';
 
@@ -1277,8 +1335,8 @@
             ${f.description ? `<p class="text-xs text-gray-500 truncate">${escapeHtml(f.description)}</p>` : ''}
           </div>
           ${isEquipped
-            ? `<button onclick="doUnequipFlair(${f.id})" class="text-xs bg-neutral-700 hover:bg-neutral-600 text-gray-300 px-3 py-1.5 rounded-lg transition flex-shrink-0">Unequip</button>`
-            : `<button onclick="doEquipFlair(${f.id})" class="text-xs bg-purple-600 hover:bg-purple-500 text-white px-3 py-1.5 rounded-lg transition flex-shrink-0">Equip</button>`
+            ? `<button data-csp-click="doUnequipFlair(${f.id})" class="text-xs bg-neutral-700 hover:bg-neutral-600 text-gray-300 px-3 py-1.5 rounded-lg transition flex-shrink-0">Unequip</button>`
+            : `<button data-csp-click="doEquipFlair(${f.id})" class="text-xs bg-purple-600 hover:bg-purple-500 text-white px-3 py-1.5 rounded-lg transition flex-shrink-0">Equip</button>`
           }
         </div>`;
       }).join('');
@@ -1364,6 +1422,12 @@
     }
   };
 
+  window.previewBanner = function(url) {
+    if (!url || !url.startsWith('http')) return;
+    document.getElementById('bannerPreviewWrap').innerHTML =
+      `<img id="bannerPreview" src="${escapeHtml(url)}" alt="Profile banner" class="h-full w-full object-cover">`;
+  };
+
   // ── Save profile ──────────────────────────────────────────────
   window.saveProfile = async function() {
     const btn = document.getElementById('pe-save');
@@ -1376,6 +1440,7 @@
       username:         document.getElementById('pe-username').value.trim(),
       display_name:     document.getElementById('pe-displayName').value.trim(),
       avatar_url:       document.getElementById('pe-avatarUrl').value.trim() || null,
+      banner_url:       document.getElementById('pe-bannerUrl').value.trim() || null,
       bio:              document.getElementById('pe-bio').value.trim() || null,
       playstyle:        playstyleSelect.getValue(),
       gaming_platforms: platformSelect.getValue(),
@@ -1420,11 +1485,21 @@
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({[field]: val || null}),
       });
-      const d = await res.json();
-      btn.textContent = d.id ? 'Saved!' : 'Failed';
-      setTimeout(() => { btn.textContent = 'Save'; btn.disabled = false; }, 1500);
+      const contentType = res.headers.get('content-type') || '';
+      const d = contentType.includes('application/json') ? await res.json() : {};
+      if (res.ok && d.success) {
+        btn.textContent = 'Saved!';
+        btn.classList.remove('text-red-400');
+        setTimeout(() => { btn.textContent = 'Save'; btn.disabled = false; }, 1500);
+      } else {
+        btn.textContent = d.error || `Could not save (${res.status})`;
+        btn.classList.add('text-red-400');
+        btn.disabled = false;
+      }
     } catch(e) {
-      btn.textContent = 'Error'; btn.disabled = false;
+      btn.textContent = 'Network error  -  try again';
+      btn.classList.add('text-red-400');
+      btn.disabled = false;
     }
   };
   window.clearCommunityLink = async function(field, inputId, btn) {
@@ -1500,7 +1575,11 @@
     const formData = new FormData();
     formData.append('image', input.files[0]);
     try {
-      const res  = await csrfFetch('/api/upload/avatar/', { method: 'POST', body: formData });
+      const res  = await csrfFetch('/api/upload/avatar/', {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' },
+        body: formData,
+      });
       const data = await res.json();
       if (data.success && data.avatar_url) {
         document.getElementById('pe-avatarUrl').value = data.avatar_url;
@@ -1521,6 +1600,37 @@
       status.className   = 'text-xs text-red-400';
     }
     setTimeout(() => { status.textContent = ''; }, 3000);
+  };
+
+  // ── Upload profile banner file ───────────────────────────────
+  window.uploadBannerFile = async function(input) {
+    if (!input.files || !input.files[0]) return;
+    const status = document.getElementById('bannerUploadStatus');
+    status.textContent = 'Uploading...';
+    status.className = 'text-xs text-gray-400';
+    const formData = new FormData();
+    formData.append('image', input.files[0]);
+    try {
+      const res = await csrfFetch('/api/upload/banner/', {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' },
+        body: formData,
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.banner_url) {
+        document.getElementById('pe-bannerUrl').value = data.banner_url;
+        window.previewBanner(data.banner_url);
+        status.textContent = 'Banner updated!';
+        status.className = 'text-xs text-green-400';
+      } else {
+        status.textContent = data.error || 'Banner upload failed.';
+        status.className = 'text-xs text-red-400';
+      }
+    } catch (e) {
+      status.textContent = 'Banner upload failed. Please try again.';
+      status.className = 'text-xs text-red-400';
+    }
+    input.value = '';
   };
 
   // ── Pull avatar from Steam / Discord ─────────────────────────
@@ -1778,7 +1888,7 @@ function loadAchievements(page) {
         : '<span class="text-[10px] text-gray-600 group-hover:text-indigo-400 transition">Click to pin</span>';
       var desc = a.description ? '<p class="text-[11px] text-gray-500 leading-snug mt-0.5 line-clamp-2">' + esc(a.description) + '</p>' : '';
       var gameLabel = '<p class="text-[10px] text-gray-600 truncate">' + esc(a.game_name) + '</p>';
-      return '<div class="flex items-center gap-3 p-2.5 rounded-lg border cursor-pointer transition group ' + borderCls + '" onclick="toggleShowcasePin(' + a.id + ')" data-ach-id="' + a.id + '">'
+      return '<div class="flex items-center gap-3 p-2.5 rounded-lg border cursor-pointer transition group ' + borderCls + '" data-csp-click="toggleShowcasePin(' + a.id + ')" data-ach-id="' + a.id + '">'
         + icon + '<div class="flex-1 min-w-0"><p class="text-xs text-white font-medium leading-snug">' + esc(a.display_name) + '</p>' + gameLabel + desc + '</div>'
         + '<div class="flex-shrink-0 pl-2">' + pinnedBadge + '</div></div>';
     }).join('');
@@ -1804,7 +1914,7 @@ function renderShowcasePinned(showcase) {
     var icon = a.icon_url
       ? '<img src="' + esc(a.icon_url) + '" class="w-10 h-10 rounded object-cover border border-yellow-500/60" alt="' + esc(a.display_name) + '">'
       : '<div class="w-10 h-10 rounded bg-neutral-800 border border-yellow-500/30 flex items-center justify-center"><i class="fas fa-trophy text-yellow-500 text-sm"></i></div>';
-    return '<div class="flex flex-col items-center gap-1 cursor-pointer" title="' + esc(a.display_name) + ' - click to unpin" onclick="toggleShowcasePin(' + a.achievement_id + ')">'
+    return '<div class="flex flex-col items-center gap-1 cursor-pointer" title="' + esc(a.display_name) + ' - click to unpin" data-csp-click="toggleShowcasePin(' + a.achievement_id + ')">'
       + icon + '<span class="text-[9px] text-gray-400 max-w-[42px] truncate text-center">' + esc(a.display_name) + '</span></div>';
   }).join('');
 }
@@ -1882,7 +1992,7 @@ function showAchToast(msg, type) {
     t.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 bg-green-800 border border-green-600 text-white px-5 py-3 rounded-lg text-sm shadow-lg z-50';
     t.textContent = msg;
     document.body.appendChild(t);
-    setTimeout(() => { t.style.transition = 'opacity 0.3s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 350); }, 3500);
+    setTimeout(() => { cspSetStyle(t, 'transition', 'opacity 0.3s'); cspSetStyle(t, 'opacity', '0'); setTimeout(() => t.remove(), 350); }, 3500);
   }
   const params = new URLSearchParams(window.location.search);
   if (params.get('linked') === 'discord') {

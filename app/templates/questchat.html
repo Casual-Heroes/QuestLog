@@ -12,7 +12,7 @@
 {% block twitter_description %}Join QuestChat on Fluxer - gaming chat for the Casual Heroes community. No downloads, just click and join.{% endblock %}
 
 {% block extra_css %}
-<style>
+<style nonce="{{ request.csp_nonce }}">
 /* QuestChat landing page styles - qc- prefix to avoid class collisions */
 
 .qc-page {
@@ -390,6 +390,17 @@
     .qc-clients-grid { grid-template-columns: 1fr; }
     .qc-collapsible-summary { flex-wrap: wrap; }
 }
+
+[data-csp-style-82dac12da758] { border-color:rgba(88,101,242,0.4); }
+[data-csp-style-01fa2b58a6c3] { color:#5865f2; }
+[data-csp-style-a4f46386b6c5] { text-align:center;font-size:0.9rem;color:#9ca3af;margin-bottom:24px;max-width:480px;margin-left:auto;margin-right:auto; }
+[data-csp-style-d769ba66634c] { background:#5865f2;border-color:#5865f2; }
+[data-csp-style-b48464658896] { border-left-color:#5865f2; }
+[data-csp-style-b6d781cbbc10] { margin-top:12px; }
+[data-csp-style-f45d82cc7b13] { font-size:1.6rem; }
+[data-csp-style-4f87856731a6] { font-size:1.1rem;color:#9ca3af; }
+[data-csp-style-aa254c32359a] { text-align:center;font-size:0.85rem;color:#6b7280;margin-bottom:20px;max-width:480px;margin-left:auto;margin-right:auto; }
+[data-csp-style-723af675240b] { width:14px;height:14px;border-radius:2px;margin-right:6px; }
 </style>
 {% endblock %}
 
@@ -404,22 +415,22 @@
     </div>
 
     <!-- Discord - Primary -->
-    <div class="qc-card" style="border-color:rgba(88,101,242,0.4);">
-      <span class="qc-card-icon"><i class="fab fa-discord" style="color:#5865f2;"></i></span>
+    <div class="qc-card" data-csp-style-82dac12da758>
+      <span class="qc-card-icon"><i class="fab fa-discord" data-csp-style-01fa2b58a6c3></i></span>
       <h2>Join on Discord</h2>
-      <p style="text-align:center;font-size:0.9rem;color:#9ca3af;margin-bottom:24px;max-width:480px;margin-left:auto;margin-right:auto;">
+      <p data-csp-style-a4f46386b6c5>
         Our primary community hub. Jump in, find your game, meet the crew.
         The QuestLog bot lives here - XP, LFG, giveaways, and community events in your channels.
       </p>
       <div class="qc-card-actions">
         <a href="/bot/discord/"
            class="qc-btn qc-btn-primary"
-           style="background:#5865f2;border-color:#5865f2;"
+           data-csp-style-d769ba66634c
            target="_blank" rel="noopener noreferrer">
           <i class="fab fa-discord mr-2"></i> Join Casual Heroes on Discord
         </a>
       </div>
-      <div class="qc-info-box" style="border-left-color:#5865f2;">
+      <div class="qc-info-box" data-csp-style-b48464658896>
         <strong>What's in the server?</strong><br>
         Game nights, LFG channels for every game we play, community events, giveaways,
         and our QuestLog bot tracking XP and activity.
@@ -428,10 +439,10 @@
     </div>
 
     <!-- Fluxer - Future home -->
-    <div class="qc-card" style="margin-top:12px;">
-      <span class="qc-card-icon" style="font-size:1.6rem;">⚡</span>
-      <h2 style="font-size:1.1rem;color:#9ca3af;">Also on Fluxer - Our Future Home</h2>
-      <p style="text-align:center;font-size:0.85rem;color:#6b7280;margin-bottom:20px;max-width:480px;margin-left:auto;margin-right:auto;">
+    <div class="qc-card" data-csp-style-b6d781cbbc10>
+      <span class="qc-card-icon" data-csp-style-f45d82cc7b13>⚡</span>
+      <h2 data-csp-style-4f87856731a6>Also on Fluxer - Our Future Home</h2>
+      <p data-csp-style-aa254c32359a>
         We're building our long-term home on Fluxer - a gaming-focused platform without the corporate baggage.
         Both servers are bridged so messages flow between them. Come check it out early.
       </p>
@@ -439,7 +450,7 @@
         <a href="https://fluxer.gg/zplS0MwI"
            class="qc-btn qc-btn-secondary"
            target="_blank" rel="noopener noreferrer">
-          <img src="/static/img/siteassets/fluxer-favicon.png" alt="" style="width:14px;height:14px;border-radius:2px;margin-right:6px;"> Explore Casual Heroes on Fluxer
+          <img src="/static/img/siteassets/fluxer-favicon.png" alt="" data-csp-style-723af675240b> Explore Casual Heroes on Fluxer
         </a>
       </div>
     </div>
@@ -454,5 +465,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/questchat-device-v2.js' %}"></script>
+{{ block.super }}
+<script nonce="{{ request.csp_nonce }}" src="{% static 'js/questchat-device-v2.js' %}"></script>
 {% endblock %}

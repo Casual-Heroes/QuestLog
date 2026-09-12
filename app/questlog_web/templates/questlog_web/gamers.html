@@ -4,8 +4,11 @@
 {% block title %}Find Players - QuestLog{% endblock %}
 
 {% block web_content %}
+<style nonce="{{ request.csp_nonce }}">
+.ql-scrollbar-hidden { scrollbar-width: none; }
+</style>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
   function esc(text) {
     if (text == null) return '';
     const div = document.createElement('div');
@@ -32,22 +35,22 @@
 </script>
 
 <!-- Header -->
-<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-6 mb-6">
+<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 px-4 py-5 sm:p-6 mb-6">
   <div class="max-w-7xl mx-auto">
-    <h1 class="text-3xl font-bold text-white flex items-center gap-3">
+    <h1 class="text-2xl sm:text-3xl font-bold text-white flex items-center gap-3">
       <i class="fas fa-users text-indigo-400"></i>
       Find Players
     </h1>
     <p class="text-gray-400 mt-1">Find gamers to play with, follow, and connect with on QuestLog</p>
 
     <!-- Tab bar -->
-    <div class="flex gap-3 mt-5">
-      <button id="tab-browse-btn" onclick="switchMainTab('browse')"
-        class="px-4 py-2 rounded-lg text-sm font-semibold transition border border-indigo-600 bg-indigo-600 text-white">
+    <div class="flex gap-2 sm:gap-3 mt-5 overflow-x-auto ql-scrollbar-hidden pb-1">
+      <button type="button" id="tab-browse-btn" data-gamers-action="tab" data-tab="browse"
+        class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm whitespace-nowrap font-semibold transition border border-indigo-600 bg-indigo-600 text-white">
         <i class="fas fa-user-friends mr-1.5"></i>Browse Gamers
       </button>
-      <button id="tab-bygame-btn" onclick="switchMainTab('bygame')"
-        class="px-4 py-2 rounded-lg text-sm font-semibold transition border border-neutral-700 bg-neutral-800 text-gray-400 hover:border-indigo-500/50 hover:text-indigo-300">
+      <button type="button" id="tab-bygame-btn" data-gamers-action="tab" data-tab="bygame"
+        class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm whitespace-nowrap font-semibold transition border border-neutral-700 bg-neutral-800 text-gray-400 hover:border-indigo-500/50 hover:text-indigo-300">
         <i class="fas fa-gamepad mr-1.5"></i>By Game
       </button>
     </div>
@@ -105,12 +108,12 @@
   </div>
 
   <div id="pagination" class="flex items-center justify-center gap-2 pb-8 hidden">
-    <button id="prevBtn" onclick="changePage(-1)"
+    <button type="button" id="prevBtn" data-gamers-action="page" data-page-delta="-1"
       class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg text-sm transition disabled:opacity-40 disabled:cursor-not-allowed">
       <i class="fas fa-chevron-left mr-1"></i> Prev
     </button>
     <span id="pageInfo" class="text-gray-400 text-sm px-3"></span>
-    <button id="nextBtn" onclick="changePage(1)"
+    <button type="button" id="nextBtn" data-gamers-action="page" data-page-delta="1"
       class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg text-sm transition disabled:opacity-40 disabled:cursor-not-allowed">
       Next <i class="fas fa-chevron-right ml-1"></i>
     </button>
@@ -128,7 +131,7 @@
     <p class="text-gray-500 text-sm mb-4">Search any game - who's playing, who wants to group up, recent LFG posts.</p>
 
     <div class="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
-      <div class="p-5 pb-0">
+      <div class="p-4 sm:p-5 pb-0">
         <div class="relative">
           <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
           <input id="cp-search-input" type="text" placeholder="Search a game..."
@@ -138,30 +141,35 @@
       </div>
 
       <div id="community-panel" class="hidden mt-4">
-        <div class="relative h-36 overflow-hidden">
-          <img id="cp-hero-img" src="" class="w-full h-full object-cover opacity-50">
+        <div class="relative h-44 sm:h-48 overflow-hidden">
+          <img id="cp-hero-img" alt="" class="hidden w-full h-full object-cover opacity-50">
           <div class="absolute inset-0 bg-gradient-to-t from-neutral-900 via-neutral-900/50 to-transparent"></div>
-          <div class="absolute bottom-4 left-5 flex items-center gap-3">
-            <img id="cp-cover" src="" class="w-14 h-20 object-cover rounded-lg border border-neutral-700 shadow-xl">
-            <div>
-              <h3 id="cp-name" class="text-white font-bold text-xl leading-tight"></h3>
+          <div class="absolute bottom-4 left-4 sm:left-5 right-4 flex items-end gap-4">
+            <div class="relative w-20 h-28 sm:w-24 sm:h-32 flex-shrink-0 overflow-hidden rounded-xl border border-neutral-700 bg-neutral-800 shadow-xl">
+              <img id="cp-cover" alt="" class="hidden w-full h-full object-cover" data-hide-on-error data-error-show-selector="#cp-cover-fallback">
+              <span id="cp-cover-fallback" class="flex w-full h-full items-center justify-center text-gray-600">
+                <i class="fas fa-gamepad text-2xl"></i>
+              </span>
+            </div>
+            <div class="min-w-0 pb-1">
+              <h3 id="cp-name" class="text-white font-bold text-lg sm:text-xl leading-tight line-clamp-2"></h3>
               <p id="cp-meta" class="text-gray-400 text-xs mt-0.5"></p>
             </div>
           </div>
         </div>
-        <div class="grid grid-cols-4 divide-x divide-neutral-800 border-b border-t border-neutral-800">
-          <div class="px-4 py-3 text-center"><p id="cp-playing" class="text-white font-bold text-xl">0</p><p class="text-gray-500 text-[10px] uppercase tracking-wider mt-0.5">CH Members Playing</p></div>
-          <div class="px-4 py-3 text-center"><p id="cp-pt-count" class="text-orange-400 font-bold text-xl">0</p><p class="text-gray-500 text-[10px] uppercase tracking-wider mt-0.5">Want to Play Together</p></div>
-          <div class="px-4 py-3 text-center"><p id="cp-played" class="text-blue-400 font-bold text-xl">0</p><p class="text-gray-500 text-[10px] uppercase tracking-wider mt-0.5">Total Played</p></div>
-          <div class="px-4 py-3 text-center"><p id="cp-lfg" class="text-green-400 font-bold text-xl">0</p><p class="text-gray-500 text-[10px] uppercase tracking-wider mt-0.5">Active LFG Groups</p></div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 border-b border-t border-neutral-800">
+          <div class="px-2 sm:px-4 py-3 text-center border-b border-r sm:border-b-0 border-neutral-800"><p id="cp-playing" class="text-white font-bold text-xl">0</p><p class="text-gray-500 text-[10px] uppercase tracking-wider mt-0.5">QuestLog Players</p></div>
+          <div class="px-2 sm:px-4 py-3 text-center border-b sm:border-b-0 sm:border-r border-neutral-800"><p id="cp-pt-count" class="text-orange-400 font-bold text-xl">0</p><p class="text-gray-500 text-[10px] uppercase tracking-wider mt-0.5">Want to Play Together</p></div>
+          <div class="px-2 sm:px-4 py-3 text-center border-r border-neutral-800"><p id="cp-played" class="text-blue-400 font-bold text-xl">0</p><p class="text-gray-500 text-[10px] uppercase tracking-wider mt-0.5">Total Played</p></div>
+          <div class="px-2 sm:px-4 py-3 text-center"><p id="cp-lfg" class="text-green-400 font-bold text-xl">0</p><p class="text-gray-500 text-[10px] uppercase tracking-wider mt-0.5">Active LFG Groups</p></div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-0 divide-y md:divide-y-0 md:divide-x divide-neutral-800 p-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-0 divide-y md:divide-y-0 md:divide-x divide-neutral-800 p-4 sm:p-5">
           <div class="md:pr-6 pb-5 md:pb-0">
             <p class="text-[10px] text-gray-500 uppercase tracking-widest font-semibold mb-3">Currently Playing</p>
             <div id="cp-playing-list" class="space-y-2.5"></div>
           </div>
           <div class="md:pl-6 pt-5 md:pt-0">
-            <div class="flex items-center justify-between mb-3">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
               <p class="text-[10px] text-gray-500 uppercase tracking-widest font-semibold">Want to Play Together</p>
               <a id="cp-lfg-btn" href="/lfg/create/" class="text-xs px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white transition font-semibold flex items-center gap-1.5">
                 <i class="fas fa-users text-[10px]"></i> Create LFG Group
@@ -200,17 +208,17 @@
     <h2 class="text-base font-bold text-white mb-1 flex items-center gap-2">
       <i class="fas fa-user-friends text-violet-400 text-sm"></i>Find Players by Game
     </h2>
-    <p class="text-gray-500 text-sm mb-4">See CH members who play a game and want to group up.</p>
+    <p class="text-gray-500 text-sm mb-4">See QuestLog players who own the game and want to group up.</p>
 
-    <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
-      <div class="flex items-center gap-3 mb-4">
+    <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-4 sm:p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
         <div class="flex-1 relative">
           <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
           <input id="fp-search-input" type="text" placeholder="Search a game..."
             class="w-full bg-neutral-800 border border-neutral-700 text-white rounded-xl pl-8 pr-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500">
           <div id="fp-suggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-neutral-900 border border-neutral-700 rounded-xl shadow-xl z-50 max-h-48 overflow-y-auto"></div>
         </div>
-        <button id="fp-pt-toggle" onclick="togglePTOnly()" class="px-3 py-2.5 rounded-xl text-xs font-semibold bg-neutral-800 text-gray-400 border border-neutral-700 hover:bg-orange-600/20 hover:text-orange-400 hover:border-orange-600/30 transition flex items-center gap-1.5 whitespace-nowrap">
+        <button type="button" id="fp-pt-toggle" data-gamers-action="play-together" class="px-3 py-2.5 rounded-xl text-xs font-semibold bg-neutral-800 text-gray-400 border border-neutral-700 hover:bg-orange-600/20 hover:text-orange-400 hover:border-orange-600/30 transition flex items-center gap-1.5 whitespace-nowrap">
           <i class="fas fa-users text-[10px]"></i> Play Together only
         </button>
       </div>
@@ -246,12 +254,13 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 let currentPage = 1;
 let totalPages = 1;
 let searchTimeout = null;
 let fpPTOnly = false, fpSelectedGame = null, fpSearchTimer = null;
 let cpSearchTimer = null;
+let communityPanelRequestId = 0;
 
 // ── Tab switching ────────────────────────────────────────────────────────────
 function switchMainTab(tab) {
@@ -261,13 +270,16 @@ function switchMainTab(tab) {
   const browseBtn = document.getElementById('tab-browse-btn');
   const bygameBtn = document.getElementById('tab-bygame-btn');
   if (isBrowse) {
-    browseBtn.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition border border-indigo-600 bg-indigo-600 text-white';
-    bygameBtn.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition border border-neutral-700 bg-neutral-800 text-gray-400 hover:border-indigo-500/50 hover:text-indigo-300';
+    browseBtn.className = 'px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm whitespace-nowrap font-semibold transition border border-indigo-600 bg-indigo-600 text-white';
+    bygameBtn.className = 'px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm whitespace-nowrap font-semibold transition border border-neutral-700 bg-neutral-800 text-gray-400 hover:border-indigo-500/50 hover:text-indigo-300';
   } else {
-    browseBtn.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition border border-neutral-700 bg-neutral-800 text-gray-400 hover:border-indigo-500/50 hover:text-indigo-300';
-    bygameBtn.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition border border-indigo-600 bg-indigo-600 text-white';
+    browseBtn.className = 'px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm whitespace-nowrap font-semibold transition border border-neutral-700 bg-neutral-800 text-gray-400 hover:border-indigo-500/50 hover:text-indigo-300';
+    bygameBtn.className = 'px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm whitespace-nowrap font-semibold transition border border-indigo-600 bg-indigo-600 text-white';
   }
-  history.replaceState(null, '', isBrowse ? location.pathname : location.pathname + '#by-game');
+  const nextUrl = isBrowse
+    ? location.pathname
+    : `${location.pathname}${location.search}#by-game`;
+  history.replaceState(null, '', nextUrl);
 }
 
 // ── Browse Gamers ────────────────────────────────────────────────────────────
@@ -424,7 +436,7 @@ function _buildSuggestionsDropdown(containerId, games, onSelect) {
   games.forEach(g => {
     const btn = document.createElement('button');
     btn.className = 'w-full flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-800 text-left transition';
-    btn.innerHTML = (g.cover_url ? `<img src="${esc(g.cover_url)}" class="w-7 h-9 object-cover rounded flex-shrink-0">` : `<div class="w-7 h-9 bg-neutral-700 rounded flex-shrink-0 flex items-center justify-center"><i class="fas fa-gamepad text-gray-500 text-xs"></i></div>`)
+    btn.innerHTML = (g.cover_url ? `<img src="${esc(g.cover_url)}" class="w-7 h-9 object-cover rounded flex-shrink-0" data-steam-app-id="${esc(g.steam_id || '')}" data-hide-on-error>` : `<div class="w-7 h-9 bg-neutral-700 rounded flex-shrink-0 flex items-center justify-center"><i class="fas fa-gamepad text-gray-500 text-xs"></i></div>`)
       + `<div><p class="text-sm text-white truncate">${esc(g.name)}</p><p class="text-[10px] text-gray-500">${esc(String(g.release_year||''))}</p></div>`;
     btn.onclick = () => onSelect(g);
     sug.appendChild(btn);
@@ -470,13 +482,55 @@ function togglePTOnly() {
 }
 
 function loadCommunityPanel(g) {
+  const requestId = ++communityPanelRequestId;
+  const isCurrentPanelRequest = () => requestId === communityPanelRequestId;
+
   document.getElementById('community-panel').classList.remove('hidden');
   document.getElementById('cp-empty').classList.add('hidden');
 
+  // A selected game owns the whole panel. Clear the prior game's async
+  // sections immediately, then only allow this request set to repopulate them.
+  ['cp-playing', 'cp-pt-count', 'cp-played', 'cp-lfg'].forEach(id => {
+    document.getElementById(id).textContent = '0';
+  });
+  document.getElementById('cp-playing-list').innerHTML = '<p class="text-gray-600 text-xs">Loading players...</p>';
+  document.getElementById('cp-pt-list').innerHTML = '<p class="text-gray-600 text-xs">Loading players...</p>';
+  document.getElementById('cp-lfg-section').classList.add('hidden');
+  document.getElementById('cp-lfg-list').innerHTML = '';
+  document.getElementById('cp-posts-section').classList.add('hidden');
+  document.getElementById('cp-posts-list').innerHTML = '';
+  document.getElementById('cp-posts-more').classList.add('hidden');
+  document.getElementById('cp-posts-more').removeAttribute('href');
+  document.getElementById('cp-communities-section').classList.add('hidden');
+  document.getElementById('cp-communities-list').innerHTML = '';
+
   const cover = g.cover_url || '';
   const steamHero = g.steam_id ? `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${g.steam_id}/library_hero.jpg` : '';
-  document.getElementById('cp-hero-img').src = steamHero;
-  document.getElementById('cp-cover').src = cover;
+  const heroEl = document.getElementById('cp-hero-img');
+  const coverEl = document.getElementById('cp-cover');
+  const coverFallback = document.getElementById('cp-cover-fallback');
+
+  heroEl.removeAttribute('src');
+  heroEl.classList.add('hidden');
+  if (steamHero) {
+    heroEl.src = steamHero;
+    heroEl.classList.remove('hidden');
+  }
+
+  coverEl.removeAttribute('src');
+  coverEl.removeAttribute('data-image-fallback-attempted');
+  coverEl.removeAttribute('data-artwork-fallback-exhausted');
+  coverEl.alt = `${g.name} cover art`;
+  coverEl.dataset.imageFallback = `/api/library/cover-fallback/?name=${encodeURIComponent(g.name)}`
+    + (g.steam_id ? `&sid=${encodeURIComponent(g.steam_id)}` : '');
+  if (cover) {
+    coverEl.src = cover;
+    coverEl.classList.remove('hidden');
+    coverFallback.classList.add('hidden');
+  } else {
+    coverEl.classList.add('hidden');
+    coverFallback.classList.remove('hidden');
+  }
   document.getElementById('cp-name').textContent = g.name;
   const plat = Array.isArray(g.platforms) ? g.platforms.join(', ') : (g.platforms || '');
   document.getElementById('cp-meta').textContent = [plat, g.release_year ? String(g.release_year) : ''].filter(Boolean).join(' - ');
@@ -487,6 +541,7 @@ function loadCommunityPanel(g) {
   if (g.steam_id) params.set('steam_app_id', g.steam_id);
 
   csrfFetch(`/api/library/community-stats/?${params}`).then(r => r.json()).then(data => {
+    if (!isCurrentPanelRequest()) return;
     if (!data.success) return;
     document.getElementById('cp-playing').textContent  = data.playing || 0;
     document.getElementById('cp-pt-count').textContent = data.play_together || 0;
@@ -502,6 +557,7 @@ function loadCommunityPanel(g) {
   }
 
   csrfFetch(`/api/library/find-players/?${params}`).then(r => r.json()).then(data => {
+    if (!isCurrentPanelRequest()) return;
     if (!data.success) return;
     const players = data.players || [];
     const playing = players.filter(p => p.status === 'playing' || p.status === 'play_together');
@@ -539,23 +595,32 @@ function loadCommunityPanel(g) {
       ptEl.innerHTML += `<p class="text-[10px] text-gray-600 mt-2">+ ${ptOnly.length-3} more flagged this game</p>`;
   });
 
-  fetch(`/api/lfg/browse/?game=${encodeURIComponent(g.name)}&limit=3`).then(r => r.json()).then(data => {
+  fetch(`{% url "questlog_web_api_lfg" %}?game=${encodeURIComponent(g.name)}&limit=3`).then(r => {
+    if (!r.ok) throw new Error(`LFG request failed (${r.status})`);
+    return r.json();
+  }).then(data => {
+    if (!isCurrentPanelRequest()) return;
     const groups = data.groups || [];
     if (!groups.length) return;
     document.getElementById('cp-lfg-section').classList.remove('hidden');
-    document.getElementById('cp-lfg-list').innerHTML = groups.map(grp =>
-      `<div class="flex items-center gap-3 bg-neutral-800/50 rounded-xl px-3 py-2.5">
+    document.getElementById('cp-lfg-list').innerHTML = groups.map(grp => {
+      const scheduled = grp.scheduled_time
+        ? ` - ${new Date(grp.scheduled_time * 1000).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'})}`
+        : '';
+      const detailSlug = grp.share_token || grp.id;
+      return `<div class="flex items-center gap-3 bg-neutral-800/50 rounded-xl px-3 py-2.5">
         <div class="flex-1 min-w-0">
           <p class="text-white text-sm font-medium">${esc(grp.title||grp.game_name)}</p>
-          <p class="text-gray-500 text-[11px]">${grp.member_count||0}/${grp.max_members||'?'} members${grp.schedule ? ' - ' + esc(grp.schedule) : ''}</p>
+          <p class="text-gray-500 text-[11px]">${grp.current_size||0}/${grp.group_size||'?'} members${scheduled}</p>
         </div>
-        <a href="/lfg/${grp.id}/" class="text-xs px-3 py-1.5 rounded-lg bg-green-600 hover:bg-green-500 text-white transition font-semibold flex-shrink-0">Join</a>
-      </div>`
-    ).join('');
+        <a href="/lfg/${encodeURIComponent(detailSlug)}/" class="text-xs px-3 py-1.5 rounded-lg bg-green-600 hover:bg-green-500 text-white transition font-semibold flex-shrink-0">Join</a>
+      </div>`;
+    }).join('');
   }).catch(() => {});
 
   // Posts about this game
   fetch(`/api/posts/global/?game=${encodeURIComponent(g.name)}&per_page=5`).then(r => r.json()).then(data => {
+    if (!isCurrentPanelRequest()) return;
     const posts = data.posts || [];
     const postsSection = document.getElementById('cp-posts-section');
     const postsList = document.getElementById('cp-posts-list');
@@ -589,13 +654,14 @@ function loadCommunityPanel(g) {
 
   // Communities playing this game
   fetch(`/api/library/game-communities/?name=${encodeURIComponent(g.name)}`).then(r => r.json()).then(data => {
+    if (!isCurrentPanelRequest()) return;
     const communities = data.communities || [];
     const section = document.getElementById('cp-communities-section');
     const list = document.getElementById('cp-communities-list');
     if (!communities.length) return;
     section.classList.remove('hidden');
-    const platformLabel = {'fluxer':'Fluxer','discord':'Discord','revolt':'Revolt','matrix':'Matrix','other':'Community'};
-    const platformColor = {'fluxer':'text-indigo-400','discord':'text-blue-400','revolt':'text-orange-400','matrix':'text-green-400','other':'text-gray-400'};
+    const platformLabel = {'fluxer':'Fluxer','discord':'Discord','revolt':'Stoat','root':'Root','other':'Community'};
+    const platformColor = {'fluxer':'text-indigo-400','discord':'text-blue-400','revolt':'text-orange-400','root':'text-rose-400','other':'text-gray-400'};
     list.innerHTML = communities.map(c => {
       const plat = c.platform || 'other';
       const platLbl = platformLabel[plat] || 'Community';
@@ -635,7 +701,7 @@ function loadFindPlayers(g) {
       results.innerHTML = '<p class="text-gray-600 text-xs text-center py-4">No members with this game yet.</p>';
       return;
     }
-    results.innerHTML = `<div class="flex gap-3 overflow-x-auto pb-2" style="scrollbar-width:none">${players.slice(0,10).map((p,i) => {
+    results.innerHTML = `<div class="flex gap-3 overflow-x-auto pb-2 ql-scrollbar-hidden">${players.slice(0,10).map((p,i) => {
       const av = p.avatar_url
         ? `<img src="${esc(p.avatar_url)}" class="w-10 h-10 rounded-full object-cover flex-shrink-0">`
         : `<div class="w-10 h-10 rounded-full ${avColors[i%avColors.length]} flex items-center justify-center text-white font-bold text-sm flex-shrink-0">${esc((p.display_name||'?')[0].toUpperCase())}</div>`;
@@ -686,7 +752,7 @@ function loadNudges() {
       const extraBubble = n.member_count > 3 ? `<div class="w-8 h-8 rounded-full bg-neutral-700 border-2 border-neutral-950 -ml-2 flex items-center justify-center text-gray-300 text-xs font-bold">+${n.member_count-3}</div>` : '';
       return `<div class="bg-neutral-900 border border-orange-700/40 rounded-2xl p-4 flex items-center gap-4" id="nudge-${esc(n.name.replace(/\s/g,'_'))}">
         <div class="flex-shrink-0">
-          ${n.cover_url ? `<img src="${esc(n.cover_url)}" class="w-14 h-20 object-cover rounded-xl border border-neutral-700">` : `<div class="w-14 h-20 bg-neutral-800 rounded-xl border border-neutral-700 flex items-center justify-center"><i class="fas fa-gamepad text-gray-600 text-xl"></i></div>`}
+          ${n.cover_url ? `<img src="${esc(n.cover_url)}" class="w-14 h-20 object-cover rounded-xl border border-neutral-700" data-hide-on-error>` : `<div class="w-14 h-20 bg-neutral-800 rounded-xl border border-neutral-700 flex items-center justify-center"><i class="fas fa-gamepad text-gray-600 text-xl"></i></div>`}
         </div>
         <div class="flex-1 min-w-0">
           <span class="text-[10px] font-bold uppercase tracking-wider text-orange-400 bg-orange-900/30 border border-orange-700/40 px-2 py-0.5 rounded-full inline-block mb-1.5">Play Together Opportunity</span>
@@ -694,7 +760,7 @@ function loadNudges() {
           <p class="text-gray-500 text-xs mt-0.5">${nameStr}</p>
           <div class="flex items-center gap-2 mt-3">
             <a href="${lfgUrl}" class="text-xs px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white font-semibold transition flex items-center gap-1.5"><i class="fas fa-users text-[10px]"></i> Create Group</a>
-            <button onclick="dismissNudge(${JSON.stringify(n.name)})" class="text-xs px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-400 hover:text-white border border-neutral-700 transition">Dismiss</button>
+            <button type="button" data-gamers-action="dismiss-nudge" data-game-name="${encodeURIComponent(n.name)}" class="text-xs px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-400 hover:text-white border border-neutral-700 transition">Dismiss</button>
           </div>
         </div>
         <div class="flex-shrink-0 hidden sm:flex flex-col items-center gap-1">
@@ -800,6 +866,13 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   document.addEventListener('click', function(e) {
+    const action = e.target.closest('[data-gamers-action]');
+    if (action) {
+      if (action.dataset.gamersAction === 'tab') switchMainTab(action.dataset.tab);
+      if (action.dataset.gamersAction === 'page') changePage(Number(action.dataset.pageDelta));
+      if (action.dataset.gamersAction === 'play-together') togglePTOnly();
+      if (action.dataset.gamersAction === 'dismiss-nudge') dismissNudge(decodeURIComponent(action.dataset.gameName));
+    }
     if (!e.target.closest('#cp-search-input') && !e.target.closest('#cp-suggestions')) {
       const s = document.getElementById('cp-suggestions');
       if (s) s.classList.add('hidden');

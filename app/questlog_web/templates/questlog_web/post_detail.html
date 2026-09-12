@@ -17,9 +17,12 @@
 
 <div class="max-w-2xl mx-auto px-4 py-6">
 
-  <a href="javascript:history.back()" class="inline-flex items-center gap-2 text-gray-500 hover:text-white text-sm mb-5 transition">
+  <button type="button"
+          data-history-back
+          data-history-back-fallback="/feed/"
+          class="inline-flex items-center gap-2 text-gray-500 hover:text-white text-sm mb-5 transition">
     <i class="fas fa-arrow-left"></i> Back
-  </a>
+  </button>
 
   {% if not post_json %}
   <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-8 text-center">
@@ -34,7 +37,7 @@
 
 
   {{ post_json|json_script:"post-detail-data" }}
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
   // Runs after base.html scripts (which define renderPostCard, csrfFetch, etc.)
   window._postDetailData = JSON.parse(document.getElementById('post-detail-data').textContent);
   window._postDetailId = window._postDetailData.id;
@@ -53,7 +56,7 @@
 {% block extra_js %}
 {{ block.super }}
 {% if post_json %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   const container = document.getElementById('post-container');
   if (container && window._postDetailData) {

@@ -4,7 +4,7 @@
 {% block title %}Resend Verification - QuestLog{% endblock %}
 
 {% block extra_css %}
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .ql-login-page {
     min-height: calc(100vh - 200px);
     display: flex;
@@ -134,6 +134,8 @@
 @media (max-width: 480px) {
     .ql-login-card { padding: 36px 20px; }
 }
+
+[data-csp-style-936d6bbab286] { margin-top: 20px; }
 </style>
 {% endblock %}
 
@@ -164,7 +166,7 @@
       <button type="submit" class="ql-btn-primary">Send Verification Email</button>
     </form>
 
-    <p class="ql-footer-links" style="margin-top: 20px;">
+    <p class="ql-footer-links" data-csp-style-936d6bbab286>
       <a href="/login/">Back to Sign In</a>
     </p>
 

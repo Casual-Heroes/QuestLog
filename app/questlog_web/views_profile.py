@@ -25,7 +25,7 @@ from .helpers import (
     web_login_required, web_verified_required, add_web_user_context,
     check_banned, is_blocked,
     sanitize_text, parse_embed_url,
-    serialize_post, award_hero_points,
+    serialize_post, award_hero_points, _sanitize_url,
 )
 
 logger = logging.getLogger(__name__)
@@ -223,15 +223,29 @@ def api_profile_update(request):
             val = (data['revolt_url'] or '').strip()[:500]
             if not val:
                 user.revolt_url = None
-            elif val.startswith('https://'):
-                user.revolt_url = val
+            else:
+                from .views_discovery import _validate_creator_url
+                clean_url = _validate_creator_url(
+                    val, ('stoat.chat', 'stoat.gg', 'revolt.chat')
+                )
+                if not clean_url:
+                    return JsonResponse({
+                        'error': 'Use a valid Stoat invite link from stoat.chat or stoat.gg.'
+                    }, status=400)
+                user.revolt_url = clean_url
 
         if 'root_url' in data:
             val = (data['root_url'] or '').strip()[:500]
             if not val:
                 user.root_url = None
-            elif val.startswith('https://'):
-                user.root_url = val
+            else:
+                from .views_discovery import _validate_creator_url
+                clean_url = _validate_creator_url(val, ('rootapp.gg', 'root.gg'))
+                if not clean_url:
+                    return JsonResponse({
+                        'error': 'Use a valid Root invite link from rootapp.gg.'
+                    }, status=400)
+                user.root_url = clean_url
 
         if 'allow_discovery' in data:
             user.allow_discovery = bool(data['allow_discovery'])
@@ -248,7 +262,12 @@ def api_profile_update(request):
                     community = db.query(WebCommunity).filter_by(
                         id=cid, is_active=True, network_status='approved'
                     ).first()
-                    if community:
+                    community_platform = (
+                        community.platform.value
+                        if community and hasattr(community.platform, 'value')
+                        else (community.platform if community else None)
+                    )
+                    if community and community_platform != 'matrix':
                         if db.query(WebCommunityMember).filter_by(user_id=user.id, community_id=cid).first():
                             allowed = True
                         elif db.query(WebCommunity).filter_by(id=cid, owner_id=user.id).first():
@@ -383,7 +402,13 @@ def public_profile(request, username):
         lib_rows = db.query(_PubWebUserGame).filter_by(web_user_id=profile_user.id).order_by(
             _pub_order, _PubWebUserGame.updated_at.desc()
         ).limit(20).all()
-        fav_games = [{'name': g.name, 'igdb_id': g.igdb_id, 'cover_url': g.cover_url or ''} for g in lib_rows]
+        from .game_artwork import normalize_game_artwork_url as _profile_game_art
+        fav_games = [{
+            'name': g.name,
+            'igdb_id': g.igdb_id,
+            'steam_app_id': g.steam_app_id,
+            'cover_url': _profile_game_art(g.cover_url, g.steam_app_id),
+        } for g in lib_rows]
         platforms = json.loads(profile_user.gaming_platforms) if profile_user.gaming_platforms else []
         raw_ps = profile_user.playstyle or ''
         playstyle_list = (
@@ -392,8 +417,32 @@ def public_profile(request, username):
         )
 
         creator_profile = db.query(WebCreatorProfile).filter_by(user_id=profile_user.id).first()
+        creator_categories = []
+        creator_games = []
         if creator_profile:
+            try:
+                creator_categories = json.loads(creator_profile.categories or '[]')
+                if not isinstance(creator_categories, list):
+                    creator_categories = []
+            except (TypeError, ValueError):
+                creator_categories = []
+            try:
+                creator_games = json.loads(creator_profile.games or '[]')
+                if not isinstance(creator_games, list):
+                    creator_games = []
+            except (TypeError, ValueError):
+                creator_games = []
             db.expunge(creator_profile)
+            for field in (
+                'twitch_url', 'youtube_url', 'kick_url', 'twitter_url',
+                'bluesky_url', 'tiktok_url', 'instagram_url', 'facebook_url',
+                'website_url', 'discord_url', 'matrix_url', 'valor_url',
+                'fluxer_url', 'kloak_url', 'teamspeak_url', 'revolt_url',
+                'root_url',
+            ):
+                value = getattr(creator_profile, field, None)
+                safe_value = _sanitize_url(value) if value else None
+                setattr(creator_profile, field, None if safe_value == '#' else safe_value)
 
         from .helpers import get_user_flair_and_title as _get_flair
         flair_emoji, flair_name, rank_title = _get_flair(profile_user)
@@ -445,6 +494,16 @@ def public_profile(request, username):
             for g in indie_games
         ]
 
+        profile_activity = {'items': [], 'summary': {}}
+        activity_visible = bool(profile_user.show_activity) or bool(is_own)
+        if activity_visible:
+            from .profile_activity import build_profile_activity
+            profile_activity = build_profile_activity(
+                db,
+                profile_user.id,
+                include_private=False,
+            )
+
         db.expunge(profile_user)
 
     og_name = profile_user.display_name or profile_user.username
@@ -461,12 +520,16 @@ def public_profile(request, username):
         'gaming_platforms': platforms,
         'playstyle_list': playstyle_list,
         'creator_profile': creator_profile,
+        'creator_categories': creator_categories,
+        'creator_games': creator_games,
         'ffxiv_char': ffxiv_char,
         'ffxiv_rewards': ffxiv_rewards,
         'flair_emoji': flair_emoji,
         'flair_name': flair_name,
         'rank_title': rank_title,
         'indie_games': indie_games_data,
+        'profile_activity': profile_activity,
+        'activity_visible': activity_visible,
         'is_vip': bool(profile_user.is_vip),
         'is_founder': bool(profile_user.is_founder),
         'active_page': 'public_profile',
@@ -562,7 +625,10 @@ def api_privacy_data_summary(request):
         if not user:
             return JsonResponse({'error': 'User not found'}, status=404)
 
-        post_count = db.query(func.count(WebPost.id)).filter_by(author_id=user.id).scalar()
+        post_count = db.query(func.count(WebPost.id)).filter(
+            WebPost.author_id == user.id,
+            WebPost.post_type != 'member_joined',
+        ).scalar()
         comment_count = db.query(func.count(WebComment.id)).filter_by(author_id=user.id).scalar()
         like_count = db.query(func.count(WebLike.id)).filter_by(user_id=user.id).scalar()
         follower_count = db.query(func.count(WebFollow.id)).filter_by(following_id=user.id).scalar()
@@ -611,6 +677,7 @@ def api_privacy_data_summary(request):
                 'Posts, comments, likes, follows',
                 'Notification history',
                 'Gaming preferences (genres, platforms, playstyle)',
+                'Legacy history receipts linked to your QuestLog activity',
             ],
             'not_stored': [
                 'Passwords in plaintext (stored as PBKDF2 hashes via Django auth)',
@@ -640,6 +707,12 @@ def api_privacy_export(request):
         notifications = db.query(WebNotification).filter_by(user_id=user.id).all()
         blocks = db.query(WebUserBlock).filter_by(blocker_id=user.id).all()
         communities = db.query(WebCommunityMember).filter_by(user_id=user.id).all()
+        legacy_records = db.execute(sa_text("""
+            SELECT record_type, source_type, source_id, title, summary,
+                   game_name, record_url, legacy_points, occurred_at, is_public
+            FROM web_legacy_records WHERE user_id=:user_id
+            ORDER BY occurred_at DESC, id DESC
+        """), {'user_id': user.id}).mappings().all()
 
         export_data = {
             'export_date': int(time.time()),
@@ -706,6 +779,18 @@ def api_privacy_export(request):
                 'role': m.role,
                 'joined_at': m.joined_at,
             } for m in communities],
+            'legacy_history': [{
+                'record_type': row['record_type'],
+                'source_type': row['source_type'],
+                'source_id': row['source_id'],
+                'title': row['title'],
+                'summary': row['summary'],
+                'game_name': row['game_name'],
+                'record_url': row['record_url'],
+                'legacy_points': row['legacy_points'],
+                'occurred_at': row['occurred_at'],
+                'is_public': bool(row['is_public']),
+            } for row in legacy_records],
             'notification_count': len(notifications),
         }
 
@@ -791,6 +876,11 @@ def api_privacy_delete(request):
         db.query(WebLFGMember).filter_by(user_id=user_id).delete(synchronize_session=False)
         db.query(WebRaffleEntry).filter_by(user_id=user_id).delete(synchronize_session=False)
         db.query(WebCreatorProfile).filter_by(user_id=user_id).delete(synchronize_session=False)
+        # Phase 5 Legacy history is deliberately durable during normal content
+        # lifecycle changes, but never survives account deletion.
+        db.execute(sa_text(
+            "DELETE FROM web_legacy_records WHERE user_id=:user_id"
+        ), {'user_id': user_id})
         db.query(WebUser).filter_by(id=user_id).delete(synchronize_session=False)
 
         db.commit()

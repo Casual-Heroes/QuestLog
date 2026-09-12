@@ -3,6 +3,10 @@
 {% block title %}Message Tools - {{ guild_name }} - QuestLog{% endblock %}
 
 {% block guild_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-712f68360edd] { border-color: #8b5cf6; }
+</style>
 {% include "questlog/partials/custom_select.html" %}
 <div class="p-6 max-w-4xl">
 
@@ -19,15 +23,15 @@
 
   <!-- Tabs -->
   <div class="flex gap-2 mb-6 border-b border-neutral-800 overflow-x-auto">
-    <button onclick="switchTab('schedule')" id="tab-schedule"
+    <button data-csp-click="switchTab('schedule')" id="tab-schedule"
             class="px-5 py-3 font-medium text-white border-b-2 border-blue-500 transition whitespace-nowrap text-sm">
       <i class="fas fa-clock mr-2"></i>Scheduled Messages
     </button>
-    <button onclick="switchTab('embed')" id="tab-embed"
+    <button data-csp-click="switchTab('embed')" id="tab-embed"
             class="px-5 py-3 font-medium text-gray-400 hover:text-white border-b-2 border-transparent transition whitespace-nowrap text-sm">
       <i class="fas fa-layer-group mr-2"></i>Send Embed
     </button>
-    <button onclick="switchTab('broadcast')" id="tab-broadcast"
+    <button data-csp-click="switchTab('broadcast')" id="tab-broadcast"
             class="px-5 py-3 font-medium text-gray-400 hover:text-white border-b-2 border-transparent transition whitespace-nowrap text-sm">
       <i class="fas fa-bullhorn mr-2"></i>Broadcast
     </button>
@@ -36,18 +40,18 @@
   <!-- Scheduled Messages tab -->
   <div id="panel-schedule">
     <div class="flex justify-end mb-4">
-      <button onclick="openScheduleModal()"
+      <button data-csp-click="openScheduleModal()"
               class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2">
         <i class="fas fa-plus"></i> Schedule Message
       </button>
     </div>
     <div class="bg-neutral-900 rounded-xl border border-neutral-800">
       <div class="flex gap-2 px-4 py-3 border-b border-neutral-800">
-        <button onclick="switchScheduleFilter('upcoming')" id="sf-upcoming"
+        <button data-csp-click="switchScheduleFilter('upcoming')" id="sf-upcoming"
                 class="px-3 py-1 rounded-lg text-xs font-medium bg-blue-600/20 text-blue-400 border border-blue-600/30">Upcoming</button>
-        <button onclick="switchScheduleFilter('sent')" id="sf-sent"
+        <button data-csp-click="switchScheduleFilter('sent')" id="sf-sent"
                 class="px-3 py-1 rounded-lg text-xs font-medium text-gray-500 hover:text-gray-300 transition">Sent</button>
-        <button onclick="switchScheduleFilter('recurring')" id="sf-recurring"
+        <button data-csp-click="switchScheduleFilter('recurring')" id="sf-recurring"
                 class="px-3 py-1 rounded-lg text-xs font-medium text-gray-500 hover:text-gray-300 transition">Recurring</button>
       </div>
       <div id="schedule-list" class="py-12 text-center">
@@ -101,14 +105,14 @@
         <div>
           <label class="block text-xs text-gray-400 mb-1.5">Preview</label>
           <p class="text-blue-400 text-xs mb-1 hidden" id="preview-mention"></p>
-          <div class="bg-neutral-800 rounded-lg p-4 border-l-4" id="embed-preview" style="border-color: #8b5cf6;">
+          <div class="bg-neutral-800 rounded-lg p-4 border-l-4" id="embed-preview" data-csp-style-712f68360edd>
             <p class="text-white font-semibold text-sm" id="preview-title">Embed Title</p>
             <p class="text-gray-400 text-xs mt-1 whitespace-pre-wrap" id="preview-desc">Embed description goes here...</p>
             <p class="text-gray-600 text-xs mt-3 border-t border-neutral-700 pt-2" id="preview-footer"></p>
           </div>
         </div>
       </div>
-      <button id="send-embed-btn" onclick="sendEmbed()"
+      <button id="send-embed-btn" data-csp-click="sendEmbed()"
               class="mt-4 bg-orange-700 hover:bg-orange-600 text-white px-5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2">
         <i class="fas fa-paper-plane"></i> Send Embed
       </button>
@@ -131,7 +135,7 @@
                     class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm resize-none"></textarea>
         </div>
       </div>
-      <button onclick="sendBroadcast()" disabled
+      <button data-csp-click="sendBroadcast()" disabled
               class="mt-4 bg-neutral-700 text-neutral-500 px-5 py-2 rounded-lg text-sm font-medium cursor-not-allowed flex items-center gap-2">
         <i class="fas fa-broadcast-tower"></i> Send Broadcast (Bot pending)
       </button>
@@ -145,7 +149,7 @@
   <div class="bg-neutral-900 border border-neutral-800 rounded-xl w-full max-w-lg p-6">
     <div class="flex items-center justify-between mb-5">
       <h3 class="text-white font-bold">Schedule Message</h3>
-      <button onclick="closeScheduleModal()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+      <button data-csp-click="closeScheduleModal()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
     </div>
     <div class="space-y-4">
       <div>
@@ -166,7 +170,7 @@
         <div>
           <label class="block text-xs text-gray-400 mb-1.5">Repeat</label>
           <div id="schedRepeatContainer"></div>
-          <script>
+          <script nonce="{{ request.csp_nonce }}">
           document.addEventListener('DOMContentLoaded', function() {
             createCustomSelect({
               container: document.getElementById('schedRepeatContainer'),
@@ -187,7 +191,7 @@
       </div>
     </div>
     <div class="flex justify-end gap-3 mt-5">
-      <button onclick="closeScheduleModal()" class="px-4 py-2 text-gray-400 hover:text-white text-sm">Cancel</button>
+      <button data-csp-click="closeScheduleModal()" class="px-4 py-2 text-gray-400 hover:text-white text-sm">Cancel</button>
       <button disabled
               class="bg-neutral-700 text-neutral-500 px-5 py-2 rounded-lg text-sm font-medium cursor-not-allowed">
         Schedule (Bot pending)
@@ -196,7 +200,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild_id }}';
 const CHANNELS = JSON.parse('{{ channels_json|escapejs }}');
 
@@ -278,8 +282,8 @@ function updateEmbedPreview() {
   document.getElementById('preview-title').textContent = title;
   document.getElementById('preview-desc').textContent = desc;
   document.getElementById('preview-footer').textContent = footer;
-  document.getElementById('preview-footer').style.display = footer ? '' : 'none';
-  preview.style.borderColor = color;
+  cspSetStyle(document.getElementById('preview-footer'), 'display', footer ? '' : 'none');
+  cspSetStyle(preview, 'borderColor', color);
 }
 
 async function sendEmbed() {

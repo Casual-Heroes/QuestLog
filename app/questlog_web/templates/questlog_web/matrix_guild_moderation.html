@@ -14,13 +14,13 @@
       <p class="text-gray-400 mt-1">Warnings, bans, mutes, and moderation actions for {{ space_name }}</p>
     </div>
     <div class="flex gap-3 items-center">
-      <button onclick="openSettingsModal()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="openSettingsModal()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-cog mr-2"></i>Settings
       </button>
-      <button onclick="refreshWarnings()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="refreshWarnings()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-sync-alt mr-2"></i>Refresh
       </button>
-      <button onclick="openWarnModal()" class="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="openWarnModal()" class="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-exclamation-triangle mr-2"></i>Issue Warning
       </button>
     </div>
@@ -49,7 +49,7 @@
 
   <!-- Quick Actions -->
   <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
-    <button onclick="openKickModal()"
+    <button data-csp-click="openKickModal()"
             class="bg-neutral-900 border border-neutral-800 hover:border-orange-600/40 rounded-xl p-4 text-left transition group">
       <div class="w-8 h-8 bg-orange-600/10 rounded-lg flex items-center justify-center mb-2">
         <i class="fas fa-user-times text-orange-400 text-sm"></i>
@@ -57,7 +57,7 @@
       <p class="text-white text-sm font-medium group-hover:text-orange-300 transition">Kick User</p>
       <p class="text-gray-600 text-xs mt-0.5">Remove from a room or all rooms</p>
     </button>
-    <button onclick="openBanModal()"
+    <button data-csp-click="openBanModal()"
             class="bg-neutral-900 border border-neutral-800 hover:border-red-600/40 rounded-xl p-4 text-left transition group">
       <div class="w-8 h-8 bg-red-700/10 rounded-lg flex items-center justify-center mb-2">
         <i class="fas fa-ban text-red-500 text-sm"></i>
@@ -65,7 +65,7 @@
       <p class="text-white text-sm font-medium group-hover:text-red-300 transition">Ban from Space</p>
       <p class="text-gray-600 text-xs mt-0.5">Permanent ban from all rooms</p>
     </button>
-    <button onclick="openUnbanModal()"
+    <button data-csp-click="openUnbanModal()"
             class="bg-neutral-900 border border-neutral-800 hover:border-green-600/40 rounded-xl p-4 text-left transition group">
       <div class="w-8 h-8 bg-green-600/10 rounded-lg flex items-center justify-center mb-2">
         <i class="fas fa-user-check text-green-400 text-sm"></i>
@@ -73,7 +73,7 @@
       <p class="text-white text-sm font-medium group-hover:text-green-300 transition">Unban User</p>
       <p class="text-gray-600 text-xs mt-0.5">Lift a ban from the space</p>
     </button>
-    <button onclick="openMuteModal()"
+    <button data-csp-click="openMuteModal()"
             class="bg-neutral-900 border border-neutral-800 hover:border-gray-500/40 rounded-xl p-4 text-left transition group">
       <div class="w-8 h-8 bg-gray-700/30 rounded-lg flex items-center justify-center mb-2">
         <i class="fas fa-volume-mute text-gray-400 text-sm"></i>
@@ -81,7 +81,7 @@
       <p class="text-white text-sm font-medium group-hover:text-gray-300 transition">Mute User</p>
       <p class="text-gray-600 text-xs mt-0.5">Set power level -1 for N minutes</p>
     </button>
-    <button onclick="openAllRoomsModal()"
+    <button data-csp-click="openAllRoomsModal()"
             class="bg-neutral-900 border border-neutral-800 hover:border-red-700/40 rounded-xl p-4 text-left transition group">
       <div class="w-8 h-8 bg-red-900/20 rounded-lg flex items-center justify-center mb-2">
         <i class="fas fa-broadcast-tower text-red-500 text-sm"></i>
@@ -100,7 +100,7 @@
         <input type="checkbox" id="activeOnly" class="w-4 h-4 rounded border-neutral-600 bg-neutral-700 text-red-600">
         Active only
       </label>
-      <button onclick="applyFilters()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="applyFilters()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-filter mr-2"></i>Filter
       </button>
     </div>
@@ -136,14 +136,14 @@
 
 <!-- Issue Warning Modal -->
 <div id="warnModal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeWarnModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeWarnModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-exclamation-triangle text-yellow-400 mr-2"></i>Issue Warning
         </h3>
-        <button onclick="closeWarnModal()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-csp-click="closeWarnModal()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-4">
         <div>
@@ -162,8 +162,8 @@
         </div>
         <div id="warn-msg" class="hidden text-sm px-3 py-2 rounded-lg"></div>
         <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-          <button onclick="closeWarnModal()" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
-          <button onclick="submitWarn()" class="bg-yellow-600 hover:bg-yellow-700 text-white px-6 py-2 rounded-lg font-medium transition">
+          <button data-csp-click="closeWarnModal()" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
+          <button data-csp-click="submitWarn()" class="bg-yellow-600 hover:bg-yellow-700 text-white px-6 py-2 rounded-lg font-medium transition">
             <i class="fas fa-gavel mr-2"></i>Issue Warning
           </button>
         </div>
@@ -174,12 +174,12 @@
 
 <!-- Kick Modal -->
 <div id="kickModal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="document.getElementById('kickModal').classList.add('hidden')"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-close-modal="kickModal"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white"><i class="fas fa-user-times text-orange-400 mr-2"></i>Kick User</h3>
-        <button onclick="document.getElementById('kickModal').classList.add('hidden')" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-close-modal="kickModal" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-4">
         <div>
@@ -197,8 +197,8 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-orange-500 focus:outline-none">
         </div>
         <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-          <button onclick="document.getElementById('kickModal').classList.add('hidden')" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
-          <button onclick="submitKick()" class="bg-orange-600 hover:bg-orange-700 text-white px-6 py-2 rounded-lg font-medium transition">
+          <button data-close-modal="kickModal" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
+          <button data-csp-click="submitKick()" class="bg-orange-600 hover:bg-orange-700 text-white px-6 py-2 rounded-lg font-medium transition">
             Kick
           </button>
         </div>
@@ -209,12 +209,12 @@
 
 <!-- Ban Modal -->
 <div id="banModModal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="document.getElementById('banModModal').classList.add('hidden')"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-close-modal="banModModal"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white"><i class="fas fa-ban text-red-400 mr-2"></i>Ban from Space</h3>
-        <button onclick="document.getElementById('banModModal').classList.add('hidden')" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-close-modal="banModModal" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-4">
         <p class="text-gray-400 text-sm">User will be banned from all rooms and the space itself.</p>
@@ -229,8 +229,8 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-red-500 focus:outline-none">
         </div>
         <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-          <button onclick="document.getElementById('banModModal').classList.add('hidden')" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
-          <button onclick="submitBanMod()" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-medium transition">
+          <button data-close-modal="banModModal" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
+          <button data-csp-click="submitBanMod()" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-medium transition">
             Ban User
           </button>
         </div>
@@ -241,12 +241,12 @@
 
 <!-- Unban Modal -->
 <div id="unbanModal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="document.getElementById('unbanModal').classList.add('hidden')"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-close-modal="unbanModal"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white"><i class="fas fa-user-check text-green-400 mr-2"></i>Unban User</h3>
-        <button onclick="document.getElementById('unbanModal').classList.add('hidden')" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-close-modal="unbanModal" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-4">
         <div>
@@ -255,8 +255,8 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-green-500 focus:outline-none">
         </div>
         <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-          <button onclick="document.getElementById('unbanModal').classList.add('hidden')" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
-          <button onclick="submitUnban()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium transition">
+          <button data-close-modal="unbanModal" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
+          <button data-csp-click="submitUnban()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium transition">
             Unban
           </button>
         </div>
@@ -267,12 +267,12 @@
 
 <!-- Mute Modal -->
 <div id="muteModal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="document.getElementById('muteModal').classList.add('hidden')"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-close-modal="muteModal"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white"><i class="fas fa-volume-mute text-gray-400 mr-2"></i>Mute User</h3>
-        <button onclick="document.getElementById('muteModal').classList.add('hidden')" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-close-modal="muteModal" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-4">
         <p class="text-gray-400 text-sm">Sets power level to -1 in all rooms for the specified duration.</p>
@@ -292,8 +292,8 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-gray-500 focus:outline-none">
         </div>
         <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-          <button onclick="document.getElementById('muteModal').classList.add('hidden')" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
-          <button onclick="submitMute()" class="bg-gray-600 hover:bg-gray-700 text-white px-6 py-2 rounded-lg font-medium transition">
+          <button data-close-modal="muteModal" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
+          <button data-csp-click="submitMute()" class="bg-gray-600 hover:bg-gray-700 text-white px-6 py-2 rounded-lg font-medium transition">
             Mute
           </button>
         </div>
@@ -304,12 +304,12 @@
 
 <!-- All Rooms Modal -->
 <div id="allRoomsModal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="document.getElementById('allRoomsModal').classList.add('hidden')"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-close-modal="allRoomsModal"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white"><i class="fas fa-broadcast-tower text-red-500 mr-2"></i>All Rooms Action</h3>
-        <button onclick="document.getElementById('allRoomsModal').classList.add('hidden')" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-close-modal="allRoomsModal" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-4">
         <p class="text-gray-400 text-sm">Execute a kick or ban across ALL rooms in this space simultaneously.</p>
@@ -337,8 +337,8 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-red-500 focus:outline-none">
         </div>
         <div class="flex justify-end gap-3 pt-2 border-t border-neutral-800">
-          <button onclick="document.getElementById('allRoomsModal').classList.add('hidden')" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
-          <button onclick="submitAllRooms()" class="bg-red-700 hover:bg-red-800 text-white px-6 py-2 rounded-lg font-medium transition">
+          <button data-close-modal="allRoomsModal" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
+          <button data-csp-click="submitAllRooms()" class="bg-red-700 hover:bg-red-800 text-white px-6 py-2 rounded-lg font-medium transition">
             <i class="fas fa-broadcast-tower mr-2"></i>Execute
           </button>
         </div>
@@ -349,14 +349,14 @@
 
 <!-- Moderation Settings Modal -->
 <div id="settingsModal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeSettingsModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeSettingsModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-cog text-red-400 mr-2"></i>Moderation Settings
         </h3>
-        <button onclick="closeSettingsModal()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button data-csp-click="closeSettingsModal()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
       <div class="p-5 space-y-4">
         <div>
@@ -383,8 +383,8 @@
           </div>
         </div>
         <div class="flex justify-end gap-3 pt-4 border-t border-neutral-800">
-          <button onclick="closeSettingsModal()" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
-          <button onclick="saveModalSettings()" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-medium transition">
+          <button data-csp-click="closeSettingsModal()" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
+          <button data-csp-click="saveModalSettings()" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-medium transition">
             <i class="fas fa-save mr-2"></i>Save Settings
           </button>
         </div>
@@ -400,7 +400,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const SPACE_ID_URL = '{{ space_id_url }}';
 const SETTINGS = JSON.parse('{{ settings_json|escapejs }}');
 const ROOMS = JSON.parse('{{ rooms_json|escapejs }}');
@@ -466,7 +466,7 @@ function renderWarnings(warnings) {
           : '<span class="px-2 py-1 bg-neutral-700 text-gray-400 rounded text-xs font-medium">Pardoned</span>'}
       </td>
       <td class="px-6 py-4">
-        ${w.is_active ? `<button onclick="pardonWarning(${w.id})" class="text-yellow-400 hover:text-yellow-300 text-sm font-medium">
+        ${w.is_active ? `<button data-csp-click="pardonWarning(${w.id})" class="text-yellow-400 hover:text-yellow-300 text-sm font-medium">
           <i class="fas fa-hand-paper mr-1"></i>Pardon
         </button>` : '<span class="text-gray-600 text-sm">-</span>'}
       </td>

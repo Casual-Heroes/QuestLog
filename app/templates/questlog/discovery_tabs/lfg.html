@@ -7,7 +7,7 @@
       <h2 class="text-2xl font-bold text-white">Cross-Server LFG</h2>
       <p class="text-gray-400 text-sm mt-1">Find groups across all QuestLog servers in the Discovery Network</p>
     </div>
-    <button onclick="showCreateModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-6 rounded-lg transition">
+    <button data-csp-click="showCreateModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-6 rounded-lg transition">
       + Create LFG Post
     </button>
   </div>
@@ -47,7 +47,7 @@
     </div>
 
     <div class="flex justify-between items-center mt-3">
-      <button onclick="clearLFGFilters()" class="text-gray-400 hover:text-white text-sm">
+      <button data-csp-click="clearLFGFilters()" class="text-gray-400 hover:text-white text-sm">
         Clear Filters
       </button>
       <div class="text-sm text-gray-400">
@@ -72,14 +72,14 @@
     </svg>
     <h3 class="text-xl font-semibold text-white mb-2">No LFG Posts Found</h3>
     <p class="text-gray-400 mb-4">Try adjusting your filters or create the first post!</p>
-    <button onclick="showCreateModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-6 rounded-lg transition">
+    <button data-csp-click="showCreateModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-6 rounded-lg transition">
       Create LFG Post
     </button>
   </div>
 
   <!-- Load More Button -->
   <div id="loadMoreContainer" class="hidden text-center">
-    <button onclick="loadMoreLFG()" class="bg-neutral-800 hover:bg-neutral-700 text-white font-semibold py-2 px-8 rounded-lg transition">
+    <button data-csp-click="loadMoreLFG()" class="bg-neutral-800 hover:bg-neutral-700 text-white font-semibold py-2 px-8 rounded-lg transition">
       Load More
     </button>
   </div>
@@ -92,7 +92,7 @@
     <div class="p-6">
       <div class="flex justify-between items-center mb-6">
         <h3 class="text-2xl font-bold text-white">Create LFG Post</h3>
-        <button onclick="hideCreateModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="hideCreateModal()" class="text-gray-400 hover:text-white">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
           </svg>
@@ -184,7 +184,7 @@
         <!-- Role Composition (optional for any group type) -->
         <div id="roleCompositionSection" class="bg-neutral-800/50 border border-neutral-700 rounded-lg p-4">
           <label class="flex items-center gap-3 cursor-pointer">
-            <input type="checkbox" id="enableRoleComposition" onchange="toggleRoleCompositionFields()" class="w-5 h-5 rounded bg-neutral-700 border-neutral-600 text-purple-600 focus:ring-purple-500">
+            <input type="checkbox" id="enableRoleComposition" data-csp-change="toggleRoleCompositionFields()" class="w-5 h-5 rounded bg-neutral-700 border-neutral-600 text-purple-600 focus:ring-purple-500">
             <div>
               <div class="text-white font-medium"><i class="fas fa-users-cog text-purple-400 mr-1"></i>Enable Role Composition</div>
               <p class="text-xs text-gray-400 mt-0.5">Set specific Tank/Healer/DPS/Support slots for this group</p>
@@ -280,7 +280,7 @@
 
         <!-- Buttons -->
         <div class="flex justify-end space-x-3 mt-6">
-          <button type="button" onclick="hideCreateModal()" class="px-6 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg transition">
+          <button type="button" data-csp-click="hideCreateModal()" class="px-6 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg transition">
             Cancel
           </button>
           <button type="submit" class="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg transition">
@@ -298,7 +298,7 @@
     <div class="p-6">
       <div class="flex justify-between items-center mb-4">
         <h3 class="text-xl font-bold text-white">Join LFG Group</h3>
-        <button onclick="hideJoinModal()" class="text-gray-400 hover:text-white">
+        <button data-csp-click="hideJoinModal()" class="text-gray-400 hover:text-white">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
           </svg>
@@ -314,7 +314,7 @@
   <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 max-w-lg w-full mx-4 max-h-[90vh] overflow-y-auto">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-2xl font-bold text-white">Edit LFG Post</h2>
-      <button onclick="closeEditLFGModal()" class="text-gray-400 hover:text-white">
+      <button data-csp-click="closeEditLFGModal()" class="text-gray-400 hover:text-white">
         <i class="fas fa-times text-xl"></i>
       </button>
     </div>
@@ -353,7 +353,7 @@
       <!-- Role Composition Section -->
       <div id="editRoleCompositionSection" class="bg-neutral-800/50 border border-neutral-700 rounded-lg p-4">
         <label class="flex items-center gap-3 cursor-pointer">
-          <input type="checkbox" id="editEnableRoleComposition" onchange="toggleEditRoleCompositionFields()" class="w-5 h-5 rounded bg-neutral-700 border-neutral-600 text-purple-600 focus:ring-purple-500">
+          <input type="checkbox" id="editEnableRoleComposition" data-csp-change="toggleEditRoleCompositionFields()" class="w-5 h-5 rounded bg-neutral-700 border-neutral-600 text-purple-600 focus:ring-purple-500">
           <div>
             <div class="text-white font-medium"><i class="fas fa-users-cog text-purple-400 mr-1"></i>Enable Role Composition</div>
             <p class="text-xs text-gray-400 mt-0.5">Set specific Tank/Healer/DPS/Support slots for this group</p>
@@ -422,10 +422,10 @@
       </div>
 
       <div class="flex gap-3">
-        <button onclick="submitEditLFG()" class="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-lg py-2 font-semibold">
+        <button data-csp-click="submitEditLFG()" class="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-lg py-2 font-semibold">
           <i class="fas fa-save mr-2"></i>Save Changes
         </button>
-        <button onclick="closeEditLFGModal()" class="px-6 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 font-semibold">
+        <button data-csp-click="closeEditLFGModal()" class="px-6 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 font-semibold">
           Cancel
         </button>
       </div>
@@ -438,7 +438,7 @@
   <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 max-w-lg w-full mx-4">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-2xl font-bold text-white">Update Your Class</h2>
-      <button onclick="closeUpdateClassModal()" class="text-gray-400 hover:text-white">
+      <button data-csp-click="closeUpdateClassModal()" class="text-gray-400 hover:text-white">
         <i class="fas fa-times text-xl"></i>
       </button>
     </div>
@@ -449,7 +449,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // Guild context
 const guildId = '{{ guild.id }}';
 const currentUserId = '{{ discord_user.id }}';
@@ -622,13 +622,13 @@ function renderActionButtons(post) {
     // Creator sees Edit, Delete, and Update Class buttons
     return `
       <div class="flex gap-2">
-        <button onclick="editLFG('${post.id}')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">
+        <button data-csp-click="editLFG('${post.id}')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">
           <i class="fas fa-edit mr-1"></i>Edit
         </button>
-        <button onclick="deleteLFG('${post.id}')" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium">
+        <button data-csp-click="deleteLFG('${post.id}')" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium">
           <i class="fas fa-trash mr-1"></i>Delete
         </button>
-        <button onclick="updateMemberClass('${post.id}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">
+        <button data-csp-click="updateMemberClass('${post.id}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">
           <i class="fas fa-user-edit mr-1"></i>Update Class
         </button>
       </div>
@@ -637,10 +637,10 @@ function renderActionButtons(post) {
     // Co-leaders see Edit and Update Class buttons (NO Delete)
     return `
       <div class="flex gap-2">
-        <button onclick="editLFG('${post.id}')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">
+        <button data-csp-click="editLFG('${post.id}')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">
           <i class="fas fa-edit mr-1"></i>Edit
         </button>
-        <button onclick="updateMemberClass('${post.id}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">
+        <button data-csp-click="updateMemberClass('${post.id}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">
           <i class="fas fa-user-edit mr-1"></i>Update Class
         </button>
       </div>
@@ -648,14 +648,14 @@ function renderActionButtons(post) {
   } else if (isMember) {
     // Regular members see Update Class button only
     return `
-      <button onclick="updateMemberClass('${post.id}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">
+      <button data-csp-click="updateMemberClass('${post.id}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">
         <i class="fas fa-user-edit mr-1"></i>Update Class
       </button>
     `;
   } else {
     // Non-members see Join button
     return `
-      <button onclick="joinLFG('${post.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-6 rounded-lg transition">
+      <button data-csp-click="joinLFG('${post.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-6 rounded-lg transition">
         Join
       </button>
     `;
@@ -733,7 +733,7 @@ function renderLFGPosts() {
               </div>
               ` : ''}
             </div>
-            <a href="#" onclick="openLFGDetails('${post.id}'); return false;" class="text-indigo-400 hover:text-indigo-300 text-sm font-medium ml-2 flex-shrink-0">Open</a>
+            <a href="#" data-prevent-default data-csp-click="openLFGDetails('${post.id}')" class="text-indigo-400 hover:text-indigo-300 text-sm font-medium ml-2 flex-shrink-0">Open</a>
           </div>
 
           ${post.description ? `
@@ -1606,10 +1606,10 @@ async function joinLFG(postId) {
     // Add buttons
     optionsHtml += `
       <div class="flex gap-3 mt-4">
-        <button onclick="submitJoinLFG(${postId})" class="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-lg py-2 font-semibold">
+        <button data-csp-click="submitJoinLFG(${postId})" class="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-lg py-2 font-semibold">
           Join Group
         </button>
-        <button onclick="hideJoinModal()" class="px-6 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 font-semibold">
+        <button data-csp-click="hideJoinModal()" class="px-6 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 font-semibold">
           Cancel
         </button>
       </div>
@@ -2040,10 +2040,10 @@ async function updateMemberClass(postId) {
     </div>
     <div id="updateClassOptionsContainer"></div>
     <div class="flex gap-3 mt-4">
-      <button onclick="submitUpdateClass()" class="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-lg py-2 font-semibold">
+      <button data-csp-click="submitUpdateClass()" class="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-lg py-2 font-semibold">
         <i class="fas fa-save mr-1"></i>Update
       </button>
-      <button onclick="closeUpdateClassModal()" class="px-6 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 font-semibold">
+      <button data-csp-click="closeUpdateClassModal()" class="px-6 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 font-semibold">
         Cancel
       </button>
     </div>

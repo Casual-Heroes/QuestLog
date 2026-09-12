@@ -15,15 +15,15 @@
         <p class="text-gray-400 mt-1">Customize flair names, costs, and availability for your server</p>
       </div>
       <div class="flex items-center gap-3 flex-wrap">
-        <button onclick="openCreateFlairModal()"
+        <button data-csp-click="openCreateFlairModal()"
                 class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
           <i class="fas fa-plus mr-2"></i>Create Custom Flair
         </button>
-        <button onclick="openBulkCreateFlairModal()"
+        <button data-csp-click="openBulkCreateFlairModal()"
                 class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
           <i class="fas fa-layer-group mr-2"></i>Bulk Create Flairs
         </button>
-        <button onclick="saveAllChanges()" id="save-btn"
+        <button data-csp-click="saveAllChanges()" id="save-btn"
                 class="bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm flex items-center gap-2">
           <i class="fas fa-save"></i>Save All Changes
         </button>
@@ -55,7 +55,7 @@
       <p class="text-amber-500/80 text-xs mt-1"><i class="fas fa-exclamation-triangle mr-1"></i>To display flair roles above other roles, go to your server's Role settings and drag flair roles to the top of the list manually.</p>
     </div>
     <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
-      <input type="checkbox" id="flair-sync-toggle" class="sr-only peer" onchange="saveFlairSyncSetting(this.checked)">
+      <input type="checkbox" id="flair-sync-toggle" class="sr-only peer" data-csp-change="saveFlairSyncSetting(this.checked)">
       <div class="w-11 h-6 bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
     </label>
   </div>
@@ -149,19 +149,19 @@
 
 <!-- Create Custom Flair Modal -->
 <div id="create-flair-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeCreateFlairModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeCreateFlairModal()"></div>
   <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg px-4">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl p-6">
       <div class="flex items-center justify-between mb-5">
         <h3 class="text-lg font-bold text-white">
           <i class="fas fa-plus text-green-400 mr-2"></i>Create Custom Flair
         </h3>
-        <button onclick="closeCreateFlairModal()" class="text-gray-400 hover:text-white transition">
+        <button data-csp-click="closeCreateFlairModal()" class="text-gray-400 hover:text-white transition">
           <i class="fas fa-times"></i>
         </button>
       </div>
 
-      <form onsubmit="createFlair(event)" class="space-y-4">
+      <form data-csp-submit="createFlair(event)" class="space-y-4">
         <div>
           <label class="block text-sm font-medium text-gray-300 mb-1.5">
             Flair Name
@@ -201,7 +201,7 @@
 
         <div class="flex gap-3 pt-2">
           <button type="button"
-                  onclick="closeCreateFlairModal()"
+                  data-csp-click="closeCreateFlairModal()"
                   class="flex-1 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg transition text-sm">
             Cancel
           </button>
@@ -217,7 +217,7 @@
 
 <!-- Bulk Create Flairs Modal -->
 <div id="bulk-create-flair-modal" class="fixed inset-0 z-50 hidden">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeBulkCreateFlairModal()"></div>
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeBulkCreateFlairModal()"></div>
   <div class="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-2xl max-h-screen overflow-y-auto py-6 px-4">
     <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
       <div class="p-5 border-b border-neutral-800 flex items-center justify-between sticky top-0 bg-neutral-900 z-10 rounded-t-xl">
@@ -225,10 +225,10 @@
           <i class="fas fa-layer-group text-indigo-400 mr-2"></i>Bulk Create Custom Flairs
         </h3>
         <div class="flex items-center gap-3">
-          <button onclick="addBulkFlairRow()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">
+          <button data-csp-click="addBulkFlairRow()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">
             <i class="fas fa-plus mr-1"></i>Add Flair
           </button>
-          <button onclick="closeBulkCreateFlairModal()" class="text-gray-400 hover:text-white">
+          <button data-csp-click="closeBulkCreateFlairModal()" class="text-gray-400 hover:text-white">
             <i class="fas fa-times text-xl"></i>
           </button>
         </div>
@@ -255,8 +255,8 @@
         </div>
 
         <div class="flex justify-end gap-3 pt-4 border-t border-neutral-800">
-          <button onclick="closeBulkCreateFlairModal()" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
-          <button onclick="submitBulkFlairCreate()" id="bulk-flair-create-btn"
+          <button data-csp-click="closeBulkCreateFlairModal()" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
+          <button data-csp-click="submitBulkFlairCreate()" id="bulk-flair-create-btn"
                   class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium transition">
             <i class="fas fa-layer-group mr-2"></i>Create All Flairs
           </button>
@@ -266,7 +266,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const GUILD_ID = '{{ guild_id }}';
 const FLAIRS_API = '/api/dashboard/fluxer/' + GUILD_ID + '/flairs/';
 const CREATE_API = '/api/dashboard/fluxer/' + GUILD_ID + '/flairs/create/';
@@ -370,7 +370,7 @@ function buildRow(flair) {
     <td class="p-3">
       <input type="checkbox"
              ${flair.enabled ? 'checked' : ''}
-             onchange="updateFlair(${flair.id}, 'enabled', this.checked)"
+             data-csp-change="updateFlair(${flair.id}, 'enabled', this.checked)"
              class="w-5 h-5 text-pink-500 bg-neutral-700 border-neutral-600 rounded focus:ring-2 focus:ring-pink-500 cursor-pointer">
     </td>
     <td class="p-3">
@@ -379,7 +379,7 @@ function buildRow(flair) {
         <input type="text"
                value="${nameDisplay}"
                data-flair-id="${flair.id}"
-               onchange="updateFlair(${flair.id}, 'flair_name', this.value)"
+               data-csp-change="updateFlair(${flair.id}, 'flair_name', this.value)"
                class="flex-1 min-w-0 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
       </div>
     </td>
@@ -387,13 +387,13 @@ function buildRow(flair) {
       <input type="number"
              value="${flair.hp_cost}"
              min="0"
-             onchange="updateFlair(${flair.id}, 'hp_cost', parseInt(this.value) || 0)"
+             data-csp-change="updateFlair(${flair.id}, 'hp_cost', parseInt(this.value) || 0)"
              class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
     </td>
     <td class="p-3 text-center">
       <input type="checkbox"
              ${flair.admin_only ? 'checked' : ''}
-             onchange="updateFlair(${flair.id}, 'admin_only', this.checked)"
+             data-csp-change="updateFlair(${flair.id}, 'admin_only', this.checked)"
              title="Hide from member store - admin assigns only"
              class="w-5 h-5 text-orange-500 bg-neutral-700 border-neutral-600 rounded focus:ring-2 focus:ring-orange-500 cursor-pointer">
     </td>
@@ -401,12 +401,12 @@ function buildRow(flair) {
       <input type="number"
              value="${flair.display_order}"
              min="0"
-             onchange="updateFlair(${flair.id}, 'display_order', parseInt(this.value) || 0)"
+             data-csp-change="updateFlair(${flair.id}, 'display_order', parseInt(this.value) || 0)"
              class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
     </td>
     ${isCustom ? `
     <td class="p-3">
-      <button onclick="deleteFlair(${flair.id})"
+      <button data-csp-click="deleteFlair(${flair.id})"
               class="text-red-400 hover:text-red-300 transition p-1 rounded hover:bg-red-900/20" title="Delete">
         <i class="fas fa-trash text-sm"></i>
       </button>
@@ -518,7 +518,7 @@ function addBulkFlairRow() {
                value="0" min="0" max="9999">
       </div>
       <div class="col-span-2 flex justify-end">
-        <button type="button" onclick="removeBulkFlairRow(${id})" class="text-red-400 hover:text-red-300 px-2">
+        <button type="button" data-csp-click="removeBulkFlairRow(${id})" class="text-red-400 hover:text-red-300 px-2">
           <i class="fas fa-trash text-sm"></i>
         </button>
       </div>
@@ -644,7 +644,7 @@ function showToast(message, type) {
   el.innerHTML = `
     <i class="fas ${icon}"></i>
     <span class="flex-1 text-sm font-medium">${escapeHtml(message)}</span>
-    <button onclick="removeToast('${id}')" class="hover:bg-white/20 rounded p-0.5 ml-1">
+    <button data-csp-click="removeToast('${id}')" class="hover:bg-white/20 rounded p-0.5 ml-1">
       <i class="fas fa-times text-xs"></i>
     </button>
   `;

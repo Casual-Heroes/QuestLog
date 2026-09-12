@@ -24,7 +24,7 @@
       <a href="{% url 'guild_moderation_settings' guild.id %}" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-cog mr-2"></i>Settings
       </a>
-      <button onclick="refreshWarnings()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+      <button data-csp-click="refreshWarnings()" class="bg-neutral-800 hover:bg-neutral-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
         <i class="fas fa-sync-alt mr-2"></i>Refresh
       </button>
     </div>
@@ -57,7 +57,7 @@
         <input type="checkbox" id="activeOnly" class="w-4 h-4 rounded border-neutral-600 bg-neutral-700 text-red-600">
         Active only
       </label>
-      <button onclick="applyFilters()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+      <button data-csp-click="applyFilters()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
         <i class="fas fa-filter mr-2"></i>Filter
       </button>
     </div>
@@ -144,34 +144,34 @@
             <td class="px-6 py-4">
               <div class="flex gap-2 flex-wrap">
                 {% if action.action_type == 'warning' and action.is_active and not action.pardoned %}
-                  <button onclick="pardonWarning({{ action.warning_id }})" class="text-green-400 hover:text-green-300 text-xs font-medium transition">
+                  <button data-csp-click="pardonWarning({{ action.warning_id }})" class="text-green-400 hover:text-green-300 text-xs font-medium transition">
                     <i class="fas fa-undo mr-1"></i>Pardon
                   </button>
                 {% elif action.action_type == 'timeout' and action.is_active %}
-                  <button onclick="untimeoutUser('{{ action.user_id }}', '{{ action.username }}')" class="text-green-400 hover:text-green-300 text-xs font-medium transition">
+                  <button data-csp-click="untimeoutUser('{{ action.user_id }}', '{{ action.username }}')" class="text-green-400 hover:text-green-300 text-xs font-medium transition">
                     <i class="fas fa-undo mr-1"></i>Remove
                   </button>
                 {% elif action.action_type == 'mute' and action.is_active %}
-                  <button onclick="unmuteUser('{{ action.user_id }}', '{{ action.username }}')" class="text-green-400 hover:text-green-300 text-xs font-medium transition">
+                  <button data-csp-click="unmuteUser('{{ action.user_id }}', '{{ action.username }}')" class="text-green-400 hover:text-green-300 text-xs font-medium transition">
                     <i class="fas fa-volume-up mr-1"></i>Unmute
                   </button>
                 {% elif action.action_type == 'jail' and action.is_active %}
-                  <button onclick="unjailUser('{{ action.user_id }}', '{{ action.username }}')" class="text-green-400 hover:text-green-300 text-xs font-medium transition">
+                  <button data-csp-click="unjailUser('{{ action.user_id }}', '{{ action.username }}')" class="text-green-400 hover:text-green-300 text-xs font-medium transition">
                     <i class="fas fa-unlock mr-1"></i>Unjail
                   </button>
                 {% endif %}
                 {# Bans show unban button regardless of is_active status (bans are permanent until unbanned) #}
                 {% if action.action_type == 'ban' and action.user_id and not action.pardoned %}
-                  <button onclick="unbanUser('{{ action.user_id }}', '{{ action.username }}')" class="text-green-400 hover:text-green-300 text-xs font-medium transition">
+                  <button data-csp-click="unbanUser('{{ action.user_id }}', '{{ action.username }}')" class="text-green-400 hover:text-green-300 text-xs font-medium transition">
                     <i class="fas fa-unlock mr-1"></i>Unban
                   </button>
                 {% endif %}
                 {# Show additional action buttons for active non-ban actions #}
                 {% if action.user_id and action.is_active and action.action_type not in 'warning,timeout,mute,jail,ban' %}
-                  <button onclick="kickUser('{{ action.user_id }}', '{{ action.username }}')" class="text-orange-400 hover:text-orange-300 text-xs font-medium transition">
+                  <button data-csp-click="kickUser('{{ action.user_id }}', '{{ action.username }}')" class="text-orange-400 hover:text-orange-300 text-xs font-medium transition">
                     <i class="fas fa-door-open mr-1"></i>Kick
                   </button>
-                  <button onclick="banUser('{{ action.user_id }}', '{{ action.username }}')" class="text-red-400 hover:text-red-300 text-xs font-medium transition">
+                  <button data-csp-click="banUser('{{ action.user_id }}', '{{ action.username }}')" class="text-red-400 hover:text-red-300 text-xs font-medium transition">
                     <i class="fas fa-ban mr-1"></i>Ban
                   </button>
                 {% endif %}
@@ -211,17 +211,17 @@
                 placeholder="Why is this warning being pardoned?"></textarea>
     </div>
     <div class="flex gap-3 justify-end">
-      <button onclick="closePardonModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition">
+      <button data-csp-click="closePardonModal()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition">
         Cancel
       </button>
-      <button onclick="confirmPardon()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition">
+      <button data-csp-click="confirmPardon()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition">
         Pardon Warning
       </button>
     </div>
   </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const guildId = '{{ guild.id }}';
 const csrfToken = '{{ csrf_token }}';
 

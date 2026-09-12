@@ -30,7 +30,7 @@
             {% if not nominations_open %}disabled{% endif %}></textarea>
 
   {% if nominations_open %}
-  <button onclick="submitNomination('{{ cat.key }}')"
+  <button data-csp-click="submitNomination('{{ cat.key }}')"
           id="btn-{{ cat.key }}"
           class="w-full py-1.5 bg-yellow-700/50 hover:bg-yellow-600/70 text-yellow-100 font-semibold rounded-lg transition text-sm">
     Submit Nomination

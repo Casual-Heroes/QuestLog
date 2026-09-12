@@ -5,7 +5,7 @@
 {% block og_description %}Enter your two-factor authentication code to finish signing in.{% endblock %}
 
 {% block extra_css %}
-<style>
+<style nonce="{{ request.csp_nonce }}">
 .ql-login-page {
     min-height: calc(100vh - 200px);
     display: flex;
@@ -45,6 +45,14 @@
 @media (max-width: 480px) {
     .ql-login-card { padding: 36px 20px; }
 }
+
+[data-csp-style-5488082b5f76] { display:flex;flex-direction:column;gap:14px;margin-top:10px }
+[data-csp-style-e72b09b1f5a7] { padding:12px 14px;border-radius:10px;border:1px solid #1f2937;background:#0b0f17;color:#fff;font-size:14px;letter-spacing:1px;text-align:center }
+[data-csp-style-869d5696e262] { padding:12px 14px;border-radius:10px;border:1px solid #1f2937;background:#0b0f17;color:#fff;font-size:20px;letter-spacing:6px;text-align:center }
+[data-csp-style-fef27849415f] { padding:12px;background:#6366f1;color:#fff;font-weight:700;font-size:14px;border-radius:10px;border:none;cursor:pointer;transition:background 0.15s }
+[data-csp-style-fef27849415f]:hover { background:#4f46e5 }
+[data-csp-style-2b1733fadaa4] { text-align:center;font-size:0.82rem;color:#4b5563;margin-top:18px }
+[data-csp-style-c0a7bbc2a621] { color:#6366f1 }
 </style>
 {% endblock %}
 
@@ -64,28 +72,26 @@
     </div>
     {% endif %}
 
-    <form method="post" style="display:flex;flex-direction:column;gap:14px;margin-top:10px">
+    <form method="post" data-csp-style-5488082b5f76>
       {% csrf_token %}
       <input type="hidden" name="use_backup" value="{% if use_backup %}1{% else %}0{% endif %}">
       {% if use_backup %}
       <input type="text" name="code" placeholder="XXXXXXXX-XXXXXXXX" autocomplete="off" autofocus
-             style="padding:12px 14px;border-radius:10px;border:1px solid #1f2937;background:#0b0f17;color:#fff;font-size:14px;letter-spacing:1px;text-align:center">
+             data-csp-style-e72b09b1f5a7>
       {% else %}
       <input type="text" name="code" placeholder="000000" autocomplete="one-time-code" inputmode="numeric" maxlength="6" autofocus
-             style="padding:12px 14px;border-radius:10px;border:1px solid #1f2937;background:#0b0f17;color:#fff;font-size:20px;letter-spacing:6px;text-align:center">
+             data-csp-style-869d5696e262>
       {% endif %}
-      <button type="submit"
-              style="padding:12px;background:#6366f1;color:#fff;font-weight:700;font-size:14px;border-radius:10px;border:none;cursor:pointer;transition:background 0.15s"
-              onmouseover="this.style.background='#4f46e5'" onmouseout="this.style.background='#6366f1'">
+      <button type="submit" data-csp-style-fef27849415f>
         Verify
       </button>
     </form>
 
-    <p style="text-align:center;font-size:0.82rem;color:#4b5563;margin-top:18px">
+    <p data-csp-style-2b1733fadaa4>
       {% if use_backup %}
-      <a href="?" style="color:#6366f1">Use your authenticator app instead</a>
+      <a href="?" data-csp-style-c0a7bbc2a621>Use your authenticator app instead</a>
       {% else %}
-      <a href="?backup=1" style="color:#6366f1">Use a backup code instead</a>
+      <a href="?backup=1" data-csp-style-c0a7bbc2a621>Use a backup code instead</a>
       {% endif %}
     </p>
 
