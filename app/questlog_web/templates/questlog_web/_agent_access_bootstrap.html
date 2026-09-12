@@ -1,0 +1,29 @@
+{% if not agent_access_bootstrap_loaded %}
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  if (window.questlogAgentAccess) return;
+  let current = null;
+  function csrfToken() {
+    const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : '';
+  }
+  async function requestToken(url) {
+    const response = await fetch(url, {method: 'POST', headers: {'X-CSRFToken': csrfToken(), Accept: 'application/json'}});
+    const data = await response.json();
+    if (!response.ok) throw Object.assign(new Error(data.error || 'Paid agent access is unavailable.'), {status: response.status});
+    current = data;
+    return data.access_token;
+  }
+  window.questlogAgentAccess = async function () {
+    const now = Math.floor(Date.now() / 1000);
+    if (current && current.access_token && current.access_expires_at > now + 30) return current.access_token;
+    try {
+      return await requestToken('{% url "questlog_web_api_agent_token_refresh" %}');
+    } catch (error) {
+      if (error.status !== 401) throw error;
+      return requestToken('{% url "questlog_web_api_agent_token_issue" %}');
+    }
+  };
+})();
+</script>
+{% endif %}

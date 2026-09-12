@@ -1,0 +1,54 @@
+WARDEN OBSERVABILITY PHASE 1 DECISION
+
+Status
+
+Designed and implemented in code. Capture is disabled. No collector, worker,
+scheduled task, model call, dashboard, or production schema installation is
+authorized by this phase.
+
+Activation gate
+
+WARDEN_OBSERVABILITY_CAPTURE_ENABLED defaults to false. Rebooting the server
+does not enable capture. Enabling the gate later is necessary but not sufficient
+to run collection because no collector is installed by this phase.
+
+Lanes
+
+Every accepted event belongs to exactly one reviewed lane: traffic, security,
+identity access, reliability, integration, agent behavior, game server, or
+governance. Prefixes cannot overlap. Cross-lane ingestion fails closed.
+
+Privacy boundary
+
+Secrets are removed before event construction. Direct identifiers such as email,
+IP address, session ID, and device ID are replaced with keyed HMAC pseudonyms.
+Authorization headers, cookies, passwords, access keys, refresh keys, private
+keys, and provider credentials cannot be stored as event attributes.
+
+Retention
+
+Retention is selected by lane policy rather than by an event producer. Phase 1
+sets traffic to 90 days, security and identity access to 400 days, reliability
+and integration to 90 days, agent behavior to 180 days, game server events to
+30 days, and governance receipts to seven years. These values require owner
+review before capture activation.
+
+Integrity
+
+Normalized events retain their individual SHA-256 digest. The event ledger adds
+a lane-specific sequence number, previous digest, and chain digest. This makes
+deletion, reordering, or alteration detectable. A mutable lane head is only a
+concurrency control and is not treated as audit evidence.
+
+Approvals
+
+Approval receipts bind the proposal digest, human actor, decision, WebAuthn
+method, verifier receipt, and time. Raw WebAuthn credential identifiers are not
+stored in the receipt. They are represented by a keyed HMAC pseudonym.
+
+Human authority
+
+Phase 1 performs no automated decision or response. Later deterministic
+observers may create cases and alerts. AI may eventually summarize selected
+evidence in shadow mode, but it cannot approve, block, suspend, restart, revoke,
+or modify production state.
