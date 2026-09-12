@@ -2,11 +2,14 @@
 
 import json
 import logging
+import random
 import re
 
 from app.db import get_db_session
+from .community_identity import dedupe_community_rows
 
 logger = logging.getLogger(__name__)
+_landing_random = random.SystemRandom()
 
 
 def _json_list(value):
@@ -17,6 +20,18 @@ def _json_list(value):
     except (TypeError, ValueError):
         return []
     return parsed if isinstance(parsed, list) else []
+
+
+def _sample_unique_users(users, limit=3, rng=None):
+    """Choose a random landing sample with no repeated account IDs."""
+    unique_users = {}
+    for user in users:
+        user_id = getattr(user, 'id', None)
+        if user_id is not None and user_id not in unique_users:
+            unique_users[user_id] = user
+    pool = list(unique_users.values())
+    sample_size = min(max(int(limit), 0), len(pool))
+    return (rng or _landing_random).sample(pool, sample_size)
 
 
 def build_public_landing_context():
@@ -51,13 +66,12 @@ def build_public_landing_context():
                 WebUser.is_disabled == False,
                 WebUser.is_hidden == False,
             )
-            context['landing_stats']['gamers'] = eligible_users.count()
+            eligible_user_rows = eligible_users.all()
+            context['landing_stats']['gamers'] = len(eligible_user_rows)
 
-            gamer_rows = eligible_users.order_by(
-                WebUser.is_live.desc(),
-                WebUser.last_login_at.desc(),
-                WebUser.updated_at.desc(),
-            ).limit(8).all()
+            # The landing page is community discovery, not a permanent ranking.
+            # Draw a fresh, duplicate-free set for every page request.
+            gamer_rows = _sample_unique_users(eligible_user_rows, limit=3)
             gamer_ids = [user.id for user in gamer_rows]
 
             library_by_user = {}
@@ -106,12 +120,16 @@ def build_public_landing_context():
                     'top_games': top_games[:3],
                 })
 
-            lfg_query = db.query(WebLFGGroup).filter(
+            open_lfg_query = db.query(WebLFGGroup).filter(
                 WebLFGGroup.status == 'open',
+            )
+            # The aggregate shows all groups currently forming. Group details
+            # remain limited to records explicitly enabled for network discovery.
+            context['landing_stats']['groups'] = open_lfg_query.count()
+            public_lfg_query = open_lfg_query.filter(
                 WebLFGGroup.allow_network_discovery == True,
             )
-            context['landing_stats']['groups'] = lfg_query.count()
-            for group in lfg_query.order_by(
+            for group in public_lfg_query.order_by(
                 WebLFGGroup.created_at.desc(),
             ).limit(4).all():
                 context['lfg_groups'].append({
@@ -129,16 +147,13 @@ def build_public_landing_context():
                 WebCommunity.is_active == True,
                 WebCommunity.is_banned == False,
             )
-            context['landing_stats']['communities'] = community_query.count()
             community_rows = community_query.order_by(
                 WebCommunity.is_primary.desc(),
                 WebCommunity.member_count.desc(),
-            ).limit(6).all()
-            seen_owners = set()
-            for community in community_rows:
-                if community.owner_id in seen_owners:
-                    continue
-                seen_owners.add(community.owner_id)
+            ).all()
+            logical_communities = dedupe_community_rows(community_rows)
+            context['landing_stats']['communities'] = len(logical_communities)
+            for community in logical_communities[:3]:
                 platform = (
                     community.platform.value
                     if hasattr(community.platform, 'value')
@@ -155,8 +170,6 @@ def build_public_landing_context():
                     'member_count': community.member_count or 0,
                     'platform': platform,
                 })
-                if len(context['featured_communities']) >= 3:
-                    break
 
             creator_rows = db.query(
                 WebCreatorProfile,

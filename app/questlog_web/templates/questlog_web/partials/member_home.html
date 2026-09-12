@@ -19,6 +19,19 @@
       <p class="text-gray-400 mt-3 text-base max-w-3xl">
         Tell us what you’re playing and we’ll show you its tools, progress tracking, players, communities, guides, and hosted servers.
       </p>
+      <div class="mt-4 flex flex-wrap items-center gap-2">
+        <a href="{% url 'questlog_web_steamquest' %}"
+           data-home-event="destination_action" data-home-context="generic"
+           class="inline-flex items-center gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs font-bold text-blue-300 transition hover:bg-blue-500/20 hover:text-blue-200">
+          <i class="fas fa-dice" aria-hidden="true"></i>
+          Not sure? What should I play?
+        </a>
+        <a href="{% url 'questlog_web_home' %}"
+           class="inline-flex items-center gap-2 px-2 py-2 text-xs font-semibold text-indigo-300 transition hover:text-white">
+          <i class="fas fa-book-open" aria-hidden="true"></i>
+          See everything QuestLog offers
+        </a>
+      </div>
     </header>
 
     {% if member_signals %}
@@ -183,16 +196,17 @@
 
         <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs">
           <span class="mr-1 text-gray-600">Jump to:</span>
-          <button type="button" data-questlog-game-name="Elden Ring" data-questlog-steam-id="1245620" class="rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-amber-300 hover:bg-amber-500/20 transition">Elden Ring</button>
-          <button type="button" data-questlog-game-name="Final Fantasy XIV" data-questlog-steam-id="39210" class="rounded-full border border-indigo-500/20 bg-indigo-500/10 px-3 py-1.5 text-indigo-300 hover:bg-indigo-500/20 transition">Final Fantasy XIV</button>
-          <button type="button" data-questlog-survival-destination class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-emerald-300 hover:bg-emerald-500/20 transition">Survival Games</button>
+          <button type="button" data-questlog-game-name="Elden Ring" data-questlog-steam-id="1245620" data-questlog-game-cover="" class="rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-amber-300 hover:bg-amber-500/20 transition">Elden Ring</button>
+          <button type="button" data-questlog-game-name="Final Fantasy XIV" data-questlog-steam-id="39210" data-questlog-game-cover="" class="rounded-full border border-indigo-500/20 bg-indigo-500/10 px-3 py-1.5 text-indigo-300 hover:bg-indigo-500/20 transition">Final Fantasy XIV</button>
+          <button type="button" data-questlog-game-name="Palworld" data-questlog-steam-id="1623730" data-questlog-game-cover="" class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-emerald-300 hover:bg-emerald-500/20 transition">Palworld</button>
           <a href="{% url 'questlog_web_games' %}" class="rounded-full border border-neutral-700 bg-neutral-800 px-3 py-1.5 text-gray-400 hover:text-white transition">Browse all games</a>
         </div>
 
         <div id="questlog-game-destination" class="mt-7 hidden overflow-hidden rounded-2xl border border-neutral-700 bg-neutral-950/80">
           <div class="grid grid-cols-1 lg:grid-cols-5">
             <div class="flex items-center gap-4 border-b border-neutral-800 p-5 lg:col-span-2 lg:border-b-0 lg:border-r">
-              <img id="questlog-selected-cover" src="" alt="" class="hidden h-24 w-16 rounded-lg object-cover">
+              <img id="questlog-selected-cover" src="" alt="" class="hidden h-24 w-16 rounded-lg object-cover"
+                   data-hide-on-error data-error-show-selector="#questlog-selected-cover-fallback">
               <span id="questlog-selected-cover-fallback" class="flex h-24 w-16 shrink-0 items-center justify-center rounded-lg bg-neutral-800"><i class="fas fa-gamepad text-xl text-gray-600"></i></span>
               <div class="min-w-0">
                 <p id="questlog-selected-label" class="text-[10px] font-bold uppercase tracking-[0.15em] text-indigo-400">Available on QuestLog</p>
@@ -225,6 +239,8 @@
       <button type="button" data-dismiss-member-profile-nudge class="p-1 text-gray-700 hover:text-gray-400" aria-label="Dismiss"><i class="fas fa-times"></i></button>
     </div>
     {% endif %}
+
+    {% include 'questlog_web/partials/member_home_groups.html' %}
 
     <section class="mt-10">
       <div class="mb-4">
@@ -277,6 +293,9 @@
           </a>
           <button type="button"
                   data-questlog-game-name="{{ destination.game_name }}"
+                  data-questlog-game-id="{{ destination.igdb_id|default:'' }}"
+                  data-questlog-steam-id="{{ destination.steam_app_id|default:'' }}"
+                  data-questlog-game-cover="{{ destination.cover_url|default:'' }}"
                   class="mt-3 text-xs font-semibold text-gray-500 hover:text-white transition">
             See every action for {{ destination.game_name }}
           </button>
@@ -442,79 +461,6 @@
     </section>
     {% endif %}
 
-    <section class="mt-10">
-      <div class="flex items-end justify-between gap-4 mb-4">
-        <div>
-          <p class="text-xs font-bold text-gray-500 uppercase tracking-[0.16em] mb-1">Around QuestLog</p>
-          <h2 class="text-xl font-bold text-white">{% if member_home.activity_is_personalized %}For your games{% else %}Happening now{% endif %}</h2>
-        </div>
-        <a href="{% url 'questlog_web_feed' %}" class="text-sm font-semibold text-indigo-400 hover:text-indigo-300 transition">
-          View posts <i class="fas fa-arrow-right ml-1 text-xs"></i>
-        </a>
-      </div>
-
-      <div>
-        <div class="rounded-2xl border border-neutral-800 bg-neutral-900/65 p-5">
-          <div class="flex items-center justify-between gap-3 mb-4">
-            <h3 class="font-semibold text-white flex items-center gap-2">
-              <span class="w-8 h-8 rounded-lg bg-emerald-500/15 flex items-center justify-center">
-                <i class="fas fa-users text-emerald-400 text-xs"></i>
-              </span>
-              Groups forming
-            </h3>
-            <a href="{% url 'questlog_web_lfg_browse' %}" class="text-xs text-gray-500 hover:text-white transition">Browse all</a>
-          </div>
-
-          {% if member_lfg_groups %}
-          <div class="space-y-2">
-            {% for g in member_lfg_groups|slice:":3" %}
-            <a href="/lfg/{{ g.share_token }}/"
-               class="flex items-center gap-3 rounded-xl bg-neutral-950/70 hover:bg-neutral-800 border border-neutral-800 hover:border-emerald-500/25 p-3 transition group">
-              {% if g.game_image_url %}
-              <img src="{{ g.game_image_url }}" class="w-11 h-11 rounded-lg object-cover flex-shrink-0" alt="">
-              {% else %}
-              <div class="w-11 h-11 rounded-lg bg-neutral-800 flex items-center justify-center flex-shrink-0">
-                <i class="fas fa-gamepad text-gray-600"></i>
-              </div>
-              {% endif %}
-              <div class="min-w-0 flex-1">
-                <p class="text-xs text-gray-500 truncate">{{ g.game_name }}</p>
-                <p class="text-sm font-semibold text-white truncate group-hover:text-emerald-300 transition">{{ g.title }}</p>
-              </div>
-              <span class="text-xs font-bold {% if g.current_size >= g.group_size %}text-rose-400{% else %}text-emerald-400{% endif %}">
-                {{ g.current_size }}/{{ g.group_size }}
-              </span>
-            </a>
-            {% endfor %}
-          </div>
-          {% else %}
-          <div class="rounded-xl border border-dashed border-neutral-700 bg-neutral-950/40 px-5 py-7 text-center">
-            <p class="text-gray-300 font-semibold">Nothing open for your games right now.</p>
-            <p class="text-sm text-gray-600 mt-1">
-              {% if member_home.play_together_count %}
-              {{ member_home.play_together_count }} member{{ member_home.play_together_count|pluralize }} want{{ member_home.play_together_count|pluralize:"s," }} to play {{ member_home.focus_game }}.
-              {% else %}
-              Start a group, check the calendar, or meet players who share your games.
-              {% endif %}
-            </p>
-            <div class="mt-4 flex flex-wrap justify-center gap-2">
-              <a href="{% url 'questlog_web_lfg_create' %}" data-home-event="destination_action" data-home-context="group" class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500 transition">
-                <i class="fas fa-plus text-[10px]"></i> Start a group
-              </a>
-              <a href="{% url 'questlog_web_lfg_calendar' %}" data-home-event="destination_action" data-home-context="group" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-bold text-gray-300 hover:text-white transition">
-                <i class="fas fa-calendar-days text-[10px]"></i> LFG Calendar
-              </a>
-              <a href="{% url 'questlog_web_gamers' %}{% if member_home.focus_game %}?game={{ member_home.focus_game|urlencode }}{% endif %}" data-home-event="destination_action" data-home-context="profile" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-bold text-gray-300 hover:text-white transition">
-                <i class="fas fa-user-group text-[10px]"></i> Find players
-              </a>
-            </div>
-          </div>
-          {% endif %}
-        </div>
-
-      </div>
-    </section>
-
     <a href="{% url 'questlog_web_games' %}"
        class="group mt-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-neutral-800 bg-neutral-900/65 hover:bg-neutral-900 hover:border-indigo-500/30 px-6 py-5 transition">
       <div class="flex items-center gap-4">
@@ -541,11 +487,9 @@
 (function () {
   var selectedGame = null;
   var gameSearchTimer = null;
+  var gameSignalRequestId = 0;
   var rememberedGameKey = 'questlog_member_home_game_v2';
   var serverDefaultGame = {% if member_home.recent_games %}{% for game in member_home.recent_games|slice:":1" %}{name:'{{ game.name|escapejs }}', id:{% if game.igdb_id %}{{ game.igdb_id }}{% else %}null{% endif %}, steam_id:{% if game.steam_app_id %}{{ game.steam_app_id }}{% else %}null{% endif %}, cover_url:'{{ game.cover_url|default:''|escapejs }}'}{% endfor %}{% else %}null{% endif %};
-  var focusGameName = '{{ member_home.focus_game|default:""|escapejs }}';
-  var focusGameMemberCount = {{ member_home.game_member_count|default:0 }};
-  var focusPlayTogetherCount = {{ member_home.play_together_count|default:0 }};
 
   function trackHomeInteraction(eventName, context) {
     if (!eventName) return;
@@ -595,7 +539,8 @@
 
     var soulslike = [
       'elden ring', 'nightreign', 'dark souls', "demon's souls", 'demons souls',
-      'bloodborne', 'sekiro', 'lies of p', 'lords of the fallen', 'nioh'
+      'bloodborne', 'sekiro', 'lies of p', 'lords of the fallen', 'nioh',
+      'no rest for the wicked', 'nrftw', 'remnant ii', 'remnant 2'
     ];
     if (soulslike.some(function (value) { return name.indexOf(value) !== -1; })) return 'soulslike';
 
@@ -627,6 +572,38 @@
       '<i class="fas fa-chevron-right text-[10px] text-gray-700"></i></a>';
   }
 
+  function loadGameSignals(game, signals) {
+    if (!signals || !game || !game.name || game.is_category) return;
+    var requestId = ++gameSignalRequestId;
+    var params = new URLSearchParams({name: game.name});
+    if (game.id) params.set('igdb_id', game.id);
+    if (game.steam_id) params.set('steam_app_id', game.steam_id);
+    fetch('/api/library/find-players/?' + params.toString(), {credentials: 'same-origin'})
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        if (requestId !== gameSignalRequestId || !data.success) return;
+        var players = data.players || [];
+        var memberCount = Number(data.count == null ? players.length : data.count);
+        var playTogetherCount = players.filter(function (player) {
+          return player.status === 'play_together';
+        }).length;
+        var badges = '';
+        if (memberCount) {
+          badges += '<span class="rounded-full border border-indigo-500/20 bg-indigo-500/10 px-2 py-1 text-[9px] font-semibold text-indigo-300">' +
+            escapeText(memberCount) + ' other QuestLog player' + (memberCount === 1 ? '' : 's') + '</span>';
+        }
+        if (playTogetherCount) {
+          badges += '<span class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-[9px] font-semibold text-emerald-300">' +
+            escapeText(playTogetherCount) + ' want' + (playTogetherCount === 1 ? 's' : '') + ' to play together</span>';
+        }
+        signals.innerHTML = badges;
+        signals.classList.toggle('hidden', !badges);
+        signals.classList.toggle('flex', Boolean(badges));
+      }).catch(function () {
+        // Player signals are helpful context, but never block game navigation.
+      });
+  }
+
   function renderDestination(game, forcedDestination, options) {
     options = options || {};
     var resolvedCover = coverForGame(game);
@@ -645,6 +622,18 @@
     if (!panel || !name || !actions) return;
 
     name.textContent = game.name;
+    // This image element is reused as people move between games. Clear the
+    // previous game's fallback state so one failed cover cannot poison every
+    // selection that follows it.
+    delete cover.dataset.artworkOriginal;
+    delete cover.dataset.artworkAttempts;
+    delete cover.dataset.artworkFallbackExhausted;
+    delete cover.dataset.imageFallbackAttempted;
+    cover.dataset.steamAppId = game.steam_id || '';
+    cover.dataset.imageFallback = '/api/library/cover-fallback/?name=' +
+      encodeURIComponent(game.name || '') + '&sid=' +
+      encodeURIComponent(game.steam_id || '');
+    cover.alt = game.name ? game.name + ' cover' : '';
     if (resolvedCover) {
       cover.src = resolvedCover;
       cover.classList.remove('hidden');
@@ -661,13 +650,31 @@
     saveButton.innerHTML = '<i class="fas fa-plus"></i> Add to My Games';
 
     if (destination === 'soulslike') {
+      var normalizedGameName = String(game.name || '').trim().toLowerCase();
+      var isNrftw = normalizedGameName.indexOf('no rest for the wicked') !== -1 || normalizedGameName === 'nrftw';
+      var isRemnant2 = normalizedGameName === 'remnant ii' || normalizedGameName === 'remnant 2';
+      var isReforged = normalizedGameName.indexOf('elden ring reforged') !== -1;
+      var isEldenRing = !isReforged && normalizedGameName.indexOf('elden ring') !== -1;
+      var isMortalShell2 = normalizedGameName.indexOf('mortal shell 2') !== -1 || normalizedGameName.indexOf('mortal shell ii') !== -1;
+      var soulslikeHubUrl = isNrftw ? '/soulslike/nrftw/'
+        : isRemnant2 ? '/soulslike/r2/'
+        : isReforged ? '/soulslike/err/'
+        : isEldenRing ? '/soulslike/elden-ring/'
+        : isMortalShell2 ? '/soulslike/mortal-shell-2/'
+        : '/soulslike/';
+      var soulslikeBuilderUrl = isNrftw ? '/soulslike/builder/?game=nrftw'
+        : isRemnant2 ? '/soulslike/builder/?game=remnant_2'
+        : isReforged ? '/soulslike/builder/?game=err'
+        : isEldenRing ? '/soulslike/builder/?game=elden_ring'
+        : isMortalShell2 ? '/soulslike/builder/?game=mortal_shell_2'
+        : '/soulslike/builder/';
       label.textContent = 'SoulsLike tools';
       label.className = 'text-[10px] font-bold uppercase tracking-[0.15em] text-amber-400';
       description.textContent = 'Plan a build, track a run, count deaths, and follow your progress through supported SoulsLike games.';
-      html += actionLink('Open SoulsLike Hub', 'See every supported tracker and tool', '/soulslike/', 'skull', 'amber');
-      html += actionLink('Build Planner', 'Create or update your build', '/soulslike/builder/', 'shield-halved', 'amber');
+      html += actionLink('Open SoulsLike Hub', isNrftw ? 'Open the No Rest for the Wicked game hub' : 'See every supported tracker and tool', soulslikeHubUrl, 'skull', 'amber');
+      html += actionLink('Build Planner', 'Create or update your build', soulslikeBuilderUrl, 'shield-halved', 'amber');
       html += actionLink('My Runs', 'Continue a tracked journey', '/soulslike/runs/', 'route', 'amber');
-      html += actionLink('Find players', 'See groups playing ' + game.name, '{% url "questlog_web_lfg_browse" %}?game=' + encodedGame, 'users', 'emerald');
+      html += actionLink('Find Players', 'See who else plays ' + game.name, '{% url "questlog_web_gamers" %}?game=' + encodedGame + '#by-game', 'users', 'emerald');
     } else if (destination === 'ffxiv') {
       label.textContent = 'FFXIV tools & community';
       label.className = 'text-[10px] font-bold uppercase tracking-[0.15em] text-indigo-400';
@@ -675,7 +682,7 @@
       html += actionLink('Open FFXIV Tools', 'Collections, hunts, guides, and progression', '{% url "ffxiv_tools" %}', 'toolbox', 'indigo');
       html += actionLink('Casual Heroes FC', 'Learn about our Free Company', '{% url "ffxiv" %}', 'users', 'indigo');
       html += actionLink('FC Progression', 'See shared progression and clears', '{% url "ffxiv_fc" %}', 'trophy', 'indigo');
-      html += actionLink('Find players', 'See FFXIV groups forming now', '{% url "questlog_web_lfg_browse" %}?game=' + encodedGame, 'user-group', 'emerald');
+      html += actionLink('Find Players', 'See who else plays FFXIV', '{% url "questlog_web_gamers" %}?game=' + encodedGame + '#by-game', 'user-group', 'emerald');
     } else if (destination === 'survival') {
       label.textContent = 'Survival games';
       label.className = 'text-[10px] font-bold uppercase tracking-[0.15em] text-emerald-400';
@@ -684,13 +691,13 @@
         : 'Find hosted servers, live status, players, communities, and available tools for ' + game.name + '.';
       html += actionLink('Explore Survival Games', 'See every supported survival title', '{% url "survival_hub" %}', 'compass', 'emerald');
       html += actionLink('Hosted Servers', 'Check status and connection information', '{% url "questlog_web_gameservers" %}', 'server', 'emerald');
-      html += actionLink('Find players', game.is_category ? 'Browse survival groups' : 'See groups playing ' + game.name, '{% url "questlog_web_lfg_browse" %}' + (game.is_category ? '' : '?game=' + encodedGame), 'users', 'emerald');
+      html += actionLink('Find Players', 'See who else plays ' + game.name, '{% url "questlog_web_gamers" %}?game=' + encodedGame + '#by-game', 'users', 'emerald');
       html += actionLink('Browse communities', 'Find a lasting survival community', '{% url "questlog_web_communities" %}', 'shield-alt', 'purple');
     } else {
       label.textContent = 'QuestLog community';
       label.className = 'text-[10px] font-bold uppercase tracking-[0.15em] text-indigo-400';
       description.textContent = 'Find people, groups, communities, and activity built around ' + game.name + '.';
-      html += actionLink('Find players', 'See gamers playing ' + game.name, '{% url "questlog_web_gamers" %}?game=' + encodedGame, 'user-group', 'emerald');
+      html += actionLink('Find Players', 'See who else plays ' + game.name, '{% url "questlog_web_gamers" %}?game=' + encodedGame + '#by-game', 'user-group', 'emerald');
       html += actionLink('Browse groups', 'Find an open group for ' + game.name, '{% url "questlog_web_lfg_browse" %}?game=' + encodedGame, 'users', 'emerald');
       html += actionLink('Start a group', 'Invite others to play with you', '{% url "questlog_web_lfg_create" %}?game=' + encodedGame, 'plus', 'indigo');
       html += actionLink('Browse communities', 'Find a community that supports this game', '{% url "questlog_web_communities" %}?game=' + encodedGame, 'shield-alt', 'purple');
@@ -704,18 +711,9 @@
     panel.classList.remove('hidden');
     if (signals) {
       signals.innerHTML = '';
-      var selectedMatchesFocus = focusGameName &&
-        focusGameName.toLowerCase() === String(game.name || '').toLowerCase();
-      if (selectedMatchesFocus && focusGameMemberCount) {
-        signals.innerHTML += '<span class="rounded-full border border-indigo-500/20 bg-indigo-500/10 px-2 py-1 text-[9px] font-semibold text-indigo-300">' +
-          escapeText(focusGameMemberCount) + ' other QuestLog player' + (focusGameMemberCount === 1 ? '' : 's') + '</span>';
-      }
-      if (selectedMatchesFocus && focusPlayTogetherCount) {
-        signals.innerHTML += '<span class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-[9px] font-semibold text-emerald-300">' +
-          escapeText(focusPlayTogetherCount) + ' want' + (focusPlayTogetherCount === 1 ? 's' : '') + ' to play together</span>';
-      }
-      signals.classList.toggle('hidden', !signals.innerHTML);
-      signals.classList.toggle('flex', Boolean(signals.innerHTML));
+      signals.classList.add('hidden');
+      signals.classList.remove('flex');
+      loadGameSignals(game, signals);
     }
     if (!options.skipRemember) rememberGameContext(game, destination);
     if (!options.restored) trackHomeInteraction('game_selected', destination);
@@ -731,24 +729,10 @@
     renderDestination(game);
   };
 
-  window.questlogShowSurvivalDestination = function () {
-    questlogHideGameResults();
-    renderDestination({name: 'Survival Games', is_category: true}, 'survival');
-  };
-
   window.questlogHideGameResults = function () {
     var results = document.getElementById('questlog-game-results');
     if (results) results.classList.add('hidden');
   };
-
-  var selectedCover = document.getElementById('questlog-selected-cover');
-  if (selectedCover) {
-    selectedCover.addEventListener('error', function () {
-      selectedCover.classList.add('hidden');
-      var fallback = document.getElementById('questlog-selected-cover-fallback');
-      if (fallback) fallback.classList.remove('hidden');
-    });
-  }
 
   window.questlogSearchGames = function (query) {
     clearTimeout(gameSearchTimer);
@@ -784,6 +768,11 @@
               image.src = game.cover_url;
               image.alt = '';
               image.className = 'h-12 w-10 shrink-0 rounded-md object-cover';
+              image.dataset.steamAppId = game.steam_id || '';
+              image.dataset.imageFallback = '/api/library/cover-fallback/?name=' +
+                encodeURIComponent(game.name || '') + '&sid=' +
+                encodeURIComponent(game.steam_id || '');
+              image.setAttribute('data-hide-on-error', '');
               button.appendChild(image);
             } else {
               var icon = document.createElement('span');
@@ -987,6 +976,16 @@
     var maxAge = 30 * 24 * 60 * 60 * 1000;
     if (remembered && remembered.game && remembered.saved_at &&
         Date.now() - Number(remembered.saved_at) <= maxAge) {
+      // Older remembered selections may predate artwork enrichment. When the
+      // same game is present in the current server state, prefer those fresh
+      // identifiers and cover details without discarding the user's choice.
+      if (serverDefaultGame && serverDefaultGame.name &&
+          String(serverDefaultGame.name).trim().toLowerCase() ===
+            String(remembered.game.name || '').trim().toLowerCase()) {
+        remembered.game.id = remembered.game.id || serverDefaultGame.id;
+        remembered.game.steam_id = remembered.game.steam_id || serverDefaultGame.steam_id;
+        remembered.game.cover_url = remembered.game.cover_url || serverDefaultGame.cover_url;
+      }
       var input = document.getElementById('questlog-game-search');
       if (input) input.value = remembered.game.name || '';
       renderDestination(remembered.game, remembered.destination, {
@@ -1017,11 +1016,6 @@
         steam_id: steamId ? Number(steamId) : null,
         cover_url: gameButton.dataset.questlogGameCover || ''
       });
-      return;
-    }
-
-    if (event.target.closest('[data-questlog-survival-destination]')) {
-      questlogShowSurvivalDestination();
       return;
     }
 

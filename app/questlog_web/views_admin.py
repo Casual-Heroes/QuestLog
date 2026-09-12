@@ -12,7 +12,7 @@ from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 from django.contrib import messages
-from sqlalchemy import or_, text as sa_text
+from sqlalchemy import and_, asc, desc, func, or_, text as sa_text
 
 from django.contrib.auth.models import User as DjangoUser
 
@@ -44,18 +44,70 @@ from .models import (
     WebBroadcastUser,
     WebTestimonial,
 )
+from .community_identity import group_community_rows, representative_community
 from django_ratelimit.decorators import ratelimit
 from app.security_middleware import MAINTENANCE_FLAG
 from app.db import get_db_session
-from .fluxer_webhooks import notify_giveaway_start as _fluxer_giveaway_start, notify_giveaway_winner as _fluxer_giveaway_winner
+from .fluxer_webhooks import (
+    notify_giveaway_start as _fluxer_giveaway_start,
+    notify_giveaway_winner as _fluxer_giveaway_winner,
+    notify_member_signup_log as _notify_member_signup_log,
+)
 from .member_welcome import ensure_member_joined_post
+from .game_artwork import normalize_game_artwork_url
 from app.models import SiteActivityGame, SiteActivityGuildRole, SiteActivityFluxerRole
 from .helpers import (
     web_login_required, web_admin_required, web_mod_required, add_web_user_context, log_admin_action,
     serialize_post, fetch_rss_feed, create_notification,
     serialize_user_brief, safe_int, validate_admin_image_url,
     process_uploaded_image, fluxer_or_web_admin_required, get_web_user,
+    reverse_xp_award, reverse_legacy_award,
 )
+
+
+@web_admin_required
+@require_http_methods(['POST'])
+def api_admin_activity_reversal(request):
+    """Reverse a bad XP/Legacy event with a required audited reason."""
+    try:
+        body = json.loads(request.body)
+    except (json.JSONDecodeError, ValueError):
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+    ledger = (body.get('ledger') or '').strip().lower()
+    event_id = safe_int(body.get('event_id'), None, min_val=1)
+    reason = (body.get('reason') or '').strip()
+    if ledger not in {'xp', 'legacy'} or not event_id:
+        return JsonResponse({
+            'error': 'ledger must be xp or legacy, with a valid event_id.'
+        }, status=400)
+    if len(reason) < 10 or len(reason) > 500:
+        return JsonResponse({
+            'error': 'Give a clear reversal reason between 10 and 500 characters.'
+        }, status=400)
+
+    result = (
+        reverse_xp_award(event_id)
+        if ledger == 'xp'
+        else reverse_legacy_award(event_id)
+    )
+    if result is None:
+        return JsonResponse({
+            'error': 'Award not found or it cannot be reversed.'
+        }, status=404)
+
+    log_admin_action(
+        request,
+        f'reverse_{ledger}_award',
+        target_type=f'{ledger}_event',
+        target_id=event_id,
+        details={
+            'reason': reason,
+            'affected_user_id': result.get('user_id'),
+            'result': result,
+        },
+    )
+    return JsonResponse({'success': True, **result})
 
 logger = logging.getLogger(__name__)
 
@@ -568,7 +620,7 @@ def api_quest_control_backup_timing(request):
     try:
         body = json.loads(request.body)
     except Exception:
-        return JsonResponse({'ok': False, 'error': 'Invalid JSON'})
+        return JsonResponse({'ok': False, 'error': 'Invalid JSON'}, status=400)
 
     instance_name = body.get('bot', '')
     if not _validate_instance_name(instance_name):
@@ -1148,48 +1200,31 @@ def api_quest_control_server_action(request):
         return JsonResponse({'ok': False, 'error': 'Invalid action'})
 
     try:
-        import asyncio
-        from ampapi.dataclass import APIParams
-        from ampapi.bridge import Bridge
-        from ampapi.controller import AMPControllerInstance as _AMPCtrl
-
-        async def _do_action():
-            _params = APIParams(url=os.getenv('AMP_URL'), user=os.getenv('AMP_USER'), password=os.getenv('AMP_PASSWORD'))
-            Bridge(api_params=_params)
-            ctrl = _AMPCtrl()
-            await ctrl.get_instances()
-            instance = next((i for i in ctrl.instances if i.instance_name == instance_name), None)
-            if not instance:
-                raise ValueError(f'Instance "{instance_name}" not found in AMP')
-            if action == 'start':
-                await instance.start_application()
-            elif action == 'stop':
-                await instance.stop_application()
-            elif action == 'restart':
-                await instance.restart_application()
-
-        loop = asyncio.new_event_loop()
-        try:
-            loop.run_until_complete(_do_action())
-        finally:
-            loop.close()
-
-        return JsonResponse({'ok': True, 'action': action, 'instance': instance_name})
+        from .quest_control_mods import perform_server_action
+        result = perform_server_action(instance_name, action)
+        return JsonResponse({'ok': True, **result})
 
     except Exception as e:
         logger.error('api_quest_control_server_action: %s', e)
-        return JsonResponse({'ok': False, 'error': 'Server action failed'})
+        from .quest_control_mods import ModManagerError
+        if isinstance(e, ModManagerError):
+            return JsonResponse({'ok': False, 'error': str(e)}, status=403)
+        return JsonResponse({'ok': False, 'error': 'Server action failed'}, status=502)
 
 
 @web_admin_or_instance_manager_required
 @ratelimit(key='ip', rate='20/h', method='POST', block=True)
 @require_http_methods(['POST'])
 def api_quest_control_god_action(request):
-    """POST: Execute a God Mode action on a game server via AMP console commands."""
+    """POST: Execute an allowlisted game-administration action through AMP."""
+    if request.content_type != 'application/json':
+        return JsonResponse({'ok': False, 'error': 'JSON content type required'}, status=415)
     try:
         body = json.loads(request.body)
-    except Exception:
-        return JsonResponse({'ok': False, 'error': 'Invalid JSON'})
+    except (json.JSONDecodeError, TypeError, ValueError):
+        return JsonResponse({'ok': False, 'error': 'Invalid JSON'}, status=400)
+    if not isinstance(body, dict):
+        return JsonResponse({'ok': False, 'error': 'A JSON object is required'}, status=400)
 
     instance_name = str(body.get('bot', '')).strip()
     action        = str(body.get('action', '')).strip()
@@ -1197,7 +1232,7 @@ def api_quest_control_god_action(request):
     VALID_ACTIONS = ('broadcast', 'spawn', 'kick', 'ban', 'teleport', 'give_item',
                      'trigger_horde', 'blood_moon', 'set_time')
     if not _validate_instance_name(instance_name) or action not in VALID_ACTIONS:
-        return JsonResponse({'ok': False, 'error': 'Invalid action or missing bot'})
+        return JsonResponse({'ok': False, 'error': 'Invalid action or missing bot'}, status=400)
 
     # Verify the instance exists and is configured
     from app.db import get_engine
@@ -1207,15 +1242,16 @@ def api_quest_control_god_action(request):
     try:
         with engine.connect() as conn:
             row = conn.execute(sa_text2(
-                "SELECT instance_name FROM gamebot_configs "
+                "SELECT instance_name, game_type FROM gamebot_configs "
                 "WHERE LOWER(instance_name) = LOWER(:name) AND configured = 1 LIMIT 1"
             ), {'name': instance_name}).fetchone()
             if not row:
-                return JsonResponse({'ok': False, 'error': f'Instance not found or not configured: {instance_name}'})
+                return JsonResponse({'ok': False, 'error': 'Instance not found or not configured'}, status=404)
             instance_name = row[0]  # Use canonical casing from DB
+            game_type = str(row[1] or '').strip().lower()
     except Exception as e:
         logger.error('api_quest_control_god_action: config lookup: %s', e)
-        return JsonResponse({'ok': False, 'error': 'Config lookup failed'})
+        return JsonResponse({'ok': False, 'error': 'Config lookup failed'}, status=503)
 
     # Build the AMP console command(s) for this action
     commands = []
@@ -1223,10 +1259,10 @@ def api_quest_control_god_action(request):
         if action == 'broadcast':
             message = str(body.get('message', '')).strip()
             if not message:
-                return JsonResponse({'ok': False, 'error': 'Message is required'})
+                return JsonResponse({'ok': False, 'error': 'Message is required'}, status=400)
             if not re.match(r'^[^\n\r;|&`]{1,500}$', message):
-                return JsonResponse({'ok': False, 'error': 'Message contains invalid characters'})
-            commands = [f'say {message}']
+                return JsonResponse({'ok': False, 'error': 'Message contains invalid characters'}, status=400)
+            commands = [f'announce {message}' if game_type == 'v rising' else f'say {message}']
 
         elif action == 'spawn':
             import random as _random
@@ -1250,7 +1286,7 @@ def api_quest_control_god_action(request):
                 pool = _FACTIONS[entity]
                 entity_list = [_random.choice(pool) for _ in range(quantity)]
             elif not entity or not re.match(r'^[A-Za-z0-9_]+$', entity):
-                return JsonResponse({'ok': False, 'error': 'Invalid entity type'})
+                return JsonResponse({'ok': False, 'error': 'Invalid entity type'}, status=400)
             else:
                 entity_list = [entity] * quantity
 
@@ -1288,36 +1324,41 @@ def api_quest_control_god_action(request):
         elif action == 'kick':
             player = str(body.get('player', '')).strip()
             if not player:
-                return JsonResponse({'ok': False, 'error': 'Player name required'})
+                return JsonResponse({'ok': False, 'error': 'Player name required'}, status=400)
             if not re.match(r'^[A-Za-z0-9_ \-]{1,64}$', player):
-                return JsonResponse({'ok': False, 'error': 'Invalid player name'})
+                return JsonResponse({'ok': False, 'error': 'Invalid player name'}, status=400)
             commands = [f'kick {player}']
 
         elif action == 'ban':
             player = str(body.get('player', '')).strip()
             if not player:
-                return JsonResponse({'ok': False, 'error': 'Player name required'})
+                return JsonResponse({'ok': False, 'error': 'Player name required'}, status=400)
             if not re.match(r'^[A-Za-z0-9_ \-]{1,64}$', player):
-                return JsonResponse({'ok': False, 'error': 'Invalid player name'})
-            commands = [f'ban add {player} 36500 "Banned via God Mode"']
+                return JsonResponse({'ok': False, 'error': 'Invalid player name'}, status=400)
+            commands = [f'ban {player}' if game_type == 'v rising' else f'ban add {player} 36500 "Banned via Game Admin"']
 
         elif action == 'teleport':
+            if game_type == 'v rising':
+                return JsonResponse({
+                    'ok': False,
+                    'error': 'V Rising teleport requires coordinates or a destination player.',
+                }, status=400)
             player = str(body.get('player', '')).strip()
             if not player:
-                return JsonResponse({'ok': False, 'error': 'Player name required'})
+                return JsonResponse({'ok': False, 'error': 'Player name required'}, status=400)
             if not re.match(r'^[A-Za-z0-9_ \-]{1,64}$', player):
-                return JsonResponse({'ok': False, 'error': 'Invalid player name'})
+                return JsonResponse({'ok': False, 'error': 'Invalid player name'}, status=400)
             commands = [f'teleportplayer {player} 0 0 0']
 
         elif action == 'give_item':
             player = str(body.get('player', '')).strip()
             item   = str(body.get('item', '')).strip()
             if not player or not item:
-                return JsonResponse({'ok': False, 'error': 'Player and item required'})
+                return JsonResponse({'ok': False, 'error': 'Player and item required'}, status=400)
             if not re.match(r'^[A-Za-z0-9_ \-]{1,64}$', player):
-                return JsonResponse({'ok': False, 'error': 'Invalid player name'})
+                return JsonResponse({'ok': False, 'error': 'Invalid player name'}, status=400)
             if not re.match(r'^[A-Za-z0-9_ ]+$', item):
-                return JsonResponse({'ok': False, 'error': 'Invalid item name'})
+                return JsonResponse({'ok': False, 'error': 'Invalid item name'}, status=400)
             commands = [f'give {player} {item} 1']
 
         elif action == 'trigger_horde':
@@ -1330,8 +1371,8 @@ def api_quest_control_god_action(request):
             hour = max(0, min(int(body.get('hour', 6)), 23))
             commands = [f'settime {hour} 0']
 
-    except (ValueError, TypeError) as e:
-        return JsonResponse({'ok': False, 'error': f'Bad parameter: {e}'})
+    except (ValueError, TypeError):
+        return JsonResponse({'ok': False, 'error': 'Invalid action parameter'}, status=400)
 
     # Execute commands via AMP console
     try:
@@ -1352,45 +1393,33 @@ def api_quest_control_god_action(request):
             inst = next((i for i in ctrl.instances if i.instance_name == instance_name), None)
             if not inst:
                 raise ValueError(f'Instance "{instance_name}" not found in AMP')
-            # Flush any buffered updates before sending so get_updates only returns new lines
-            try:
-                await inst.get_updates()
-            except Exception:
-                pass
             for cmd in commands:
                 await inst.send_console_message(cmd)
-            # Brief pause then collect console output as confirmation
-            await asyncio.sleep(1.5)
-            console_lines = []
-            try:
-                updates = await inst.get_updates()
-                entries = getattr(updates, 'console_entries', None) or []
-                for entry in entries[-10:]:
-                    contents = getattr(entry, 'contents', None) or ''
-                    if contents:
-                        console_lines.append(contents)
-            except Exception:
-                pass
-            return console_lines
 
         loop = asyncio.new_event_loop()
         try:
-            console_lines = loop.run_until_complete(_run_commands())
+            loop.run_until_complete(_run_commands())
         finally:
             loop.close()
 
         log_admin_action(request, 'god_action', instance_name, 0,
-                         f'action={action} instance={instance_name} params={json.dumps({k: body.get(k) for k in ("player","message","entity","item","hour") if body.get(k)})}')
+                         f'action={action} instance={instance_name} params={json.dumps({k: body.get(k) for k in ("player","entity","item","hour") if body.get(k)})}')
         result_msg = f'{action} sent ({len(commands)} command(s))'
         return JsonResponse({
             'ok': True,
             'result': result_msg,
-            'console': console_lines,
         })
 
-    except Exception as e:
-        logger.error('api_quest_control_god_action: %s', e)
-        return JsonResponse({'ok': False, 'error': f'Command failed: {e}'})
+    except Exception:
+        logger.exception(
+            'api_quest_control_god_action failed for instance=%s action=%s',
+            instance_name,
+            action,
+        )
+        return JsonResponse({
+            'ok': False,
+            'error': 'AMP could not complete the game administration action.',
+        }, status=502)
 
 
 @web_admin_or_instance_manager_required
@@ -1650,12 +1679,45 @@ def api_quest_control_link_guild(request):
 @web_mod_required
 def api_admin_stats(request):
     """API: Get admin dashboard stats."""
+    now = int(time.time())
+    seven_days_ago = now - (7 * 24 * 60 * 60)
     with get_db_session() as db:
+        community_rows = db.query(WebCommunity).all()
+        community_groups = group_community_rows(community_rows)
+        discord_review_filter = or_(
+            WebUser.discord_protection_status.in_([
+                'restricted', 'appeal_pending',
+            ]),
+            and_(
+                WebUser.discord_protection_status == 'approved',
+                WebUser.discord_protection_reasons.isnot(None),
+                WebUser.discord_protection_reasons != '',
+                WebUser.discord_protection_reasons != '[]',
+            ),
+        )
         stats = {
             'users': db.query(WebUser).count(),
-            'communities': db.query(WebCommunity).count(),
-            'pending_communities': db.query(WebCommunity).filter_by(network_status='pending').count(),
-            'banned_communities': db.query(WebCommunity).filter_by(is_banned=True).count(),
+            'verified_users': db.query(WebUser).filter(
+                WebUser.email_verified == True,
+            ).count(),
+            'unverified_users': db.query(WebUser).filter(
+                WebUser.email_verified == False,
+            ).count(),
+            'discord_review': db.query(WebUser).filter(
+                discord_review_filter,
+            ).count(),
+            'users_joined_7d': db.query(WebUser).filter(
+                WebUser.created_at >= seven_days_ago,
+            ).count(),
+            'communities': len(community_groups),
+            'pending_communities': sum(
+                any(row.network_status == 'pending' for row in group)
+                for group in community_groups
+            ),
+            'banned_communities': sum(
+                any(row.is_banned for row in group)
+                for group in community_groups
+            ),
             'lfg_groups': db.query(WebLFGGroup).filter(WebLFGGroup.status.in_(['open', 'full'])).count(),
             'lfg_game_configs': db.query(WebLFGGameConfig).count(),
             'creators': db.query(WebCreatorProfile).count(),
@@ -1884,34 +1946,69 @@ def api_admin_lfg_game_detail(request, game_id):
 
 @web_mod_required
 def api_admin_communities(request):
-    """API: List all communities for admin."""
+    """API: List logical communities while retaining their platform records."""
     with get_db_session() as db:
-        communities = db.query(WebCommunity).order_by(WebCommunity.name).all()
-        data = [{
-            'id': c.id,
-            'name': c.name,
-            'platform': c.platform.value,
-            'owner_id': c.owner_id,
-            'short_description': c.short_description,
-            'description': c.description,
-            'tags': json.loads(c.tags or '[]'),
-            'icon_url': c.icon_url,
-            'banner_url': c.banner_url,
-            'invite_url': c.invite_url,
-            'website_url': c.website_url,
-            'twitch_url': c.twitch_url,
-            'youtube_url': c.youtube_url,
-            'twitter_url': c.twitter_url,
-            'member_count': c.member_count,
-            'allow_discovery': c.allow_discovery,
-            'allow_joins': c.allow_joins,
-            'network_status': c.network_status,
-            'site_xp_to_guild': bool(c.site_xp_to_guild),
-            'is_active': c.is_active,
-            'is_banned': c.is_banned,
-            'ban_reason': c.ban_reason,
-            'created_at': c.created_at,
-        } for c in communities]
+        rows = db.query(WebCommunity).order_by(
+            WebCommunity.name,
+            WebCommunity.is_primary.desc(),
+        ).all()
+        data = []
+        for group in group_community_rows(rows):
+            c = representative_community(group)
+            platforms = []
+            connections = []
+            for connection in sorted(group, key=lambda row: row.platform.value):
+                platform = connection.platform.value
+                if platform not in platforms:
+                    platforms.append(platform)
+                connections.append({
+                    'id': connection.id,
+                    'platform': platform,
+                    'member_count': connection.member_count or 0,
+                    'network_status': connection.network_status,
+                    'allow_discovery': bool(connection.allow_discovery),
+                    'site_xp_to_guild': bool(connection.site_xp_to_guild),
+                })
+            statuses = {connection.network_status for connection in group}
+            if 'pending' in statuses:
+                network_status = 'pending'
+                action_row = next(
+                    connection for connection in group
+                    if connection.network_status == 'pending'
+                )
+            else:
+                network_status = c.network_status
+                action_row = c
+            data.append({
+                'id': action_row.id,
+                'name': c.name,
+                'platform': c.platform.value,
+                'platforms': platforms,
+                'connections': connections,
+                'connection_count': len(connections),
+                'community_group_id': c.community_group_id,
+                'owner_id': c.owner_id,
+                'short_description': c.short_description,
+                'description': c.description,
+                'tags': json.loads(c.tags or '[]'),
+                'icon_url': c.icon_url,
+                'banner_url': c.banner_url,
+                'invite_url': c.invite_url,
+                'website_url': c.website_url,
+                'twitch_url': c.twitch_url,
+                'youtube_url': c.youtube_url,
+                'twitter_url': c.twitter_url,
+                # Platform audiences overlap, so never add these counts together.
+                'member_count': max((row.member_count or 0) for row in group),
+                'allow_discovery': any(row.allow_discovery for row in group),
+                'allow_joins': c.allow_joins,
+                'network_status': network_status,
+                'site_xp_to_guild': any(row.site_xp_to_guild for row in group),
+                'is_active': any(row.is_active for row in group),
+                'is_banned': any(row.is_banned for row in group),
+                'ban_reason': c.ban_reason,
+                'created_at': c.created_at,
+            })
     return JsonResponse({'communities': data})
 
 
@@ -2806,11 +2903,42 @@ def api_admin_rss_feed_fetch_now(request, feed_id):
 @require_http_methods(['GET'])
 def api_admin_tracker_stats(request):
     """Admin: Full site analytics + Mortality Tracker download stats."""
+    import datetime as _datetime
     import time as _time
+    from zoneinfo import ZoneInfo as _ZoneInfo
+    from django.conf import settings as _settings
     from sqlalchemy import text as _t
     now = int(_time.time())
-    period_days = int(request.GET.get('days', 30))
+    period_days = safe_int(request.GET.get('days'), 30, min_val=1, max_val=365)
     since = now - (period_days * 86400)
+    analytics_tz = _ZoneInfo(getattr(_settings, 'TIME_ZONE', 'America/New_York'))
+    today = _datetime.datetime.now(analytics_tz).date()
+    try:
+        page_day = _datetime.date.fromisoformat(request.GET.get('page_day', ''))
+    except (TypeError, ValueError):
+        page_day = today
+    if page_day > today:
+        page_day = today
+    page_start = int(_datetime.datetime.combine(
+        page_day, _datetime.time.min, tzinfo=analytics_tz,
+    ).timestamp())
+    page_end = int((_datetime.datetime.combine(
+        page_day, _datetime.time.min, tzinfo=analytics_tz,
+    ) + _datetime.timedelta(days=1)).timestamp())
+    # Legacy tracking accepted any successful non-JSON response, which allowed
+    # browser-requested service workers and manifests to look like popular pages.
+    # New tracking records HTML only; this filter keeps old asset rows out of all
+    # page analytics without deleting historical data.
+    page_document_sql = (
+        "section != 'interaction' "
+        "AND LOWER(path) NOT LIKE '%.js' "
+        "AND LOWER(path) NOT LIKE '%.css' "
+        "AND LOWER(path) NOT LIKE '%.json' "
+        "AND LOWER(path) NOT LIKE '%.xml' "
+        "AND LOWER(path) NOT LIKE '%.txt' "
+        "AND LOWER(path) NOT LIKE '%.map' "
+        "AND LOWER(path) NOT LIKE '%.ico' "
+    )
 
     SECTION_LABELS = {
         'soulslike_tracker': 'Mortality Tracker',
@@ -2826,6 +2954,7 @@ def api_admin_tracker_stats(request):
         'games_we_play':     'Games We Play',
         'game_servers':      'Game Servers',
         'communities':       'Communities',
+        'my_questlog':       'My QuestLog',
         'discover':          'Discover',
         'blog':              'Blog',
         'creators':          'Creators',
@@ -2834,24 +2963,37 @@ def api_admin_tracker_stats(request):
         'profile':           'Profiles',
         'register':          'Register',
         'getting_started':   'Getting Started',
+        'home':              'Home',
+        'login':             'Login',
+        'messages':          'Messages',
+        'feedback':          'Feedback',
+        'settings':          'Settings',
+        'giveaways':         'Giveaways',
+        'network':           'Network',
+        'whats_new':         "What's New",
+        'feed':              'Feed',
+        'other':             'Other Pages',
     }
 
     try:
         with get_db_session() as db:
             # Site-wide totals
             total_views = db.execute(_t(
-                "SELECT COUNT(*) FROM web_page_views WHERE created_at >= :s"
+                "SELECT COUNT(*) FROM web_page_views "
+                f"WHERE created_at >= :s AND {page_document_sql}"
             ), {'s': since}).scalar() or 0
 
             unique_visitors = db.execute(_t(
-                "SELECT COUNT(DISTINCT ip_hash) FROM web_page_views WHERE created_at >= :s"
+                "SELECT COUNT(DISTINCT ip_hash) FROM web_page_views "
+                f"WHERE created_at >= :s AND {page_document_sql}"
             ), {'s': since}).scalar() or 0
 
             # Views + unique visitors per section
             section_rows = db.execute(_t(
                 "SELECT section, COUNT(*) as views, COUNT(DISTINCT ip_hash) as uniques "
                 "FROM web_page_views "
-                "WHERE created_at >= :s GROUP BY section ORDER BY views DESC"
+                f"WHERE created_at >= :s AND {page_document_sql} "
+                "GROUP BY section ORDER BY views DESC"
             ), {'s': since}).fetchall()
             sections = [
                 {
@@ -2866,17 +3008,18 @@ def api_admin_tracker_stats(request):
             # New vs returning
             new_visitors = db.execute(_t(
                 "SELECT COUNT(DISTINCT ip_hash) FROM web_page_views "
-                "WHERE created_at >= :s AND is_new_visitor = 1"
+                f"WHERE created_at >= :s AND {page_document_sql} AND is_new_visitor = 1"
             ), {'s': since}).scalar() or 0
             returning_visitors = db.execute(_t(
                 "SELECT COUNT(DISTINCT ip_hash) FROM web_page_views "
-                "WHERE created_at >= :s AND is_new_visitor = 0"
+                f"WHERE created_at >= :s AND {page_document_sql} AND is_new_visitor = 0"
             ), {'s': since}).scalar() or 0
 
             # Traffic sources (utm_source)
             source_rows = db.execute(_t(
                 "SELECT utm_source, COUNT(*) as views, COUNT(DISTINCT ip_hash) as uniques "
-                "FROM web_page_views WHERE created_at >= :s AND utm_source IS NOT NULL "
+                f"FROM web_page_views WHERE created_at >= :s AND {page_document_sql} "
+                "AND utm_source IS NOT NULL "
                 "GROUP BY utm_source ORDER BY views DESC LIMIT 15"
             ), {'s': since}).fetchall()
 
@@ -2901,18 +3044,113 @@ def api_admin_tracker_stats(request):
             # Daily trend (last 14 days)
             daily = db.execute(_t(
                 "SELECT DATE(FROM_UNIXTIME(created_at)) as day, COUNT(*) as cnt "
-                "FROM web_page_views WHERE created_at >= :s "
+                f"FROM web_page_views WHERE created_at >= :s AND {page_document_sql} "
                 "GROUP BY day ORDER BY day DESC LIMIT 14"
             ), {'s': now - 14 * 86400}).fetchall()
+
+            # Exact route-level traffic for one local calendar day. Historical
+            # rows before v2 were sampled once per visitor/section/day, so the
+            # API also returns a fidelity marker for honest labeling in admin.
+            daily_page_rows = db.execute(_t(
+                "SELECT path, section, COUNT(*) AS views, "
+                "COUNT(DISTINCT ip_hash) AS unique_visitors "
+                "FROM web_page_views "
+                "WHERE created_at >= :start AND created_at < :end "
+                f"AND {page_document_sql} "
+                "GROUP BY path, section "
+                "ORDER BY views DESC, path ASC"
+            ), {'start': page_start, 'end': page_end}).fetchall()
 
             interaction_rows = db.execute(_t(
                 "SELECT path, utm_campaign, COUNT(*) AS uses, "
                 "COUNT(DISTINCT user_id) AS members "
                 "FROM web_page_views "
-                "WHERE section='interaction' AND created_at >= :s "
+                "WHERE section='interaction' AND utm_source='questlog_home' "
+                "AND created_at >= :s "
                 "GROUP BY path, utm_campaign "
                 "ORDER BY uses DESC LIMIT 40"
             ), {'s': since}).fetchall()
+
+            onboarding_rows = db.execute(_t(
+                "SELECT path, COUNT(*) AS events, COUNT(DISTINCT ip_hash) AS visitors "
+                "FROM web_page_views "
+                "WHERE section='interaction' AND utm_source='onboarding' "
+                "AND created_at >= :s "
+                "GROUP BY path"
+            ), {'s': since}).fetchall()
+            onboarding_detail_rows = db.execute(_t(
+                "SELECT path, utm_campaign, COUNT(*) AS events, "
+                "COUNT(DISTINCT ip_hash) AS visitors "
+                "FROM web_page_views "
+                "WHERE section='interaction' AND utm_source='onboarding' "
+                "AND created_at >= :s "
+                "GROUP BY path, utm_campaign ORDER BY events DESC LIMIT 60"
+            ), {'s': since}).fetchall()
+
+            # A funnel step only belongs to the funnel when the same anonymous
+            # session opened registration during the selected period. This
+            # excludes direct OAuth probes/link scanners from method selection.
+            registration_rows = db.execute(_t(
+                "SELECT e.path, COUNT(*) AS events, "
+                "COUNT(DISTINCT e.ip_hash) AS visitors "
+                "FROM web_page_views e "
+                "JOIN ("
+                "  SELECT DISTINCT ip_hash FROM web_page_views "
+                "  WHERE section='interaction' AND utm_source='registration' "
+                "  AND path='/interaction/registration_viewed' "
+                "  AND created_at >= :s AND ip_hash IS NOT NULL"
+                ") viewers ON viewers.ip_hash=e.ip_hash "
+                "WHERE e.section='interaction' AND e.utm_source='registration' "
+                "AND e.created_at >= :s GROUP BY e.path"
+            ), {'s': since}).fetchall()
+            registration_detail_rows = db.execute(_t(
+                "SELECT e.path, e.utm_campaign, COUNT(*) AS events, "
+                "COUNT(DISTINCT e.ip_hash) AS visitors "
+                "FROM web_page_views e "
+                "JOIN ("
+                "  SELECT DISTINCT ip_hash FROM web_page_views "
+                "  WHERE section='interaction' AND utm_source='registration' "
+                "  AND path='/interaction/registration_viewed' "
+                "  AND created_at >= :s AND ip_hash IS NOT NULL"
+                ") viewers ON viewers.ip_hash=e.ip_hash "
+                "WHERE e.section='interaction' AND e.utm_source='registration' "
+                "AND e.created_at >= :s "
+                "GROUP BY e.path, e.utm_campaign "
+                "ORDER BY events DESC LIMIT 80"
+            ), {'s': since}).fetchall()
+            registration_failure_rows = db.execute(_t(
+                "SELECT "
+                "SUBSTRING_INDEX(SUBSTRING_INDEX(e.utm_campaign, 'detail=', -1), '|', 1) AS reason, "
+                "COUNT(*) AS events, COUNT(DISTINCT e.ip_hash) AS visitors "
+                "FROM web_page_views e "
+                "JOIN ("
+                "  SELECT DISTINCT ip_hash FROM web_page_views "
+                "  WHERE section='interaction' AND utm_source='registration' "
+                "  AND path='/interaction/registration_viewed' "
+                "  AND created_at >= :s AND ip_hash IS NOT NULL"
+                ") viewers ON viewers.ip_hash=e.ip_hash "
+                "WHERE e.section='interaction' AND e.utm_source='registration' "
+                "AND e.created_at >= :s "
+                "AND e.path LIKE '%registration_validation_failed' "
+                "GROUP BY reason ORDER BY visitors DESC, events DESC"
+            ), {'s': since}).fetchall()
+
+            # Account rows are authoritative for completed registrations. Do
+            # not count denied Discord shell accounts as usable memberships.
+            new_account_rows = db.execute(_t(
+                "SELECT CASE "
+                "WHEN discord_id IS NOT NULL THEN 'discord' "
+                "WHEN fluxer_id IS NOT NULL THEN 'fluxer' "
+                "ELSE 'email' END AS method, COUNT(*) AS accounts "
+                "FROM web_users WHERE created_at >= :s "
+                "AND COALESCE(is_banned, 0)=0 "
+                "AND COALESCE(is_disabled, 0)=0 "
+                "AND (discord_protection_status IS NULL OR "
+                "discord_protection_status NOT IN ('restricted', 'appeal_pending')) "
+                "GROUP BY method ORDER BY accounts DESC"
+            ), {'s': since}).fetchall()
+            new_accounts_by_method = {r[0]: r[1] for r in new_account_rows}
+            new_accounts = sum(new_accounts_by_method.values())
 
             # Tracker downloads
             total_dl = db.execute(_t("SELECT COUNT(*) FROM web_tracker_download_stats")).scalar() or 0
@@ -2946,6 +3184,23 @@ def api_admin_tracker_stats(request):
                 for r in internal_nav_rows
             ],
             'daily_trend': [{'day': str(r[0]), 'views': r[1]} for r in daily],
+            'today': today.isoformat(),
+            'page_day': page_day.isoformat(),
+            'page_tracking_full_fidelity_since': '2026-09-07',
+            'daily_pages': [
+                {
+                    'path': r[0],
+                    'section': r[1],
+                    'section_label': SECTION_LABELS.get(
+                        r[1], (r[1] or 'Other').replace('_', ' ').title(),
+                    ),
+                    'views': r[2],
+                    'unique_visitors': r[3],
+                }
+                for r in daily_page_rows
+            ],
+            'new_accounts': new_accounts,
+            'new_accounts_by_method': new_accounts_by_method,
             'interactions': [
                 {
                     'event': (r[0] or '').replace('/interaction/', '', 1),
@@ -2955,6 +3210,73 @@ def api_admin_tracker_stats(request):
                 }
                 for r in interaction_rows
             ],
+            'onboarding_funnel': {
+                'steps': [
+                    {
+                        'event': event,
+                        'events': next((r[1] for r in onboarding_rows
+                                        if (r[0] or '').endswith(event)), 0),
+                        'visitors': next((r[2] for r in onboarding_rows
+                                          if (r[0] or '').endswith(event)), 0),
+                    }
+                    for event in (
+                        'onboarding_viewed',
+                        'onboarding_game_selected',
+                        'onboarding_intent_selected',
+                        'onboarding_action_started',
+                    )
+                ],
+                'details': [
+                    {
+                        'event': (r[0] or '').replace('/interaction/', '', 1),
+                        'context': r[1] or 'none',
+                        'events': r[2],
+                        'visitors': r[3],
+                    }
+                    for r in onboarding_detail_rows
+                ],
+            },
+            'registration_funnel': {
+                'cohort': 'registration_viewed',
+                'accounts_created': new_accounts,
+                'accounts_by_method': new_accounts_by_method,
+                'steps': [
+                    {
+                        'event': event,
+                        'events': next((r[1] for r in registration_rows
+                                        if (r[0] or '').endswith(event)), 0),
+                        'visitors': next((r[2] for r in registration_rows
+                                          if (r[0] or '').endswith(event)), 0),
+                    }
+                    for event in (
+                        'registration_viewed',
+                        'registration_method_selected',
+                        'email_form_started',
+                        'registration_submit_attempted',
+                        'registration_native_validation_failed',
+                        'registration_submitted',
+                        'registration_validation_failed',
+                        'registration_succeeded',
+                    )
+                ],
+                'details': [
+                    {
+                        'event': (r[0] or '').replace('/interaction/', '', 1),
+                        'context': r[1] or 'none',
+                        'events': r[2],
+                        'visitors': r[3],
+                    }
+                    for r in registration_detail_rows
+                ],
+                'failure_reasons': [
+                    {
+                        'reason': r[0] or 'none',
+                        'events': r[1],
+                        'visitors': r[2],
+                    }
+                    for r in registration_failure_rows
+                ],
+            },
             'tracker': {
                 'total_downloads': total_dl,
                 'by_platform': dl_by_platform,
@@ -2967,15 +3289,109 @@ def api_admin_tracker_stats(request):
 
 @web_mod_required
 def api_admin_users(request):
-    """API: List users for admin."""
+    """API: List members with account lifecycle context for admins."""
     q = request.GET.get('q', '').strip()
+    status = request.GET.get('status', 'all').strip().lower()
+    sort = request.GET.get('sort', 'newest').strip().lower()
+    period = request.GET.get('period', 'all').strip().lower()
+    valid_statuses = {
+        'all', 'verified', 'unverified', 'disabled', 'banned',
+        'discord_review',
+    }
+    valid_sorts = {'newest', 'oldest', 'username', 'last_login', 'verified'}
+    valid_periods = {'all', '1d', '7d', '30d'}
+    if status not in valid_statuses:
+        status = 'all'
+    if sort not in valid_sorts:
+        sort = 'newest'
+    if period not in valid_periods:
+        period = 'all'
+
+    now = int(time.time())
     with get_db_session() as db:
-        query = db.query(WebUser).order_by(WebUser.username)
+        verified_times = db.query(
+            WebPost.author_id.label('author_id'),
+            func.min(WebPost.created_at).label('verified_at'),
+        ).filter(
+            WebPost.post_type == 'member_joined',
+        ).group_by(WebPost.author_id).subquery()
+
+        query = db.query(
+            WebUser,
+            verified_times.c.verified_at,
+        ).outerjoin(
+            verified_times,
+            verified_times.c.author_id == WebUser.id,
+        )
         if q:
             query = query.filter(
                 or_(WebUser.username.ilike(f'%{q}%'), WebUser.display_name.ilike(f'%{q}%'))
             )
-        users = query.limit(200).all()
+        if status == 'verified':
+            query = query.filter(WebUser.email_verified == True)
+        elif status == 'unverified':
+            query = query.filter(WebUser.email_verified == False)
+        elif status == 'disabled':
+            query = query.filter(WebUser.is_disabled == True)
+        elif status == 'banned':
+            query = query.filter(WebUser.is_banned == True)
+        elif status == 'discord_review':
+            query = query.filter(or_(
+                WebUser.discord_protection_status.in_([
+                    'restricted', 'appeal_pending',
+                ]),
+                and_(
+                    WebUser.discord_protection_status == 'approved',
+                    WebUser.discord_protection_reasons.isnot(None),
+                    WebUser.discord_protection_reasons != '',
+                    WebUser.discord_protection_reasons != '[]',
+                ),
+            ))
+
+        if period != 'all':
+            days = int(period[:-1])
+            query = query.filter(
+                WebUser.created_at >= now - (days * 24 * 60 * 60),
+            )
+
+        if sort == 'oldest':
+            query = query.order_by(asc(WebUser.created_at), asc(WebUser.id))
+        elif sort == 'username':
+            query = query.order_by(asc(WebUser.username))
+        elif sort == 'last_login':
+            query = query.order_by(
+                desc(func.coalesce(WebUser.last_login_at, 0)),
+                desc(WebUser.created_at),
+            )
+        elif sort == 'verified':
+            query = query.order_by(
+                desc(func.coalesce(verified_times.c.verified_at, 0)),
+                desc(WebUser.created_at),
+            )
+        else:
+            query = query.order_by(desc(WebUser.created_at), desc(WebUser.id))
+
+        result_rows = query.limit(200).all()
+        users = [row[0] for row in result_rows]
+        verified_at_map = {
+            row[0].id: row[1]
+            for row in result_rows
+        }
+
+        total_members = db.query(WebUser).count()
+        verified_members = db.query(WebUser).filter(
+            WebUser.email_verified == True,
+        ).count()
+        joined_1d = db.query(WebUser).filter(
+            WebUser.created_at >= now - (24 * 60 * 60),
+        ).count()
+        joined_7d = db.query(WebUser).filter(
+            WebUser.created_at >= now - (7 * 24 * 60 * 60),
+        ).count()
+        newest = db.query(WebUser).order_by(
+            WebUser.created_at.desc(),
+            WebUser.id.desc(),
+        ).first()
         # Fetch all admin-only flairs once for grant/revoke UI
         admin_flairs = db.query(WebFlair).filter(
             WebFlair.admin_only == 1, WebFlair.enabled == True
@@ -3019,9 +3435,49 @@ def api_admin_users(request):
             'created_at': u.created_at,
             'last_login_at': u.last_login_at,
             'email_verified': bool(u.email_verified),
+            'discord_id': u.discord_id,
+            'discord_email_verified': u.discord_email_verified,
+            'discord_account_created_at': u.discord_account_created_at,
+            'discord_protection_status': u.discord_protection_status,
+            'discord_protection_reasons': (
+                json.loads(u.discord_protection_reasons or '[]')
+                if (u.discord_protection_reasons or '').startswith('[') else []
+            ),
+            'discord_appeal_message': u.discord_appeal_message,
+            'discord_appealed_at': u.discord_appealed_at,
+            'verified_at': (
+                verified_at_map.get(u.id)
+                or (u.created_at if u.email_verified else None)
+            ),
+            'verification_time_source': (
+                'activity'
+                if verified_at_map.get(u.id)
+                else ('account' if u.email_verified else None)
+            ),
             'owned_admin_flair_ids': list(owned_map.get(u.id, set())),
         } for u in users]
-    return JsonResponse({'users': data, 'admin_flairs': admin_flair_list})
+        newest_data = None
+        if newest:
+            newest_data = {
+                'id': newest.id,
+                'username': newest.username,
+                'display_name': newest.display_name,
+                'avatar_url': newest.avatar_url,
+                'created_at': newest.created_at,
+                'email_verified': bool(newest.email_verified),
+            }
+    return JsonResponse({
+        'users': data,
+        'admin_flairs': admin_flair_list,
+        'summary': {
+            'total': total_members,
+            'verified': verified_members,
+            'unverified': total_members - verified_members,
+            'joined_1d': joined_1d,
+            'joined_7d': joined_7d,
+            'newest_member': newest_data,
+        },
+    })
 
 
 @web_mod_required
@@ -3034,6 +3490,18 @@ def api_admin_user_action(request, user_id):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
     action = body.get('action')
+    governed_role_actions = {
+        'make_admin', 'remove_admin', 'grant_mod', 'revoke_mod',
+        'grant_contributor', 'revoke_contributor',
+    }
+    if (
+        action in governed_role_actions
+        and os.environ.get('WARDEN_ACCESS_GOVERNANCE_ENFORCED', 'false').lower() == 'true'
+    ):
+        return JsonResponse({
+            'error': 'Role changes require the access governance workflow.',
+            'code': 'access_governance_required',
+        }, status=409)
     is_mod_only = request.web_user.is_mod and not request.web_user.is_admin
 
     all_actions = ('ban', 'unban', 'disable', 'enable', 'timeout', 'clear_timeout',
@@ -3045,6 +3513,8 @@ def api_admin_user_action(request, user_id):
                    'grant_contributor', 'revoke_contributor',
                    'grant_founder', 'revoke_founder',
                    'verify_email',
+                   'approve_discord_appeal', 'reject_discord_appeal',
+                   'clear_discord_review',
                    'grant_flair', 'revoke_flair',
                    'hide_user', 'unhide_user',
                    'approve_dev', 'reject_dev')
@@ -3058,6 +3528,7 @@ def api_admin_user_action(request, user_id):
         return JsonResponse({'error': 'Access denied - admin only action'}, status=403)
 
     now = int(time.time())
+    verification_notice = None
     with get_db_session() as db:
         user = db.query(WebUser).filter_by(id=user_id).first()
         if not user:
@@ -3206,8 +3677,43 @@ def api_admin_user_action(request, user_id):
             user.indie_dev_pending = False
 
         elif action == 'verify_email':
-            user.email_verified = True
+            if not user.email_verified:
+                user.email_verified = True
+                ensure_member_joined_post(db, user, created_at=now)
+                verification_notice = {
+                    'username': user.username,
+                    'profile_url': (
+                        f'https://questlog.casual-heroes.com/u/'
+                        f'{user.username}/'
+                    ),
+                    'event': 'manual_verified',
+                    'method': 'admin verification',
+                    'user_id': user.id,
+                    'email_verified': True,
+                }
+
+        elif action == 'approve_discord_appeal':
+            if user.discord_protection_status != 'appeal_pending':
+                return JsonResponse({'error': 'No pending Discord appeal'}, status=400)
+            user.discord_protection_status = 'exempt'
+            user.discord_protection_reasons = '[]'
+            user.discord_appeal_message = None
+            user.discord_appealed_at = None
+            user.discord_protection_checked_at = now
             ensure_member_joined_post(db, user, created_at=now)
+
+        elif action == 'reject_discord_appeal':
+            if user.discord_protection_status != 'appeal_pending':
+                return JsonResponse({'error': 'No pending Discord appeal'}, status=400)
+            user.discord_protection_status = 'restricted'
+
+        elif action == 'clear_discord_review':
+            if user.discord_protection_status != 'approved':
+                return JsonResponse({
+                    'error': 'Only a non-blocking Discord review can be acknowledged'
+                }, status=400)
+            user.discord_protection_reasons = '[]'
+            user.discord_protection_checked_at = now
 
         elif action == 'grant_flair':
             flair_id = safe_int(body.get('flair_id'), 0)
@@ -3301,6 +3807,9 @@ def api_admin_user_action(request, user_id):
         user.updated_at = now
         db.commit()
 
+    if verification_notice:
+        _notify_member_signup_log(**verification_notice)
+
     # Award negative legacy for ban actions (outside session to avoid DetachedInstanceError)
     if action == 'ban':
         try:
@@ -3332,6 +3841,150 @@ def api_admin_user_action(request, user_id):
 
 # --- Admin Audit Log ---
 
+_AUDIT_ACTION_LABELS = {
+    'repair_duplicate_xp_event': 'Duplicate XP repaired',
+    'repair_duplicate_legacy_event': 'Duplicate Legacy repaired',
+    'restore_discord_progress': 'Discord progress restored',
+    'admin_login': 'Admin signed in',
+    'admin_login_failed': 'Admin sign-in failed',
+    'ban_user': 'Member banned',
+    'unban_user': 'Member unbanned',
+    'purge_user': 'Member permanently removed',
+    'purge_community': 'Community permanently removed',
+}
+
+
+def _audit_action_label(action):
+    return _AUDIT_ACTION_LABELS.get(
+        action,
+        str(action or 'admin action').replace('_', ' ').strip().title(),
+    )
+
+
+def _audit_target_label(target_type, target_id):
+    if not target_type:
+        return ''
+    known_labels = {
+        'xp_event': 'XP event',
+        'legacy_event': 'Legacy event',
+        'user': 'Member',
+        'community': 'Community',
+        'post': 'Post',
+        'comment': 'Comment',
+    }
+    label = known_labels.get(
+        str(target_type),
+        str(target_type).replace('_', ' ').strip().title(),
+    )
+    return f'{label} #{target_id}' if target_id is not None else label
+
+
+def _audit_details(value):
+    if not value:
+        return None
+    try:
+        parsed = json.loads(value)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return {'recorded_value': str(value)}
+    return parsed if isinstance(parsed, dict) else {'recorded_value': parsed}
+
+
+def _format_admin_audit_entry(action, target_type, target_id, details, usernames=None):
+    """Build a readable audit summary without discarding raw evidence."""
+    usernames = usernames or {}
+    display = {
+        'action_label': _audit_action_label(action),
+        'target_label': _audit_target_label(target_type, target_id),
+        'summary': '',
+        'reason': '',
+        'facts': [],
+    }
+    if not details:
+        return display
+
+    if action == 'restore_discord_progress':
+        result = details.get('result') if isinstance(details.get('result'), dict) else {}
+        member = str(details.get('target_username') or 'Member')
+        display['summary'] = f'Restored {member} from their verified Discord balance.'
+        display['facts'] = [
+            {
+                'label': 'XP restored',
+                'value': f"{safe_int(result.get('web_xp'), default=0, min_val=0):,}",
+            },
+            {
+                'label': 'Level restored',
+                'value': str(safe_int(result.get('web_level'), default=1, min_val=1)),
+            },
+            {
+                'label': 'Hero Points preserved',
+                'value': f"{safe_int(result.get('hero_points'), default=0, min_val=0):,}",
+            },
+        ]
+        return display
+
+    display['reason'] = str(details.get('reason') or '').strip()
+    if action in ('repair_duplicate_xp_event', 'repair_duplicate_legacy_event'):
+        result = details.get('result') if isinstance(details.get('result'), dict) else {}
+        user_id = safe_int(result.get('user_id'), default=0, min_val=0)
+        member = usernames.get(user_id) or (f'Member #{user_id}' if user_id else 'Member')
+        action_type = str(details.get('action_type') or 'duplicate award').replace('_', ' ')
+        ledger_name = 'XP' if action == 'repair_duplicate_xp_event' else 'Legacy'
+        reversed_key = 'xp_reversed' if ledger_name == 'XP' else 'legacy_reversed'
+        reversed_amount = max(0, safe_int(result.get(reversed_key), default=0, min_val=0))
+        hp_reversed = max(0, safe_int(result.get('hero_points_reversed'), default=0, min_val=0))
+        kept_event_id = safe_int(details.get('kept_event_id'), default=0, min_val=0)
+        already_reversed = bool(result.get('already_reversed'))
+
+        if already_reversed:
+            display['summary'] = f'This duplicate {ledger_name} event had already been reversed.'
+        else:
+            display['summary'] = (
+                f'Removed a duplicate {action_type} award from {member}.'
+            )
+        display['facts'] = [
+            {'label': 'Member', 'value': member},
+            {
+                'label': f'{ledger_name} reversed',
+                'value': str(reversed_amount),
+                'tone': 'negative' if reversed_amount else 'neutral',
+            },
+            {
+                'label': 'Hero Points',
+                'value': f'{hp_reversed} reversed' if hp_reversed else 'Unchanged',
+                'tone': 'negative' if hp_reversed else 'neutral',
+            },
+        ]
+        if kept_event_id:
+            display['facts'].append({
+                'label': 'Original kept',
+                'value': f'{ledger_name} event #{kept_event_id}',
+            })
+        if result.get('new_xp') is not None:
+            display['facts'].append({
+                'label': 'New XP balance',
+                'value': f"{safe_int(result.get('new_xp'), default=0, min_val=0):,}",
+            })
+        if result.get('new_legacy') is not None:
+            display['facts'].append({
+                'label': 'New Legacy balance',
+                'value': f"{safe_int(result.get('new_legacy'), default=0, min_val=0):,}",
+            })
+        if result.get('new_level') is not None:
+            display['facts'].append({
+                'label': 'Level after repair',
+                'value': str(safe_int(result.get('new_level'), default=1, min_val=1)),
+            })
+        return display
+
+    target_username = str(details.get('target_username') or '').strip()
+    if target_username:
+        display['summary'] = f'Applied to {target_username}.'
+    elif display['reason']:
+        display['summary'] = display['reason']
+        display['reason'] = ''
+    return display
+
+
 @web_mod_required
 def api_admin_audit_log(request):
     """API: View admin audit log."""
@@ -3341,22 +3994,40 @@ def api_admin_audit_log(request):
             AdminAuditLog.created_at.desc()
         ).limit(limit).all()
 
+        parsed_details = {e.id: _audit_details(e.details) for e in entries}
         admin_ids = set(e.admin_user_id for e in entries)
+        affected_user_ids = {
+            safe_int((details.get('result') or {}).get('user_id'), default=0)
+            for details in parsed_details.values()
+            if isinstance(details, dict) and isinstance(details.get('result'), dict)
+        }
+        affected_user_ids.discard(0)
         admins = {}
-        if admin_ids:
-            for admin in db.query(WebUser).filter(WebUser.id.in_(admin_ids)).all():
+        user_ids = admin_ids | affected_user_ids
+        if user_ids:
+            for admin in db.query(WebUser).filter(WebUser.id.in_(user_ids)).all():
                 admins[admin.id] = admin.username
 
-        data = [{
-            'id': e.id,
-            'admin_username': e.admin_username or admins.get(e.admin_user_id, 'Unknown'),
-            'action': e.action,
-            'target_type': e.target_type,
-            'target_id': e.target_id,
-            'details': json.loads(e.details) if e.details else None,
-            'ip_address': e.ip_address,
-            'created_at': e.created_at,
-        } for e in entries]
+        data = []
+        for entry in entries:
+            details = parsed_details[entry.id]
+            data.append({
+                'id': entry.id,
+                'admin_username': entry.admin_username or admins.get(entry.admin_user_id, 'Unknown'),
+                'action': entry.action,
+                'target_type': entry.target_type,
+                'target_id': entry.target_id,
+                'details': details,
+                'display': _format_admin_audit_entry(
+                    entry.action,
+                    entry.target_type,
+                    entry.target_id,
+                    details,
+                    admins,
+                ),
+                'ip_address': entry.ip_address,
+                'created_at': entry.created_at,
+            })
     return JsonResponse({'entries': data})
 
 
@@ -4327,11 +4998,16 @@ def api_admin_steam_game_search(request):
         results = []
         for item in items:
             appid = str(item.get('id', ''))
+            current_image = normalize_game_artwork_url(
+                item.get('tiny_image'),
+                appid,
+                landscape=True,
+            )
             results.append({
                 'appid': appid,
                 'name': item.get('name', ''),
                 'tiny_image': item.get('tiny_image', ''),
-                'header_url': f'https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/header.jpg' if appid else '',
+                'header_url': current_image,
             })
         return JsonResponse({'results': results})
     except Exception as e:
@@ -4896,16 +5572,65 @@ def _discord_channel_is_cached(db, guild_id, channel_id):
 
 
 @web_admin_required
-@require_http_methods(['GET', 'PUT'])
+@require_http_methods(['GET', 'PUT', 'POST'])
 def api_admin_signup_log_config(request):
-    """Choose Discord and Fluxer destinations for account verification logs."""
+    """Choose destinations for private account lifecycle/security notices."""
+    if request.method == 'POST':
+        result = _notify_member_signup_log(
+            request.web_user.username,
+            'https://questlog.casual-heroes.com/admin/',
+            is_test=True,
+        )
+        if result.get('error'):
+            return JsonResponse({
+                'error': result['error'],
+            }, status=500)
+        if not result.get('configured'):
+            return JsonResponse({
+                'error': (
+                    'Enable verification logs and select at least one '
+                    'destination first'
+                ),
+            }, status=400)
+        log_admin_action(
+            request,
+            'test_signup_log_channels',
+            'site_config',
+            0,
+            {'queued': result.get('queued', [])},
+        )
+        return JsonResponse({
+            'success': True,
+            'queued': result.get('queued', []),
+        })
+
     with get_db_session() as db:
         if request.method == 'GET':
             rows = db.query(WebSiteConfig).filter(
                 WebSiteConfig.key.in_(_SIGNUP_LOG_CONFIG_KEYS)
             ).all()
+            config = _signup_log_config_dict(rows)
+            pending = {'discord': 0, 'fluxer': 0}
+            if config['discord_channel_id']:
+                pending['discord'] = db.execute(sa_text(
+                    "SELECT COUNT(*) FROM discord_pending_broadcasts "
+                    "WHERE guild_id = :guild_id AND channel_id = :channel_id"
+                ), {
+                    'guild_id': int(config['discord_guild_id']),
+                    'channel_id': int(config['discord_channel_id']),
+                }).scalar() or 0
+            if config['fluxer_channel_id']:
+                pending['fluxer'] = db.execute(sa_text(
+                    "SELECT COUNT(*) FROM fluxer_pending_broadcasts "
+                    "WHERE guild_id = :guild_id AND channel_id = :channel_id "
+                    "AND dispatched_at IS NULL"
+                ), {
+                    'guild_id': int(config['fluxer_guild_id']),
+                    'channel_id': int(config['fluxer_channel_id']),
+                }).scalar() or 0
             return JsonResponse({
-                'config': _signup_log_config_dict(rows),
+                'config': config,
+                'pending': pending,
             })
 
         try:
@@ -5017,7 +5742,7 @@ def api_admin_signup_log_config(request):
 _STAFF_BOARD_CONFIG_KEY = 'community_staff_board_v1'
 _STAFF_BOARD_PLATFORMS = ('discord', 'fluxer')
 _STAFF_BOARD_DEFAULTS = {
-    'title': 'Meet the Casual Heroes Team',
+    'title': 'Meet the QuestLog Team',
     'description': (
         'The people who help lead, support, and care for this community.'
     ),
@@ -5530,6 +6255,11 @@ def _fluxer_config_dict(cfg: WebFluxerWebhookConfig) -> dict:
     }
 
 
+def _notification_config_has_destination(cfg: WebFluxerWebhookConfig) -> bool:
+    """A notification may use a bot channel, a Discord webhook, or both."""
+    return bool(cfg.channel_id or cfg.discord_webhook_url)
+
+
 @web_admin_required
 @require_http_methods(['GET'])
 def api_admin_fluxer_webhooks(request):
@@ -5630,16 +6360,20 @@ def api_admin_fluxer_webhook_detail(request, config_id):
         if not cfg:
             return JsonResponse({'error': 'Config not found'}, status=404)
 
-        cfg.guild_id            = guild_id or cfg.guild_id
-        cfg.channel_id          = channel_id or cfg.channel_id
-        cfg.channel_name        = channel_name or cfg.channel_name
-        cfg.discord_webhook_url = discord_webhook_url or cfg.discord_webhook_url
+        if 'guild_id' in data:
+            cfg.guild_id = guild_id or None
+        if 'channel_id' in data:
+            cfg.channel_id = channel_id or None
+        if 'channel_name' in data:
+            cfg.channel_name = channel_name or None
+        if 'discord_webhook_url' in data:
+            cfg.discord_webhook_url = discord_webhook_url or None
         cfg.embed_color         = embed_color or cfg.embed_color
         cfg.message_template    = message_template or cfg.message_template
         cfg.embed_title         = embed_title or cfg.embed_title
         cfg.embed_footer        = embed_footer or cfg.embed_footer
         cfg.mention_role_id     = mention_role_id or None
-        cfg.is_enabled          = is_enabled and bool(cfg.channel_id)
+        cfg.is_enabled          = is_enabled and _notification_config_has_destination(cfg)
         cfg.updated_at          = int(time.time())
         db.commit()
 

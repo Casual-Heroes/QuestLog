@@ -1,0 +1,137 @@
+{% if active_page == 'home' %}Home
+{% elif active_page == 'my_questlog' %}My QuestLog
+{% elif active_page == 'game_library' %}My Library
+{% elif active_page == 'feed' %}Posts
+{% elif active_page == 'messages' %}Messages
+{% elif active_page == 'leaderboard' or active_page == 'leaderboards' %}Leaderboard
+{% elif active_page == 'communities' %}Communities
+{% elif active_page == 'community_guidelines' %}Community Guidelines
+{% elif active_page == 'community_register' %}Register a Community
+{% elif active_page == 'creators' or active_page == 'featured_creators' %}Featured Creators
+{% elif active_page == 'creator_register' %}Creator Profile
+{% elif active_page == 'gamers' %}Find Gamers
+{% elif active_page == 'steamquest' %}What to Play?
+{% elif active_page == 'articles' or active_page == 'rss' %}Gaming News
+{% elif active_page == 'blog' %}Blog
+{% elif active_page == 'gamesweplay' %}Games We Play
+{% elif active_page == 'games' or active_page == 'discover' %}Discover Games
+{% elif active_page == 'gamesuggest' %}Suggest a Game
+{% elif active_page == 'indie_heroes' %}Indie Heroes
+{% elif active_page == 'ffxiv_fc' %}FFXIV · Free Company
+{% elif active_page == 'ffxiv_tools' %}FFXIV · Tools
+{% elif active_page == 'ffxiv_gathering' %}FFXIV · Gathering Timers
+{% elif active_page == 'ffxiv_resets' %}FFXIV · Reset Checklist
+{% elif active_page == 'ffxiv_ocean_fishing' %}FFXIV · Ocean Fishing
+{% elif active_page == 'ffxiv_collection' %}FFXIV · Collection
+{% elif active_page == 'ffxiv_hunt_board' %}FFXIV · Hunt Board
+{% elif active_page == 'ffxiv_job_guides' %}FFXIV · Job Guides
+{% elif active_page == 'ffxiv_triple_triad' %}FFXIV · Triple Triad
+{% elif active_page == 'ffxiv_deep_dungeon' %}FFXIV · Deep Dungeons
+{% elif active_page == 'ffxiv_field_ops' %}FFXIV · Field Operations
+{% elif active_page == 'ffxiv_market_board' %}FFXIV · Market Board
+{% elif active_page == 'ffxiv_parses' %}FFXIV · Parses
+{% elif active_page == 'ffxiv_apply' %}FFXIV · Application
+{% elif active_page|slice:':6' == 'ffxiv_' or active_page == 'ffxiv' %}Final Fantasy XIV
+{% elif active_page == 'survival_hub' %}Survival Hub
+{% elif active_page == 'survival_palworld' %}Palworld
+{% elif active_page == 'hosted_games' %}Hosted Games
+{% elif active_page == 'content' %}QuestLog Content
+{% elif active_page == 'bot_fluxer' %}Fluxer Bot
+{% elif active_page == 'bot_discord' or active_page == 'bot_dashboard' %}Discord Bot
+{% elif active_page == 'lfg_create' %}Create Group
+{% elif active_page == 'lfg_my_groups' %}My Groups
+{% elif active_page == 'lfg_browse' or active_page == 'lfg_browser' or active_page == 'lfg' %}Find Groups
+{% elif active_page == 'lfg_calendar' %}LFG Calendar
+{% elif active_page == 'shop' or active_page == 'hero' %}Hero Shop
+{% elif active_page == 'giveaways' %}Giveaways
+{% elif active_page == 'legacy' %}Legacy Rank
+{% elif active_page == 'legacy_hall' %}Legacy Hall
+{% elif active_page == 'profile' %}Profile Overview
+{% elif active_page == 'public_profile' %}Public Profile
+{% elif active_page == 'settings' %}Settings
+{% elif active_page == 'feedback' %}Feedback
+{% elif active_page == 'whats_new' %}What's New
+{% elif active_page == 'getting_started' %}Getting Started
+{% elif active_page == 'network' %}Network
+{% elif active_page == 'admin' %}Admin Panel
+{% elif active_page == 'dashboard' %}Server Dashboard
+{% elif active_page == 'notifications' %}Notifications
+{% elif active_page == 'billing' %}Manage Subscription
+{% elif active_page == 'flair' or active_page == 'flairs' %}Profile Flair
+{% elif active_page == 'flair_store' %}Flair Store
+{% elif active_page == 'flair_management' %}Manage Flair
+{% elif active_page == 'discovery' %}Game Discovery
+{% elif active_page == 'discovery_network' %}Discovery Network
+{% elif active_page == 'found_games' %}Found Games
+{% elif active_page == 'raffle_browser' %}Raffles
+{% elif active_page == 'raffles' %}Manage Raffles
+{% elif active_page == 'reaction_roles' %}Reaction Roles
+{% elif active_page == 'roles' %}Roles
+{% elif active_page == 'rss_articles' %}RSS Articles
+{% elif active_page == 'rss_feeds' %}RSS Feeds
+{% elif active_page == 'site_activity_tracker' %}Site Activity
+{% elif active_page == 'attendance' %}Attendance
+{% elif active_page == 'audit' %}Audit Log
+{% elif active_page == 'bridge' %}Server Bridge
+{% elif active_page == 'features' %}Server Features
+{% elif active_page == 'moderation' %}Moderation
+{% elif active_page == 'moderation_settings' %}Moderation Settings
+{% elif active_page == 'spotlight' %}Member Spotlight
+{% elif active_page == 'templates' %}Templates
+{% elif active_page == 'trackers' %}Trackers
+{% elif active_page == 'verification' %}Verification
+{% elif active_page == 'welcome' %}Welcome Messages
+{% elif active_page == 'xp' or active_page == 'levelup' %}XP &amp; Levels
+{% elif active_page == 'eso' %}Elder Scrolls Online
+{% elif active_page == 'eso_builds' %}ESO Builds
+{% elif active_page == 'eso_apply' %}ESO Application
+{% elif active_page == 'soulslike_builder' and builder_game == 'err' %}Elden Ring Reforged · Builder
+{% elif active_page == 'soulslike_builder' and builder_game == 'mortal_shell_2' %}Mortal Shell II · Builder
+{% elif active_page == 'soulslike_builder' and builder_game == 'remnant_2' %}Remnant 2 · Builder
+{% elif active_page == 'soulslike_builder' and builder_game == 'nrftw' %}No Rest for the Wicked · Builder
+{% elif active_page == 'soulslike_builder' and builder_game == 'crimson_desert' %}Crimson Desert · Builder
+{% elif active_page == 'soulslike_builder' %}Elden Ring · Builder
+{% elif active_page == 'soulslike_database' and database_game == 'err' %}Elden Ring Reforged · Database
+{% elif active_page == 'soulslike_database' and database_game == 'mortal_shell_2' %}Mortal Shell II · Database
+{% elif active_page == 'soulslike_database' and database_game == 'remnant_2' %}Remnant 2 · Database
+{% elif active_page == 'soulslike_database' and database_game == 'nrftw' %}No Rest for the Wicked · Database
+{% elif active_page == 'soulslike_database' and database_game == 'crimson_desert' %}Crimson Desert · Database
+{% elif active_page == 'soulslike_database' %}Elden Ring · Database
+{% elif active_page == 'soulslike_intelligence' and selected_game_scope == 'err' %}Elden Ring Reforged · Intelligence
+{% elif active_page == 'soulslike_intelligence' and selected_game_scope == 'mortal_shell_2' %}Mortal Shell II · Intelligence
+{% elif active_page == 'soulslike_intelligence' and selected_game_scope == 'nrftw' %}No Rest for the Wicked · Intelligence
+{% elif active_page == 'soulslike_intelligence' %}Elden Ring · Intelligence
+{% elif active_page == 'soulslike_mortal_shell_2_bosses' %}Mortal Shell II · Bosses
+{% elif active_page == 'soulslike_mortal_shell_2_shells' %}Mortal Shell II · Shells
+{% elif active_page == 'soulslike_mortal_shell_2_tarstones' %}Mortal Shell II · Tarstones
+{% elif active_page == 'soulslike_mortal_shell_2_weapons' %}Mortal Shell II · Weapons
+{% elif active_page == 'soulslike_mortal_shell_2_items' %}Mortal Shell II · Items
+{% elif active_page == 'soulslike_mortal_shell_2_builds' %}Mortal Shell II · My Builds
+{% elif active_page == 'soulslike_mortal_shell_2_data' %}Mortal Shell II · Data
+{% elif active_page == 'soulslike_mortal_shell_2_builder' %}Mortal Shell II · Builder
+{% elif active_page|slice:':24' == 'soulslike_mortal_shell_2' %}Mortal Shell II
+{% elif active_page == 'questlog_web_r2_my_builds' %}Remnant 2 · My Builds
+{% elif active_page == 'questlog_web_r2_runs' or active_page == 'questlog_web_r2_run_detail' %}Remnant 2 · Journeys
+{% elif active_page|slice:':15' == 'questlog_web_r2' or active_page == 'soulslike_remnant_2' %}Remnant 2
+{% elif active_page == 'soulslike_wicked_armor' %}No Rest for the Wicked · Armor
+{% elif active_page == 'soulslike_wicked_rings' %}No Rest for the Wicked · Rings
+{% elif active_page == 'soulslike_wicked_quivers' %}No Rest for the Wicked · Quivers
+{% elif active_page == 'soulslike_wicked_runes' %}No Rest for the Wicked · Runes
+{% elif active_page == 'soulslike_wicked_gems' %}No Rest for the Wicked · Gems
+{% elif active_page|slice:':16' == 'soulslike_wicked' %}No Rest for the Wicked
+{% elif active_page == 'soulslike_crimson_desert' %}Crimson Desert
+{% elif active_page == 'soulslike_err' %}Elden Ring Reforged
+{% elif active_page == 'soulslike_elden_ring' %}Elden Ring
+{% elif active_page == 'soulslike_hub' %}SoulsLike Hub
+{% elif active_page == 'sl_my_builds' %}My Builds
+{% elif active_page == 'questlog_web_sl_runs' %}My Journeys
+{% elif active_page == 'sl_community_runs' %}Community Journeys
+{% elif active_page == 'soulslike_builds_browse' %}Community Builds
+{% elif active_page == 'soulslike_leaderboards' %}SoulsLike Leaderboards
+{% elif active_page == 'soulslike_guides' %}SoulsLike Guides
+{% elif active_page == 'soulslike_tracker' or active_page == 'soulslike_listener' %}SoulsLike Tracker
+{% elif active_page == 'sl_checklist' %}SoulsLike Checklist
+{% elif active_page == 'stream_panel' %}Stream Panel
+{% elif active_page == 'synapse' %}Synapse
+{% elif active_page %}{{ active_page|title }}
+{% else %}QuestLog{% endif %}

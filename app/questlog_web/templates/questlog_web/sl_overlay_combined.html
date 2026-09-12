@@ -613,10 +613,14 @@ function load() {
         document.getElementById('boss-section').classList.remove('section-hidden');
         document.getElementById('boss-count').textContent = bDef + '/' + bTotal;
         cspSetStyle(document.getElementById('boss-bar'), 'width', Math.round(bDef/bTotal*100) + '%');
-        // Top 3 most recently defeated (highest-tier first among killed)
-        var tierOrder = {god:0, demigod:1, legend:2, great_enemy:3, enemy:4};
+        // Top 3 most recently defeated. This is a live activity list, not a
+        // difficulty ranking: sorting by tier pinned the same major bosses and
+        // made later kills look as though the overlay had stopped updating.
         var killed = bosses.filter(function(b){ return b.defeated; })
-          .sort(function(a,b){ return (tierOrder[a.tier]||9)-(tierOrder[b.tier]||9); })
+          .sort(function(a,b){
+            var sequenceDifference = (Number(b.display_order)||0) - (Number(a.display_order)||0);
+            return sequenceDifference || ((Number(b.defeated_at)||0) - (Number(a.defeated_at)||0));
+          })
           .slice(0,3);
         var html = '';
         if (killed.length) {

@@ -1,235 +1,68 @@
 {% extends "questlog_web/base_web.html" %}
-{% load static %}
-{% block title %}Community SoulsLike Builds | QuestLog{% endblock %}
+{% block title %}Community Builds | QuestLog{% endblock %}
 {% block og_title %}Community SoulsLike Builds | QuestLog{% endblock %}
-{% block og_description %}Browse Elden Ring and Elden Ring Reforged builds shared by the QuestLog community.{% endblock %}
+{% block og_description %}Discover builds for Elden Ring, Elden Ring Reforged, No Rest for the Wicked, Mortal Shell II, and Remnant 2, with evidence from real journeys.{% endblock %}
 
 {% block web_content %}
+<main class="community-builds mx-auto max-w-6xl px-4 py-7 text-white sm:px-6 sm:py-10">
+  {% include "questlog_web/partials/guest_gate.html" with gate_context="builds" %}
+  <div class="flex items-center gap-2 text-xs text-neutral-300"><a href="/soulslike/" class="hover:text-white">SoulsLike Hub</a><span>/</span><span class="text-white">Community Builds</span></div>
+
+  <header class="mt-4 flex flex-col gap-6 border-b border-neutral-800 pb-7 md:flex-row md:items-end md:justify-between">
+    <div class="max-w-3xl">
+      <p class="text-[10px] font-black uppercase tracking-[.2em] text-violet-300">Ideas tested by the community</p>
+      <h1 class="mt-2 text-4xl font-black text-white sm:text-5xl">Community Builds</h1>
+      <p class="mt-3 text-sm leading-6 text-neutral-200">Find the idea, see whether it has been played, and follow the journey evidence instead of trusting an unsupported “best build” claim.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="/soulslike/community-runs/" class="rounded-lg border border-neutral-600 bg-neutral-900 px-4 py-2.5 text-xs font-black text-white hover:border-cyan-500"><i class="fas fa-route mr-2 text-cyan-300" aria-hidden="true"></i>Community Journeys</a>
+      {% if web_user %}<a href="/soulslike/my-builds/" class="rounded-lg border border-neutral-600 bg-neutral-900 px-4 py-2.5 text-xs font-black text-white hover:border-emerald-500"><i class="fas fa-shield-halved mr-2 text-emerald-300" aria-hidden="true"></i>Build Workshop</a>{% endif %}
+      <a href="/soulslike/builder/" class="rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 hover:bg-amber-400"><i class="fas fa-plus mr-2" aria-hidden="true"></i>Create Build</a>
+    </div>
+  </header>
+
+  <section class="mt-7" aria-labelledby="build-game-filter-title">
+    <h2 id="build-game-filter-title" class="mb-3 text-[10px] font-black uppercase tracking-[.17em] text-neutral-300">Choose a game</h2>
+    {% include "questlog_web/partials/sl_community_game_filters.html" with filter_mode="buttons" selected_game=selected_game %}
+  </section>
+
+  <section class="mt-5 grid gap-3 rounded-2xl border border-neutral-800 bg-neutral-900/55 p-4 md:grid-cols-[1.5fr_1fr_1fr_1fr]" aria-label="Build filters">
+    <label><span class="mb-1.5 block text-[9px] font-black uppercase tracking-wider text-neutral-300">Search</span><span class="flex items-center rounded-lg border border-neutral-700 bg-neutral-950 px-3"><i class="fas fa-search text-neutral-500" aria-hidden="true"></i><input id="search-input" type="search" placeholder="Build, class, shell, or archetype..." class="w-full bg-transparent px-3 py-2.5 text-sm text-white outline-none placeholder:text-neutral-600"></span></label>
+    <label><span class="mb-1.5 block text-[9px] font-black uppercase tracking-wider text-neutral-300">Playstyle</span><select id="tag-filter" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white"><option value="">All playstyles</option>{% for tag,label in playstyle_tags %}{% if tag %}<option value="{{ tag }}">{{ label }}</option>{% endif %}{% endfor %}</select></label>
+    <label><span class="mb-1.5 block text-[9px] font-black uppercase tracking-wider text-neutral-300">Evidence</span><select id="evidence-filter" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white"><option value="">All evidence</option><option value="theorycrafted">Theorycrafted</option><option value="currently_testing">Currently Testing</option><option value="boss_cleared">Boss Cleared</option><option value="completed_journey">Completed Journey</option></select></label>
+    <label><span class="mb-1.5 block text-[9px] font-black uppercase tracking-wider text-neutral-300">Sort</span><select id="sort-filter" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white"><option value="recent">Recently updated</option><option value="popular">Most supported</option><option value="level">Highest level</option></select></label>
+  </section>
+
+  <div class="mt-5 flex items-center justify-between"><p id="build-result-count" class="text-xs font-bold text-neutral-300">Loading community builds...</p><button id="clear-build-filters" type="button" class="text-xs font-black text-neutral-300 hover:text-white">Clear filters</button></div>
+  <section id="builds-grid" class="mt-3 grid gap-4 md:grid-cols-2" aria-live="polite"><div class="col-span-full rounded-2xl border border-neutral-800 p-12 text-center text-sm text-neutral-300">Loading builds...</div></section>
+</main>
+
 <style nonce="{{ request.csp_nonce }}">
-.sl-tag-btn {
-  padding: 0.3rem 0.7rem; border-radius: 4px; font-size: 0.72rem; font-weight: 600;
-  border: 1px solid rgba(255,255,255,0.1); cursor: pointer; transition: all 0.15s;
-  background: transparent; color: #6b7280;
-}
-.sl-tag-btn:hover { border-color: #b48c3c; color: #b48c3c; }
-.sl-tag-btn.active { background: rgba(180,140,60,0.2); border-color: #b48c3c; color: #f0d090; }
-.build-card {
-  background: rgba(10,8,6,0.95); border: 1px solid rgba(180,140,60,0.2); border-radius: 8px;
-  overflow: hidden; transition: border-color 0.15s, transform 0.15s;
-}
-.build-card:hover { border-color: rgba(180,140,60,0.5); transform: translateY(-2px); }
-.build-card-main { display: block; padding: 1rem 1rem 0.65rem; }
-.build-card-actions { border-top: 1px solid rgba(255,255,255,0.05); padding: 0.55rem 1rem; }
-.build-vote-btn.active-up { color: #6ee7b7; background: rgba(5,150,105,0.14); }
-.build-vote-btn.active-down { color: #fda4af; background: rgba(190,24,93,0.14); }
+.community-build-card{position:relative;overflow:hidden;border:1px solid #292524;border-radius:1rem;background:linear-gradient(145deg,rgba(23,23,23,.98),rgba(10,10,10,.98));box-shadow:0 14px 30px rgba(0,0,0,.16);transition:border-color .16s,transform .16s}.community-build-card:hover{border-color:#525252;transform:translateY(-1px)}.community-build-card:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.12}.community-build-card.is-elden_ring:before{background:radial-gradient(circle at 100% 0,#f59e0b,transparent 45%)}.community-build-card.is-err:before{background:radial-gradient(circle at 100% 0,#8b5cf6,transparent 45%)}.community-build-card.is-nrftw:before,.community-build-card.is-mortal_shell_2:before{background:radial-gradient(circle at 100% 0,#e11d48,transparent 45%)}.community-build-card.is-remnant_2:before{background:radial-gradient(circle at 100% 0,#0891b2,transparent 45%)}.community-badge{display:inline-flex;align-items:center;gap:.35rem;border:1px solid #404040;border-radius:999px;padding:.28rem .55rem;color:#f5f5f5;font-size:.58rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase}.community-evidence.is-currently_testing{border-color:#059669;color:#a7f3d0}.community-evidence.is-boss_cleared{border-color:#d97706;color:#fde68a}.community-evidence.is-completed_journey{border-color:#0891b2;color:#a5f3fc}.community-evidence.is-theorycrafted{border-color:#7c3aed;color:#ddd6fe}.community-build-open{display:inline-flex;align-items:center;gap:.4rem;border-radius:.55rem;background:#f59e0b;padding:.65rem .85rem;color:#171717;font-size:.7rem;font-weight:900}.community-build-open:hover{background:#fbbf24}
 </style>
 
-<div class="max-w-5xl mx-auto px-3 py-4">
-
-  {% include "questlog_web/partials/guest_gate.html" with gate_context="builds" %}
-
-  <div class="flex items-center gap-2 text-xs text-gray-600 mb-2">
-    <a href="/soulslike/" class="hover:text-gray-400 transition">SoulsLike Hub</a>
-    <span>/</span>
-    <span class="text-gray-500">Community Builds</span>
-  </div>
-  <div class="flex items-center justify-between mb-4">
-    <h1 class="text-xl font-black text-white flex items-center gap-2">
-      <i class="fas fa-users text-amber-500 text-base"></i> Community Builds
-    </h1>
-    <div class="flex gap-2">
-      {% if web_user %}
-      <a href="/soulslike/my-builds/" class="px-4 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-white text-xs font-bold rounded transition">
-        <i class="fas fa-shield-halved mr-1"></i>My Builds
-      </a>
-      {% endif %}
-      <a href="/soulslike/builder/" class="px-4 py-1.5 bg-amber-700 hover:bg-amber-600 text-white text-xs font-bold rounded transition">
-        <i class="fas fa-plus mr-1"></i>Create Build
-      </a>
-    </div>
-  </div>
-
-  <!-- Filters -->
-  <div class="flex flex-col sm:flex-row gap-3 mb-4">
-    <input type="text" id="search-input" placeholder="Search builds..."
-           class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-amber-600 focus:outline-none"
-           data-build-filter="search">
-    <div class="flex gap-1.5 flex-wrap" id="tag-filters">
-      {% for tag, label in playstyle_tags %}
-      <button type="button" class="sl-tag-btn {% if forloop.first %}active{% endif %}" data-build-filter="tag" data-tag="{{ tag }}">{{ label }}</button>
-      {% endfor %}
-    </div>
-  </div>
-
-  <div class="flex items-center gap-2 mb-3 flex-wrap">
-    <span class="text-xs text-gray-500">Game:</span>
-    <button type="button" class="sl-tag-btn active" data-build-filter="game" data-game="all">All</button>
-    <button type="button" class="sl-tag-btn" data-build-filter="game" data-game="elden_ring">Elden Ring</button>
-    <button type="button" class="sl-tag-btn" data-build-filter="game" data-game="err">ERR</button>
-  </div>
-  <div class="flex items-center gap-2 mb-4 flex-wrap">
-    <span class="text-xs text-gray-500">Sort:</span>
-    <button type="button" class="sl-tag-btn active" data-build-filter="sort" data-sort="recent">Recent</button>
-    <button type="button" class="sl-tag-btn" data-build-filter="sort" data-sort="popular">Popular</button>
-    <button type="button" class="sl-tag-btn" data-build-filter="sort" data-sort="level">Highest Level</button>
-  </div>
-
-  <!-- Build grid -->
-  <div id="builds-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-    <div class="text-gray-600 text-sm text-center py-12 col-span-full">Loading builds...</div>
-  </div>
-</div>
-
 <script nonce="{{ request.csp_nonce }}">
-let currentTag = '';
-let currentSort = 'recent';
-let currentGame = 'all';
-let searchQuery = '';
-let searchDebounce = null;
-const buildViewerLoggedIn = {% if web_user %}true{% else %}false{% endif %};
-
-function setGame(game) {
-  currentGame = game;
-  document.querySelectorAll('[data-game]').forEach(b => b.classList.toggle('active', b.dataset.game === game));
-  loadBuilds();
-}
-
-document.addEventListener('DOMContentLoaded', loadBuilds);
-document.addEventListener('click', event => {
-  const voteButton = event.target.closest('[data-build-vote]');
-  if (voteButton) {
-    event.preventDefault();
-    castBuildVote(voteButton);
-    return;
-  }
-  const button = event.target.closest('[data-build-filter]');
-  if (!button) return;
-  if (button.dataset.buildFilter === 'tag') setTagFilter(button.dataset.tag);
-  if (button.dataset.buildFilter === 'game') setGame(button.dataset.game);
-  if (button.dataset.buildFilter === 'sort') setSort(button.dataset.sort);
+let currentGame='{{ selected_game|escapejs }}', currentTag='', currentEvidence='', currentSort='recent', searchQuery='', searchDebounce=null;
+const buildViewerLoggedIn={% if web_user %}true{% else %}false{% endif %};
+document.addEventListener('DOMContentLoaded',loadBuilds);
+document.addEventListener('click',function(event){
+  const gameButton=event.target.closest('[data-build-filter="game"]');if(gameButton){currentGame=gameButton.dataset.game;document.querySelectorAll('[data-build-filter="game"]').forEach(function(button){button.classList.toggle('is-active',button.dataset.game===currentGame)});syncGameUrl();loadBuilds();return;}
+  const voteButton=event.target.closest('[data-build-vote]');if(voteButton){event.preventDefault();castBuildVote(voteButton);}
 });
-document.querySelector('[data-build-filter="search"]')?.addEventListener('input', onSearchInput);
-
-function onSearchInput() {
-  clearTimeout(searchDebounce);
-  searchDebounce = setTimeout(() => {
-    searchQuery = document.getElementById('search-input').value.trim();
-    loadBuilds();
-  }, 300);
+document.getElementById('search-input').addEventListener('input',function(){clearTimeout(searchDebounce);searchDebounce=setTimeout(function(){searchQuery=document.getElementById('search-input').value.trim();loadBuilds()},250)});
+document.getElementById('tag-filter').addEventListener('change',function(){currentTag=this.value;loadBuilds()});
+document.getElementById('evidence-filter').addEventListener('change',function(){currentEvidence=this.value;loadBuilds()});
+document.getElementById('sort-filter').addEventListener('change',function(){currentSort=this.value;loadBuilds()});
+document.getElementById('clear-build-filters').addEventListener('click',function(){currentTag='';currentEvidence='';currentSort='recent';searchQuery='';document.getElementById('search-input').value='';document.getElementById('tag-filter').value='';document.getElementById('evidence-filter').value='';document.getElementById('sort-filter').value='recent';loadBuilds()});
+function syncGameUrl(){const url=new URL(window.location.href);if(currentGame==='all')url.searchParams.delete('game');else url.searchParams.set('game',currentGame);history.replaceState({},'',url)}
+function loadBuilds(){
+  const grid=document.getElementById('builds-grid');grid.innerHTML='<div class="col-span-full rounded-2xl border border-neutral-800 p-12 text-center text-sm text-neutral-300">Loading builds...</div>';
+  const params=new URLSearchParams({game:currentGame,sort:currentSort,limit:'60'});if(currentTag)params.set('tag',currentTag);if(currentEvidence)params.set('evidence',currentEvidence);if(searchQuery)params.set('q',searchQuery);
+  fetch('/api/soulslike/builds/browse/?'+params.toString()).then(function(response){return response.json()}).then(function(data){const builds=data.builds||[];document.getElementById('build-result-count').textContent=builds.length+' build'+(builds.length===1?'':'s')+' shown';if(!builds.length){const returning=currentGame==='remnant_2';grid.innerHTML='<div class="col-span-full rounded-2xl border border-dashed border-neutral-700 bg-neutral-900/40 p-12 text-center"><i class="fas '+(returning?'fa-crosshairs text-cyan-300':'fa-shield-halved text-violet-300')+' text-3xl"></i><h2 class="mt-4 text-xl font-black text-white">'+(returning?'Remnant 2 is returning.':'No matching community builds yet.')+'</h2><p class="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-300">'+(returning?'Legacy shared builds will appear here when available. The refreshed planner and catalog will follow the new data and image import.':'Try another filter or share a build from your Workshop.')+'</p></div>';return}grid.innerHTML=builds.map(buildCard).join('')}).catch(function(){grid.innerHTML='<div class="col-span-full rounded-2xl border border-rose-900/50 p-12 text-center text-sm text-rose-200">Community builds could not be loaded.</div>'});
 }
-
-function setTagFilter(tag) {
-  currentTag = tag;
-  document.querySelectorAll('#tag-filters .sl-tag-btn').forEach(b => b.classList.toggle('active', b.dataset.tag === tag));
-  loadBuilds();
-}
-
-function setSort(sort) {
-  currentSort = sort;
-  document.querySelectorAll('[data-sort]').forEach(b => b.classList.toggle('active', b.dataset.sort === sort));
-  loadBuilds();
-}
-
-function loadBuilds() {
-  const grid = document.getElementById('builds-grid');
-  grid.innerHTML = '<div class="text-gray-600 text-sm text-center py-12 col-span-full">Loading...</div>';
-
-  const params = new URLSearchParams({ game: currentGame, sort: currentSort });
-  if (currentTag) params.set('tag', currentTag);
-  if (searchQuery) params.set('q', searchQuery);
-
-  fetch('/api/soulslike/builds/browse/?' + params.toString())
-    .then(r => r.json()).then(d => {
-      const builds = d.builds || [];
-      if (!builds.length) {
-        grid.innerHTML = '<div class="text-gray-600 text-sm text-center py-12 col-span-full">No builds found. Be the first to share one!</div>';
-        return;
-      }
-      grid.innerHTML = builds.map(b => {
-        const detailUrl = `/soulslike/builder/?view=${encodeURIComponent(b.share_token)}&game=${encodeURIComponent(b.game)}#build-community`;
-        return `<article class="build-card">
-        <a href="${detailUrl}" class="build-card-main">
-          <div class="flex items-start justify-between mb-2">
-            <h3 class="text-white font-bold text-sm leading-tight">${esc(b.name)}</h3>
-            <div class="flex items-center gap-1.5 flex-shrink-0 ml-2">
-              <span class="text-[10px] border border-neutral-700 text-gray-400 px-1.5 py-0.5 rounded">${esc(b.game_label)}</span>
-              <span class="text-[10px] bg-neutral-800 text-amber-400 px-1.5 py-0.5 rounded">Lv ${b.level}</span>
-            </div>
-          </div>
-          ${b.class_name ? `<div class="text-[11px] text-gray-500 mb-1.5">${esc(b.class_name)}</div>` : ''}
-          ${b.description ? `<p class="text-gray-500 text-xs leading-relaxed line-clamp-2 mb-2">${esc(b.description)}</p>` : ''}
-          <div class="flex items-center justify-between mt-2">
-            <div class="flex items-center gap-1.5">
-              ${safeAvatarUrl(b.author_avatar) ? `<img src="${safeAvatarUrl(b.author_avatar)}" class="w-4 h-4 rounded-full object-cover">` : ''}
-              <span class="text-[11px] text-gray-500">${esc(b.author)}</span>
-            </div>
-            <span class="text-[10px] text-gray-600 uppercase tracking-wider">${esc((b.tag||'').replace('_',' '))}</span>
-          </div>
-        </a>
-        <div class="build-card-actions flex items-center justify-between">
-          <div class="flex items-center gap-1">
-            <button type="button" data-build-vote="1" data-token="${esc(b.share_token)}" data-game="${esc(b.game)}" data-current-vote="${b.viewer_vote || 0}"
-                    class="build-vote-btn ${b.viewer_vote === 1 ? 'active-up' : ''} rounded px-2 py-1 text-[11px] text-gray-500 hover:text-emerald-300 transition"
-                    aria-label="Upvote ${esc(b.name)}">
-              <i class="fas fa-arrow-up"></i> <span data-vote-count="up">${Number(b.upvotes) || 0}</span>
-            </button>
-            <button type="button" data-build-vote="-1" data-token="${esc(b.share_token)}" data-game="${esc(b.game)}" data-current-vote="${b.viewer_vote || 0}"
-                    class="build-vote-btn ${b.viewer_vote === -1 ? 'active-down' : ''} rounded px-2 py-1 text-[11px] text-gray-500 hover:text-rose-300 transition"
-                    aria-label="Downvote ${esc(b.name)}">
-              <i class="fas fa-arrow-down"></i> <span data-vote-count="down">${Number(b.downvotes) || 0}</span>
-            </button>
-          </div>
-          <a href="${detailUrl}" class="text-[11px] text-gray-500 hover:text-amber-400 transition">
-            <i class="fas fa-comment mr-1"></i>${Number(b.comment_count) || 0} comments
-          </a>
-        </div>
-      </article>`;
-      }).join('');
-    }).catch(() => {
-      grid.innerHTML = '<div class="text-gray-600 text-sm text-center py-12 col-span-full">Failed to load builds.</div>';
-    });
-}
-
-async function castBuildVote(button) {
-  if (!buildViewerLoggedIn) {
-    window.location.href = '/login/?next=' + encodeURIComponent(window.location.pathname + window.location.search);
-    return;
-  }
-  const card = button.closest('.build-card');
-  const requestedVote = Number(button.dataset.buildVote);
-  const currentVote = Number(button.dataset.currentVote || 0);
-  const nextVote = currentVote === requestedVote ? 0 : requestedVote;
-  const response = await csrfFetch(`/api/soulslike/builds/${encodeURIComponent(button.dataset.token)}/vote/?game=${encodeURIComponent(button.dataset.game)}`, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({vote: nextVote}),
-  });
-  if (response.status === 401) {
-    window.location.href = '/login/?next=' + encodeURIComponent(window.location.pathname + window.location.search);
-    return;
-  }
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    alert(data.error || 'Could not save your vote.');
-    return;
-  }
-  card.querySelectorAll('[data-build-vote]').forEach(voteControl => {
-    voteControl.dataset.currentVote = data.vote || 0;
-    voteControl.classList.toggle('active-up', data.vote === 1 && Number(voteControl.dataset.buildVote) === 1);
-    voteControl.classList.toggle('active-down', data.vote === -1 && Number(voteControl.dataset.buildVote) === -1);
-  });
-  card.querySelector('[data-vote-count="up"]').textContent = data.upvotes;
-  card.querySelector('[data-vote-count="down"]').textContent = data.downvotes;
-}
-
-function esc(s) {
-  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-function safeAvatarUrl(url) {
-  if (!url) return '';
-  const allowed = ['/media/uploads/', 'https://cdn.discordapp.com/', 'https://avatars.steamstatic.com/', 'https://media.discordapp.net/'];
-  if (allowed.some(p => url.startsWith(p))) return url;
-  return '';
-}
+function buildCard(build){const meta=[build.level?'Level '+build.level:'',build.class_name||'',build.tag?String(build.tag).replaceAll('_',' '):''].filter(Boolean).map(esc).join(' · ');const evidence=build.journey_count?`${Number(build.journey_count)} journey${Number(build.journey_count)===1?'':'s'} · ${Number(build.bosses_cleared||0)} bosses cleared`:'No public journey attached yet';const avatar=safeAvatarUrl(build.author_avatar);return `<article class="community-build-card is-${esc(build.game)}"><div class="relative p-5"><div class="flex flex-wrap items-center justify-between gap-2"><span class="community-badge">${esc(build.game_label)}</span><span class="community-badge community-evidence is-${esc(build.evidence_state)}">${esc(build.evidence_label)}</span></div><h2 class="mt-5 text-xl font-black leading-tight text-white">${esc(build.name)}</h2>${meta?`<p class="mt-2 text-xs font-bold capitalize text-neutral-200">${meta}</p>`:''}${build.description?`<p class="mt-3 line-clamp-2 text-sm leading-6 text-neutral-300">${esc(build.description)}</p>`:''}<div class="mt-5 rounded-xl border-l-2 border-neutral-600 bg-neutral-950/70 p-3"><p class="text-[9px] font-black uppercase tracking-wider text-neutral-300">Journey evidence</p><p class="mt-1 text-xs font-bold text-white">${esc(evidence)}</p></div><div class="mt-5 flex items-center justify-between gap-3 border-t border-neutral-800 pt-4"><div class="flex min-w-0 items-center gap-2">${avatar?`<img src="${esc(avatar)}" class="h-7 w-7 rounded-full object-cover" alt="">`:`<span class="flex h-7 w-7 items-center justify-center rounded-full bg-neutral-700 text-xs font-black text-white">${esc(String(build.author||'?').charAt(0).toUpperCase())}</span>`}<span class="truncate text-xs font-bold text-neutral-200">${esc(build.author)}</span></div><a href="${esc(build.detail_url)}" class="community-build-open">${build.is_returning?'Return status':'Open Build'} <i class="fas fa-arrow-right"></i></a></div>${build.can_vote?`<div class="mt-3 flex items-center gap-2 text-[10px] text-neutral-300"><button data-build-vote="1" data-token="${esc(build.share_token)}" data-game="${esc(build.game)}" data-current-vote="${build.viewer_vote||0}" class="rounded-md border border-neutral-700 px-2 py-1 hover:text-emerald-300"><i class="fas fa-arrow-up"></i> <span data-vote-count="up">${Number(build.upvotes)||0}</span></button><button data-build-vote="-1" data-token="${esc(build.share_token)}" data-game="${esc(build.game)}" data-current-vote="${build.viewer_vote||0}" class="rounded-md border border-neutral-700 px-2 py-1 hover:text-rose-300"><i class="fas fa-arrow-down"></i> <span data-vote-count="down">${Number(build.downvotes)||0}</span></button><span class="ml-auto"><i class="fas fa-comment mr-1"></i>${Number(build.comment_count)||0} comments</span></div>`:''}</div></article>`}
+async function castBuildVote(button){if(!buildViewerLoggedIn){window.location.href='/login/?next='+encodeURIComponent(window.location.pathname+window.location.search);return}const requested=Number(button.dataset.buildVote),current=Number(button.dataset.currentVote||0),next=current===requested?0:requested,response=await csrfFetch(`/api/soulslike/builds/${encodeURIComponent(button.dataset.token)}/vote/?game=${encodeURIComponent(button.dataset.game)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({vote:next})}),data=await response.json().catch(function(){return {}});if(!response.ok){window.alert(data.error||'Could not save your vote.');return}const card=button.closest('.community-build-card');card.querySelectorAll('[data-build-vote]').forEach(function(control){control.dataset.currentVote=data.vote||0});card.querySelector('[data-vote-count="up"]').textContent=data.upvotes;card.querySelector('[data-vote-count="down"]').textContent=data.downvotes}
+function esc(value){return String(value||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;')}
+function safeAvatarUrl(url){if(!url)return '';const allowed=['/media/uploads/','https://cdn.discordapp.com/','https://avatars.steamstatic.com/','https://media.discordapp.net/'];return allowed.some(function(prefix){return url.startsWith(prefix)})?url:''}
 </script>
 {% endblock %}

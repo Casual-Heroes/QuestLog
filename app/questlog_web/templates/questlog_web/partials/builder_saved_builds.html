@@ -1,0 +1,19 @@
+<div class="overflow-hidden rounded-lg border border-neutral-800 bg-black/20">
+  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-800 px-3 py-2">
+    <a href="{{ builder_my_builds_url }}" class="font-bold text-gray-300 transition hover:text-amber-400">My builds</a>
+    <div class="flex flex-wrap items-center gap-3">
+      <a href="{{ builder_public_builds_url }}" class="text-[10px] text-gray-500 transition hover:text-amber-400">Browse public builds ↗</a>
+      <a href="{{ request.get_full_path }}" class="text-[10px] text-gray-500 transition hover:text-amber-400" aria-label="Refresh saved builds"><i class="fas fa-refresh mr-1" aria-hidden="true"></i>Refresh builds</a>
+    </div>
+  </div>
+  <div class="max-h-48 space-y-1 overflow-y-auto p-2">
+    {% for build in builder_saved_builds %}
+      <a href="{% url 'questlog_web_soulslike_builder' %}?game={{ builder_saved_build_game|urlencode }}&amp;{{ build.load_param }}={{ build.load_value|urlencode }}{% if builder_saved_build_context %}&amp;{{ builder_saved_build_context }}{% endif %}" class="group block rounded px-2 py-1.5 transition hover:bg-white/5">
+        <span class="block truncate text-xs font-medium text-gray-200 group-hover:text-white">{{ build.name }}</span>
+        <span class="mt-0.5 block truncate text-[10px] text-gray-500">{{ build.meta }} · {% if build.is_public %}<span class="text-green-600">Public</span>{% else %}Private{% endif %}</span>
+      </a>
+    {% empty %}
+      <div class="py-3 text-center text-xs text-gray-600">No saved builds yet</div>
+    {% endfor %}
+  </div>
+</div>

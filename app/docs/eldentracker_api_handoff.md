@@ -4,6 +4,89 @@ This document describes the current QuestLog server contract and the client chan
 after the EldenTracker 1.0.2c repeated-hotkey issue. It preserves the existing boss-focus,
 death-attribution, timer, session, and Tarnished Fury behavior.
 
+## Mandatory desktop login security contract
+
+The website now rejects desktop login requests that do not include a valid
+high-entropy `state` value. Desktop releases must implement the complete flow
+below before this server change is deployed.
+
+1. Generate a new value for every login attempt with `secrets.token_urlsafe(32)`.
+2. Bind the callback server only to `127.0.0.1:9457`.
+3. Open `/listener/auth/?state=<url-encoded-state>` in the browser.
+4. Accept only `GET /callback` on the local callback server.
+5. Require both `code` and `state` in the callback.
+6. Compare the returned state to the generated state with
+   `secrets.compare_digest()` before exchanging the code.
+7. Reject missing or mismatched state, stop the callback server, and show a
+   fresh-login message. Never exchange a code from a rejected callback.
+
+Reference flow:
+
+```python
+import secrets
+from urllib.parse import parse_qs, urlencode, urlparse
+
+expected_state = secrets.token_urlsafe(32)
+login_url = (
+    f"{base_url}/listener/auth/?"
+    + urlencode({"state": expected_state})
+)
+
+# Open login_url, then receive the loopback request.
+parsed = urlparse(callback_path)
+params = parse_qs(parsed.query)
+code = params.get("code", [""])[0]
+returned_state = params.get("state", [""])[0]
+
+if parsed.path != "/callback":
+    raise LoginError("Unexpected desktop login callback path")
+if not code or not returned_state:
+    raise LoginError("Desktop login callback was incomplete")
+if not secrets.compare_digest(returned_state, expected_state):
+    raise LoginError("Desktop login state did not match")
+
+# Exchange code only after every check succeeds.
+```
+
+Do not reuse a state value between attempts. Do not log the state, one-time
+code, or API key.
+
+### Windows credential storage
+
+The listener API key is a secret. Store it in Windows Credential Manager with
+the `keyring` package. `settings.json` may retain the username and non-secret
+preferences, but it must never contain `api_key`, `listener_api_key`, tokens,
+or authorization headers.
+
+Use a stable service and account name:
+
+```python
+KEYRING_SERVICE = "QuestLog.EldenTracker"
+KEYRING_ACCOUNT = "listener_api_key"
+```
+
+After a successful code exchange:
+
+1. Call `keyring.set_password(KEYRING_SERVICE, KEYRING_ACCOUNT, api_key)`.
+2. Read it back with `keyring.get_password()` and verify the exact value using
+   `secrets.compare_digest()`.
+3. Remove any legacy secret fields from the in-memory settings object and save
+   the sanitized settings atomically.
+4. If Credential Manager fails, keep the key in memory for the current process
+   only. Do not write a plaintext fallback. Tell the user that the login will
+   not persist until Windows Credential Manager is available.
+
+On startup, migrate an older plaintext key once. Write and verify the key in
+Credential Manager first, then remove every secret field from `settings.json`
+and atomically replace the file. If the secure write fails, leave the existing
+file untouched, do not load the plaintext key into a normal signed-in session,
+and show a migration error. This prevents a failed migration from destroying
+the user's only credential while also preventing continued silent plaintext
+use.
+
+On logout, call `keyring.delete_password()` and sanitize legacy secret fields
+from settings. Never include key values in logs or error messages.
+
 ## Desktop build API
 
 Every desktop build request uses the API-key endpoint and headers:
@@ -52,6 +135,51 @@ Delete an owned build:
 ```http
 POST /api/soulslike/desktop/builds/<numeric-id>/delete/?game=err
 ```
+
+### Build history, comparison, and restore
+
+List the signed-in owner's immutable revisions using either identifier returned by the
+desktop build list:
+
+```http
+GET /api/soulslike/desktop/builds/<id-or-share-token>/history/?game=err
+X-Listener-Key: ql_...
+X-App-Version: <installed app version>
+```
+
+`versions` is newest first. Render the server-provided `status_label`; the corresponding
+machine values are `current`, `old`, and `archived`. A version's `changes` array compares
+that version with the immediately preceding revision and contains `category`, `label`,
+`before`, and `after`. The `summary` object contains `name`, `description`, `level`,
+`class_name`, `rh1_name`, and `lh1_name` for a compact history card.
+
+Request one complete saved payload when the user opens or restores a revision:
+
+```http
+GET /api/soulslike/desktop/builds/42/history/?game=err&version=3
+```
+
+The response adds `selected_version` and `snapshot`. Restoration uses the normal desktop
+save endpoint, but must include both identity fields below:
+
+```python
+snapshot = dict(history_response["snapshot"])
+snapshot["build_id"] = history_response["build_id"]
+snapshot["history_restore_version"] = history_response["selected_version"]
+
+requests.post(
+    f"{base_url}/api/soulslike/desktop/builds/",
+    params={"game": game},
+    headers=desktop_headers,
+    json=snapshot,
+    timeout=30,
+)
+```
+
+Restoring creates a new Current revision. It does not overwrite or delete the selected
+revision or the former Current revision. Always update by `build_id`; the name fallback
+exists only for compatibility with older app versions. The server returns `409` if the
+historical name now belongs to another build.
 
 ## Run deletion and two-way synchronization
 
@@ -111,6 +239,14 @@ GET /api/soulslike/err/enkindling/
 GET /api/soulslike/err/enkindling/eligible/?aow=<name>
 ```
 
+The eligible response is regulation-exact. `variants` contains the unnamed
+`EquipParamGem` rows for that Ash, and every item includes `affix`, `rarity`,
+`regulation_id`, `sp_effect_ids`, `affinity`, and
+`compatible_weapon_types`. `affixes[].allowed_rarities` is a grouped display
+view of those same rows; it is not permission to mix values across variants.
+The old database eligibility seed and its broad Mundane fallback are not used
+to authorize a selection.
+
 For every equipped ERR weapon, persist the selected Enkindling in the desktop
 build `POST` using the flat slot fields below. Send the weapon's built-in skill
 as `*_aow_name` when no replaceable Ash of War is equipped; Enkindling is
@@ -150,6 +286,49 @@ than one. An empty list/`null` means no affinity is assigned and must not be
 displayed as `Standard`.
 This is separate from a saved build slot's selected infusion, which continues
 to use `rh1_affinity`, `rh2_affinity`, etc. in the build-detail response.
+
+The same weapon records expose the exact regulation mounting rules:
+`available_affinities`, `max_upgrade`, `is_somber`, `disable_gem_attr`, `gem_mount_type`,
+`can_equip_standard_aow`, `can_equip_legendary_enkindled_aow`, and
+`aow_rules_verified`. They also expose `default_skill`, `native_skill`,
+`native_skill_regulation_verified`, and `aow_weapon_types`. `native_skill`
+contains the exact `EquipParamWeapon.swordArtsParamId`, linked FP inputs, and
+the resolved display name. Prefer it over an older cached or saved default.
+`aow_weapon_types` normally contains the displayed weapon type; ERR Dual
+Catalysts contain both `Glintstone Staff` and `Sacred Seal` because both exact
+regulation categories must be checked. Ash-of-War catalog records expose
+`compatible_weapon_types` and `allowed_affinities`.
+
+Do not infer compatibility from a descriptive label or from
+`disable_gem_attr`: that flag locks the ordinary skill but does not identify
+the reinforcement path. Match the weapon's exact type, intersect the two
+affinity lists, and use the mounting booleans. ERR's Legendary exception
+requires all four of:
+
+- `is_somber=true` and `max_upgrade=10` on the weapon;
+- `can_equip_legendary_enkindled_aow=true` on the weapon;
+- a selected exact `enkindling_variants` row with rarity `legendary`; and
+- that same variant row's `compatible_weapon_types` intersecting the weapon's
+  `aow_weapon_types`.
+
+Only show Ashes that have such an exact Legendary row for a Somber weapon, then
+only show the Legendary affixes represented by those matching rows. Do not show
+the Common or Rare rarity controls in that flow. `No Skill` is an ordinary Ash
+selection in this contract: replacing a fixed Somber skill with it still
+requires an exact compatible Legendary Enkindled variant.
+
+Builds are drafts and may be saved incomplete. A missing class, equipment slot,
+Ash, affinity, or Enkindling selection must not block a web or desktop save.
+Validate exact compatibility when a value is supplied, but do not require the
+player to finish the loadout. In particular, a Somber replacement may be saved
+without its Legendary affix; if an affix is supplied, it must match an exact
+compatible Legendary regulation row.
+
+For example, the ERR regulation permits a Legendary-Enkindled compatible Ash
+on Meteoric Ore Blade, while the Vanilla regulation keeps its skill fixed.
+Demi-Human Queen's Staff is a locked-skill `+25` weapon, not Somber; its native
+`No Skill` remains fixed and the client must not show or require Enkindling.
+QuestLog enforces this contract server-side on build saves.
 
 ### Additive linked-run collection synchronization
 
@@ -528,6 +707,81 @@ The heartbeat response also includes the same authoritative `rage_pct`,
 `rage_name`, `is_hollow`, and `hollow_streak` fields. Apply them on every
 successful heartbeat. This repairs the desktop display automatically if a
 boss-mark response was interrupted after the server committed the kill.
+
+## Pause and resume contract
+
+QuestLog owns pause state for both the website and desktop app:
+
+```http
+POST /api/soulslike/session/<session_token>/pause/
+X-Listener-Key: ql_...
+```
+
+```http
+POST /api/soulslike/session/<session_token>/resume/
+X-Listener-Key: ql_...
+```
+
+Both endpoints are idempotent. Pause preserves session deaths, current sitting
+time, current streak, longest life, run playtime, bosses, items, and the run
+itself. It is different from `stop-session`, which ends the current sitting and
+resets its sitting-scoped counters.
+
+While paused, continue sending a lightweight heartbeat if the app is open. The
+server responds with `session_state="paused"`, `is_paused=true`, and
+`timer_command="hold"`; it ignores the heartbeat's game/timer values and does
+not increase playtime. Disable death and boss hotkeys while this state is active.
+
+Resume returns a `timer_rebase` object. Replace the desktop app's absolute
+`session_sec` and `streak_sec` with those values **before its next heartbeat**.
+This prevents paused wall-clock time from appearing as played time:
+
+```json
+{
+  "session_state": "waiting_for_app",
+  "is_paused": false,
+  "timer_command": "resume",
+  "timer_rebase": {"session_sec": 914, "streak_sec": 122}
+}
+```
+
+The active-runs and status endpoints also return `is_paused`, `paused_at`, and
+`session_state`, allowing the app to restore the correct controls after restart.
+Apply the additive, idempotent schema update before deploying:
+
+```bash
+./chwebsiteprj/bin/python manage.py ensure_soulslike_session_pause
+```
+
+## Durable play-session history
+
+QuestLog now treats one game sitting as durable Intelligence evidence inside a
+longer run. EldenTracker does not need a second timer or a separate comparison
+upload. Keep using the existing heartbeat, manual session, pause/resume, and
+stop contracts:
+
+- the first running heartbeat opens the play session idempotently;
+- heartbeats after a short process interruption remain in the same sitting;
+- a stop that exceeds the existing grace period closes the sitting;
+- Pause keeps the sitting open and Resume continues it;
+- `stop-session` closes the sitting immediately;
+- ending the run freezes any open sitting.
+
+Successful heartbeat, manual-start, and stop-session responses now include
+`play_session_id` when a durable record was opened or closed. The app may retain
+this ID for diagnostics but must not invent or rotate it locally. QuestLog is
+the authority for the boundary.
+
+Owner-only read contracts are available for a future native comparison screen:
+
+```http
+GET /api/v1/intelligence/soulslike/play-sessions/?run=<run_token>
+GET /api/v1/intelligence/soulslike/play-sessions/compare/?left=<id>&right=<id>
+```
+
+The second response uses `soulslike.play-session-comparison.v1`. Existing app
+builds remain compatible because capture is attached server-side to the routes
+they already call.
 
 ## Tarnished Fury and Hollow rules to preserve
 

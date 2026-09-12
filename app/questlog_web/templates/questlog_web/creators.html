@@ -362,7 +362,7 @@ function renderSpotlight() {
           ${creator.kick_url ? `<a href="${escapeHtml(kickHref)}" target="_blank" rel="noopener" class="${creator.is_live && creator.live_platform === 'kick' ? 'text-rose-400 hover:text-rose-300' : 'text-green-400 hover:text-green-300'} text-sm"><i class="fas fa-bolt"></i></a>` : ''}
           ${creator.fluxer_url ? `<a href="${escapeHtml(creator.fluxer_url)}" target="_blank" rel="noopener" class="text-yellow-400 hover:text-yellow-300 text-sm"><img src="/static/img/siteassets/fluxer-favicon.png" class="w-4 h-4 rounded-sm inline" alt="Fluxer"></a>` : ''}
           ${creator.discord_url ? `<a href="${escapeHtml(creator.discord_url)}" target="_blank" rel="noopener" class="text-indigo-400 hover:text-indigo-300 text-sm"><i class="fab fa-discord"></i></a>` : ''}
-          ${creator.matrix_url ? `<a href="${escapeHtml(creator.matrix_url)}" target="_blank" rel="noopener" class="text-teal-400 hover:text-teal-300 text-sm"><i class="fas fa-cube"></i></a>` : ''}
+          ${creator.root_url ? `<a href="${escapeHtml(creator.root_url)}" target="_blank" rel="noopener" class="text-rose-400 hover:text-rose-300 text-sm" title="Root"><i class="fas fa-leaf"></i></a>` : ''}
           ${creator.twitter_url ? `<a href="${escapeHtml(creator.twitter_url)}" target="_blank" rel="noopener" class="text-blue-400 hover:text-blue-300 text-sm"><i class="fab fa-twitter"></i></a>` : ''}
           ${creator.tiktok_url ? `<a href="${escapeHtml(creator.tiktok_url)}" target="_blank" rel="noopener" class="text-pink-400 hover:text-pink-300 text-sm"><i class="fab fa-tiktok"></i></a>` : ''}
           ${creator.instagram_url ? `<a href="${escapeHtml(creator.instagram_url)}" target="_blank" rel="noopener" class="text-fuchsia-400 hover:text-fuchsia-300 text-sm"><i class="fab fa-instagram"></i></a>` : ''}
@@ -466,7 +466,6 @@ function platformIcon(platform) {
   const icons = {
     fluxer: platformIconHtml('fluxer'),
     discord: '<i class="fab fa-discord text-indigo-400"></i>',
-    matrix: '<i class="fas fa-comment-dots text-teal-400"></i>',
     teamspeak: '<i class="fas fa-headset text-blue-400"></i>',
     mumble: '<i class="fas fa-microphone text-gray-400"></i>',
     guilded: '<i class="fas fa-shield-alt text-yellow-500"></i>',
@@ -602,7 +601,7 @@ function creatorCard(creator) {
         ${creator.kick_url ? `<a href="${escapeHtml(kickHref)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 ${creator.is_live && creator.live_platform === 'kick' ? 'bg-rose-600/20 text-rose-400 hover:bg-rose-600/30' : 'bg-green-600/20 text-green-400 hover:bg-green-600/30'} rounded text-xs font-medium transition"><i class="fas fa-bolt text-[10px]"></i>${creator.is_live && creator.live_platform === 'kick' ? 'Watch Live' : 'Kick'}</a>` : ''}
         ${creator.fluxer_url ? `<a href="${escapeHtml(creator.fluxer_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-yellow-600/20 text-yellow-400 rounded text-xs font-medium hover:bg-yellow-600/30 transition"><img src="${FLUXER_ICON_URL}" class="inline-block h-2.5 w-2.5 object-contain align-middle" alt="Fluxer">Fluxer</a>` : ''}
         ${creator.discord_url ? `<a href="${escapeHtml(creator.discord_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-indigo-600/20 text-indigo-400 rounded text-xs font-medium hover:bg-indigo-600/30 transition"><i class="fab fa-discord text-[10px]"></i>Discord</a>` : ''}
-        ${creator.matrix_url ? `<a href="${escapeHtml(creator.matrix_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-teal-600/20 text-teal-400 rounded text-xs font-medium hover:bg-teal-600/30 transition"><i class="fas fa-comment-dots text-[10px]"></i>Matrix</a>` : ''}
+        ${creator.root_url ? `<a href="${escapeHtml(creator.root_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-rose-600/20 text-rose-400 rounded text-xs font-medium hover:bg-rose-600/30 transition"><i class="fas fa-leaf text-[10px]"></i>Root</a>` : ''}
         ${creator.twitter_url ? `<a href="${escapeHtml(creator.twitter_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-blue-600/20 text-blue-400 rounded text-xs font-medium hover:bg-blue-600/30 transition"><i class="fab fa-twitter text-[10px]"></i>Twitter</a>` : ''}
         ${creator.tiktok_url ? `<a href="${escapeHtml(creator.tiktok_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-pink-600/20 text-pink-400 rounded text-xs font-medium hover:bg-pink-600/30 transition"><i class="fab fa-tiktok text-[10px]"></i>TikTok</a>` : ''}
         ${creator.instagram_url ? `<a href="${escapeHtml(creator.instagram_url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 bg-fuchsia-600/20 text-fuchsia-400 rounded text-xs font-medium hover:bg-fuchsia-600/30 transition"><i class="fab fa-instagram text-[10px]"></i>Instagram</a>` : ''}
@@ -787,7 +786,7 @@ function openCreatorModal(id) {
     creator.kick_url && { href: (creator.is_live && creator.live_platform === 'kick' && creator.live_url) ? creator.live_url : creator.kick_url, icon: 'fas fa-bolt', label: creator.is_live && creator.live_platform === 'kick' ? 'Watch Live' : 'Kick', cls: creator.is_live && creator.live_platform === 'kick' ? 'bg-rose-600/20 text-rose-400 hover:bg-rose-600/30' : 'bg-green-600/20 text-green-400 hover:bg-green-600/30' },
     creator.fluxer_url && { href: creator.fluxer_url, icon: null, imgSrc: '/static/img/siteassets/fluxer-favicon.png', label: 'Fluxer', cls: 'bg-yellow-600/20 text-yellow-400 hover:bg-yellow-600/30' },
     creator.discord_url && { href: creator.discord_url, icon: 'fab fa-discord', label: 'Discord', cls: 'bg-indigo-600/20 text-indigo-400 hover:bg-indigo-600/30' },
-    creator.matrix_url && { href: creator.matrix_url, icon: 'fas fa-cube', label: 'Matrix', cls: 'bg-teal-600/20 text-teal-400 hover:bg-teal-600/30' },
+    creator.root_url && { href: creator.root_url, icon: 'fas fa-leaf', label: 'Root', cls: 'bg-rose-600/20 text-rose-400 hover:bg-rose-600/30' },
     creator.twitter_url && { href: creator.twitter_url, icon: 'fab fa-twitter', label: 'Twitter / X', cls: 'bg-blue-600/20 text-blue-400 hover:bg-blue-600/30' },
     creator.tiktok_url && { href: creator.tiktok_url, icon: 'fab fa-tiktok', label: 'TikTok', cls: 'bg-pink-600/20 text-pink-400 hover:bg-pink-600/30' },
     creator.instagram_url && { href: creator.instagram_url, icon: 'fab fa-instagram', label: 'Instagram', cls: 'bg-fuchsia-600/20 text-fuchsia-400 hover:bg-fuchsia-600/30' },

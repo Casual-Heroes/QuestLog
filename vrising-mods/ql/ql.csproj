@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>ql</AssemblyName>
+    <RootNamespace>QuestLog.QL</RootNamespace>
+    <Description>QuestLog ScarletRCON bridge for V Rising server mods</Description>
+    <Version>0.3.1</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.733" IncludeAssets="compile" />
+    <PackageReference Include="BepInEx.PluginInfoProps" Version="2.*" />
+    <PackageReference Include="VRising.Unhollowed.Client" Version="1.1.*" />
+    <PackageReference Include="ScarletRCON.SourceSupport" Version="1.1.*" PrivateAssets="all" />
+    <PackageReference Include="VRising.VampireCommandFramework" Version="0.11.0" IncludeAssets="compile" />
+  </ItemGroup>
+</Project>

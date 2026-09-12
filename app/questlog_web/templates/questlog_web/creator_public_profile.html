@@ -175,13 +175,6 @@
             <span>Fluxer</span>
           </a>
           {% endif %}
-          {% if creator.matrix_url %}
-          <a href="{{ creator.matrix_url }}" target="_blank" rel="noopener noreferrer"
-             class="flex items-center gap-3 text-sm text-gray-300 hover:text-green-300 transition p-2 rounded-lg hover:bg-green-500/10">
-            <i class="fas fa-comments text-green-400 w-4 text-center"></i>
-            <span>Matrix</span>
-          </a>
-          {% endif %}
           {% if creator.website_url %}
           <a href="{{ creator.website_url }}" target="_blank" rel="noopener noreferrer"
              class="flex items-center gap-3 text-sm text-gray-300 hover:text-white transition p-2 rounded-lg hover:bg-neutral-700/50">
@@ -189,7 +182,7 @@
             <span>Website</span>
           </a>
           {% endif %}
-          {% if not creator.twitch_url and not creator.youtube_url and not creator.kick_url and not creator.tiktok_url and not creator.twitter_url and not creator.discord_url and not creator.fluxer_url and not creator.matrix_url and not creator.website_url %}
+          {% if not creator.twitch_url and not creator.youtube_url and not creator.kick_url and not creator.tiktok_url and not creator.twitter_url and not creator.discord_url and not creator.fluxer_url and not creator.website_url %}
           <p class="text-gray-600 text-sm">No links added yet.</p>
           {% endif %}
         </div>

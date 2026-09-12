@@ -1,8 +1,8 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Give Feedback | Casual Heroes{% endblock %}
-{% block og_title %}Give Feedback | Casual Heroes{% endblock %}
+{% block title %}Give Feedback | QuestLog{% endblock %}
+{% block og_title %}Give Feedback | QuestLog{% endblock %}
 {% block og_description %}Help us improve QuestLog by sharing your feedback, ideas, and bug reports.{% endblock %}
 
 {% block web_content %}
@@ -25,6 +25,8 @@
       Your feedback helps make QuestLog better for everyone. Report a bug, suggest a feature, or share anything on your mind.
     </p>
   </div>
+
+  {% if web_user %}
 
   <!-- Category tabs -->
   <div class="flex items-center gap-2 flex-wrap mb-6">
@@ -66,7 +68,7 @@
         <textarea id="fbBody" rows="6" maxlength="2000" placeholder="Describe your feedback in detail..."
                   class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 transition resize-y"
                   data-character-count-target="bodyCount"
-                  data-csp-paste="fbHandlePaste(event)"></textarea>
+                  {% if web_user %}data-csp-paste="fbHandlePaste(event)"{% endif %}></textarea>
         <p class="text-xs text-gray-600 mt-1"><span id="bodyCount">0</span>/2000</p>
       </div>
 
@@ -110,7 +112,7 @@
       </div>
 
       <div id="successMsg" class="hidden p-3 bg-green-500/10 border border-green-500/30 rounded-lg text-green-400 text-sm">
-        <i class="fas fa-check-circle mr-2"></i>Thanks for your feedback! We'll review it soon. You can track the status in your <a href="{% url 'questlog_web_profile' %}" class="underline hover:text-green-300">profile</a>.
+        <i class="fas fa-check-circle mr-2"></i>Thanks for your feedback! We'll review it soon.{% if web_user %} You can track the status in your <a href="{% url 'questlog_web_profile' %}" class="underline hover:text-green-300">profile</a>.{% endif %}
       </div>
       <div id="errorMsg" class="hidden p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm"></div>
     </div>
@@ -122,10 +124,10 @@
         <button type="button" data-csp-mousedown="fbFmt('italic')" data-prevent-mousedown-default title="Italic" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">I</button>
         <button type="button" data-csp-mousedown="fbFmt('underline')" data-prevent-mousedown-default title="Underline" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">U</button>
         <div class="w-px h-4 bg-neutral-700 mx-1"></div>
-        <label class="cursor-pointer text-gray-500 hover:text-green-400 px-2 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Attach image">
+        {% if web_user %}<label class="cursor-pointer text-gray-500 hover:text-green-400 px-2 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Attach image">
           <i class="fas fa-image"></i>
           <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" data-csp-change="fbHandleImageUpload(this)">
-        </label>
+        </label>{% endif %}
         <button type="button" data-csp-click="fbToggleGif()" title="GIF" class="text-gray-500 hover:text-purple-400 px-2 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-bold transition">GIF</button>
         <button type="button" data-csp-click="fbToggleEmoji()" title="Emoji" class="text-gray-500 hover:text-yellow-400 px-2 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition"><i class="fas fa-smile"></i></button>
       </div>
@@ -134,7 +136,7 @@
           {% if web_user %}
           Submitting as <span class="text-gray-400">{{ web_user.display_name|default:web_user.username }}</span>
           {% else %}
-          <a href="/ql/login/?next=/ql/feedback/" class="text-indigo-400 hover:underline">Log in</a> to track your submissions
+          <a href="{% url 'questlog_web_login' %}?next={% url 'questlog_web_feedback' %}" class="text-indigo-400 hover:underline">Log in</a> to track your submissions
           {% endif %}
         </p>
         <button id="fbSubmitBtn" data-csp-click="submitFeedback()"
@@ -147,7 +149,7 @@
 
   {% if web_user %}
   <!-- My Submissions -->
-  <div class="mt-10">
+  <div id="my-submissions" class="mt-10">
     <h2 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
       <i class="fas fa-inbox text-indigo-400 text-sm"></i> My Submissions
     </h2>
@@ -157,10 +159,35 @@
   </div>
   {% endif %}
 
+  {% else %}
+  <div class="mb-6 rounded-xl border border-indigo-500/25 bg-indigo-500/10 px-4 py-3 text-sm text-indigo-100">
+    <i class="fas fa-life-ring mr-2 text-indigo-400" aria-hidden="true"></i>
+    Having trouble registering or signing in? Email
+    <a href="mailto:support@casual-heroes.com" class="font-semibold text-indigo-300 underline hover:text-indigo-200">support@casual-heroes.com</a>.
+  </div>
+  <div class="rounded-2xl border border-neutral-800 bg-neutral-900 p-6 text-center">
+    <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-400">
+      <i class="fas fa-user-lock" aria-hidden="true"></i>
+    </div>
+    <h2 class="text-lg font-bold text-white">A QuestLog account is required</h2>
+    <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-gray-400">
+      Sign in or create a free account to submit and track feedback.
+    </p>
+    <div class="mt-5 flex flex-wrap justify-center gap-3">
+      <a href="{% url 'questlog_web_login' %}?next={% url 'questlog_web_feedback' %}"
+         class="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500">Sign In</a>
+      <a href="{% url 'questlog_web_register' %}?next={% url 'questlog_web_feedback' %}"
+         class="rounded-lg border border-neutral-700 bg-neutral-800 px-5 py-2.5 text-sm font-semibold text-gray-200 transition hover:border-neutral-600 hover:text-white">Create Account</a>
+    </div>
+  </div>
+  {% endif %}
+
 </div>
 {% endblock %}
 
 {% block extra_js %}
+{{ block.super }}
+{% if web_user %}
 <script nonce="{{ request.csp_nonce }}">
 const CAT_COLORS = {
   bug: 'border-red-500/30 bg-red-500/5',
@@ -410,8 +437,11 @@ async function submitFeedback() {
       btn.disabled = false;
       {% if web_user %}loadMyFeedback();{% endif %}
     } else {
-      const d = await r.json();
-      errEl.textContent = d.error || 'Something went wrong. Please try again.';
+      let d = {};
+      try { d = await r.json(); } catch (_) {}
+      errEl.textContent = d.error || (r.status === 403
+        ? 'Your form session expired. Refresh the page and try again.'
+        : 'Something went wrong. Please try again.');
       errEl.classList.remove('hidden');
       btn.disabled = false;
     }
@@ -465,4 +495,5 @@ async function loadMyFeedback() {
 }
 {% endif %}
 </script>
+{% endif %}
 {% endblock %}

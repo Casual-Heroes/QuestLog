@@ -1,6 +1,6 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
-{% block title %}Ocean Fishing | FFXIV Tools | Casual Heroes{% endblock %}
+{% block title %}Ocean Fishing | FFXIV Tools | QuestLog{% endblock %}
 {% block web_content %}
 
 <div class="p-4 sm:p-6 max-w-7xl mx-auto">
@@ -68,7 +68,7 @@
         <i class="fas fa-users text-purple-400 text-sm"></i>
       </div>
       <div>
-        <p class="text-[10px] text-gray-500 uppercase tracking-wide">CH Going</p>
+        <p class="text-[10px] text-gray-500 uppercase tracking-wide">QuestLog Players Going</p>
         <p class="text-white font-bold text-sm" id="total-going">{{ schedule.0.going_count }}</p>
       </div>
     </div>
@@ -189,7 +189,7 @@
           <!-- Right: Going Panel -->
           <div class="sm:w-52 flex-shrink-0">
             <div class="bg-neutral-800/50 rounded-xl p-3">
-              <p class="text-[10px] text-gray-500 uppercase tracking-wide mb-2">CH Members Going</p>
+              <p class="text-[10px] text-gray-500 uppercase tracking-wide mb-2">QuestLog Players Going</p>
 
               <!-- Going avatars -->
               <div class="going-avatars flex flex-wrap gap-1 mb-2 min-h-[24px]" id="avatars-{{ win.window_num }}">

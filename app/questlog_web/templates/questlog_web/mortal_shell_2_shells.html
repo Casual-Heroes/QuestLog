@@ -1,0 +1,74 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Mortal Shell II Shell Stats - QuestLog{% endblock %}
+{% block og_description %}Compare Mortal Shell II shell health, resistances, abilities, memories, and upgrade paths on QuestLog.{% endblock %}
+
+{% block extra_css %}
+<style nonce="{{ request.csp_nonce }}">
+  .ms2-shell-hero{background:radial-gradient(circle at 80% 15%,rgba(180,83,9,.18),transparent 34%),linear-gradient(145deg,#130d05,#080808 60%,#111014)}
+  .ms2-shell-card{background:linear-gradient(145deg,rgba(24,24,27,.97),rgba(8,8,8,.98))}
+  .ms2-shell-meter{appearance:none;width:100%;height:.375rem;border:0;border-radius:999px;overflow:hidden;background:#262626}
+  .ms2-shell-meter::-webkit-progress-bar{background:#262626}
+  .ms2-shell-meter::-webkit-progress-value{background:#ef4444}
+  .ms2-shell-meter::-moz-progress-bar{background:#ef4444}
+  .ms2-shell-meter-memory::-webkit-progress-value{background:#f59e0b}
+  .ms2-shell-meter-memory::-moz-progress-bar{background:#f59e0b}
+</style>
+{% endblock %}
+
+{% block web_content %}
+<main>
+  <section class="ms2-shell-hero border-b border-amber-950/60">
+    <div class="mx-auto max-w-7xl px-4 py-9 sm:px-6">
+      <div><a href="{% url 'questlog_web_soulslike_mortal_shell_2' %}" class="text-xs font-bold text-gray-500 transition hover:text-white"><i class="fas fa-arrow-left mr-2"></i>Mortal Shell II</a></div>
+      <div class="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-end">
+        <div><p class="text-[10px] font-black uppercase tracking-[.2em] text-amber-400">Choose the foundation</p><h1 class="mt-2 text-4xl font-black text-white sm:text-5xl">Compare every shell.</h1><p class="mt-3 max-w-2xl text-sm leading-7 text-gray-400">Health, resistances, and verified ability numbers feed the builder. Full-progression shells also include their Gloom health, memories, Bond tiers, Shell Points, and upgrade paths; Harros remains at his verified prologue base profile.</p></div>
+        <div class="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-800 sm:grid-cols-4 lg:grid-cols-2"><div class="bg-neutral-950 p-4"><strong class="text-2xl text-white">{{ shells|length }}</strong><span class="block text-[9px] uppercase tracking-wider text-amber-300">Shells</span></div><div class="bg-neutral-950 p-4"><strong class="text-2xl text-white">27</strong><span class="block text-[9px] uppercase tracking-wider text-amber-300">Glimpses to Tier IV</span></div><div class="bg-neutral-950 p-4"><strong class="text-2xl text-white">{{ highest_health }}</strong><span class="block text-[9px] uppercase tracking-wider text-red-300">Highest health</span></div><div class="bg-neutral-950 p-4"><strong class="text-2xl text-white">{{ upgrade_count }}</strong><span class="block text-[9px] uppercase tracking-wider text-violet-300">Shell abilities</span></div></div>
+      </div>
+      <div class="mt-7">{% include "questlog_web/partials/ms2_nav.html" %}</div>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    {% if shells %}
+    <section class="mb-6 grid gap-3 lg:grid-cols-2">
+      <article class="rounded-2xl border border-amber-900/50 bg-amber-950/15 p-5"><p class="text-[9px] font-black uppercase tracking-wider text-amber-300">Full-progression shells</p><h2 class="mt-2 text-xl font-black text-white">Glimpses unlock Bond rows.</h2><p class="mt-2 text-sm leading-6 text-gray-300"><strong class="text-white">The first Glimpse awakens Tier I and opens the first three ability paths.</strong> Tier II, III, and IV are reached at 5, 15, and 27 total Glimpses and open the next row each time.</p><p class="mt-3 text-xs leading-5 text-amber-200">A Glimpse does not give you Shell Points. Glimpses are permanent, cannot be refunded, and cannot be moved to another Shell. These controls are unavailable for Harros because his progression link is not verified.</p></article>
+      <article class="rounded-2xl border border-violet-900/50 bg-violet-950/15 p-5"><p class="text-[9px] font-black uppercase tracking-wider text-violet-300">Flexible loadout</p><h2 class="mt-2 text-xl font-black text-white">Harbinger levels earn Shell Points.</h2><p class="mt-2 text-sm leading-6 text-gray-300">Raising the character from level 1 to 160 grants the separate Shell Points used to buy ranks in ability paths your Bond Tier has unlocked. Those assigned points can be refunded and moved when you change the build.</p><p class="mt-3 text-xs leading-5 text-violet-200">The usable balance is the lower of points earned by character level and the selected Shell's extracted 40, 42, or 44 point capacity. Bond Tier unlocks choices; it does not grant points.</p></article>
+    </section>
+    <section class="grid gap-4 lg:grid-cols-2">
+      {% for shell in shells %}
+      <article class="ms2-shell-card overflow-hidden rounded-2xl border border-amber-950/60">
+        <div class="border-b border-neutral-800 p-5">
+          <div class="flex flex-wrap items-start justify-between gap-3"><div><div class="flex flex-wrap gap-1.5">{% for edge in shell.stat_edges %}<span class="rounded-full border border-emerald-900/70 bg-emerald-950/25 px-2 py-1 text-[8px] font-black uppercase tracking-wider text-emerald-300">{{ edge }}</span>{% empty %}<span class="rounded-full border border-neutral-700 px-2 py-1 text-[8px] font-black uppercase tracking-wider text-gray-500">Balanced profile</span>{% endfor %}</div><h2 class="mt-3 text-2xl font-black text-white">{{ shell.full_name|default:shell.name }}</h2></div><span class="rounded-full bg-amber-950/50 px-2.5 py-1 text-[9px] font-black uppercase text-amber-300">{% if shell.progression_supported %}{{ shell.memory_count }} memories{% else %}{{ shell.profile_label }}{% endif %}</span></div>
+          <div class="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div class="rounded-xl bg-black/30 p-3"><strong class="text-xl text-white">{{ shell.shell_health_display }}–{{ shell.shell_health_max_display }}</strong><span class="block text-[9px] uppercase tracking-wider text-gray-600">Shell Health · Harbinger 1–160</span></div>
+            <div class="rounded-xl bg-black/30 p-3"><strong class="text-xl text-white">{{ shell.resistance_average }}</strong><span class="block text-[9px] uppercase tracking-wider text-gray-600">Avg resistance</span></div>
+            <div class="rounded-xl bg-black/30 p-3"><strong class="text-xl text-white">{% if shell.progression_supported %}{{ shell.upgrade_count }}{% else %} - {% endif %}</strong><span class="block text-[9px] uppercase tracking-wider text-gray-600">Upgrade paths</span></div>
+            <div class="rounded-xl bg-black/30 p-3"><strong class="text-xl text-white">{% if shell.progression_supported %}{{ shell.shell_point_capacity }}{% else %} - {% endif %}</strong><span class="block text-[9px] uppercase tracking-wider text-gray-600">Shell Point cap</span></div>
+          </div>
+        </div>
+
+        <div class="grid gap-px bg-neutral-800 sm:grid-cols-2">
+          <section class="bg-neutral-950 p-5">
+            <h3 class="text-[10px] font-black uppercase tracking-wider text-cyan-400">Defensive profile</h3>
+            <div class="mt-4 space-y-3"><div><div class="flex justify-between text-[10px]"><span class="text-gray-500">Harbinger 1 → 160 Shell Health</span><strong class="text-white">{{ shell.shell_health_display }} → {{ shell.shell_health_max_display }}</strong></div><progress class="ms2-shell-meter mt-1.5 block" value="{{ shell.health_percent }}" max="100" aria-label="{{ shell.name }} base health compared with the highest-health Shell">{{ shell.health_percent }}%</progress></div>{% for resistance in shell.resistances %}<div class="flex items-center justify-between gap-3 text-[10px]"><span class="text-gray-500">{{ resistance.label }} resistance</span><strong class="text-white">{{ resistance.display }}</strong></div>{% endfor %}</div>
+          </section>
+          <section class="bg-neutral-950 p-5">
+            <h3 class="text-[10px] font-black uppercase tracking-wider text-amber-400">Ability profile</h3>
+            <div class="mt-4 grid grid-cols-2 gap-2">{% for stat in shell.combat_stats %}<div class="rounded-lg bg-neutral-900 p-2.5"><strong class="text-sm text-white">{{ stat.display }}</strong><span class="mt-0.5 block text-[8px] uppercase leading-4 tracking-wider text-gray-600">{{ stat.label }}</span></div>{% empty %}<p class="col-span-2 text-xs text-gray-600">No ability values were listed for this shell.</p>{% endfor %}</div>
+            {% if shell.ability %}<div class="mt-3 rounded-lg border border-violet-900/50 bg-violet-950/15 p-3"><strong class="text-sm text-violet-200">{{ shell.ability.name }}</strong><p class="mt-1 text-[10px] leading-5 text-gray-300">{{ shell.ability.description }}</p><p class="mt-2 text-[9px] text-gray-500">Radius {{ shell.ability.radius|floatformat:0 }} · {{ shell.ability.initial_charges|floatformat:0 }} starting charges</p>{% if shell.ability.damage_note %}<p class="mt-2 text-[9px] leading-4 text-amber-300">{{ shell.ability.damage_note }}</p>{% endif %}</div>{% endif %}
+          </section>
+        </div>
+
+        <div class="border-t border-neutral-800 p-5">
+          {% if shell.progression_supported %}<div><div class="flex justify-between gap-3 text-xs"><span class="text-gray-600">Full memory path</span><strong class="text-white">{{ shell.total_memory_cost }}</strong></div><progress class="ms2-shell-meter ms2-shell-meter-memory mt-2 block" value="{{ shell.memory_cost_percent }}" max="100" aria-label="{{ shell.name }} full memory path cost">{{ shell.memory_cost_percent }}%</progress><p class="mt-2 text-[10px] text-gray-600">{{ shell.total_memory_reward }} total memory reward</p></div>
+          <details class="mt-4 rounded-xl border border-violet-950/70 bg-black/25 p-3.5"><summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-[10px] font-black uppercase tracking-wider text-violet-300"><span>{{ shell.upgrade_count }} shell abilities</span><span class="text-[9px] normal-case tracking-normal text-gray-600">Open level details <i class="fas fa-chevron-down ml-1"></i></span></summary><p class="mt-3 text-[10px] leading-5 text-gray-500">Bond Tier unlocks each row. Shell Points then buy ranks in those abilities and can be freely reassigned. “Included in calculations” means the effect changes a number QuestLog can calculate directly.</p><div class="mt-4 grid gap-3 md:grid-cols-2">{% for upgrade in shell.upgrades %}<article class="rounded-xl border border-neutral-800 bg-neutral-950 p-3"><div class="flex items-start justify-between gap-3"><div><div class="flex flex-wrap items-center gap-2"><h4 class="text-sm font-black text-white">{{ upgrade.name }}</h4><span class="rounded-full border border-amber-900/60 bg-amber-950/20 px-2 py-0.5 text-[8px] font-black uppercase text-amber-300">Bond Tier {{ upgrade.bond_tier }}</span></div>{% if upgrade.description %}<p class="mt-1 text-[10px] leading-5 text-gray-500">{{ upgrade.description }}</p>{% endif %}</div>{% if upgrade.calculation_ready %}<span class="flex-shrink-0 rounded-full border border-emerald-900/60 bg-emerald-950/20 px-2 py-1 text-[8px] font-black uppercase text-emerald-300">Included in calculations</span>{% elif upgrade.has_exact_values %}<span class="flex-shrink-0 rounded-full border border-cyan-900/60 bg-cyan-950/20 px-2 py-1 text-[8px] font-black uppercase text-cyan-300">Conditional effect</span>{% endif %}</div><ol class="mt-3 space-y-1.5">{% for level in upgrade.levels %}<li class="flex gap-2 rounded-lg bg-black/30 px-2.5 py-2"><strong class="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-violet-950 text-[9px] text-violet-200">{{ level.level }}</strong><span class="text-[10px] leading-5 text-gray-300">{{ level.effect }}</span></li>{% endfor %}</ol></article>{% endfor %}</div></details>{% else %}<div class="rounded-xl border border-amber-900/60 bg-amber-950/20 p-4"><strong class="text-sm text-amber-200">{{ shell.profile_label }}</strong><p class="mt-2 text-xs leading-5 text-gray-300">{{ shell.profile_warning }}</p><p class="mt-2 text-[10px] leading-5 text-gray-500">Harros can be used for verified base-health, resistance, energy, cooldown, and duration comparisons. Gloom, Bond, Shell Points, and upgrade controls are unavailable because those links were not found in this build contract.</p></div>{% endif %}
+          {% if web_user %}<a href="{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2&amp;shell={{ shell.source_id|urlencode }}" class="mt-5 inline-flex rounded-lg bg-amber-700 px-4 py-2 text-xs font-black text-white hover:bg-amber-600">Build around {{ shell.name }} <i class="fas fa-arrow-right ml-2"></i></a>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </section>
+    <section class="mt-7 rounded-2xl border border-cyan-900/40 bg-cyan-950/10 p-5"><h2 class="font-black text-white">How QuestLog uses these numbers</h2><p class="mt-2 max-w-4xl text-sm leading-6 text-gray-400">Pick the levels you have unlocked in the builder and QuestLog saves them with that build revision. A verified multiplier that directly changes a listed Shell stat updates the calculated total. Conditional effects - kills, stacks, status triggers, and similar bonuses - stay attached to the build with their exact level text, but are not folded into a fake always-on total.</p></section>
+    {% else %}<section class="rounded-2xl border border-red-900/50 bg-red-950/20 p-6 text-gray-400">Shells are temporarily unavailable. Please try again shortly.</section>{% endif %}
+  </div>
+</main>
+{% endblock %}

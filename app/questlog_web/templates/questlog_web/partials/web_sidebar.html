@@ -1,7 +1,7 @@
 {% load static %}
 
 <!-- Web QuestLog Sidebar Navigation (No Discord dependency) -->
-<div id="web-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-neutral-900 border-r border-neutral-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col overflow-hidden">
+<div id="web-sidebar" class="fixed inset-y-0 left-0 z-50 w-56 bg-neutral-900 border-r border-neutral-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col overflow-hidden">
   <!-- Collapse button -->
   <button type="button" data-sidebar-action="collapse" title="Hide sidebar"
           class="absolute top-3 right-2 z-10 text-gray-600 hover:text-gray-300 transition p-1 rounded hover:bg-neutral-800">
@@ -33,7 +33,6 @@
           {% if web_user.steam_id %}<span><i class="fab fa-steam text-blue-400 mr-0.5"></i>Steam</span>{% endif %}
           {% if web_user.primary_community_platform == 'discord' %}<span><i class="fab fa-discord text-indigo-400 mr-0.5"></i>Discord</span>
           {% elif web_user.primary_community_platform == 'fluxer' %}<span><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" class="w-3.5 h-3.5 rounded-sm inline mr-0.5" alt="">Fluxer</span>
-          {% elif web_user.primary_community_platform == 'matrix' %}<span><i class="fas fa-comments text-green-400 mr-0.5"></i>Matrix</span>
           {% endif %}
         </p>
         {% if web_user.primary_community_name %}
@@ -44,8 +43,6 @@
           <i class="fab fa-discord text-[9px] text-indigo-400 flex-shrink-0"></i>
           {% elif web_user.primary_community_platform == 'fluxer' %}
           <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" class="w-3 h-3 rounded-sm flex-shrink-0" alt="">
-          {% elif web_user.primary_community_platform == 'matrix' %}
-          <i class="fas fa-comments text-[9px] text-green-400 flex-shrink-0"></i>
           {% else %}
           <i class="fas fa-shield-alt text-[9px] text-indigo-400 flex-shrink-0"></i>
           {% endif %}
@@ -211,10 +208,10 @@
   <nav class="p-3 space-y-4">
     <!-- Home -->
     <div>
-      <a href="{% url 'questlog_web_discover' %}"
-         class="nav-item {% if active_page == 'discover' or active_page == 'home' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm font-medium transition group">
-        <i class="fas fa-compass text-gray-400 group-hover:text-emerald-400"></i>
-        <span>Home</span>
+      <a href="{% url 'questlog_web_my_questlog' %}"
+         class="nav-item {% if active_page == 'my_questlog' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm font-medium transition group">
+        <i class="fas fa-book-open text-gray-400 group-hover:text-indigo-400"></i>
+        <span>My QuestLog</span>
       </a>
     </div>
 
@@ -255,12 +252,12 @@
     {% with sl_active=active_page|slice:":9" %}
     <div data-ql-disclosure>
       <button type="button" data-ql-disclosure-trigger
-              class="nav-item w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group {% if active_page == 'soulslike_hub' or active_page == 'soulslike_builder' or active_page == 'soulslike_builds_browse' or active_page == 'soulslike_leaderboards' or active_page == 'soulslike_tracker' or active_page == 'questlog_web_sl_runs' or active_page == 'soulslike_guides' or active_page == 'sl_my_builds' or active_page == 'sl_community_runs' or active_page == 'sl_checklist' %}active{% endif %}">
+              class="nav-item w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group {% if active_page == 'soulslike_hub' or active_page == 'soulslike_builder' or active_page == 'soulslike_builds_browse' or active_page == 'soulslike_leaderboards' or active_page == 'soulslike_tracker' or active_page == 'questlog_web_sl_runs' or active_page == 'soulslike_intelligence' or active_page == 'soulslike_guides' or active_page == 'sl_my_builds' or active_page == 'sl_community_runs' or active_page == 'sl_checklist' %}active{% endif %}">
         <i class="fas fa-skull text-gray-400 group-hover:text-amber-400 w-4 flex-shrink-0"></i>
         <span class="flex-1 text-left">SoulsLike</span>
-        <i data-ql-disclosure-chevron class="fas fa-chevron-down text-gray-600 text-[10px] transition-transform {% if active_page == 'soulslike_hub' or active_page == 'soulslike_builder' or active_page == 'soulslike_builds_browse' or active_page == 'soulslike_leaderboards' or active_page == 'soulslike_tracker' or active_page == 'questlog_web_sl_runs' or active_page == 'soulslike_guides' or active_page == 'sl_my_builds' or active_page == 'sl_community_runs' or active_page == 'sl_checklist' %}rotate-180{% endif %}"></i>
+        <i data-ql-disclosure-chevron class="fas fa-chevron-down text-gray-600 text-[10px] transition-transform {% if active_page == 'soulslike_hub' or active_page == 'soulslike_builder' or active_page == 'soulslike_builds_browse' or active_page == 'soulslike_leaderboards' or active_page == 'soulslike_tracker' or active_page == 'questlog_web_sl_runs' or active_page == 'soulslike_intelligence' or active_page == 'soulslike_guides' or active_page == 'sl_my_builds' or active_page == 'sl_community_runs' or active_page == 'sl_checklist' %}rotate-180{% endif %}"></i>
       </button>
-      <div data-ql-disclosure-panel class="{% if not active_page == 'soulslike_hub' and not active_page == 'soulslike_builder' and not active_page == 'soulslike_builds_browse' and not active_page == 'soulslike_leaderboards' and not active_page == 'soulslike_tracker' and not active_page == 'questlog_web_sl_runs' and not active_page == 'soulslike_guides' and not active_page == 'sl_my_builds' and not active_page == 'sl_community_runs' and not active_page == 'sl_checklist' %}hidden {% endif %}ml-4 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
+      <div data-ql-disclosure-panel class="{% if not active_page == 'soulslike_hub' and not active_page == 'soulslike_builder' and not active_page == 'soulslike_builds_browse' and not active_page == 'soulslike_leaderboards' and not active_page == 'soulslike_tracker' and not active_page == 'questlog_web_sl_runs' and not active_page == 'soulslike_intelligence' and not active_page == 'soulslike_guides' and not active_page == 'sl_my_builds' and not active_page == 'sl_community_runs' and not active_page == 'sl_checklist' %}hidden {% endif %}ml-4 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
         <a href="/soulslike/"
            class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'soulslike_hub' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
           <i class="fas fa-home w-3.5 text-center"></i>
@@ -281,12 +278,19 @@
         <a href="/soulslike/runs/"
            class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'questlog_web_sl_runs' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
           <i class="fas fa-skull w-3.5 text-center"></i>
-          <span>My Runs</span>
+          <span>My Journeys</span>
         </a>
+        {% if web_user %}
+        <a href="/soulslike/intelligence/"
+           class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'soulslike_intelligence' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
+          <i class="fas fa-chart-line w-3.5 text-center"></i>
+          <span>Journey Intelligence</span>
+        </a>
+        {% endif %}
         <a href="/soulslike/community-runs/"
            class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'sl_community_runs' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
           <i class="fas fa-eye w-3.5 text-center"></i>
-          <span>Community Runs</span>
+          <span>Community Journeys</span>
         </a>
         <a href="/soulslike/builds/"
            class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'soulslike_builds_browse' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
@@ -297,11 +301,6 @@
            class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'soulslike_leaderboards' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
           <i class="fas fa-trophy w-3.5 text-center"></i>
           <span>Leaderboards</span>
-        </a>
-        <a href="/soulslike/checklist/"
-           class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'sl_checklist' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
-          <i class="fas fa-list-check w-3.5 text-center"></i>
-          <span>100% Tracker</span>
         </a>
         <a href="/soulslike/guides/"
            class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'soulslike_guides' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
@@ -381,11 +380,13 @@
           <i class="fas fa-star text-gray-400 group-hover:text-yellow-400"></i>
           <span>Featured Creators</span>
         </a>
-        <a href="/indie-heroes/"
-           class="nav-item {% if active_page == 'indie_heroes' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
-          <i class="fas fa-rocket text-yellow-500 group-hover:text-yellow-400"></i>
-          <span>Indie Heroes</span>
+        {% if web_user.is_admin %}
+        <a href="{% url 'questlog_web_creator_os' %}"
+           class="nav-item {% if active_page == 'creator_os' %}active{% endif %} ml-4 flex items-center gap-3 rounded-lg border-l border-fuchsia-500/30 px-3 py-1.5 text-sm transition group">
+          <i class="fas fa-layer-group text-fuchsia-400 group-hover:text-fuchsia-300"></i>
+          <span>CreatorOS</span>
         </a>
+        {% endif %}
         <a href="{% url 'questlog_web_gamers' %}"
            class="nav-item {% if active_page == 'gamers' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
           <i class="fas fa-user-friends text-gray-400 group-hover:text-indigo-400"></i>
@@ -394,7 +395,7 @@
         <a href="{% url 'questlog_web_steamquest' %}"
            class="nav-item {% if active_page == 'steamquest' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
           <i class="fab fa-steam text-gray-400 group-hover:text-blue-400"></i>
-          <span>SteamQuest</span>
+          <span>What to Play?</span>
         </a>
         <a href="{% url 'questlog_web_articles' %}"
            class="nav-item {% if active_page == 'articles' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
@@ -409,10 +410,10 @@
       </div>
     </div>
 
-    <!-- Casual Heroes Section -->
+    <!-- Games and tools section -->
     <div>
       <div class="flex items-center justify-between px-3 mb-1">
-        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Casual Heroes</h3>
+        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Games &amp; Tools</h3>
       </div>
       <div class="space-y-1">
         <a href="/gamesweplay/"
@@ -423,7 +424,7 @@
         <a href="{% url 'questlog_web_games' %}"
            class="nav-item {% if active_page == 'games' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
           <i class="fas fa-search text-gray-400 group-hover:text-emerald-400"></i>
-          <span>Games We Found</span>
+          <span>Discover Games</span>
         </a>
         <div data-ql-disclosure>
           <button type="button" data-ql-disclosure-trigger class="nav-item w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group {% if active_page == 'ffxiv' or active_page == 'ffxiv_apply' or active_page|slice:':5' == 'ffxiv' %}active{% endif %}">
@@ -488,12 +489,7 @@
         <a href="{% url 'content' %}"
            class="nav-item {% if active_page == 'content' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
           <i class="fas fa-photo-video text-gray-400 group-hover:text-rose-400"></i>
-          <span>CH Content</span>
-        </a>
-        <a href="{% url 'questchat' %}"
-           class="nav-item {% if active_page == 'questchat' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
-          <i class="fas fa-comments text-gray-400 group-hover:text-teal-400"></i>
-          <span>QuestChat</span>
+          <span>QuestLog Content</span>
         </a>
         <a href="{% url 'bot_fluxer' %}"
            class="nav-item {% if active_page == 'bot_fluxer' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
@@ -566,9 +562,14 @@
         </div>
 
         <a href="{% url 'questlog_web_legacy' %}"
-           class="nav-item {% if active_page == 'legacy' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
+           class="nav-item {% if active_page == 'legacy' or active_page == 'legacy_hall' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
           <i class="fas fa-dragon text-gray-400 group-hover:text-cyan-400"></i>
           <span>Legacy Rank</span>
+        </a>
+        <a href="{% url 'questlog_web_legacy_hall' %}"
+           class="nav-item flex items-center gap-3 pl-8 pr-3 py-1.5 rounded-lg text-xs transition group {% if active_page == 'legacy_hall' %}text-cyan-300{% else %}text-gray-500 hover:text-cyan-300{% endif %}">
+          <i class="fas fa-monument text-cyan-700 group-hover:text-cyan-400 text-[10px]"></i>
+          <span>Legacy Hall</span>
         </a>
         <a href="{% url 'questlog_web_legacy_nominate' %}"
            class="nav-item flex items-center gap-3 pl-8 pr-3 py-1.5 rounded-lg text-xs transition group text-gray-500 hover:text-yellow-300">
@@ -766,23 +767,37 @@
   </div><!-- /scrollable area -->
 
   <!-- Footer - always visible at bottom -->
-  <div class="p-4 border-t border-neutral-800 space-y-3 flex-shrink-0">
-    <!-- Give Feedback - always visible -->
-    <a href="{% url 'questlog_web_feedback' %}"
-       class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-sm font-medium {% if active_page == 'feedback' %}bg-indigo-600 text-white{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %} transition">
-      <i class="fas fa-comment-dots"></i>
-      <span>Give Feedback</span>
-    </a>
+  <div class="p-2 border-t border-neutral-800 space-y-1.5 flex-shrink-0">
     {% if web_user %}
-    <!-- Logout Button -->
-    <form method="post" action="{% url 'questlog_web_logout' %}" class="m-0 p-0 w-full">
-      {% csrf_token %}
-      <button type="submit" class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-neutral-800 transition group">
-        <i class="fas fa-sign-out-alt"></i>
-        <span>Logout</span>
-      </button>
-    </form>
+    <!-- Keep utility actions compact so they do not crowd navigation on
+         standard-height desktop displays. -->
+    <div class="grid grid-cols-2 gap-1">
+      <a href="{% url 'questlog_web_feedback' %}"
+         class="flex min-w-0 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium {% if active_page == 'feedback' %}bg-indigo-600 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %} transition">
+        <i class="fas fa-comment-dots text-[10px]"></i>
+        <span>Feedback</span>
+      </a>
+      <form method="post" action="{% url 'questlog_web_logout' %}" class="m-0 min-w-0 p-0">
+        {% csrf_token %}
+        <button type="submit" class="flex w-full items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-gray-400 transition hover:bg-neutral-800 hover:text-white">
+          <i class="fas fa-sign-out-alt text-[10px]"></i>
+          <span>Logout</span>
+        </button>
+      </form>
+    </div>
+    <a href="mailto:support@casual-heroes.com"
+       class="flex items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[10px] text-gray-500 transition hover:bg-neutral-800 hover:text-indigo-300"
+       title="Email QuestLog support">
+      <i class="fas fa-life-ring" aria-hidden="true"></i>
+      <span>support@casual-heroes.com</span>
+    </a>
     {% else %}
+    <!-- Feedback remains available to guests without competing with signup. -->
+    <a href="{% url 'questlog_web_feedback' %}"
+       class="flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium {% if active_page == 'feedback' %}bg-indigo-600 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %} transition">
+      <i class="fas fa-comment-dots text-[10px]"></i>
+      <span>Feedback</span>
+    </a>
     <!-- Guest CTA -->
     <a href="{% url 'questlog_web_register' %}"
        class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white transition">
@@ -797,8 +812,8 @@
     {% endif %}
 
     <!-- Footer Branding -->
-    <div class="flex items-center justify-between text-xs text-gray-500">
-      <span>QuestLog Web <span class="text-[9px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-1.5 py-0.5 rounded-full font-semibold ml-1">BETA</span></span>
+    <div class="flex items-center justify-between px-1 text-[10px] text-gray-600">
+      <span>QuestLog <span class="ml-1 rounded-full border border-indigo-500/30 bg-indigo-500/20 px-1 py-px text-[8px] font-semibold text-indigo-300">BETA</span></span>
       <div class="flex items-center gap-2">
         {% if DISCORD_INVITE_URL %}<a href="{{ DISCORD_INVITE_URL }}" target="_blank" class="hover:text-indigo-400 transition">
           <i class="fab fa-discord"></i>
@@ -822,8 +837,10 @@
 
 <!-- Sidebar expand tab (shown when sidebar is collapsed on desktop) -->
 <button id="sidebar-expand-tab" type="button" data-sidebar-action="expand" title="Show sidebar"
-        class="hidden fixed top-1/2 -translate-y-1/2 left-0 z-40 flex-col items-center justify-center bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 border-l-0 text-gray-400 hover:text-white transition rounded-r-lg px-1 py-4 gap-1.5 shadow-lg">
+        aria-label="Open navigation"
+        class="hidden fixed top-1/2 -translate-y-1/2 left-0 z-40 flex-col items-center justify-center bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 border-l-0 text-gray-400 hover:text-white transition rounded-r-lg px-1.5 py-3 gap-1.5 shadow-lg">
   <i class="fas fa-chevron-right text-xs"></i>
+  <span class="ql-sidebar-menu-label text-[9px] font-bold uppercase tracking-wider">Menu</span>
 </button>
 
 <style nonce="{{ request.csp_nonce }}">
@@ -888,6 +905,27 @@
 .ql-banner-sidebar-collapsed {
   margin-left: 0 !important;
 }
+.ql-sidebar-menu-label {
+  writing-mode: vertical-rl;
+}
+
+/* Keep the full navigation optional on desktop. A single root class lets the
+   sidebar, content and verification banner settle before first paint. */
+@media (min-width: 1024px) {
+  .ql-sidebar-is-collapsed #web-sidebar {
+    transform: translateX(-100%) !important;
+  }
+  .ql-sidebar-is-collapsed #ql-main-content,
+  .ql-sidebar-is-collapsed #ql-email-banner {
+    margin-left: 0 !important;
+  }
+  .ql-sidebar-is-collapsed #notif-panel {
+    left: 0 !important;
+  }
+  .ql-sidebar-is-collapsed #sidebar-expand-tab {
+    display: flex;
+  }
+}
 
 /* Active nav item */
 .nav-item.active {
@@ -943,7 +981,7 @@
 </style>
 
 <!-- Notification Panel (slide-in overlay) -->
-<div id="notif-panel" class="fixed inset-y-0 left-0 z-[70] w-full max-w-sm bg-neutral-900 border-r border-neutral-800 transform -translate-x-full opacity-0 transition-all duration-300 ease-in-out overflow-y-auto hidden lg:left-64">
+<div id="notif-panel" class="fixed inset-y-0 left-0 z-[70] w-full max-w-sm bg-neutral-900 border-r border-neutral-800 transform -translate-x-full opacity-0 transition-all duration-300 ease-in-out overflow-y-auto hidden lg:left-56">
   <div class="p-4 border-b border-neutral-800">
     <div class="flex items-center justify-between mb-2">
       <h3 class="text-white font-semibold">Notifications</h3>
@@ -999,9 +1037,18 @@ document.querySelectorAll('[data-notification-action]').forEach(element => {
   });
 });
 document.getElementById('notif-list')?.addEventListener('click', event => {
-  if (event.target.closest('a')) return;
   const notification = event.target.closest('[data-notification-id]');
   if (!notification) return;
+  markReadAndGo(
+    Number(notification.dataset.notificationId),
+    notification.dataset.notificationHref || '#'
+  );
+});
+document.getElementById('notif-list')?.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const notification = event.target.closest('[data-notification-id]');
+  if (!notification) return;
+  event.preventDefault();
   markReadAndGo(
     Number(notification.dataset.notificationId),
     notification.dataset.notificationHref || '#'
@@ -1074,7 +1121,29 @@ const NOTIF_ICONS = {
   ffxiv_app_result: 'fas fa-scroll text-rose-400',
   eso_app_new:      'fas fa-scroll text-amber-400',
   eso_app_result:   'fas fa-scroll text-amber-400',
+  account_security: 'fas fa-user-shield text-amber-400',
 };
+
+function notificationDestination(notification, actor) {
+  let href = notification.target_url || '';
+  // Normalize links emitted by workers from before QuestLog moved to root URLs.
+  if (href.startsWith('/ql/')) href = href.slice(3);
+  if (href) return href;
+
+  const targetId = Number(notification.target_id);
+  const hasTargetId = Number.isInteger(targetId) && targetId > 0;
+  if (notification.target_type === 'conversation' && hasTargetId) return `/messages/${targetId}/`;
+  if ((notification.target_type === 'lfg' || notification.target_type === 'lfg_group') && hasTargetId) return `/lfg/${targetId}/`;
+  if (notification.target_type === 'fluxer_lfg_group') return '/lfg/';
+  if (notification.target_type === 'community' && hasTargetId) return `/communities/${targetId}/`;
+  if (notification.target_type === 'user' && actor.username) return `/u/${encodeURIComponent(actor.username)}/`;
+  if (notification.target_type === 'giveaway') return '/giveaways/';
+  if (notification.target_type === 'feedback') return '/feedback/#my-submissions';
+  if (notification.target_type === 'hunt') return '/ffxiv/tools/hunt-board/';
+  if (notification.target_type === 'game') return '/lfg/create/';
+  if (notification.notification_type === 'level_up') return '/profile/';
+  return '#';
+}
 
 async function loadNotifications() {
   const list = document.getElementById('notif-list');
@@ -1094,17 +1163,16 @@ async function loadNotifications() {
       const isSystem = !actor.username;
 
       // Build link based on target
-      let href = '#';
-      if (n.target_url) href = n.target_url;
-      else if (n.target_type === 'user' && actor.username) href = `u/${esc(actor.username)}/`;
+      const href = notificationDestination(n, actor);
 
       const actorHtml = isSystem
         ? ''
-        : `<a href="/u/${esc(actor.username)}/" class="text-white font-medium hover:underline">${esc(actor.display_name || actor.username)}</a> `;
+        : `<span class="text-white font-medium">${esc(actor.display_name || actor.username)}</span> `;
 
       return `
         <div class="js-notification flex items-start gap-2 p-2 rounded-lg border ${unread} cursor-pointer hover:bg-neutral-800/50 transition"
-             data-notification-id="${n.id}" data-notification-href="${esc(href)}">
+             data-notification-id="${n.id}" data-notification-href="${esc(href)}"
+             role="link" tabindex="0">
           <i class="${icon} mt-1 text-sm flex-shrink-0"></i>
           <div class="flex-1 min-w-0">
             <p class="text-sm text-gray-300 leading-snug">${actorHtml}${esc(n.message || n.type)}</p>
@@ -1127,15 +1195,18 @@ function timeAgoNotif(ts) {
 }
 
 async function markReadAndGo(id, href) {
+  const shouldNavigate = href && href !== '#';
   try {
     await csrfFetch(`/api/notifications/${id}/read/`, { method: 'POST' });
     pollNotifCount();
-    if (href && href !== '#') {
-      window.location.href = href;
-    } else {
-      loadNotifications();
-    }
-  } catch(e) {}
+  } catch(e) {
+    // Navigation should still work if marking the alert read fails.
+  }
+  if (shouldNavigate) {
+    window.location.href = href;
+  } else {
+    loadNotifications();
+  }
 }
 
 async function markAllRead() {
@@ -1203,6 +1274,7 @@ function collapseSidebar() {
   var tab = document.getElementById('sidebar-expand-tab');
   var main = document.getElementById('ql-main-content');
   var banner = document.getElementById('ql-email-banner');
+  document.documentElement.classList.add('ql-sidebar-is-collapsed');
   if (sidebar) sidebar.classList.add('ql-sidebar-collapsed');
   if (tab) { tab.classList.remove('hidden'); tab.classList.add('flex'); }
   if (main) main.classList.add('ql-main-sidebar-collapsed');
@@ -1215,6 +1287,7 @@ function expandSidebar() {
   var tab = document.getElementById('sidebar-expand-tab');
   var main = document.getElementById('ql-main-content');
   var banner = document.getElementById('ql-email-banner');
+  document.documentElement.classList.remove('ql-sidebar-is-collapsed');
   if (sidebar) sidebar.classList.remove('ql-sidebar-collapsed');
   if (tab) { tab.classList.add('hidden'); tab.classList.remove('flex'); }
   if (main) main.classList.remove('ql-main-sidebar-collapsed');
@@ -1225,7 +1298,8 @@ function expandSidebar() {
 // Restore collapsed states on page load
 (function() {
   try {
-    if (localStorage.getItem('ql_sidebar_collapsed') === '1') {
+    if (window.matchMedia('(min-width: 1024px)').matches &&
+        localStorage.getItem('ql_sidebar_collapsed') !== '0') {
       setTimeout(collapseSidebar, 0);
     }
     if (localStorage.getItem('ql_my_servers_collapsed') === '1') {

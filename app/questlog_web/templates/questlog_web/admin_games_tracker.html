@@ -498,7 +498,7 @@ function applySteamPick(appid, name, header, link) {
   document.getElementById('steamAppidManual').value = '';
   document.getElementById('steamSearchDrop').classList.add('hidden');
   document.getElementById('steamSearchClear').classList.remove('hidden');
-  setSteamPreview(appid);
+  setSteamPreview(appid, header);
 
   // Auto-fill other fields if empty
   const displayNameEl = document.getElementById('displayName');
@@ -507,11 +507,11 @@ function applySteamPick(appid, name, header, link) {
   if (steamLinkEl && !steamLinkEl.value.trim()) steamLinkEl.value = link;
 }
 
-function setSteamPreview(appid) {
+function setSteamPreview(appid, header = '') {
   const thumb = document.getElementById('steamThumb');
   const placeholder = document.getElementById('steamThumbPlaceholder');
   if (!appid) { thumb.classList.add('hidden'); placeholder.classList.remove('hidden'); return; }
-  thumb.src = `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/header.jpg`;
+  thumb.src = header || `https://shared.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`;
   thumb.classList.remove('hidden');
   placeholder.classList.add('hidden');
   thumb.onerror = () => { thumb.classList.add('hidden'); placeholder.classList.remove('hidden'); };

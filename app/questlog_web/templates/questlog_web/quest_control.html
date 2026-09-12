@@ -20,7 +20,7 @@
         <i class="fas fa-satellite-dish text-cyan-400"></i>
         Quest Control
       </h1>
-      <p class="text-neutral-400 text-sm mt-1">Game server cog management - channels, schedules, god mode (powered by QuestLogFluxer)</p>
+      <p class="text-neutral-400 text-sm mt-1">Game server cog management - channels, schedules, and live administration (powered by QuestLogFluxer)</p>
     </div>
     <a href="{% url 'questlog_web_admin' %}" class="text-neutral-400 hover:text-white text-sm flex items-center gap-2">
       <i class="fas fa-arrow-left"></i> Admin Panel
@@ -128,7 +128,7 @@
           <button data-csp-click="switchTab('{{ bot.slug }}', 'godmode')"
             id="tab-{{ bot.slug }}-godmode"
             class="bot-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
-            <i class="fas fa-bolt mr-1.5 text-yellow-400"></i><span class="text-yellow-300">God Mode</span>
+            <i class="fas fa-user-shield mr-1.5 text-yellow-400"></i><span class="text-yellow-300">Game Admin</span>
           </button>
         </div>
 
@@ -450,14 +450,14 @@
           </div>
         </div>
 
-        <!-- Tab: God Mode -->
+        <!-- Tab: Game Administration -->
         <div id="tab-content-{{ bot.slug }}-godmode" class="bot-tab-content hidden">
           <div class="bg-gradient-to-br from-neutral-800 to-neutral-900 border border-yellow-500/30 ring-1 ring-yellow-400/10 rounded-xl p-5 border-l-4 border-l-yellow-500/60">
             <div class="flex items-center gap-3 mb-5">
-              <i class="fas fa-bolt text-yellow-400 text-xl"></i>
+              <i class="fas fa-user-shield text-yellow-400 text-xl"></i>
               <div>
-                <h3 class="text-white font-semibold">God Mode - {{ bot.name }}</h3>
-                <p class="text-neutral-400 text-sm">Full server control. Actions are immediate and irreversible.</p>
+                <h3 class="text-white font-semibold">Game Administration - {{ bot.name }}</h3>
+                <p class="text-neutral-400 text-sm">Live player, world, and messaging controls for this server.</p>
               </div>
             </div>
 
@@ -578,7 +578,7 @@
               </div>
               <div class="bg-neutral-900/40 rounded-xl p-4 border-2 border-dashed border-neutral-600/60 ring-1 ring-white/3">
                 <h4 class="text-neutral-400 font-medium text-sm mb-1 flex items-center gap-2"><i class="fas fa-bolt text-neutral-500"></i>More Actions</h4>
-                <p class="text-neutral-500 text-xs">Additional god mode actions for {{ bot.game }} coming soon.</p>
+                <p class="text-neutral-500 text-xs">Additional live administration actions for {{ bot.game }} coming soon.</p>
               </div>
             </div>
             {% endif %}
@@ -1403,7 +1403,7 @@ function serverAction(slug, action, evt) {
   });
 }
 
-// --- God mode actions ---
+// --- Game administration actions ---
 function godAction(slug, action) {
   const data = {bot: slug, action};
   if (action === 'broadcast') {

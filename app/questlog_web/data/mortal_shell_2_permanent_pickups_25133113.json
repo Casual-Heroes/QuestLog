@@ -1,0 +1,1293 @@
+{
+  "schema": "questlog.ms2.permanent-pickups.v2",
+  "steam_build_id": "25133113",
+  "item_count": 15,
+  "familiarity_item_count": 13,
+  "authored_stage_count": 38,
+  "permanent_stat_pickup_count": 2,
+  "items": [
+    {
+      "item_id": "bloodseed",
+      "name": "Bloodseed",
+      "description": "Its flesh-like sheaf protects a nutrient rich yolk of sorts.",
+      "category": "familiarity-item",
+      "rarity": "common",
+      "familiarity_applicable": true,
+      "familiarity_thresholds": [
+        1,
+        10,
+        50
+      ],
+      "stages": [
+        {
+          "stage": 1,
+          "found_count_required": 1,
+          "active_text": "Cures Bloodcurse and grants 50% Bloodcurse mitigation for 30s",
+          "passive_text": "Grants 15% Bloodcurse mitigation",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.5,
+            "UpgradeStat.PPItem.Duration": 30,
+            "UpgradeStat.PPItem.Uses": 0
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.15
+          }
+        },
+        {
+          "stage": 2,
+          "found_count_required": 10,
+          "active_text": "Can be used 1 additional time per rest",
+          "passive_text": "Grants 25% Bloodcurse mitigation",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.5,
+            "UpgradeStat.PPItem.Duration": 30,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.25
+          }
+        },
+        {
+          "stage": 3,
+          "found_count_required": 50,
+          "active_text": "Cures Bloodcurse and grants 70% Bloodcurse mitigation for 60s",
+          "passive_text": "Grants Bloodcurse mitigation proportional to Bloodseeds found",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.7,
+            "UpgradeStat.PPItem.Duration": 60,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.5
+          }
+        }
+      ],
+      "calculator_ready": true,
+      "purchase_cost": null,
+      "media_ready": true,
+      "icon_reference": "/Game/Sparta/UI/Icons/Items/T_UI_Icon_BloodSeed",
+      "acquisition_mapped": true,
+      "acquisition_label": "Multiple regions · Revenant Graves · +3 more",
+      "calculator_boundary": "",
+      "effect_scope": "bloodcurse",
+      "acquisition_count": 4,
+      "acquisition_locations": [
+        {
+          "region": "Multiple regions",
+          "landmark": "Revenant Graves",
+          "source_type": "repeatable-world-pickup",
+          "route": "Harvest Bloodseed at Revenant Graves throughout the world.",
+          "repeatable": true
+        },
+        {
+          "region": "Castigator's Keep",
+          "landmark": "Alchemist's Workshop",
+          "source_type": "dungeon-pickup",
+          "route": "Inside Alchemist's Workshop dungeon.",
+          "repeatable": false
+        },
+        {
+          "region": "Sester's Refuge",
+          "landmark": "Revered Beacon dungeon",
+          "source_type": "dungeon-pickup",
+          "route": "Inside the Revered Beacon dungeon.",
+          "repeatable": false
+        },
+        {
+          "region": "Lonesome Spire",
+          "landmark": "Night Brigand",
+          "source_type": "merchant",
+          "route": "Sold by the Brigand at night; recorded stock 10.",
+          "repeatable": false
+        }
+      ]
+    },
+    {
+      "item_id": "burnt-effigy",
+      "name": "Burnt Effigy",
+      "description": "The ashen figure’s name is lost. All that is remembered is that he must suffer for his treachery.",
+      "category": "familiarity-item",
+      "rarity": "common",
+      "familiarity_applicable": true,
+      "familiarity_thresholds": [
+        1,
+        10,
+        50
+      ],
+      "stages": [
+        {
+          "stage": 1,
+          "found_count_required": 1,
+          "active_text": "Cures Burn and grants 50% Burn mitigation for 30s",
+          "passive_text": "Grants 15% Burn mitigation",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.5,
+            "UpgradeStat.PPItem.Duration": 30,
+            "UpgradeStat.PPItem.Uses": 0
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.15
+          }
+        },
+        {
+          "stage": 2,
+          "found_count_required": 10,
+          "active_text": "Can be used 1 additional time per rest",
+          "passive_text": "Grants 25% Burn mitigation",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.5,
+            "UpgradeStat.PPItem.Duration": 30,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.25
+          }
+        },
+        {
+          "stage": 3,
+          "found_count_required": 50,
+          "active_text": "Cures Burn and grants 70% Burn mitigation for 60s",
+          "passive_text": "Grants Burn mitigation proportional to Burnt Effigies found",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.7,
+            "UpgradeStat.PPItem.Duration": 60,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.5
+          }
+        }
+      ],
+      "calculator_ready": true,
+      "purchase_cost": null,
+      "media_ready": true,
+      "icon_reference": "/Game/Sparta/UI/Icons/Items/T_UI_Icon_BurnedEffigy",
+      "acquisition_mapped": true,
+      "acquisition_label": "Mushroom Village · Village routes and Ritualist's Hideaway · +3 more",
+      "calculator_boundary": "",
+      "effect_scope": "burn",
+      "acquisition_count": 4,
+      "acquisition_locations": [
+        {
+          "region": "Mushroom Village",
+          "landmark": "Village routes and Ritualist's Hideaway",
+          "source_type": "world-and-dungeon-pickup",
+          "route": "Multiple village pickups; another is inside Ritualist's Hideaway.",
+          "repeatable": false
+        },
+        {
+          "region": "Widow's Overlook",
+          "landmark": "Overlook routes",
+          "source_type": "world-pickup",
+          "route": "World pickups around Widow's Overlook.",
+          "repeatable": false
+        },
+        {
+          "region": "Outskirts of Mammon",
+          "landmark": "Hag's Pit",
+          "source_type": "dungeon-pickup",
+          "route": "Inside Hag's Pit dungeon.",
+          "repeatable": false
+        },
+        {
+          "region": "Lonesome Spire",
+          "landmark": "Night Brigand",
+          "source_type": "merchant",
+          "route": "Sold by the Brigand at night; recorded stock 10.",
+          "repeatable": false
+        }
+      ]
+    },
+    {
+      "item_id": "strange-gear",
+      "name": "Galvanic Shard",
+      "description": "Of unknown origin or purpose, this piece releases an arcing jolt when jostled.",
+      "category": "familiarity-item",
+      "rarity": "common",
+      "familiarity_applicable": true,
+      "familiarity_thresholds": [
+        1,
+        10,
+        50
+      ],
+      "stages": [
+        {
+          "stage": 1,
+          "found_count_required": 1,
+          "active_text": "Cures Lightning and grants 50% Lightning mitigation for 30s",
+          "passive_text": "Grants 15% Lightning mitigation",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.5,
+            "UpgradeStat.PPItem.Duration": 30,
+            "UpgradeStat.PPItem.Uses": 0
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.15
+          }
+        },
+        {
+          "stage": 2,
+          "found_count_required": 10,
+          "active_text": "Can be used 1 additional time per rest",
+          "passive_text": "Grants 25% Lightning mitigation",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.5,
+            "UpgradeStat.PPItem.Duration": 30,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.25
+          }
+        },
+        {
+          "stage": 3,
+          "found_count_required": 50,
+          "active_text": "Cures Lightning and grants 70% Lightning mitigation for 60s",
+          "passive_text": "Grants Lightning mitigation proportional to Galvanic Shards found",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.7,
+            "UpgradeStat.PPItem.Duration": 60,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.5
+          }
+        }
+      ],
+      "calculator_ready": true,
+      "purchase_cost": null,
+      "media_ready": true,
+      "icon_reference": "/Game/Sparta/UI/Icons/Items/T_UI_Icon_GalvanicShard",
+      "acquisition_mapped": true,
+      "acquisition_label": "Lonesome Spire · Night Brigand",
+      "calculator_boundary": "",
+      "effect_scope": "lightning",
+      "acquisition_count": 1,
+      "acquisition_locations": [
+        {
+          "region": "Lonesome Spire",
+          "landmark": "Night Brigand",
+          "source_type": "merchant",
+          "route": "Sold by the Brigand at night; recorded stock 10.",
+          "repeatable": false
+        }
+      ]
+    },
+    {
+      "item_id": "grisha-effigy",
+      "name": "Grisha Remnant",
+      "description": "The spirits of the Grisha are said to live on long after death. Those that slay them honorably may be granted a remnant of their strength. They may even find themselves fighting alongside their spectral forms in times of great need.",
+      "category": "familiarity-item",
+      "rarity": "rare",
+      "familiarity_applicable": true,
+      "familiarity_thresholds": [
+        1,
+        2,
+        3
+      ],
+      "stages": [
+        {
+          "stage": 1,
+          "found_count_required": 1,
+          "active_text": "Summon a Grisha to fight on your side",
+          "passive_text": "Your melee hits have 2% chance to summon a Grisha to attack your enemies",
+          "active_stats": {
+            "UpgradeStat.PPItem.Uses": 0,
+            "UpgradeStat.PPItem.Damage.Active": 1.5
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Chance": 0.02
+          }
+        },
+        {
+          "stage": 2,
+          "found_count_required": 2,
+          "active_text": "Can be used 1 additional time per rest",
+          "passive_text": "Your melee hits have 3% chance to summon a Grisha to attack your enemies",
+          "active_stats": {
+            "UpgradeStat.PPItem.Uses": 1,
+            "UpgradeStat.PPItem.Damage.Active": 1.5
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Chance": 0.03
+          }
+        },
+        {
+          "stage": 3,
+          "found_count_required": 3,
+          "active_text": "The summoned Grisha deals damage proportional to Remnants found",
+          "passive_text": "The chance to summon a Grisha is proportional to Remnants found",
+          "active_stats": {
+            "UpgradeStat.PPItem.Uses": 1,
+            "UpgradeStat.PPItem.Damage.Active": 2
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Chance": 0.03
+          }
+        }
+      ],
+      "calculator_ready": true,
+      "purchase_cost": null,
+      "media_ready": true,
+      "icon_reference": "/Game/Sparta/UI/Icons/Items/T_UI_Icon_Grisha",
+      "acquisition_mapped": true,
+      "acquisition_label": "Mushroom Village · Grisha Hunter camp · +4 more",
+      "calculator_boundary": "",
+      "effect_scope": "",
+      "acquisition_count": 5,
+      "acquisition_locations": [
+        {
+          "region": "Mushroom Village",
+          "landmark": "Grisha Hunter camp",
+          "source_type": "merchant",
+          "route": "Buy from the neutral Grisha Hunter before opening the pup's cage; costs 2,000 Coin.",
+          "repeatable": false
+        },
+        {
+          "region": "Grisha Hunting Grounds",
+          "landmark": "Pale Grisha pit",
+          "source_type": "boss-drop",
+          "route": "Defeat Pale Grisha.",
+          "repeatable": false
+        },
+        {
+          "region": "Blackridge Pass",
+          "landmark": "Flooded Village Grisha",
+          "source_type": "boss-drop",
+          "route": "Defeat the optional Flooded Village Grisha.",
+          "repeatable": false
+        },
+        {
+          "region": "Holding Cells",
+          "landmark": "Rabid Grisha Pack",
+          "source_type": "enemy-drop",
+          "route": "Defeat the paired Grishas in Holding Cells.",
+          "repeatable": false
+        },
+        {
+          "region": "Desolate Keep",
+          "landmark": "Hidden Grisha dungeon",
+          "source_type": "repeatable-enemy-drop",
+          "route": "Defeat the respawning Grisha; access is associated with carrying the Slayer Seal.",
+          "repeatable": true
+        }
+      ]
+    },
+    {
+      "item_id": "healing-amount-upgrade",
+      "name": "Legendary Tar",
+      "description": "A strange, root-like growth that radiates warmth as it pulses with an unseen heartbeat.",
+      "category": "permanent-stat-pickup",
+      "rarity": "legendary",
+      "familiarity_applicable": false,
+      "familiarity_thresholds": [],
+      "stages": [],
+      "calculator_ready": false,
+      "purchase_cost": {
+        "currency": "Gold",
+        "amount": 1500
+      },
+      "media_ready": true,
+      "icon_reference": "/Game/Sparta/UI/Icons/Items/T_UI_Icon_Synaptic_Vessel",
+      "acquisition_mapped": true,
+      "acquisition_label": "Multiple regions · Beacon-upgrade exploration rewards",
+      "calculator_boundary": "Custom healing-upgrade calculation classes are linked, but the exact per-pickup magnitude is not authored on the item definition.",
+      "effect_scope": "",
+      "acquisition_count": 1,
+      "acquisition_locations": [
+        {
+          "region": "Multiple regions",
+          "landmark": "Beacon-upgrade exploration rewards",
+          "source_type": "world-and-reward-pickup",
+          "route": "Found as finite exploration rewards and consumed at a Beacon to improve Mether's Pulse healing efficiency.",
+          "repeatable": false
+        }
+      ]
+    },
+    {
+      "item_id": "healing-charge-upgrade",
+      "name": "Revered Gland",
+      "description": "The remains of a sacred organ once extracted from a god.",
+      "category": "permanent-stat-pickup",
+      "rarity": "legendary",
+      "familiarity_applicable": false,
+      "familiarity_thresholds": [],
+      "stages": [],
+      "calculator_ready": false,
+      "purchase_cost": {
+        "currency": "Gold",
+        "amount": 1500
+      },
+      "media_ready": false,
+      "icon_reference": "/Game/Sparta/UI/Common/Textures/T_UI_Fire_Larva_Gland",
+      "acquisition_mapped": true,
+      "acquisition_label": "Marrow Keep · Merrick · +13 more",
+      "calculator_boundary": "Custom healing-upgrade calculation classes are linked, but the exact per-pickup magnitude is not authored on the item definition.",
+      "effect_scope": "",
+      "acquisition_count": 14,
+      "acquisition_locations": [
+        {
+          "region": "Marrow Keep",
+          "landmark": "Merrick",
+          "source_type": "merchant",
+          "route": "Purchase from Merrick for 1,500 Coin.",
+          "repeatable": false
+        },
+        {
+          "region": "Widow's Overlook",
+          "landmark": "Western cliff altar",
+          "source_type": "world-pickup",
+          "route": "South of the beacon near a body at the western cliff altar.",
+          "repeatable": false
+        },
+        {
+          "region": "Glutted Mire",
+          "landmark": "Sunken Village Beacon",
+          "source_type": "world-pickup",
+          "route": "After cleansing the beacon, backtrack to the building stairs.",
+          "repeatable": false
+        },
+        {
+          "region": "Grisha Hunting Grounds",
+          "landmark": "Pale Grisha",
+          "source_type": "boss-drop",
+          "route": "Defeat Pale Grisha.",
+          "repeatable": false
+        },
+        {
+          "region": "Holding Cells",
+          "landmark": "Locked room",
+          "source_type": "dungeon-pickup",
+          "route": "Reveal the wall button behind breakable boxes, unlock the gate, and collect it.",
+          "repeatable": false
+        },
+        {
+          "region": "Thieves' Retreat",
+          "landmark": "Invisible walkway altar",
+          "source_type": "dungeon-pickup",
+          "route": "Cross the invisible route to the candle-lit altar room.",
+          "repeatable": false
+        },
+        {
+          "region": "Prisoner's Domain",
+          "landmark": "Hangman's Scaffold route",
+          "source_type": "world-pickup",
+          "route": "Collect on the Prisoner's Domain/Hangman's Scaffold route.",
+          "repeatable": false
+        },
+        {
+          "region": "Citadel of Penance",
+          "landmark": "Citadel route",
+          "source_type": "world-pickup",
+          "route": "Collect on the Citadel of Penance route.",
+          "repeatable": false
+        },
+        {
+          "region": "Sanguine Shoreline",
+          "landmark": "Beacon dungeon",
+          "source_type": "dungeon-pickup",
+          "route": "Inside the Sanguine Shoreline Beacon route, between candles.",
+          "repeatable": false
+        },
+        {
+          "region": "Abbey Entrance",
+          "landmark": "Iron-maiden chamber",
+          "source_type": "world-pickup",
+          "route": "Climb the statue, turn left, and cross the iron-maiden room.",
+          "repeatable": false
+        },
+        {
+          "region": "High Lord's Courtyard",
+          "landmark": "Skeletal chalice",
+          "source_type": "world-pickup",
+          "route": "Cleanse the skeletal chalice by defeating the nearby enemies.",
+          "repeatable": false
+        },
+        {
+          "region": "Forgotten Tower",
+          "landmark": "Obscured upper room",
+          "source_type": "world-pickup",
+          "route": "Peer into the haze northeast, break the brazier, then climb the stairs.",
+          "repeatable": false
+        },
+        {
+          "region": "The Silent Steps",
+          "landmark": "Invisible elevator path",
+          "source_type": "world-pickup",
+          "route": "Cross the invisible path from the elevator; collect near the exit.",
+          "repeatable": false
+        },
+        {
+          "region": "The Silent Steps",
+          "landmark": "Rear statue building",
+          "source_type": "world-pickup",
+          "route": "Collect beside the statue at the back of the building.",
+          "repeatable": false
+        }
+      ]
+    },
+    {
+      "item_id": "mango",
+      "name": "Mango",
+      "description": "This remarkable fruit is a favorite among rogues.",
+      "category": "familiarity-item",
+      "rarity": "legendary",
+      "familiarity_applicable": true,
+      "familiarity_thresholds": [
+        1,
+        2,
+        3
+      ],
+      "stages": [
+        {
+          "stage": 1,
+          "found_count_required": 1,
+          "active_text": "Restores 50% Health instantly",
+          "passive_text": "Mango mask is available",
+          "active_stats": {
+            "UpgradeStat.PPItem.Heal.Active": 0.5,
+            "UpgradeStat.PPItem.Level": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Level": 1
+          }
+        },
+        {
+          "stage": 2,
+          "found_count_required": 2,
+          "active_text": "Restores 75% Health instantly",
+          "passive_text": "Ova become Mangos",
+          "active_stats": {
+            "UpgradeStat.PPItem.Heal.Active": 0.75,
+            "UpgradeStat.PPItem.Level": 2
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Level": 2
+          }
+        },
+        {
+          "stage": 3,
+          "found_count_required": 3,
+          "active_text": "Restores 100% Health instantly",
+          "passive_text": "Sitting turns you into a giant Mango",
+          "active_stats": {
+            "UpgradeStat.PPItem.Heal.Active": 1,
+            "UpgradeStat.PPItem.Level": 3
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Level": 3
+          }
+        }
+      ],
+      "calculator_ready": true,
+      "purchase_cost": null,
+      "media_ready": true,
+      "icon_reference": "/Game/Sparta/UI/Icons/Items/T_UI_Icon_Mango",
+      "acquisition_mapped": true,
+      "acquisition_label": "Outskirts of Nochte · Mango Sanctuary",
+      "calculator_boundary": "",
+      "effect_scope": "",
+      "acquisition_count": 1,
+      "acquisition_locations": [
+        {
+          "region": "Outskirts of Nochte",
+          "landmark": "Mango Sanctuary",
+          "source_type": "secret-quest-reward",
+          "route": "Collect Mether's Flesh near the Cleansed Gate/Sanguine Caverns, offer it at the giant creature/altar near Outskirts of Nochte, then interact with the Mango in the hidden sanctuary.",
+          "repeatable": false
+        }
+      ]
+    },
+    {
+      "item_id": "martyrs-ash",
+      "name": "Martyr's Ash",
+      "description": "The remains of frozen martyrs were once considered relics, but now only dust is left.",
+      "category": "familiarity-item",
+      "rarity": "common",
+      "familiarity_applicable": true,
+      "familiarity_thresholds": [
+        1,
+        10,
+        50
+      ],
+      "stages": [
+        {
+          "stage": 1,
+          "found_count_required": 1,
+          "active_text": "Cures Frost and grants 50% Frost mitigation for 30s",
+          "passive_text": "Grants 15% Frost mitigation",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.5,
+            "UpgradeStat.PPItem.Duration": 30,
+            "UpgradeStat.PPItem.Uses": 0
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.15
+          }
+        },
+        {
+          "stage": 2,
+          "found_count_required": 10,
+          "active_text": "Can be used 1 additional time per rest",
+          "passive_text": "Grants 25% Frost mitigation",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.5,
+            "UpgradeStat.PPItem.Duration": 30,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.25
+          }
+        },
+        {
+          "stage": 3,
+          "found_count_required": 50,
+          "active_text": "Cures Frost and grants 70% Frost mitigation for 60s",
+          "passive_text": "Grants Frost mitigation proportional to Martyr’s Ashes found",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.7,
+            "UpgradeStat.PPItem.Duration": 60,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.5
+          }
+        }
+      ],
+      "calculator_ready": true,
+      "purchase_cost": null,
+      "media_ready": true,
+      "icon_reference": "/Game/Sparta/UI/Icons/Items/T_UI_Martyrs_Ash",
+      "acquisition_mapped": true,
+      "acquisition_label": "Valley of the Revered · Valley and eastern Corrupt Gate route",
+      "calculator_boundary": "",
+      "effect_scope": "frost",
+      "acquisition_count": 1,
+      "acquisition_locations": [
+        {
+          "region": "Valley of the Revered",
+          "landmark": "Valley and eastern Corrupt Gate route",
+          "source_type": "world-pickup",
+          "route": "Multiple pickups throughout the Valley of the Revered, including the statue-room route toward the Thawed Gland.",
+          "repeatable": false
+        }
+      ]
+    },
+    {
+      "item_id": "inferior-moonshine",
+      "name": "Common Moonshine",
+      "description": "A slurry of spirits and Tar that is sure to embolden even the most cowardly, at least for a time.",
+      "category": "familiarity-item",
+      "rarity": "common",
+      "familiarity_applicable": true,
+      "familiarity_thresholds": [
+        1,
+        10,
+        50
+      ],
+      "stages": [
+        {
+          "stage": 1,
+          "found_count_required": 1,
+          "active_text": "Restores 30 Resolve",
+          "passive_text": "Grants 3% damage reduction",
+          "active_stats": {
+            "UpgradeStat.PPItem.RestoreResolve": 30,
+            "UpgradeStat.PPItem.Uses": 0
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.DamageReduction.Passive": 0.03
+          }
+        },
+        {
+          "stage": 2,
+          "found_count_required": 10,
+          "active_text": "Can be used 1 additional time per rest",
+          "passive_text": "Grants 4% damage reduction",
+          "active_stats": {
+            "UpgradeStat.PPItem.RestoreResolve": 30,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.DamageReduction.Passive": 0.04
+          }
+        },
+        {
+          "stage": 3,
+          "found_count_required": 50,
+          "active_text": "Restores 50 Resolve",
+          "passive_text": "Grants damage reduction proportional to Common Moonshine found",
+          "active_stats": {
+            "UpgradeStat.PPItem.RestoreResolve": 50,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.DamageReduction.Passive": 0.1
+          }
+        }
+      ],
+      "calculator_ready": true,
+      "purchase_cost": null,
+      "media_ready": false,
+      "icon_reference": "/Game/MS1/UI/Items/Food/t_Inferior_Moonshine",
+      "acquisition_mapped": true,
+      "acquisition_label": "Prologue · Opening route · +3 more",
+      "calculator_boundary": "",
+      "effect_scope": "",
+      "acquisition_count": 4,
+      "acquisition_locations": [
+        {
+          "region": "Prologue",
+          "landmark": "Opening route",
+          "source_type": "world-pickup",
+          "route": "Finite bottles occur along the opening route.",
+          "repeatable": false
+        },
+        {
+          "region": "Mushroom Village",
+          "landmark": "Gorf quest route",
+          "source_type": "world-and-merchant-pickup",
+          "route": "Three convenient bottles: house corner toward the teal Shell, past the map/two-enemy corner, and upstairs inside the village; also sold by the Grisha Hunter.",
+          "repeatable": false
+        },
+        {
+          "region": "Fainweald",
+          "landmark": "Deserted Mine",
+          "source_type": "dungeon-pickup",
+          "route": "Beside the crates and note near the effigy inside Deserted Mine.",
+          "repeatable": false
+        },
+        {
+          "region": "Outskirts of Mammon",
+          "landmark": "Overworld",
+          "source_type": "world-pickup",
+          "route": "Multiple world pickups in the Outskirts.",
+          "repeatable": false
+        }
+      ]
+    },
+    {
+      "item_id": "weltcap",
+      "name": "Weltcap",
+      "description": "Often near battlefields, these mushrooms thrive where blood has spilled.",
+      "category": "familiarity-item",
+      "rarity": "common",
+      "familiarity_applicable": true,
+      "familiarity_thresholds": [
+        1,
+        10,
+        50
+      ],
+      "stages": [
+        {
+          "stage": 1,
+          "found_count_required": 1,
+          "active_text": "Restores 20% Health over 8s",
+          "passive_text": "Slowly refills Health to 25%",
+          "active_stats": {
+            "UpgradeStat.PPItem.Heal.Active": 0.2,
+            "UpgradeStat.PPItem.Duration": 8,
+            "UpgradeStat.PPItem.Uses": 0
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Heal.Threshold": 0.25,
+            "UpgradeStat.PPItem.Heal.Passive": 0.25
+          }
+        },
+        {
+          "stage": 2,
+          "found_count_required": 10,
+          "active_text": "Can be used 1 additional time per rest",
+          "passive_text": "Slowly refills Health to 35%",
+          "active_stats": {
+            "UpgradeStat.PPItem.Heal.Active": 0.2,
+            "UpgradeStat.PPItem.Duration": 8,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Heal.Threshold": 0.35,
+            "UpgradeStat.PPItem.Heal.Passive": 0.25
+          }
+        },
+        {
+          "stage": 3,
+          "found_count_required": 50,
+          "active_text": "Restores 50% Health over 10s",
+          "passive_text": "Slowly refills Health to a maximum proportional to Weltcaps found",
+          "active_stats": {
+            "UpgradeStat.PPItem.Heal.Active": 0.5,
+            "UpgradeStat.PPItem.Duration": 10,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Heal.Threshold": 0.35,
+            "UpgradeStat.PPItem.Heal.Passive": 0.25
+          }
+        }
+      ],
+      "calculator_ready": true,
+      "purchase_cost": null,
+      "media_ready": false,
+      "icon_reference": "/Game/MS1/UI/Items/Food/t_Weltcap_Mushroom",
+      "acquisition_mapped": true,
+      "acquisition_label": "Prologue · Opening route · +3 more",
+      "calculator_boundary": "The final passive cap scales proportionally with lifetime finds, but that runtime formula is not yet verified.",
+      "effect_scope": "",
+      "acquisition_count": 4,
+      "acquisition_locations": [
+        {
+          "region": "Prologue",
+          "landmark": "Opening route",
+          "source_type": "repeatable-world-pickup",
+          "route": "Weltcaps grow along the opening route.",
+          "repeatable": true
+        },
+        {
+          "region": "Widow's Overlook",
+          "landmark": "Gorf and trial tree",
+          "source_type": "repeatable-world-pickup",
+          "route": "Three grow behind the tree near Gorf and the trial obelisk; additional Overlook spawns exist.",
+          "repeatable": true
+        },
+        {
+          "region": "Mushroom Village",
+          "landmark": "Village routes",
+          "source_type": "repeatable-world-pickup",
+          "route": "Multiple mushroom spawns throughout Mushroom Village.",
+          "repeatable": true
+        },
+        {
+          "region": "Outskirts of Mammon",
+          "landmark": "Overworld",
+          "source_type": "repeatable-world-pickup",
+          "route": "Multiple mushroom spawns throughout the Outskirts.",
+          "repeatable": true
+        }
+      ]
+    },
+    {
+      "item_id": "paradoxical-scripture",
+      "name": "Paradoxical Scripture",
+      "description": "The Children of Infinity embraced paradox. Through death they were reborn. They arose as Sesters and brethers unbound from their flesh. Time itself has no hold on them. And in their freedom they only grew more heedless.",
+      "category": "familiarity-item",
+      "rarity": "common",
+      "familiarity_applicable": true,
+      "familiarity_thresholds": [
+        1,
+        10,
+        50
+      ],
+      "stages": [
+        {
+          "stage": 1,
+          "found_count_required": 1,
+          "active_text": "Immediately cures Stasis and grants 50% Stasis mitigation for 30s",
+          "passive_text": "Grants 15% Stasis mitigation",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.5,
+            "UpgradeStat.PPItem.Duration": 30,
+            "UpgradeStat.PPItem.Uses": 0
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.15
+          }
+        },
+        {
+          "stage": 2,
+          "found_count_required": 10,
+          "active_text": "Can be used 1 additional time per rest",
+          "passive_text": "Grants 25% Stasis mitigation",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.5,
+            "UpgradeStat.PPItem.Duration": 30,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.25
+          }
+        },
+        {
+          "stage": 3,
+          "found_count_required": 50,
+          "active_text": "Immediately cures Stasis and grants 70% Stasis mitigation for 60s",
+          "passive_text": "Grants Stasis mitigation proportional to Paradoxical Scriptures found",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.7,
+            "UpgradeStat.PPItem.Duration": 60,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.5
+          }
+        }
+      ],
+      "calculator_ready": true,
+      "purchase_cost": null,
+      "media_ready": false,
+      "icon_reference": "/Game/MS1/UI/Items/Scriptures/t_Scripture_of_Despair",
+      "acquisition_mapped": true,
+      "acquisition_label": "Temple network · Temples of Rebirth, Finality, Obscenity, Innocence, and Desolation",
+      "calculator_boundary": "",
+      "effect_scope": "stasis",
+      "acquisition_count": 1,
+      "acquisition_locations": [
+        {
+          "region": "Temple network",
+          "landmark": "Temples of Rebirth, Finality, Obscenity, Innocence, and Desolation",
+          "source_type": "dungeon-pickup",
+          "route": "One or more pickups are recorded across each of the five named temples.",
+          "repeatable": false
+        }
+      ]
+    },
+    {
+      "item_id": "sheep-effigy",
+      "name": "Sheephead Totem",
+      "description": "When the sheep first returned to Fainweald many rejoiced. They gave thanks to the herders who shared their bounty. They hardly even noticed when their neighbors began to disappear. Why worry when your belly is full?",
+      "category": "familiarity-item",
+      "rarity": "rare",
+      "familiarity_applicable": true,
+      "familiarity_thresholds": [
+        1,
+        5,
+        20
+      ],
+      "stages": [
+        {
+          "stage": 1,
+          "found_count_required": 1,
+          "active_text": "Turns you into a sheep",
+          "passive_text": "Reduces the Max Health of enemies by 1%",
+          "active_stats": {
+            "UpgradeStat.PPItem.Level": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Level": 1,
+            "UpgradeStat.PPItem.EnemyHP": 0.99
+          }
+        },
+        {
+          "stage": 2,
+          "found_count_required": 5,
+          "active_text": "You can graze while in sheep form to become undetectable",
+          "passive_text": "Reduces the Max Health of enemies by 2%",
+          "active_stats": {
+            "UpgradeStat.PPItem.Level": 2
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Level": 2,
+            "UpgradeStat.PPItem.EnemyHP": 0.98
+          }
+        },
+        {
+          "stage": 3,
+          "found_count_required": 20,
+          "active_text": "You can perform a jump attack while in sheep form",
+          "passive_text": "Reduces the Max Health of enemies proportional to Sheephead Totems found",
+          "active_stats": {
+            "UpgradeStat.PPItem.Level": 3
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Level": 3,
+            "UpgradeStat.PPItem.EnemyHP": 0.98
+          }
+        }
+      ],
+      "calculator_ready": true,
+      "purchase_cost": null,
+      "media_ready": true,
+      "icon_reference": "/Game/Sparta/UI/Tarstones/BossTarstones/T_UI_TStone_Sidearm_ClusterBomb_Shepherd",
+      "acquisition_mapped": true,
+      "acquisition_label": "Mushroom Village · Grisha Hunter camp · +3 more",
+      "calculator_boundary": "",
+      "effect_scope": "",
+      "acquisition_count": 4,
+      "acquisition_locations": [
+        {
+          "region": "Mushroom Village",
+          "landmark": "Grisha Hunter camp",
+          "source_type": "npc-reward",
+          "route": "Open the Grisha Pup cage and interact with the pup; buy the hunter's Grisha Remnant first if desired.",
+          "repeatable": false
+        },
+        {
+          "region": "Fainweald",
+          "landmark": "Hall of Echoes",
+          "source_type": "enemy-drop",
+          "route": "Use the Crypt Key, solve the pillar/pressure-plate room, and kill the sheep in the final chamber.",
+          "repeatable": false
+        },
+        {
+          "region": "Central Sewers",
+          "landmark": "Slumwater Drain Beacon dungeon",
+          "source_type": "enemy-drop",
+          "route": "Break the second false wall beside the brazier and kill the sheep inside.",
+          "repeatable": false
+        },
+        {
+          "region": "Sunken Village",
+          "landmark": "Wandering Shepherd",
+          "source_type": "boss-drop",
+          "route": "Defeat the Wandering Shepherd.",
+          "repeatable": false
+        }
+      ]
+    },
+    {
+      "item_id": "tarspore",
+      "name": "Tarspore",
+      "description": "Though poisonous, eating this fungus is a right of passage in many villages.",
+      "category": "familiarity-item",
+      "rarity": "common",
+      "familiarity_applicable": true,
+      "familiarity_thresholds": [
+        1,
+        10,
+        50
+      ],
+      "stages": [
+        {
+          "stage": 1,
+          "found_count_required": 1,
+          "active_text": "Cures Poison and grants 50% Poison mitigation for 30s",
+          "passive_text": "Grants 15% Poison mitigation",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.5,
+            "UpgradeStat.PPItem.Duration": 30,
+            "UpgradeStat.PPItem.Uses": 0
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.15
+          }
+        },
+        {
+          "stage": 2,
+          "found_count_required": 10,
+          "active_text": "Can be used 1 additional time per rest",
+          "passive_text": "Grants 25% Poison mitigation",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.5,
+            "UpgradeStat.PPItem.Duration": 30,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.25
+          }
+        },
+        {
+          "stage": 3,
+          "found_count_required": 50,
+          "active_text": "Cures Poison and grants 70% Poison mitigation for 60s",
+          "passive_text": "Grants Poison mitigation proportional to Tarspores found",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 0.7,
+            "UpgradeStat.PPItem.Duration": 60,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.5
+          }
+        }
+      ],
+      "calculator_ready": true,
+      "purchase_cost": null,
+      "media_ready": false,
+      "icon_reference": "/Game/MS1/UI/Items/Food/t_Tarspore_Mushroom",
+      "acquisition_mapped": true,
+      "acquisition_label": "Sunken Village · Swamp routes · +4 more",
+      "calculator_boundary": "",
+      "effect_scope": "poison",
+      "acquisition_count": 5,
+      "acquisition_locations": [
+        {
+          "region": "Sunken Village",
+          "landmark": "Swamp routes",
+          "source_type": "repeatable-world-pickup",
+          "route": "Tarspore mushroom spawns occur through the village/swamp route.",
+          "repeatable": true
+        },
+        {
+          "region": "Seeping Mire",
+          "landmark": "Mire routes",
+          "source_type": "repeatable-world-pickup",
+          "route": "Tarspore mushroom spawns occur through Seeping Mire.",
+          "repeatable": true
+        },
+        {
+          "region": "Magdalena's Glade",
+          "landmark": "Glade routes",
+          "source_type": "repeatable-world-pickup",
+          "route": "Tarspore mushroom spawns occur through the Glade.",
+          "repeatable": true
+        },
+        {
+          "region": "Glutted Mire",
+          "landmark": "Mire routes",
+          "source_type": "repeatable-world-pickup",
+          "route": "Multiple Tarspore spawns occur in Glutted Mire.",
+          "repeatable": true
+        },
+        {
+          "region": "Lonesome Spire",
+          "landmark": "Night Brigand",
+          "source_type": "merchant",
+          "route": "Sold by the Brigand at night; recorded stock 10.",
+          "repeatable": false
+        }
+      ]
+    },
+    {
+      "item_id": "trollweed",
+      "name": "Trollweed",
+      "description": "A rare plant of dubious use. It’s often confused for a far more potent variety.",
+      "category": "familiarity-item",
+      "rarity": "common",
+      "familiarity_applicable": true,
+      "familiarity_thresholds": [
+        1,
+        1000
+      ],
+      "stages": [
+        {
+          "stage": 1,
+          "found_count_required": 1,
+          "active_text": "Does... nothing?",
+          "passive_text": "Does... nothing?",
+          "active_stats": {
+            "UpgradeStat.PPItem.Level": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Level": 1,
+            "UpgradeStat.PPItem.DamageReduction.Passive": 0
+          }
+        },
+        {
+          "stage": 2,
+          "found_count_required": 1000,
+          "active_text": "Turns you into a bush",
+          "passive_text": "Grants total immunity",
+          "active_stats": {
+            "UpgradeStat.PPItem.Level": 2
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Level": 2,
+            "UpgradeStat.PPItem.DamageReduction.Passive": 1
+          }
+        }
+      ],
+      "calculator_ready": true,
+      "purchase_cost": null,
+      "media_ready": true,
+      "icon_reference": "/Game/Sparta/UI/Icons/Items/trollweed_temp",
+      "acquisition_mapped": true,
+      "acquisition_label": "Prologue / Forlorn Village · Starting house and coffin clearing · +1 more",
+      "calculator_boundary": "",
+      "effect_scope": "",
+      "acquisition_count": 2,
+      "acquisition_locations": [
+        {
+          "region": "Prologue / Forlorn Village",
+          "landmark": "Starting house and coffin clearing",
+          "source_type": "world-pickup",
+          "route": "Turn around after gaining control and pass through the broken fence beside/behind the starting house.",
+          "repeatable": false
+        },
+        {
+          "region": "Marrow Keep",
+          "landmark": "Beacon-room ceiling dome",
+          "source_type": "shoot-down-pickup",
+          "route": "Look up from the beacon toward the Shellkeeper Vault and shoot the glowing object from the dome with a sidearm.",
+          "repeatable": true
+        }
+      ]
+    },
+    {
+      "item_id": "unique-scripture",
+      "name": "Seedbearer’s Scripture",
+      "description": "Though the author’s name is lost, his words live on. He who held the seeds of infinity in his palm, made a promise. If he could not end what he started, he would find another way. The scripture pledges to cleanse the Revered, but such claims remain untested.",
+      "category": "familiarity-item",
+      "rarity": "common",
+      "familiarity_applicable": true,
+      "familiarity_thresholds": [
+        1,
+        2,
+        3
+      ],
+      "stages": [
+        {
+          "stage": 1,
+          "found_count_required": 1,
+          "active_text": "Cures Cosmic Disease and grants 100% Cosmic Disease mitigation for 120s",
+          "passive_text": "Grants 80% Cosmic Disease mitigation",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 1,
+            "UpgradeStat.PPItem.Duration": 120,
+            "UpgradeStat.PPItem.Uses": 0
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.8
+          }
+        },
+        {
+          "stage": 2,
+          "found_count_required": 2,
+          "active_text": "Can be used 1 additional time per rest",
+          "passive_text": "Grants 90% Cosmic Disease mitigation",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 1,
+            "UpgradeStat.PPItem.Duration": 120,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.9
+          }
+        },
+        {
+          "stage": 3,
+          "found_count_required": 3,
+          "active_text": "Cures Cosmic Disease and grants 100% Cosmic Disease mitigation for 999s",
+          "passive_text": "Grants Cosmic Disease mitigation proportional to Seedbearer's Scriptures found",
+          "active_stats": {
+            "UpgradeStat.PPItem.Mitigation.Active": 1,
+            "UpgradeStat.PPItem.Duration": 999,
+            "UpgradeStat.PPItem.Uses": 1
+          },
+          "passive_stats": {
+            "UpgradeStat.PPItem.Mitigation.Passive": 0.9
+          }
+        }
+      ],
+      "calculator_ready": true,
+      "purchase_cost": null,
+      "media_ready": false,
+      "icon_reference": "/Game/MS1/UI/Items/Scriptures/t_Scripture_of_Ardor",
+      "acquisition_mapped": true,
+      "acquisition_label": "Forgotten Tower · Upper-floor remains",
+      "calculator_boundary": "",
+      "effect_scope": "cosmic_disease",
+      "acquisition_count": 1,
+      "acquisition_locations": [
+        {
+          "region": "Forgotten Tower",
+          "landmark": "Upper-floor remains",
+          "source_type": "night-quest-reward",
+          "route": "Collect Depleted Gland (Withered Shoals/Nameless Pass), Thawed Gland (Conquered Temple/Valley of the Revered), and Faded Gland (Faded Citadel/Citadel Annex); call Night through Thestus and offer all three at the upper-floor remains.",
+          "repeatable": false
+        }
+      ]
+    }
+  ],
+  "tracking": {
+    "owned_count": "Current inventory or usable quantity.",
+    "found_count": "Lifetime cumulative finds used to unlock familiarity stages.",
+    "active_slot": "The equipped active pickup and its usable stage effect.",
+    "passive_slot": "The equipped passive pickup and its always-equipped stage effect."
+  },
+  "boundaries": [
+    "Owned count and lifetime found count are separate values.",
+    "Legendary Tar and Revered Gland healing increments are not calculated until their custom formulas are verified.",
+    "Weltcap's final proportional passive cap is not extrapolated beyond the authored stage value.",
+    "Named retail routes and landmarks are published; numeric coordinates are not fabricated where the source supplies route text only."
+  ],
+  "location_record_count": 52
+}

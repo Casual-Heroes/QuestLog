@@ -1,142 +1,143 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
-{% block title %}My Runs | QuestLog{% endblock %}
+{% block title %}Your Journeys | QuestLog{% endblock %}
 
 {% block web_content %}
-<div class="max-w-2xl mx-auto px-3 py-4">
-  <div class="flex items-center gap-2 text-xs text-gray-600 mb-2">
-    <a href="/soulslike/" class="hover:text-gray-400 transition">SoulsLike Hub</a>
+<div class="journeys-page mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-9">
+  <div class="mb-3 flex items-center gap-2 text-xs text-neutral-400">
+    <a href="/soulslike/" class="transition hover:text-white">SoulsLike Hub</a>
     <span>/</span>
-    <span class="text-gray-500">My Runs</span>
-  </div>
-  <div class="flex items-center justify-between mb-4">
-    <h1 class="text-xl font-black text-white flex items-center gap-2">
-      <i class="fas fa-skull text-red-400 text-base"></i> My Collection Runs
-    </h1>
-    <a href="/soulslike/builder/" class="px-4 py-1.5 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded transition">
-      <i class="fas fa-plus mr-1"></i>New Run
-    </a>
+    <span class="text-white">Your Journeys</span>
   </div>
 
+  <header class="mb-8 flex flex-col gap-5 border-b border-neutral-800 pb-7 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <p class="text-[11px] font-black uppercase tracking-[0.2em] text-amber-400">Plan the build. Play the journey.</p>
+      <h1 class="mt-2 text-3xl font-black text-white sm:text-5xl">Your Journeys</h1>
+      <p class="mt-3 max-w-2xl text-sm leading-6 text-neutral-300">Return to the character you are playing, see what is stopping you, and keep every victory connected to the build that earned it.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="/soulslike/intelligence/" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-xs font-black text-white transition hover:border-violet-500 hover:text-violet-200"><i class="fas fa-chart-line text-violet-300" aria-hidden="true"></i>Journey Reports</a>
+      <a href="/soulslike/builder/" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-plus" aria-hidden="true"></i>Plan a Journey</a>
+    </div>
+  </header>
+
   {% if run_tracking_available == False %}
-  <div class="mb-6 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4">
-    <p class="text-sm font-bold text-amber-300">Run tracking is not installed in this test environment yet.</p>
-    <p class="mt-1 text-xs leading-relaxed text-gray-400">The redesigned navigation is available for review. A reviewed schema-only migration is still required before TEST can create or display runs.</p>
-    <a href="/soulslike/builder/" class="mt-3 inline-flex items-center gap-2 rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-black transition hover:bg-amber-500">
-      <i class="fas fa-shield-halved"></i>Open Build Planner
-    </a>
+  <div class="mb-8 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-5">
+    <p class="text-sm font-black text-white">Your journey history is not available in this preview yet.</p>
+    <p class="mt-1 text-xs leading-relaxed text-neutral-300">You can still plan the build you want to take into your next playthrough.</p>
+    <a href="/soulslike/builder/" class="mt-4 inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-shield-halved" aria-hidden="true"></i>Open Build Planner</a>
   </div>
   {% endif %}
 
   {% if active_runs %}
-  <section class="mb-8">
-    <h2 class="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">
-      <i class="fas fa-circle-play text-green-500 mr-1"></i>Active Runs
-      <span class="ml-1 text-green-700">{{ active_runs|length }}</span>
-    </h2>
-    <div class="space-y-3">
+  <section class="mb-10" aria-labelledby="active-journeys-title">
+    <div class="mb-4 flex items-end justify-between gap-4">
+      <div>
+        <p class="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-400">Pick up where you left off</p>
+        <h2 id="active-journeys-title" class="mt-1 text-2xl font-black text-white">Active Journeys <span class="text-base text-neutral-400">{{ active_runs|length }}</span></h2>
+      </div>
+
+    </div>
+    <div class="space-y-4">
       {% for run in active_runs %}
-        {% include "questlog_web/partials/sl_personal_run_card.html" with run=run %}
+        {% include "questlog_web/partials/sl_personal_run_card.html" with run=run journey_primary=forloop.first %}
       {% endfor %}
     </div>
   </section>
+  {% elif run_tracking_available != False %}
+  <section class="journey-empty mb-10 rounded-2xl border border-neutral-800 p-7 text-center">
+    <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-amber-500/10 text-amber-300"><i class="fas fa-route" aria-hidden="true"></i></span>
+    <h2 class="mt-4 text-xl font-black text-white">Your next story starts with a build.</h2>
+    <p class="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-300">Choose a character idea, connect it to a save, and QuestLog will remember the journey from the first session onward.</p>
+    <a href="/soulslike/builder/" class="mt-5 inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 hover:bg-amber-400"><i class="fas fa-shield-halved" aria-hidden="true"></i>Choose a Build</a>
+  </section>
   {% endif %}
 
-  <!-- Builds without an active journey -->
   {% if idle_builds %}
-  <section class="mb-8">
-    <h2 class="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">
-      <i class="fas fa-shield-halved text-amber-500 mr-1"></i>Ready to Run
-      <span class="ml-1 text-gray-700">{{ idle_builds|length }}</span>
-    </h2>
-    <div class="space-y-2">
+  <section class="mb-10" aria-labelledby="next-journey-title">
+    <div class="mb-4">
+      <p class="text-[10px] font-black uppercase tracking-[0.18em] text-violet-300">The workshop</p>
+      <h2 id="next-journey-title" class="mt-1 text-2xl font-black text-white">Choose Your Next Journey</h2>
+      <p class="mt-2 text-sm text-neutral-300">These builds are ready to play, but they do not become journeys until you start one.</p>
+    </div>
+    <div class="grid gap-3 md:grid-cols-2">
       {% for b in idle_builds %}
-      <div class="flex items-center gap-3 bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-3">
+      <article class="journey-build flex items-center gap-4 rounded-xl border border-neutral-800 bg-neutral-900/80 p-4">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-neutral-700 bg-neutral-950 text-amber-300"><i class="fas fa-shield-halved" aria-hidden="true"></i></span>
         <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 mb-0.5">
-            <span class="text-[10px] px-1.5 py-0.5 rounded bg-neutral-700 text-gray-400 font-bold">{{ b.game_label }}</span>
-            {% if b.playstyle %}<span class="text-[10px] text-gray-600">{{ b.playstyle }}</span>{% endif %}
-            {% if b.is_public %}<span class="text-[10px] text-green-700 font-semibold">Public</span>{% else %}<span class="text-[10px] text-gray-700">Private</span>{% endif %}
-          </div>
+          <p class="text-[10px] font-black uppercase tracking-wider text-neutral-400">{{ b.game_label }}{% if b.playstyle %} · {{ b.playstyle }}{% endif %}</p>
           <p class="text-white text-sm font-semibold truncate">{{ b.name }}</p>
-          <p class="text-gray-600 text-[11px]">Lv. {{ b.level }}</p>
+          <p class="mt-0.5 text-[11px] text-neutral-300">Level {{ b.level }} · {% if b.is_public %}Shared with QuestLog{% else %}Private{% endif %}</p>
         </div>
-        <div class="flex items-center gap-2 flex-shrink-0">
-          <a href="/soulslike/builder/?load={{ b.share_token }}" class="text-xs text-gray-500 hover:text-gray-300 transition px-2 py-1.5 rounded-lg hover:bg-neutral-800">
-            <i class="fas fa-pen"></i>
-          </a>
+        <div class="flex shrink-0 items-center gap-2">
+          <a href="/soulslike/builder/?load={{ b.share_token }}&game={% if b.game_mode == 'err' %}err{% else %}elden_ring{% endif %}" aria-label="Edit {{ b.name }}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-white transition hover:border-neutral-500"><i class="fas fa-pen" aria-hidden="true"></i></a>
           <button data-csp-click="quickStartRun('{{ b.id }}', '{{ b.name|escapejs }}', '{{ b.game }}', '{{ b.game_mode }}')"
-                  class="px-3 py-1.5 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded-lg transition">
-            <i class="fas fa-play mr-1"></i>Start Run
+                  class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-black text-white transition hover:bg-emerald-500">
+            <i class="fas fa-play mr-1" aria-hidden="true"></i>Start Journey
           </button>
         </div>
-      </div>
+      </article>
       {% endfor %}
     </div>
   </section>
   {% endif %}
 
   {% if completed_runs %}
-  <section class="mb-8">
-    <h2 class="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">
-      <i class="fas fa-circle-check text-gray-500 mr-1"></i>Completed Runs
-      <span class="ml-1 text-gray-700">{{ completed_runs|length }}</span>
-    </h2>
-    <div class="space-y-3">
+  <section class="mb-8" aria-labelledby="completed-journeys-title">
+    <div class="mb-4">
+      <p class="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">The stories you finished</p>
+      <h2 id="completed-journeys-title" class="mt-1 text-2xl font-black text-white">Completed Journeys <span class="text-base text-neutral-400">{{ completed_runs|length }}</span></h2>
+    </div>
+    <div class="grid gap-4 xl:grid-cols-2">
       {% for run in completed_runs %}
-        {% include "questlog_web/partials/sl_personal_run_card.html" with run=run %}
+        {% include "questlog_web/partials/sl_personal_run_card.html" with run=run journey_primary=False %}
       {% endfor %}
     </div>
   </section>
   {% endif %}
 
   {% if run_tracking_available != False and not active_runs and not completed_runs and not idle_builds %}
-  <div class="text-center py-10 text-gray-600">
-    <i class="fas fa-scroll text-4xl mb-4 block"></i>
-    <p class="text-lg font-semibold mb-2">No runs yet</p>
-    <p class="text-sm mb-6">Plan a build, then start its first run.</p>
-    <a href="/soulslike/builder/" class="px-6 py-2.5 bg-green-700 hover:bg-green-600 text-white text-sm font-bold rounded-lg transition">
-      <i class="fas fa-shield-halved mr-1"></i>Open Build Planner
-    </a>
-  </div>
+  <div class="py-6 text-center text-neutral-300"><p class="text-sm">No saved builds or journeys yet.</p></div>
   {% endif %}
-
 </div>
 
 {% include "questlog_web/partials/sl_run_delete_modal.html" %}
 
-<!-- Quick Start Run Modal -->
+<!-- Quick Start Journey Modal -->
 <div id="quick-run-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70">
   <div class="bg-neutral-900 border border-neutral-700 rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-5">
     <h2 class="text-white font-bold mb-1 flex items-center gap-2">
       <i class="fas fa-skull text-amber-500 text-sm"></i>
-      Start Run
+      Start Journey
     </h2>
-    <p class="text-gray-500 text-xs mb-4" id="qr-build-name"></p>
+    <p class="text-neutral-300 text-xs mb-4" id="qr-build-name"></p>
 
     <div class="space-y-3">
       <!-- Spoiler mode -->
       <div>
-        <label class="text-xs text-gray-400 uppercase tracking-wider block mb-1.5">Spoiler Mode</label>
+        <label class="text-xs text-white uppercase tracking-wider block mb-1.5">Spoiler Mode</label>
         <div class="flex gap-2">
-          <button class="qr-spoiler-btn flex-1 py-1.5 text-xs rounded-lg border border-neutral-700 text-gray-400 hover:border-amber-600 hover:text-white transition active-spoiler" data-mode="blind">
+          <button class="qr-spoiler-btn flex-1 py-1.5 text-xs rounded-lg border border-neutral-700 text-neutral-200 hover:border-amber-600 hover:text-white transition active-spoiler" data-mode="blind">
             <i class="fas fa-eye-slash mr-1"></i>Blind
           </button>
-          <button class="qr-spoiler-btn flex-1 py-1.5 text-xs rounded-lg border border-neutral-700 text-gray-400 hover:border-amber-600 hover:text-white transition" data-mode="region">
+          <button class="qr-spoiler-btn flex-1 py-1.5 text-xs rounded-lg border border-neutral-700 text-neutral-200 hover:border-amber-600 hover:text-white transition" data-mode="region">
             <i class="fas fa-map-marker-alt mr-1"></i>Region
           </button>
-          <button class="qr-spoiler-btn flex-1 py-1.5 text-xs rounded-lg border border-neutral-700 text-gray-400 hover:border-amber-600 hover:text-white transition" data-mode="full">
+          <button class="qr-spoiler-btn flex-1 py-1.5 text-xs rounded-lg border border-neutral-700 text-neutral-200 hover:border-amber-600 hover:text-white transition" data-mode="full">
             <i class="fas fa-map mr-1"></i>Full
           </button>
         </div>
       </div>
+
+      <label id="qr-cycle-field" class="block"><span class="text-xs font-black uppercase tracking-wider text-white">Journey cycle</span><select id="qr-journey-cycle" class="mt-1.5 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm font-bold text-white"><option value="0">New Game</option>{% for level in '1234567'|make_list %}<option value="{{ level }}">NG+{{ level }}</option>{% endfor %}</select><small class="mt-1 block text-[11px] leading-4 text-neutral-400">Applies the selected game's verified enemy scaling.</small></label>
 
       <!-- Hardcore toggle -->
       <div>
         <label class="flex items-center gap-3 cursor-pointer p-2.5 rounded-lg border border-neutral-700 hover:border-red-800/50 transition" data-csp-click="toggleQrHc()">
           <div class="flex-1">
             <p class="text-white text-xs font-semibold">Hardcore Mode</p>
-            <p class="text-gray-600 text-[10px]">First death ends the run permanently</p>
+            <p class="text-neutral-300 text-[10px]">First death ends the journey permanently</p>
           </div>
           <div id="qr-hc-indicator" class="w-9 h-5 rounded-full bg-neutral-700 relative transition-colors duration-200 flex-shrink-0">
             <div id="qr-hc-knob" class="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-neutral-500 transition-transform duration-200"></div>
@@ -146,10 +147,10 @@
     </div>
 
     <div class="flex gap-2 justify-end mt-5">
-      <button data-csp-click="closeQrModal()" class="px-4 py-2 text-xs text-gray-400 hover:text-white transition">Cancel</button>
+      <button data-csp-click="closeQrModal()" class="px-4 py-2 text-xs text-neutral-200 hover:text-white transition">Cancel</button>
       <button id="qr-confirm-btn" data-csp-click="confirmQuickRun()"
               class="px-5 py-2 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded-lg transition">
-        <i class="fas fa-play mr-1"></i>Start Run
+        <i class="fas fa-play mr-1"></i>Start Journey
       </button>
     </div>
   </div>
@@ -157,6 +158,106 @@
 
 <style nonce="{{ request.csp_nonce }}">
 .active-spoiler { border-color: #92400e; color: #fbbf24; background: rgba(180,83,9,0.15); }
+.journeys-page { color: #fff; }
+.journey-card {
+  position: relative;
+  overflow: visible;
+  border: 1px solid #292524;
+  border-radius: 1rem;
+  background: linear-gradient(145deg, rgba(23,23,23,.98), rgba(10,10,10,.98));
+  box-shadow: 0 18px 45px rgba(0,0,0,.22);
+}
+.journey-card-primary { border-color: rgba(245,158,11,.34); }
+.journey-card.is-featured { box-shadow: 0 0 0 1px rgba(245,158,11,.12), 0 18px 45px rgba(0,0,0,.3); }
+.journey-card-glow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.journey-card-glow::after {
+  content: "";
+  position: absolute;
+  width: 25rem;
+  height: 25rem;
+  right: -13rem;
+  top: -17rem;
+  border-radius: 999px;
+  background: rgba(245,158,11,.09);
+  filter: blur(16px);
+}
+.journey-status,
+.journey-game,
+.journey-home-label,
+.journey-evidence {
+  display: inline-flex;
+  align-items: center;
+  gap: .38rem;
+  border-radius: 999px;
+  padding: .3rem .6rem;
+  font-size: .625rem;
+  font-weight: 900;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.journey-status.is-active { border: 1px solid rgba(52,211,153,.35); background: rgba(6,78,59,.26); color: #a7f3d0; }
+.journey-status.is-complete { border: 1px solid #404040; background: #171717; color: #e5e5e5; }
+.journey-status-dot { width: .42rem; height: .42rem; border-radius: 999px; background: #34d399; box-shadow: 0 0 0 .2rem rgba(52,211,153,.13); }
+.journey-game { border: 1px solid #404040; background: rgba(23,23,23,.8); color: #f5f5f5; }
+.journey-game.is-err { border-color: rgba(167,139,250,.42); color: #ddd6fe; }
+.journey-game.is-nrftw { border-color: rgba(251,113,133,.42); color: #fecdd3; }
+.journey-game.is-ms2 { border-color: rgba(248,113,113,.42); color: #fecaca; }
+.journey-home-label { color: #fcd34d; }
+.journey-focus { border-left: 3px solid #34d399; border-radius: .75rem; background: rgba(5,46,22,.2); padding: 1rem; }
+.journey-focus.is-wall { border-left-color: #fb7185; background: linear-gradient(90deg, rgba(76,5,25,.34), rgba(23,23,23,.5)); }
+.journey-evidence { border: 1px solid #525252; color: #e5e5e5; }
+.journey-evidence.is-useful { border-color: rgba(251,191,36,.4); color: #fde68a; }
+.journey-evidence.is-strong { border-color: rgba(52,211,153,.4); color: #a7f3d0; }
+.journey-metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); border-block: 1px solid #262626; }
+.journey-metrics > div { min-width: 0; padding: .85rem .5rem .85rem 0; }
+.journey-metrics strong { display: block; margin-top: .2rem; color: #fff; font-size: 1rem; line-height: 1.2; }
+.journey-metrics strong small { color: #a3a3a3; font-size: .72rem; font-weight: 800; }
+.journey-metric-label { display: block; color: #d4d4d4; font-size: .625rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.journey-actions { border-top: 1px solid #262626; background: rgba(10,10,10,.62); border-radius: 0 0 1rem 1rem; }
+.journey-primary-action,
+.journey-secondary-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  border-radius: .55rem;
+  padding: .65rem .9rem;
+  font-size: .72rem;
+  font-weight: 900;
+  transition: .16s ease;
+}
+.journey-primary-action { background: #f59e0b; color: #171717; }
+.journey-primary-action:hover { background: #fbbf24; }
+.journey-secondary-action { border: 1px solid #404040; background: #171717; color: #fff; }
+.journey-secondary-action:hover { border-color: #737373; background: #262626; }
+.journey-more summary { display: inline-flex; cursor: pointer; list-style: none; align-items: center; gap: .4rem; border-radius: .55rem; border: 1px solid #404040; padding: .62rem .78rem; color: #fff; font-size: .7rem; font-weight: 800; }
+.journey-more summary::-webkit-details-marker { display: none; }
+.journey-more-menu { position: absolute; z-index: 20; right: 0; bottom: calc(100% + .5rem); min-width: 13rem; overflow: hidden; border: 1px solid #404040; border-radius: .7rem; background: #171717; box-shadow: 0 16px 40px rgba(0,0,0,.55); }
+.journey-more:not([open]) .journey-more-menu { display: none; }
+.journey-more-menu a,
+.journey-more-menu button { display: flex; width: 100%; align-items: center; gap: .6rem; padding: .72rem .85rem; color: #f5f5f5; text-align: left; font-size: .72rem; font-weight: 700; transition: background .15s; }
+.journey-more-menu a:hover,
+.journey-more-menu button:hover { background: #262626; }
+.journey-more-menu .is-danger { color: #fda4af; }
+.journey-empty { background: radial-gradient(circle at top, rgba(245,158,11,.08), rgba(10,10,10,.35) 58%); }
+.journey-build { transition: border-color .16s, transform .16s; }
+.journey-build:hover { border-color: #525252; transform: translateY(-1px); }
+@media (min-width: 640px) {
+  .journey-metrics { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .journey-metrics > div + div { border-left: 1px solid #262626; padding-left: 1rem; }
+}
+@media (max-width: 639px) {
+  .journey-more,
+  .journey-more summary { width: 100%; }
+  .journey-more summary { justify-content: center; }
+  .journey-more-menu { left: 0; right: auto; width: 100%; }
+}
 </style>
 
 <script nonce="{{ request.csp_nonce }}">
@@ -172,6 +273,8 @@ function quickStartRun(buildId, buildName, game, gameMode) {
   _qrGameMode = gameMode;
   _qrSpoiler = 'blind';
   _qrHc = false;
+  document.getElementById('qr-journey-cycle').value = '0';
+  document.getElementById('qr-cycle-field').classList.toggle('hidden', !['elden_ring','err'].includes(game));
   document.getElementById('qr-build-name').textContent = buildName;
   // Reset spoiler buttons
   document.querySelectorAll('.qr-spoiler-btn').forEach(function(b) {
@@ -184,7 +287,7 @@ function quickStartRun(buildId, buildName, game, gameMode) {
   cspSetStyle(knob, 'transform', 'translateX(0)');
   knob.className = 'absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-neutral-500 transition-transform duration-200';
   var btn = document.getElementById('qr-confirm-btn');
-  btn.innerHTML = '<i class="fas fa-play mr-1"></i>Start Run';
+  btn.innerHTML = '<i class="fas fa-play mr-1"></i>Start Journey';
   btn.className = 'px-5 py-2 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded-lg transition';
   document.getElementById('quick-run-modal').classList.remove('hidden');
 }
@@ -213,7 +316,7 @@ function toggleQrHc() {
     ind.classList.replace('bg-red-700', 'bg-neutral-700');
     knob.classList.replace('bg-white', 'bg-neutral-500');
     cspSetStyle(knob, 'transform', 'translateX(0)');
-    btn.innerHTML = '<i class="fas fa-play mr-1"></i>Start Run';
+    btn.innerHTML = '<i class="fas fa-play mr-1"></i>Start Journey';
     btn.className = 'px-5 py-2 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded-lg transition';
   }
 }
@@ -255,7 +358,7 @@ document.querySelectorAll('.js-feature-run').forEach(function(button) {
 
 function confirmQuickRun() {
   var btn = document.getElementById('qr-confirm-btn');
-  btn.disabled = true; btn.textContent = 'Starting...';
+  btn.disabled = true; btn.textContent = 'Starting journey...';
   csrfFetch('/api/soulslike/session/create/', {
     method: 'POST',
     body: JSON.stringify({
@@ -263,6 +366,7 @@ function confirmQuickRun() {
       build_name:  document.getElementById('qr-build-name').textContent,
       game:        _qrGame,
       game_mode:   _qrGameMode,
+      journey_cycle: parseInt(document.getElementById('qr-journey-cycle').value || '0'),
       timing_mode: 'listener',
       spoiler_mode: _qrSpoiler,
       is_hardcore: _qrHc ? 1 : 0,
@@ -273,12 +377,12 @@ function confirmQuickRun() {
       window.location.href = d.manage_url || '/soulslike/runs/';
     } else {
       btn.disabled = false;
-      btn.innerHTML = '<i class="fas fa-play mr-1"></i>Start Run';
+      btn.innerHTML = '<i class="fas fa-play mr-1"></i>Start Journey';
       alert(d.error || 'Failed to start run');
     }
   }).catch(function(){
     btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-play mr-1"></i>Start Run';
+    btn.innerHTML = '<i class="fas fa-play mr-1"></i>Start Journey';
   });
 }
 </script>

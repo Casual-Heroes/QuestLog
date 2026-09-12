@@ -223,15 +223,29 @@ def api_profile_update(request):
             val = (data['revolt_url'] or '').strip()[:500]
             if not val:
                 user.revolt_url = None
-            elif val.startswith('https://'):
-                user.revolt_url = val
+            else:
+                from .views_discovery import _validate_creator_url
+                clean_url = _validate_creator_url(
+                    val, ('stoat.chat', 'stoat.gg', 'revolt.chat')
+                )
+                if not clean_url:
+                    return JsonResponse({
+                        'error': 'Use a valid Stoat invite link from stoat.chat or stoat.gg.'
+                    }, status=400)
+                user.revolt_url = clean_url
 
         if 'root_url' in data:
             val = (data['root_url'] or '').strip()[:500]
             if not val:
                 user.root_url = None
-            elif val.startswith('https://'):
-                user.root_url = val
+            else:
+                from .views_discovery import _validate_creator_url
+                clean_url = _validate_creator_url(val, ('rootapp.gg', 'root.gg'))
+                if not clean_url:
+                    return JsonResponse({
+                        'error': 'Use a valid Root invite link from rootapp.gg.'
+                    }, status=400)
+                user.root_url = clean_url
 
         if 'allow_discovery' in data:
             user.allow_discovery = bool(data['allow_discovery'])
@@ -248,7 +262,12 @@ def api_profile_update(request):
                     community = db.query(WebCommunity).filter_by(
                         id=cid, is_active=True, network_status='approved'
                     ).first()
-                    if community:
+                    community_platform = (
+                        community.platform.value
+                        if community and hasattr(community.platform, 'value')
+                        else (community.platform if community else None)
+                    )
+                    if community and community_platform != 'matrix':
                         if db.query(WebCommunityMember).filter_by(user_id=user.id, community_id=cid).first():
                             allowed = True
                         elif db.query(WebCommunity).filter_by(id=cid, owner_id=user.id).first():
@@ -658,6 +677,7 @@ def api_privacy_data_summary(request):
                 'Posts, comments, likes, follows',
                 'Notification history',
                 'Gaming preferences (genres, platforms, playstyle)',
+                'Legacy history receipts linked to your QuestLog activity',
             ],
             'not_stored': [
                 'Passwords in plaintext (stored as PBKDF2 hashes via Django auth)',
@@ -687,6 +707,12 @@ def api_privacy_export(request):
         notifications = db.query(WebNotification).filter_by(user_id=user.id).all()
         blocks = db.query(WebUserBlock).filter_by(blocker_id=user.id).all()
         communities = db.query(WebCommunityMember).filter_by(user_id=user.id).all()
+        legacy_records = db.execute(sa_text("""
+            SELECT record_type, source_type, source_id, title, summary,
+                   game_name, record_url, legacy_points, occurred_at, is_public
+            FROM web_legacy_records WHERE user_id=:user_id
+            ORDER BY occurred_at DESC, id DESC
+        """), {'user_id': user.id}).mappings().all()
 
         export_data = {
             'export_date': int(time.time()),
@@ -753,6 +779,18 @@ def api_privacy_export(request):
                 'role': m.role,
                 'joined_at': m.joined_at,
             } for m in communities],
+            'legacy_history': [{
+                'record_type': row['record_type'],
+                'source_type': row['source_type'],
+                'source_id': row['source_id'],
+                'title': row['title'],
+                'summary': row['summary'],
+                'game_name': row['game_name'],
+                'record_url': row['record_url'],
+                'legacy_points': row['legacy_points'],
+                'occurred_at': row['occurred_at'],
+                'is_public': bool(row['is_public']),
+            } for row in legacy_records],
             'notification_count': len(notifications),
         }
 
@@ -838,6 +876,11 @@ def api_privacy_delete(request):
         db.query(WebLFGMember).filter_by(user_id=user_id).delete(synchronize_session=False)
         db.query(WebRaffleEntry).filter_by(user_id=user_id).delete(synchronize_session=False)
         db.query(WebCreatorProfile).filter_by(user_id=user_id).delete(synchronize_session=False)
+        # Phase 5 Legacy history is deliberately durable during normal content
+        # lifecycle changes, but never survives account deletion.
+        db.execute(sa_text(
+            "DELETE FROM web_legacy_records WHERE user_id=:user_id"
+        ), {'user_id': user_id})
         db.query(WebUser).filter_by(id=user_id).delete(synchronize_session=False)
 
         db.commit()

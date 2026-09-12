@@ -1,0 +1,578 @@
+{
+  "dataset": "remnant2_world_and_player_scaling",
+  "schema_version": 1,
+  "game_id": "remnant-2",
+  "steam_build_id": "16320528",
+  "generated_at": "2026-09-07T14:14:53+00:00",
+  "world_level_input": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": null
+  },
+  "shared_character_coefficients": {
+    "uber_graph_frame": {},
+    "damage_scalar_per_level": 0.035,
+    "damage_scalar_per_level_inc": 0.025,
+    "damage_scalar_per_level_exp": 0.93,
+    "damage_scalar_per_player": 0.1,
+    "health_scalar_per_level": 0.12,
+    "health_scalar_per_level_inc": 0.028,
+    "health_scalar_per_level_exp": 1.005,
+    "health_scalar_per_player": 0.25,
+    "experience_value": -1.0,
+    "experience_scalar_exp": 1.0
+  },
+  "computed_stat_profiles": [
+    {
+      "id": "aberration",
+      "class": "Character_Aberration_ComputedStats",
+      "overrides": {
+        "health_scalar_per_player": 0.85,
+        "experience_value": 0.0
+      },
+      "resolved_coefficients": {
+        "uber_graph_frame": {},
+        "damage_scalar_per_level": 0.035,
+        "damage_scalar_per_level_inc": 0.025,
+        "damage_scalar_per_level_exp": 0.93,
+        "damage_scalar_per_player": 0.1,
+        "health_scalar_per_level": 0.12,
+        "health_scalar_per_level_inc": 0.028,
+        "health_scalar_per_level_exp": 1.005,
+        "health_scalar_per_player": 0.85,
+        "experience_value": 0.0,
+        "experience_scalar_exp": 1.0
+      },
+      "provenance": {
+        "source_package": "/Game/Characters/Common/Character_Aberration_ComputedStats",
+        "source_export": "Remnant2/Content/Characters/Common/Character_Aberration_ComputedStats.json",
+        "source_sha256": "51adad87da251362acc739897ae1304041a426ed398cf736da3b607aec72fcec",
+        "steam_build_id": "16320528"
+      }
+    },
+    {
+      "id": "base",
+      "class": "Character_Base_ComputedStats",
+      "overrides": {},
+      "resolved_coefficients": {
+        "uber_graph_frame": {},
+        "damage_scalar_per_level": 0.035,
+        "damage_scalar_per_level_inc": 0.025,
+        "damage_scalar_per_level_exp": 0.93,
+        "damage_scalar_per_player": 0.1,
+        "health_scalar_per_level": 0.12,
+        "health_scalar_per_level_inc": 0.028,
+        "health_scalar_per_level_exp": 1.005,
+        "health_scalar_per_player": 0.25,
+        "experience_value": -1.0,
+        "experience_scalar_exp": 1.0
+      },
+      "provenance": {
+        "source_package": "/Game/Characters/Common/Character_Base_ComputedStats",
+        "source_export": "Remnant2/Content/Characters/Common/Character_Base_ComputedStats.json",
+        "source_sha256": "17558665deb30af114a3f426713f22d67ac8809f0b93d75dfa0a86365e4484ed",
+        "steam_build_id": "16320528"
+      }
+    },
+    {
+      "id": "boss",
+      "class": "Character_Boss_ComputedStats",
+      "overrides": {
+        "health_scalar_per_player": 0.8500000238418579,
+        "experience_value": 0.0
+      },
+      "resolved_coefficients": {
+        "uber_graph_frame": {},
+        "damage_scalar_per_level": 0.035,
+        "damage_scalar_per_level_inc": 0.025,
+        "damage_scalar_per_level_exp": 0.93,
+        "damage_scalar_per_player": 0.1,
+        "health_scalar_per_level": 0.12,
+        "health_scalar_per_level_inc": 0.028,
+        "health_scalar_per_level_exp": 1.005,
+        "health_scalar_per_player": 0.8500000238418579,
+        "experience_value": 0.0,
+        "experience_scalar_exp": 1.0
+      },
+      "provenance": {
+        "source_package": "/Game/Characters/Common/Character_Boss_ComputedStats",
+        "source_export": "Remnant2/Content/Characters/Common/Character_Boss_ComputedStats.json",
+        "source_sha256": "3dfb9ba0760bb86649d0015291459a52a7f42fccfd1e550153415417cb1ea0bb",
+        "steam_build_id": "16320528"
+      }
+    },
+    {
+      "id": "brute",
+      "class": "Character_Brute_ComputedStats",
+      "overrides": {
+        "health_scalar_per_player": 0.5
+      },
+      "resolved_coefficients": {
+        "uber_graph_frame": {},
+        "damage_scalar_per_level": 0.035,
+        "damage_scalar_per_level_inc": 0.025,
+        "damage_scalar_per_level_exp": 0.93,
+        "damage_scalar_per_player": 0.1,
+        "health_scalar_per_level": 0.12,
+        "health_scalar_per_level_inc": 0.028,
+        "health_scalar_per_level_exp": 1.005,
+        "health_scalar_per_player": 0.5,
+        "experience_value": -1.0,
+        "experience_scalar_exp": 1.0
+      },
+      "provenance": {
+        "source_package": "/Game/Characters/Common/Character_Brute_ComputedStats",
+        "source_export": "Remnant2/Content/Characters/Common/Character_Brute_ComputedStats.json",
+        "source_sha256": "0545a5743c1f57c34fe57fffc2bc4b5bfaa280269f88ac9d3df8e138433bdd85",
+        "steam_build_id": "16320528"
+      }
+    },
+    {
+      "id": "companion",
+      "class": "Character_Companion_ComputedStats",
+      "overrides": {
+        "uber_graph_frame": {}
+      },
+      "resolved_coefficients": {
+        "uber_graph_frame": {},
+        "damage_scalar_per_level": 0.035,
+        "damage_scalar_per_level_inc": 0.025,
+        "damage_scalar_per_level_exp": 0.93,
+        "damage_scalar_per_player": 0.1,
+        "health_scalar_per_level": 0.12,
+        "health_scalar_per_level_inc": 0.028,
+        "health_scalar_per_level_exp": 1.005,
+        "health_scalar_per_player": 0.25,
+        "experience_value": -1.0,
+        "experience_scalar_exp": 1.0
+      },
+      "provenance": {
+        "source_package": "/Game/Characters/Common/Character_Companion_ComputedStats",
+        "source_export": "Remnant2/Content/Characters/Common/Character_Companion_ComputedStats.json",
+        "source_sha256": "96cf01e59957660131987edd484fad6291c22cdecb11538b95b8c019f51bf2c9",
+        "steam_build_id": "16320528"
+      }
+    },
+    {
+      "id": "critter",
+      "class": "Character_Critter_ComputedStats",
+      "overrides": {},
+      "resolved_coefficients": {
+        "uber_graph_frame": {},
+        "damage_scalar_per_level": 0.035,
+        "damage_scalar_per_level_inc": 0.025,
+        "damage_scalar_per_level_exp": 0.93,
+        "damage_scalar_per_player": 0.1,
+        "health_scalar_per_level": 0.12,
+        "health_scalar_per_level_inc": 0.028,
+        "health_scalar_per_level_exp": 1.005,
+        "health_scalar_per_player": 0.25,
+        "experience_value": -1.0,
+        "experience_scalar_exp": 1.0
+      },
+      "provenance": {
+        "source_package": "/Game/Characters/Common/Character_Critter_ComputedStats",
+        "source_export": "Remnant2/Content/Characters/Common/Character_Critter_ComputedStats.json",
+        "source_sha256": "1eaa88f551dcd486f033627527685497d113d28a3b19bf83681bbd1bcb47e14d",
+        "steam_build_id": "16320528"
+      }
+    },
+    {
+      "id": "elite",
+      "class": "Character_Elite_ComputedStats",
+      "overrides": {
+        "health_scalar_per_player": 0.5
+      },
+      "resolved_coefficients": {
+        "uber_graph_frame": {},
+        "damage_scalar_per_level": 0.035,
+        "damage_scalar_per_level_inc": 0.025,
+        "damage_scalar_per_level_exp": 0.93,
+        "damage_scalar_per_player": 0.1,
+        "health_scalar_per_level": 0.12,
+        "health_scalar_per_level_inc": 0.028,
+        "health_scalar_per_level_exp": 1.005,
+        "health_scalar_per_player": 0.5,
+        "experience_value": -1.0,
+        "experience_scalar_exp": 1.0
+      },
+      "provenance": {
+        "source_package": "/Game/Characters/Common/Character_Elite_ComputedStats",
+        "source_export": "Remnant2/Content/Characters/Common/Character_Elite_ComputedStats.json",
+        "source_sha256": "849586724b2d98982d790d4dfff878e6796d6b71c39dcc30dd34c24287db16b3",
+        "steam_build_id": "16320528"
+      }
+    },
+    {
+      "id": "minion",
+      "class": "Character_Minion_ComputedStats",
+      "overrides": {
+        "uber_graph_frame": {},
+        "damage_scalar_per_level": 0.0,
+        "damage_scalar_per_level_inc": 0.0,
+        "damage_scalar_per_level_exp": 1.0,
+        "damage_scalar_per_player": 0.0,
+        "health_scalar_per_level": 0.0,
+        "health_scalar_per_level_inc": 0.0,
+        "health_scalar_per_level_exp": 0.0,
+        "health_scalar_per_player": 0.0
+      },
+      "resolved_coefficients": {
+        "uber_graph_frame": {},
+        "damage_scalar_per_level": 0.0,
+        "damage_scalar_per_level_inc": 0.0,
+        "damage_scalar_per_level_exp": 1.0,
+        "damage_scalar_per_player": 0.0,
+        "health_scalar_per_level": 0.0,
+        "health_scalar_per_level_inc": 0.0,
+        "health_scalar_per_level_exp": 0.0,
+        "health_scalar_per_player": 0.0,
+        "experience_value": -1.0,
+        "experience_scalar_exp": 1.0
+      },
+      "provenance": {
+        "source_package": "/Game/Characters/Common/Character_Minion_ComputedStats",
+        "source_export": "Remnant2/Content/Characters/Common/Character_Minion_ComputedStats.json",
+        "source_sha256": "bd1abf71769303cdeb0418e139bfeb67dbb9311527d98e64f6aeee56d5aac06b",
+        "steam_build_id": "16320528"
+      }
+    },
+    {
+      "id": "soldier",
+      "class": "Character_Soldier_ComputedStats",
+      "overrides": {},
+      "resolved_coefficients": {
+        "uber_graph_frame": {},
+        "damage_scalar_per_level": 0.035,
+        "damage_scalar_per_level_inc": 0.025,
+        "damage_scalar_per_level_exp": 0.93,
+        "damage_scalar_per_player": 0.1,
+        "health_scalar_per_level": 0.12,
+        "health_scalar_per_level_inc": 0.028,
+        "health_scalar_per_level_exp": 1.005,
+        "health_scalar_per_player": 0.25,
+        "experience_value": -1.0,
+        "experience_scalar_exp": 1.0
+      },
+      "provenance": {
+        "source_package": "/Game/Characters/Common/Character_Soldier_ComputedStats",
+        "source_export": "Remnant2/Content/Characters/Common/Character_Soldier_ComputedStats.json",
+        "source_sha256": "8a26056f8bb046e0499a03458dc4325bbf2dc1f97e76b869792761cf4d2d8c9c",
+        "steam_build_id": "16320528"
+      }
+    },
+    {
+      "id": "super_aberration",
+      "class": "Character_Super_Aberration_ComputedStats",
+      "overrides": {
+        "health_scalar_per_player": 0.75,
+        "experience_value": 0.0
+      },
+      "resolved_coefficients": {
+        "uber_graph_frame": {},
+        "damage_scalar_per_level": 0.035,
+        "damage_scalar_per_level_inc": 0.025,
+        "damage_scalar_per_level_exp": 0.93,
+        "damage_scalar_per_player": 0.1,
+        "health_scalar_per_level": 0.12,
+        "health_scalar_per_level_inc": 0.028,
+        "health_scalar_per_level_exp": 1.005,
+        "health_scalar_per_player": 0.75,
+        "experience_value": 0.0,
+        "experience_scalar_exp": 1.0
+      },
+      "provenance": {
+        "source_package": "/Game/Characters/Common/Character_Super_Aberration_ComputedStats",
+        "source_export": "Remnant2/Content/Characters/Common/Character_Super_Aberration_ComputedStats.json",
+        "source_sha256": "e0271f6e8a95aef672f103e4cf9b3285b76361bcfd5f22adb5de8bd17e214781",
+        "steam_build_id": "16320528"
+      }
+    },
+    {
+      "id": "swarm",
+      "class": "Character_Swarm_ComputedStats",
+      "overrides": {},
+      "resolved_coefficients": {
+        "uber_graph_frame": {},
+        "damage_scalar_per_level": 0.035,
+        "damage_scalar_per_level_inc": 0.025,
+        "damage_scalar_per_level_exp": 0.93,
+        "damage_scalar_per_player": 0.1,
+        "health_scalar_per_level": 0.12,
+        "health_scalar_per_level_inc": 0.028,
+        "health_scalar_per_level_exp": 1.005,
+        "health_scalar_per_player": 0.25,
+        "experience_value": -1.0,
+        "experience_scalar_exp": 1.0
+      },
+      "provenance": {
+        "source_package": "/Game/Characters/Common/Character_Swarm_ComputedStats",
+        "source_export": "Remnant2/Content/Characters/Common/Character_Swarm_ComputedStats.json",
+        "source_sha256": "352c19b67b264dc33e224283e3c8a35390209afc2a1ebdf3d4f69969021a571d",
+        "steam_build_id": "16320528"
+      }
+    }
+  ],
+  "party_rows": [
+    {
+      "players": 1,
+      "multipliers": {
+        "enemy_health_scalar": 1.0,
+        "enemy_damage_scalar": 1.0,
+        "elite_health_scalar": 1.0,
+        "elite_damage_scalar": 1.0,
+        "brute_health_scalar": 1.0,
+        "brute_damage_scalar": 1.0,
+        "aberration_health_scalar": 1.0,
+        "aberration_damage_scalar": 1.0,
+        "mini_boss_health_scalar": 1.0,
+        "mini_boss_damage_scalar": 1.0,
+        "world_boss_health_scalar": 1.0,
+        "world_boss_damage_scalar": 1.0,
+        "spawn_quantity_scalar": 1.0,
+        "spawn_weight_scalar": 1.0,
+        "healing_scalar": 1.0,
+        "currency_scalar": 1.0,
+        "experience_scalar": 1.0,
+        "friendly_fire_damage_scalar": 1.0,
+        "player_status_damage_scalar": 1.0,
+        "player_blight_build_up_scalar": 1.0,
+        "consumable_drop_chance_scalar": 1.0,
+        "ammo_drop_chance_scalar": 1.0,
+        "gem_drop_chance_scalar": 1.0
+      }
+    },
+    {
+      "players": 2,
+      "multipliers": {
+        "enemy_health_scalar": 1.0,
+        "enemy_damage_scalar": 1.0,
+        "elite_health_scalar": 1.0,
+        "elite_damage_scalar": 1.0,
+        "brute_health_scalar": 1.0,
+        "brute_damage_scalar": 1.0,
+        "aberration_health_scalar": 1.0,
+        "aberration_damage_scalar": 1.0,
+        "mini_boss_health_scalar": 1.0,
+        "mini_boss_damage_scalar": 1.0,
+        "world_boss_health_scalar": 1.0,
+        "world_boss_damage_scalar": 1.0,
+        "spawn_quantity_scalar": 1.3300000429153442,
+        "spawn_weight_scalar": 1.5,
+        "healing_scalar": 1.0,
+        "currency_scalar": 1.0,
+        "experience_scalar": 1.0,
+        "friendly_fire_damage_scalar": 1.0,
+        "player_status_damage_scalar": 1.0,
+        "player_blight_build_up_scalar": 1.0,
+        "consumable_drop_chance_scalar": 1.0,
+        "ammo_drop_chance_scalar": 1.0,
+        "gem_drop_chance_scalar": 1.0
+      }
+    },
+    {
+      "players": 3,
+      "multipliers": {
+        "enemy_health_scalar": 1.0,
+        "enemy_damage_scalar": 1.0,
+        "elite_health_scalar": 1.0,
+        "elite_damage_scalar": 1.0,
+        "brute_health_scalar": 1.0,
+        "brute_damage_scalar": 1.0,
+        "aberration_health_scalar": 1.0,
+        "aberration_damage_scalar": 1.0,
+        "mini_boss_health_scalar": 1.0,
+        "mini_boss_damage_scalar": 1.0,
+        "world_boss_health_scalar": 1.0,
+        "world_boss_damage_scalar": 1.0,
+        "spawn_quantity_scalar": 1.659999966621399,
+        "spawn_weight_scalar": 1.75,
+        "healing_scalar": 1.0,
+        "currency_scalar": 1.0,
+        "experience_scalar": 1.0,
+        "friendly_fire_damage_scalar": 1.0,
+        "player_status_damage_scalar": 1.0,
+        "player_blight_build_up_scalar": 1.0,
+        "consumable_drop_chance_scalar": 1.0,
+        "ammo_drop_chance_scalar": 1.0,
+        "gem_drop_chance_scalar": 1.0
+      }
+    },
+    {
+      "players": 4,
+      "multipliers": {
+        "enemy_health_scalar": 1.0,
+        "enemy_damage_scalar": 1.0,
+        "elite_health_scalar": 1.0,
+        "elite_damage_scalar": 1.0,
+        "brute_health_scalar": 1.0,
+        "brute_damage_scalar": 1.0,
+        "aberration_health_scalar": 1.0,
+        "aberration_damage_scalar": 1.0,
+        "mini_boss_health_scalar": 1.0,
+        "mini_boss_damage_scalar": 1.0,
+        "world_boss_health_scalar": 1.0,
+        "world_boss_damage_scalar": 1.0,
+        "spawn_quantity_scalar": 2.0,
+        "spawn_weight_scalar": 1.600000023841858,
+        "healing_scalar": 1.0,
+        "currency_scalar": 1.0,
+        "experience_scalar": 1.0,
+        "friendly_fire_damage_scalar": 1.0,
+        "player_status_damage_scalar": 1.0,
+        "player_blight_build_up_scalar": 1.0,
+        "consumable_drop_chance_scalar": 1.0,
+        "ammo_drop_chance_scalar": 1.0,
+        "gem_drop_chance_scalar": 1.0
+      }
+    }
+  ],
+  "formulas": {
+    "scale_value_by_level": {
+      "pseudocode": "value=f32(value); inc=f32(inc); repeat max(level-1,0): value=f32(value+inc); inc=f32(inc*exp); return value",
+      "closed_form_note": "Do not substitute a closed form when exact parity is required; the game rounds both operations to binary32 each iteration."
+    },
+    "world_stat_scalar": "ScaleValueByLevel(level, 1, StatScalarPerLevel, 1) * ScaleValueByLevel(level, 1, StatScalarPerLevelInc, StatScalarPerLevelExp)",
+    "party_stat_scalar": "ScaleValueByLevel(num_players, 1, resolved_profile.StatScalarPerPlayer, 1)",
+    "difficulty_stat_scalar": "EnemyStatScalar * EncounterPrefixStatScalar",
+    "application_order": [
+      "base_stat",
+      "world_stat_scalar",
+      "party_stat_scalar",
+      "difficulty_stat_scalar"
+    ],
+    "scale_stat_behavior": "existing stat = f32(existing stat * scalar); AutoInitValue only controls insertion of a missing stat"
+  },
+  "power_level": {
+    "formula": "max(round((1.5 * equipment_level + archetype_level) / 2.5), equipment_level)",
+    "archetype_level": "sum of the highest active archetype levels (one before dual-archetype unlock, otherwise two)",
+    "equipment_level": "native weighted item-level result; the highest qualifying item receives weight 5 and every other qualifying item weight 1, divided by item_count + 4 and rounded",
+    "highest_item_level_weight": 5,
+    "builder_guidance": "Accept the character-screen Power Level as authoritative when the user's complete qualifying item inventory is unavailable; never derive it from only the currently equipped weapon."
+  },
+  "validation_fixtures": {
+    "nightweaver_apocalypse_world_21_four_players": {
+      "inputs": {
+        "base_health": 2600.0,
+        "base_damage": 40.0,
+        "level": 21,
+        "players": 4,
+        "profile": "boss",
+        "difficulty": "apocalypse",
+        "category": "world_boss"
+      },
+      "health": {
+        "world_linear_scalar": 3.399998664855957,
+        "world_curve_scalar": 1.5874152183532715,
+        "world_scalar": 5.397209644317627,
+        "party_scalar": 3.5500001907348633,
+        "difficulty_scalar": 4.125,
+        "total_scalar": 79.03539276123047,
+        "value_float32": 205492.015625,
+        "display_integer": 205492
+      },
+      "damage": {
+        "world_linear_scalar": 1.6999993324279785,
+        "world_curve_scalar": 1.2734862565994263,
+        "world_scalar": 2.1649258136749268,
+        "party_scalar": 1.3000000715255737,
+        "difficulty_scalar": 2.612499952316284,
+        "total_scalar": 7.352629661560059,
+        "value_float32": 294.1051940917969,
+        "display_integer": 294
+      },
+      "actor_binding": "/Game/World_Fae/Characters/Nightweaver/Blueprints/Char_Nightweaver -> Character_Boss_ComputedStats"
+    }
+  },
+  "implementation_status": {
+    "coefficients": "authoritative",
+    "party_spawn_scaling": "authoritative",
+    "world_level_evaluation_order": "native_and_blueprint_validated",
+    "party_character_scaling": "native_and_blueprint_validated",
+    "difficulty_category_composition": "native_validated",
+    "power_level_weighting_and_rounding": "blueprint_and_native_validated",
+    "final_character_stat_composition": "native_and_blueprint_validated"
+  },
+  "native_evidence": {
+    "image_base": "0x7ff7705d0000",
+    "scale_value_by_level_rva": "0x2332b70",
+    "scale_stat_rva": "0x237d5b0",
+    "difficulty_health_getter_rva": "0x22028c0",
+    "player_compute_power_level": "/Game/Characters/Player/Base/Character_Master_Player:ComputePowerLevel",
+    "steam_build_id": "16320528"
+  },
+  "provenance": [
+    {
+      "source_package": "/Game/Characters/Common/Character_Aberration_ComputedStats",
+      "source_export": "Remnant2/Content/Characters/Common/Character_Aberration_ComputedStats.json",
+      "source_sha256": "51adad87da251362acc739897ae1304041a426ed398cf736da3b607aec72fcec",
+      "steam_build_id": "16320528"
+    },
+    {
+      "source_package": "/Game/Characters/Common/Character_Base_ComputedStats",
+      "source_export": "Remnant2/Content/Characters/Common/Character_Base_ComputedStats.json",
+      "source_sha256": "17558665deb30af114a3f426713f22d67ac8809f0b93d75dfa0a86365e4484ed",
+      "steam_build_id": "16320528"
+    },
+    {
+      "source_package": "/Game/Characters/Common/Character_Boss_ComputedStats",
+      "source_export": "Remnant2/Content/Characters/Common/Character_Boss_ComputedStats.json",
+      "source_sha256": "3dfb9ba0760bb86649d0015291459a52a7f42fccfd1e550153415417cb1ea0bb",
+      "steam_build_id": "16320528"
+    },
+    {
+      "source_package": "/Game/Characters/Common/Character_Brute_ComputedStats",
+      "source_export": "Remnant2/Content/Characters/Common/Character_Brute_ComputedStats.json",
+      "source_sha256": "0545a5743c1f57c34fe57fffc2bc4b5bfaa280269f88ac9d3df8e138433bdd85",
+      "steam_build_id": "16320528"
+    },
+    {
+      "source_package": "/Game/Characters/Common/Character_Companion_ComputedStats",
+      "source_export": "Remnant2/Content/Characters/Common/Character_Companion_ComputedStats.json",
+      "source_sha256": "96cf01e59957660131987edd484fad6291c22cdecb11538b95b8c019f51bf2c9",
+      "steam_build_id": "16320528"
+    },
+    {
+      "source_package": "/Game/Characters/Common/Character_Critter_ComputedStats",
+      "source_export": "Remnant2/Content/Characters/Common/Character_Critter_ComputedStats.json",
+      "source_sha256": "1eaa88f551dcd486f033627527685497d113d28a3b19bf83681bbd1bcb47e14d",
+      "steam_build_id": "16320528"
+    },
+    {
+      "source_package": "/Game/Characters/Common/Character_Elite_ComputedStats",
+      "source_export": "Remnant2/Content/Characters/Common/Character_Elite_ComputedStats.json",
+      "source_sha256": "849586724b2d98982d790d4dfff878e6796d6b71c39dcc30dd34c24287db16b3",
+      "steam_build_id": "16320528"
+    },
+    {
+      "source_package": "/Game/Characters/Common/Character_Minion_ComputedStats",
+      "source_export": "Remnant2/Content/Characters/Common/Character_Minion_ComputedStats.json",
+      "source_sha256": "bd1abf71769303cdeb0418e139bfeb67dbb9311527d98e64f6aeee56d5aac06b",
+      "steam_build_id": "16320528"
+    },
+    {
+      "source_package": "/Game/Characters/Common/Character_Soldier_ComputedStats",
+      "source_export": "Remnant2/Content/Characters/Common/Character_Soldier_ComputedStats.json",
+      "source_sha256": "8a26056f8bb046e0499a03458dc4325bbf2dc1f97e76b869792761cf4d2d8c9c",
+      "steam_build_id": "16320528"
+    },
+    {
+      "source_package": "/Game/Characters/Common/Character_Super_Aberration_ComputedStats",
+      "source_export": "Remnant2/Content/Characters/Common/Character_Super_Aberration_ComputedStats.json",
+      "source_sha256": "e0271f6e8a95aef672f103e4cf9b3285b76361bcfd5f22adb5de8bd17e214781",
+      "steam_build_id": "16320528"
+    },
+    {
+      "source_package": "/Game/Characters/Common/Character_Swarm_ComputedStats",
+      "source_export": "Remnant2/Content/Characters/Common/Character_Swarm_ComputedStats.json",
+      "source_sha256": "352c19b67b264dc33e224283e3c8a35390209afc2a1ebdf3d4f69969021a571d",
+      "steam_build_id": "16320528"
+    },
+    {
+      "source_package": "/Game/_Core/Stats/Stats_Scaling_NumPlayers",
+      "source_export": "Remnant2/Content/_Core/Stats/Stats_Scaling_NumPlayers.json",
+      "source_sha256": "e90e7eb0e1e07280563272a842597877033f131c7e1c759a4e870909d57347f5",
+      "steam_build_id": "16320528"
+    }
+  ]
+}

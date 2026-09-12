@@ -1,0 +1,131 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}{{ game_profile.name }} - QuestLog{% endblock %}
+{% block og_title %}{{ game_profile.name }} on QuestLog{% endblock %}
+{% block og_description %}{{ game_profile.summary }}{% endblock %}
+
+{% block extra_css %}
+<style nonce="{{ request.csp_nonce }}">
+  .sl-world-hero {
+    background:
+      radial-gradient(circle at 78% 18%, var(--world-glow), transparent 35%),
+      radial-gradient(circle at 14% 82%, var(--world-glow-soft), transparent 30%),
+      linear-gradient(145deg, var(--world-start), #090909 58%, var(--world-end));
+  }
+  .sl-world-er {
+    --world-glow: rgba(245,158,11,.22); --world-glow-soft: rgba(234,179,8,.10);
+    --world-start: #171006; --world-end: #100d08; --world-accent: #f59e0b;
+  }
+  .sl-world-err {
+    --world-glow: rgba(139,92,246,.24); --world-glow-soft: rgba(34,211,238,.10);
+    --world-start: #10091d; --world-end: #080d16; --world-accent: #a78bfa;
+  }
+  .sl-world-nrftw {
+    --world-glow: rgba(251,113,133,.19); --world-glow-soft: rgba(245,158,11,.08);
+    --world-start: #190b0e; --world-end: #100a08; --world-accent: #fb7185;
+  }
+  .sl-world-ms2 {
+    --world-glow: rgba(239,68,68,.18); --world-glow-soft: rgba(148,163,184,.08);
+    --world-start: #170b0b; --world-end: #090c0f; --world-accent: #f87171;
+  }
+  .sl-world-remnant {
+    --world-glow: rgba(244,63,94,.18); --world-glow-soft: rgba(249,115,22,.08);
+    --world-start: #180a0d; --world-end: #0d0908; --world-accent: #fb7185;
+  }
+  .sl-world-grid {
+    background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+    background-size: 36px 36px;
+  }
+  .sl-world-panel { background: linear-gradient(145deg, rgba(24,24,24,.98), rgba(7,7,7,.98)); }
+  .sl-world-card { transition: transform .18s ease, border-color .18s ease; }
+  .sl-world-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--world-accent) 55%, transparent); }
+  .sl-world-accent-text { color: var(--world-accent); }
+  .sl-world-accent-panel { border-color: color-mix(in srgb, var(--world-accent) 34%, transparent); }
+  .sl-world-accent-soft { color: var(--world-accent); background: color-mix(in srgb, var(--world-accent) 13%, #050505); }
+  .sl-world-primary { color: #050505; background: var(--world-accent); }
+  .sl-world-primary:hover { filter: brightness(1.12); }
+</style>
+{% endblock %}
+
+{% block web_content %}
+<div class="sl-world-{{ game_page.theme }}">
+  <section class="sl-world-hero sl-world-grid overflow-hidden border-b border-neutral-800">
+    <div class="mx-auto grid min-h-[470px] max-w-6xl grid-cols-1 items-center gap-10 px-5 py-14 sm:px-8 lg:grid-cols-[1.1fr_.9fr]">
+      <div>
+        <a href="{% url 'questlog_web_soulslike' %}" class="mb-5 inline-flex items-center gap-2 text-xs font-bold text-gray-500 transition hover:text-white">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i> SoulsLike Hub
+        </a>
+        <p class="sl-world-accent-text text-xs font-black uppercase tracking-[.2em]">{{ game_page.eyebrow }}</p>
+        <h1 class="mt-3 max-w-3xl text-4xl font-black leading-tight text-white sm:text-6xl">{{ game_page.headline }}</h1>
+        <p class="mt-5 max-w-2xl text-sm leading-7 text-gray-300 sm:text-base">{{ game_page.intro }}</p>
+        <div class="mt-7 flex flex-wrap gap-3">
+          {% if game_home_builder_url %}<a href="{{ game_home_builder_url }}" class="sl-world-primary rounded-lg px-5 py-3 text-sm font-black transition">Open Build Planner</a>{% endif %}
+          <a href="{{ game_home_database_url }}" class="{% if not game_home_builder_url %}sl-world-primary font-black{% else %}border border-neutral-600 bg-neutral-950/60 font-bold text-white hover:border-cyan-500 hover:text-cyan-200{% endif %} rounded-lg px-5 py-3 text-sm transition">Browse Game Database</a>
+          <a href="{% url 'questlog_web_sl_runs' %}?game={{ game_page.mode }}" class="rounded-lg border border-neutral-600 bg-neutral-950/60 px-5 py-3 text-sm font-bold text-white transition hover:border-emerald-500 hover:text-emerald-300">My Journeys</a>
+        </div>
+      </div>
+
+      <div class="sl-world-panel sl-world-accent-panel rounded-3xl border p-5 shadow-2xl sm:p-7">
+        <div class="flex items-center justify-between border-b border-neutral-800 pb-4">
+          <div><p class="text-[10px] font-bold uppercase tracking-[.18em] text-gray-600">Your game home</p><h2 class="mt-1 text-xl font-black text-white">{{ game_page.dashboard_title }}</h2></div>
+          <span class="sl-world-accent-soft flex h-10 w-10 items-center justify-center rounded-xl"><i class="fas {{ game_page.hero_icon }}" aria-hidden="true"></i></span>
+        </div>
+        <div class="mt-5 grid grid-cols-2 gap-3">
+          {% for item in game_page.dashboard_items %}
+          <div class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-4">
+            <p class="text-[10px] uppercase tracking-widest text-gray-600">{{ item.0 }}</p>
+            <p class="mt-2 font-black text-white">{{ item.1 }}</p>
+            <p class="mt-1 text-xs leading-5 text-gray-500">{{ item.2 }}</p>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main class="mx-auto max-w-6xl space-y-14 px-4 py-12 sm:px-6">
+    {% include "questlog_web/partials/guest_gate.html" with gate_context="soulslike" %}
+
+    {% if game_page.show_community_stats %}{% include "questlog_web/partials/soulslike_community_stats.html" with show_stats_filter=False %}{% endif %}
+
+    <section>
+      <div class="mb-6 max-w-3xl">
+        <p class="sl-world-accent-text text-[11px] font-bold uppercase tracking-[.18em]">Built for {{ game_profile.short_name }}</p>
+        <h2 class="mt-1 text-3xl font-black text-white">Everything this journey needs.</h2>
+        <p class="mt-3 text-sm leading-6 text-gray-500">The tools share one QuestLog account, but the language, mechanics, data, and progress stay specific to this game.</p>
+      </div>
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {% for feature in game_page.features %}
+        <article class="sl-world-card sl-world-panel rounded-2xl border border-neutral-800 p-6">
+          <div class="flex items-start gap-4">
+            <span class="sl-world-accent-soft flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"><i class="fas {{ feature.2 }}" aria-hidden="true"></i></span>
+            <div class="min-w-0 flex-1">
+              <h3 class="text-xl font-black text-white">{{ feature.0 }}</h3>
+              <p class="mt-2 text-sm leading-6 text-gray-500">{{ feature.1 }}</p>
+              <div class="mt-4">
+                {% if feature.3 == 'builder' %}<a href="{{ game_home_builder_url }}" class="sl-world-accent-text text-xs font-black">Open planner <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
+                {% elif feature.3 == 'database' %}<a href="{{ game_home_database_url }}" class="sl-world-accent-text text-xs font-black">Browse database <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
+                {% elif feature.3 == 'runs' %}<a href="{% url 'questlog_web_sl_runs' %}?game={{ game_page.mode }}" class="sl-world-accent-text text-xs font-black">Open journeys <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
+                {% elif feature.3 == 'community_runs' %}<a href="{% url 'questlog_web_sl_community_runs' %}?game={{ game_page.mode }}" class="sl-world-accent-text text-xs font-black">Community journeys <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
+                {% elif feature.3 == 'community_builds' %}<a href="{% url 'questlog_web_sl_builds_browse' %}?game={{ game_page.mode }}" class="sl-world-accent-text text-xs font-black">Community builds <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
+                {% elif feature.3 == 'lfg' %}<a href="{% url 'questlog_web_lfg_browse' %}?game={{ game_profile.name|urlencode }}" class="sl-world-accent-text text-xs font-black">Find players <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
+                {% else %}<a href="{% url 'questlog_web_soulslike_tracker' %}?game={{ game_page.mode }}" class="sl-world-accent-text text-xs font-black">Open tracker tools <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>{% endif %}
+              </div>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="rounded-3xl border border-neutral-800 bg-neutral-900/50 p-6 sm:p-9">
+      <div class="mb-6"><p class="text-[11px] font-bold uppercase tracking-[.18em] text-emerald-400">One game, shared community</p><h2 class="mt-1 text-3xl font-black text-white">See how other players are taking the journey.</h2></div>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <a href="{% url 'questlog_web_sl_community_runs' %}?game={{ game_page.mode }}" class="rounded-xl border border-neutral-800 bg-neutral-950 p-4 font-bold text-white hover:border-cyan-700"><i class="fas fa-route mr-2 text-cyan-400" aria-hidden="true"></i>Community Journeys</a>
+        <a href="{% url 'questlog_web_sl_builds_browse' %}?game={{ game_page.mode }}" class="rounded-xl border border-neutral-800 bg-neutral-950 p-4 font-bold text-white hover:border-violet-700"><i class="fas fa-shield-halved mr-2 text-violet-400" aria-hidden="true"></i>Community Builds</a>
+        <a href="{% url 'questlog_web_sl_leaderboards' %}?game={{ game_page.mode }}" class="rounded-xl border border-neutral-800 bg-neutral-950 p-4 font-bold text-white hover:border-amber-700"><i class="fas fa-trophy mr-2 text-amber-400" aria-hidden="true"></i>Leaderboards</a>
+        <a href="{% url 'questlog_web_lfg_browse' %}?game={{ game_profile.name|urlencode }}" class="rounded-xl border border-neutral-800 bg-neutral-950 p-4 font-bold text-white hover:border-emerald-700"><i class="fas fa-user-group mr-2 text-emerald-400" aria-hidden="true"></i>Find Players</a>
+      </div>
+    </section>
+  </main>
+</div>
+{% endblock %}

@@ -14,14 +14,13 @@ Or add to crontab:
     0 * * * * cd /srv/ch-webserver && chwebsiteprj/bin/python3 manage.py archive_stale_lfg >> /var/log/lfg_archive.log 2>&1
 """
 
-import time
 import logging
 
 from django.core.management.base import BaseCommand
-from sqlalchemy import text
 
 from app.db import get_db_session
 from app.questlog_web.fluxer_webhooks import queue_lfg_embed_edit_for_group
+from app.questlog_web.lfg_service import archive_stale_groups
 
 logger = logging.getLogger(__name__)
 
@@ -33,43 +32,20 @@ class Command(BaseCommand):
     help = 'Archive stale non-recurring LFG groups'
 
     def handle(self, *args, **options):
-        now = int(time.time())
-        stale_cutoff = now - (STALE_DAYS * 86400)
-
         archived = []
 
         with get_db_session() as db:
-            # Non-recurring, still open/full
-            rows = db.execute(text("""
-                SELECT id, title, game_name, scheduled_time, updated_at, recurrence
-                FROM web_lfg_groups
-                WHERE status IN ('open', 'full')
-                  AND (recurrence IS NULL OR recurrence = 'none')
-            """)).fetchall()
-
-            for row in rows:
-                group_id, title, game_name, scheduled_time, updated_at, recurrence = row
-
-                should_archive = False
-
-                if scheduled_time and (scheduled_time + SCHEDULED_GRACE_SECONDS) < now:
-                    # Scheduled event has ended
-                    should_archive = True
-                elif not scheduled_time and (updated_at or 0) < stale_cutoff:
-                    # Flexible group with no activity in 7 days
-                    should_archive = True
-
-                if should_archive:
-                    db.execute(text("""
-                        UPDATE web_lfg_groups
-                        SET status='closed', updated_at=:now
-                        WHERE id=:gid AND status IN ('open', 'full')
-                    """), {"now": now, "gid": group_id})
-                    archived.append(group_id)
-                    logger.info(f"[archive_stale_lfg] Archived group {group_id}: {title} ({game_name})")
-
-            if archived:
-                db.commit()
+            groups = archive_stale_groups(
+                db,
+                stale_days=STALE_DAYS,
+                scheduled_grace_seconds=SCHEDULED_GRACE_SECONDS,
+            )
+            archived = [group.id for group in groups]
+            for group in groups:
+                logger.info(
+                    f"[archive_stale_lfg] Archived group {group.id}: "
+                    f"{group.title} ({group.game_name})"
+                )
 
         # Queue embed edits (unpin) for each archived group
         for group_id in archived:

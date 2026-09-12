@@ -318,8 +318,8 @@
 
     const candidates = [
       `https://shared.steamstatic.com/store_item_assets/steam/apps/${appId}/library_600x900.jpg`,
-      `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`,
-      `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`
+      `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/library_600x900.jpg`,
+      `https://shared.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`
     ];
     const attempted = new Set(
       (image.dataset.artworkAttempts || '').split('|').filter(Boolean)
@@ -456,13 +456,13 @@
           !event.target.dataset.artworkOriginal) {
         event.target.dataset.artworkOriginal = event.target.currentSrc || event.target.src || '';
       }
-      if (trySteamArtworkFallback(event.target)) {
-        return;
-      }
       if (event.target.dataset.imageFallback &&
           event.target.dataset.imageFallbackAttempted !== 'true') {
         event.target.dataset.imageFallbackAttempted = 'true';
         event.target.src = event.target.dataset.imageFallback;
+        return;
+      }
+      if (trySteamArtworkFallback(event.target)) {
         return;
       }
       if (event.target.dataset.artworkFallbackExhausted === 'true') {
@@ -487,6 +487,12 @@
           fallback.classList.remove('hidden');
           fallback.classList.add('flex');
         }
+      }
+      // A remote avatar, cover, or user-uploaded image can disappear long
+      // after its URL was saved. Never leave the browser's broken-image icon
+      // in the UI when a template has no more specific fallback configured.
+      if (event.target instanceof HTMLImageElement) {
+        event.target.classList.add('hidden');
       }
     }
     const attribute = EVENT_ATTRIBUTES[event.type];

@@ -169,6 +169,17 @@
           class="flex items-center gap-2 bg-neutral-700 hover:bg-neutral-600 border border-neutral-600 text-gray-300 px-5 py-2.5 rounded-lg text-sm font-medium transition">
     <i class="fas fa-plus"></i>Add Platform
   </button>
+  {% if community_can_create_another %}
+  <a href="?new=1"
+     class="flex items-center gap-2 bg-indigo-700 hover:bg-indigo-600 border border-indigo-600 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition">
+    <i class="fas fa-users"></i>Create Another Community
+  </a>
+  {% elif community_next_slot_reward %}
+  <a href="{% url 'questlog_web_legacy' %}"
+     class="flex items-center gap-2 bg-neutral-800 border border-neutral-700 text-gray-400 px-5 py-2.5 rounded-lg text-sm font-medium hover:text-white transition">
+    <i class="fas fa-lock"></i>Next community slot at {{ community_next_slot_reward.threshold }} Legacy
+  </a>
+  {% endif %}
 </div>
 
 <!-- Add platform form (hidden by default) -->
@@ -227,6 +238,43 @@
     <button id="addPlatformBtn" data-csp-click="submitAddPlatform()" class="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white px-6 py-2.5 rounded-lg font-semibold text-sm transition">
       <i class="fas fa-link"></i>Link Platform
     </button>
+  </div>
+</div>
+
+{% elif community_creation_locked %}
+<!-- ── LEGACY CREATION GATE ──────────────────────────────────────────────── -->
+<div class="overflow-hidden rounded-2xl border border-purple-500/30 bg-neutral-900/70">
+  <div class="p-6 sm:p-8">
+    <div class="flex flex-col sm:flex-row sm:items-start gap-5">
+      <div class="w-12 h-12 rounded-xl border border-amber-500/30 bg-amber-500/10 flex items-center justify-center flex-shrink-0">
+        <i class="fas fa-lock text-amber-400"></i>
+      </div>
+      <div class="flex-1">
+        <p class="text-xs font-bold uppercase tracking-widest text-purple-400 mb-2">Community builder</p>
+        <h2 class="text-2xl font-bold text-white mb-2">Build some Legacy first.</h2>
+        <p class="text-sm text-gray-400 leading-relaxed max-w-2xl">
+          Communities affect discovery, invites, LFG, and real players. Spend a little time in QuestLog before opening one so people know there is a real member behind it.
+        </p>
+
+        <div class="mt-6 rounded-xl border border-neutral-700 bg-neutral-950/70 p-4">
+          <div class="flex items-center justify-between gap-4 mb-3">
+            <span class="text-sm font-semibold text-white">Your Legacy</span>
+            <span class="text-sm text-gray-300"><strong class="text-purple-300">{{ community_creation_legacy_score }}</strong> / {{ community_creation_min_legacy }}</span>
+          </div>
+          <progress max="{{ community_creation_min_legacy }}" value="{{ community_creation_legacy_score }}" class="block h-2 w-full overflow-hidden rounded-full accent-purple-500"></progress>
+          <p class="mt-3 text-xs text-gray-500">{{ community_creation_legacy_needed }} more Legacy unlocks community creation.</p>
+        </div>
+
+        <div class="mt-5 flex flex-col sm:flex-row gap-3">
+          <a href="{% url 'questlog_web_legacy' %}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-5 py-2.5 text-sm font-semibold text-white transition">
+            <i class="fas fa-route"></i>See how Legacy works
+          </a>
+          <a href="{% url 'questlog_web_communities' %}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-800 hover:bg-neutral-700 px-5 py-2.5 text-sm font-semibold text-gray-200 transition">
+            Browse communities
+          </a>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -345,7 +393,8 @@
       {% endif %}
     </div>
 
-    <!-- Matrix -->
+    {% if matrix_integration_enabled %}
+    <!-- Archived Matrix integration (disabled by default) -->
     <div class="rounded-lg border border-neutral-700 bg-neutral-800/50 p-4">
       <div class="flex items-center justify-between gap-3 flex-wrap">
         <div class="flex items-center gap-3">
@@ -377,6 +426,7 @@
       </div>
       {% endif %}
     </div>
+    {% endif %}
 
     <!-- Stoat -->
     <div class="rounded-lg border border-neutral-700 bg-neutral-800/50 p-4">
@@ -407,7 +457,7 @@
           <p class="text-xs text-gray-500">Invite link only</p>
         </div>
       </div>
-      <input type="url" id="manualRootUrl" placeholder="https://root.gg/invite/..."
+      <input type="url" id="manualRootUrl" placeholder="https://rootapp.gg/invite/..."
              data-csp-input="updatePlatformLink(); saveStoatRoot()"
              value="{{ existing_root_url }}"
              class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-rose-500 focus:outline-none">
@@ -448,7 +498,7 @@
       <div>
         <label class="text-sm text-gray-300 mb-1.5 block">Community Name <span class="text-red-400">*</span></label>
         <input type="text" id="communityName" maxlength="200" required
-               placeholder="e.g. Casual Heroes"
+               placeholder="e.g. Night Owls"
                class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
       </div>
       <div>
@@ -640,7 +690,7 @@
       <div>
         <label class="text-sm text-gray-300 mb-1.5 block">Guild / FC / Clan Name <span class="text-gray-600">(as it appears in-game)</span></label>
         <input type="text" id="guildGameName" maxlength="200"
-               placeholder="e.g. Casual Heroes &lt;CH&gt;"
+               placeholder="e.g. Night Owls &lt;NO&gt;"
                class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
       </div>
     </div>
@@ -1304,7 +1354,7 @@ async function submitAddPlatform() {
     const r = await csrfFetch('{% url "questlog_web_api_communities" %}', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: document.querySelector('.space-y-3[data-community-name]')?.dataset.communityName || (addMatrixName || addDiscordName || addFluxerName || 'Community'), platforms, description: 'Additional platform entry.', tags: [] }),
+      body: JSON.stringify({ existing_community_id: {{ active_communities.0.id|default:'null' }}, name: document.querySelector('.space-y-3[data-community-name]')?.dataset.communityName || (addMatrixName || addDiscordName || addFluxerName || 'Community'), platforms }),
     });
     const d = await r.json();
     if (d.id) { window.location.reload(); }

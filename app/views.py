@@ -12,8 +12,6 @@ def home(request):
         from app.questlog_web.helpers import get_web_user
         from app.questlog_web.landing_context import build_public_landing_context
         web_user = get_web_user(request)
-        if web_user:
-            return redirect('/discover/')
         context = {
             'web_user': web_user,
             'active_page': 'home',
@@ -24,7 +22,11 @@ def home(request):
 
 def ql_legacy_redirect(request, rest):
     from django.shortcuts import redirect as _redirect
-    return _redirect(f'/{rest}', permanent=False)
+    target = f'/{rest}'
+    query_string = request.META.get('QUERY_STRING', '')
+    if query_string:
+        target = f'{target}?{query_string}'
+    return _redirect(target, permanent=False)
 
 from django.shortcuts import render
 import requests
@@ -49,6 +51,8 @@ from django_ratelimit.decorators import ratelimit
 from django.conf import settings
 from casualsite.settings import get_client_ip
 from .decorators import validate_json_schema, require_subscription_tier, bot_owner_required, discovery_approvers_required, server_owner_required
+from app.security_logging import redact_text, safe_exception_summary
+from app.utils.secure_http import require_secure_transport
 
 load_dotenv()
 
@@ -72,7 +76,10 @@ def _safe_int(value, default=0, min_val=None, max_val=None):
     return result
 
 # Discord bot API configuration
-DISCORD_BOT_API_URL = os.getenv('DISCORD_BOT_API_URL', 'http://localhost:8001')
+DISCORD_BOT_API_URL = require_secure_transport(
+    os.getenv('DISCORD_BOT_API_URL', 'http://localhost:8001'),
+    allow_loopback_http=True,
+).rstrip('/')
 DISCORD_BOT_API_TOKEN = os.getenv('DISCORD_BOT_API_TOKEN', '')
 
 # Site configuration
@@ -727,7 +734,7 @@ class DiscordBotSession:
     """Wrapper for making Discord API calls with bot token"""
 
     def __init__(self, base_url='https://discord.com/api/v10'):
-        self.base_url = base_url
+        self.base_url = require_secure_transport(base_url).rstrip('/')
         bot_token = os.getenv('DISCORD_BOT_TOKEN')
         if not bot_token or bot_token == 'your_bot_token_here':
             self.headers = None
@@ -746,6 +753,8 @@ class DiscordBotSession:
             return MockResponse()
 
         url = f"{self.base_url}{path}"
+        kwargs.setdefault('timeout', 10)
+        kwargs.setdefault('allow_redirects', False)
         return requests.get(url, headers=self.headers, **kwargs)
 
     def post(self, path, **kwargs):
@@ -760,6 +769,8 @@ class DiscordBotSession:
             return MockResponse()
 
         url = f"{self.base_url}{path}"
+        kwargs.setdefault('timeout', 10)
+        kwargs.setdefault('allow_redirects', False)
         return requests.post(url, headers=self.headers, **kwargs)
 
     def put(self, path, **kwargs):
@@ -773,6 +784,8 @@ class DiscordBotSession:
             return MockResponse()
 
         url = f"{self.base_url}{path}"
+        kwargs.setdefault('timeout', 10)
+        kwargs.setdefault('allow_redirects', False)
         return requests.put(url, headers=self.headers, **kwargs)
 
     def patch(self, path, **kwargs):
@@ -786,6 +799,8 @@ class DiscordBotSession:
             return MockResponse()
 
         url = f"{self.base_url}{path}"
+        kwargs.setdefault('timeout', 10)
+        kwargs.setdefault('allow_redirects', False)
         return requests.patch(url, headers=self.headers, **kwargs)
 
     def delete(self, path, **kwargs):
@@ -799,6 +814,8 @@ class DiscordBotSession:
             return MockResponse()
 
         url = f"{self.base_url}{path}"
+        kwargs.setdefault('timeout', 10)
+        kwargs.setdefault('allow_redirects', False)
         return requests.delete(url, headers=self.headers, **kwargs)
 
 
@@ -1374,7 +1391,7 @@ DISCORD_GAMES = [
 # Lower value = more real-time updates, but more API calls
 # Higher value = fewer API calls, but slower to show status changes
 #
-AMP_CACHE_TTL = 900  # 15 minutes - reduces blocking AMP calls during cache misses
+AMP_CACHE_TTL = 60  # Near-live public status without calling AMP on every page view
 #
 # Common values:
 #   60   = 1 minute  (very responsive, good for game servers)
@@ -2584,7 +2601,11 @@ def api_gamesuggest(request):
     FLUXER_CHANNEL_ID = 1499983754188304844
 
     steam_url = f'https://store.steampowered.com/app/{game_tag_steam_id}/' if game_tag_steam_id else None
-    banner_url = f'https://cdn.cloudflare.steamstatic.com/steam/apps/{game_tag_steam_id}/header.jpg' if game_tag_steam_id else None
+    banner_url = (
+        'https://shared.steamstatic.com/store_item_assets/steam/apps/'
+        f'{game_tag_steam_id}/header.jpg'
+        if game_tag_steam_id else None
+    )
 
     # Build description: game desc + why support
     desc_parts = []
@@ -3248,7 +3269,9 @@ def discord_refresh_guilds(request):
         # Fetch fresh guild list from Discord
         guilds_response = requests.get(
             'https://discord.com/api/users/@me/guilds',
-            headers={'Authorization': f'Bearer {access_token}'}
+            headers={'Authorization': f'Bearer {access_token}'},
+            timeout=10,
+            allow_redirects=False,
         )
 
         if guilds_response.status_code != 200:
@@ -5685,7 +5708,9 @@ def api_guild_leave(request, guild_id):
         # Make Discord API call to leave the guild
         response = requests.delete(
             f'https://discord.com/api/v10/users/@me/guilds/{guild_id}',
-            headers={'Authorization': f'Bot {bot_token}'}
+            headers={'Authorization': f'Bot {bot_token}'},
+            timeout=10,
+            allow_redirects=False,
         )
 
         if response.status_code == 204:
@@ -5703,7 +5728,11 @@ def api_guild_leave(request, guild_id):
             }, status=500)
 
     except Exception as e:
-        logger.error(f"Error leaving guild {guild_id}: {e}")
+        logger.error(
+            "Error leaving guild %s: %s",
+            guild_id,
+            safe_exception_summary(e),
+        )
         return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
@@ -8473,19 +8502,6 @@ def guild_bridge(request, guild_id):
                 fluxer_guilds.append({'id': str(r[0]), 'name': r[1] or str(r[0]), 'channels': channels})
             fluxer_guilds_json = _json.dumps(fluxer_guilds)
 
-            # Matrix spaces + rooms
-            from .questlog_web.models import WebMatrixSpaceSettings, WebMatrixRoom
-            space_rows = db.query(WebMatrixSpaceSettings).filter_by(bot_present=1).order_by(
-                WebMatrixSpaceSettings.space_name
-            ).all()
-            matrix_spaces = []
-            for s in space_rows:
-                room_rows = db.query(WebMatrixRoom).filter_by(space_id=s.space_id, is_space=0).order_by(
-                    WebMatrixRoom.room_name
-                ).all()
-                rooms = [{'value': r.room_id, 'label': r.room_name} for r in room_rows if r.room_name and r.room_name != r.room_id]
-                matrix_spaces.append({'id': s.space_id, 'name': s.space_name or s.space_id, 'channels': rooms})
-            matrix_spaces_json = _json.dumps(matrix_spaces)
     except Exception:
         pass
 
@@ -8536,12 +8552,12 @@ def _discord_bridge_dict(b):
         'discord_channel_id': b.discord_channel_id or '',
         'fluxer_guild_id': b.fluxer_guild_id or '',
         'fluxer_channel_id': b.fluxer_channel_id or '',
-        'matrix_space_id': b.matrix_space_id or '',
-        'matrix_room_id': b.matrix_room_id or '',
+        'matrix_space_id': (b.matrix_space_id or '') if settings.PUBLIC_MATRIX_ENABLED else '',
+        'matrix_room_id': (b.matrix_room_id or '') if settings.PUBLIC_MATRIX_ENABLED else '',
         'relay_discord_to_fluxer': bool(b.relay_discord_to_fluxer),
         'relay_fluxer_to_discord': bool(b.relay_fluxer_to_discord),
-        'relay_matrix_outbound': bool(getattr(b, 'relay_matrix_outbound', 1)),
-        'relay_matrix_inbound': bool(getattr(b, 'relay_matrix_inbound', 1)),
+        'relay_matrix_outbound': settings.PUBLIC_MATRIX_ENABLED and bool(getattr(b, 'relay_matrix_outbound', 1)),
+        'relay_matrix_inbound': settings.PUBLIC_MATRIX_ENABLED and bool(getattr(b, 'relay_matrix_inbound', 1)),
         'max_msg_len': b.max_msg_len,
         'enabled': bool(b.enabled),
         'created_at': b.created_at,
@@ -8576,20 +8592,15 @@ def api_discord_guild_bridges(request, guild_id):
     discord_channel_id = str(data.get('discord_channel_id', '') or '').strip()[:20]
     fluxer_guild_id = str(data.get('fluxer_guild_id', '') or '').strip()[:20]
     fluxer_channel_id = str(data.get('fluxer_channel_id', '') or '').strip()[:20]
-    matrix_space_id = str(data.get('matrix_space_id', '') or '').strip()[:255]
-    matrix_room_id = str(data.get('matrix_room_id', '') or '').strip()[:255]
+    matrix_space_id = ''
+    matrix_room_id = ''
 
     if not discord_channel_id:
         return JsonResponse({'error': 'discord_channel_id is required'}, status=400)
 
     now = int(_time.time())
     with get_db_session() as db:
-        from .questlog_web.models import WebBridgeConfig, WebMatrixRoom
-        # If matrix_room_id is set, resolve the correct space_id from web_matrix_rooms
-        if matrix_room_id and not matrix_space_id:
-            room_row = db.query(WebMatrixRoom).filter_by(room_id=matrix_room_id).first()
-            if room_row:
-                matrix_space_id = room_row.space_id
+        from .questlog_web.models import WebBridgeConfig
         bridge = WebBridgeConfig(
             name=str(data.get('name', '') or '').strip()[:100] or None,
             discord_guild_id=str(guild_id),
@@ -8600,8 +8611,8 @@ def api_discord_guild_bridges(request, guild_id):
             matrix_room_id=matrix_room_id or None,
             relay_discord_to_fluxer=1 if data.get('relay_discord_to_fluxer', True) else 0,
             relay_fluxer_to_discord=1 if data.get('relay_fluxer_to_discord', True) else 0,
-            relay_matrix_outbound=1 if data.get('relay_matrix_outbound', True) else 0,
-            relay_matrix_inbound=1 if data.get('relay_matrix_inbound', True) else 0,
+            relay_matrix_outbound=0,
+            relay_matrix_inbound=0,
             max_msg_len=max(50, min(2000, int(data.get('max_msg_len', 1000) or 1000))),
             enabled=1,
             created_at=now,
@@ -8662,13 +8673,13 @@ def api_discord_guild_bridge_detail(request, guild_id, bridge_id):
             bridge.fluxer_guild_id = str(data['fluxer_guild_id'] or '')[:20] or None
         if 'fluxer_channel_id' in data:
             bridge.fluxer_channel_id = str(data['fluxer_channel_id'] or '')[:20] or None
-        if 'matrix_space_id' in data:
+        if settings.PUBLIC_MATRIX_ENABLED and 'matrix_space_id' in data:
             bridge.matrix_space_id = str(data['matrix_space_id'] or '')[:255] or None
-        if 'matrix_room_id' in data:
+        if settings.PUBLIC_MATRIX_ENABLED and 'matrix_room_id' in data:
             bridge.matrix_room_id = str(data['matrix_room_id'] or '')[:255] or None
-        if 'relay_matrix_outbound' in data:
+        if settings.PUBLIC_MATRIX_ENABLED and 'relay_matrix_outbound' in data:
             bridge.relay_matrix_outbound = 1 if data['relay_matrix_outbound'] else 0
-        if 'relay_matrix_inbound' in data:
+        if settings.PUBLIC_MATRIX_ENABLED and 'relay_matrix_inbound' in data:
             bridge.relay_matrix_inbound = 1 if data['relay_matrix_inbound'] else 0
         db.commit()
         db.refresh(bridge)
@@ -23781,6 +23792,15 @@ def csp_violation_report(request):
     Rate limited to 30/minute per IP to prevent log spam attacks.
     """
     import json as json_lib
+    import re as re_lib
+
+    max_report_bytes = 16 * 1024
+    try:
+        content_length = int(request.META.get('CONTENT_LENGTH') or 0)
+    except (TypeError, ValueError):
+        content_length = 0
+    if content_length > max_report_bytes:
+        return JsonResponse({'status': 'report_too_large'}, status=413)
     if getattr(request, 'limited', False):
         # Browsers can emit a burst of duplicate reports while a page loads.
         # Silently accept reports over the logging budget so CSP telemetry
@@ -23788,21 +23808,36 @@ def csp_violation_report(request):
         return HttpResponse(status=204)
 
     try:
-        # Parse CSP violation report
-        report = json_lib.loads(request.body.decode('utf-8'))
+        raw_report = request.body
+        if len(raw_report) > max_report_bytes:
+            return JsonResponse({'status': 'report_too_large'}, status=413)
+        report = json_lib.loads(raw_report.decode('utf-8'))
+        if not isinstance(report, dict):
+            raise ValueError('CSP report must be a JSON object')
+        csp_report = report.get('csp-report', {})
+        if not isinstance(csp_report, dict):
+            raise ValueError('csp-report must be a JSON object')
+
+        def safe_field(name, default='unknown', limit=512):
+            value = redact_text(csp_report.get(name, default))
+            value = re_lib.sub(r'[\x00-\x1f\x7f]+', ' ', value)
+            return re_lib.sub(r'\s+', ' ', value).strip()[:limit] or default
 
         # Extract key information
-        violated_directive = report.get('csp-report', {}).get('violated-directive', 'unknown')
-        blocked_uri = report.get('csp-report', {}).get('blocked-uri', 'unknown')
-        document_uri = report.get('csp-report', {}).get('document-uri', 'unknown')
-        source_file = report.get('csp-report', {}).get('source-file', 'unknown')
-        line_number = report.get('csp-report', {}).get('line-number', 'unknown')
+        violated_directive = safe_field('violated-directive', limit=128)
+        blocked_uri = safe_field('blocked-uri')
+        document_uri = safe_field('document-uri')
+        source_file = safe_field('source-file')
+        line_number = safe_field('line-number', limit=32)
 
         # Log the violation
         logger.warning(
-            f"CSP VIOLATION: directive={violated_directive}, "
-            f"blocked_uri={blocked_uri}, document={document_uri}, "
-            f"source={source_file}:{line_number}"
+            "CSP VIOLATION: directive=%s, blocked_uri=%s, document=%s, source=%s:%s",
+            violated_directive,
+            blocked_uri,
+            document_uri,
+            source_file,
+            line_number,
         )
 
         # A 204 response cannot contain a body. Returning JsonResponse here
@@ -23810,7 +23845,10 @@ def csp_violation_report(request):
         return HttpResponse(status=204)
 
     except Exception as e:
-        logger.error(f"Error processing CSP violation report: {e}", exc_info=True)
+        logger.error(
+            "Error processing CSP violation report: %s",
+            safe_exception_summary(e),
+        )
         return JsonResponse({'status': 'error'}, status=400)
 
 
@@ -23900,7 +23938,7 @@ def youtube_oauth_callback(request):
     state_data = request.session.get(session_key)
 
     if not state_data:
-        logger.error(f"YouTube OAuth invalid state token: {state}")
+        logger.error("YouTube OAuth rejected an invalid state token")
         messages.error(request, "Invalid or expired OAuth session. Please try again.")
         return redirect('questlog_dashboard')
 

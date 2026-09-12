@@ -1,8 +1,8 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Feed | Casual Heroes{% endblock %}
-{% block og_title %}Community Feed | Casual Heroes{% endblock %}
+{% block title %}Feed | QuestLog{% endblock %}
+{% block og_title %}Community Feed | QuestLog{% endblock %}
 {% block og_description %}A community for working adults, parents, and gamers who grew up but never quite left Neverland.{% endblock %}
 
 {% block web_content %}
@@ -238,7 +238,7 @@
           <div id="game-search-row" class="hidden mt-2 relative">
             <input type="text" id="game-search-input" placeholder="Search for a game to tag…"
               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500">
-            <div id="game-search-results" class="hidden absolute left-0 right-0 top-full mt-1 bg-neutral-900 border border-neutral-700 rounded-lg shadow-lg z-50 max-h-48 overflow-y-auto">
+            <div id="game-search-results" class="mt-1 hidden max-h-48 overflow-y-auto rounded-lg border border-neutral-700 bg-neutral-900 shadow-lg">
             </div>
           </div>
         </div>

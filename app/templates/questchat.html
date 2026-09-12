@@ -465,5 +465,6 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ block.super }}
 <script nonce="{{ request.csp_nonce }}" src="{% static 'js/questchat-device-v2.js' %}"></script>
 {% endblock %}

@@ -42,10 +42,13 @@ class CSPTemplateSourceTests(SimpleTestCase):
         self.assertEqual(offenders, [])
 
     def test_templates_do_not_contain_em_dashes(self):
+        forbidden_character = chr(0x2014)
         offenders = [
             str(path)
             for path in self.template_root.rglob('*.html')
-            if '—' in path.read_text(encoding='utf-8')
+            if forbidden_character in path.read_text(encoding='utf-8')
+            or '&#8212;' in path.read_text(encoding='utf-8')
+            or '&mdash;' in path.read_text(encoding='utf-8')
         ]
 
         self.assertEqual(offenders, [])

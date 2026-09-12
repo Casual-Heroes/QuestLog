@@ -1,88 +1,242 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% block title %}QuestLog{% endblock %}
+{% block og_title %}QuestLog - Keep What You Play{% endblock %}
+{% block og_description %}Keep your games, builds, progress, and people together in one place.{% endblock %}
+{% block og_image %}https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png{% endblock %}
+{% block og_image_alt %}QuestLog Logo{% endblock %}
+{% block twitter_title %}QuestLog - Keep What You Play{% endblock %}
+{% block twitter_description %}Keep your games, builds, progress, and people together in one place.{% endblock %}
+{% block twitter_image %}https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png{% endblock %}
+{% block favicon %}{% static 'img/siteassets/ql-logo.png' %}?v=2{% endblock %}
+
 {% block header %}
-<header class="relative z-40 bg-neutral-950/95 border-b border-neutral-800 backdrop-blur-sm">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6">
-    <div class="flex items-center justify-between h-14 gap-4">
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  /* Apply the saved desktop layout before the page shell paints. */
+  try {
+    var layoutVersion = '2';
+    if (localStorage.getItem('ql_sidebar_layout_version') !== layoutVersion) {
+      /* Older builds saved the full-width sidebar as open. Reset that stale
+         preference once so the compact layout reaches existing users. */
+      localStorage.setItem('ql_sidebar_collapsed', '1');
+      localStorage.setItem('ql_sidebar_layout_version', layoutVersion);
+    }
+    if (window.matchMedia('(min-width: 1024px)').matches &&
+        localStorage.getItem('ql_sidebar_collapsed') !== '0') {
+      document.documentElement.classList.add('ql-sidebar-is-collapsed');
+    }
+  } catch (error) {
+    document.documentElement.classList.add('ql-sidebar-is-collapsed');
+  }
+})();
+</script>
+<style nonce="{{ request.csp_nonce }}">
+:root {
+  --ql-desktop-sidebar-width: 14rem;
+  /* Local system stack only: no hosted fonts or tracking providers. */
+  --ql-font-ui: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ql-text-heading: #e2ded6;
+  --ql-text-primary: #c7c3bb;
+  --ql-text-secondary: #aaa7a1;
+  --ql-text-metadata: #8d8a84;
+  --ql-text-subdued: #85827d;
+  --ql-text-on-accent: #f0ecf8;
+}
+
+/* Keep QuestLog's established system typeface, remove glyph glow, and use a
+   readable hierarchy instead of forcing every gray utility to bright white. */
+body,
+#ql-desktop-header,
+#ql-main-content {
+  font-family: var(--ql-font-ui) !important;
+  font-synthesis: none;
+  font-kerning: normal;
+  text-rendering: auto;
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+}
+#ql-desktop-header {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+}
+#ql-main-content .font-black,
+#ql-desktop-header .font-black,
+#ql-main-content .font-extrabold,
+#ql-desktop-header .font-extrabold { font-weight: 700 !important; }
+#ql-main-content .font-bold,
+#ql-desktop-header .font-bold { font-weight: 600 !important; }
+#ql-main-content :where(h1, h2, h3, h4, h5, h6) {
+  font-weight: 700 !important;
+  letter-spacing: -0.012em;
+}
+#ql-main-content *,
+#ql-desktop-header * {
+  text-shadow: none !important;
+  -webkit-text-stroke: 0 transparent !important;
+}
+#ql-main-content nav a:hover,
+#ql-main-content button:hover,
+#ql-desktop-header nav a:hover,
+#ql-desktop-header button:hover { text-shadow: none !important; }
+/* Matchup panels intentionally keep their colored type hierarchy, but pull
+   its luminance back two percent so bright labels do not bloom on black. */
+#against-build {
+  --ql-text-heading: #dddad2;
+  --ql-text-primary: #c3bfb7;
+  --ql-text-secondary: #a7a49e;
+  --ql-text-metadata: #8a8781;
+  --ql-text-subdued: #82807b;
+  --ql-text-on-accent: #ebe7f3;
+}
+#against-build * { --tw-text-opacity: 0.98; }
+.ql-heading, .text-white { color: var(--ql-text-heading) !important; }
+.ql-copy-primary { color: var(--ql-text-primary) !important; }
+.ql-copy-secondary { color: var(--ql-text-secondary) !important; }
+.ql-metadata { color: var(--ql-text-metadata) !important; }
+.ql-subdued { color: var(--ql-text-subdued) !important; }
+body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
+:where(h1, h2, h3, h4, h5, h6) { color: var(--ql-text-heading); }
+:where(.text-gray-200, .text-neutral-200) { color: var(--ql-text-primary) !important; }
+:where(.text-gray-300, .text-neutral-300) { color: var(--ql-text-primary) !important; }
+:where(.text-gray-400, .text-neutral-400, .text-slate-400) { color: var(--ql-text-secondary) !important; }
+:where(.text-gray-500, .text-neutral-500) { color: var(--ql-text-metadata) !important; }
+:where(.text-gray-600, .text-neutral-600, .text-slate-600) { color: var(--ql-text-subdued) !important; }
+:where(.text-gray-700, .text-neutral-700, .text-gray-800, .text-neutral-800) { color: var(--ql-text-subdued) !important; }
+:where(.bg-violet-600,.bg-purple-600,.bg-blue-600,.bg-emerald-600).text-white {
+  color: var(--ql-text-on-accent) !important;
+}
+:where(button, input, select, textarea):disabled,
+[aria-disabled="true"] {
+  color: #a3a3a3 !important;
+  opacity: 0.7;
+}
+@media (min-width: 1024px) {
+  #ql-desktop-header {
+    padding-left: var(--ql-desktop-sidebar-width);
+  }
+  #ql-email-banner {
+    margin-left: var(--ql-desktop-sidebar-width);
+  }
+  #ql-main-content {
+    flex: 0 0 calc(100% - var(--ql-desktop-sidebar-width));
+    width: calc(100% - var(--ql-desktop-sidebar-width));
+    margin-left: var(--ql-desktop-sidebar-width);
+  }
+  .ql-sidebar-is-collapsed #ql-desktop-header {
+    padding-left: 0;
+  }
+  .ql-sidebar-is-collapsed #ql-email-banner,
+  .ql-sidebar-is-collapsed #ql-main-content {
+    margin-left: 0 !important;
+  }
+  .ql-sidebar-is-collapsed #ql-main-content {
+    flex-basis: 100%;
+    width: 100%;
+  }
+}
+@media (min-width: 1280px) {
+  /* Keep every desktop zone anchored while page context and actions change. */
+  #ql-desktop-header .ql-topbar-row {
+    position: relative;
+  }
+  #ql-desktop-header .ql-topbar-context {
+    min-width: 0;
+  }
+  #ql-desktop-header .ql-topbar-search {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: clamp(18rem, 28vw, 34rem);
+    transform: translate(-50%, -50%);
+    z-index: 1;
+  }
+  #ql-desktop-header .ql-topbar-action {
+    margin-left: auto;
+  }
+}
+</style>
+<header id="ql-desktop-header" class="relative z-40 bg-neutral-950/95 border-b border-neutral-800 backdrop-blur-sm">
+  <div class="w-full px-4 sm:px-6 2xl:px-8">
+    <div class="ql-topbar-row flex items-center justify-between h-14 gap-4">
 
       <!-- Logo + back to CH -->
       <div class="flex items-center gap-3 flex-shrink-0">
-        <a href="{% if web_user %}{% url 'questlog_web_discover' %}{% else %}{% url 'questlog_web_home' %}{% endif %}" class="flex items-center gap-2">
+        <a href="{% if web_user %}{% url 'questlog_web_my_questlog' %}{% else %}{% url 'questlog_web_home' %}{% endif %}" class="flex items-center gap-2">
           <img src="{% static 'img/siteassets/ql-logo.png' %}" alt="QuestLog" class="js-hide-on-error w-7 h-7 rounded-lg object-contain flex-shrink-0">
-          <span class="font-bold text-white text-sm tracking-tight">QuestLog</span>
+          <span class="hidden font-bold text-white text-sm tracking-tight sm:inline">QuestLog</span>
           <span class="text-[10px] font-semibold bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 px-1.5 py-0.5 rounded-full">BETA</span>
         </a>
+        <span class="h-5 w-px bg-neutral-800 xl:hidden"></span>
+        <span class="max-w-[9rem] truncate text-xs font-semibold text-gray-300 xl:hidden">
+          {% include 'questlog_web/partials/topbar_context_label.html' %}
+        </span>
       </div>
 
-      <!-- Desktop: the few destinations that answer why people return -->
-      <nav aria-label="QuestLog shortcuts" class="hidden xl:flex flex-1 items-center justify-center gap-1">
-        <a href="{% url 'questlog_web_gamers' %}"
-           class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-gray-400 hover:bg-neutral-800 hover:text-white transition">
-          <i class="fas fa-users text-emerald-400"></i>
-          Find Players
-        </a>
-        <a href="{% url 'questlog_web_communities' %}"
-           class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-gray-400 hover:bg-neutral-800 hover:text-white transition">
-          <i class="fas fa-shield-alt text-purple-400"></i>
-          Communities
-        </a>
-        <a href="{% url 'questlog_web_games' %}"
-           class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-gray-400 hover:bg-neutral-800 hover:text-white transition">
-          <i class="fas fa-compass text-indigo-400"></i>
-          Discover Games
-        </a>
-        <a href="{% url 'questlog_web_whats_new' %}"
-           class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-gray-400 hover:bg-neutral-800 hover:text-white transition">
-          <i class="fas fa-bullhorn text-amber-400"></i>
-          What’s New
-        </a>
-        <a href="{% url 'questlog_web_getting_started' %}"
-           {% if active_page == 'getting_started' %}aria-current="page"{% endif %}
-           class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold {% if active_page == 'getting_started' %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %} transition">
-          <i class="fas fa-question-circle text-cyan-400"></i>
-          Getting Started
-        </a>
-
-        <div class="relative" data-ql-dropdown>
-          <button type="button" data-ql-dropdown-trigger aria-expanded="false"
-                  class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-gray-400 hover:bg-neutral-800 hover:text-white transition">
-            <i class="fas fa-ellipsis text-gray-500"></i>
-            More
-            <i class="fas fa-chevron-down text-[9px] text-gray-600"></i>
-          </button>
-          <div data-ql-dropdown-panel
-               class="hidden absolute left-1/2 top-full z-50 mt-2 w-[29rem] -translate-x-1/2 rounded-2xl border border-neutral-700 bg-neutral-900 p-3 shadow-2xl">
-            <div class="grid grid-cols-2 gap-2">
-              <div class="rounded-xl bg-neutral-950/65 p-2">
-                <p class="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-600">Tools & destinations</p>
-                <a href="{% url 'questlog_web_soulslike' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-skull w-4 text-center text-amber-400"></i>SoulsLike Hub</a>
-                <a href="{% url 'ffxiv_tools' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-toolbox w-4 text-center text-indigo-400"></i>FFXIV Tools</a>
-                <a href="{% url 'survival_hub' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-server w-4 text-center text-emerald-400"></i>Survival Games</a>
-              </div>
-              <div class="rounded-xl bg-neutral-950/65 p-2">
-                <p class="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-600">Community & QuestLog</p>
-                <a href="{% url 'questlog_web_feed' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-stream w-4 text-center text-indigo-400"></i>Community Posts</a>
-                <a href="{% url 'questlog_web_lfg_browse' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-users w-4 text-center text-emerald-400"></i>Groups Forming</a>
-                <a href="{% url 'questlog_web_creators' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-video w-4 text-center text-rose-400"></i>Creator Discovery</a>
-                <a href="{% url 'questlog_web_indie_heroes' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-rocket w-4 text-center text-emerald-400"></i>Indie Heroes</a>
-                <a href="{% url 'questlog_web_blog' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-newspaper w-4 text-center text-violet-400"></i>Blog</a>
-                {% if web_user %}
-                <a href="{% url 'questlog_web_messages' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-envelope w-4 text-center text-sky-400"></i>Messages</a>
-                {% endif %}
-                <a href="{% url 'questlog_web_feedback' %}" class="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-gray-300 hover:bg-neutral-800 hover:text-white transition"><i class="fas fa-comment-dots w-4 text-center text-purple-400"></i>Give Feedback</a>
-              </div>
-            </div>
-          </div>
+      <!-- Desktop: current context, global game search, and one useful action. -->
+      <div class="hidden min-w-0 flex-1 items-center gap-4 xl:flex">
+        <div class="ql-topbar-context flex flex-none items-center gap-2 border-l border-neutral-800 pl-4">
+          {% if active_page|slice:':6' == 'ffxiv_' %}<i class="fas fa-meteor shrink-0 text-blue-400"></i>
+          {% elif 'soulslike' in active_page or active_page == 'sl_my_builds' or active_page == 'questlog_web_sl_runs' or active_page|slice:':15' == 'questlog_web_r2' %}<i class="fas fa-skull shrink-0 text-amber-400"></i>
+          {% elif active_page == 'my_questlog' %}<i class="fas fa-book-open shrink-0 text-indigo-400"></i>
+          {% elif active_page == 'game_library' %}<i class="fas fa-gamepad shrink-0 text-indigo-400"></i>
+          {% elif active_page == 'steamquest' %}<i class="fab fa-steam shrink-0 text-blue-400"></i>
+          {% elif active_page == 'games' %}<i class="fas fa-compass shrink-0 text-indigo-400"></i>
+          {% elif 'lfg' in active_page %}<i class="fas fa-users shrink-0 text-emerald-400"></i>
+          {% elif active_page == 'communities' or active_page == 'gamers' %}<i class="fas fa-shield-alt shrink-0 text-purple-400"></i>
+          {% elif active_page == 'creators' or active_page == 'featured_creators' or active_page == 'creator_register' %}<i class="fas fa-video shrink-0 text-rose-400"></i>
+          {% elif active_page == 'survival_hub' or active_page == 'survival_palworld' or active_page == 'hosted_games' %}<i class="fas fa-server shrink-0 text-emerald-400"></i>
+          {% elif active_page == 'shop' or active_page == 'hero' %}<i class="fas fa-gem shrink-0 text-violet-400"></i>
+          {% elif active_page == 'legacy' or active_page == 'legacy_hall' %}<i class="fas fa-crown shrink-0 text-amber-400"></i>
+          {% elif active_page == 'feed' %}<i class="fas fa-stream shrink-0 text-indigo-400"></i>
+          {% elif active_page == 'articles' or active_page == 'rss' or active_page == 'blog' %}<i class="fas fa-newspaper shrink-0 text-orange-400"></i>
+          {% elif active_page == 'profile' or active_page == 'public_profile' or active_page == 'settings' %}<i class="fas fa-user-circle shrink-0 text-indigo-400"></i>
+          {% elif active_page == 'admin' or active_page == 'dashboard' %}<i class="fas fa-cog shrink-0 text-gray-400"></i>
+          {% else %}<i class="fas fa-compass shrink-0 text-gray-500"></i>{% endif %}
+          <span class="whitespace-nowrap text-sm font-semibold text-white">{% include 'questlog_web/partials/topbar_context_label.html' %}</span>
         </div>
-      </nav>
+
+        <form action="{% url 'questlog_web_games' %}" method="get" role="search" class="ql-topbar-search relative min-w-0 w-full max-w-xl">
+          <label for="ql-global-game-search" class="sr-only">Search the QuestLog game catalogue</label>
+          <input type="hidden" name="lane" value="all">
+          <i class="fas fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-600"></i>
+          <input id="ql-global-game-search" name="q" type="search" autocomplete="off" placeholder="Find a game in QuestLog..."
+                 class="h-9 w-full rounded-xl border border-neutral-800 bg-neutral-900/80 pl-9 pr-3 text-xs text-gray-200 placeholder-gray-600 outline-none transition focus:border-indigo-500/70 focus:bg-neutral-900">
+        </form>
+
+        <div class="ql-topbar-action flex min-w-fit items-center justify-end">
+          {% if active_page == 'my_questlog' or active_page == 'game_library' or active_page == 'games' %}
+          <a href="{% url 'questlog_web_steamquest' %}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-blue-700/40 bg-blue-600/15 px-3 py-2 text-xs font-bold text-blue-300 transition hover:bg-blue-600/25 hover:text-blue-200"><i class="fas fa-dice"></i>Help Me Choose</a>
+          {% elif active_page == 'steamquest' %}
+          <a href="{% url 'questlog_web_library' %}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-indigo-700/40 bg-indigo-600/15 px-3 py-2 text-xs font-bold text-indigo-300 transition hover:bg-indigo-600/25 hover:text-indigo-200"><i class="fas fa-gamepad"></i>View My Games</a>
+          {% elif 'lfg' in active_page %}
+          <a href="{% url 'questlog_web_lfg_create' %}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-emerald-700/40 bg-emerald-600/15 px-3 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-600/25 hover:text-emerald-200"><i class="fas fa-plus"></i>Start a Group</a>
+          {% elif 'soulslike' in active_page or active_page == 'sl_my_builds' %}
+          <a href="{% url 'questlog_web_soulslike_builder' %}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-amber-700/40 bg-amber-600/15 px-3 py-2 text-xs font-bold text-amber-300 transition hover:bg-amber-600/25 hover:text-amber-200"><i class="fas fa-hammer"></i>Build Planner</a>
+          {% elif web_user %}
+          <a href="{% url 'questlog_web_my_questlog' %}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-indigo-700/40 bg-indigo-600/15 px-3 py-2 text-xs font-bold text-indigo-300 transition hover:bg-indigo-600/25 hover:text-indigo-200"><i class="fas fa-book-open"></i>My QuestLog</a>
+          {% endif %}
+        </div>
+      </div>
 
       <div class="flex-1 xl:hidden"></div>
 
       <!-- Right: user menu or login -->
       <div class="flex items-center gap-2 flex-shrink-0">
+        <a href="{% url 'questlog_web_whats_new' %}"
+           class="relative inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-2 text-xs font-bold transition md:px-3 {% if active_page == 'whats_new' %}border-amber-500/40 bg-amber-500/15 text-amber-300{% else %}border-neutral-800 bg-neutral-900/70 text-gray-400 hover:border-amber-500/30 hover:bg-amber-500/10 hover:text-amber-300{% endif %}"
+           aria-label="What’s New"
+           title="What’s New">
+          <i class="fas fa-bullhorn text-[11px]"></i>
+          <span class="hidden md:inline">What’s New</span>
+          <span id="navWhatsNewBadge"
+                class="hidden absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-neutral-950"
+                aria-label="New announcements"></span>
+        </a>
         {% if web_user %}
-        <div class="relative hidden xl:block" data-ql-dropdown>
+        <div class="relative hidden md:block" data-ql-dropdown>
           <button type="button"
                   data-ql-dropdown-trigger aria-expanded="false"
                   class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-emerald-500">
@@ -92,6 +246,14 @@
           </button>
           <div data-ql-dropdown-panel
                class="hidden absolute right-0 top-full z-50 mt-2 w-72 rounded-2xl border border-neutral-700 bg-neutral-900 p-2 shadow-2xl">
+            {% if web_user.is_admin %}
+            <a href="{% url 'questlog_web_whats_new' %}?compose=1"
+               class="flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-neutral-800">
+              <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400"><i class="fas fa-bullhorn text-xs"></i></span>
+              <span><span class="block text-sm font-bold text-white">Announcement</span><span class="block text-[11px] text-gray-500">Post a QuestLog update</span></span>
+            </a>
+            <div class="mx-3 my-1 border-t border-neutral-800"></div>
+            {% endif %}
             <button type="button" data-questlog-create="post"
                     class="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-neutral-800">
               <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-400"><i class="fas fa-pen text-xs"></i></span>
@@ -199,51 +361,6 @@
       </div>
     </div>
 
-    <!-- Mobile nav (tablet only: md to lg) -->
-    <div class="hidden border-t border-neutral-800 py-3 space-y-1 px-2">
-      <a href="{% url 'questlog_web_discover' %}" class="flex items-center gap-3 px-3 py-3 rounded-xl text-gray-200 hover:text-white hover:bg-neutral-800 active:bg-neutral-700 transition text-sm font-medium">
-        <i class="fas fa-compass text-indigo-400 w-4 text-center"></i> Discover
-      </a>
-      <a href="{% url 'questlog_web_lfg_browse' %}" class="flex items-center gap-3 px-3 py-3 rounded-xl text-gray-200 hover:text-white hover:bg-neutral-800 active:bg-neutral-700 transition text-sm font-medium">
-        <i class="fas fa-users text-emerald-400 w-4 text-center"></i> Find Groups
-      </a>
-      <a href="{% url 'questlog_web_communities' %}" class="flex items-center gap-3 px-3 py-3 rounded-xl text-gray-200 hover:text-white hover:bg-neutral-800 active:bg-neutral-700 transition text-sm font-medium">
-        <i class="fas fa-shield-alt text-purple-400 w-4 text-center"></i> Communities
-      </a>
-      <a href="{% url 'questlog_web_creators' %}" class="flex items-center gap-3 px-3 py-3 rounded-xl text-gray-200 hover:text-white hover:bg-neutral-800 active:bg-neutral-700 transition text-sm font-medium">
-        <i class="fas fa-video text-rose-400 w-4 text-center"></i> Creators
-      </a>
-      <a href="/indie-heroes/" class="flex items-center gap-3 px-3 py-3 rounded-xl text-gray-200 hover:text-white hover:bg-neutral-800 active:bg-neutral-700 transition text-sm font-medium">
-        <i class="fas fa-rocket text-yellow-400 w-4 text-center"></i> Indie Heroes
-      </a>
-      <div class="px-3 pt-2 pb-1 text-[10px] font-bold text-gray-500 uppercase tracking-widest">MMOs</div>
-      <a href="/ffxiv/" class="flex items-center gap-3 px-3 py-3 rounded-xl text-gray-200 hover:text-white hover:bg-neutral-800 active:bg-neutral-700 transition text-sm font-medium pl-5">
-        <img src="{% static 'img/games/guilds/ffxiv.png' %}" alt="FFXIV" class="w-4 h-4 rounded-sm object-cover"> FFXIV
-      </a>
-      {% if web_user %}
-      <div class="border-t border-neutral-800 pt-2 mt-2 space-y-1">
-        <button type="button" data-questlog-create="post"
-                class="flex w-full items-center gap-3 rounded-xl border border-emerald-600/30 bg-emerald-600/20 px-3 py-3 text-sm font-semibold text-emerald-400 transition hover:bg-emerald-600/30 active:bg-emerald-600/40">
-          <i class="fas fa-plus-circle w-4 text-center"></i> Create
-        </button>
-        <a href="{% url 'questlog_web_profile' %}" class="flex items-center gap-3 px-3 py-3 rounded-xl text-gray-200 hover:text-white hover:bg-neutral-800 active:bg-neutral-700 transition text-sm font-medium">
-          <i class="fas fa-user text-indigo-400 w-4 text-center"></i> My Profile
-        </a>
-        <a href="{% url 'questlog_web_feed' %}" class="flex items-center gap-3 px-3 py-3 rounded-xl text-gray-200 hover:text-white hover:bg-neutral-800 active:bg-neutral-700 transition text-sm font-medium">
-          <i class="fas fa-scroll text-rose-400 w-4 text-center"></i> Posts
-        </a>
-      </div>
-      {% else %}
-      <div class="border-t border-neutral-800 pt-2 mt-2 space-y-1">
-        <a href="/register/" class="flex items-center justify-center gap-2 px-3 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition text-sm font-semibold">
-          Join Free
-        </a>
-        <a href="/login/" class="flex items-center justify-center gap-2 px-3 py-3 rounded-xl text-gray-300 hover:text-white hover:bg-neutral-800 transition text-sm font-medium">
-          Sign In
-        </a>
-      </div>
-      {% endif %}
-    </div>
   </div>
 </header>
 {% endblock %}
@@ -252,14 +369,14 @@
 <!-- Break out of base.html's max-w-7xl centered container to fill full viewport -->
 <div class="relative ml-[calc(-50vw+50%)] mr-[calc(-50vw+50%)] w-screen">
 {% if web_user and not web_user.email_verified %}
-<div id="ql-email-banner" class="lg:ml-64 bg-amber-500/20 border-b-2 border-amber-500/60 px-5 py-3.5 flex items-center justify-between gap-4 flex-wrap">
+<div id="ql-email-banner" class="bg-amber-500/20 border-b-2 border-amber-500/60 px-5 py-3.5 flex items-center justify-between gap-4 flex-wrap">
   <div class="flex items-center gap-3">
     <div class="w-8 h-8 rounded-full bg-amber-500/30 flex items-center justify-center flex-shrink-0">
       <i class="fas fa-envelope text-amber-400 text-sm"></i>
     </div>
     <div>
       <p class="text-amber-200 font-bold text-sm leading-tight">One step left - verify your email</p>
-      <p class="text-amber-400/80 text-xs mt-0.5">Check your inbox or spam for a link from trocco@casual-heroes.com &nbsp;&bull;&nbsp; Saving builds, tracking runs, LFG and leaderboards unlock after verification.</p>
+      <p class="text-amber-400/90 text-xs mt-0.5"><strong>Check Spam or Junk now</strong> for a link from trocco@casual-heroes.com. In Gmail, open it and choose <strong>Not spam</strong>. Saving builds, tracking runs, and LFG unlock after verification.</p>
     </div>
   </div>
   <form method="post" action="/resend-verification/" class="shrink-0">
@@ -275,7 +392,7 @@
   {% include "questlog_web/partials/web_sidebar.html" %}
 
   <!-- Main Content Area -->
-  <div id="ql-main-content" class="flex-1 lg:ml-64 min-w-0 overflow-x-hidden pb-20 md:pb-0">
+  <div id="ql-main-content" class="flex-1 min-w-0 overflow-x-hidden pb-20 md:pb-0">
     {% block web_content %}
     <!-- Page content goes here -->
     {% endblock %}
@@ -285,15 +402,15 @@
 {% if web_user %}
 <nav aria-label="Mobile QuestLog navigation"
      class="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-neutral-800 bg-neutral-950/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-10px_30px_rgba(0,0,0,0.35)] backdrop-blur md:hidden">
-  <a href="{% url 'questlog_web_discover' %}"
-     class="flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[9px] font-semibold {% if active_page == 'discover' or active_page == 'home' %}text-indigo-300{% else %}text-gray-500{% endif %}">
+  <a href="{% url 'questlog_web_my_questlog' %}"
+     class="flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[9px] font-semibold {% if active_page == 'my_questlog' %}text-indigo-300{% else %}text-gray-500{% endif %}">
     <i class="fas fa-home text-sm"></i><span>Home</span>
   </a>
   <a href="{% url 'questlog_web_library' %}"
      class="flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[9px] font-semibold {% if active_page == 'game_library' %}text-indigo-300{% else %}text-gray-500{% endif %}">
     <i class="fas fa-gamepad text-sm"></i><span>Games</span>
   </a>
-  <button type="button" data-questlog-create="post"
+  <button type="button" data-questlog-create="menu"
           class="flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-1 text-[9px] font-bold text-emerald-300">
     <span class="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg shadow-emerald-950/50"><i class="fas fa-plus text-xs"></i></span>
     <span>Create</span>
@@ -608,7 +725,6 @@ function platformIconHtml(platform, extraClasses) {
   }
   const icons = {
     discord:   'fab fa-discord text-indigo-400',
-    matrix:    'fas fa-cube text-green-400',
     kloak:     'fas fa-user-shield text-slate-400',
     stoat:     'fas fa-network-wired text-teal-400',
     teamspeak: 'fas fa-headset text-blue-400',
@@ -627,7 +743,6 @@ function setPlatformIcon(el, platform, extraClasses) {
   } else {
     const icons = {
       discord:   'fab fa-discord text-indigo-400',
-      matrix:    'fas fa-cube text-green-400',
       kloak:     'fas fa-user-shield text-slate-400',
       stoat:     'fas fa-network-wired text-teal-400',
       teamspeak: 'fas fa-headset text-blue-400',
@@ -1274,12 +1389,16 @@ document.querySelectorAll('[data-close-verify-modal]').forEach(button => {
 });
 </script>
 
-{% block footer_community_link %}
-{% if web_user and web_user.primary_community_platform == 'discord' %}
-  <a href="https://discord.gg/DrNyP6gSHx" target="_blank" rel="noopener noreferrer" class="text-gray-400 hover:text-white transition" title="Join on Discord"><i class="fab fa-discord"></i></a>
-{% elif web_user and web_user.primary_community_platform == 'fluxer' %}
-  <a href="https://fluxer.gg/zplS0MwI" target="_blank" rel="noopener noreferrer" class="hover:opacity-100 opacity-60 transition" title="Join on Fluxer"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="Fluxer" class="h-[18px] w-[18px] rounded-[3px]"></a>
-{% else %}
-  <a href="https://discord.gg/DrNyP6gSHx" target="_blank" rel="noopener noreferrer" class="text-gray-400 hover:text-white transition" title="Join on Discord"><i class="fab fa-discord"></i></a>
-{% endif %}
+{% block footer_socials %}
+  <a href="https://github.com/Casual-Heroes/QuestLog" target="_blank" rel="noopener noreferrer" class="text-gray-400 hover:text-white transition" title="QuestLog on GitHub"><i class="fab fa-github"></i></a>
+{% endblock %}
+
+{% block footer_copyright %}
+  <p class="text-gray-600 text-xs">© 2026 QuestLog <span class="mx-1">·</span> Developed by Casual Heroes</p>
+{% endblock %}
+
+{% block footer_disclaimer %}
+  <p class="text-xs text-gray-700 text-center max-w-2xl leading-relaxed">
+    All referenced images, logos, and characters are registered trademarks of their respective game studios. QuestLog claims no ownership over game assets used for identification and community features.
+  </p>
 {% endblock %}

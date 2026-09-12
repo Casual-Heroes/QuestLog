@@ -90,7 +90,7 @@
       <span class="flex items-center gap-1"><i class="fas fa-eye text-xs"></i>{{ article.view_count }}</span>
       <span class="flex items-center gap-1"><i class="fas fa-comment text-xs"></i>{{ article.comment_count }}</span>
       {% if article.game_tag_name %}
-      <a href="/ql/lfg/browse/?game={{ article.game_tag_name|urlencode }}" class="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 rounded text-xs transition"><i class="fas fa-gamepad text-[10px]"></i>{{ article.game_tag_name }}</a>
+      <a href="/lfg/?game={{ article.game_tag_name|urlencode }}" class="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 rounded text-xs transition"><i class="fas fa-gamepad text-[10px]"></i>{{ article.game_tag_name }}</a>
       {% endif %}
       <!-- Share buttons -->
       <button data-csp-click="shareTo('twitter')" title="Share on X" class="text-gray-500 hover:text-white transition"><i class="fab fa-twitter text-sm"></i></button>

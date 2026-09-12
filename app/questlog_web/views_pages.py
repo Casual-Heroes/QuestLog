@@ -8,10 +8,10 @@ import unicodedata
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urlencode, urlparse
 
 from django.shortcuts import render, redirect
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.views.decorators.csrf import ensure_csrf_cookie, csrf_exempt
 from django.views.decorators.http import require_http_methods
 from django.conf import settings as django_settings
@@ -29,31 +29,62 @@ from .models import (
     WebTestimonial,
 )
 from app.db import get_db_session
+from app.utils.secure_http import steam_api_get
 from .helpers import (
     web_login_required, web_verified_required, api_login_required, require_verified, add_web_user_context, safe_int, EXCLUDED_USER_IDS,
     fluxer_login_required, create_notification, sanitize_text, get_web_user,
-    _is_valid_giphy_url,
+    _is_valid_giphy_url, community_creation_access,
 )
 from .fluxer_webhooks import queue_lfg_embed_edit_for_group as _queue_lfg_embed_edit
+from .community_identity import (
+    dedupe_community_rows,
+    logical_community_count,
+    logical_community_key,
+)
+from .lfg_service import (
+    LFGError,
+    join_group as join_canonical_lfg,
+    leave_group as leave_canonical_lfg,
+    remove_member as remove_canonical_lfg_member,
+    set_co_leaders as set_canonical_lfg_co_leaders,
+    transition_group as transition_canonical_lfg,
+    update_group as update_canonical_lfg,
+    update_member as update_canonical_lfg_member,
+)
 from .soulslike_boss_catalog import supplemental_bosses
+from .soulslike_build_history import (
+    HISTORY_TABLE as SL_BUILD_HISTORY_TABLE,
+    canonical_snapshot as _canonical_sl_build_snapshot,
+    compare_snapshots as _compare_sl_build_snapshots,
+    present_history as _present_sl_build_history,
+    prune_history as _prune_sl_build_history,
+    record_snapshot as _record_sl_build_snapshot,
+    snapshot_from_row as _sl_build_snapshot_from_row,
+    snapshot_summaries as _sl_build_snapshot_summaries,
+)
+from .soulslike_run_snapshots import advance_active_run_build_segments
+from .soulslike_intelligence import owned_run_trends
 
 logger = logging.getLogger(__name__)
+
+
+_LISTENER_OAUTH_STATE_RE = re.compile(r'^[A-Za-z0-9_-]{43,128}$')
 
 
 _ERR_BUILDER_REGULATION_PATH = (
     Path(__file__).resolve().parent
     / 'data'
-    / 'err_builder_regulation_v2_2_9_5.json'
+    / 'err_builder_regulation_v2_3_4_1.json'
 )
 _ERR_ENKINDLING_DETERMINISTIC_PATH = (
     Path(__file__).resolve().parent
     / 'data'
-    / 'err_enkindling_deterministic_v2_2_9_5.json'
+    / 'err_enkindling_deterministic_v2_3_4_0.json'
 )
 _ERR_TALISMAN_DETERMINISTIC_PATH = (
     Path(__file__).resolve().parent
     / 'data'
-    / 'err_talisman_deterministic_v2_2_9_5.json'
+    / 'err_talisman_deterministic_v2_3_4_0.json'
 )
 _ERR_TALISMAN_EFFECT_TEXT_PATH = (
     Path(__file__).resolve().parent
@@ -63,18 +94,106 @@ _ERR_TALISMAN_EFFECT_TEXT_PATH = (
 _ERR_BINDING_RUNE_DETERMINISTIC_PATH = (
     Path(__file__).resolve().parent
     / 'data'
-    / 'err_binding_rune_deterministic_v2_2_9_5.json'
+    / 'err_binding_rune_deterministic_v2_3_4_0.json'
 )
 _ERR_FORTUNE_DETERMINISTIC_PATH = (
     Path(__file__).resolve().parent
     / 'data'
-    / 'err_fortune_deterministic_v2_2_9_5.json'
+    / 'err_fortune_deterministic_v2_3_4_0.json'
 )
 _VANILLA_BUILDER_REGULATION_PATH = (
     Path(__file__).resolve().parent
     / 'data'
-    / 'vanilla_builder_regulation_7b6d07c3.json'
+    / 'vanilla_builder_regulation_v1_17.json'
 )
+_SOULSLIKE_AOW_REGULATION_PATH = (
+    Path(__file__).resolve().parent
+    / 'data'
+    / 'soulslike_aow_regulation.json'
+)
+_AOW_DESCRIPTION_FALLBACKS = {
+    'the poison flower blooms twice': (
+        'Leap with a scarlet-rot stinger, then strike. Hitting a target already '
+        'affected by poison or rot consumes the ailment for a powerful burst.'
+    ),
+}
+
+# The letter shown to a player is derived from the exact regulation coefficient,
+# never from the presentation catalog. Reforged deliberately uses a finer grade
+# ladder than vanilla Elden Ring (including + and - grades).
+_VANILLA_SCALING_TIERS = (
+    (1.75, 'S'), (1.40, 'A'), (0.90, 'B'),
+    (0.60, 'C'), (0.25, 'D'), (0.01, 'E'),
+)
+_ERR_SCALING_TIERS = (
+    (3.00, 'S+'), (2.25, 'S'), (2.16, 'A+'), (1.89, 'A'),
+    (1.80, 'A-'), (1.71, 'B+'), (1.44, 'B'), (1.35, 'B-'),
+    (1.26, 'C+'), (0.99, 'C'), (0.90, 'C-'), (0.81, 'D+'),
+    (0.54, 'D'), (0.45, 'D-'), (0.22, 'E'), (0.01, 'F'),
+)
+_SCALING_STATS = ('str', 'dex', 'int', 'fai', 'arc')
+
+
+def _round_display_regulation_values(value, digits=6):
+    """Remove binary float noise from player-facing deterministic exports."""
+    if isinstance(value, dict):
+        return {
+            key: _round_display_regulation_values(item, digits)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_round_display_regulation_values(item, digits) for item in value]
+    if isinstance(value, float):
+        return round(value, digits)
+    return value
+
+
+def _scaling_tiers(game):
+    return _ERR_SCALING_TIERS if game == 'err' else _VANILLA_SCALING_TIERS
+
+
+def _scaling_grade(value, game):
+    """Map an exact regulation coefficient to the game's displayed grade."""
+    try:
+        coefficient = float(value or 0)
+    except (TypeError, ValueError):
+        coefficient = 0
+    for threshold, grade in _scaling_tiers(game):
+        if coefficient >= threshold:
+            return grade
+    return '-'
+
+
+def _variant_scaling_at_level(regulation, variant, game, upgrade_level=0):
+    """Return exact reinforced coefficients and their factual display grades."""
+    base = variant.get('scaling') or {}
+    reinforce = regulation.get('reinforce', {}).get(
+        str(variant.get('reinforce_type_id')), {}
+    )
+    levels = reinforce.get('levels') or []
+    max_level = int(variant.get('max_upgrade', reinforce.get('max_level', 0)) or 0)
+    level = max(0, min(int(upgrade_level or 0), max_level))
+    if levels:
+        level = min(level, len(levels) - 1)
+        multipliers = levels[level].get('scaling') or {}
+    else:
+        multipliers = {}
+    values = {
+        stat: round(float(base.get(stat, 0) or 0) * float(multipliers.get(stat, 1) or 0), 6)
+        for stat in _SCALING_STATS
+    }
+    return {
+        'upgrade_level': level,
+        'values': values,
+        'grades': {stat: _scaling_grade(value, game) for stat, value in values.items()},
+    }
+
+
+def _scaling_tiers_payload(game):
+    return [
+        {'minimum': threshold, 'grade': grade}
+        for threshold, grade in _scaling_tiers(game)
+    ]
 
 
 _VANILLA_PVE_PVP_ATTACK_TALISMANS = {
@@ -167,6 +286,144 @@ _VANILLA_CRYSTAL_TEAR_MODIFIERS = {
     },
 }
 
+# Player-facing tear rows that require a stable name join or a chained-effect
+# duration. These values are version-specific and were read from each release's
+# own EquipParamGoods -> SpEffectParam chain. They intentionally do not cross
+# the ER/ERR boundary.
+_ER_CRYSTAL_TEAR_EXACT_OVERLAYS = {
+    'Cerulean Crystal Tear': {
+        'regulation_id': 11004, 'source_speffect_id': 3506,
+        'duration_seconds': 0.0,
+    },
+    'Crimson Crystal Tear': {
+        'regulation_id': 11002, 'source_speffect_id': 3505,
+        'duration_seconds': 0.0,
+    },
+    'Crimson Bubbletear': {
+        'regulation_id': 11007, 'source_speffect_id': 3512,
+        'duration_seconds': 180.0,
+    },
+    'Crimsonwhorl Bubbletear': {
+        'regulation_id': 11020, 'source_speffect_id': 3580,
+        'duration_seconds': 15.0,
+    },
+    'Deflecting Hardtear': {
+        'regulation_id': 2011070, 'source_speffect_id': 102000,
+        'duration_seconds': 300.0,
+    },
+    'Leaden Hardtear': {
+        'regulation_id': 11018, 'source_speffect_id': 3519,
+        'duration_seconds': 10.0,
+    },
+    'Opaline Bubbletear': {
+        'regulation_id': 11008, 'source_speffect_id': 3507,
+        'duration_seconds': 180.0,
+    },
+    'Opaline Hardtear': {
+        'regulation_id': 11011, 'source_speffect_id': 511011,
+        'duration_seconds': 180.0,
+    },
+    'Speckled Hardtear': {
+        'regulation_id': 11006, 'source_speffect_id': 3603,
+        'duration_seconds': 180.0,
+    },
+    'Thorny Cracked Tear': {
+        'regulation_id': 11013, 'source_speffect_id': 3550,
+        'duration_seconds': 180.0,
+    },
+}
+
+_ERR_CRYSTAL_TEAR_NAME_ALIASES = {
+    'Viridianburst Crystal Tear': 'Greenburst Crystal Tear',
+    'Viridianspill Crystal Tear': 'Greenspill Crystal Tear',
+    'Windy Cracked Tear': 'Windy Crystal Tear',
+}
+
+_ERR_CRYSTAL_TEAR_EXACT_OVERLAYS = {
+    'Arcane-knot Crystal Tear': {
+        'regulation_id': 11034, 'source_speffect_id': 3514,
+        'duration_seconds': 540.0,
+        'modifiers': {'statFlat': {'arcane': 8}},
+        'regulation_effects': ['+8 Arcane'], 'calculation_ready': True,
+    },
+    'Ceruleanspill Crystal Tear': {
+        'regulation_id': 11033, 'source_speffect_id': 3502,
+        'duration_seconds': 180.0, 'modifiers': {'fp': 1.14},
+        'regulation_effects': ['FP x1.14'], 'calculation_ready': True,
+    },
+    'Cerulean Crystal Tear': {
+        'regulation_id': 11004, 'source_speffect_id': 3506,
+        'duration_seconds': 0.0,
+    },
+    'Crimson Crystal Tear': {
+        'regulation_id': 11002, 'source_speffect_id': 3505,
+        'duration_seconds': 0.0,
+    },
+    'Crimson Bubbletear': {
+        'regulation_id': 11007, 'source_speffect_id': 3512,
+        'duration_seconds': 180.0,
+    },
+    'Crimsonwhorl Crystal Tear': {
+        'regulation_id': 11020, 'source_speffect_id': 3580,
+        'duration_seconds': 15.0,
+    },
+    'Deflecting Hardtear': {
+        'regulation_id': 2011070, 'source_speffect_id': 102000,
+        'duration_seconds': 180.0,
+    },
+    'Leaden Hardtear': {
+        'regulation_id': 11018, 'source_speffect_id': 3519,
+        'duration_seconds': 10.0,
+    },
+    'Opaline Bubbletear': {
+        'regulation_id': 11008, 'source_speffect_id': 3507,
+        'duration_seconds': 60.0,
+    },
+    'Opaline Hardtear': {
+        'regulation_id': 11011, 'source_speffect_id': 511011,
+        'duration_seconds': 180.0,
+    },
+    'Speckled Hardtear': {
+        'regulation_id': 11006, 'source_speffect_id': 3603,
+        'duration_seconds': 180.0,
+    },
+    'Thorny Cracked Tear': {
+        'regulation_id': 11013, 'source_speffect_id': 3550,
+        'duration_seconds': 180.0,
+    },
+    'Viridian Hidden Tear': {
+        'regulation_id': 11032, 'source_speffect_id': 511032,
+        'duration_seconds': 30.0, 'modifiers': {},
+        'regulation_effects': ['Stamina Cost x0.65'],
+        'calculation_ready': False,
+    },
+}
+
+_ERR_CRYSTAL_TEAR_EFFECT_CORRECTIONS = {
+    'Cerulean Hidden Tear': (
+        'x0.35 FP Cost of sorceries, incantations, and skills.'
+    ),
+    'Crimson Bubbletear': (
+        'Restores 20% Max HP + 400 HP once when HP falls below 21%.'
+    ),
+    'Crimsonburst Crystal Tear': (
+        'Restores 0.54% Max HP + 3 HP every 2 seconds.'
+    ),
+    'Leaden Hardtear': (
+        'Prevents push, minimal, small, and medium hit-stagger reactions.'
+    ),
+    'Opaline Bubbletear': (
+        'Reduces damage from the next hit to 5%.'
+    ),
+    'Stonebarb Cracked Tear': (
+        'x1.12 Poise Damage and x1.24 Stamina Damage dealt.'
+    ),
+    'Viridian Hidden Tear': (
+        'x0.65 Stamina Cost of melee attacks and spells.'
+    ),
+    'Winged Crystal Tear': 'x1.1 Equip Load.',
+}
+
 
 @lru_cache(maxsize=1)
 def _err_builder_regulation():
@@ -180,6 +437,7 @@ def _err_builder_regulation():
         regulation = json.load(source)
     with _ERR_ENKINDLING_DETERMINISTIC_PATH.open(encoding='utf-8') as source:
         regulation['enkindling'] = json.load(source)
+    regulation['scaling_tiers'] = _scaling_tiers_payload('err')
     with _ERR_TALISMAN_DETERMINISTIC_PATH.open(encoding='utf-8') as source:
         talisman_contract = json.load(source)
     with _ERR_BINDING_RUNE_DETERMINISTIC_PATH.open(encoding='utf-8') as source:
@@ -204,6 +462,9 @@ def _vanilla_builder_regulation():
     """
     with _VANILLA_BUILDER_REGULATION_PATH.open(encoding='utf-8') as source:
         regulation = json.load(source)
+    regulation['regulation_version'] = '1.17.1'
+    regulation['source_release'] = 'Elden Ring 1.17.1 calculation snapshot'
+    regulation['scaling_tiers'] = _scaling_tiers_payload('elden_ring')
 
     deterministic_keys = {
         'statFlat', 'hp', 'fp', 'stamina', 'eqload',
@@ -226,13 +487,85 @@ def _vanilla_builder_regulation():
             modifiers['poiseMult'] = 1 / 0.75
         talisman['modifiers'] = modifiers
 
-    regulation['crystal_tears'] = deepcopy(
-        _VANILLA_CRYSTAL_TEAR_MODIFIERS
-    )
+    regulation_tears = regulation.setdefault('crystal_tears', {})
+    for name, fallback in _VANILLA_CRYSTAL_TEAR_MODIFIERS.items():
+        regulation_tears.setdefault(name, deepcopy(fallback))
     regulation['calculation_scope'] = (
         'deterministic_build_state_only'
     )
     return regulation
+
+
+@lru_cache(maxsize=1)
+def _soulslike_aow_regulation():
+    """Exact EquipParamGem compatibility and SwordArtsParam FP costs."""
+    with _SOULSLIKE_AOW_REGULATION_PATH.open(encoding='utf-8') as source:
+        return json.load(source)
+
+
+def _normalize_aow_name(name):
+    value = unicodedata.normalize('NFKC', str(name or '')).strip()
+    if value.casefold().startswith('ash of war:'):
+        value = value.split(':', 1)[1].strip()
+    return value.casefold().replace('\u2019', "'")
+
+
+def _aow_regulation_entries(game):
+    game_key = 'err' if game == 'err' else 'elden_ring'
+    ashes = _soulslike_aow_regulation()['games'][game_key]['ashes']
+    return {_normalize_aow_name(name): (name, values) for name, values in ashes.items()}
+
+
+def _weapon_aow_regulation_entries(game):
+    game_key = 'err' if game == 'err' else 'elden_ring'
+    rules = _soulslike_aow_regulation()['games'][game_key]['weapon_rules']
+    return {_builder_name_key(name): values for name, values in rules.items()}
+
+
+def _weapon_aow_types(weapon_type):
+    """Map composite ERR catalog types to exact EquipParamGem categories."""
+    if weapon_type == 'Dual Catalyst':
+        return ['Glintstone Staff', 'Sacred Seal']
+    return [weapon_type] if weapon_type else []
+
+
+def _with_aow_regulation(item, regulation):
+    """Overlay exact compatibility/costs without replacing editorial text."""
+    values = regulation or {}
+    if values:
+        compatible = list(values.get('compatible_weapon_types') or [])
+    else:
+        compatible = [
+            value.strip() for value in str(item.get('compatible') or '').split(',')
+            if value.strip()
+        ]
+    item.update({
+        'regulation_id': values.get('regulation_id'),
+        'sword_arts_id': values.get('sword_arts_id'),
+        'affinity_id': values.get('affinity_id'),
+        'affinity': values.get('affinity', item.get('affinity') or 'Standard'),
+        'allowed_affinities': list(values.get('allowed_affinities') or []),
+        # ERR exposes every actual Enkindled EquipParamGem variant. Each row
+        # carries its regulation rarity, affix SpEffects, affinity, and exact
+        # weapon-category flags. Vanilla returns an empty list.
+        'enkindling_variants': deepcopy(
+            values.get('enkindling_variants') or []
+        ),
+        'compatible_weapon_types': compatible,
+        # Kept for older desktop/web clients while the structured list becomes
+        # the canonical compatibility contract.
+        'compatible': ','.join(compatible),
+        'compatibility_label': ', '.join(compatible),
+        'fp_cost': values.get('fp_cost', item.get('fp_cost')),
+        'fp_costs': list(values.get('fp_costs') or []),
+        'stamina_cost': values.get('stamina_cost'),
+        'stamina_costs': list(values.get('stamina_costs') or []),
+        'stamina_cost_note': (
+            'Action-dependent; the regulation does not store one Ash of War stamina cost.'
+        ),
+        'regulation_verified': bool(values),
+    })
+    return item
 
 
 def _builder_name_key(value):
@@ -266,11 +599,15 @@ def _current_err_armor(name):
     # and the current ERR regulation identify it as "Chain Gauntlets".
     if key == 'gauntlets':
         key = 'chain gauntlets'
-    return _err_regulation_armor_by_name().get(key)
+    current = _err_regulation_armor_by_name().get(key)
+    return _round_display_regulation_values(current) if current else None
 
 
 def _current_vanilla_armor(name):
-    return _vanilla_regulation_armor_by_name().get(_builder_name_key(name))
+    key = _builder_name_key(name)
+    if key == 'gauntlets':
+        key = 'chain gauntlets'
+    return _vanilla_regulation_armor_by_name().get(key)
 
 
 @lru_cache(maxsize=1)
@@ -314,6 +651,18 @@ def _current_vanilla_talisman(name):
     return _vanilla_regulation_talismans_by_name().get(
         _builder_name_key(name)
     )
+
+
+@lru_cache(maxsize=1)
+def _err_regulation_weapons_by_name():
+    return {
+        _builder_name_key(name): values
+        for name, values in _err_builder_regulation().get('weapons', {}).items()
+    }
+
+
+def _current_err_weapon_variants(name):
+    return _err_regulation_weapons_by_name().get(_builder_name_key(name))
 
 
 @lru_cache(maxsize=1)
@@ -690,7 +1039,7 @@ _ERR_REINFORCE_TYPE_BY_AFFINITY = {
 }
 
 # sl_reinforce_types currently has empty max_scaling_mult JSON for ERR. These
-# max-upgrade values come from the local ERR v2.2.9.5 ReinforceParamWeapon
+# Max-upgrade values come from the local ERR 2.3.2.2 ReinforceParamWeapon
 # extraction and match the Thomas Clark calculator data. Profiles not listed
 # here use the regulation default multiplier of 1.0 for every attribute.
 _ERR_MAX_SCALING_BY_REINFORCE_TYPE = {
@@ -750,7 +1099,7 @@ def community_guidelines(request):
 
 
 # =============================================================================
-# DISCOVERY VIEW
+# MY QUESTLOG VIEW
 # =============================================================================
 
 def _questlog_game_destination(game_name):
@@ -763,6 +1112,7 @@ def _questlog_game_destination(game_name):
     soulslike_names = (
         'elden ring', 'nightreign', 'dark souls', "demon's souls", 'demons souls',
         'bloodborne', 'sekiro', 'lies of p', 'lords of the fallen', 'nioh',
+        'no rest for the wicked', 'nrftw',
     )
     if any(value in name for value in soulslike_names):
         return 'soulslike'
@@ -787,8 +1137,14 @@ def _questlog_destination_card(game):
     """Build one homepage destination card around a game the member plays."""
     game_name = (game or {}).get('name') or 'Your game'
     destination = (game or {}).get('destination') or _questlog_game_destination(game_name)
+    identity = {
+        'igdb_id': game.get('igdb_id'),
+        'steam_app_id': game.get('steam_app_id'),
+        'cover_url': game.get('cover_url') or '',
+    }
     if destination == 'soulslike':
         return {
+            **identity,
             'destination': destination,
             'game_name': game_name,
             'eyebrow': 'Track the journey',
@@ -800,6 +1156,7 @@ def _questlog_destination_card(game):
         }
     if destination == 'ffxiv':
         return {
+            **identity,
             'destination': destination,
             'game_name': game_name,
             'eyebrow': 'Tools and community',
@@ -811,6 +1168,7 @@ def _questlog_destination_card(game):
         }
     if destination == 'survival':
         return {
+            **identity,
             'destination': destination,
             'game_name': game_name,
             'eyebrow': 'Servers and players',
@@ -821,6 +1179,7 @@ def _questlog_destination_card(game):
             'icon': 'server',
         }
     return {
+        **identity,
         'destination': destination,
         'game_name': game_name,
         'eyebrow': 'Play together',
@@ -859,7 +1218,7 @@ def _build_member_home_state(web_user):
         return state
 
     try:
-        from .models import WebUserGame
+        from .models import WebUserGame, WebUser
         user_id = web_user.id
         with get_db_session() as db:
             available_soulslike_tables = {
@@ -895,9 +1254,15 @@ def _build_member_home_state(web_user):
             creator_profile = db.query(WebCreatorProfile).filter(
                 WebCreatorProfile.user_id == user_id,
             ).first()
-            community_count = db.query(WebCommunityMember).filter(
+            member_community_rows = db.query(WebCommunity).join(
+                WebCommunityMember,
+                WebCommunityMember.community_id == WebCommunity.id,
+            ).filter(
                 WebCommunityMember.user_id == user_id,
-            ).count()
+                WebCommunity.is_active == True,
+                WebCommunity.is_banned == False,
+            ).all()
+            community_count = logical_community_count(member_community_rows)
             active_group_row = db.query(WebLFGGroup).outerjoin(
                 WebLFGMember,
                 WebLFGMember.group_id == WebLFGGroup.id,
@@ -921,13 +1286,21 @@ def _build_member_home_state(web_user):
             play_together_count = 0
             if focus_game:
                 normalized_focus = focus_game.strip().lower()
-                game_member_count = db.query(WebUserGame.web_user_id).filter(
+                public_game_members = db.query(WebUserGame.web_user_id).join(
+                    WebUser, WebUser.id == WebUserGame.web_user_id,
+                ).filter(
                     func.lower(WebUserGame.name) == normalized_focus,
                     WebUserGame.web_user_id != user_id,
-                ).distinct().count()
-                play_together_count = db.query(WebUserGame.web_user_id).filter(
-                    func.lower(WebUserGame.name) == normalized_focus,
-                    WebUserGame.web_user_id != user_id,
+                    WebUserGame.status.in_(['playing', 'played', 'backlog', 'play_together']),
+                    WebUser.is_banned == False,
+                    WebUser.is_disabled == False,
+                    WebUser.is_hidden == False,
+                    WebUser.email_verified == True,
+                    WebUser.allow_discovery == True,
+                    ~WebUser.id.in_(EXCLUDED_USER_IDS),
+                )
+                game_member_count = public_game_members.distinct().count()
+                play_together_count = public_game_members.filter(
                     WebUserGame.status == 'play_together',
                 ).distinct().count()
 
@@ -987,13 +1360,14 @@ def _build_member_home_state(web_user):
                         'game_mode': row[4],
                     }
 
-        from .game_artwork import normalize_game_artwork_url
+        from .game_artwork import igdb_preferred_portrait_url
         recent_games = [{
             'id': game.id,
             'igdb_id': game.igdb_id,
             'steam_app_id': game.steam_app_id,
             'name': game.name,
-            'cover_url': normalize_game_artwork_url(
+            'cover_url': igdb_preferred_portrait_url(
+                game.name,
                 game.cover_url,
                 game.steam_app_id,
             ),
@@ -1010,8 +1384,10 @@ def _build_member_home_state(web_user):
                 'igdb_id': None,
                 'steam_app_id': web_user.current_game_appid,
                 'name': web_user.current_game,
-                'cover_url': _steam_library_cover(
-                    web_user.current_game_appid
+                'cover_url': igdb_preferred_portrait_url(
+                    web_user.current_game,
+                    '',
+                    web_user.current_game_appid,
                 ),
                 'status': 'playing',
                 'destination': _questlog_game_destination(web_user.current_game),
@@ -1176,9 +1552,7 @@ def _build_member_people_state(web_user):
                 ).all()
                 community_rows = db.query(
                     WebCommunityMember.user_id,
-                    WebCommunity.name,
-                    WebCommunity.icon_url,
-                    WebCommunity.platform,
+                    WebCommunity,
                 ).join(
                     WebCommunity,
                     WebCommunity.id == WebCommunityMember.community_id,
@@ -1212,12 +1586,20 @@ def _build_member_people_state(web_user):
                 libraries.setdefault(game.web_user_id, []).append(game)
 
             communities = {}
-            for user_id, name, icon_url, platform in community_rows:
-                communities.setdefault(user_id, []).append({
-                    'name': name,
-                    'icon_url': icon_url or '',
-                    'platform': platform.value if hasattr(platform, 'value') else str(platform),
-                })
+            community_rows_by_user = {}
+            for user_id, community in community_rows:
+                community_rows_by_user.setdefault(user_id, []).append(community)
+            for user_id, rows in community_rows_by_user.items():
+                communities[user_id] = [{
+                    'id': community.id,
+                    'name': community.name,
+                    'icon_url': community.icon_url or '',
+                    'platform': (
+                        community.platform.value
+                        if hasattr(community.platform, 'value')
+                        else str(community.platform)
+                    ),
+                } for community in dedupe_community_rows(rows)]
             current_community_names = {
                 item['name'].strip().lower()
                 for item in communities.get(current_uid, [])
@@ -1474,8 +1856,8 @@ def api_member_home_interaction(request):
 
 
 @add_web_user_context
-def discover(request):
-    """Discovery homepage - Communities + LFG groups + Streamers + Game servers."""
+def _legacy_discover(request):
+    """Legacy discovery renderer retained while its data dependencies migrate."""
     import random as _random
     import asyncio
     now = int(time.time())
@@ -1643,13 +2025,8 @@ def discover(request):
                 ).fetchall()
                 fluxer_member_counts = {r[0]: r[1] for r in rows}
 
-            # Deduplicate by owner - one card per owner, preferring is_primary=True
-            seen_owners = set()
             serialized_communities = []
-            for c in all_communities:
-                if c.owner_id and c.owner_id in seen_owners:
-                    continue
-                seen_owners.add(c.owner_id)
+            for c in dedupe_community_rows(all_communities):
                 plat = c.platform.value if c.platform else 'discord'
                 community_counts[plat] = community_counts.get(plat, 0) + 1
                 # Use live count from bot settings table when available, fall back to stored value
@@ -1771,9 +2148,10 @@ def discover(request):
             game_names = {}
             for (steam_id,) in steam_users:
                 try:
-                    resp = _req.get(
+                    resp = steam_api_get(
                         'https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v1/',
-                        params={'key': _STEAM_KEY, 'steamid': steam_id, 'count': 0},
+                        _STEAM_KEY,
+                        params={'steamid': steam_id, 'count': 0},
                         timeout=4,
                     )
                     for g in resp.json().get('response', {}).get('games', []):
@@ -1794,9 +2172,10 @@ def discover(request):
             picks_names = {}
             for (steam_id,) in steam_users:
                 try:
-                    resp2 = _req.get(
+                    resp2 = steam_api_get(
                         'https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/',
-                        params={'key': _STEAM_KEY, 'steamid': steam_id,
+                        _STEAM_KEY,
+                        params={'steamid': steam_id,
                                 'include_appinfo': 1, 'include_played_free_games': 1},
                         timeout=4,
                     )
@@ -1904,6 +2283,11 @@ def discover(request):
     return render(request, 'questlog_web/discover.html', context)
 
 
+def discover(request):
+    """Canonicalize the retired duplicate discovery route to game discovery."""
+    return redirect('questlog_web_games')
+
+
 @add_web_user_context
 def community_guidelines(request):
     """QuestLog Network community guidelines page."""
@@ -1918,8 +2302,8 @@ def community_guidelines(request):
 # =============================================================================
 
 @add_web_user_context
-def discover(request):
-    """Discovery homepage - Communities + LFG groups + Streamers + Game servers."""
+def _render_member_home(request):
+    """Render the authenticated, personalized My QuestLog workspace."""
     import random as _random
     import asyncio
     now = int(time.time())
@@ -2086,13 +2470,8 @@ def discover(request):
                 ).fetchall()
                 fluxer_member_counts = {r[0]: r[1] for r in rows}
 
-            # Deduplicate by owner - one card per owner, preferring is_primary=True
-            seen_owners = set()
             serialized_communities = []
-            for c in all_communities:
-                if c.owner_id and c.owner_id in seen_owners:
-                    continue
-                seen_owners.add(c.owner_id)
+            for c in dedupe_community_rows(all_communities):
                 plat = c.platform.value if c.platform else 'discord'
                 community_counts[plat] = community_counts.get(plat, 0) + 1
                 # Use live count from bot settings table when available, fall back to stored value
@@ -2178,9 +2557,10 @@ def discover(request):
                         game_names = {}
                         for (steam_id,) in steam_users:
                             try:
-                                resp = _req.get(
+                                resp = steam_api_get(
                                     'https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v1/',
-                                    params={'key': _KEY, 'steamid': steam_id, 'count': 0},
+                                    _KEY,
+                                    params={'steamid': steam_id, 'count': 0},
                                     timeout=4,
                                 )
                                 for g in resp.json().get('response', {}).get('games', []):
@@ -2201,9 +2581,10 @@ def discover(request):
                         picks_names = {}
                         for (steam_id,) in steam_users:
                             try:
-                                resp2 = _req.get(
+                                resp2 = steam_api_get(
                                     'https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/',
-                                    params={'key': _KEY, 'steamid': steam_id,
+                                    _KEY,
+                                    params={'steamid': steam_id,
                                             'include_appinfo': 1, 'include_played_free_games': 1},
                                     timeout=4,
                                 )
@@ -2394,7 +2775,7 @@ def discover(request):
 
     context = {
         'web_user': request.web_user,
-        'active_page': 'discover',
+        'active_page': 'my_questlog',
         'live_streamers': live_streamers,
         'recently_streamed': recently_streamed,
         'lfg_groups': lfg_groups,
@@ -2413,7 +2794,13 @@ def discover(request):
         'server_indie_spotlight_label': server_indie_spotlight_label,
         'member_home': member_home,
     }
-    return render(request, 'questlog_web/discover.html', context)
+    return render(request, 'questlog_web/my_questlog.html', context)
+
+
+@web_login_required
+def my_questlog(request):
+    """Authenticated home for resuming the member's QuestLog context."""
+    return _render_member_home(request)
 
 
 @require_http_methods(['GET'])
@@ -2595,11 +2982,15 @@ def lfg_calendar(request):
                 'community_id': e.community_id,
                 'community_slug': _community_slug(community_map[e.community_id].name) if e.community_id in community_map else '',
                 'description': e.description or '',
+                'activity_type': e.activity_type or 'game_night',
+                'activity_label': _community_activity_label(e.activity_type),
+                'location': e.location or '',
                 'type': 'game_night',
                 'rsvp_going': e.rsvp_going,
                 'duration_mins': e.duration_mins,
                 'rsvp_maybe': e.rsvp_maybe,
                 'my_rsvp': gn_rsvp_map.get(e.id),
+                'discord_sync_status': e.discord_sync_status or '',
             }
             for e in game_nights
             if e.community_id in community_map
@@ -2617,7 +3008,7 @@ def lfg_calendar(request):
             {
                 'id': g.id,
                 'share_token': g.share_token or '',
-                'share_url': f'/ql/lfg/{g.share_token}/' if g.share_token else f'/ql/lfg/{g.id}/',
+                'share_url': f'/lfg/{g.share_token}/' if g.share_token else f'/lfg/{g.id}/',
                 'title': g.title,
                 'game_name': g.game_name or '',
                 'ts': g.scheduled_time,
@@ -2649,6 +3040,18 @@ def _community_slug(name):
     return re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
 
 
+def _community_activity_label(activity_type):
+    return {
+        'game_night': 'Game Night',
+        'movie_night': 'Movie Night',
+        'watch_party': 'Watch Party',
+        'raid': 'Raid / Tournament',
+        'community_meetup': 'Community Meetup',
+        'workshop': 'Workshop / Help Session',
+        'other': 'Community Event',
+    }.get(activity_type or 'game_night', 'Community Event')
+
+
 @web_verified_required
 @add_web_user_context
 def lfg_create(request):
@@ -2656,6 +3059,8 @@ def lfg_create(request):
     import json as _json
     from .models import WebUserGame
     profile_games = []
+    lfg_communities = []
+    requested_community_id = safe_int(request.GET.get('community_id'), None)
     if request.web_user:
         with get_db_session() as db:
             lib_games = (
@@ -2675,12 +3080,47 @@ def lfg_create(request):
                     'cover_url': g.cover_url or '',
                     'status': g.status,
                 })
+
+            member_ids = {
+                row[0] for row in db.query(WebCommunityMember.community_id).filter_by(
+                    user_id=request.web_user.id,
+                ).all()
+            }
+            available_rows = db.query(WebCommunity).filter(
+                WebCommunity.is_active == True,
+                WebCommunity.is_banned == False,
+            ).order_by(WebCommunity.name.asc()).all()
+            eligible_rows = [
+                community for community in available_rows
+                if community.owner_id == request.web_user.id
+                or community.id in member_ids
+            ]
+            for community in dedupe_community_rows(eligible_rows):
+                platform = community.platform.value if hasattr(community.platform, 'value') else str(community.platform)
+                lfg_communities.append({
+                    'id': community.id,
+                    'name': community.name,
+                    'platform': platform,
+                    'selected': bool(
+                        requested_community_id
+                        and requested_community_id in (
+                            community.id,
+                            *[
+                                row.id for row in available_rows
+                                if community.community_group_id
+                                and row.community_group_id == community.community_group_id
+                            ],
+                        )
+                    ),
+                })
     context = {
         'web_user': request.web_user,
         'active_page': 'lfg_create',
         'profile_games_json': _json.dumps(profile_games),
         'profile_games': profile_games,
         'prefill_game': request.GET.get('game', '').strip()[:200],
+        'lfg_communities': lfg_communities,
+        'lfg_communities_json': _json.dumps(lfg_communities),
     }
     return render(request, 'questlog_web/lfg_create.html', context)
 
@@ -2739,71 +3179,21 @@ def lfg_join(request, group_id):
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
-    now = int(time.time())
-    with get_db_session() as db:
-        group = db.query(WebLFGGroup).filter_by(id=group_id).with_for_update().first()
-        if not group:
-            return JsonResponse({'error': 'Group not found'}, status=404)
-        if group.status not in ('open',):
-            return JsonResponse({'error': 'Group is not open for joining'}, status=400)
-        if group.current_size >= group.group_size:
-            return JsonResponse({'error': 'Group is full'}, status=400)
+    try:
+        with get_db_session() as db:
+            result = join_canonical_lfg(db, request.web_user, group_id, data)
+            group = result.group
 
-        existing = db.query(WebLFGMember).filter_by(
-            group_id=group_id, user_id=request.web_user.id
-        ).first()
-        if existing:
-            if existing.status == 'joined':
-                return JsonResponse({'error': 'You are already in this group'}, status=400)
-            # Rejoin capacity check - must re-verify even though we checked above (TOCTOU)
-            if group.current_size >= group.group_size:
-                return JsonResponse({'error': 'Group is full'}, status=400)
-            # Rejoining after leaving - update the existing row
-            existing.status = 'joined'
-            existing.left_at = None
-            raw_role = data.get('role') or None
-            existing.role = sanitize_text(raw_role) if raw_role else None
-            raw_sel = data.get('selections') or {}
-            if isinstance(raw_sel, dict):
-                raw_sel = {k: sanitize_text(str(v) if not isinstance(v, str) else v) for k, v in raw_sel.items() if isinstance(k, str)}
-            existing.selections = json.dumps(raw_sel) if raw_sel else None
-            existing.joined_at = now
-        else:
-            raw_sel = data.get('selections') or {}
-            if isinstance(raw_sel, dict):
-                raw_sel = {k: sanitize_text(str(v) if not isinstance(v, str) else v) for k, v in raw_sel.items() if isinstance(k, str)}
-            raw_role = data.get('role') or None
-            db.add(WebLFGMember(
-                group_id=group_id,
-                user_id=request.web_user.id,
-                role=sanitize_text(raw_role) if raw_role else None,
-                selections=json.dumps(raw_sel) if raw_sel else None,
-                is_creator=False,
-                is_co_leader=False,
-                status='joined',
-                joined_at=now,
-            ))
+            # Capture for post-commit notifications and delivery refreshes.
+            web_group_id = group.id
+            web_group_token = group.share_token or str(group.id)
+            web_group_title = group.title
+            group_creator_id = group.creator_id
+            joiner_name = request.web_user.display_name or request.web_user.username
 
-        group.current_size += 1
-        if group.current_size >= group.group_size:
-            group.status = 'full'
-        group.updated_at = now
-
-        # Capture for embed update before session closes
-        origin_platform = group.origin_platform
-        origin_group_id = group.origin_group_id
-        web_group_id = group.id
-        web_group_token = group.share_token or str(group.id)
-        web_group_title = group.title
-        web_group_game = group.game_name
-        allow_network = group.allow_network_discovery
-        group_creator_id = group.creator_id
-        joiner_name = request.web_user.display_name or request.web_user.username
-        joiner_username = request.web_user.username
-        raw_sel = data.get('selections') or {}
-        joiner_role = data.get('role') or None
-
-        db.commit()
+            db.commit()
+    except LFGError as error:
+        return JsonResponse({'error': error.message, 'code': error.code}, status=error.status)
 
     # Site notification to group creator
     try:
@@ -2820,9 +3210,7 @@ def lfg_join(request, group_id):
 
     # Edit the pinned embed to show updated roster; unpin if group is now full
     try:
-        with get_db_session() as db:
-            _grp = db.query(WebLFGGroup).filter_by(id=web_group_id).first()
-            is_now_full = _grp and _grp.status == 'full'
+        is_now_full = result.became_full
         pin_state = 'unpin' if is_now_full else None
         _queue_lfg_embed_edit(web_group_id, 'web', pin_state=pin_state)
     except Exception as e:
@@ -2859,28 +3247,13 @@ def lfg_join(request, group_id):
 @ratelimit(key='ip', rate='20/h', method='POST', block=True)
 def lfg_leave(request, group_id):
     """Leave an LFG group."""
-    now = int(time.time())
-    with get_db_session() as db:
-        group = db.query(WebLFGGroup).filter_by(id=group_id).first()
-        if not group:
-            return JsonResponse({'error': 'Group not found'}, status=404)
-
-        member = db.query(WebLFGMember).filter_by(
-            group_id=group_id, user_id=request.web_user.id, status='joined'
-        ).first()
-        if not member:
-            return JsonResponse({'error': 'You are not in this group'}, status=400)
-        if member.is_creator:
-            return JsonResponse({'error': 'Creators cannot leave their own group - delete it instead'}, status=400)
-
-        member.status = 'left'
-        member.left_at = now
-        group.current_size = max(0, group.current_size - 1)
-        reopened = group.status == 'full'
-        if group.status == 'full':
-            group.status = 'open'
-        group.updated_at = now
-        db.commit()
+    try:
+        with get_db_session() as db:
+            result = leave_canonical_lfg(db, request.web_user, group_id)
+            reopened = result.reopened
+            db.commit()
+    except LFGError as error:
+        return JsonResponse({'error': error.message, 'code': error.code}, status=error.status)
 
     # Edit the pinned embed to reflect updated roster; re-pin if group reopened
     try:
@@ -2902,20 +3275,14 @@ def lfg_update_member(request, group_id):
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
-    with get_db_session() as db:
-        member = db.query(WebLFGMember).filter_by(
-            group_id=group_id, user_id=request.web_user.id, status='joined'
-        ).first()
-        if not member:
-            return JsonResponse({'error': 'You are not in this group'}, status=400)
+    try:
+        with get_db_session() as db:
+            update_canonical_lfg_member(db, request.web_user, group_id, data)
+            db.commit()
+    except LFGError as error:
+        return JsonResponse({'error': error.message, 'code': error.code}, status=error.status)
 
-        member.role = sanitize_text(data.get('role') or '', max_length=100) or None
-        raw_sel = data.get('selections') or {}
-        if isinstance(raw_sel, dict):
-            raw_sel = {k: sanitize_text(str(v) if not isinstance(v, str) else v) for k, v in raw_sel.items() if isinstance(k, str)}
-        member.selections = json.dumps(raw_sel) if raw_sel else None
-        db.commit()
-
+    _queue_lfg_embed_edit(group_id, 'web')
     return JsonResponse({'success': True})
 
 
@@ -2929,36 +3296,14 @@ def lfg_edit(request, group_id):
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
-    now = int(time.time())
-    with get_db_session() as db:
-        group = db.query(WebLFGGroup).filter_by(id=group_id).first()
-        if not group:
-            return JsonResponse({'error': 'Group not found'}, status=404)
-        is_site_admin = bool(getattr(request.web_user, 'is_admin', False) or getattr(request.web_user, 'is_mod', False))
-        if group.creator_id != request.web_user.id and not is_site_admin:
-            return JsonResponse({'error': 'Only the group creator can edit it'}, status=403)
+    try:
+        with get_db_session() as db:
+            update_canonical_lfg(db, request.web_user, group_id, data)
+            db.commit()
+    except LFGError as error:
+        return JsonResponse({'error': error.message, 'code': error.code}, status=error.status)
 
-        title = (data.get('title') or '').strip()
-        if not title:
-            return JsonResponse({'error': 'Title is required'}, status=400)
-        if len(title) > 200:
-            return JsonResponse({'error': 'Title too long (max 200 chars)'}, status=400)
-
-        group_size = safe_int(data.get('group_size') or group.group_size, default=group.group_size, min_val=2, max_val=40)
-        if not (2 <= group_size <= 40):
-            return JsonResponse({'error': 'Group size must be between 2 and 40'}, status=400)
-        if group_size < group.current_size:
-            return JsonResponse({'error': f'Group size cannot be less than current member count ({group.current_size})'}, status=400)
-
-        group.title = title
-        group.description = (data.get('description') or '')[:2000] or None
-        group.group_size = group_size
-        group.scheduled_time = data.get('scheduled_time') or None
-        group.voice_platform = (data.get('voice_platform') or '')[:50] or None
-        group.voice_link = (data.get('voice_link') or '')[:500] or None
-        group.updated_at = now
-        db.commit()
-
+    _queue_lfg_embed_edit(group_id, 'web')
     return JsonResponse({'success': True})
 
 
@@ -2967,7 +3312,6 @@ def lfg_edit(request, group_id):
 @ratelimit(key='ip', rate='10/h', method='POST', block=True)
 def lfg_delete(request, group_id):
     """Cancel an active group, or permanently delete an already-cancelled group."""
-    now = int(time.time())
     with get_db_session() as db:
         group = db.query(WebLFGGroup).filter_by(id=group_id).first()
         if not group:
@@ -2977,9 +3321,6 @@ def lfg_delete(request, group_id):
             return JsonResponse({'error': 'Only the group creator can delete it'}, status=403)
 
         already_cancelled = group.status == 'cancelled'
-        ran = group.status == 'full' or (group.current_size or 1) > 1
-        creator_id = group.creator_id
-
         if already_cancelled:
             # Hard delete - remove members then the group (posts cascade via FK)
             db.query(WebLFGMember).filter_by(group_id=group_id).delete()
@@ -2987,17 +3328,18 @@ def lfg_delete(request, group_id):
             db.commit()
             return JsonResponse({'success': True, 'deleted': True})
 
-        group.status = 'cancelled'
-        group.updated_at = now
-        db.commit()
-
-    # Award legacy if group actually ran
-    if ran and creator_id:
         try:
-            from .helpers import award_legacy
-            award_legacy(creator_id, 'lfg_completed', source='web', ref_id=f"lfg_done_{group_id}")
-        except Exception as e:
-            logger.warning(f"[LFG] Failed to award legacy for completion on group {group_id}: {e}")
+            transition_canonical_lfg(db, request.web_user, group_id, 'cancelled')
+            db.commit()
+        except LFGError as error:
+            return JsonResponse({'error': error.message, 'code': error.code}, status=error.status)
+
+    _queue_lfg_embed_edit(
+        group_id,
+        'web',
+        pin_state='unpin',
+        action='delete',
+    )
 
     return JsonResponse({'success': True, 'deleted': False})
 
@@ -3007,34 +3349,16 @@ def lfg_delete(request, group_id):
 @ratelimit(key='ip', rate='20/h', method='POST', block=True)
 def lfg_kick(request, group_id, user_id):
     """Kick a member - creator or co-leader only."""
-    now = int(time.time())
-    with get_db_session() as db:
-        group = db.query(WebLFGGroup).filter_by(id=group_id).first()
-        if not group:
-            return JsonResponse({'error': 'Group not found'}, status=404)
+    try:
+        with get_db_session() as db:
+            result = remove_canonical_lfg_member(
+                db, request.web_user, group_id, user_id
+            )
+            db.commit()
+    except LFGError as error:
+        return JsonResponse({'error': error.message, 'code': error.code}, status=error.status)
 
-        actor = db.query(WebLFGMember).filter_by(
-            group_id=group_id, user_id=request.web_user.id, status='joined'
-        ).first()
-        if not actor or (not actor.is_creator and not actor.is_co_leader):
-            return JsonResponse({'error': 'Only the creator or co-leaders can kick members'}, status=403)
-
-        target = db.query(WebLFGMember).filter_by(
-            group_id=group_id, user_id=user_id, status='joined'
-        ).first()
-        if not target:
-            return JsonResponse({'error': 'Member not found'}, status=404)
-        if target.is_creator:
-            return JsonResponse({'error': 'Cannot kick the group creator'}, status=400)
-
-        target.status = 'kicked'
-        target.left_at = now
-        group.current_size = max(0, group.current_size - 1)
-        if group.status == 'full':
-            group.status = 'open'
-        group.updated_at = now
-        db.commit()
-
+    _queue_lfg_embed_edit(group_id, 'web', pin_state='pin' if result.reopened else None)
     return JsonResponse({'success': True})
 
 
@@ -3048,24 +3372,19 @@ def lfg_set_co_leader(request, group_id):
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
-    co_leader_ids = set(int(uid) for uid in (data.get('co_leader_ids') or []))
+    try:
+        with get_db_session() as db:
+            set_canonical_lfg_co_leaders(
+                db,
+                request.web_user,
+                group_id,
+                data.get('co_leader_ids') or [],
+            )
+            db.commit()
+    except LFGError as error:
+        return JsonResponse({'error': error.message, 'code': error.code}, status=error.status)
 
-    with get_db_session() as db:
-        group = db.query(WebLFGGroup).filter_by(id=group_id).first()
-        if not group:
-            return JsonResponse({'error': 'Group not found'}, status=404)
-        if group.creator_id != request.web_user.id:
-            return JsonResponse({'error': 'Only the creator can set co-leaders'}, status=403)
-
-        members = db.query(WebLFGMember).filter_by(
-            group_id=group_id, status='joined'
-        ).all()
-        for m in members:
-            if m.is_creator:
-                continue
-            m.is_co_leader = m.user_id in co_leader_ids
-        db.commit()
-
+    _queue_lfg_embed_edit(group_id, 'web')
     return JsonResponse({'success': True})
 
 
@@ -3085,7 +3404,7 @@ def network(request):
 
 @add_web_user_context
 def network_leaderboard(request):
-    """QuestLog Network leaderboard - top users by unified web_xp."""
+    """Public QuestLog leaderboard using live community records."""
     page = safe_int(request.GET.get('page', 1), 1, 1, 500)
     per_page = 50
     offset = (page - 1) * per_page
@@ -3225,26 +3544,65 @@ def network_leaderboard(request):
                 FROM information_schema.TABLES
                 WHERE TABLE_SCHEMA=DATABASE()
                   AND TABLE_NAME IN (
-                      'sl_leaderboard_entries',
+                      'sl_collection_sessions',
+                      'sl_session_bosses',
                       'palworld_snapshots',
                       'palworld_player_snapshots'
                   )
             """)).fetchall()
         }
 
-        if 'sl_leaderboard_entries' in available_tables:
+        if {'sl_collection_sessions', 'sl_session_bosses'} <= available_tables:
             souls_rows = db.execute(text("""
-                SELECT le.username, MAX(le.bosses_defeated) AS best_bosses
-                FROM sl_leaderboard_entries le
-                JOIN web_users wu ON wu.id = le.user_id
-                WHERE wu.is_banned=0 AND wu.is_disabled=0
-                  AND le.bosses_defeated > 0
-                GROUP BY le.user_id, le.username
-                ORDER BY best_bosses DESC, le.username ASC
+                SELECT username, bosses_defeated, is_live, game_mode
+                FROM (
+                    SELECT run_records.*,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY user_id
+                               ORDER BY bosses_defeated DESC,
+                                        is_live DESC,
+                                        session_id DESC
+                           ) AS user_rank
+                    FROM (
+                        SELECT s.id AS session_id,
+                               s.user_id,
+                               wu.username,
+                               COALESCE(s.game_mode, '') AS game_mode,
+                               CASE
+                                   WHEN s.ended_at IS NULL
+                                    AND COALESCE(s.is_archived, 0) != 2
+                                   THEN 1 ELSE 0
+                               END AS is_live,
+                               (
+                                   SELECT COUNT(*)
+                                   FROM sl_session_bosses sb
+                                   WHERE sb.session_id = s.id
+                                     AND sb.is_defeated = 1
+                               ) AS bosses_defeated
+                        FROM sl_collection_sessions s
+                        JOIN web_users wu ON wu.id = s.user_id
+                        WHERE s.is_public = 1
+                          AND wu.is_banned = 0
+                          AND wu.is_disabled = 0
+                          AND wu.is_hidden = 0
+                          AND (
+                              COALESCE(s.is_archived, 0) != 2
+                              OR s.leaderboard_submitted_at IS NOT NULL
+                          )
+                    ) run_records
+                    WHERE bosses_defeated > 0
+                ) ranked
+                WHERE user_rank = 1
+                ORDER BY bosses_defeated DESC, username ASC
                 LIMIT 3
             """)).fetchall()
             soulslike_spotlight = [
-                {'username': row[0], 'value': int(row[1] or 0)}
+                {
+                    'username': row[0],
+                    'value': int(row[1] or 0),
+                    'is_live': bool(row[2]),
+                    'game_mode': row[3] or '',
+                }
                 for row in souls_rows
             ]
 
@@ -3433,9 +3791,11 @@ def articles(request):
 @add_web_user_context
 def communities(request):
     """Community directory."""
+    creation_access = community_creation_access(request.web_user)
     context = {
         'web_user': request.web_user,
         'active_page': 'communities',
+        'community_creation_access': creation_access,
     }
     return render(request, 'questlog_web/communities.html', context)
 
@@ -3456,6 +3816,7 @@ def community_register(request):
         with get_db_session() as db:
             rows = db.query(WebCommunity).filter(
                 WebCommunity.owner_id == request.web_user.id,
+                WebCommunity.platform != PlatformType.MATRIX,
                 WebCommunity.network_status.in_(['pending', 'approved', 'left']),
             ).order_by(WebCommunity.is_primary.desc(), WebCommunity.created_at.desc()).all()
             for r in rows:
@@ -3476,8 +3837,17 @@ def community_register(request):
             else:
                 left_communities.append(c)
 
-    # Determine if we're showing status page vs registration form
-    show_status_page = bool(active_communities or rejoinable_communities)
+    from .legacy_rewards import community_slot_limit, next_community_slot_reward
+    owned_community_count = logical_community_count(active_communities)
+    slot_limit = community_slot_limit(request.web_user)
+    can_create_another = owned_community_count < slot_limit
+    wants_new = request.GET.get('new') == '1'
+
+    # Owners normally see management first. Members who have unlocked another
+    # community slot can deliberately open a fresh registration form.
+    show_status_page = bool(active_communities or rejoinable_communities) and not (
+        wants_new and can_create_another
+    )
     status_context = {}
 
     if show_status_page:
@@ -3592,55 +3962,39 @@ def community_register(request):
             except Exception:
                 pass
 
-    # --- Matrix spaces owned by this user ---
-    matrix_spaces_data = []
-    registered_matrix_ids = set()
-    matrix_id = str(getattr(request.web_user, 'matrix_id', '') or '')
-
-    if matrix_id:
-        try:
-            with get_db_session() as db:
-                rows = db.execute(
-                    sa_text(
-                        "SELECT space_id, space_name, member_count FROM web_matrix_space_settings "
-                        "WHERE owner_matrix_id = :mid"
-                    ),
-                    {'mid': matrix_id},
-                ).fetchall()
-                matrix_spaces_data = [
-                    {'id': r[0], 'name': r[1] or r[0], 'member_count': r[2] or 0}
-                    for r in rows
-                ]
-                if matrix_spaces_data:
-                    space_ids = [s['id'] for s in matrix_spaces_data]
-                    ph = ','.join(f':m{i}' for i in range(len(space_ids)))
-                    params = {f'm{i}': v for i, v in enumerate(space_ids)}
-                    rows4 = db.execute(
-                        sa_text(f"SELECT platform_id FROM web_communities WHERE platform='matrix' AND platform_id IN ({ph})"),
-                        params,
-                    ).fetchall()
-                    registered_matrix_ids = {r[0] for r in rows4}
-        except Exception:
-            pass
-
     picker_context = {
         'fluxer_guilds_json': _json.dumps(fluxer_guilds_data),
         'discord_guilds_json': _json.dumps(discord_guilds_data),
-        'matrix_spaces_json': _json.dumps(matrix_spaces_data),
+        # Retain empty template data while the archived implementation remains
+        # in place for rollback. There is no public Matrix picker.
+        'matrix_spaces_json': '[]',
         'registered_fluxer_ids_json': _json.dumps(list(registered_fluxer_ids)),
         'registered_discord_ids_json': _json.dumps(list(registered_discord_ids)),
-        'registered_matrix_ids_json': _json.dumps(list(registered_matrix_ids)),
+        'registered_matrix_ids_json': '[]',
     }
 
     u = request.web_user
+    creation_access = community_creation_access(u)
+    next_slot_reward = next_community_slot_reward(
+        creation_access['score'], slot_limit
+    )
     context = {
         'web_user': u,
         'active_page': 'community_register',
         'has_discord': bool(getattr(u, 'discord_id', None)),
         'has_fluxer': bool(getattr(u, 'fluxer_id', None)),
-        'has_matrix': bool(getattr(u, 'matrix_id', None)),
+        'has_matrix': False,
+        'matrix_integration_enabled': False,
         'existing_revolt_url': getattr(u, 'revolt_url', None) or '',
         'existing_root_url': getattr(u, 'root_url', None) or '',
+        'community_creation_locked': not creation_access['allowed'],
+        'community_creation_min_legacy': creation_access['required'],
+        'community_creation_legacy_score': creation_access['score'],
+        'community_creation_legacy_needed': creation_access['needed'],
+        'community_owned_count': owned_community_count,
+        'community_slot_limit': slot_limit,
+        'community_can_create_another': can_create_another,
+        'community_next_slot_reward': next_slot_reward,
         **status_context,
         **picker_context,
     }
@@ -3705,7 +4059,7 @@ def profile(request):
     wu = request.web_user
     creator_profile = None
     user_communities = []
-    seen_ids = set()
+    seen_community_keys = set()
     library_games_list = []
     ffxiv_char = None
     ffxiv_rewards = []
@@ -3785,11 +4139,15 @@ def profile(request):
             creator_profile = cp
         # Communities for primary community picker: membership records, owned, and bot activity
         def _add_community(c):
-            if c.id not in seen_ids:
-                seen_ids.add(c.id)
+            platform = c.platform.value if hasattr(c.platform, 'value') else c.platform
+            if platform == 'matrix':
+                return
+            community_key = logical_community_key(c)
+            if community_key not in seen_community_keys:
+                seen_community_keys.add(community_key)
                 user_communities.append({
                     'id': c.id, 'name': c.name,
-                    'platform': c.platform.value if hasattr(c.platform, 'value') else c.platform,
+                    'platform': platform,
                     'icon_url': c.icon_url or '',
                 })
         # 1. Explicit membership records
@@ -3880,6 +4238,9 @@ def profile(request):
             include_private=True,
         )
 
+    from .connected_accounts import build_connected_account_groups, connected_account_summary
+    connected_account_groups = build_connected_account_groups(wu, creator_profile)
+
     context = {
         'web_user': wu,
         'active_page': 'profile',
@@ -3895,6 +4256,8 @@ def profile(request):
             else ([wu.playstyle] if wu.playstyle else [])
         ),
         'creator_profile': creator_profile,
+        'connected_account_groups': connected_account_groups,
+        'connected_account_summary': connected_account_summary(connected_account_groups),
         'user_communities': user_communities,
         'playstyle_choices': ['Casual', 'Hardcore', 'Competitive', 'Completionist', 'Explorer', 'Social'],
         'platform_choices': ['PC', 'PS5', 'PS4', 'Xbox Series', 'Xbox One', 'Switch', 'Mobile', 'Steam Deck'],
@@ -3913,7 +4276,24 @@ def profile(request):
 def profile_edit(request):
     """Edit own profile."""
     user_communities = []
-    seen_ids = set()
+    seen_community_keys = set()
+
+    def _add_community(community):
+        community_key = logical_community_key(community)
+        if community_key in seen_community_keys:
+            return
+        seen_community_keys.add(community_key)
+        user_communities.append({
+            'id': community.id,
+            'name': community.name,
+            'platform': (
+                community.platform.value
+                if hasattr(community.platform, 'value')
+                else community.platform
+            ),
+            'icon_url': community.icon_url or '',
+        })
+
     with get_db_session() as db:
         # Collect communities from explicit membership records
         memberships = db.query(WebCommunityMember).filter_by(user_id=request.web_user.id).all()
@@ -3925,13 +4305,7 @@ def profile_edit(request):
                 WebCommunity.network_status == 'approved',
             ).order_by(WebCommunity.name).all()
             for c in communities:
-                seen_ids.add(c.id)
-                user_communities.append({
-                    'id': c.id,
-                    'name': c.name,
-                    'platform': c.platform.value if hasattr(c.platform, 'value') else c.platform,
-                    'icon_url': c.icon_url or '',
-                })
+                _add_community(c)
         # Also include communities the user owns (owners are implicit members)
         owned = db.query(WebCommunity).filter(
             WebCommunity.owner_id == request.web_user.id,
@@ -3939,14 +4313,7 @@ def profile_edit(request):
             WebCommunity.network_status == 'approved',
         ).order_by(WebCommunity.name).all()
         for c in owned:
-            if c.id not in seen_ids:
-                seen_ids.add(c.id)
-                user_communities.append({
-                    'id': c.id,
-                    'name': c.name,
-                    'platform': c.platform.value if hasattr(c.platform, 'value') else c.platform,
-                    'icon_url': c.icon_url or '',
-                })
+            _add_community(c)
         # Also include communities found via Fluxer bot activity
         wu = request.web_user
         if wu.fluxer_id:
@@ -3962,13 +4329,7 @@ def profile_edit(request):
                     WebCommunity.is_active == True,
                     WebCommunity.network_status == 'approved',
                 ).order_by(WebCommunity.name).all():
-                    if c.id not in seen_ids:
-                        seen_ids.add(c.id)
-                        user_communities.append({
-                            'id': c.id, 'name': c.name,
-                            'platform': c.platform.value if hasattr(c.platform, 'value') else c.platform,
-                            'icon_url': c.icon_url or '',
-                        })
+                    _add_community(c)
         # Also include communities found via Discord bot activity
         if wu.discord_id:
             discord_rows = db.execute(
@@ -3983,13 +4344,7 @@ def profile_edit(request):
                     WebCommunity.is_active == True,
                     WebCommunity.network_status == 'approved',
                 ).order_by(WebCommunity.name).all():
-                    if c.id not in seen_ids:
-                        seen_ids.add(c.id)
-                        user_communities.append({
-                            'id': c.id, 'name': c.name,
-                            'platform': c.platform.value if hasattr(c.platform, 'value') else c.platform,
-                            'icon_url': c.icon_url or '',
-                        })
+                    _add_community(c)
 
     import json as _json2
     raw_fav = getattr(request.web_user, 'favorite_games', None) or '[]'
@@ -4222,6 +4577,7 @@ def api_gameservers_status(request):
     import asyncio
     from app.models import SiteActivityGame
     from app.views import fetch_instance_data
+    from .realm_status import palworld_rest_status
 
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
@@ -4248,11 +4604,22 @@ def api_gameservers_status(request):
 
             for db_game in db_games:
                 amp = amp_data_map.get(db_game.amp_instance_id)
+                identity = re.sub(
+                    r'[^a-z0-9]', '',
+                    f'{db_game.game_key or ""}{db_game.display_name or ""}{db_game.amp_instance_id or ""}'.lower(),
+                )
+                official_status = palworld_rest_status() if 'palworld' in identity or 'palpagos' in identity else None
+                source = official_status or amp or {}
                 servers.append({
                     'id': db_game.game_key,
-                    'online': amp.get('online', '-') if amp else '-',
-                    'max': amp.get('max', '-') if amp else '-',
-                    'status_label': amp.get('status_label', 'Unknown') if amp else 'Unknown',
+                    'name': db_game.display_name,
+                    'online': source.get('online') if source.get('online') is not None else '-',
+                    'max': source.get('max') if source.get('max') is not None else '-',
+                    'status_label': source.get('label') or source.get('status_label') or 'Unknown',
+                    'source': source.get('source', 'amp' if amp else 'unavailable'),
+                    'version': source.get('version') or '',
+                    'uptime_seconds': source.get('uptime_seconds'),
+                    'server_fps': source.get('server_fps'),
                 })
     except Exception as e:
         logger.error('api_gameservers_status: %s', e)
@@ -4472,9 +4839,79 @@ def legacy_page(request):
 
     score = 0
     current_tier = 1
+    activity_history = []
+    legacy_history = {"items": [], "counts": {}, "total": 0}
+    ledger_pagination = None
     if request.web_user:
         score = request.web_user.legacy_score or 0
         current_tier = request.web_user.legacy_tier or 1
+        from .activity_catalog import present_activity_event
+        from .models import WebLegacyEvent, WebXpEvent
+        with get_db_session() as db:
+            page_size = 10
+            total_events = (
+                db.query(WebXpEvent)
+                .filter(WebXpEvent.user_id == request.web_user.id)
+                .count()
+                + db.query(WebLegacyEvent)
+                .filter(WebLegacyEvent.user_id == request.web_user.id)
+                .count()
+            )
+            total_pages = max(1, (total_events + page_size - 1) // page_size)
+            requested_page = safe_int(
+                request.GET.get('ledger_page', 1),
+                default=1,
+                min_val=1,
+                max_val=total_pages,
+            )
+            ledger_page = min(requested_page, total_pages)
+            offset = (ledger_page - 1) * page_size
+            event_rows = db.execute(text(
+                "SELECT event_ledger, action_type, amount, source, created_at "
+                "FROM ("
+                "  SELECT 'xp' AS event_ledger, "
+                "         CONVERT(action_type USING utf8mb4) COLLATE utf8mb4_unicode_ci AS action_type, "
+                "         xp AS amount, "
+                "         CONVERT(source USING utf8mb4) COLLATE utf8mb4_unicode_ci AS source, "
+                "         created_at, id "
+                "  FROM web_xp_events WHERE user_id=:user_id "
+                "  UNION ALL "
+                "  SELECT 'legacy' AS event_ledger, "
+                "         CONVERT(action_type USING utf8mb4) COLLATE utf8mb4_unicode_ci AS action_type, "
+                "         points AS amount, "
+                "         CONVERT(source USING utf8mb4) COLLATE utf8mb4_unicode_ci AS source, "
+                "         created_at, id "
+                "  FROM web_legacy_events WHERE user_id=:user_id"
+                ") AS combined_events "
+                "ORDER BY created_at DESC, id DESC "
+                "LIMIT :page_size OFFSET :offset"
+            ), {
+                'user_id': request.web_user.id,
+                'page_size': page_size,
+                'offset': offset,
+            }).fetchall()
+            activity_history = [
+                present_activity_event(
+                    row[0], row[1], row[2], row[3], row[4]
+                )
+                for row in event_rows
+            ]
+            from .legacy_history import legacy_history_for_user
+            legacy_history = legacy_history_for_user(
+                db, request.web_user.id, include_private=True, limit=30
+            )
+            page_start = max(1, ledger_page - 2)
+            page_end = min(total_pages, ledger_page + 2)
+            ledger_pagination = {
+                'page': ledger_page,
+                'total_pages': total_pages,
+                'total_events': total_events,
+                'has_previous': ledger_page > 1,
+                'previous_page': ledger_page - 1,
+                'has_next': ledger_page < total_pages,
+                'next_page': ledger_page + 1,
+                'page_numbers': range(page_start, page_end + 1),
+            }
 
     current_mark = MARKS[current_tier - 1]
     next_mark = MARKS[current_tier] if current_tier < 5 else None
@@ -4493,6 +4930,12 @@ def legacy_page(request):
         m['is_current'] = m['tier'] == current_tier
         m['is_unlocked'] = m['tier'] <= current_tier
 
+    creation_access = community_creation_access(request.web_user)
+    from .legacy_rewards import (
+        XP_LEVEL_MILESTONE_HP,
+        legacy_reward_states,
+    )
+
     context = {
         'web_user': request.web_user,
         'active_page': 'legacy',
@@ -4503,8 +4946,115 @@ def legacy_page(request):
         'progress_pct': progress_pct,
         'points_to_next': points_to_next,
         'marks': MARKS,
+        'community_creation_access': creation_access,
+        'activity_history': activity_history,
+        'legacy_history': legacy_history,
+        'ledger_pagination': ledger_pagination,
+        'legacy_rewards': legacy_reward_states(score),
+        'xp_milestone_rewards': [
+            {'level': level, 'hero_points': hero_points}
+            for level, hero_points in XP_LEVEL_MILESTONE_HP.items()
+        ],
     }
     return render(request, 'questlog_web/legacy.html', context)
+
+
+@add_web_user_context
+def legacy_hall(request):
+    """Public record of members who have reached Ranger or higher."""
+    from .models import WebUser
+
+    rank_definitions = (
+        {
+            'name': 'Ascendant', 'threshold': 25000, 'img': 'Mythic.png',
+            'color': 'text-yellow-400', 'border': 'border-yellow-500/40',
+        },
+        {
+            'name': 'Champion', 'threshold': 7500, 'img': 'Legendary.png',
+            'color': 'text-orange-400', 'border': 'border-orange-600/40',
+        },
+        {
+            'name': 'Warden', 'threshold': 2000, 'img': 'Epic.png',
+            'color': 'text-purple-400', 'border': 'border-purple-600/40',
+        },
+        {
+            'name': 'Ranger', 'threshold': 500, 'img': 'Rare.png',
+            'color': 'text-blue-400', 'border': 'border-blue-600/40',
+        },
+    )
+
+    def public_member(user):
+        return {
+            'username': user.username,
+            'display_name': user.display_name or user.username,
+            'avatar_url': user.avatar_url or user.steam_avatar or '',
+            'bio': (user.bio or '').strip()[:220],
+            'legacy_score': max(0, int(user.legacy_score or 0)),
+            'post_count': max(0, int(user.post_count or 0)),
+            'follower_count': max(0, int(user.follower_count or 0)),
+            'is_current_user': bool(
+                request.web_user and request.web_user.id == user.id
+            ),
+        }
+
+    hall_members = []
+    builders = []
+    try:
+        with get_db_session() as db:
+            visible = (
+                db.query(WebUser)
+                .filter(
+                    WebUser.email_verified == True,
+                    WebUser.is_banned == False,
+                    WebUser.is_disabled == False,
+                    WebUser.is_hidden == False,
+                    WebUser.allow_discovery == True,
+                    WebUser.legacy_score >= 100,
+                    ~WebUser.id.in_(EXCLUDED_USER_IDS),
+                )
+                .order_by(WebUser.legacy_score.desc(), WebUser.created_at.asc())
+                .limit(250)
+                .all()
+            )
+            for user in visible:
+                member = public_member(user)
+                if member['legacy_score'] >= 500:
+                    hall_members.append(member)
+                else:
+                    builders.append(member)
+    except Exception as exc:
+        logger.warning('legacy hall query failed: %s', exc)
+
+    sections = []
+    for index, rank in enumerate(rank_definitions):
+        upper_bound = (
+            rank_definitions[index - 1]['threshold'] if index else None
+        )
+        members = [
+            member for member in hall_members
+            if member['legacy_score'] >= rank['threshold']
+            and (upper_bound is None or member['legacy_score'] < upper_bound)
+        ]
+        sections.append({**rank, 'members': members})
+
+    current_progress = None
+    if request.web_user:
+        score = max(0, int(request.web_user.legacy_score or 0))
+        if score < 500:
+            current_progress = {
+                'score': score,
+                'needed': 500 - score,
+                'percent': min(100, int((score / 500) * 100)),
+            }
+
+    return render(request, 'questlog_web/legacy_hall.html', {
+        'web_user': request.web_user,
+        'active_page': 'legacy_hall',
+        'sections': sections,
+        'builders': builders[:12],
+        'hall_count': len(hall_members),
+        'current_progress': current_progress,
+    })
 
 
 @add_web_user_context
@@ -4526,6 +5076,10 @@ def public_legacy(request, username):
         avatar_url   = profile_user.avatar_url
         display_name = profile_user.display_name or profile_user.username
         pu_username  = profile_user.username
+        from .legacy_history import legacy_history_for_user
+        legacy_history = legacy_history_for_user(
+            db, profile_user.id, include_private=False, limit=30
+        )
 
     current_mark = MARKS[current_tier - 1]
     next_mark    = MARKS[current_tier] if current_tier < 5 else None
@@ -4555,6 +5109,7 @@ def public_legacy(request, username):
         'progress_pct':  progress_pct,
         'points_to_next': points_to_next,
         'marks':         MARKS,
+        'legacy_history': legacy_history,
     }
     return render(request, 'questlog_web/public_legacy.html', context)
 
@@ -6252,30 +6807,127 @@ def steamquest(request):
     })
 
 
+_STEAMQUEST_INTERACTIONS = {
+    'filter_changed',
+    'library_load_failed',
+    'library_loaded',
+    'lfg_started',
+    'link_prompt_opened',
+    'pick_requested',
+    'result_accepted',
+    'result_shown',
+    'status_save_failed',
+    'steam_opened',
+    'tag_sync_requested',
+}
+_STEAMQUEST_CONTEXTS = {
+    'backlog',
+    'feature',
+    'genre',
+    'library',
+    'list',
+    'lfg',
+    'none',
+    'playing',
+    'random',
+    'search',
+    'steam',
+    'theme',
+}
+
+
+@api_login_required
+@require_http_methods(['POST'])
+@ratelimit(key='ip', rate='240/h', block=True)
+def api_steamquest_interaction(request):
+    """Record allowlisted SteamQuest outcomes without storing free-form input."""
+    try:
+        payload = json.loads(request.body or b'{}')
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+    event_name = str(payload.get('event') or '').strip()
+    context = str(payload.get('context') or 'none').strip().lower()
+    if event_name not in _STEAMQUEST_INTERACTIONS:
+        return JsonResponse({'error': 'Unsupported event'}, status=400)
+    if context not in _STEAMQUEST_CONTEXTS:
+        context = 'none'
+    from app.pageview_middleware import record_product_interaction
+    record_product_interaction(
+        event_name,
+        user_id=request.web_user.id,
+        context=context,
+        source='steamquest',
+    )
+    return JsonResponse({'success': True})
+
+
 @add_web_user_context
 @require_http_methods(['GET'])
 @ratelimit(key='ip', rate='30/m', block=True)
 def api_steamquest_library(request):
     """GET /ql/api/steamquest/library/ - fetch + cache user's Steam owned games."""
     from .helpers import STEAM_API_KEY
-    from .steam_auth import get_steam_owned_games
+    from .steam_auth import SteamAPIError, get_steam_owned_games
     from django.core.cache import cache
+
+    def private_json(payload, *, status=200):
+        response = JsonResponse(payload, status=status)
+        # A Steam library is account data. Never let a browser or shared edge
+        # cache retain it, even though QuestLog's server-side cache is scoped
+        # to the linked Steam identity.
+        response['Cache-Control'] = 'private, no-store'
+        response['Vary'] = 'Cookie'
+        return response
 
     web_user = request.web_user
     if not web_user or not web_user.steam_id:
-        return JsonResponse({'ok': False, 'error': 'Steam account not linked. Link Steam in your settings.'}, status=400)
+        return private_json({
+            'ok': False,
+            'error': 'Steam account not linked. Link Steam in your settings.',
+        }, status=400)
 
     cache_key = f'steamquest_library_{web_user.steam_id}'
+    stale_cache_key = f'{cache_key}_stale'
     cached = cache.get(cache_key)
     if cached is not None:
-        return JsonResponse({'ok': True, 'games': cached, 'cached': True})
+        return private_json({'ok': True, 'games': cached, 'cached': True})
 
-    games = get_steam_owned_games(web_user.steam_id, STEAM_API_KEY, include_free=True)
-    if games is None:
-        return JsonResponse({'ok': False, 'error': 'Could not fetch Steam library. Make sure your Steam profile is set to Public in Steam privacy settings.'}, status=502)
+    try:
+        games = get_steam_owned_games(
+            web_user.steam_id,
+            STEAM_API_KEY,
+            include_free=True,
+            raise_on_error=True,
+        )
+    except SteamAPIError as exc:
+        stale_games = cache.get(stale_cache_key)
+        if stale_games is not None:
+            return private_json({
+                'ok': True,
+                'games': stale_games,
+                'cached': True,
+                'stale': True,
+                'notice': 'Steam is temporarily unavailable. Showing your last synced library.',
+            })
+
+        if exc.kind in {'credentials_rejected', 'not_configured'}:
+            error = (
+                'Steam library sync is temporarily unavailable on QuestLog. '
+                'Your linked Steam account is okay; reconnecting it is not required.'
+            )
+        elif exc.kind == 'rate_limited':
+            error = 'Steam is receiving too many requests right now. Please try again in a few minutes.'
+        else:
+            error = 'Steam could not be reached securely. Please try again shortly.'
+        return private_json({
+            'ok': False,
+            'error': error,
+            'error_code': exc.kind,
+        }, status=503)
 
     cache.set(cache_key, games, 600)
-    return JsonResponse({'ok': True, 'games': games, 'cached': False})
+    cache.set(stale_cache_key, games, 86400)
+    return private_json({'ok': True, 'games': games, 'cached': False})
 
 
 @add_web_user_context
@@ -6329,15 +6981,16 @@ def api_steamquest_game_detail(request, app_id):
             'website': data.get('website', ''),
             # Feature flags from categories
             'has_singleplayer':    2  in cats,
-            'has_multiplayer':     1  in cats or 9 in cats,
-            'has_co_op':           9  in cats or 38 in cats,
+            'has_multiplayer':     bool(cats & {1, 9, 36, 37, 38, 39}),
+            'has_co_op':           bool(cats & {9, 38, 39}),
+            'has_local_multiplayer': bool(cats & {24, 37, 39}),
             'has_controller':      28 in cats or 33 in cats or 18 in cats,
             'has_full_controller': 28 in cats,
             'has_trading_cards':   29 in cats,
             'has_cloud':           23 in cats,
             'has_workshop':        30 in cats,
             'has_achievements':    22 in cats,
-            'has_remote_play':     41 in cats or 42 in cats or 43 in cats,
+            'has_remote_play':     bool(cats & {41, 42, 43, 44}),
             # Media
             'screenshots': [s['path_full'] for s in data.get('screenshots', [])[:8]],
             'movies': [
@@ -6375,9 +7028,10 @@ def api_steamquest_game_detail(request, app_id):
     web_user = getattr(request, 'web_user', None)
     if web_user and web_user.steam_id and result.get('has_achievements'):
         try:
-            ach_resp = http_requests.get(
+            ach_resp = steam_api_get(
                 f'https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/',
-                params={'key': STEAM_API_KEY, 'steamid': web_user.steam_id, 'appid': app_id},
+                STEAM_API_KEY,
+                params={'steamid': web_user.steam_id, 'appid': app_id},
                 timeout=6
             ).json()
             achievements = ach_resp.get('playerstats', {}).get('achievements', [])
@@ -6419,7 +7073,7 @@ def api_steamquest_tag_filter(request):
     return JsonResponse({'ok': True, 'app_ids': app_ids, 'count': len(app_ids)})
 
 
-@web_login_required
+@api_login_required
 @require_http_methods(['POST'])
 @ratelimit(key='ip', rate='2/m', block=True)
 def api_steamquest_sync_tags(request):
@@ -6437,6 +7091,10 @@ def api_steamquest_sync_tags(request):
     if not web_user or not web_user.steam_id:
         return JsonResponse({'ok': True, 'queued': 0})
 
+    sync_lock_key = f'steamquest_tag_sync_lock_{web_user.steam_id}'
+    if not cache.add(sync_lock_key, True, 21600):
+        return JsonResponse({'ok': True, 'queued': 0, 'msg': 'recently queued'})
+
     # Use cached library if available, else fetch
     cache_key = f'steamquest_library_{web_user.steam_id}'
     games = cache.get(cache_key)
@@ -6453,7 +7111,9 @@ def api_steamquest_sync_tags(request):
         synced = {r[0] for r in db.execute(
             sa_text(f'SELECT DISTINCT app_id FROM web_steam_app_tags WHERE app_id IN ({placeholders})')
         ).fetchall()}
-    to_sync = [aid for aid in all_ids if aid not in synced]
+    # Keep a request-triggered refresh bounded. The management command handles
+    # full-catalog refreshes; later page visits continue the remaining apps.
+    to_sync = [aid for aid in all_ids if aid not in synced][:200]
 
     if not to_sync:
         return JsonResponse({'ok': True, 'queued': 0, 'msg': 'all synced'})
@@ -6692,11 +7352,15 @@ def api_calendar_game_nights(request):
                 'community_id': e.community_id,
                 'community_slug': _community_slug(community_map[e.community_id].name) if e.community_id in community_map else '',
                 'description': e.description or '',
+                'activity_type': e.activity_type or 'game_night',
+                'activity_label': _community_activity_label(e.activity_type),
+                'location': e.location or '',
                 'type': 'game_night',
                 'rsvp_going': e.rsvp_going,
                 'duration_mins': e.duration_mins,
                 'rsvp_maybe': e.rsvp_maybe,
                 'my_rsvp': gn_rsvp_map.get(e.id),
+                'discord_sync_status': e.discord_sync_status or '',
             }
             for e in game_nights
             if e.community_id in community_map
@@ -6772,7 +7436,7 @@ def api_calendar_lfg_events(request):
             {
                 'id': g.id,
                 'share_token': g.share_token or '',
-                'share_url': f'/ql/lfg/{g.share_token}/' if g.share_token else f'/ql/lfg/{g.id}/',
+                'share_url': f'/lfg/{g.share_token}/' if g.share_token else f'/lfg/{g.id}/',
                 'title': g.title,
                 'game_name': g.game_name or '',
                 'ts': g.scheduled_time,
@@ -7023,10 +7687,11 @@ def api_announcements_latest(request):
 # ---------------------------------------------------------------------------
 
 @require_http_methods(['POST'])
+@api_login_required
 @add_web_user_context
 @ratelimit(key='ip', rate='5/h', block=True)
 def api_submit_feedback(request):
-    """Submit user feedback. Logged-in preferred but anonymous allowed."""
+    """Submit feedback from a registered, signed-in user."""
     import requests as _requests
     from .models import WebSiteFeedback, WebSiteConfig
 
@@ -7057,7 +7722,7 @@ def api_submit_feedback(request):
         media_type = 'image'
 
     now = int(time.time())
-    user_id = request.web_user.id if request.web_user else None
+    user_id = request.web_user.id
 
     CATEGORY_COLORS = {
         'bug': 0xef4444,
@@ -7087,13 +7752,12 @@ def api_submit_feedback(request):
         fluxer_channel_id = fluxer_channel_cfg.value if fluxer_channel_cfg else None
         discord_webhook_url = discord_webhook_cfg.value if discord_webhook_cfg else None
 
-    author_name = 'Anonymous'
-    if request.web_user:
-        author_name = request.web_user.display_name or request.web_user.username
+    author_name = request.web_user.display_name or request.web_user.username
 
     admin_url = f'https://questlog.casual-heroes.com/admin/?tab=feedback'
+    routing_label = category.upper()
     embed = {
-        'title': f'[{category.upper()}] {subject}',
+        'title': f'[{routing_label}] {subject}',
         'description': body[:2000],
         'color': CATEGORY_COLORS.get(category, 0x6b7280),
         'fields': [
@@ -7261,10 +7925,11 @@ def api_admin_feedback_settings(request):
         })
 
 
+@ensure_csrf_cookie
 @add_web_user_context
 @require_http_methods(['GET'])
 def page_feedback(request):
-    """Public feedback submission page."""
+    """Feedback page; signed-out visitors receive account and support options."""
     return render(request, 'questlog_web/feedback.html', {
         'web_user': request.web_user,
         'active_page': 'feedback',
@@ -7335,11 +8000,9 @@ _ENKINDLE_RARITY_ALIASES = {
 
 def _sanitize_enkindling(aow_name, affix_name, rarity, db=None):
     """
-    Validates one weapon slot's Enkindling selection before saving. Rejects (returns
-    None, None) if the affix isn't actually eligible for that AoW (per
-    sl_err_aow_eligible_affixes) or the rarity is invalid - prevents a client sending
-    an arbitrary affix name to get an effect that AoW was never meant to grant.
-    Returns (affix_name, rarity) both normalized, or (None, None) to store nothing.
+    Validate one slot against an actual unnamed Enkindled EquipParamGem row.
+    Affix and rarity must exist together on that AoW in the current ERR
+    regulation contract; presentation seed tables are not eligibility fallbacks.
     """
     if not aow_name or not affix_name or not rarity:
         return None, None
@@ -7348,37 +8011,22 @@ def _sanitize_enkindling(aow_name, affix_name, rarity, db=None):
     if rarity not in _ENKINDLE_RARITIES:
         return None, None
     affix_name = sanitize_text(str(affix_name)[:64])
-    def _find_eligible(active_db):
-        # Mundane is universal and is also what the eligible-affix endpoint
-        # returns when an Ash of War has no matching/seeded eligibility rows.
-        if affix_name.casefold() == 'mundane':
-            return active_db.execute(text("""
-                SELECT name FROM sl_err_enkindling_affixes
-                WHERE LOWER(name) = 'mundane'
-            """)).fetchone()
-        return active_db.execute(text("""
-                SELECT 1 FROM sl_err_aow_eligible_affixes e
-                JOIN sl_err_aow_skills s ON s.id = e.aow_id
-                JOIN sl_err_enkindling_affixes a ON a.id = e.affix_id
-                WHERE LOWER(s.name) = LOWER(:aow) AND LOWER(a.name) = LOWER(:affix)
-            """), {'aow': str(aow_name)[:200], 'affix': affix_name}).fetchone()
-
-    try:
-        if db is not None:
-            row = _find_eligible(db)
-        else:
-            with get_db_session() as active_db:
-                row = _find_eligible(active_db)
-    except Exception:
-        logger.warning("_sanitize_enkindling: DB unavailable, rejecting")
-        return None, None
-    if not row:
+    verified = _aow_regulation_entries('err').get(
+        _normalize_aow_name(aow_name)
+    )
+    variants = verified[1].get('enkindling_variants', []) if verified else []
+    exact = next((
+        variant for variant in variants
+        if str(variant.get('affix') or '').casefold() == affix_name.casefold()
+        and variant.get('rarity') == rarity
+    ), None)
+    if not exact:
         logger.warning(
             "Rejected Enkindling selection aow=%r affix=%r rarity=%r",
             aow_name, affix_name, rarity,
         )
         return None, None
-    return affix_name, rarity
+    return exact['affix'], rarity
 
 
 _ENKINDLE_SLOTS = ('rh1', 'rh2', 'rh3', 'lh1', 'lh2', 'lh3')
@@ -7397,7 +8045,7 @@ def _enkindling_payload_value(data, key):
 def _build_enkindling_save_data(data, game, db=None):
     """
     Validates all 6 weapon slots' Enkindling selections (ERR only) against
-    sl_err_aow_eligible_affixes, keyed by each slot's already-equipped aow_name.
+    exact unnamed EquipParamGem variants, keyed by each slot's equipped AoW.
     Returns a dict of {'<slot>_enk_affix': val, '<slot>_enk_rarity': val, ...} ready
     to splice into a params dict - vanilla ER always gets all-None (system doesn't
     exist there).
@@ -7433,6 +8081,152 @@ def _build_enkindling_save_data(data, game, db=None):
     return out
 
 
+def _validate_weapon_aow_loadout(data, game, enkindling, db):
+    """Validate weapon/AoW/infusion combinations against regulation data."""
+    weapon_ids = {
+        slot: safe_int(data.get(f'{slot}_weapon_id'), None, 1)
+        for slot in _ENKINDLE_SLOTS
+    }
+    requested_ids = sorted({value for value in weapon_ids.values() if value})
+    if not requested_ids:
+        return None
+
+    placeholders = ','.join(f':weapon_{index}' for index in range(len(requested_ids)))
+    params = {f'weapon_{index}': value for index, value in enumerate(requested_ids)}
+    params['game'] = game
+    rows = db.execute(text(
+        "SELECT id, name, weapon_type, special_ability, is_locked_skill "
+        "FROM sl_weapons WHERE game=:game AND id IN (" + placeholders + ")"
+    ), params).fetchall()
+    weapons = {
+        int(row[0]): {
+            'name': row[1], 'type': row[2], 'default_skill': row[3] or '',
+            'db_locked': bool(row[4]),
+        }
+        for row in rows
+    }
+    aow_entries = _aow_regulation_entries(game)
+    weapon_rules = _weapon_aow_regulation_entries(game)
+
+    for slot, weapon_id in weapon_ids.items():
+        if not weapon_id:
+            continue
+        weapon = weapons.get(weapon_id)
+        if not weapon:
+            return f'{slot.upper()}: weapon is not part of the selected game'
+        rule = weapon_rules.get(_builder_name_key(weapon['name'])) or {}
+        native_skill = rule.get('native_skill') or {}
+        default_skill = native_skill.get('name') or weapon['default_skill']
+        aow_name = sanitize_text(str(data.get(f'{slot}_aow_name') or '')[:200])
+        if not aow_name or _normalize_aow_name(aow_name) == _normalize_aow_name(
+            default_skill
+        ):
+            continue
+
+        verified = aow_entries.get(_normalize_aow_name(aow_name))
+        if not verified:
+            return f'{slot.upper()}: unknown or weapon-locked Ash of War'
+        aow = verified[1]
+        weapon_aow_types = set(_weapon_aow_types(weapon['type']))
+
+        variants = (
+            _current_err_weapon_variants(weapon['name'])
+            if game == 'err'
+            else _current_vanilla_weapon_variants(weapon['name'])
+        ) or {}
+        base_variant = variants.get('Standard')
+        if base_variant is None and variants:
+            base_variant = next(iter(variants.values()))
+        is_somber_upgrade = bool(
+            base_variant and base_variant.get('max_upgrade') == 10
+        )
+
+        locked = bool(rule.get('disable_gem_attr', weapon['db_locked']))
+        ordinary = bool(rule.get('can_equip_standard_aow', not locked))
+        legendary_override = bool(
+            is_somber_upgrade
+            and rule.get('can_equip_legendary_enkindled_aow', False)
+        )
+        if not weapon_aow_types.intersection(
+            aow.get('compatible_weapon_types') or []
+        ):
+            return (
+                f'{slot.upper()}: {aow_name} cannot be used on this '
+                f'{weapon["type"]}'
+            )
+        # A build may be saved while unfinished. If a player supplies an
+        # Enkindling for a fixed-skill Somber replacement, it must be the exact
+        # compatible Legendary variant; an omitted Enkindling remains a valid
+        # partial build rather than blocking the save.
+        if not ordinary:
+            if game != 'err' or not legendary_override:
+                return f'{slot.upper()}: this weapon has a fixed skill'
+            selected_enkindling = bool(
+                enkindling.get(f'{slot}_enk_affix')
+                or enkindling.get(f'{slot}_enk_rarity')
+            )
+            if selected_enkindling and (
+                not enkindling.get(f'{slot}_enk_affix')
+                or enkindling.get(f'{slot}_enk_rarity') != 'legendary'
+            ):
+                return (
+                    f'{slot.upper()}: a replacement Ash of War on this Somber '
+                    'weapon must be Legendary Enkindled'
+                )
+
+        if game == 'err':
+            affix_found, raw_affix = _enkindling_payload_value(
+                data, f'{slot}_enkindle_affix'
+            )
+            rarity_found, raw_rarity = _enkindling_payload_value(
+                data, f'{slot}_enkindle_rarity'
+            )
+            nested = data.get('enkindling') or data.get('enkindle')
+            if isinstance(nested, dict) and isinstance(nested.get(slot), dict):
+                slot_data = nested[slot]
+                if not affix_found and 'affix' in slot_data:
+                    affix_found, raw_affix = True, slot_data.get('affix')
+                if not rarity_found and 'rarity' in slot_data:
+                    rarity_found, raw_rarity = True, slot_data.get('rarity')
+            meaningful_enkindling = bool(
+                str(raw_affix or '').strip() or str(raw_rarity or '').strip()
+            )
+            if meaningful_enkindling and (
+                not enkindling.get(f'{slot}_enk_affix')
+                or not enkindling.get(f'{slot}_enk_rarity')
+            ):
+                return (
+                    f'{slot.upper()}: that Enkindling affix and rarity are not '
+                    f'an exact ERR regulation variant for {aow_name}'
+                )
+            exact_enkindling = next((
+                variant for variant in aow.get('enkindling_variants', [])
+                if variant.get('affix') == enkindling.get(f'{slot}_enk_affix')
+                and variant.get('rarity') == enkindling.get(f'{slot}_enk_rarity')
+                and weapon_aow_types.intersection(
+                    variant.get('compatible_weapon_types') or []
+                )
+            ), None)
+            if enkindling.get(f'{slot}_enk_affix') and not exact_enkindling:
+                return (
+                    f'{slot.upper()}: that Enkindling affix and rarity cannot '
+                    f'be used on this {weapon["type"]}'
+                )
+
+        selected_affinity = sanitize_text(
+            str(data.get(f'{slot}_affinity') or '')[:50]
+        )
+        # A one-variant unique weapon has a fixed affinity effect rather than a
+        # player-selected infusion. Validate only genuinely infusable weapons.
+        if selected_affinity and len(variants) > 1:
+            if selected_affinity not in variants:
+                return f'{slot.upper()}: affinity is not available on this weapon'
+            allowed = set(aow.get('allowed_affinities') or [])
+            if allowed and selected_affinity not in allowed:
+                return f'{slot.upper()}: affinity is not available with {aow_name}'
+    return None
+
+
 _ENKINDLE_SET_CLAUSE = ", ".join(
     f"{slot}_enkindle_affix=CASE WHEN :{slot}_enk_provided=1 "
     f"THEN :{slot}_enk_affix ELSE {slot}_enkindle_affix END, "
@@ -7456,11 +8250,8 @@ def _enkindle_select_cols(table):
     return ", ".join(f"NULL as {slot}_enkindle_affix, NULL as {slot}_enkindle_rarity" for slot in _ENKINDLE_SLOTS)
 
 
-@ensure_csrf_cookie
-@add_web_user_context
-def soulslike_hub(request):
-    """SoulsLike hub landing page with live community stats."""
-    stats = {
+def _empty_soulslike_stats():
+    return {
         'total_runs': 0,
         'active_runs': 0,
         'total_deaths': 0,
@@ -7469,6 +8260,14 @@ def soulslike_hub(request):
         'total_builds': 0,
         'leaderboard': 0,
     }
+
+
+def _load_soulslike_stats(game='all'):
+    """Load public Soulslike activity for all games or one supported game."""
+    stats = _empty_soulslike_stats()
+    if game not in {'all', 'elden_ring', 'err'}:
+        return stats
+
     try:
         with get_db_session() as db:
             available_tables = {
@@ -7489,31 +8288,36 @@ def soulslike_hub(request):
             }
             # Only count public non-archived runs from non-banned users
             PUBLIC = "JOIN web_users u ON u.id = s.user_id WHERE s.is_public=1 AND u.is_banned=0 AND (s.is_archived=0 OR s.is_archived IS NULL)"
+            game_filter = ''
+            if game == 'elden_ring':
+                game_filter = " AND s.game='elden_ring' AND (s.game_mode IS NULL OR s.game_mode != 'err')"
+            elif game == 'err':
+                game_filter = " AND (s.game='err' OR s.game_mode='err')"
             if 'sl_collection_sessions' in available_tables:
                 stats['total_runs'] = db.execute(text(
-                    f'SELECT COUNT(*) FROM sl_collection_sessions s {PUBLIC}'
+                    f'SELECT COUNT(*) FROM sl_collection_sessions s {PUBLIC}{game_filter}'
                 )).scalar() or 0
                 stats['active_runs'] = db.execute(text(
-                    f'SELECT COUNT(*) FROM sl_collection_sessions s {PUBLIC} AND s.ended_at IS NULL'
+                    f'SELECT COUNT(*) FROM sl_collection_sessions s {PUBLIC}{game_filter} AND s.ended_at IS NULL'
                 )).scalar() or 0
                 stats['total_deaths'] = db.execute(text(
-                    f'SELECT COALESCE(SUM(s.death_count),0) FROM sl_collection_sessions s {PUBLIC}'
+                    f'SELECT COALESCE(SUM(s.death_count),0) FROM sl_collection_sessions s {PUBLIC}{game_filter}'
                 )).scalar() or 0
                 if 'sl_session_bosses' in available_tables:
                     stats['bosses_killed'] = db.execute(text(
                         f'SELECT COUNT(*) FROM sl_session_bosses sb '
-                        f'JOIN sl_collection_sessions s ON s.id=sb.session_id {PUBLIC} AND sb.is_defeated=1'
+                        f'JOIN sl_collection_sessions s ON s.id=sb.session_id {PUBLIC}{game_filter} AND sb.is_defeated=1'
                     )).scalar() or 0
                 if 'sl_collection_item_status' in available_tables:
                     stats['items_collected'] = db.execute(text(
                         f'SELECT COUNT(*) FROM sl_collection_item_status si '
-                        f'JOIN sl_collection_sessions s ON s.id=si.session_id {PUBLIC} AND si.is_collected=1'
+                        f'JOIN sl_collection_sessions s ON s.id=si.session_id {PUBLIC}{game_filter} AND si.is_collected=1'
                     )).scalar() or 0
-            if 'sl_er_builds' in available_tables:
+            if game in {'all', 'elden_ring'} and 'sl_er_builds' in available_tables:
                 stats['total_builds'] += db.execute(text(
                     'SELECT COUNT(*) FROM sl_er_builds WHERE is_public=1'
                 )).scalar() or 0
-            if 'sl_err_builds' in available_tables:
+            if game in {'all', 'err'} and 'sl_err_builds' in available_tables:
                 stats['total_builds'] += db.execute(text(
                     'SELECT COUNT(*) FROM sl_err_builds WHERE is_public=1'
                 )).scalar() or 0
@@ -7522,18 +8326,1593 @@ def soulslike_hub(request):
                     'SELECT COUNT(DISTINCT s.user_id) '
                     'FROM sl_collection_sessions s '
                     'JOIN web_users u ON u.id=s.user_id '
-                    'WHERE s.is_public=1 AND u.is_banned=0'
+                    'WHERE s.is_public=1 AND u.is_banned=0 '
+                    'AND (s.is_archived=0 OR s.is_archived IS NULL)'
+                    f'{game_filter}'
                 )).scalar() or 0
     except Exception as e:
-        logger.warning('soulslike_hub: stats query failed: %s', e)
+        logger.warning('soulslike stats query failed for %s: %s', game, e)
+    return stats
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def soulslike_hub(request):
+    """Journey-first SoulsLike landing page with live member context."""
+    stats = _load_soulslike_stats('all')
+    from .soulslike_games import get_soulslike_games
+
+    active_journey = None
+    if request.web_user:
+        try:
+            with get_db_session() as db:
+                row = db.execute(text("""
+                    SELECT s.session_token, s.build_name, s.game,
+                           COALESCE(s.game_mode, 'vanilla') AS game_mode,
+                           COALESCE(s.death_count, 0) AS deaths,
+                           COALESCE(s.longest_life_sec, 0) AS longest_life,
+                           (SELECT COUNT(*) FROM sl_session_bosses sb
+                            WHERE sb.session_id=s.id
+                              AND sb.is_defeated=1) AS bosses_killed,
+                           (SELECT COUNT(*) FROM sl_session_bosses sb
+                            WHERE sb.session_id=s.id) AS bosses_total,
+                           (SELECT COUNT(*) FROM sl_collection_item_status si
+                            WHERE si.session_id=s.id
+                              AND si.is_collected=1) AS items_found,
+                           (SELECT COUNT(*) FROM sl_collection_item_status si
+                            WHERE si.session_id=s.id) AS items_total
+                    FROM sl_user_preferences pref
+                    JOIN sl_collection_sessions s
+                      ON s.session_token
+                         = pref.featured_run_token
+                           COLLATE utf8mb4_general_ci
+                     AND s.user_id=pref.user_id
+                    WHERE pref.user_id=:user_id AND s.ended_at IS NULL
+                      AND COALESCE(s.is_archived, 0) != 2
+                    LIMIT 1
+                """), {'user_id': request.web_user.id}).mappings().first()
+                if row:
+                    active_journey = dict(row)
+                    active_journey['game_label'] = {
+                        ('elden_ring', 'err'): 'Elden Ring Reforged',
+                        ('elden_ring', 'vanilla'): 'Elden Ring',
+                        ('nrftw', 'early_access'): 'No Rest for the Wicked',
+                        ('mortal_shell_2', 'retail'): 'Mortal Shell II',
+                    }.get(
+                        (row.get('game'), row.get('game_mode')),
+                        str(row.get('game') or 'SoulsLike').replace('_', ' ').title(),
+                    )
+                    total = int(row.get('items_total') or 0)
+                    found = int(row.get('items_found') or 0)
+                    active_journey['collection_percent'] = (
+                        round(found * 100 / total) if total else None
+                    )
+                    from .soulslike_intelligence import (
+                        load_owned_boss_wall_analysis,
+                    )
+                    analysis = load_owned_boss_wall_analysis(
+                        db,
+                        request.web_user.id,
+                        row['session_token'],
+                    ) or {}
+                    wall = analysis.get('primary_wall')
+                    active_journey['current_fight'] = wall
+        except SQLAlchemyError as exc:
+            logger.warning('SoulsLike Hub journey unavailable: %s', exc)
 
     return render(request, 'questlog_web/soulslike_hub.html', {
         'web_user': request.web_user,
         'active_page': 'soulslike_hub',
         'stats': stats,
-        'games_list': [
-            'Elden Ring', 'Elden Ring Reforged',
+        'community_has_activity': any(int(value or 0) for value in stats.values()),
+        'active_journey': active_journey,
+        'soulslike_games': get_soulslike_games(),
+    })
+
+
+_SOULSLIKE_LIVE_GAME_PAGES = {
+    'elden_ring': {
+        'active_page': 'soulslike_elden_ring',
+        'mode': 'elden_ring',
+        'theme': 'er',
+        'hero_icon': 'fa-ring',
+        'builder_enabled': True,
+        'show_community_stats': True,
+        'eyebrow': 'The Lands Between',
+        'headline': 'Your Tarnished journey, remembered.',
+        'intro': 'Plan the build, track every boss and death, complete the collection, and keep the whole journey connected from first grace to final victory.',
+        'dashboard_title': 'Continue through the Lands Between',
+        'dashboard_items': (
+            ('Character', 'Build', 'Attributes, equipment, and attack rating'),
+            ('Progress', 'Bosses', 'Defeated, fighting, and deaths'),
+            ('Collection', 'Manifest', 'Items found and still needed'),
+            ('Live', 'EldenTracker', 'Live save tracking and stream overlays'),
+        ),
+        'features': (
+            ('Build Planner', 'Create and share regulation-backed builds with attributes, equipment, attack rating, and derived stats.', 'fa-shield-halved', 'builder'),
+            ('Death Tracker', 'Record deaths, focus bosses, follow survival time, and keep a complete history of the run.', 'fa-skull', 'runs'),
+            ('Journey Collection', 'See the items and bosses recorded in each journey, what you found, and what remains for that character.', 'fa-list-check', 'runs'),
+            ('EldenTracker', 'Sync runs, bosses, deaths, and live save-tracked item collections to QuestLog and stream overlays.', 'fa-display', 'tracker'),
+        ),
+    },
+    'err': {
+        'active_page': 'soulslike_err',
+        'mode': 'err',
+        'theme': 'err',
+        'hero_icon': 'fa-wand-sparkles',
+        'builder_enabled': True,
+        'show_community_stats': True,
+        'eyebrow': 'Elden Ring Reforged',
+        'headline': 'A Reforged world needs a Reforged QuestLog.',
+        'intro': 'Build around Reforged systems, track its expanded boss journey, survive Hollow, and keep affinities, fortunes, curios, and Enkindling tied to the run.',
+        'dashboard_title': 'Continue your Reforged journey',
+        'dashboard_items': (
+            ('Character', 'Reforged Build', 'Affinities, Enkindling, and calculations'),
+            ('Survival', 'Hollow', 'Deaths, recovery, and boss victories'),
+            ('Progress', 'Reforged Bosses', 'Expanded encounters and history'),
+            ('Live', 'EldenTracker', 'Live save tracking and stream overlays'),
+        ),
+        'features': (
+            ('Build Planner', 'Plan with Reforged classes, affinities, Enkindling, fortunes, curios, and regulation-backed values.', 'fa-wand-sparkles', 'builder'),
+            ('Death Tracker', 'Track deaths, Tarnished Fury, Hollow state, focused bosses, survival time, and recovery through the run.', 'fa-skull', 'runs'),
+            ('Journey Collection', 'Track Reforged equipment, fortunes, curios, spells, and the items still needed by that character.', 'fa-list-check', 'runs'),
+            ('EldenTracker', 'Sync Reforged runs, bosses, deaths, Hollow state, and live save-tracked item collections to QuestLog and stream overlays.', 'fa-display', 'tracker'),
+        ),
+    },
+    'nrftw': {
+        'active_page': 'soulslike_wicked',
+        'mode': 'nrftw',
+        'theme': 'nrftw',
+        'hero_icon': 'fa-fire-flame-curved',
+        'builder_enabled': True,
+        'show_community_stats': False,
+        'eyebrow': 'No Rest for the Wicked',
+        'headline': 'Your journey through Sacra, remembered.',
+        'intro': 'Plan a build, explore equipment and world data, track the encounters that stopped you, and keep the whole journey together.',
+        'dashboard_title': 'Continue through Sacra',
+        'dashboard_items': (
+            ('Character', 'Build Planner', 'Attributes, equipment, runes, and gems'),
+            ('Explore', 'Game Database', 'Items, weapons, armor, bosses, and world data'),
+            ('Progress', 'Journeys', 'Encounters, discoveries, and run history'),
+            ('Together', 'Find Players', 'Plan co-op and share the journey'),
+        ),
+        'features': (
+            ('Build Planner', 'Create a character using the active game version’s attributes, equipment, runes, gems, and calculated values.', 'fa-shield-halved', 'builder'),
+            ('Game Database', 'Search the Sacra catalog without repeating it across a separate landing page.', 'fa-table-list', 'database'),
+            ('My Journeys', 'Keep sessions, encounters, discoveries, and build changes attached to the character that earned them.', 'fa-route', 'runs'),
+            ('Find Players', 'Find other No Rest for the Wicked players when the journey calls for co-op.', 'fa-user-group', 'lfg'),
+        ),
+    },
+    'mortal_shell_2': {
+        'active_page': 'soulslike_mortal_shell_2',
+        'mode': 'mortal_shell_2',
+        'theme': 'ms2',
+        'hero_icon': 'fa-mask-face',
+        'builder_enabled': True,
+        'show_community_stats': False,
+        'eyebrow': 'Mortal Shell II',
+        'headline': 'Every Shell. Every fight. One journey.',
+        'intro': 'Plan your loadout, compare weapons and Tarstones, track bosses and sessions, and keep every revision tied to the run.',
+        'dashboard_title': 'Continue your Mortal Shell II journey',
+        'dashboard_items': (
+            ('Character', 'Build Planner', 'Shells, weapons, Tarstones, and upgrades'),
+            ('Explore', 'Game Database', 'Combat values, bosses, and equipment'),
+            ('Progress', 'Journeys', 'Sessions, encounters, and victories'),
+            ('Loadouts', 'My Builds', 'Saved ideas and revision history'),
+        ),
+        'features': (
+            ('Build Planner', 'Build around Shells, weapons, Tarstones, and their supported upgrade paths.', 'fa-mask-face', 'builder'),
+            ('Game Database', 'Browse Mortal Shell II equipment and encounters in the same focused database used by every game.', 'fa-table-list', 'database'),
+            ('My Journeys', 'Track the sessions, bosses, and loadout revisions that shaped the run.', 'fa-route', 'runs'),
+            ('Community Builds', 'See the loadouts other players are testing and the journey evidence attached to them.', 'fa-users', 'community_builds'),
+        ),
+    },
+    'remnant_2': {
+        'active_page': 'soulslike_remnant_2',
+        'mode': 'remnant_2',
+        'theme': 'remnant',
+        'hero_icon': 'fa-gem',
+        'builder_enabled': True,
+        'show_community_stats': False,
+        'eyebrow': 'Remnant 2',
+        'headline': 'The World Stone remembers every journey.',
+        'intro': 'Explore the version-pinned catalog and assemble a complete loadout from its gear and effects.',
+        'dashboard_title': 'Remnant 2 on QuestLog',
+        'dashboard_items': (
+            ('Data', 'Game Database', 'The public home for the refreshed catalog'),
+            ('Loadout', 'Build Planner', 'Archetypes, skills, gear, Relics, and traits'),
+            ('Community', 'Player Builds', 'Save and share complete loadouts'),
+            ('Matchups', 'Boss Matchups', 'Build-aware equipment comparisons'),
+        ),
+        'features': (
+            ('Build Planner', 'Choose Archetypes, skills, weapons, mods, mutators, armor, rings, an amulet, a Relic, fragments, and traits.', 'fa-shield-halved', 'builder'),
+            ('Game Database', 'Browse the complete player-facing Remnant 2 catalog.', 'fa-table-list', 'database'),
+            ('Community Builds', 'Save and share Remnant 2 loadouts with the QuestLog community.', 'fa-users', 'community_builds'),
+            ('Find Players', 'Connect with Remnant 2 players through QuestLog’s shared group finder.', 'fa-user-group', 'lfg'),
+        ),
+    },
+}
+
+
+def _render_soulslike_live_game(request, game_key):
+    """Render one game's home while shared tools stay reusable underneath it."""
+    from .soulslike_games import get_soulslike_game
+
+    page = _SOULSLIKE_LIVE_GAME_PAGES[game_key]
+    database_urls = {
+        'elden_ring': '/soulslike/database/elden-ring/',
+        'err': '/soulslike/database/elden-ring-reforged/',
+        'nrftw': '/soulslike/database/no-rest-for-the-wicked/',
+        'mortal_shell_2': '/soulslike/database/mortal-shell-2/',
+        'remnant_2': '/soulslike/database/remnant-2/',
+    }
+    return render(request, 'questlog_web/soulslike_game_home.html', {
+        'web_user': request.web_user,
+        'active_page': page['active_page'],
+        'game_profile': get_soulslike_game(
+            'no_rest_for_the_wicked' if game_key == 'nrftw' else game_key
+        ),
+        'game_page': page,
+        'game_home_database_url': database_urls[game_key],
+        'game_home_builder_url': (
+            f'/soulslike/builder/?game={page["mode"]}'
+            if page.get('builder_enabled') else ''
+        ),
+        'stats': _load_soulslike_stats(game_key),
+        'stats_scope': game_key,
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def soulslike_elden_ring(request):
+    """Elden Ring destination with its own identity and supported tools."""
+    return _render_soulslike_live_game(request, 'elden_ring')
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def soulslike_err(request):
+    """Elden Ring Reforged destination with its mod-specific systems."""
+    return _render_soulslike_live_game(request, 'err')
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def soulslike_nrftw_home(request):
+    """No Rest for the Wicked destination using the shared game-home UI."""
+    return _render_soulslike_live_game(request, 'nrftw')
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def soulslike_mortal_shell_2_home(request):
+    """Mortal Shell II destination using the shared game-home UI."""
+    return _render_soulslike_live_game(request, 'mortal_shell_2')
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def soulslike_remnant_2_home(request):
+    """Remnant 2 destination using the shared game-home UI."""
+    return _render_soulslike_live_game(request, 'remnant_2')
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def soulslike_mortal_shell_2(request):
+    """Mortal Shell II player dashboard and compact build lab."""
+    from .mortal_shell_2_builds import present_snapshot, snapshot_from_row
+    from .mortal_shell_2_reference import build_reference_data
+    from .mortal_shell_2_releases import (
+        integration_status, mortal_shell_2_boss_registry,
+    )
+    from .soulslike_games import get_soulslike_game
+
+    integration = integration_status()
+    references = build_reference_data(integration.get('release'))
+    recent_runs = []
+    latest_ms2_build = None
+    if request.web_user:
+        try:
+            with get_db_session() as db:
+                rows = db.execute(text("""
+                    SELECT session_token, build_name, started_at, ended_at,
+                           COALESCE(death_count, 0)
+                    FROM sl_collection_sessions
+                    WHERE user_id=:user_id
+                      AND game='mortal_shell_2'
+                      AND game_mode='retail'
+                      AND COALESCE(is_archived, 0) != 2
+                    ORDER BY CASE WHEN ended_at IS NULL THEN 0 ELSE 1 END,
+                             started_at DESC
+                    LIMIT 3
+                """), {'user_id': request.web_user.id}).fetchall()
+            recent_runs = [
+                {
+                    'token': row[0],
+                    'name': row[1] or 'Mortal Shell II Run',
+                    'started_label': time.strftime(
+                        '%b %d, %Y', time.localtime(int(row[2]))
+                    ) if row[2] else 'Date unavailable',
+                    'is_active': row[3] is None,
+                    'deaths': int(row[4] or 0),
+                }
+                for row in rows
+            ]
+        except SQLAlchemyError as exc:
+            logger.warning('Mortal Shell II recent runs unavailable: %s', exc)
+
+        try:
+            with get_db_session() as db:
+                build_row = db.execute(text("""
+                    SELECT id, share_token, name, snapshot_json, updated_at
+                    FROM ms2_builds
+                    WHERE user_id=:user_id
+                    ORDER BY updated_at DESC, id DESC
+                    LIMIT 1
+                """), {'user_id': request.web_user.id}).mappings().first()
+            if build_row:
+                loadout = present_snapshot(
+                    snapshot_from_row(build_row), integration.get('release'),
+                )
+                latest_ms2_build = {
+                    'id': int(build_row['id']),
+                    'token': build_row['share_token'],
+                    'name': loadout['name'],
+                    'shell': (
+                        loadout['shell']['name']
+                        if loadout.get('shell') else 'No shell chosen'
+                    ),
+                    'primary': (
+                        loadout['primary']['name']
+                        if loadout.get('primary') else 'No primary weapon'
+                    ),
+                    'sidearm': (
+                        loadout['sidearm']['name']
+                        if loadout.get('sidearm') else 'No second weapon'
+                    ),
+                }
+        except SQLAlchemyError as exc:
+            logger.warning('Mortal Shell II latest build unavailable: %s', exc)
+
+    hub_weapons = [{
+        'id': weapon['source_id'],
+        'name': weapon['name'],
+        'kind': weapon['kind'],
+        'metrics': [{
+            'label': metric['label'],
+            'mode': metric['display_mode'],
+            'levels': metric['display_levels'],
+        } for metric in weapon.get('enabled_metrics', [])],
+        'tarstoneCount': len(weapon.get('compatible_upgrades', [])),
+    } for weapon in references['weapons']]
+
+    bosses = mortal_shell_2_boss_registry()
+    boss_count = sum(1 for boss in bosses if boss.get('tier') == 'Boss')
+    miniboss_count = sum(
+        1 for boss in bosses if boss.get('tier') == 'Miniboss'
+    )
+    combat_profile_count = sum(
+        bool(boss.get('combat_profile_available')) for boss in bosses
+    )
+    featured_bosses = sorted(
+        (
+            boss for boss in bosses
+            if boss.get('tier') == 'Boss' and boss.get('health') is not None
+        ),
+        key=lambda boss: (-boss['health'], boss['name'].casefold()),
+    )[:3]
+
+    return render(request, 'questlog_web/soulslike_mortal_shell_2.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_mortal_shell_2',
+        'game_profile': get_soulslike_game('mortal_shell_2'),
+        'integration': integration,
+        'recent_runs': recent_runs,
+        'active_ms2_run': next(
+            (run for run in recent_runs if run['is_active']), None,
+        ),
+        'latest_ms2_build': latest_ms2_build,
+        'hub_weapons': hub_weapons,
+        'shell_count': len(references['shells']),
+        'weapon_count': len(references['weapons']),
+        'tarstone_count': len({
+            stone['source_id']
+            for weapon in references['weapons']
+            for stone in weapon.get('compatible_upgrades', [])
+        } | {
+            stone['source_id'] for stone in references['support_tarstones']
+        }),
+        'permanent_pickup_count': len(
+            (references.get('permanent_pickups') or {}).get('items') or []
+        ),
+        'boss_count': boss_count,
+        'miniboss_count': miniboss_count,
+        'combat_profile_count': combat_profile_count,
+        'featured_bosses': featured_bosses,
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def mortal_shell_2_data(request):
+    """Staff-only diagnostics for the build-scoped MS2 data."""
+    from django.core.paginator import Paginator
+    from .mortal_shell_2_releases import (
+        integration_status,
+        installed_releases,
+        reference_catalog,
+    )
+
+    if not (request.web_user and request.web_user.is_admin):
+        return redirect('questlog_web_soulslike_mortal_shell_2')
+
+    integration = integration_status()
+    release = integration.get('release')
+    active_release_public = None
+    if release:
+        summary = release.get('dataset_summary') or {}
+        active_release_public = {
+            'release_id': release.get('release_id'),
+            'imported_at': release.get('imported_at'),
+            'artifact_count': int(release.get('artifact_count') or 0),
+            'dataset_files': int(summary.get('file_count') or 0),
+            'dataset_rows': int(summary.get('row_count') or 0),
+        }
+
+    catalog_query = str(request.GET.get('q') or '').strip()[:100]
+    catalog = reference_catalog(release)
+    if catalog_query:
+        needle = catalog_query.casefold()
+        catalog = [
+            row for row in catalog
+            if needle in str(row.get('dataset') or '').casefold()
+            or needle in str(row.get('source_table') or '').casefold()
+        ]
+    catalog_page = Paginator(catalog, 25).get_page(request.GET.get('page'))
+
+    return render(request, 'questlog_web/mortal_shell_2_data.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_mortal_shell_2_data',
+        'integration': integration,
+        'active_release': active_release_public,
+        'installed_release_count': len(installed_releases()),
+        'catalog_query': catalog_query,
+        'catalog_page': catalog_page,
+        'catalog_result_count': len(catalog),
+        'phases': (
+            {
+                'title': 'Reference library',
+                'description': 'Weapons and their exact level 0–20 progression, then shells, upgrades, tarstones, seals, items, shops, quests, lore, achievements, bosses, and minibosses.',
+            },
+            {
+                'title': 'Build tracker',
+                'description': 'Save the whole loadout, preserve every meaningful revision, and compare what changed without rewriting an older setup.',
+            },
+            {
+                'title': 'Run evidence',
+                'description': 'Connect sessions, deaths, boss attempts, clears, survival, and the exact build revision used during each stretch of a run.',
+            },
+            {
+                'title': 'Player intelligence',
+                'description': 'Find boss walls and show whether a shell, weapon, or upgrade change actually helped - with evidence strength instead of guesses.',
+            },
+        ),
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def mortal_shell_2_weapons(request):
+    """Verified current-build Mortal Shell II weapon roster."""
+    from .mortal_shell_2_reference import build_reference_data
+    from .mortal_shell_2_releases import (
+        integration_status, mortal_shell_2_boss_registry,
+    )
+
+    integration = integration_status()
+    refs = build_reference_data(integration.get('release'))
+    weapon_type = str(request.GET.get('type') or 'all')[:16]
+    if weapon_type not in {'all', 'melee', 'sidearm', 'support'}:
+        weapon_type = 'all'
+    query = str(request.GET.get('q') or '').strip()[:80]
+    weapons = refs['weapons']
+    if weapon_type != 'all':
+        weapons = [row for row in weapons if row['kind'] == weapon_type]
+    if query:
+        needle = query.casefold()
+        weapons = [row for row in weapons if needle in row['name'].casefold()]
+    for weapon in weapons:
+        weapon['primary_gain_percent'] = None
+        weapon['primary_end_display'] = None
+        weapon['primary_end_suffix'] = ''
+        if weapon.get('enabled_metrics'):
+            metric = weapon['enabled_metrics'][0]
+            start, end = metric.get('level_0'), metric.get('level_max')
+            if isinstance(start, (int, float)) and start and isinstance(end, (int, float)):
+                weapon['primary_gain_percent'] = ((end / start) - 1) * 100
+            weapon['primary_end_display'] = metric.get(
+                'display_level_max', metric.get('level_max')
+            )
+            weapon['primary_end_suffix'] = metric.get('suffix') or ''
+    return render(request, 'questlog_web/mortal_shell_2_weapons.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_mortal_shell_2_weapons',
+        'integration': integration,
+        'weapons': weapons,
+        'weapon_type': weapon_type,
+        'query': query,
+        'total_weapon_count': len(refs['weapons']),
+        'melee_count': len([row for row in refs['weapons'] if row['kind'] == 'melee']),
+        'sidearm_count': len([row for row in refs['weapons'] if row['kind'] == 'sidearm']),
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def mortal_shell_2_bosses(request):
+    """Mortal Shell II encounter roster joined to the player's run evidence."""
+    from .mortal_shell_2_releases import (
+        integration_status,
+        mortal_shell_2_boss_registry,
+    )
+    from .soulslike_intelligence import load_owned_boss_wall_analysis
+
+    integration = integration_status()
+    encounters = mortal_shell_2_boss_registry()
+    boss_query = str(request.GET.get('q') or '').strip()[:80]
+    latest_run = None
+    boss_analysis = None
+    if request.web_user:
+        try:
+            with get_db_session() as db:
+                latest_run = db.execute(text("""
+                    SELECT session_token, build_name, ended_at
+                    FROM sl_collection_sessions
+                    WHERE user_id=:user_id
+                      AND game='mortal_shell_2'
+                      AND game_mode='retail'
+                      AND COALESCE(is_archived, 0) != 2
+                    ORDER BY CASE WHEN ended_at IS NULL THEN 0 ELSE 1 END,
+                             started_at DESC
+                    LIMIT 1
+                """), {'user_id': request.web_user.id}).mappings().first()
+                if latest_run:
+                    latest_run = dict(latest_run)
+                    latest_run['is_active'] = latest_run.get('ended_at') is None
+                    boss_analysis = load_owned_boss_wall_analysis(
+                        db, request.web_user.id, latest_run['session_token'],
+                    )
+        except SQLAlchemyError as exc:
+            logger.warning('Mortal Shell II boss progress unavailable: %s', exc)
+
+    progress_by_key = {}
+    progress_by_name = {}
+    if boss_analysis:
+        progress_rows = (
+            list(boss_analysis.get('walls') or [])
+            + list(boss_analysis.get('conquered') or [])
+        )
+        for progress in progress_rows:
+            key = str(progress.get('boss_key') or '').strip().casefold()
+            name = str(progress.get('name') or '').strip().casefold()
+            if key:
+                progress_by_key[key] = progress
+            if name:
+                progress_by_name[name] = progress
+    for encounter in encounters:
+        progress = (
+            progress_by_key.get(encounter['key'].casefold())
+            or progress_by_name.get(encounter['name'].casefold())
+        )
+        encounter['progress'] = progress
+
+    bosses = [row for row in encounters if row['tier'] == 'Boss']
+    minibosses = [row for row in encounters if row['tier'] == 'Miniboss']
+    profiled = [
+        row for row in encounters if row.get('combat_profile_available')
+    ]
+    highest_health = max(
+        profiled, key=lambda row: row.get('health') or 0, default=None,
+    )
+    return render(request, 'questlog_web/mortal_shell_2_bosses.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_mortal_shell_2_bosses',
+        'integration': integration,
+        'bosses': bosses,
+        'minibosses': minibosses,
+        'encounters': encounters,
+        'latest_run': latest_run,
+        'boss_analysis': boss_analysis,
+        'known_reward_count': sum(bool(row['gloom_reward']) for row in encounters),
+        'total_known_gloom': f"{sum(row['gloom_reward'] for row in encounters):,}",
+        'combat_profile_count': len(profiled),
+        'highest_health': highest_health,
+        'boss_query': boss_query,
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+@require_http_methods(['GET'])
+def mortal_shell_2_boss_detail(request, source_id):
+    """MS2-native boss matchup using the activated normalized release."""
+    from .mortal_shell_2_builds import BUILD_TABLE, snapshot_from_row
+    from .mortal_shell_2_matchup import build_matchup_context
+    from .mortal_shell_2_releases import (
+        integration_status,
+        mortal_shell_2_boss_registry,
+    )
+
+    integration = integration_status()
+    encounter = next((
+        row for row in mortal_shell_2_boss_registry()
+        if row.get('source_id') == source_id
+    ), None)
+    if not encounter:
+        raise Http404('Mortal Shell II encounter not found')
+
+    requested_build = _sl_public_share_token(
+        request.GET.get('build'), max_length=64,
+    )
+    selected_build = None
+    saved_builds = []
+    try:
+        with get_db_session() as db:
+            if request.web_user:
+                saved_builds = [dict(row) for row in db.execute(text(f"""
+                    SELECT id, name, share_token, snapshot_json
+                    FROM {BUILD_TABLE}
+                    WHERE user_id=:user_id
+                    ORDER BY updated_at DESC LIMIT 50
+                """), {'user_id': request.web_user.id}).mappings().all()]
+            if requested_build:
+                params = {'token': requested_build}
+                ownership = "is_public=1"
+                if request.web_user:
+                    ownership = "(is_public=1 OR user_id=:user_id)"
+                    params['user_id'] = request.web_user.id
+                selected_build = db.execute(text(f"""
+                    SELECT * FROM {BUILD_TABLE}
+                    WHERE share_token=:token AND {ownership}
+                    LIMIT 1
+                """), params).mappings().first()
+    except SQLAlchemyError as exc:
+        logger.warning('Mortal Shell II matchup builds unavailable: %s', exc)
+
+    snapshot = snapshot_from_row(selected_build) if selected_build else {}
+    requested_preview = str(request.GET.get('preview') or '').strip()[:64]
+    preview_build_id = None
+    if requested_preview and not selected_build:
+        preview = (request.session.get('ms2_matchup_previews') or {}).get(
+            requested_preview,
+        )
+        if (
+            isinstance(preview, dict)
+            and preview.get('boss_id') == encounter.get('source_id')
+            and isinstance(preview.get('snapshot'), dict)
+        ):
+            snapshot = preview['snapshot']
+            preview_build_id = safe_int(preview.get('build_id'), None, 1)
+    if not snapshot and request.GET.get('weapon'):
+        snapshot = {
+            'name': 'Manual matchup',
+            'character_level': safe_int(
+                request.GET.get('character_level'), 1, 1, 160,
+            ),
+            'shell_id': str(request.GET.get('shell') or '')[:100],
+            'primary_weapon_id': str(request.GET.get('weapon') or '')[:100],
+            'primary_weapon_level': safe_int(
+                request.GET.get('level'), 20, 0, 20,
+            ),
+        }
+    matchup = build_matchup_context(
+        encounter, snapshot, integration.get('release'),
+        ng_plus=safe_int(request.GET.get('ng_plus'), 0, 0),
+    )
+    selected_build_id = None
+    if selected_build and request.web_user:
+        if int(selected_build.get('user_id') or 0) == int(request.web_user.id):
+            selected_build_id = int(selected_build['id'])
+    if selected_build_id is None and request.web_user:
+        requested_editor_build_id = (
+            safe_int(request.GET.get('edit_build'), None, 1)
+            or preview_build_id
+        )
+        owned_build_ids = {int(row['id']) for row in saved_builds}
+        if requested_editor_build_id in owned_build_ids:
+            selected_build_id = requested_editor_build_id
+        elif requested_preview and snapshot:
+            # Previews created before build IDs were attached can still recover
+            # an unchanged owned build by its complete saved snapshot.
+            matching_build = next((
+                row for row in saved_builds
+                if snapshot_from_row(row) == snapshot
+            ), None)
+            if matching_build:
+                selected_build_id = int(matching_build['id'])
+    builder_params = {
+        'game': 'mortal_shell_2',
+        'boss': encounter['source_id'],
+    }
+    if selected_build and requested_build:
+        # Carry the exact matchup build. The builder resolves an owned token
+        # back to the editable record and a public token to a populated draft.
+        builder_params['load'] = requested_build
+    elif selected_build_id:
+        builder_params['build'] = selected_build_id
+    return render(request, 'questlog_web/mortal_shell_2_boss_detail.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_mortal_shell_2_bosses',
+        'integration': integration,
+        'boss': encounter,
+        'selected_build': dict(selected_build) if selected_build else None,
+        'selected_build_id': selected_build_id,
+        'selected_build_token': requested_build,
+        'builder_url': f"/soulslike/builder/?{urlencode(builder_params)}",
+        'saved_builds': saved_builds,
+        **matchup,
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def mortal_shell_2_shells(request):
+    """Source-verified shell roster and memory coverage."""
+    from .mortal_shell_2_reference import shell_reference_rows
+    from .mortal_shell_2_releases import integration_status
+
+    integration = integration_status()
+    shells = shell_reference_rows(integration.get('release'))
+    highest_cost = max(
+        (row['total_memory_cost'] for row in shells), default=1,
+    ) or 1
+    highest_health = max(
+        (row.get('shell_health') or 0 for row in shells), default=1,
+    ) or 1
+    highest_resistance = max(
+        (row.get('resistance_average') or 0 for row in shells), default=1,
+    ) or 1
+    for shell in shells:
+        shell['memory_cost_percent'] = round(
+            shell['total_memory_cost'] / highest_cost * 100,
+        )
+        shell['health_percent'] = round(
+            (shell.get('shell_health') or 0) / highest_health * 100,
+        )
+        shell['resistance_percent'] = round(
+            (shell.get('resistance_average') or 0)
+            / highest_resistance * 100,
+        )
+    return render(request, 'questlog_web/mortal_shell_2_shells.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_mortal_shell_2_shells',
+        'integration': integration,
+        'shells': shells,
+        'highest_health': int(highest_health),
+        'highest_resistance': highest_resistance,
+        'average_health': round(
+            sum(row.get('shell_health') or 0 for row in shells)
+            / max(1, len(shells)), 1,
+        ),
+        'upgrade_count': sum(row.get('upgrade_count') or 0 for row in shells),
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def mortal_shell_2_tarstones(request):
+    """Source-verified Tarstone catalog."""
+    from .mortal_shell_2_reference import tarstone_reference_rows
+    from .mortal_shell_2_releases import integration_status
+
+    integration = integration_status()
+    stones = tarstone_reference_rows(integration.get('release'))
+    return render(request, 'questlog_web/mortal_shell_2_tarstones.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_mortal_shell_2_tarstones',
+        'integration': integration,
+        'melee_stones': [row for row in stones if row['category'] == 'melee'],
+        'sidearm_stones': [row for row in stones if row['category'] == 'sidearm'],
+        'support_stones': [row for row in stones if row['category'] == 'support'],
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def mortal_shell_2_items(request):
+    """Localized shop offerings and potion ingredients from the active build."""
+    from .mortal_shell_2_reference import (
+        item_reference_rows, permanent_pickup_reference, seal_reference,
+    )
+    from .mortal_shell_2_releases import integration_status
+
+    integration = integration_status()
+    items = item_reference_rows(integration.get('release'))
+    permanent_pickups = permanent_pickup_reference()
+    seals = seal_reference()
+    return render(request, 'questlog_web/mortal_shell_2_items.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_mortal_shell_2_items',
+        'integration': integration,
+        'shop_items': [row for row in items if row['category'] == 'shop'],
+        'potion_ingredients': [
+            row for row in items if row['category'] == 'potion_ingredient'
         ],
+        'permanent_pickups': permanent_pickups.get('items') or [],
+        'permanent_pickup_tracking': permanent_pickups.get('tracking') or {},
+        'permanent_pickup_boundaries': permanent_pickups.get('boundaries') or [],
+        'seals': seals.get('seals') or [],
+        'seal_save_warning': seals.get('save_warning') or '',
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def mortal_shell_2_weapon_detail(request, weapon_id):
+    """Exact source progression for one current-build Mortal Shell II weapon."""
+    from .mortal_shell_2_matchup import build_weapon_combat_context
+    from .mortal_shell_2_reference import weapon_reference_detail
+    from .mortal_shell_2_releases import integration_status
+
+    integration = integration_status()
+    weapon = weapon_reference_detail(weapon_id, integration.get('release'))
+    if not weapon:
+        raise Http404('Mortal Shell II weapon not found in the active release')
+    combat = build_weapon_combat_context(
+        weapon,
+        integration.get('release'),
+        level=safe_int(request.GET.get('level'), 20, 0, 20),
+    )
+    return render(request, 'questlog_web/mortal_shell_2_weapon_detail.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_mortal_shell_2_weapons',
+        'integration': integration,
+        'weapon': weapon,
+        **combat,
+    })
+
+
+def _mortal_shell_2_builder_context(snapshot=None, integration=None):
+    from .mortal_shell_2_reference import (
+        TARSTONE_SUPPORT_SLOT_COUNT,
+        TARSTONE_WEAPON_SLOT_COLORS,
+        build_reference_data,
+    )
+    from .mortal_shell_2_releases import (
+        load_release_artifact_json,
+        mortal_shell_2_boss_registry,
+    )
+
+    integration = integration or {}
+    refs = build_reference_data(integration.get('release'))
+    base_hit_payload = load_release_artifact_json(
+        'datasets/weapon_combat/weapon_combat_contract.json',
+        release=integration.get('release'),
+    ) or {}
+    final_combat_contract = (
+        base_hit_payload.get('dataset') == 'ms2_weapon_combat_contract'
+    )
+    if not base_hit_payload:
+        base_hit_payload = load_release_artifact_json(
+            'datasets/base_hit/neutral_base_hit_calculator.json',
+            release=integration.get('release'),
+        ) or {}
+    base_hits = {
+        str(row.get('weapon_id') or ''): row
+        for row in base_hit_payload.get('weapons', [])
+        if isinstance(row, dict) and row.get(
+            'neutral_per_hit_ready' if final_combat_contract
+            else 'neutral_base_hit_ready'
+        ) is True
+    }
+    snapshot = snapshot or {}
+    shells = refs['shells']
+    selected_shell = next((
+        row for row in shells
+        if row['source_id'] == snapshot.get('shell_id')
+    ), None)
+    selected_bond_tier = snapshot.get('shell_bond_tier') or 0
+    selected_character_level = (
+        snapshot.get('character_level') or snapshot.get('shell_gloom_level') or 1
+    )
+    if selected_shell and not selected_shell.get('progression_supported', True):
+        selected_character_level = 1
+    if not selected_bond_tier and snapshot.get('shell_upgrade_levels'):
+        selected_ids = set((snapshot.get('shell_upgrade_levels') or {}).keys())
+        selected_bond_tier = max((
+            int(upgrade.get('bond_tier') or 1)
+            for upgrade in (selected_shell or {}).get('upgrades', [])
+            if upgrade['source_id'] in selected_ids
+        ), default=0)
+    shell_count = max(1, len(shells))
+    builder_data = {
+        'shells': [{
+            'id': row['source_id'],
+            'name': row['name'],
+            'fullName': row.get('full_name') or row['name'],
+            'profileLabel': row.get('profile_label') or '',
+            'profileWarning': row.get('profile_warning') or '',
+            'progressionSupported': bool(
+                row.get('progression_supported', True)
+            ),
+            'gloomSupported': bool(row.get('gloom_supported', True)),
+            'shellPointsSupported': bool(
+                row.get('shell_points_supported', True)
+            ),
+            'bondSupported': bool(row.get('bond_supported', True)),
+            'health': row.get('shell_health') or 0,
+            'resistanceAverage': row.get('resistance_average') or 0,
+            'resistances': [{
+                'key': item['key'],
+                'label': item['label'],
+                'value': item['value'],
+                'display': item['display'],
+            } for item in row.get('resistances', [])],
+            'combatStats': [{
+                'key': item['key'],
+                'label': item['label'],
+                'value': item['value'],
+                'display': item['display'],
+            } for item in row.get('combat_stats', [])],
+            'ability': row.get('ability') or {},
+            'edges': row.get('stat_edges', []),
+            'upgradeCount': row.get('upgrade_count') or 0,
+            'shellPointCapacity': row.get('shell_point_capacity') or 0,
+            'upgrades': [{
+                'id': upgrade['source_id'],
+                'name': upgrade['name'],
+                'description': upgrade.get('description') or '',
+                'bondTier': upgrade.get('bond_tier') or 1,
+                'maxLevel': upgrade.get('max_level') or 0,
+                'calculationReady': bool(upgrade.get('calculation_ready')),
+                'levels': [{
+                    'level': level['level'],
+                    'effect': level.get('effect') or '',
+                    'metrics': [{
+                        'tag': metric['tag'],
+                        'label': metric['label'],
+                        'value': metric['value'],
+                        'display': metric['display'],
+                        'calculationKey': metric.get('calculation_key') or '',
+                        'calculationOperation': metric.get('calculation_operation') or '',
+                    } for metric in level.get('metrics', [])],
+                } for level in upgrade.get('levels', [])],
+            } for upgrade in row.get('upgrades', [])],
+        } for row in shells],
+        'shellRoster': {
+            'averageHealth': round(
+                sum(row.get('shell_health') or 0 for row in shells)
+                / shell_count, 1,
+            ),
+            'averageResistance': round(
+                sum(row.get('resistance_average') or 0 for row in shells)
+                / shell_count, 1,
+            ),
+        },
+        'shellProgression': {
+            'maxGlimpses': refs.get('shell_progression', {}).get(
+                'max_glimpses', 27,
+            ),
+            'tierThresholds': refs.get('shell_progression', {}).get(
+                'tier_thresholds', [1, 5, 15, 27],
+            ),
+        },
+        'selectedBondTier': selected_bond_tier,
+        'selectedCharacterLevel': selected_character_level,
+        'seals': (refs.get('seals') or {}).get('seals') or [],
+        'selectedSeal': snapshot.get('seal_id') or '',
+        'sealSaveWarning': (refs.get('seals') or {}).get('save_warning') or '',
+        'shellHealthRules': refs.get('shell_health_rules') or {},
+        'bosses': [{
+            'id': row['source_id'],
+            'name': row['name'],
+            'tier': row.get('tier') or 'Encounter',
+            'health': row.get('health'),
+            'poise': row.get('poise'),
+        } for row in mortal_shell_2_boss_registry()],
+        'weapons': [{
+            'id': row['source_id'],
+            'name': row['name'],
+            'kind': row['kind'],
+            'maxLevel': row.get('max_level') or 20,
+            'baseHit': ({
+                'levelMultipliers': base_hits[row['source_id']].get(
+                    'damage_multipliers', []
+                ),
+                'components': [{
+                    'id': component.get('weapon_object') or '',
+                    'label': str(component.get('weapon_object') or '')
+                        .removeprefix('WP_').replace('_', ' '),
+                    'baseDamage': component.get('base_damage'),
+                } for component in base_hits[row['source_id']].get(
+                    'components' if final_combat_contract
+                    else 'base_damage_components', []
+                )],
+            } if row['source_id'] in base_hits else None),
+            'metrics': [{
+                'label': metric['label'],
+                'suffix': metric.get('suffix') or '',
+                'mode': metric.get('display_mode') or 'multiplier',
+                'levels': metric.get('display_levels') or metric.get('levels') or [],
+            } for metric in row.get('enabled_metrics', [])],
+            'upgrades': [{
+                'id': item['source_id'],
+                'name': item['name'],
+                'description': item.get('description') or '',
+                'category': item.get('category') or '',
+                'color': item.get('color') or 'blue',
+                'systemClass': item.get('system_class') or 'combat',
+                'systemClassLabel': item.get('system_class_label') or 'Tarstone',
+                'systemClassDescription': item.get('system_class_description') or '',
+                'isFragile': bool(item.get('is_fragile')),
+                'fragile': item.get('fragile'),
+                'maxLevel': item.get('max_level') or 1,
+                'levels': [{
+                    'level': level.get('level') or 1,
+                    'effect': level.get('effect') or '',
+                    'metrics': level.get('metrics') or [],
+                } for level in item.get('levels', [])],
+            } for item in row.get('compatible_upgrades', [])],
+        } for row in refs['weapons']],
+        'support': [{
+            'id': row['source_id'],
+            'name': row['name'],
+            'description': row.get('description') or '',
+            'color': row.get('color') or 'blue',
+            'systemClass': row.get('system_class') or 'support',
+            'systemClassLabel': row.get('system_class_label') or 'Support Tarstone',
+            'systemClassDescription': row.get('system_class_description') or '',
+            'isFragile': bool(row.get('is_fragile')),
+            'fragile': row.get('fragile'),
+            'maxLevel': row.get('max_level') or 1,
+            'levels': [{
+                'level': level.get('level') or 1,
+                'effect': level.get('effect') or '',
+                'metrics': level.get('metrics') or [],
+            } for level in row.get('levels', [])],
+        } for row in refs['support_tarstones']],
+        'selectedShellUpgrades': snapshot.get('shell_upgrade_levels') or {},
+        'selectedTarstones': {
+            'primary': snapshot.get('primary_tarstone_ids') or [],
+            'sidearm': snapshot.get('sidearm_tarstone_ids') or [],
+            'support': snapshot.get('support_tarstone_ids') or [],
+        },
+        'selectedTarstoneLevels': {
+            'primary': snapshot.get('primary_tarstone_levels') or {},
+            'sidearm': snapshot.get('sidearm_tarstone_levels') or {},
+            'support': snapshot.get('support_tarstone_levels') or {},
+        },
+        'tarstoneSlots': {
+            'primary': list(TARSTONE_WEAPON_SLOT_COLORS),
+            'sidearm': list(TARSTONE_WEAPON_SLOT_COLORS),
+            'support': TARSTONE_SUPPORT_SLOT_COUNT,
+        },
+        'tarstoneSystem': refs.get('tarstone_system') or {},
+        'permanentPickups': [{
+            'id': row['item_id'],
+            'name': row['name'],
+            'description': row.get('description') or '',
+            'category': row.get('category') or '',
+            'rarity': row.get('rarity') or '',
+            'familiarityApplicable': bool(row.get('familiarity_applicable')),
+            'thresholds': row.get('familiarity_thresholds') or [],
+            'stages': [{
+                'stage': stage.get('stage') or 0,
+                'foundRequired': stage.get('found_count_required') or 0,
+                'activeText': stage.get('active_text') or '',
+                'passiveText': stage.get('passive_text') or '',
+                'activeStats': stage.get('active_stats') or {},
+                'passiveStats': stage.get('passive_stats') or {},
+            } for stage in row.get('stages', [])],
+            'calculatorReady': bool(row.get('calculator_ready')),
+            'purchaseCost': row.get('purchase_cost'),
+            'mediaReady': bool(row.get('media_ready')),
+            'acquisitionLabel': row.get('acquisition_label') or '',
+            'acquisitionCount': row.get('acquisition_count') or 0,
+            'acquisitionLocations': row.get('acquisition_locations') or [],
+            'calculatorBoundary': row.get('calculator_boundary') or '',
+        } for row in (
+            refs.get('permanent_pickups') or {}
+        ).get('items', [])],
+        'permanentPickupTracking': (
+            refs.get('permanent_pickups') or {}
+        ).get('tracking') or {},
+        'permanentPickupBoundaries': (
+            refs.get('permanent_pickups') or {}
+        ).get('boundaries') or [],
+        'selectedPermanentPickups': {
+            'ownedCounts': snapshot.get(
+                'permanent_pickup_owned_counts'
+            ) or {},
+            'foundCounts': snapshot.get(
+                'permanent_pickup_found_counts'
+            ) or {},
+            'activeId': snapshot.get('active_permanent_pickup_id') or '',
+            'passiveId': snapshot.get('passive_permanent_pickup_id') or '',
+        },
+        'characterProgression': refs.get('character_progression') or {},
+    }
+    return {
+        'shells': shells,
+        'weapons': refs['weapons'],
+        'melee_weapons': [row for row in refs['weapons'] if row['kind'] == 'melee'],
+        'sidearm_weapons': [row for row in refs['weapons'] if row['kind'] in {'sidearm', 'support'}],
+        'support_tarstones': refs['support_tarstones'],
+        'builder_data': builder_data,
+        'snapshot': snapshot,
+        'selected_primary_tarstones': set(snapshot.get('primary_tarstone_ids') or []),
+        'selected_sidearm_tarstones': set(snapshot.get('sidearm_tarstone_ids') or []),
+        'selected_support_tarstones': set(snapshot.get('support_tarstone_ids') or []),
+        'selected_shell_upgrades': snapshot.get('shell_upgrade_levels') or {},
+    }
+
+
+@web_verified_required
+@add_web_user_context
+@ensure_csrf_cookie
+@require_http_methods(['GET', 'POST'])
+def mortal_shell_2_builder(request):
+    """Create or revise a validated Mortal Shell II loadout."""
+    import secrets as _secrets
+    from .mortal_shell_2_builds import (
+        BUILD_TABLE, normalize_snapshot, present_snapshot, record_version,
+        snapshot_from_row,
+    )
+    from .mortal_shell_2_releases import (
+        integration_status, mortal_shell_2_boss_registry,
+    )
+    from .soulslike_run_snapshots import advance_active_run_build_segments
+
+    integration = integration_status()
+    valid_boss_ids = {
+        str(row.get('source_id') or '')
+        for row in mortal_shell_2_boss_registry()
+    }
+    selected_boss_id = str(
+        request.POST.get('boss') if request.method == 'POST'
+        else request.GET.get('boss') or ''
+    )[:160]
+    if selected_boss_id not in valid_boss_ids:
+        selected_boss_id = ''
+    build_id = safe_int(
+        request.POST.get('build_id') if request.method == 'POST'
+        else request.GET.get('build'),
+        None, 1,
+    )
+    load_token = (
+        _sl_public_share_token(request.GET.get('load'), max_length=64)
+        if request.method == 'GET' else ''
+    )
+    existing = None
+    source_build = None
+    if build_id:
+        try:
+            with get_db_session() as db:
+                existing = db.execute(text(f"""
+                    SELECT * FROM {BUILD_TABLE}
+                    WHERE id=:build_id AND user_id=:user_id
+                """), {
+                    'build_id': build_id,
+                    'user_id': request.web_user.id,
+                }).mappings().first()
+        except SQLAlchemyError:
+            existing = None
+        if not existing:
+            raise Http404('Mortal Shell II build not found')
+    elif load_token:
+        try:
+            with get_db_session() as db:
+                source_build = db.execute(text(f"""
+                    SELECT * FROM {BUILD_TABLE}
+                    WHERE share_token=:token
+                      AND (is_public=1 OR user_id=:user_id)
+                    LIMIT 1
+                """), {
+                    'token': load_token,
+                    'user_id': request.web_user.id,
+                }).mappings().first()
+        except SQLAlchemyError:
+            source_build = None
+        if not source_build:
+            raise Http404('Mortal Shell II build not found')
+        if int(source_build.get('user_id') or 0) == int(request.web_user.id):
+            existing = source_build
+            build_id = int(source_build['id'])
+
+    snapshot = snapshot_from_row(existing or source_build) if (
+        existing or source_build
+    ) else {}
+    if not (existing or source_build) and request.GET.get('weapon'):
+        snapshot['primary_weapon_id'] = str(request.GET['weapon'])[:100]
+    if not (existing or source_build) and request.GET.get('shell'):
+        snapshot['shell_id'] = str(request.GET['shell'])[:100]
+
+    error = ''
+    if request.method == 'POST':
+        payload = {
+            'name': request.POST.get('name'),
+            'description': request.POST.get('description'),
+            'shell_id': request.POST.get('shell_id'),
+            'seal_id': request.POST.get('seal_id'),
+            'shell_bond_tier': request.POST.get('shell_bond_tier'),
+            'character_level': request.POST.get('character_level'),
+            'shell_upgrade_levels': request.POST.getlist('shell_upgrade_levels'),
+            'primary_weapon_id': request.POST.get('primary_weapon_id'),
+            'primary_weapon_level': request.POST.get('primary_weapon_level'),
+            'primary_tarstone_ids': request.POST.getlist('primary_tarstone_ids'),
+            'primary_tarstone_levels': request.POST.getlist('primary_tarstone_levels'),
+            'sidearm_weapon_id': request.POST.get('sidearm_weapon_id'),
+            'sidearm_weapon_level': request.POST.get('sidearm_weapon_level'),
+            'sidearm_tarstone_ids': request.POST.getlist('sidearm_tarstone_ids'),
+            'sidearm_tarstone_levels': request.POST.getlist('sidearm_tarstone_levels'),
+            'support_tarstone_ids': request.POST.getlist('support_tarstone_ids'),
+            'support_tarstone_levels': request.POST.getlist('support_tarstone_levels'),
+            'permanent_pickup_owned_counts': request.POST.getlist(
+                'permanent_pickup_owned_counts'
+            ),
+            'permanent_pickup_found_counts': request.POST.getlist(
+                'permanent_pickup_found_counts'
+            ),
+            'active_permanent_pickup_id': request.POST.get(
+                'active_permanent_pickup_id'
+            ),
+            'passive_permanent_pickup_id': request.POST.get(
+                'passive_permanent_pickup_id'
+            ),
+            'is_public': request.POST.get('is_public') == '1',
+        }
+        try:
+            snapshot = normalize_snapshot(payload, integration.get('release'))
+            now = int(time.time())
+            release_id = str(
+                (integration.get('release') or {}).get('release_id') or ''
+            )[:160] or None
+            with get_db_session() as db:
+                if build_id:
+                    locked = db.execute(text(f"""
+                        SELECT * FROM {BUILD_TABLE}
+                        WHERE id=:build_id AND user_id=:user_id FOR UPDATE
+                    """), {
+                        'build_id': build_id,
+                        'user_id': request.web_user.id,
+                    }).mappings().first()
+                    if not locked:
+                        raise ValueError('That build is no longer available.')
+                    token = locked['share_token']
+                    db.execute(text(f"""
+                        UPDATE {BUILD_TABLE}
+                        SET name=:name, description=:description,
+                            snapshot_json=:snapshot, is_public=:is_public,
+                            source_release_id=:release_id, updated_at=:updated_at
+                        WHERE id=:build_id AND user_id=:user_id
+                    """), {
+                        'name': snapshot['name'],
+                        'description': snapshot['description'],
+                        'snapshot': json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(',', ':')),
+                        'is_public': 1 if snapshot['is_public'] else 0,
+                        'release_id': release_id,
+                        'updated_at': now,
+                        'build_id': build_id,
+                        'user_id': request.web_user.id,
+                    })
+                else:
+                    count = db.execute(text(f"""
+                        SELECT COUNT(*) FROM {BUILD_TABLE} WHERE user_id=:user_id
+                    """), {'user_id': request.web_user.id}).scalar() or 0
+                    if count >= 50:
+                        raise ValueError('You have reached the 50-build limit.')
+                    token = _secrets.token_urlsafe(12)
+                    db.execute(text(f"""
+                        INSERT INTO {BUILD_TABLE}
+                            (user_id, name, description, snapshot_json, is_public,
+                             share_token, source_release_id, created_at, updated_at)
+                        VALUES
+                            (:user_id, :name, :description, :snapshot, :is_public,
+                             :token, :release_id, :created_at, :updated_at)
+                    """), {
+                        'user_id': request.web_user.id,
+                        'name': snapshot['name'],
+                        'description': snapshot['description'],
+                        'snapshot': json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(',', ':')),
+                        'is_public': 1 if snapshot['is_public'] else 0,
+                        'token': token,
+                        'release_id': release_id,
+                        'created_at': now,
+                        'updated_at': now,
+                    })
+                    build_id = int(db.execute(text('SELECT LAST_INSERT_ID()')).scalar())
+                version, saved = record_version(
+                    db, build_id, snapshot, now,
+                    reason='created' if not existing else 'save',
+                )
+                if saved:
+                    advance_active_run_build_segments(
+                        db,
+                        user_id=request.web_user.id,
+                        game_key='mortal_shell_2',
+                        build_id=build_id,
+                        build_version=version,
+                        payload_json=json.dumps(
+                            snapshot, ensure_ascii=False, sort_keys=True,
+                            separators=(',', ':'),
+                        ),
+                        captured_at=now,
+                    )
+                db.commit()
+            if request.POST.get('builder_action') == 'save_and_test':
+                boss_id = str(request.POST.get('matchup_boss') or '')[:160]
+                if boss_id in valid_boss_ids:
+                    return redirect(
+                        '/soulslike/mortal-shell-2/bosses/'
+                        f'{quote(boss_id, safe="")}/?build={quote(token, safe="")}'
+                    )
+            save_status = 'saved' if saved else 'unchanged'
+            if request.POST.get('builder_action') == 'start_run':
+                return redirect(
+                    f'/soulslike/mortal-shell-2/builds/{token}/'
+                    f'?{save_status}=1&start=1'
+                )
+            # A normal save should keep the player in the editor, just like
+            # QuestLog's other builders. The build page is a separate summary
+            # destination, not the post-save landing page.
+            builder_query = urlencode({
+                'game': 'mortal_shell_2',
+                'build': build_id,
+                save_status: 1,
+                **({'boss': selected_boss_id} if selected_boss_id else {}),
+            })
+            return redirect(f'/soulslike/builder/?{builder_query}')
+        except ValueError as exc:
+            error = str(exc)
+        except SQLAlchemyError:
+            logger.exception(
+                'Could not save MS2 build for user %s', request.web_user.id,
+            )
+            error = 'QuestLog could not save this build. Please try again.'
+
+    builder_saved_builds = []
+    try:
+        with get_db_session() as db:
+            saved_rows = db.execute(text(f"""
+                SELECT * FROM {BUILD_TABLE}
+                WHERE user_id=:user_id ORDER BY updated_at DESC LIMIT 100
+            """), {'user_id': request.web_user.id}).mappings().all()
+        for saved_row in saved_rows:
+            loadout = present_snapshot(
+                snapshot_from_row(saved_row), integration.get('release'),
+            )
+            shell_name = (
+                (loadout.get('shell') or {}).get('name') or 'No Shell'
+            )
+            primary_name = (
+                (loadout.get('primary') or {}).get('name') or 'No Primary weapon'
+            )
+            builder_saved_builds.append({
+                'name': loadout.get('name') or 'Untitled build',
+                'load_param': 'build',
+                'load_value': saved_row['id'],
+                'meta': f'{shell_name} · {primary_name}',
+                'is_public': bool(saved_row['is_public']),
+            })
+    except SQLAlchemyError:
+        logger.exception(
+            'Could not load MS2 builder saves for user %s',
+            request.web_user.id,
+        )
+
+    context = _mortal_shell_2_builder_context(snapshot, integration)
+    context.update({
+        'web_user': request.web_user,
+        'active_page': 'soulslike_mortal_shell_2_builder',
+        'integration': integration,
+        'build_id': build_id,
+        'build_share_token': existing['share_token'] if existing else '',
+        'is_editing': bool(existing),
+        'error': error,
+        'ms2_builder_mode': True,
+        'builder_game': 'mortal_shell_2',
+        'builder_saved_builds': builder_saved_builds,
+        'builder_saved_build_game': 'mortal_shell_2',
+        'builder_saved_build_context': (
+            urlencode({'boss': selected_boss_id}) if selected_boss_id else ''
+        ),
+        'builder_my_builds_url': '/soulslike/mortal-shell-2/builds/',
+        'builder_public_builds_url': '/soulslike/builds/?game=mortal_shell_2',
+        'selected_boss_id': selected_boss_id,
+    })
+    return render(request, 'questlog_web/mortal_shell_2_builder.html', context)
+
+
+@web_verified_required
+@add_web_user_context
+@require_http_methods(['POST'])
+def mortal_shell_2_matchup_preview(request):
+    """Calculate an unsaved MS2 builder loadout against one selected boss."""
+    from .mortal_shell_2_builds import normalize_snapshot
+    from .mortal_shell_2_matchup import build_matchup_context
+    from .mortal_shell_2_releases import (
+        active_release, mortal_shell_2_boss_registry,
+    )
+
+    try:
+        payload = json.loads(request.body.decode('utf-8'))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({'error': 'Invalid matchup request.'}, status=400)
+    if not isinstance(payload, dict):
+        return JsonResponse({'error': 'Invalid matchup request.'}, status=400)
+    boss_id = str(payload.pop('boss_id', '') or '')[:160]
+    editor_build_id = safe_int(payload.pop('build_id', None), None, 1)
+    encounter = next((
+        row for row in mortal_shell_2_boss_registry()
+        if str(row.get('source_id') or '') == boss_id
+    ), None)
+    if not encounter:
+        return JsonResponse({'error': 'Choose a valid Mortal Shell II boss.'}, status=400)
+    release = active_release()
+    raw_leech_stacks = payload.pop('temporary_leech_stacks', 0)
+    try:
+        snapshot = normalize_snapshot(payload, release)
+    except ValueError as exc:
+        return JsonResponse({'error': str(exc)}, status=400)
+    matchup = build_matchup_context(
+        encounter, snapshot, release,
+        temporary_state={'leech_stacks': raw_leech_stacks},
+    )
+    base_hit = matchup['base_hit']
+    preview_token = ''
+    if hasattr(request, 'session'):
+        import secrets as _secrets
+        preview_token = _secrets.token_urlsafe(12)
+        previews = dict(request.session.get('ms2_matchup_previews') or {})
+        previews[preview_token] = {
+            'boss_id': boss_id,
+            'build_id': editor_build_id,
+            'snapshot': snapshot,
+        }
+        request.session['ms2_matchup_previews'] = dict(
+            list(previews.items())[-4:]
+        )
+    return JsonResponse({
+        'boss': {
+            'id': encounter.get('source_id'),
+            'name': encounter.get('name'),
+            'health': matchup['boss'].get('health'),
+            'health_display': matchup['boss'].get('health_display'),
+            'unmodified_health': matchup['boss'].get('unmodified_health'),
+            'health_adjustment_label': matchup['boss'].get(
+                'health_adjustment_label'
+            ),
+            'poise': matchup['boss'].get('poise'),
+            'poise_display': matchup['boss'].get('poise_display'),
+        },
+        'loadout': matchup.get('loadout'),
+        'base_hit': base_hit,
+        'sidearm_hit': matchup.get('sidearm_hit'),
+        'break_matchup': matchup.get('break_matchup'),
+        'status_plan': matchup.get('status_plan'),
+        'boss_progression': matchup.get('boss_progression'),
+        'preview_token': preview_token,
+    })
+
+
+def mortal_shell_2_builder_legacy_redirect(request):
+    """Keep old MS2 builder bookmarks working on the canonical builder URL."""
+    params = request.GET.copy()
+    params['game'] = 'mortal_shell_2'
+    target = f"/soulslike/builder/?{params.urlencode()}"
+    return redirect(
+        target,
+        permanent=True,
+        preserve_request=request.method not in {'GET', 'HEAD'},
+    )
+
+
+@web_verified_required
+@add_web_user_context
+def mortal_shell_2_my_builds(request):
+    from .mortal_shell_2_builds import BUILD_TABLE, present_snapshot, snapshot_from_row
+    from .mortal_shell_2_releases import integration_status
+
+    integration = integration_status()
+    rows = []
+    try:
+        with get_db_session() as db:
+            stored = db.execute(text(f"""
+                SELECT * FROM {BUILD_TABLE}
+                WHERE user_id=:user_id ORDER BY updated_at DESC LIMIT 50
+            """), {'user_id': request.web_user.id}).mappings().all()
+        for row in stored:
+            rows.append({
+                **dict(row),
+                'loadout': present_snapshot(
+                    snapshot_from_row(row), integration.get('release'),
+                ),
+            })
+    except SQLAlchemyError:
+        logger.exception('Could not load MS2 builds for user %s', request.web_user.id)
+    return render(request, 'questlog_web/mortal_shell_2_builds.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_mortal_shell_2_builds',
+        'integration': integration,
+        'builds': rows,
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+@require_http_methods(['GET'])
+def mortal_shell_2_build_detail(request, share_token):
+    from .mortal_shell_2_builds import (
+        BUILD_TABLE, VERSION_TABLE, present_snapshot, snapshot_from_row,
+    )
+    from .mortal_shell_2_releases import integration_status
+
+    share_token = _sl_public_share_token(share_token, max_length=64)
+    if not share_token:
+        raise Http404('Mortal Shell II build not found')
+    integration = integration_status()
+    with get_db_session() as db:
+        build = db.execute(text(f"""
+            SELECT * FROM {BUILD_TABLE} WHERE share_token=:token LIMIT 1
+        """), {'token': share_token}).mappings().first()
+        if not build:
+            raise Http404('Mortal Shell II build not found')
+        is_owner = bool(request.web_user and request.web_user.id == build['user_id'])
+        if not build['is_public'] and not is_owner:
+            raise Http404('Mortal Shell II build not found')
+        versions = db.execute(text(f"""
+            SELECT version_number, snapshot_json, changes_json, created_at
+            FROM {VERSION_TABLE}
+            WHERE build_id=:build_id ORDER BY version_number DESC
+        """), {'build_id': build['id']}).mappings().all()
+
+    accessible_versions = versions if is_owner else versions[:2]
+    requested = safe_int(request.GET.get('version'), None, 1)
+    selected = next(
+        (
+            row for row in accessible_versions
+            if int(row['version_number']) == requested
+        ),
+        accessible_versions[0] if accessible_versions else None,
+    )
+    selected_snapshot = snapshot_from_row(selected) if selected else snapshot_from_row(build)
+    version_rows = []
+    for index, row in enumerate(versions):
+        try:
+            changes = json.loads(row['changes_json'] or '[]')
+        except (TypeError, ValueError, json.JSONDecodeError):
+            changes = []
+        version_rows.append({
+            'version': int(row['version_number']),
+            'created_label': time.strftime(
+                '%b %d, %Y at %I:%M %p', time.localtime(int(row['created_at']))
+            ),
+            'changes': changes,
+            'status': 'Current' if index == 0 else ('Old' if index == 1 else 'Archived'),
+        })
+    return render(request, 'questlog_web/mortal_shell_2_build_detail.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_mortal_shell_2_builds',
+        'integration': integration,
+        'build': build,
+        'loadout': present_snapshot(selected_snapshot, integration.get('release')),
+        'versions': version_rows if is_owner else version_rows[:2],
+        'selected_version': int(selected['version_number']) if selected else 1,
+        'is_owner': is_owner,
+        'saved': request.GET.get('saved') == '1',
+        'unchanged': request.GET.get('unchanged') == '1',
+        'autostart': request.GET.get('start') == '1',
+        'run_payload': {
+            'game': 'mortal_shell_2',
+            'game_mode': 'retail',
+            'build_id': int(build['id']),
+            'build_name': str(build['name'] or 'Mortal Shell II Build'),
+            'timing_mode': 'manual',
+            'spoiler_mode': 'blind',
+            'items': [],
+        } if is_owner else None,
     })
 
 
@@ -7542,52 +9921,11 @@ def api_sl_hub_stats(request):
     game = request.GET.get('game', 'all')[:16]
     if game not in {'all', 'elden_ring', 'err'}:
         return JsonResponse({'error': 'unsupported game'}, status=404)
-    stats = {}
-    try:
-        with get_db_session() as db:
-            PUBLIC = "JOIN web_users u ON u.id = s.user_id WHERE s.is_public=1 AND u.is_banned=0 AND (s.is_archived=0 OR s.is_archived IS NULL)"
-            game_filter = ''
-            if game == 'elden_ring':
-                game_filter = " AND s.game='elden_ring' AND (s.game_mode IS NULL OR s.game_mode != 'err')"
-            elif game == 'err':
-                game_filter = " AND s.game_mode='err'"
-            stats['total_runs']      = db.execute(text(f'SELECT COUNT(*) FROM sl_collection_sessions s {PUBLIC}{game_filter}')).scalar() or 0
-            stats['active_runs']     = db.execute(text(f'SELECT COUNT(*) FROM sl_collection_sessions s {PUBLIC}{game_filter} AND s.ended_at IS NULL')).scalar() or 0
-            stats['total_deaths']    = db.execute(text(f'SELECT COALESCE(SUM(s.death_count),0) FROM sl_collection_sessions s {PUBLIC}{game_filter}')).scalar() or 0
-            stats['bosses_killed']   = db.execute(text(f'SELECT COUNT(*) FROM sl_session_bosses sb JOIN sl_collection_sessions s ON s.id=sb.session_id {PUBLIC}{game_filter} AND sb.is_defeated=1')).scalar() or 0
-            stats['items_collected'] = db.execute(text(f'SELECT COUNT(*) FROM sl_collection_item_status si JOIN sl_collection_sessions s ON s.id=si.session_id {PUBLIC}{game_filter} AND si.is_collected=1')).scalar() or 0
-            if game == 'elden_ring':
-                stats['total_builds'] = db.execute(text('SELECT COUNT(*) FROM sl_er_builds WHERE is_public=1')).scalar() or 0
-            elif game == 'err':
-                stats['total_builds'] = db.execute(text('SELECT COUNT(*) FROM sl_err_builds WHERE is_public=1')).scalar() or 0
-            else:  # all enabled games
-                er_builds  = db.execute(text('SELECT COUNT(*) FROM sl_er_builds WHERE is_public=1')).scalar() or 0
-                err_builds = db.execute(text('SELECT COUNT(*) FROM sl_err_builds WHERE is_public=1')).scalar() or 0
-                stats['total_builds'] = er_builds + err_builds
-            leaderboard_game_filter = ''
-            if game == 'elden_ring':
-                leaderboard_game_filter = (
-                    " AND s.game='elden_ring'"
-                    " AND (s.game_mode IS NULL OR s.game_mode != 'err')"
-                )
-            elif game == 'err':
-                leaderboard_game_filter = (
-                    " AND (s.game='err' OR s.game_mode='err')"
-                )
-            stats['leaderboard'] = db.execute(text(
-                'SELECT COUNT(DISTINCT s.user_id) '
-                'FROM sl_collection_sessions s '
-                'JOIN web_users u ON u.id=s.user_id '
-                'WHERE s.is_public=1 AND u.is_banned=0'
-                f'{leaderboard_game_filter}'
-            )).scalar() or 0
-    except Exception:
-        stats = {'total_runs':0,'active_runs':0,'total_deaths':0,'bosses_killed':0,'items_collected':0,'total_builds':0,'leaderboard':0}
-    return JsonResponse(stats)
+    return JsonResponse(_load_soulslike_stats(game))
 
 
 # ============================================================================
-# SURVIVAL HUB (Palworld today, other survival games later)
+# SURVIVAL HUB
 # ============================================================================
 
 @ensure_csrf_cookie
@@ -7595,14 +9933,13 @@ def api_sl_hub_stats(request):
 def survival_hub(request):
     """Survival and hosted-games landing page.
 
-    Palworld has a dedicated analytics pipeline, while the hosted-game catalog
-    is driven by the same SiteActivityGame records used by Hosted Games.
+    The hosted-game catalog is driven by the same SiteActivityGame records used
+    by Hosted Games. Game-specific analytics live on each game's Realm page.
     """
     import asyncio
     from app.models import SiteActivityGame
     from app.views import fetch_instance_data
 
-    stats = {'total_players': 0, 'total_pals': 0, 'total_guilds': 0, 'total_captures': 0}
     hosted_games = []
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
@@ -7651,52 +9988,14 @@ def survival_hub(request):
                 and amp_data_map[game.amp_instance_id].get('live_now', False)
             ]
 
-            palworld_tables = {
-                row[0]
-                for row in db.execute(text("""
-                    SELECT TABLE_NAME
-                    FROM information_schema.TABLES
-                    WHERE TABLE_SCHEMA=DATABASE()
-                      AND TABLE_NAME IN (
-                          'palworld_snapshots',
-                          'palworld_player_snapshots',
-                          'palworld_pal_snapshots'
-                      )
-                """)).fetchall()
-            }
-            if {
-                'palworld_snapshots',
-                'palworld_player_snapshots',
-                'palworld_pal_snapshots',
-            } <= palworld_tables:
-                latest_ids = db.execute(text(
-                    "SELECT id FROM palworld_snapshots ps "
-                    "WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM palworld_snapshots WHERE instance_name = ps.instance_name) "
-                    "AND parse_ok = 1"
-                )).fetchall()
-                ids = [r[0] for r in latest_ids]
-                if ids:
-                    stats['total_players'] = db.execute(text(
-                        "SELECT COUNT(*) FROM palworld_player_snapshots WHERE snapshot_id IN :ids"
-                    ).bindparams(bindparam('ids', expanding=True)), {'ids': ids}).scalar() or 0
-                    stats['total_pals'] = db.execute(text(
-                        "SELECT COUNT(*) FROM palworld_pal_snapshots WHERE snapshot_id IN :ids"
-                    ).bindparams(bindparam('ids', expanding=True)), {'ids': ids}).scalar() or 0
-                    stats['total_guilds'] = db.execute(text(
-                        "SELECT COUNT(DISTINCT guild_id) FROM palworld_player_snapshots WHERE snapshot_id IN :ids AND guild_id IS NOT NULL"
-                    ).bindparams(bindparam('ids', expanding=True)), {'ids': ids}).scalar() or 0
-                    stats['total_captures'] = db.execute(text(
-                        "SELECT COALESCE(SUM(total_captures), 0) FROM palworld_player_snapshots WHERE snapshot_id IN :ids"
-                    ).bindparams(bindparam('ids', expanding=True)), {'ids': ids}).scalar() or 0
     except Exception as e:
-        logger.warning('survival_hub: stats query failed: %s', e)
+        logger.warning('survival_hub: hosted-game query failed: %s', e)
     finally:
         loop.close()
 
     return render(request, 'questlog_web/survival_hub.html', {
         'web_user': request.web_user,
         'active_page': 'survival_hub',
-        'stats': stats,
         'hosted_games': hosted_games,
     })
 
@@ -7709,30 +10008,213 @@ def _palworld_display_name(character_id: str) -> tuple[str, bool]:
     showing an ugly raw prefix."""
     is_boss = character_id.startswith('BOSS_') or character_id.lower().startswith('boss_')
     name = character_id[5:] if is_boss else character_id
-    # Insert a space before each capital that follows a lowercase letter/digit
+    name = re.sub(r'[_-]+', ' ', name)
+    # Insert spaces at CamelCase and acronym boundaries, then normalize any
+    # remaining internal separators without altering player-entered names.
     spaced = re.sub(r'(?<=[a-z0-9])(?=[A-Z])', ' ', name)
+    spaced = re.sub(r'(?<=[A-Z])(?=[A-Z][a-z])', ' ', spaced)
+    spaced = re.sub(r'\s+', ' ', spaced).strip()
     return spaced, is_boss
+
+
+_PALWORLD_ELEMENT_LABELS = {
+    'aqua': 'Water',
+    'dark': 'Dark',
+    'dragon': 'Dragon',
+    'earth': 'Earth',
+    'fire': 'Fire',
+    'ice': 'Ice',
+    'leaf': 'Grass',
+    'normal': 'Neutral',
+    'thunder': 'Electric',
+}
+
+
+def _palworld_display_passive(raw_value: str) -> str:
+    """Turn a save-file passive ID into readable, factual UI text.
+
+    This intentionally describes the encoded effect family and level rather
+    than guessing a localized in-game trait name.  It keeps the snapshot useful
+    across game updates while ensuring internal underscores, hyphens, and PAL
+    namespace markers never leak into the public page.
+    """
+    value = str(raw_value or '').strip()
+    if not value:
+        return ''
+
+    original = value
+    value = re.sub(r'^PAL[_-]?', '', value, flags=re.IGNORECASE)
+    value = re.sub(r'[_-]?PAL$', '', value, flags=re.IGNORECASE)
+
+    # Element traits encode their level before an optional PAL suffix.
+    element_match = re.fullmatch(
+        r'Element(Boost|Resist)[_-]([A-Za-z]+)[_-](\d+)',
+        value,
+        flags=re.IGNORECASE,
+    )
+    if element_match:
+        family, element_code, level = element_match.groups()
+        element = _PALWORLD_ELEMENT_LABELS.get(element_code.lower(), element_code.title())
+        effect = 'Damage' if family.lower() == 'boost' else 'Damage Reduction'
+        return f'{element} {effect} Level {int(level)}'
+
+    # Most scalable traits use Up/Down plus a numeric tier.  Keep negative
+    # direction visible where it changes meaning.
+    tier_match = re.search(r'[_-]?(up|down)[_-]?(\d+)$', value, flags=re.IGNORECASE)
+    direction = None
+    level = None
+    if tier_match:
+        direction = tier_match.group(1).lower()
+        level = int(tier_match.group(2))
+        value = value[:tier_match.start()]
+
+    normalized_key = re.sub(r'[^a-z0-9]+', '', value.casefold())
+    known_labels = {
+        'allattack': 'Attack',
+        'attackspeed': 'Attack Speed',
+        'coolspeed': 'Cooldown Speed',
+        'cooltimereduction': 'Cooldown Reduction',
+        'craftspeed': 'Work Speed',
+        'deffence': 'Defense',
+        'defense': 'Defense',
+        'fullstomach': 'Hunger',
+        'maxinventoryweight': 'Carrying Capacity',
+        'movespeed': 'Movement Speed',
+        'mutationpalimmortal': 'Immortal',
+        'sanity': 'Sanity Drain',
+        'shotattack': 'Attack',
+        'stamina': 'Stamina',
+    }
+    label = known_labels.get(normalized_key)
+    if not label:
+        value = re.sub(r'[_-]+', ' ', value)
+        value = re.sub(r'(?<=[a-z0-9])(?=[A-Z])', ' ', value)
+        value = re.sub(r'(?<=[A-Z])(?=[A-Z][a-z])', ' ', value)
+        label = re.sub(r'\s+', ' ', value).strip()
+        label = re.sub(r'\bPal\b', '', label, flags=re.IGNORECASE)
+        label = re.sub(r'\s+', ' ', label).strip()
+
+    if direction == 'down':
+        label += ' Reduction' if label == 'Sanity Drain' else ' Penalty'
+    if level is not None:
+        label += f' Level {level}'
+
+    # Final guard for unexpected new identifiers introduced by a game update.
+    label = re.sub(r'[_-]+', ' ', label)
+    label = re.sub(r'\s+', ' ', label).strip()
+    return label or re.sub(r'[_-]+', ' ', original)
 
 
 @ensure_csrf_cookie
 @add_web_user_context
 def survival_palworld(request):
-    """Palworld detail page - Best Pals (IV leaderboard), Top Catcher, Highest
-    Level, then Community Health. Reads the latest daily snapshot only (not
-    historical trends - that's a future addition once there's demand)."""
+    """Palworld Realm page backed by save snapshots and QuestControl."""
+    from datetime import datetime, timezone
+
+    from .models import WebCommunityEvent
+    from .palworld_breeding import planner_payload
+    from .realm_status import (
+        backup_archive_status,
+        backup_status_for,
+        find_latest_backup_archive,
+        find_palworld_level_save,
+        next_schedule_utc,
+        palworld_rest_status,
+        palworld_watchdog_events,
+    )
+
     context_data = {
         'best_pals': [], 'top_catchers': [], 'top_levels': [],
-        'guilds': [], 'snapshot': None,
+        'guilds': [], 'breeding_candidates': [], 'snapshot': None,
+        'breeding_planner': planner_payload(),
+        'realm': {
+            'instance_name': None,
+            'live': {'state': 'unknown', 'label': 'Status unavailable', 'online': None, 'max': None},
+            'world_save': None,
+            'backup': {'state': 'unknown', 'label': 'Awaiting backup report'},
+            'mirror_backup': {'state': 'unknown', 'label': 'Awaiting mirror report'},
+            'next_backup_iso': None,
+            'automatic_restart': False,
+            'events': [],
+        },
+        'palworld_lfg_groups': [], 'palworld_game_nights': [],
+        'palworld_communities': [],
     }
     try:
+        official_live_status = palworld_rest_status()
+        if official_live_status:
+            context_data['realm']['live'] = official_live_status
+    except Exception as exc:
+        logger.warning('survival_palworld: live REST status unavailable: %s', exc)
+    try:
         with get_db_session() as db:
-            # Most recent successfully-parsed snapshot per instance - if multiple
-            # Palworld instances exist later, this takes the newest snapshot
-            # across all of them combined (fine while there's only one instance).
+            config_row = db.execute(text(
+                "SELECT instance_name, amp_log_dir, backups_enabled, backup_hour, backup_minute, "
+                "       backup_days, backup_wait_after_stop_sec, backup_wait_after_backup_sec, "
+                "       backup_wait_after_start_sec "
+                "FROM gamebot_configs "
+                "WHERE LOWER(game_type) LIKE '%palworld%' OR LOWER(instance_name) LIKE '%palpagos%' "
+                "ORDER BY configured DESC, updated_at DESC LIMIT 1"
+            )).fetchone()
+            instance_name = config_row[0] if config_row else None
+            amp_log_dir = config_row[1] if config_row else None
+            context_data['realm']['instance_name'] = instance_name
+
+            # Realm operations are supplemental to the save snapshot. Keep each
+            # filesystem/status source isolated so an inaccessible backup path,
+            # malformed status file, or schedule issue can never suppress the
+            # Palworld analytics loaded below.
+            if instance_name:
+                try:
+                    level_save = find_palworld_level_save(instance_name, amp_log_dir)
+                    if level_save:
+                        saved_at = int(level_save.stat().st_mtime)
+                        age_seconds = max(0, int(time.time()) - saved_at)
+                        context_data['realm']['world_save'] = {
+                            'saved_at': saved_at,
+                            'age_seconds': age_seconds,
+                            'state': 'fresh' if age_seconds <= 15 * 60 else ('aging' if age_seconds <= 60 * 60 else 'stale'),
+                        }
+                except Exception as exc:
+                    logger.warning('survival_palworld: world-save status unavailable: %s', exc)
+
+                try:
+                    context_data['realm']['backup'] = backup_archive_status(
+                        find_latest_backup_archive(instance_name, amp_log_dir)
+                    )
+                except Exception as exc:
+                    logger.warning('survival_palworld: backup archive status unavailable: %s', exc)
+
+                try:
+                    context_data['realm']['mirror_backup'] = backup_status_for(instance_name)
+                except Exception as exc:
+                    logger.warning('survival_palworld: mirror backup status unavailable: %s', exc)
+
+                try:
+                    context_data['realm']['events'] = palworld_watchdog_events()
+                except Exception as exc:
+                    logger.warning('survival_palworld: Realm events unavailable: %s', exc)
+
+            if config_row and bool(config_row[2]):
+                try:
+                    next_backup = next_schedule_utc(
+                        hour=int(config_row[3] or 0),
+                        minute=int(config_row[4] or 0),
+                        raw_days=config_row[5],
+                        timezone_name=django_settings.TIME_ZONE,
+                        now_utc=datetime.now(timezone.utc),
+                    )
+                    context_data['realm']['next_backup_iso'] = next_backup.isoformat().replace('+00:00', 'Z')
+                    context_data['realm']['automatic_restart'] = True
+                except Exception as exc:
+                    logger.warning('survival_palworld: backup schedule unavailable: %s', exc)
+
             snapshot_row = db.execute(text(
                 "SELECT id, instance_name, snapshot_date, taken_at, total_players, total_pals, total_guilds "
-                "FROM palworld_snapshots WHERE parse_ok = 1 ORDER BY snapshot_date DESC, taken_at DESC LIMIT 1"
-            )).fetchone()
+                "FROM palworld_snapshots WHERE parse_ok = 1 "
+                "AND (:instance_name IS NULL OR instance_name = :instance_name) "
+                "ORDER BY snapshot_date DESC, taken_at DESC LIMIT 1"
+            ), {'instance_name': instance_name}).fetchone()
 
             if snapshot_row:
                 snapshot_id = snapshot_row[0]
@@ -7744,6 +10226,10 @@ def survival_palworld(request):
 
                 context_data['snapshot']['avg_level'] = db.execute(text(
                     "SELECT ROUND(AVG(level)) FROM palworld_player_snapshots WHERE snapshot_id = :sid"
+                ), {'sid': snapshot_id}).scalar() or 0
+                context_data['snapshot']['total_captures'] = db.execute(text(
+                    "SELECT COALESCE(SUM(total_captures), 0) "
+                    "FROM palworld_player_snapshots WHERE snapshot_id = :sid"
                 ), {'sid': snapshot_id}).scalar() or 0
 
                 best_pals = db.execute(text(
@@ -7762,6 +10248,59 @@ def survival_palworld(request):
                             'iv_total': r[5], 'gender': r[6], 'is_rare_pal': bool(r[7]),
                             'owner_name': r[8] or 'Unowned'}
                 context_data['best_pals'] = [_pal_row(r) for r in best_pals]
+
+                breeding_rows = db.execute(text(
+                    "SELECT pps.species, pps.level, pps.talent_hp, pps.talent_shot, pps.talent_defense, "
+                    "       pps.iv_total, pps.gender, pps.passive_skills, plp.player_name "
+                    "FROM palworld_pal_snapshots pps "
+                    "LEFT JOIN palworld_player_snapshots plp "
+                    "       ON pps.owner_player_uid = plp.player_uid AND pps.snapshot_id = plp.snapshot_id "
+                    "WHERE pps.snapshot_id = :sid AND pps.gender IN ('Male', 'Female') "
+                    "ORDER BY pps.iv_total DESC LIMIT 12"
+                ), {'sid': snapshot_id}).fetchall()
+
+                def _passives(raw):
+                    if not raw:
+                        return []
+                    try:
+                        value = json.loads(raw) if isinstance(raw, str) else raw
+                        return [
+                            label
+                            for label in (_palworld_display_passive(item) for item in value[:4])
+                            if label
+                        ] if isinstance(value, list) else []
+                    except (TypeError, json.JSONDecodeError):
+                        return []
+
+                context_data['breeding_candidates'] = [
+                    {
+                        'species': _palworld_display_name(r[0])[0], 'level': r[1],
+                        'talent_hp': r[2], 'talent_shot': r[3], 'talent_defense': r[4],
+                        'iv_total': r[5], 'gender': r[6], 'passives': _passives(r[7]),
+                        'owner_name': r[8] or 'Unowned',
+                        'search_text': ' '.join(filter(None, [
+                            _palworld_display_name(r[0])[0], r[6], r[8] or 'Unowned',
+                            ' '.join(_passives(r[7])),
+                        ])).casefold(),
+                    }
+                    for r in breeding_rows
+                ]
+
+                owned_breeding_rows = db.execute(text(
+                    "SELECT species, gender, COUNT(*) AS pal_count, MAX(iv_total) AS best_iv "
+                    "FROM palworld_pal_snapshots "
+                    "WHERE snapshot_id = :sid AND gender IN ('Male', 'Female') "
+                    "GROUP BY species, gender"
+                ), {'sid': snapshot_id}).fetchall()
+                context_data['breeding_planner'] = planner_payload([
+                    {
+                        'species': _palworld_display_name(row[0])[0],
+                        'gender': row[1],
+                        'count': row[2],
+                        'best_iv': row[3],
+                    }
+                    for row in owned_breeding_rows
+                ])
 
                 top_catchers = db.execute(text(
                     "SELECT player_name, guild_name, total_captures, species_discovered, favorite_species "
@@ -7800,6 +10339,88 @@ def survival_palworld(request):
                      'base_camp_level': r[2], 'avg_level': r[3]}
                     for r in guilds
                 ]
+
+            lfg_rows = db.query(WebLFGGroup).filter(
+                func.lower(WebLFGGroup.game_name) == 'palworld',
+                WebLFGGroup.status.in_(['open', 'full']),
+                WebLFGGroup.allow_network_discovery == True,
+            ).order_by(WebLFGGroup.scheduled_time.asc(), WebLFGGroup.created_at.desc()).limit(4).all()
+            context_data['palworld_lfg_groups'] = [
+                {
+                    'title': group.title,
+                    'current_size': group.current_size,
+                    'group_size': group.group_size,
+                    'scheduled_time': group.scheduled_time,
+                    'url': f'/lfg/{group.share_token}/' if group.share_token else f'/lfg/{group.id}/',
+                }
+                for group in lfg_rows
+            ]
+
+            now_ts = int(time.time())
+            event_rows = db.query(WebCommunityEvent, WebCommunity).join(
+                WebCommunity, WebCommunity.id == WebCommunityEvent.community_id,
+            ).filter(
+                func.lower(WebCommunityEvent.game_tag_name) == 'palworld',
+                WebCommunityEvent.is_cancelled == False,
+                WebCommunityEvent.starts_at >= now_ts,
+                WebCommunity.is_active == True,
+                WebCommunity.is_banned == False,
+                WebCommunity.allow_discovery == True,
+            ).order_by(WebCommunityEvent.starts_at.asc()).limit(4).all()
+            context_data['palworld_game_nights'] = [
+                {
+                    'title': event.title,
+                    'starts_at': event.starts_at,
+                    'community_name': community.name,
+                    'community_url': f'/communities/{_community_slug(community.name)}/',
+                }
+                for event, community in event_rows
+            ]
+
+            community_rows = db.query(WebCommunity).filter(
+                WebCommunity.is_active == True,
+                WebCommunity.is_banned == False,
+                WebCommunity.allow_discovery == True,
+                func.lower(WebCommunity.games).like('%palworld%'),
+            ).order_by(WebCommunity.member_count.desc()).limit(24).all()
+
+            # A community may have separate Discord and Fluxer rows. Present
+            # the unified community once, using its configured primary row.
+            # Discord is the fallback when legacy rows have no primary flag.
+            primary_communities = {}
+            for community in community_rows:
+                platform = (
+                    community.platform.value
+                    if hasattr(community.platform, 'value')
+                    else str(community.platform or '')
+                )
+                group_key = (
+                    f'group:{community.community_group_id}'
+                    if community.community_group_id
+                    else f'name:{_community_slug(community.name)}'
+                )
+                priority = (
+                    1 if community.is_primary else 0,
+                    1 if platform == 'discord' else 0,
+                    int(community.member_count or 0),
+                )
+                existing = primary_communities.get(group_key)
+                if existing is None or priority > existing[0]:
+                    primary_communities[group_key] = (priority, community)
+
+            community_rows = sorted(
+                (entry[1] for entry in primary_communities.values()),
+                key=lambda community: int(community.member_count or 0),
+                reverse=True,
+            )[:6]
+            context_data['palworld_communities'] = [
+                {
+                    'name': community.name,
+                    'member_count': community.member_count or 0,
+                    'url': f'/communities/{_community_slug(community.name)}/',
+                }
+                for community in community_rows
+            ]
     except Exception as e:
         logger.warning('survival_palworld: query failed: %s', e)
 
@@ -7928,7 +10549,7 @@ def api_tracker_download(request):
 
     return JsonResponse({
         'ok': True,
-        'url': '/static/downloads/EldenTracker-latest-1.1.zip',
+        'url': '/downloads/EldenTracker-1.2.1d.zip',
     })
 
 
@@ -7936,12 +10557,132 @@ def api_tracker_download(request):
 # SOULSLIKE BUILD PLANNER
 # =============================================================================
 
+_SL_BUILD_STAT_KEYS = (
+    'vigor', 'mind', 'endurance', 'strength',
+    'dexterity', 'intelligence', 'faith', 'arcane',
+)
+_SL_WEAPON_SLOTS = ('rh1', 'rh2', 'rh3', 'lh1', 'lh2', 'lh3')
+
+
+def _sanitize_weapon_upgrade_levels(data):
+    """Return the six persisted weapon levels as a compact, safe mapping."""
+    raw = data.get('weapon_upgrade_levels')
+    if not isinstance(raw, dict):
+        raw = {}
+    result = {}
+    for slot in _SL_WEAPON_SLOTS:
+        value = safe_int(
+            raw.get(slot, data.get(f'{slot}_upgrade_level')),
+            None,
+            0,
+            25,
+        )
+        if value is not None:
+            result[slot] = value
+    return result
+
+
+def _sl_class_minimum_profile(db, game, class_id):
+    """Return the authoritative starting level/stats for one ER/ERR class."""
+    row = db.execute(text(
+        "SELECT name, starting_level, vigor, mind, endurance, strength, "
+        "dexterity, intelligence, faith, arcane FROM sl_classes "
+        "WHERE id=:class_id AND game=:game LIMIT 1"
+    ), {
+        'class_id': class_id,
+        'game': game,
+    }).mappings().first()
+    if not row:
+        return None
+
+    profile = {
+        'name': row['name'],
+        'level': int(row['starting_level'] or 1),
+        **{key: int(row[key] or 1) for key in _SL_BUILD_STAT_KEYS},
+    }
+    if game in ('elden_ring', 'err'):
+        regulation = (
+            _err_builder_regulation()
+            if game == 'err'
+            else _vanilla_builder_regulation()
+        )
+        current = next((
+            value for value in regulation.get('classes', [])
+            if str(value.get('name') or '').casefold()
+            == str(profile['name'] or '').casefold()
+        ), None)
+        if current:
+            profile.update({
+                key: int(current[key])
+                for key in ('level', *_SL_BUILD_STAT_KEYS)
+            })
+    return profile
+
+
+def _sl_starting_stat_violations(stats, class_profile):
+    """Describe submitted attributes that are below their class floor."""
+    if not class_profile:
+        return {}
+    return {
+        key: {
+            'submitted': int(stats.get(key) or 0),
+            'minimum': int(class_profile[key]),
+        }
+        for key in _SL_BUILD_STAT_KEYS
+        if int(stats.get(key) or 0) < int(class_profile[key])
+    }
+
+
+def _sl_validate_build_starting_stats(db, game, class_id, stats):
+    """Validate class ownership and immutable ER/ERR starting stat floors."""
+    profile = _sl_class_minimum_profile(db, game, class_id)
+    if not profile:
+        return JsonResponse({
+            'error': 'The selected class is not valid for this game.',
+        }, status=400)
+    violations = _sl_starting_stat_violations(stats, profile)
+    if not violations:
+        return None
+    labels = ', '.join(
+        f"{key.replace('_', ' ').title()} {value['minimum']}"
+        for key, value in violations.items()
+    )
+    return JsonResponse({
+        'error': (
+            f"{profile['name']} attributes cannot go below their starting "
+            f"stats: {labels}."
+        ),
+        'class_name': profile['name'],
+        'minimum_stats': {
+            key: profile[key] for key in _SL_BUILD_STAT_KEYS
+        },
+        'invalid_stats': violations,
+    }, status=400)
+
 @add_web_user_context
 def soulslike_builder(request):
-    """Build planner for Elden Ring. All item data loaded client-side via API."""
+    """Canonical build-planner entry point for every supported SoulsLike game."""
+    requested_game = str(
+        request.GET.get('game') or request.POST.get('game') or ''
+    ).strip().casefold().replace('-', '_')
+    if requested_game in {'mortal_shell_2', 'mortal_shell_ii', 'ms2'}:
+        return mortal_shell_2_builder(request)
+    if requested_game in {'remnant_2', 'remnant_ii', 'r2'}:
+        # Remnant 2 has a game-specific workspace, but the public entry point
+        # remains the same canonical builder route used by every game.
+        from .views_r2 import r2_builder
+        return r2_builder(request)
+    if requested_game in {'crimson_desert', 'crimsondesert'}:
+        from .views_crimson_desert import crimson_desert_builder
+        return crimson_desert_builder(request)
     return render(request, 'questlog_web/soulslike_builder.html', {
         'web_user': request.web_user,
         'active_page': 'soulslike_builder',
+        'builder_game': (
+            requested_game
+            if requested_game in {'elden_ring', 'err', 'nrftw'}
+            else 'elden_ring'
+        ),
         'stats_list': [
             ('vigor',        'Vigor',        'red'),
             ('mind',         'Mind',         'blue'),
@@ -7989,9 +10730,16 @@ def soulslike_builder(request):
 @add_web_user_context
 def soulslike_builds_browse(request):
     """Public build browsing page - no login required to view."""
+    from .soulslike_games import get_soulslike_community_games
+    selected_game = str(request.GET.get('game') or 'all')[:32]
+    valid_games = {game['key'] for game in get_soulslike_community_games()}
+    if selected_game not in {'all', *valid_games}:
+        selected_game = 'all'
     return render(request, 'questlog_web/soulslike_builds_browse.html', {
         'web_user': request.web_user,
         'active_page': 'soulslike_builds_browse',
+        'community_games': get_soulslike_community_games(),
+        'selected_game': selected_game,
         'playstyle_tags': [
             ('',          'All'),
             ('pve',       'PvE'),
@@ -8006,13 +10754,17 @@ def soulslike_builds_browse(request):
 @web_login_required
 @add_web_user_context
 def sl_my_builds(request):
-    """My builds page - lists all of the user's ER and ERR builds."""
+    """Journey-aware workshop for every supported saved build."""
     uid = request.web_user.id
 
-    def optional_rows(statement, params, label):
+    def optional_rows(statement, params, label, mappings=False):
         try:
             with get_db_session() as db:
-                return db.execute(text(statement), params).fetchall()
+                result = db.execute(text(statement), params)
+                return (
+                    result.mappings().all()
+                    if mappings else result.fetchall()
+                )
         except SQLAlchemyError as exc:
             logger.warning("My Builds skipped unavailable %s data: %s", label, exc)
             return []
@@ -8027,45 +10779,190 @@ def sl_my_builds(request):
                    created_at, updated_at, 'err' as game_mode
             FROM sl_err_builds WHERE user_id=:uid ORDER BY updated_at DESC
         """, {'uid': uid}, 'ERR build')
+    nrftw_rows = optional_rows("""
+            SELECT id, name, playstyle_tag, is_public, share_token,
+                   created_at, updated_at, archived_at, payload_json
+            FROM sl_builds_v2
+            WHERE user_id=:uid AND game_key='no_rest_for_the_wicked'
+            ORDER BY updated_at DESC
+        """, {'uid': uid}, 'NRFTW build', mappings=True)
+    ms2_rows = optional_rows("""
+            SELECT id, name, is_public, share_token, created_at, updated_at,
+                   snapshot_json
+            FROM ms2_builds
+            WHERE user_id=:uid
+            ORDER BY updated_at DESC
+        """, {'uid': uid}, 'Mortal Shell II build', mappings=True)
 
-    # Get active run tokens keyed by build name (for linking)
-    active_runs = optional_rows("""
-            SELECT build_id, build_name, session_token
+    journey_rows = optional_rows("""
+            SELECT build_id, build_name, session_token, ended_at, game,
+                   COALESCE(game_mode, 'vanilla') AS game_mode, started_at
             FROM sl_collection_sessions
-            WHERE user_id=:uid AND ended_at IS NULL
-        """, {'uid': uid}, 'active run')
-
-    # Map by build_id and build_name for fallback matching
-    active_by_id   = {r[0]: r[2] for r in active_runs if r[0]}
-    active_by_name = {r[1]: r[2] for r in active_runs}
+            WHERE user_id=:uid AND COALESCE(is_archived, 0) != 2
+            ORDER BY started_at DESC
+        """, {'uid': uid}, 'journey', mappings=True)
 
     import datetime
 
-    def fmt_row(r, game_mode):
+    def game_key(game, game_mode):
+        if game == 'nrftw':
+            return 'nrftw'
+        if game == 'mortal_shell_2':
+            return 'mortal_shell_2'
+        return 'err' if game_mode == 'err' else 'elden_ring'
+
+    journeys_by_id = {}
+    journeys_by_name = {}
+    for journey in journey_rows:
+        key = game_key(journey.get('game'), journey.get('game_mode'))
+        if journey.get('build_id'):
+            journeys_by_id.setdefault((key, journey['build_id']), []).append(journey)
+        if journey.get('build_name'):
+            journeys_by_name.setdefault((key, journey['build_name']), []).append(journey)
+
+    def build_journeys(key, build_id, name):
+        return (
+            journeys_by_id.get((key, build_id))
+            or journeys_by_name.get((key, name))
+            or []
+        )
+
+    def date_label(timestamp):
         try:
-            updated = datetime.datetime.utcfromtimestamp(r[7]).strftime('%b %d, %Y')
+            return datetime.datetime.utcfromtimestamp(timestamp).strftime(
+                '%b %d, %Y'
+            )
         except Exception:
-            updated = ''
-        build_id = r[0]
-        name     = r[1]
-        # Find active run token by id first, then name
-        run_token = active_by_id.get(build_id) or active_by_name.get(name)
+            return ''
+
+    def safe_snapshot(value):
+        try:
+            result = json.loads(value or '{}')
+        except (TypeError, ValueError, json.JSONDecodeError):
+            return {}
+        return result if isinstance(result, dict) else {}
+
+    def finalize_build(
+        *, build_id, name, level, playstyle, is_public, share_token,
+        updated_at, key, game, game_mode, archived=False,
+    ):
+        journeys = build_journeys(key, build_id, name)
+        active = next((row for row in journeys if row.get('ended_at') is None), None)
+        completed = next((row for row in journeys if row.get('ended_at')), None)
+        if active:
+            status = 'in_use'
+            status_label = 'In Use'
+            journey = active
+        elif completed:
+            status = 'tested'
+            status_label = 'Proven in Play'
+            journey = completed
+        elif archived:
+            status = 'archived'
+            status_label = 'Archived'
+            journey = None
+        else:
+            status = 'draft'
+            status_label = 'Draft'
+            journey = None
         return {
-            'id':          build_id,
-            'name':        name,
-            'level':       r[2] or 1,
-            'playstyle':   r[3] or 'pve',
-            'is_public':   bool(r[4]),
-            'share_token': r[5] or '',
-            'updated':     updated,
-            'game_mode':   game_mode,
-            'game_label':  'ERR' if game_mode == 'err' else 'ER',
-            'run_token':   run_token or '',
+            'id': build_id,
+            'name': name,
+            'level': level,
+            'playstyle': playstyle or '',
+            'is_public': bool(is_public),
+            'share_token': share_token or '',
+            'updated': date_label(updated_at),
+            'updated_at': updated_at or 0,
+            'game_key': key,
+            'game': game,
+            'game_mode': game_mode,
+            'game_label': {
+                'elden_ring': 'Elden Ring',
+                'err': 'Elden Ring Reforged',
+                'nrftw': 'No Rest for the Wicked',
+                'mortal_shell_2': 'Mortal Shell II',
+            }[key],
+            'game_short': {
+                'elden_ring': 'ER',
+                'err': 'ERR',
+                'nrftw': 'NRFTW',
+                'mortal_shell_2': 'MS2',
+            }[key],
+            'status': status,
+            'status_label': status_label,
+            'run_token': journey.get('session_token') if journey else '',
+            'run_is_active': bool(active),
+            'journey_count': len(journeys),
+            'edit_url': (
+                f'/soulslike/builder/?load={share_token}&game={key}'
+            ),
+            'delete_url': (
+                f'/api/soulslike/nrftw/builds/{build_id}/delete/'
+                if key == 'nrftw'
+                else (
+                    f'/api/soulslike/builds/{build_id}/delete/'
+                    f'?game={"err" if key == "err" else "elden_ring"}'
+                    if key in {'elden_ring', 'err'} else ''
+                )
+            ),
         }
 
-    builds = [fmt_row(r, 'vanilla') for r in er_rows] + \
-             [fmt_row(r, 'err') for r in err_rows]
-    builds.sort(key=lambda b: b['updated'], reverse=True)
+    builds = []
+    for row, key, game_mode in (
+        *((row, 'elden_ring', 'vanilla') for row in er_rows),
+        *((row, 'err', 'err') for row in err_rows),
+    ):
+        builds.append(finalize_build(
+            build_id=row[0],
+            name=row[1],
+            level=row[2] or 1,
+            playstyle=row[3] or 'pve',
+            is_public=row[4],
+            share_token=row[5],
+            updated_at=row[7],
+            key=key,
+            game='elden_ring',
+            game_mode=game_mode,
+        ))
+
+    for row in nrftw_rows:
+        payload = safe_snapshot(row.get('payload_json'))
+        builds.append(finalize_build(
+            build_id=row['id'],
+            name=row['name'],
+            level=payload.get('level'),
+            playstyle=row.get('playstyle_tag') or 'pve',
+            is_public=row.get('is_public'),
+            share_token=row.get('share_token'),
+            updated_at=row.get('updated_at'),
+            key='nrftw',
+            game='nrftw',
+            game_mode='early_access',
+            archived=bool(row.get('archived_at')),
+        ))
+
+    for row in ms2_rows:
+        snapshot = safe_snapshot(row.get('snapshot_json'))
+        shell = snapshot.get('shell') or snapshot.get('shell_name') or ''
+        builds.append(finalize_build(
+            build_id=row['id'],
+            name=row['name'],
+            level=None,
+            playstyle=f'{shell} shell' if shell else '',
+            is_public=row.get('is_public'),
+            share_token=row.get('share_token'),
+            updated_at=row.get('updated_at'),
+            key='mortal_shell_2',
+            game='mortal_shell_2',
+            game_mode='retail',
+        ))
+
+    builds.sort(key=lambda build: build['updated_at'], reverse=True)
+    in_use_builds = [build for build in builds if build['status'] == 'in_use']
+    draft_builds = [build for build in builds if build['status'] == 'draft']
+    tested_builds = [build for build in builds if build['status'] == 'tested']
+    archived_builds = [build for build in builds if build['status'] == 'archived']
 
     # R2 builds
     r2_rows = optional_rows("""
@@ -8094,6 +10991,11 @@ def sl_my_builds(request):
         'web_user':    request.web_user,
         'active_page': 'sl_my_builds',
         'builds':      builds,
+        'in_use_builds': in_use_builds,
+        'draft_builds': draft_builds,
+        'tested_builds': tested_builds,
+        'archived_builds': archived_builds,
+        'public_build_count': sum(build['is_public'] for build in builds),
         'r2_builds':   r2_builds,
     })
 
@@ -8135,9 +11037,8 @@ def api_sl_classes(request):
                         'dexterity', 'intelligence', 'faith', 'arcane'
                     )
                 })
-        if game == 'err':
-            response['regulation_version'] = regulation['regulation_version']
-        else:
+        response['regulation_version'] = regulation['regulation_version']
+        if game == 'elden_ring':
             response['regulation_sha256'] = regulation['regulation_sha256']
     return JsonResponse(response)
 
@@ -8175,9 +11076,8 @@ def api_sl_derived_curves(request):
             'curves': regulation['derived_curves'],
             'weight_sources': regulation.get('weight_sources', {}),
         }
-        if game == 'err':
-            response['regulation_version'] = regulation['regulation_version']
-        else:
+        response['regulation_version'] = regulation['regulation_version']
+        if game == 'elden_ring':
             response['regulation_sha256'] = regulation['regulation_sha256']
         return JsonResponse(response)
     with get_db_session() as db:
@@ -8247,12 +11147,16 @@ def api_sl_weapons(request):
             else {}
         )
     )
+    weapon_aow_rules = (
+        _weapon_aow_regulation_entries(game)
+        if game in ('elden_ring', 'err') else {}
+    )
     for r in rows:
         affinities = _err_weapon_affinities(r[26], r[25]) if game == 'err' else []
         current_variant = None
         if game in ('elden_ring', 'err'):
             current_variants = (
-                current_builder_weapons.get(r[1], {})
+                (_current_err_weapon_variants(r[1]) or {})
                 if game == 'err'
                 else (_current_vanilla_weapon_variants(r[1]) or {})
             )
@@ -8261,6 +11165,40 @@ def api_sl_weapons(request):
                 current_variant = next(iter(current_variants.values()))
         current_attack = (current_variant or {}).get('attack', {})
         current_requirements = (current_variant or {}).get('requirements', {})
+        current_scaling = (
+            _variant_scaling_at_level(
+                _err_builder_regulation() if game == 'err' else _vanilla_builder_regulation(),
+                current_variant,
+                game,
+                0,
+            )
+            if current_variant else None
+        )
+        aow_rule = weapon_aow_rules.get(_builder_name_key(r[1])) or {}
+        native_skill = deepcopy(aow_rule.get('native_skill') or {})
+        native_skill_name = native_skill.get('name') or r[21] or ''
+        native_skill['name'] = native_skill_name
+        available_affinities = list(current_variants) if current_variants else []
+        regulation_infusable = len(available_affinities) > 1
+        is_somber_upgrade = (
+            current_variant.get('max_upgrade') == 10
+            if current_variant else bool(r[20])
+        )
+        disable_gem_attr = bool(aow_rule.get('disable_gem_attr', r[24]))
+        can_equip_standard_aow = bool(
+            aow_rule.get(
+                'can_equip_standard_aow',
+                not disable_gem_attr,
+            )
+        )
+        can_equip_legendary_enkindled_aow = bool(
+            is_somber_upgrade
+            and aow_rule.get('can_equip_legendary_enkindled_aow', False)
+        )
+        # "Locked" means ordinary Ash replacement is unavailable. ERR may
+        # still expose the separate Legendary-Enkindled override for Somber
+        # weapons; the client checks that capability independently.
+        locked_skill = not can_equip_standard_aow
         weapons.append(
             {'id': r[0], 'name': r[1], 'type': r[2],
              'damage': {
@@ -8272,7 +11210,11 @@ def api_sl_weapons(request):
              },
              'critical': r[8],
              'weight': float((current_variant or {}).get('weight', r[9]) or 0),
-             'scaling': {'str': r[10], 'dex': r[11], 'int': r[12], 'fai': r[13], 'arc': r[14]},
+             'scaling': (
+                 current_scaling['grades'] if current_scaling else
+                 {'str': r[10], 'dex': r[11], 'int': r[12], 'fai': r[13], 'arc': r[14]}
+             ),
+             'scaling_values': current_scaling['values'] if current_scaling else {},
              'requirements': {
                  'str': current_requirements.get('str', 0) if current_variant else r[15],
                  'dex': current_requirements.get('dex', 0) if current_variant else r[16],
@@ -8280,25 +11222,56 @@ def api_sl_weapons(request):
                  'fai': current_requirements.get('fai', 0) if current_variant else r[18],
                  'arc': current_requirements.get('arc', 0) if current_variant else r[19],
              },
-             'is_somber': (
-                 current_variant.get('max_upgrade') == 10
-                 if current_variant else bool(r[20])
-             ), 'special': r[21] or '', 'image_url': r[22] or '',
-             # is_infusable: can apply affinities (Heavy/Blood/etc)
-             'is_infusable': r[23] != 1,
-             # is_locked_skill: AoW/skill CANNOT be swapped - true for unique weapons
-             'is_locked_skill': bool(r[24]),
-             'default_skill': r[21] or '',
+             'is_somber': is_somber_upgrade,
+             'max_upgrade': (
+                 current_variant.get('max_upgrade')
+                 if current_variant else (10 if bool(r[20]) else 25)
+             ),
+             'special': native_skill_name, 'image_url': r[22] or '',
+             # Infusion and AoW mounting are distinct regulation rules. Affinity
+             # variants define infusion availability; EquipParamWeapon defines
+             # ordinary and Legendary-Enkindled AoW mounting.
+             'is_infusable': regulation_infusable,
+             'available_affinities': available_affinities,
+             'is_locked_skill': locked_skill,
+             'disable_gem_attr': disable_gem_attr,
+             'gem_mount_type': aow_rule.get('gem_mount_type'),
+             'can_equip_standard_aow': can_equip_standard_aow,
+             'can_equip_legendary_enkindled_aow': (
+                 can_equip_legendary_enkindled_aow
+             ),
+             'aow_rules_verified': bool(aow_rule),
+             'aow_weapon_types': _weapon_aow_types(r[2]),
+             'default_skill': native_skill_name,
+             'native_skill': native_skill,
+             'native_skill_regulation_verified': bool(
+                 native_skill.get('sword_arts_id') is not None
+             ),
+             'regulation_id': (current_variant or {}).get('regulation_id'),
+             'regulation_verified': bool(current_variant),
+             'calculation_available': bool(current_variant),
              # ERR fixed affinity effects. `affinity` keeps simple clients
              # compatible; `affinities` preserves multi-affinity weapons.
              'affinity': affinities[0] if affinities else None,
              'affinities': affinities}
         )
 
-    return JsonResponse({
+    response = {
+        'game': game,
+        'data_product': game,
         'weapons': weapons,
         'weapon_types': [r[0] for r in types],
-    })
+        'scaling_tiers': _scaling_tiers_payload(game) if game in ('elden_ring', 'err') else [],
+    }
+    if game in ('elden_ring', 'err'):
+        regulation = (
+            _err_builder_regulation()
+            if game == 'err' else _vanilla_builder_regulation()
+        )
+        response['regulation_version'] = regulation['regulation_version']
+        if game == 'elden_ring':
+            response['regulation_sha256'] = regulation['regulation_sha256']
+    return JsonResponse(response)
 
 
 @require_http_methods(['GET'])
@@ -8343,14 +11316,53 @@ def api_sl_spells(request):
                 f"FROM sl_spells WHERE {where} ORDER BY spell_type, name LIMIT :lim"
             ), params).fetchall()
 
-    return JsonResponse({'spells': [
-        {'id': r[0], 'name': r[1], 'type': r[2] or 'Sorcery', 'fp_cost': r[3] or 0,
-         'slots': r[4] or 0,
-         'requirements': {'int': r[5] or 0, 'fai': r[6] or 0, 'arc': r[7] or 0},
-         'image_url': r[8] or '',
-         'school': r[9] or ''}
-        for r in rows
-    ]})
+    current_regulation = (
+        _err_builder_regulation() if game == 'err'
+        else _vanilla_builder_regulation() if game == 'elden_ring'
+        else None
+    )
+    current_magic = {
+        _builder_name_key(name): values
+        for name, values in (current_regulation or {}).get('magic', {}).items()
+    }
+    spells = []
+    for row in rows:
+        current = current_magic.get(_builder_name_key(row[1])) or {}
+        current_requirements = current.get('requirements') or {}
+        spells.append({
+            'id': row[0],
+            'name': row[1],
+            'type': row[2] or 'Sorcery',
+            'fp_cost': current.get('fp_cost', row[3] or 0),
+            'stamina_cost': current.get('stamina_cost'),
+            'slots': current.get('slots', row[4] or 0),
+            'requirements': {
+                'int': current_requirements.get('int', row[5] or 0),
+                'fai': current_requirements.get('fai', row[6] or 0),
+                'arc': current_requirements.get('arc', row[7] or 0),
+            },
+            'image_url': row[8] or '',
+            'school': row[9] or '',
+            'regulation_id': current.get('regulation_id'),
+            'regulation_verified': bool(current),
+        })
+    response = {
+        'spells': spells,
+        'resource_scale': 100 if game == 'err' else 10,
+        'resource_scale_note': (
+            'Elden Ring Reforged intentionally displays FP and stamina on a '
+            '100-based scale; values are not divided into vanilla units.'
+            if game == 'err' else
+            'Values use Elden Ring\'s native displayed FP and stamina scale.'
+        ),
+    }
+    if current_regulation:
+        response['regulation_version'] = current_regulation['regulation_version']
+        if game == 'elden_ring':
+            response['regulation_sha256'] = current_regulation[
+                'regulation_sha256'
+            ]
+    return JsonResponse(response)
 
 
 @require_http_methods(['GET'])
@@ -8421,16 +11433,18 @@ def api_sl_talismans(request):
                     (current or {}).get('modifiers', {}).get('eqload', 1),
                 ) or 1
             ),
-            'modifiers': (current or {}).get('modifiers', {}),
+            'modifiers': _round_display_regulation_values(
+                (current or {}).get('modifiers', {})
+            ),
             'image_url': r[4] or '',
         })
     response = {'talismans': talismans}
     if game == 'err':
         response['regulation_version'] = _err_builder_regulation()['regulation_version']
     elif game == 'elden_ring':
-        response['regulation_sha256'] = _vanilla_builder_regulation()[
-            'regulation_sha256'
-        ]
+        regulation = _vanilla_builder_regulation()
+        response['regulation_version'] = regulation['regulation_version']
+        response['regulation_sha256'] = regulation['regulation_sha256']
     return JsonResponse(response)
 
 
@@ -8440,24 +11454,92 @@ def api_sl_aow(request):
     q     = request.GET.get('q', '')[:100]
     limit = safe_int(request.GET.get('limit', 1000), 1000, 1, 1000)
 
+    err_description_rows = []
     with get_db_session() as db:
         if q:
             rows = db.execute(text(
-                "SELECT id, name, affinity, fp_cost, compatible_weapon_types, image_url "
+                "SELECT id, name, affinity, fp_cost, compatible_weapon_types, image_url, description "
                 "FROM sl_ashes_of_war WHERE game = :g AND name LIKE :q "
                 "ORDER BY name LIMIT :lim"
             ), {'g': game, 'q': f'%{q}%', 'lim': limit}).fetchall()
         else:
             rows = db.execute(text(
-                "SELECT id, name, affinity, fp_cost, compatible_weapon_types, image_url "
+                "SELECT id, name, affinity, fp_cost, compatible_weapon_types, image_url, description "
                 "FROM sl_ashes_of_war WHERE game = :g ORDER BY name LIMIT :lim"
             ), {'g': game, 'lim': limit}).fetchall()
+        if game == 'err':
+            # Regulation params carry costs and equip flags; player-facing
+            # skill prose lives in the separate ERR text/content catalog.
+            err_description_rows = db.execute(text(
+                "SELECT name, effect FROM sl_err_aow_skills "
+                "WHERE name != '__GENERAL_CHANGES__' "
+                "AND effect IS NOT NULL AND effect <> ''"
+            )).fetchall()
 
-    return JsonResponse({'aow': [
-        {'id': r[0], 'name': r[1], 'affinity': r[2] or 'standard',
-         'fp_cost': r[3] or 0, 'compatible': r[4] or '', 'image_url': r[5] or ''}
-        for r in rows
-    ]})
+    regulation = _aow_regulation_entries(game)
+    err_descriptions = {
+        _normalize_aow_name(row[0]): row[1] or ''
+        for row in err_description_rows
+    }
+    err_description_aliases = {
+        _normalize_aow_name('Barricade Shield'): _normalize_aow_name('Barricade'),
+        _normalize_aow_name('The Poison Flower Blooms Twice'):
+            _normalize_aow_name('The Rotten Flower Blooms Twice'),
+    }
+    def _err_aow_description(key, fallback=''):
+        lookup = err_description_aliases.get(key, key)
+        return err_descriptions.get(lookup) or fallback
+
+    items = {}
+    for row in rows:
+        key = _normalize_aow_name(row[1])
+        verified = regulation.get(key)
+        if not verified:
+            continue
+        item = {
+            'id': row[0], 'name': row[1], 'affinity': row[2] or 'standard',
+            'fp_cost': row[3] or 0, 'compatible': row[4] or '',
+            'image_url': row[5] or '',
+            'description': _err_aow_description(key, row[6] or ''),
+        }
+        items[key] = _with_aow_regulation(item, verified[1] if verified else None)
+
+    # The regulation is the completeness authority. Keep an AoW available even
+    # if an older presentation seed omitted it; editorial text can be added
+    # without blocking correct compatibility or costs.
+    query = q.casefold()
+    for key, (name, values) in regulation.items():
+        if key in items or (query and query not in name.casefold()):
+            continue
+        items[key] = _with_aow_regulation({
+            'id': None, 'name': name, 'affinity': 'standard',
+            'image_url': '', 'description': _err_aow_description(
+                key, _AOW_DESCRIPTION_FALLBACKS.get(key, '')
+            ),
+        }, values)
+
+    ordered = sorted(items.values(), key=lambda item: item['name'].casefold())[:limit]
+    response = {
+        'aow': ordered,
+        'compatibility_source': 'EquipParamGem',
+        'fp_cost_source': 'SwordArtsParam',
+        'stamina_cost_note': _soulslike_aow_regulation()['notes']['stamina'],
+        'resource_scale': 100 if game == 'err' else 10,
+        'resource_scale_note': (
+            'Elden Ring Reforged intentionally uses its 100-based FP scale.'
+            if game == 'err' else
+            'Values use Elden Ring\'s native displayed FP scale.'
+        ),
+    }
+    if game == 'err':
+        response['regulation_version'] = _err_builder_regulation()[
+            'regulation_version'
+        ]
+    elif game == 'elden_ring':
+        regulation = _vanilla_builder_regulation()
+        response['regulation_version'] = regulation['regulation_version']
+        response['regulation_sha256'] = regulation['regulation_sha256']
+    return JsonResponse(response)
 
 
 @require_http_methods(['GET'])
@@ -8483,18 +11565,64 @@ def api_sl_err_aow_skills(request):
         general = db.execute(text(
             "SELECT effect FROM sl_err_aow_skills WHERE name = '__GENERAL_CHANGES__'"
         )).fetchone()
+        vanilla_description_rows = db.execute(text(
+            "SELECT name, description FROM sl_ashes_of_war "
+            "WHERE game = 'elden_ring' AND description IS NOT NULL AND description <> ''"
+        )).fetchall()
 
+    regulation = _aow_regulation_entries('err')
+    vanilla_descriptions = {
+        _normalize_aow_name(row[0]): row[1] or ''
+        for row in vanilla_description_rows
+    }
+    err_name_aliases = {
+        _normalize_aow_name('Barricade'): _normalize_aow_name('Barricade Shield'),
+        _normalize_aow_name('The Rotten Flower Blooms Twice'):
+            _normalize_aow_name('The Poison Flower Blooms Twice'),
+    }
+    skills = {}
+    for row in rows:
+        key = _normalize_aow_name(row[0])
+        regulation_key = err_name_aliases.get(key, key)
+        verified = regulation.get(regulation_key)
+        if not verified:
+            # A weapon-locked skill incorrectly marked non-unique in an older
+            # content seed is not an equippable Ash of War.
+            continue
+        item = {
+            'name': verified[0], 'armaments': row[1] or '',
+            'editorial_armaments': row[1] or '', 'affinity': row[2] or '',
+            'effect': row[3] or '', 'description': row[3] or '',
+            'scaling_note': row[4] or '', 'acquisition': row[5] or '',
+            'is_new': bool(row[6]), 'is_unique_skill': bool(row[7]),
+            'unique_weapon_name': row[8] or '',
+        }
+        item = _with_aow_regulation(item, verified[1] if verified else None)
+        item['armaments'] = item.get('compatibility_label') or item['armaments']
+        skills[regulation_key] = item
+
+    query = q.casefold()
+    for key, (name, values) in regulation.items():
+        if key in skills or (query and query not in name.casefold()):
+            continue
+        skills[key] = _with_aow_regulation({
+            'name': name, 'armaments': '', 'editorial_armaments': '',
+            'affinity': 'standard', 'effect': '', 'description': '',
+            'scaling_note': '', 'acquisition': '', 'is_new': False,
+            'is_unique_skill': False, 'unique_weapon_name': '',
+        }, values)
+        skills[key]['description'] = vanilla_descriptions.get(key, '')
+        skills[key]['effect'] = skills[key]['description']
+        skills[key]['armaments'] = skills[key]['compatibility_label']
+
+    ordered = sorted(skills.values(), key=lambda item: item['name'].casefold())[:limit]
     return JsonResponse({
         'general_changes': general[0] if general else '',
-        'skills': [
-            {
-                'name': r[0], 'armaments': r[1] or '', 'affinity': r[2] or '',
-                'effect': r[3] or '', 'scaling_note': r[4] or '',
-                'acquisition': r[5] or '', 'is_new': bool(r[6]),
-                'is_unique_skill': bool(r[7]), 'unique_weapon_name': r[8] or '',
-            }
-            for r in rows
-        ],
+        'skills': ordered,
+        'regulation_version': _err_builder_regulation()['regulation_version'],
+        'compatibility_source': 'EquipParamGem',
+        'fp_cost_source': 'SwordArtsParam',
+        'stamina_cost_note': _soulslike_aow_regulation()['notes']['stamina'],
     })
 
 
@@ -8510,11 +11638,21 @@ def api_sl_err_curios(request):
             "FROM sl_err_curios WHERE section='curio' ORDER BY name"
         )).fetchall()
 
+    def choice(value):
+        title, separator, description = str(value or '').partition(':')
+        return {
+            'name': title.strip(),
+            'description': description.strip() if separator else title.strip(),
+        }
+
     return JsonResponse({
         'system_overview': system[0] if system else '',
         'curios': [
             {
                 'name': r[0], 'trigger': r[1] or '',
+                'choices': [choice(value) for value in (r[2], r[3], r[4]) if value],
+                # Retained for existing builder clients while they migrate to
+                # the correctly named choices contract.
                 'effects': [e for e in (r[2], r[3], r[4]) if e],
                 'acquisition': r[5] or '',
             }
@@ -8574,6 +11712,7 @@ def api_sl_err_enkindling(request):
         return deterministic.get(name, {}).get(str(star), _parse(raw))
 
     return JsonResponse({
+        'regulation_version': _err_builder_regulation()['regulation_version'],
         'system_overview': {r[0]: r[1] for r in system},
         'affixes': [
             {
@@ -8602,46 +11741,32 @@ def api_sl_err_enkindling(request):
 def api_sl_err_enkindling_eligible(request):
     """
     GET /api/soulslike/err/enkindling/eligible/?aow=<name>
-    Returns the affixes a specific base Ash of War can roll when enkindled, sourced
-    from sl_err_aow_eligible_affixes (per-AoW eligibility, separate from
-    sl_err_enkindled_aow which tracks actual rolled instances). Falls back to "Mundane
-    only" if the AoW has no eligibility rows seeded yet (rather than showing all 39,
-    which would be wrong) - only Mundane is documented as universally available.
+    Return only affix/rarity combinations represented by actual unnamed
+    EquipParamGem rows in the current ERR regulation. Database rows supply
+    player-facing effect prose only and never broaden eligibility.
     """
     aow_name = request.GET.get('aow', '').strip()[:200]
     if not aow_name:
         return JsonResponse({'error': 'aow parameter required'}, status=400)
 
+    verified = _aow_regulation_entries('err').get(
+        _normalize_aow_name(aow_name)
+    )
+    if not verified:
+        return JsonResponse({
+            'aow': aow_name,
+            'affixes': [],
+            'regulation_verified': False,
+            'eligibility_source': 'EquipParamGem',
+        }, status=404)
+
+    variants = verified[1].get('enkindling_variants', [])
     with get_db_session() as db:
-        # Unknown AoW name (naming mismatch between what a build saved and what's in
-        # sl_err_aow_skills, e.g. a unique-skill variant name or stale/renamed entry) -
-        # degrade to "Mundane only" instead of erroring, since Mundane is documented
-        # as universally available on every Ash of War regardless of eligibility data.
-        aow_row = db.execute(text(
-            "SELECT id FROM sl_err_aow_skills WHERE name=:name"
-        ), {'name': aow_name}).fetchone()
-
-        rows = []
-        if aow_row:
-            rows = db.execute(text("""
-                SELECT a.name, a.affinity, a.effect_1_star, a.effect_2_star, a.effect_3_star,
-                       a.static_effect_1, a.static_effect_2, a.static_effect_3
-                FROM sl_err_aow_eligible_affixes e
-                JOIN sl_err_enkindling_affixes a ON a.id = e.affix_id
-                WHERE e.aow_id = :aow_id
-                ORDER BY a.name
-            """), {'aow_id': aow_row[0]}).fetchall()
-
-        # Degrade to "Mundane only" whenever there are zero eligibility rows - either the
-        # AoW name has no match at all (naming mismatch/stale entry), or it matched but has
-        # no seeded eligibility data (e.g. Shield Strike). Mundane is documented as
-        # universally available on every Ash of War regardless of eligibility data.
-        if not rows:
-            rows = db.execute(text("""
-                SELECT name, affinity, effect_1_star, effect_2_star, effect_3_star,
-                       static_effect_1, static_effect_2, static_effect_3
-                FROM sl_err_enkindling_affixes WHERE name='Mundane'
-            """)).fetchall()
+        rows = db.execute(text("""
+            SELECT name, affinity, effect_1_star, effect_2_star, effect_3_star,
+                   static_effect_1, static_effect_2, static_effect_3
+            FROM sl_err_enkindling_affixes ORDER BY name
+        """)).fetchall()
 
     def _parse(raw):
         if not raw:
@@ -8651,19 +11776,55 @@ def api_sl_err_enkindling_eligible(request):
         except (TypeError, ValueError):
             return None
 
+    prose = {
+        row[0]: {
+            'affinity': row[1],
+            'text': {1: row[2] or '', 2: row[3] or '', 3: row[4] or ''},
+            'static': {1: _parse(row[5]), 2: _parse(row[6]), 3: _parse(row[7])},
+        }
+        for row in rows
+    }
+    deterministic = _err_builder_regulation()['enkindling']['affixes']
+    variants_by_affix = {}
+    for variant in variants:
+        variants_by_affix.setdefault(variant['affix'], []).append(variant)
+
+    affixes = []
+    rarity_order = {'common': 1, 'rare': 2, 'legendary': 3}
+    for affix_name, affix_variants in sorted(variants_by_affix.items()):
+        affix_variants.sort(key=lambda value: rarity_order[value['rarity']])
+        details = prose.get(affix_name, {})
+        tiers = []
+        for variant in affix_variants:
+            star = variant['rarity_star']
+            tiers.append({
+                'star': star,
+                'rarity': variant['rarity'],
+                'text': (details.get('text') or {}).get(star, ''),
+                'static_effect': deterministic.get(affix_name, {}).get(
+                    str(star), (details.get('static') or {}).get(star)
+                ),
+                'regulation_id': variant['regulation_id'],
+                'sp_effect_ids': variant['sp_effect_ids'],
+                'affinity': variant['affinity'],
+                'compatible_weapon_types': variant['compatible_weapon_types'],
+            })
+        affixes.append({
+            'name': affix_name,
+            'affinity': affix_variants[-1]['affinity'],
+            'allowed_rarities': [
+                variant['rarity'] for variant in affix_variants
+            ],
+            'tiers': tiers,
+        })
+
     return JsonResponse({
-        'aow': aow_name,
-        'affixes': [
-            {
-                'name': r[0], 'affinity': r[1],
-                'tiers': [
-                    {'star': 1, 'text': r[2] or '', 'static_effect': _parse(r[5])},
-                    {'star': 2, 'text': r[3] or '', 'static_effect': _parse(r[6])},
-                    {'star': 3, 'text': r[4] or '', 'static_effect': _parse(r[7])},
-                ],
-            }
-            for r in rows
-        ],
+        'aow': verified[0],
+        'regulation_version': _err_builder_regulation()['regulation_version'],
+        'affixes': affixes,
+        'variants': variants,
+        'regulation_verified': True,
+        'eligibility_source': 'EquipParamGem',
     })
 
 
@@ -8686,7 +11847,9 @@ def api_sl_err_fortunes(request):
     fortune_contract = _err_builder_regulation()['fortune_calculation_contract']
     main_modifiers = fortune_contract['main_fortunes']
     minor_modifiers = fortune_contract['minor_fortune']
-    return JsonResponse({'fortunes': [
+    return JsonResponse({
+        'regulation_version': _err_builder_regulation()['regulation_version'],
+        'fortunes': [
         {
             'id':            r[0],
             'name':          r[1],
@@ -8725,13 +11888,24 @@ def api_sl_err_runeforging(request):
     ]['runes']
     runes_by_category = {}
     for name, rune_type, effect, max_forge, ng_plus in runes:
+        calculation = rune_contract.get(name, {})
         runes_by_category.setdefault(rune_type, []).append({
             'name': name, 'effect': effect or '',
             'max_forge_level': max_forge, 'ng_plus_only': bool(ng_plus),
-            'modifiers': rune_contract.get(name, {}),
+            'modifiers': calculation,
+            'calculation_verified': bool(calculation),
+            'calculation_source': (
+                'SpEffectParam' if calculation else None
+            ),
         })
 
     return JsonResponse({
+        'regulation_version': _err_builder_regulation()['regulation_version'],
+        'calculation_scope': (
+            'Only Binding Runes with a verified name-to-SpEffectParam tier '
+            'chain expose calculator data. Other effect text is descriptive '
+            'and is not presented as an exact modifier.'
+        ),
         'system_overview': system[0] if system else '',
         'categories': [
             {
@@ -8757,6 +11931,7 @@ def api_sl_err_affinities(request):
         )).fetchall()
 
     return JsonResponse({
+        'regulation_version': _err_builder_regulation()['regulation_version'],
         'general_note': general[0] if general else '',
         'affinities': [
             {
@@ -8777,7 +11952,9 @@ def api_sl_err_crystal_tears(request):
             "FROM sl_err_crystal_tears ORDER BY name"
         )).fetchall()
 
-    return JsonResponse({'tears': [
+    return JsonResponse({
+        'regulation_version': _err_builder_regulation()['regulation_version'],
+        'tears': [
         {
             'name': r[0], 'effect': r[1] or '', 'location': r[2] or '',
             'duration': r[3] or '', 'is_new': bool(r[4]),
@@ -8908,10 +12085,10 @@ def api_sl_ar_data(request):
             'curves': regulation['curves'],
             'aec': regulation['aec'],
             'reinforce': regulation['reinforce'],
+            'scaling_tiers': _scaling_tiers_payload(game),
         }
-        if game == 'err':
-            response['regulation_version'] = regulation['regulation_version']
-        else:
+        response['regulation_version'] = regulation['regulation_version']
+        if game == 'elden_ring':
             response['regulation_sha256'] = regulation['regulation_sha256']
         return JsonResponse(response)
 
@@ -8955,30 +12132,59 @@ def api_sl_weapon_ar_variants(request, weapon_name):
             else _vanilla_builder_regulation()
         )
         current_variants = (
-            regulation['weapons'].get(weapon_name)
+            _current_err_weapon_variants(weapon_name)
             if game == 'err'
             else _current_vanilla_weapon_variants(weapon_name)
         )
         if current_variants is not None:
+            variants = []
+            for affinity, values in current_variants.items():
+                max_level = int(values.get('max_upgrade', 0) or 0)
+                base_scaling = _variant_scaling_at_level(
+                    regulation, values, game, 0
+                )
+                variants.append({
+                    'affinity': affinity,
+                    'is_dlc': bool(values.get('is_dlc', False)),
+                    **values,
+                    'scaling_values': base_scaling['values'],
+                    'scaling_grades': base_scaling['grades'],
+                    'scaling_by_upgrade': [
+                        _variant_scaling_at_level(
+                            regulation, values, game, level
+                        )
+                        for level in range(max_level + 1)
+                    ],
+                })
             response = {
-                'variants': [
-                    {
-                        'affinity': affinity,
-                        'is_dlc': bool(values.get('is_dlc', False)),
-                        **values,
-                    }
-                    for affinity, values in current_variants.items()
-                ]
+                'variants': variants,
+                'scaling_tiers': _scaling_tiers_payload(game),
             }
             if game == 'err':
                 response['regulation_version'] = regulation[
                     'regulation_version'
                 ]
             else:
+                response['regulation_version'] = regulation[
+                    'regulation_version'
+                ]
                 response['regulation_sha256'] = regulation[
                     'regulation_sha256'
                 ]
             return JsonResponse(response)
+        response = {
+            'variants': [],
+            'calculation_available': False,
+            'regulation_verified': False,
+            'reason': (
+                'This weapon references calculation data that is not present '
+                'in the current verified regulation bundle.'
+            ),
+            'regulation_version': regulation['regulation_version'],
+        }
+        if game == 'elden_ring':
+            response['regulation_sha256'] = regulation['regulation_sha256']
+        return JsonResponse(response)
 
     with get_db_session() as db:
         rows = db.execute(text("""
@@ -9015,6 +12221,20 @@ def api_sl_boss_registry(request):
     """GET /api/soulslike/bosses/?game=elden_ring&mode=vanilla - Boss list for mortality tracker."""
     game = request.GET.get('game', 'elden_ring')[:32] or 'elden_ring'
     mode = (request.GET.get('mode', '') or 'vanilla')[:32]
+    if game == 'nrftw':
+        from .nrftw_releases import nrftw_boss_registry
+        bosses = nrftw_boss_registry()
+        return JsonResponse({
+            'game': game, 'mode': 'early_access', 'total': len(bosses),
+            'bosses': bosses,
+        })
+    if game == 'mortal_shell_2':
+        from .mortal_shell_2_releases import mortal_shell_2_boss_registry
+        bosses = mortal_shell_2_boss_registry()
+        return JsonResponse({
+            'game': game, 'mode': 'retail', 'total': len(bosses),
+            'bosses': bosses,
+        })
     if mode not in ('vanilla', 'err'):
         mode = 'vanilla'
     with get_db_session() as db:
@@ -9048,13 +12268,57 @@ def api_sl_spirit_ashes(request):
             "passive_behavior, enraged_behavior, acquisition_detail, is_new_to_err "
             "FROM sl_spirit_ashes WHERE game = :g AND name != '__SYSTEM__' ORDER BY name"
         ), {'g': game}).fetchall()
-    return JsonResponse({'ashes': [
-        {'name': r[0], 'fp_cost': r[1] or 0, 'hp_cost': r[2] or 0,
-         'enrage_fp_cost': r[3] or 0, 'summon_type': r[4] or 'grave',
-         'passive_behavior': r[5] or '', 'enraged_behavior': r[6] or '',
-         'acquisition': r[7] or '', 'is_new_to_err': bool(r[8])}
-        for r in rows
-    ]})
+    regulation = (
+        _err_builder_regulation()
+        if game == 'err' else _vanilla_builder_regulation()
+    ) if game in {'err', 'elden_ring'} else {}
+    regulation_spirits = regulation.get('spirit_ashes', {})
+
+    def spirit_key(value):
+        key = _builder_name_key(value)
+        if key.endswith("'s ashes"):
+            key = key[:-8]
+        elif key.endswith(' ashes'):
+            key = key[:-6]
+        return key.rstrip()
+
+    regulation_by_key = {
+        spirit_key(name): values
+        for name, values in regulation_spirits.items()
+    }
+    ashes = []
+    for r in rows:
+        current = regulation_by_key.get(spirit_key(r[0])) or {}
+        cost_verified = bool(current.get('cost_regulation_verified'))
+        fp_cost = current.get('fp_cost') if cost_verified else r[1]
+        hp_cost = current.get('hp_cost') if cost_verified else r[2]
+        ashes.append({
+            'name': r[0], 'fp_cost': fp_cost or 0, 'hp_cost': hp_cost or 0,
+            'enrage_fp_cost': r[3] or 0,
+            'summon_type': current.get('summon_type') or r[4] or 'grave',
+            'passive_behavior': r[5] or '', 'enraged_behavior': r[6] or '',
+            'acquisition': r[7] or '', 'is_new_to_err': bool(r[8]),
+            'regulation_verified': bool(current),
+            'cost_regulation_verified': cost_verified,
+            'regulation': current,
+        })
+    has_regulation_spirits = bool(regulation_spirits)
+    return JsonResponse({'ashes': ashes, 'data_scope': (
+        'regulation_linked' if has_regulation_spirits else 'catalog_only'
+    ),
+     'regulation_version': regulation.get('regulation_version'),
+     'scope_note': (
+         'Summon identity, NPC link, type, base cost, and +0 through +10 '
+         'scaling effects come from BuddyParam and EquipParamGoods. Narrative '
+         'behavior and acquisition text remain catalog fields.'
+         if has_regulation_spirits else
+         'This release does not yet contain the same-version BuddyParam and '
+         'EquipParamGoods join. Costs and narrative fields remain catalog-only.'
+     ), 'resource_scale_note': (
+        'Elden Ring Reforged intentionally uses its 100-based FP scale.'
+        if game == 'err' else
+        'Values use Elden Ring\'s native displayed FP scale.'
+    )})
 
 
 @require_http_methods(['GET'])
@@ -9067,11 +12331,59 @@ def api_sl_crystal_tears(request):
                 "SELECT name, effect, location, duration_sec, is_new_to_err "
                 "FROM sl_err_crystal_tears ORDER BY name"
             )).fetchall()
-            return JsonResponse({'tears': [
-                {'name': r[0], 'effect': r[1] or '', 'location': r[2] or '',
-                 'duration': r[3] or '', 'is_new': bool(r[4])}
-                for r in rows
-            ]})
+            regulation = _err_builder_regulation()
+            current_tears = deepcopy(regulation.get('crystal_tears', {}))
+            for name, overlay in _ERR_CRYSTAL_TEAR_EXACT_OVERLAYS.items():
+                current_tears[name] = {
+                    **current_tears.get(name, {}), **deepcopy(overlay),
+                }
+            tears = []
+            seen = set()
+            for r in rows:
+                regulation_name = _ERR_CRYSTAL_TEAR_NAME_ALIASES.get(
+                    r[0], r[0]
+                )
+                current = deepcopy(current_tears.get(regulation_name) or {})
+                duration = current.pop('duration_seconds', None)
+                tears.append({
+                    'name': r[0],
+                    'effect': _ERR_CRYSTAL_TEAR_EFFECT_CORRECTIONS.get(
+                        r[0], r[1] or ''
+                    ),
+                    'location': r[2] or '',
+                    'duration': duration if duration is not None else (r[3] or ''),
+                    'is_new': bool(r[4]), **current,
+                })
+                seen.add(regulation_name)
+            for name, current_value in current_tears.items():
+                if name in seen:
+                    continue
+                current = deepcopy(current_value)
+                duration = current.pop('duration_seconds', None)
+                tears.append({
+                    'name': name,
+                    'effect': ' · '.join(current.get('regulation_effects') or []),
+                    'location': '', 'duration': duration,
+                    'is_new': int(current.get('regulation_id', 0)) >= 2000000,
+                    **current,
+                })
+            tears.sort(key=lambda value: value['name'])
+            return JsonResponse({
+                'tears': tears,
+                'data_scope': (
+                    'regulation_linked' if current_tears else 'catalog_only'
+                ),
+                'regulation_version': regulation['regulation_version'],
+                'scope_note': (
+                    'Names and descriptions use the ERR catalog; duration and '
+                    'calculation modifiers come only from this ERR release\'s '
+                    'EquipParamGoods to SpEffectParam links.'
+                    if current_tears else
+                    'The active ERR release does not yet include the matching '
+                    'EquipParamGoods to SpEffectParam join. No vanilla values '
+                    'are substituted.'
+                ),
+            })
         else:
             # ER vanilla crystal tears - hardcoded since no separate table exists yet
             # Names remain the public catalog; calculable values are overlaid
@@ -9097,22 +12409,41 @@ def api_sl_crystal_tears(request):
                 {'name': 'Holy-Shrouding Cracked Tear', 'effect': 'Temporarily boosts Holy attack power'},
                 {'name': 'Ruptured Crystal Tear', 'effect': 'Causes a massive explosion after a delay'},
                 {'name': 'Crimson Bubbletear', 'effect': 'Restores HP when HP falls below a certain level'},
+                {'name': 'Crimsonwhorl Bubbletear', 'effect': 'Converts incoming non-physical damage into HP for a short time'},
                 {'name': 'Opaline Hardtear', 'effect': 'Temporarily boosts all damage negation'},
                 {'name': 'Bloodsucking Cracked Tear', 'effect': 'Temporarily boosts attack power but continuously drains HP'},
                 {'name': 'Spiked Cracked Tear', 'effect': 'Temporarily boosts charged attack power'},
                 {'name': 'Twiggy Cracked Tear', 'effect': 'Prevents rune loss upon death for a time'},
-                {'name': 'Purifying Crystal Tear', 'effect': 'Negates Mohg\'s Shackle curse'},
+                {'name': 'Purifying Crystal Tear', 'effect': 'Purifies the Lord of Blood\'s curse'},
                 {'name': 'Leaden Hardtear', 'effect': 'Temporarily increases poise'},
                 {'name': 'Cerulean Hidden Tear', 'effect': 'Eliminates all FP consumption for a brief time'},
-                {'name': 'Perfume Bottle (Crystal Tear form)', 'effect': 'Temporarily boosts Perfumer\'s power'},
                 {'name': 'Deflecting Hardtear', 'effect': 'Temporarily allows attacking without breaking guard'},
                 {'name': 'Crimsonspill Crystal Tear', 'effect': 'Temporarily boosts max HP'},
             ]
             regulation = _vanilla_builder_regulation()
-            regulation_tears = regulation.get('crystal_tears', {})
+            regulation_tears = deepcopy(regulation.get('crystal_tears', {}))
+            for name, overlay in _ER_CRYSTAL_TEAR_EXACT_OVERLAYS.items():
+                regulation_tears[name] = {
+                    **regulation_tears.get(name, {}), **deepcopy(overlay),
+                }
             for tear in er_tears:
                 current = regulation_tears.get(tear['name']) or {}
                 tear.update(deepcopy(current))
+                if current.get('duration_seconds') is not None:
+                    tear['duration'] = current['duration_seconds']
+            existing_names = {tear['name'] for tear in er_tears}
+            for name, current_value in regulation_tears.items():
+                if name in existing_names:
+                    continue
+                current = deepcopy(current_value)
+                duration = current.pop('duration_seconds', None)
+                er_tears.append({
+                    'name': name,
+                    'effect': ' · '.join(current.get('regulation_effects') or []),
+                    'duration': duration,
+                    **current,
+                })
+            er_tears.sort(key=lambda value: value['name'])
             return JsonResponse({
                 'tears': er_tears,
                 'regulation_sha256': regulation['regulation_sha256'],
@@ -9154,20 +12485,68 @@ def api_sl_armor(request):
                 else None
             )
         )
+        current_defense = (current or {}).get('defense', {})
         armor.append({'id': r[0], 'name': r[1], 'type': r[2] or 'set',
-         'defense': {'phy': float(r[3] or 0), 'mag': float(r[4] or 0),
-                     'fir': float(r[5] or 0), 'lit': float(r[6] or 0), 'hol': float(r[7] or 0)},
+         'defense': {
+             'phy': float(current_defense.get('phy', r[3]) or 0),
+             'mag': float(current_defense.get('mag', r[4]) or 0),
+             'fir': float(current_defense.get('fir', r[5]) or 0),
+             'lit': float(current_defense.get('lit', r[6]) or 0),
+             'hol': float(current_defense.get('hol', r[7]) or 0),
+             **{
+                 key: float(value or 0)
+                 for key, value in current_defense.items()
+                 if key not in {'phy', 'mag', 'fir', 'lit', 'hol'}
+             },
+         },
          'poise': float((current or {}).get('poise', r[8]) or 0),
+         'poise_rate': (
+             float(current.get('poise_rate'))
+             if current and current.get('poise_rate') is not None
+             else None
+         ),
          'weight': float((current or {}).get('weight', r[9]) or 0),
+         'resistances': (current or {}).get('resistances', {}),
+         'passive_effects': ((current or {}).get('passive') or {}).get(
+             'descriptions', []
+         ),
+         'passive': (current or {}).get('passive'),
+         'passive_calculation_ready': bool(
+             ((current or {}).get('passive') or {}).get('calculation_ready')
+         ),
+         'regulation_id': (current or {}).get('regulation_id'),
+         'regulation_verified': bool(current),
          'image_url': r[10] or ''})
     response = {'armor': armor}
     if game == 'err':
         response['regulation_version'] = _err_builder_regulation()['regulation_version']
     elif game == 'elden_ring':
-        response['regulation_sha256'] = _vanilla_builder_regulation()[
-            'regulation_sha256'
-        ]
+        regulation = _vanilla_builder_regulation()
+        response['regulation_version'] = regulation['regulation_version']
+        response['regulation_sha256'] = regulation['regulation_sha256']
     return JsonResponse(response)
+
+
+def _record_sl_build_legacy(db, row, game):
+    """Keep one durable profile receipt per saved ER/ERR build."""
+    if not row:
+        return
+    from .legacy_history import record_legacy_history
+    game_name = 'Elden Ring Reforged' if game == 'err' else 'Elden Ring'
+    record_legacy_history(
+        db,
+        user_id=row['user_id'],
+        record_type='build',
+        source_type='soulslike_build',
+        source_id=f"{game}:{row['id']}",
+        title=row['name'],
+        summary=row['description'],
+        game_name=game_name,
+        record_url=f"/soulslike/builder/?view={row['share_token']}&game={game}",
+        occurred_at=row['created_at'],
+        is_public=bool(row['is_public']),
+        metadata={'level': int(row['total_level'] or 1)},
+    )
 
 
 @web_verified_required
@@ -9183,7 +12562,9 @@ def api_sl_builds(request):
     game  = request.GET.get('game', 'elden_ring')[:32]
     # Explicit allowlist - never interpolate user input into table names
     _GAME_TABLES = {'elden_ring': 'sl_er_builds', 'err': 'sl_err_builds'}
-    table = _GAME_TABLES.get(game, 'sl_er_builds')
+    table = _GAME_TABLES.get(game)
+    if not table:
+        return JsonResponse({'error': 'Unsupported game'}, status=400)
     uid   = request.web_user.id
 
     if request.method == 'GET':
@@ -9191,7 +12572,7 @@ def api_sl_builds(request):
             rows = db.execute(text(
                 "SELECT id, name, total_level, playstyle_tag, is_public, "
                 "upvotes, share_token, created_at, updated_at "
-                f"FROM {table} WHERE user_id = :uid ORDER BY updated_at DESC LIMIT 50"
+                f"FROM {table} WHERE user_id = :uid ORDER BY updated_at DESC LIMIT 500"
             ), {'uid': uid}).fetchall()
         return JsonResponse({'builds': [
             {'id': r[0], 'name': r[1], 'level': r[2], 'tag': r[3],
@@ -9210,16 +12591,13 @@ def api_sl_builds(request):
         return JsonResponse({'error': 'Build name required'}, status=400)
     requested_build_id = safe_int(data.get('build_id'), None)
 
-    if not safe_int(data.get("class_id"), None):
-        return JsonResponse({"error": "A class must be selected before saving a build"}, status=400)
     now   = int(time.time())
     token = _sec.token_urlsafe(10)
 
     def _si(key, default=None, mn=None, mx=None):
         return safe_int(data.get(key, default), default, mn, mx)
 
-    stats = {s: _si(s, 10, 1, 99)
-             for s in ('vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane')}
+    stats = {s: _si(s, 10, 1, 99) for s in _SL_BUILD_STAT_KEYS}
 
     # Validate spells: must be list of ints, max 20 entries
     _VALID_TAGS = {'pve', 'pvp', 'boss_rush', 'challenge', 'beginner'}
@@ -9232,14 +12610,29 @@ def api_sl_builds(request):
     validated_tag = tag_raw if tag_raw in _VALID_TAGS else 'pve'
 
     with get_db_session() as db:
+        selected_class_id = _si('class_id')
+        if selected_class_id:
+            minimum_error = _sl_validate_build_starting_stats(
+                db, game, selected_class_id, stats,
+            )
+            if minimum_error:
+                return minimum_error
+
+        enk_data = _build_enkindling_save_data(data, game, db=db)
+        weapon_loadout_error = _validate_weapon_aow_loadout(
+            data, game, enk_data, db
+        )
+        if weapon_loadout_error:
+            return JsonResponse({'error': weapon_loadout_error}, status=400)
+
         # A loaded build is identified by its stable ID, not its editable name.
         # Name matching remains only as backwards compatibility for older
         # clients that do not send build_id.
         if requested_build_id:
             existing = db.execute(text(
-                f"SELECT id, share_token, name FROM {table} "
-                "WHERE id=:bid AND user_id=:uid"
-            ), {'bid': requested_build_id, 'uid': uid}).fetchone()
+                f"SELECT * FROM {table} "
+                "WHERE id=:bid AND user_id=:uid FOR UPDATE"
+            ), {'bid': requested_build_id, 'uid': uid}).mappings().first()
             if not existing:
                 return JsonResponse({'error': 'Build not found'}, status=404)
             name_conflict = db.execute(text(
@@ -9256,15 +12649,21 @@ def api_sl_builds(request):
                 }, status=409)
         else:
             existing = db.execute(text(
-                f"SELECT id, share_token, name FROM {table} "
-                "WHERE user_id=:uid AND name=:name"
-            ), {'uid': uid, 'name': name}).fetchone()
+                f"SELECT * FROM {table} "
+                "WHERE user_id=:uid AND name=:name FOR UPDATE"
+            ), {'uid': uid, 'name': name}).mappings().first()
 
         if existing:
             # Update existing build in place - same share_token preserved
-            build_id = existing[0]
-            existing_token = existing[1]
-            old_name = existing[2]
+            build_id = existing['id']
+            existing_token = existing['share_token']
+            old_name = existing['name']
+            old_snapshot = _sl_build_snapshot_from_row(existing, game)
+            _record_sl_build_snapshot(
+                db, game, build_id, old_snapshot,
+                int(existing.get('updated_at') or existing.get('created_at') or now),
+                reason='imported',
+            )
             # Validate ERR-only JSON fields
             curio_sel    = None
             rune_inv     = None
@@ -9282,19 +12681,19 @@ def api_sl_builds(request):
                 "curio_selections=:curio, rune_inventory=:runes, "
                 "fortune_name=:fortune, minor_fortune_name=:mfortune, "
             ) if game == 'err' else ""
-            enk_data = _build_enkindling_save_data(data, game, db=db)
             db.execute(text(
                 f"UPDATE {table} SET "
                 "name=:name, description=:desc, class_id=:cls, "
                 "vigor=:vigor, mind=:mind, endurance=:endurance, strength=:strength, "
                 "dexterity=:dex, intelligence=:int, faith=:faith, arcane=:arc, "
-                "total_level=:level, "
+                "total_level=:level, level_override_enabled=:level_override, "
                 "rh1_weapon_id=:rh1, rh1_aow_name=:rh1aow, rh1_affinity=:rh1aff, "
                 "rh2_weapon_id=:rh2, rh2_aow_name=:rh2aow, rh2_affinity=:rh2aff, "
                 "rh3_weapon_id=:rh3, rh3_aow_name=:rh3aow, rh3_affinity=:rh3aff, "
                 "lh1_weapon_id=:lh1, lh1_aow_name=:lh1aow, lh1_affinity=:lh1aff, "
                 "lh2_weapon_id=:lh2, lh2_aow_name=:lh2aow, lh2_affinity=:lh2aff, "
                 "lh3_weapon_id=:lh3, lh3_aow_name=:lh3aow, lh3_affinity=:lh3aff, "
+                "weapon_upgrade_levels=:weapon_upgrades, "
                 "helm_id=:helm, chest_id=:chest, gauntlet_id=:gaunt, leg_id=:leg, "
                 "talisman_1_id=:t1, talisman_2_id=:t2, talisman_3_id=:t3, talisman_4_id=:t4, "
                 "spells=:spells, playstyle_tag=:tag, is_public=:pub, "
@@ -9313,12 +12712,18 @@ def api_sl_builds(request):
                 'strength': stats['strength'], 'dex': stats['dexterity'],
                 'int': stats['intelligence'], 'faith': stats['faith'], 'arc': stats['arcane'],
                 'level': _si('total_level', 1, 1, 200 if game == 'err' else 713),
+                'level_override': 1 if data.get('level_override_enabled') in (
+                    True, 1, '1', 'true', 'True'
+                ) else 0,
                 'rh1': _si('rh1_weapon_id'), 'rh1aow': sanitize_text(str(data.get('rh1_aow_name') or '')[:200]) or None, 'rh1aff': sanitize_text(str(data.get('rh1_affinity') or '')[:50]) or None,
                 'rh2': _si('rh2_weapon_id'), 'rh2aow': sanitize_text(str(data.get('rh2_aow_name') or '')[:200]) or None, 'rh2aff': sanitize_text(str(data.get('rh2_affinity') or '')[:50]) or None,
                 'rh3': _si('rh3_weapon_id'), 'rh3aow': sanitize_text(str(data.get('rh3_aow_name') or '')[:200]) or None, 'rh3aff': sanitize_text(str(data.get('rh3_affinity') or '')[:50]) or None,
                 'lh1': _si('lh1_weapon_id'), 'lh1aow': sanitize_text(str(data.get('lh1_aow_name') or '')[:200]) or None, 'lh1aff': sanitize_text(str(data.get('lh1_affinity') or '')[:50]) or None,
                 'lh2': _si('lh2_weapon_id'), 'lh2aow': sanitize_text(str(data.get('lh2_aow_name') or '')[:200]) or None, 'lh2aff': sanitize_text(str(data.get('lh2_affinity') or '')[:50]) or None,
                 'lh3': _si('lh3_weapon_id'), 'lh3aow': sanitize_text(str(data.get('lh3_aow_name') or '')[:200]) or None, 'lh3aff': sanitize_text(str(data.get('lh3_affinity') or '')[:50]) or None,
+                'weapon_upgrades': _json.dumps(
+                    _sanitize_weapon_upgrade_levels(data)
+                ),
                 'helm': _si('helm_id'), 'chest': _si('chest_id'), 'gaunt': _si('gauntlet_id'),
                 'leg': _si('leg_id'),
                 't1': _si('talisman_1_id'), 't2': _si('talisman_2_id'),
@@ -9350,6 +12755,35 @@ def api_sl_builds(request):
                 raw_collected_talismans
                 if isinstance(raw_collected_talismans, list) else None,
             )
+            updated_row = db.execute(text(
+                f"SELECT * FROM {table} WHERE id=:bid AND user_id=:uid"
+            ), {'bid': build_id, 'uid': uid}).mappings().first()
+            updated_snapshot = _sl_build_snapshot_from_row(updated_row, game)
+            history_version, history_saved = _record_sl_build_snapshot(
+                db,
+                game,
+                build_id,
+                updated_snapshot,
+                now,
+                reason=(
+                    'restore'
+                    if safe_int(data.get('history_restore_version'), None, 1)
+                    else 'save'
+                ),
+            )
+            revision_segment_runs = (
+                advance_active_run_build_segments(
+                    db,
+                    user_id=uid,
+                    game_key=game,
+                    build_id=build_id,
+                    build_version=history_version,
+                    payload_json=_canonical_sl_build_snapshot(updated_snapshot),
+                    captured_at=now,
+                )
+                if history_saved else 0
+            )
+            _record_sl_build_legacy(db, updated_row, game)
             db.commit()
             token = existing_token
             logger.info(
@@ -9365,6 +12799,9 @@ def api_sl_builds(request):
                 'renamed_runs': renamed_runs,
                 'item_sync': item_sync,
                 'talisman_sync': item_sync,
+                'history_version': history_version,
+                'history_saved': history_saved,
+                'active_run_revision_segments': revision_segment_runs,
             })
 
         # New build - cap at 50
@@ -9397,12 +12834,18 @@ def api_sl_builds(request):
             'strength': stats['strength'], 'dex': stats['dexterity'],
             'int': stats['intelligence'], 'faith': stats['faith'], 'arc': stats['arcane'],
             'level': _si('total_level', 1, 1, 200 if game == 'err' else 713),
+            'level_override': 1 if data.get('level_override_enabled') in (
+                True, 1, '1', 'true', 'True'
+            ) else 0,
             'rh1': _si('rh1_weapon_id'), 'rh1aow': _aow('rh1_aow_name'), 'rh1aff': _aow('rh1_affinity'),
             'rh2': _si('rh2_weapon_id'), 'rh2aow': _aow('rh2_aow_name'), 'rh2aff': _aow('rh2_affinity'),
             'rh3': _si('rh3_weapon_id'), 'rh3aow': _aow('rh3_aow_name'), 'rh3aff': _aow('rh3_affinity'),
             'lh1': _si('lh1_weapon_id'), 'lh1aow': _aow('lh1_aow_name'), 'lh1aff': _aow('lh1_affinity'),
             'lh2': _si('lh2_weapon_id'), 'lh2aow': _aow('lh2_aow_name'), 'lh2aff': _aow('lh2_affinity'),
             'lh3': _si('lh3_weapon_id'), 'lh3aow': _aow('lh3_aow_name'), 'lh3aff': _aow('lh3_affinity'),
+            'weapon_upgrades': _json.dumps(
+                _sanitize_weapon_upgrade_levels(data)
+            ),
             'helm': _si('helm_id'), 'chest': _si('chest_id'),
             'gaunt': _si('gauntlet_id'), 'leg': _si('leg_id'),
             't1': _si('talisman_1_id'), 't2': _si('talisman_2_id'),
@@ -9419,18 +12862,18 @@ def api_sl_builds(request):
         }
 
         if game == 'err':
-            enk_data = _build_enkindling_save_data(data, game, db=db)
             db.execute(text(f"""
                 INSERT INTO sl_err_builds
                     (user_id, name, description, class_id,
                      vigor, mind, endurance, strength, dexterity, intelligence, faith, arcane,
-                     total_level,
+                     total_level, level_override_enabled,
                      rh1_weapon_id, rh1_aow_name, rh1_affinity,
                      rh2_weapon_id, rh2_aow_name, rh2_affinity,
                      rh3_weapon_id, rh3_aow_name, rh3_affinity,
                      lh1_weapon_id, lh1_aow_name, lh1_affinity,
                      lh2_weapon_id, lh2_aow_name, lh2_affinity,
                      lh3_weapon_id, lh3_aow_name, lh3_affinity,
+                     weapon_upgrade_levels,
                      helm_id, chest_id, gauntlet_id, leg_id,
                      talisman_1_id, talisman_2_id, talisman_3_id, talisman_4_id,
                      spells, playstyle_tag, is_public, share_token,
@@ -9441,9 +12884,10 @@ def api_sl_builds(request):
                 VALUES
                     (:uid, :name, :desc, :cls,
                      :vigor, :mind, :endurance, :strength, :dex, :int, :faith, :arc,
-                     :level,
+                     :level, :level_override,
                      :rh1, :rh1aow, :rh1aff, :rh2, :rh2aow, :rh2aff, :rh3, :rh3aow, :rh3aff,
                      :lh1, :lh1aow, :lh1aff, :lh2, :lh2aow, :lh2aff, :lh3, :lh3aow, :lh3aff,
+                     :weapon_upgrades,
                      :helm, :chest, :gaunt, :leg,
                      :t1, :t2, :t3, :t4,
                      :spells, :tag, :pub, :token,
@@ -9457,13 +12901,14 @@ def api_sl_builds(request):
                 INSERT INTO sl_er_builds
                     (user_id, name, description, class_id,
                      vigor, mind, endurance, strength, dexterity, intelligence, faith, arcane,
-                     total_level,
+                     total_level, level_override_enabled,
                      rh1_weapon_id, rh1_aow_name, rh1_affinity,
                      rh2_weapon_id, rh2_aow_name, rh2_affinity,
                      rh3_weapon_id, rh3_aow_name, rh3_affinity,
                      lh1_weapon_id, lh1_aow_name, lh1_affinity,
                      lh2_weapon_id, lh2_aow_name, lh2_affinity,
                      lh3_weapon_id, lh3_aow_name, lh3_affinity,
+                     weapon_upgrade_levels,
                      helm_id, chest_id, gauntlet_id, leg_id,
                      talisman_1_id, talisman_2_id, talisman_3_id, talisman_4_id,
                      spells, playstyle_tag, is_public, share_token,
@@ -9472,9 +12917,10 @@ def api_sl_builds(request):
                 VALUES
                     (:uid, :name, :desc, :cls,
                      :vigor, :mind, :endurance, :strength, :dex, :int, :faith, :arc,
-                     :level,
+                     :level, :level_override,
                      :rh1, :rh1aow, :rh1aff, :rh2, :rh2aow, :rh2aff, :rh3, :rh3aow, :rh3aff,
                      :lh1, :lh1aow, :lh1aff, :lh2, :lh2aow, :lh2aff, :lh3, :lh3aow, :lh3aff,
+                     :weapon_upgrades,
                      :helm, :chest, :gaunt, :leg,
                      :t1, :t2, :t3, :t4,
                      :spells, :tag, :pub, :token,
@@ -9483,10 +12929,530 @@ def api_sl_builds(request):
             """), _common)
 
         build_id = db.execute(text("SELECT LAST_INSERT_ID()")).scalar()
+        created_row = db.execute(text(
+            f"SELECT * FROM {table} WHERE id=:bid AND user_id=:uid"
+        ), {'bid': build_id, 'uid': uid}).mappings().first()
+        history_version, _ = _record_sl_build_snapshot(
+            db,
+            game,
+            build_id,
+            _sl_build_snapshot_from_row(created_row, game),
+            now,
+            reason='created',
+        )
+        _record_sl_build_legacy(db, created_row, game)
         db.commit()
 
     logger.info("sl_build_save uid=%s game=%s build_id=%s public=%s", uid, game, build_id, data.get('is_public', False))
-    return JsonResponse({'ok': True, 'build_id': build_id, 'share_token': token})
+    return JsonResponse({
+        'ok': True,
+        'build_id': build_id,
+        'share_token': token,
+        'history_version': history_version,
+        'history_saved': True,
+    })
+
+
+@web_verified_required
+@ratelimit(key='user', rate='120/h', block=True)
+@require_http_methods(['GET'])
+def api_sl_build_history(request, build_id):
+    """List or retrieve immutable history for an owned ER/ERR build."""
+    game = request.GET.get('game', 'elden_ring')[:32]
+    tables = {'elden_ring': 'sl_er_builds', 'err': 'sl_err_builds'}
+    table = tables.get(game)
+    build_id = safe_int(build_id, 0, 1)
+    if not table or not build_id:
+        return JsonResponse({'error': 'Invalid build history request'}, status=400)
+
+    requested_version = safe_int(request.GET.get('version'), None, 1)
+    now = int(time.time())
+    with get_db_session() as db:
+        build = db.execute(text(
+            f"SELECT * FROM {table} WHERE id=:build_id AND user_id=:uid"
+        ), {
+            'build_id': build_id,
+            'uid': request.web_user.id,
+        }).mappings().first()
+        if not build:
+            return JsonResponse({'error': 'Build not found'}, status=404)
+
+        pruned = _prune_sl_build_history(db, game, build_id, now)
+        if pruned:
+            db.commit()
+        rows = db.execute(text(f"""
+            SELECT version_number, payload_json, changes_json,
+                   change_reason, created_at
+            FROM {SL_BUILD_HISTORY_TABLE}
+            WHERE game_key=:game AND build_id=:build_id
+            ORDER BY version_number DESC
+        """), {'game': game, 'build_id': build_id}).mappings().all()
+
+        # Builds that predate this feature still get a useful Current entry.
+        if not rows:
+            snapshot = _sl_build_snapshot_from_row(build, game)
+            rows = [{
+                'version_number': 1,
+                'payload_json': json.dumps(
+                    snapshot, ensure_ascii=False, sort_keys=True,
+                    separators=(',', ':'),
+                ),
+                'changes_json': '[]',
+                'change_reason': 'imported',
+                'created_at': int(
+                    build.get('updated_at') or build.get('created_at') or now
+                ),
+            }]
+
+    entries = _present_sl_build_history(rows, now)
+    snapshots = []
+    for row in rows:
+        try:
+            snapshots.append(json.loads(row['payload_json']))
+        except (TypeError, ValueError, json.JSONDecodeError):
+            snapshots.append({})
+    with get_db_session() as db:
+        summaries = _sl_build_snapshot_summaries(db, snapshots)
+    for entry, summary in zip(entries, summaries):
+        entry['summary'] = summary
+    response = {
+        'ok': True,
+        'build_id': build_id,
+        'game': game,
+        'visibility': 'owner',
+        'can_restore': True,
+        'retention': {
+            'archive_months': 6,
+            'protected_archived_versions': 3,
+        },
+        'versions': entries,
+    }
+    if requested_version:
+        selected = next(
+            (
+                row for row in rows
+                if int(row['version_number']) == requested_version
+            ),
+            None,
+        )
+        if not selected:
+            return JsonResponse({'error': 'Build version not found'}, status=404)
+        try:
+            response['snapshot'] = json.loads(selected['payload_json'])
+        except (TypeError, ValueError, json.JSONDecodeError):
+            return JsonResponse({'error': 'Stored build version is invalid'}, status=500)
+        response['selected_version'] = requested_version
+    return JsonResponse(response)
+
+
+def _sl_build_intelligence_performance(trends, build_id, left_version, right_version):
+    """Return usage and telemetry for two exact immutable build revisions."""
+    performance = (trends or {}).get('build_version_performance') or {}
+    wanted_keys = {f'version:{left_version}', f'version:{right_version}'}
+    versions = [
+        version for version in performance.get('versions') or []
+        if int(version.get('build_id') or 0) == int(build_id)
+        and version.get('version_key') in wanted_keys
+    ]
+    transitions = [
+        transition for transition in performance.get('transitions') or []
+        if int(transition.get('build_id') or 0) == int(build_id)
+        and transition.get('from_version_key') == f'version:{left_version}'
+        and transition.get('to_version_key') == f'version:{right_version}'
+    ]
+
+    by_key = {version.get('version_key'): version for version in versions}
+
+    def usage(version_number):
+        version = by_key.get(f'version:{version_number}') or {}
+        return {
+            'version': version_number,
+            'has_recorded_activity': bool(
+                version.get('has_recorded_activity')
+                or version.get('tracked_play_seconds')
+                or version.get('total_deaths')
+                or version.get('bosses_defeated')
+            ),
+            'last_used_at': version.get('last_used_at'),
+            'tracked_play_seconds': int(
+                version.get('tracked_play_seconds') or 0
+            ),
+            'deaths': int(version.get('total_deaths') or 0),
+            'bosses_defeated': int(version.get('bosses_defeated') or 0),
+            'segment_count': int(version.get('segment_count') or 0),
+            'run_count': int(version.get('run_count') or 0),
+        }
+
+    left_usage = usage(left_version)
+    right_usage = usage(right_version)
+    both_used = (
+        left_usage['has_recorded_activity']
+        and right_usage['has_recorded_activity']
+    )
+    metric_changes = []
+    votes = []
+    left_record = by_key.get(f'version:{left_version}') or {}
+    right_record = by_key.get(f'version:{right_version}') or {}
+    if both_used:
+        for metric, label, lower_is_better, unit in (
+            (
+                'average_deaths_per_tracked_hour',
+                'Deaths per tracked hour', True, 'rate',
+            ),
+            (
+                'average_deaths_per_clear',
+                'Deaths per boss clear', True, 'rate',
+            ),
+            (
+                'average_bosses_per_tracked_hour',
+                'Boss clears per tracked hour', False, 'rate',
+            ),
+        ):
+            before = left_record.get(metric)
+            after = right_record.get(metric)
+            if before is None or after is None:
+                continue
+            change = round(float(after) - float(before), 2)
+            favorable = change < 0 if lower_is_better else change > 0
+            direction = (
+                'same' if change == 0 else 'better' if favorable else 'worse'
+            )
+            if direction != 'same':
+                votes.append(direction)
+            metric_changes.append({
+                'metric': metric,
+                'label': label,
+                'before': before,
+                'after': after,
+                'change': change,
+                'direction': direction,
+                'unit': unit,
+            })
+
+    better = votes.count('better')
+    worse = votes.count('worse')
+    transition_directions = [
+        transition.get('direction') for transition in transitions
+        if transition.get('direction') in {'better', 'worse', 'mixed'}
+    ]
+    if metric_changes and better > worse:
+        status = 'better'
+        title = 'The newer revision is trending better so far'
+    elif metric_changes and worse > better:
+        status = 'worse'
+        title = 'The newer revision is struggling so far'
+    elif metric_changes:
+        status = 'mixed'
+        title = 'The revision changed the shape of the run'
+    elif transition_directions and all(
+        direction == 'better' for direction in transition_directions
+    ):
+        status = 'better'
+        title = 'The newer revision is trending better so far'
+    elif transition_directions and all(
+        direction == 'worse' for direction in transition_directions
+    ):
+        status = 'worse'
+        title = 'The newer revision is struggling so far'
+    elif transition_directions:
+        status = 'mixed'
+        title = 'The revision changed the shape of the run'
+    elif both_used:
+        status = 'insufficient'
+        title = 'Both revisions were used, but the comparison is still thin'
+    elif right_usage['has_recorded_activity']:
+        status = 'insufficient'
+        title = (
+            f'Version {right_version} has play data; '
+            f'Version {left_version} was not played'
+        )
+    elif left_usage['has_recorded_activity']:
+        status = 'insufficient'
+        title = f'Version {right_version} has not been played yet'
+    else:
+        status = 'insufficient'
+        title = 'Neither selected revision has recorded play yet'
+
+    if both_used and metric_changes:
+        body = (
+            'QuestLog attributed activity to each revision from the moment it '
+            'was saved until the next revision replaced it. Route, boss '
+            'difficulty, and time played still matter; this does not prove the '
+            'build caused the result.'
+        )
+    elif both_used:
+        body = (
+            'Both revisions have recorded activity, but QuestLog does not yet '
+            'have the same normalized rate on both sides. More tracked time or '
+            'a boss clear will make the comparison useful.'
+        )
+    elif right_usage['has_recorded_activity']:
+        body = (
+            f'Version {left_version} was replaced before tracked time, deaths, '
+            f'or boss clears were recorded under it. Version {right_version} '
+            'has real activity and is shown below, but there is no fair '
+            'before-and-after comparison yet.'
+        )
+    elif left_usage['has_recorded_activity']:
+        body = (
+            f'QuestLog recorded activity under Version {left_version}. Play '
+            f'the linked run after saving Version {right_version} to create '
+            'the other side of the comparison.'
+        )
+    else:
+        body = (
+            'Saving creates the revision boundary. QuestLog marks it as used '
+            'only after the linked run records tracked time, a death, or a '
+            'boss clear under that revision.'
+        )
+    return {
+        'status': status,
+        'title': title,
+        'body': body,
+        'versions': versions,
+        'usage': {'left': left_usage, 'right': right_usage},
+        'metric_changes': metric_changes,
+        'transitions': transitions,
+        'has_head_to_head_evidence': bool(
+            (both_used and metric_changes) or transition_directions
+        ),
+        'has_direct_revision_transition': bool(transitions),
+    }
+
+
+@web_verified_required
+@ratelimit(key='user', rate='120/h', block=True)
+@require_http_methods(['GET'])
+def api_sl_build_intelligence(request, build_id):
+    """Compare two owned ER/ERR revisions and attach exact in-run evidence."""
+    game = request.GET.get('game', 'elden_ring')[:32]
+    tables = {'elden_ring': 'sl_er_builds', 'err': 'sl_err_builds'}
+    table = tables.get(game)
+    build_id = safe_int(build_id, 0, 1)
+    if not table or not build_id:
+        return JsonResponse({'error': 'Invalid build comparison request'}, status=400)
+
+    with get_db_session() as db:
+        build = db.execute(text(
+            f"SELECT * FROM {table} WHERE id=:build_id AND user_id=:uid"
+        ), {
+            'build_id': build_id,
+            'uid': request.web_user.id,
+        }).mappings().first()
+        if not build:
+            return JsonResponse({'error': 'Build not found'}, status=404)
+
+        rows = db.execute(text(f"""
+            SELECT version_number, payload_json, change_reason, created_at
+            FROM {SL_BUILD_HISTORY_TABLE}
+            WHERE game_key=:game AND build_id=:build_id
+            ORDER BY version_number ASC
+        """), {'game': game, 'build_id': build_id}).mappings().all()
+        if not rows:
+            snapshot = _sl_build_snapshot_from_row(build, game)
+            rows = [{
+                'version_number': 1,
+                'payload_json': json.dumps(snapshot),
+                'change_reason': 'imported',
+                'created_at': int(build.get('updated_at') or build.get('created_at') or time.time()),
+            }]
+
+        valid_rows = []
+        snapshots = []
+        for row in rows:
+            try:
+                snapshot = json.loads(row['payload_json'])
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
+            valid_rows.append(row)
+            snapshots.append(snapshot)
+        if not valid_rows:
+            return JsonResponse({'error': 'Stored build history is invalid'}, status=500)
+
+        summaries = _sl_build_snapshot_summaries(db, snapshots)
+        available = [{
+            'version': int(row['version_number']),
+            'created_at': int(row['created_at'] or 0),
+            'reason': row.get('change_reason') or 'save',
+            'summary': summary,
+        } for row, summary in zip(valid_rows, summaries)]
+
+        by_version = {
+            int(row['version_number']): (row, snapshot, summary)
+            for row, snapshot, summary in zip(valid_rows, snapshots, summaries)
+        }
+        version_numbers = sorted(by_version)
+        default_left = version_numbers[-2] if len(version_numbers) > 1 else version_numbers[0]
+        default_right = version_numbers[-1]
+        left_version = safe_int(request.GET.get('left'), default_left, 1)
+        right_version = safe_int(request.GET.get('right'), default_right, 1)
+        if left_version not in by_version or right_version not in by_version:
+            return JsonResponse({'error': 'Build version not found'}, status=404)
+        if left_version == right_version and len(version_numbers) > 1:
+            return JsonResponse({'error': 'Choose two different build versions'}, status=400)
+        if left_version > right_version:
+            left_version, right_version = right_version, left_version
+
+        left_row, left_snapshot, left_summary = by_version[left_version]
+        right_row, right_snapshot, right_summary = by_version[right_version]
+        changes = (
+            _compare_sl_build_snapshots(db, game, left_snapshot, right_snapshot)
+            if left_version != right_version else []
+        )
+        stat_deltas = []
+        for stat in ('vigor', 'mind', 'endurance', 'strength', 'dexterity',
+                     'intelligence', 'faith', 'arcane'):
+            before = safe_int(left_snapshot.get(stat), 0)
+            after = safe_int(right_snapshot.get(stat), 0)
+            stat_deltas.append({
+                'stat': stat,
+                'label': stat.title(),
+                'before': before,
+                'after': after,
+                'change': after - before,
+            })
+
+        trends = owned_run_trends(
+            db,
+            request.web_user.id,
+            game_mode='err' if game == 'err' else 'vanilla',
+            window=20,
+        )
+        performance = (
+            _sl_build_intelligence_performance(
+                trends, build_id, left_version, right_version,
+            )
+            if left_version != right_version else {
+                'status': 'insufficient',
+                'title': 'Save another revision to start comparing',
+                'body': 'Your next meaningful build change will become Version 2.',
+                'versions': [],
+                'transitions': [],
+                'has_head_to_head_evidence': False,
+            }
+        )
+
+    return JsonResponse({
+        'ok': True,
+        'schema_version': 'soulslike.build-comparison.v1',
+        'game': game,
+        'build_id': build_id,
+        'available_versions': available,
+        'comparison_ready': len(available) > 1,
+        'left': {
+            'version': left_version,
+            'created_at': int(left_row['created_at'] or 0),
+            'summary': left_summary,
+        },
+        'right': {
+            'version': right_version,
+            'created_at': int(right_row['created_at'] or 0),
+            'summary': right_summary,
+        },
+        'changes': changes,
+        'stat_deltas': stat_deltas,
+        'performance': performance,
+        'definitions': {
+            'revision': 'A saved version of this build, not a separate run.',
+            'performance': (
+                'Activity recorded on each side of this revision boundary '
+                'inside the same run. It is evidence, not proof of cause.'
+            ),
+        },
+    })
+
+
+@ratelimit(key='ip', rate='120/h', block=True)
+@require_http_methods(['GET'])
+def api_sl_public_build_history(request, share_token):
+    """Expose Current and the previous public version of a shared build."""
+    share_token = _sl_public_share_token(share_token)
+    if not share_token:
+        return JsonResponse({'error': 'Invalid build token'}, status=400)
+    game = request.GET.get('game', 'elden_ring')[:32]
+    tables = {'elden_ring': 'sl_er_builds', 'err': 'sl_err_builds'}
+    table = tables.get(game)
+    if not table:
+        return JsonResponse({'error': 'Unsupported game'}, status=400)
+
+    now = int(time.time())
+    with get_db_session() as db:
+        build = db.execute(text(
+            f"SELECT * FROM {table} "
+            "WHERE share_token=:token AND is_public=1 LIMIT 1"
+        ), {'token': share_token}).mappings().first()
+        if not build:
+            return JsonResponse(
+                {'error': 'Build not found or private'}, status=404,
+            )
+
+        rows = db.execute(text(f"""
+            SELECT version_number, payload_json, changes_json,
+                   change_reason, created_at
+            FROM {SL_BUILD_HISTORY_TABLE}
+            WHERE game_key=:game AND build_id=:build_id
+            ORDER BY version_number DESC
+        """), {'game': game, 'build_id': build['id']}).mappings().all()
+        if not rows:
+            snapshot = _sl_build_snapshot_from_row(build, game)
+            rows = [{
+                'version_number': 1,
+                'payload_json': json.dumps(
+                    snapshot, ensure_ascii=False, sort_keys=True,
+                    separators=(',', ':'),
+                ),
+                'changes_json': '[]',
+                'change_reason': 'imported',
+                'created_at': int(
+                    build.get('updated_at') or build.get('created_at') or now
+                ),
+            }]
+
+        public_rows = []
+        public_snapshots = []
+        for row in rows:
+            try:
+                snapshot = json.loads(row['payload_json'])
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
+            # Historical snapshots saved while the build was private are never
+            # exposed after the owner later makes the current build public.
+            if not snapshot.get('is_public'):
+                continue
+            public_rows.append(row)
+            public_snapshots.append(snapshot)
+            if len(public_rows) == 2:
+                break
+
+        if not public_rows:
+            current_snapshot = _sl_build_snapshot_from_row(build, game)
+            public_rows = [{
+                'version_number': 1,
+                'payload_json': json.dumps(current_snapshot),
+                'changes_json': '[]',
+                'change_reason': 'imported',
+                'created_at': int(build.get('updated_at') or now),
+            }]
+            public_snapshots = [current_snapshot]
+
+        entries = _present_sl_build_history(public_rows, now)
+        summaries = _sl_build_snapshot_summaries(db, public_snapshots)
+        for entry, summary in zip(entries, summaries):
+            entry['summary'] = summary
+            entry['changes'] = []
+        if len(entries) == 2:
+            entries[0]['changes'] = _compare_sl_build_snapshots(
+                db, game, public_snapshots[1], public_snapshots[0],
+            )
+
+    return JsonResponse({
+        'ok': True,
+        'build_id': build['id'],
+        'game': game,
+        'visibility': 'public',
+        'can_restore': False,
+        'versions': entries,
+    })
 
 
 @web_verified_required
@@ -9517,6 +13483,10 @@ def api_sl_build_delete(request, build_id):
         ), {'bid': bid, 'uid': uid})
         if result.rowcount:
             db.execute(text(
+                f"DELETE FROM {SL_BUILD_HISTORY_TABLE} "
+                "WHERE game_key=:game AND build_id=:bid"
+            ), {'game': game, 'bid': bid})
+            db.execute(text(
                 "DELETE FROM sl_build_votes WHERE game=:game AND build_id=:bid"
             ), {'game': game, 'bid': bid})
             db.execute(text(
@@ -9535,6 +13505,13 @@ def api_sl_build_delete(request, build_id):
                 'mode': 'err' if game == 'err' else 'vanilla',
                 'name': build_name,
             })
+            from .legacy_history import archive_legacy_history_source
+            archive_legacy_history_source(
+                db,
+                user_id=uid,
+                source_type='soulslike_build',
+                source_id=f'{game}:{bid}',
+            )
         db.commit()
     if result.rowcount:
         logger.info("sl_build_delete uid=%s build_id=%s game=%s", uid, bid, game)
@@ -9584,6 +13561,10 @@ def api_sl_build_delete_desktop(request, build_id):
             ), {'bid': bid, 'uid': uid})
         if result.rowcount:
             db.execute(text(
+                f"DELETE FROM {SL_BUILD_HISTORY_TABLE} "
+                "WHERE game_key=:game AND build_id=:bid"
+            ), {'game': game, 'bid': bid})
+            db.execute(text(
                 "DELETE FROM sl_build_votes WHERE game=:game AND build_id=:bid"
             ), {'game': game, 'bid': bid})
             db.execute(text(
@@ -9601,6 +13582,13 @@ def api_sl_build_delete_desktop(request, build_id):
                 'mode': 'err' if game == 'err' else 'vanilla',
                 'name': build_name,
             })
+            from .legacy_history import archive_legacy_history_source
+            archive_legacy_history_source(
+                db,
+                user_id=uid,
+                source_type='soulslike_build',
+                source_id=f'{game}:{bid}',
+            )
         db.commit()
 
     if result.rowcount:
@@ -9637,7 +13625,7 @@ def api_sl_build_detail_desktop(request, build_ref):
         row = db.execute(text(
             f"SELECT b.id, b.name, b.description, b.class_id, "
             f"b.vigor, b.mind, b.endurance, b.strength, b.dexterity, b.intelligence, b.faith, b.arcane, "
-            f"b.total_level, "
+            f"b.total_level, b.level_override_enabled, "
             f"b.rh1_weapon_id, b.rh1_aow_name, b.rh1_affinity, b.rh2_weapon_id, b.rh2_aow_name, b.rh2_affinity, b.rh3_weapon_id, b.rh3_aow_name, b.rh3_affinity, "
             f"b.lh1_weapon_id, b.lh1_aow_name, b.lh1_affinity, b.lh2_weapon_id, b.lh2_aow_name, b.lh2_affinity, b.lh3_weapon_id, b.lh3_aow_name, b.lh3_affinity, "
             f"b.helm_id, b.chest_id, b.gauntlet_id, b.leg_id, "
@@ -9645,6 +13633,7 @@ def api_sl_build_detail_desktop(request, build_ref):
             f"b.spells, b.playstyle_tag, b.is_public, b.upvotes, b.share_token, b.created_at, "
             f"u.username, u.avatar_url, "
             f"b.spirit_ash_name, b.spirit_ash_upgrade, b.tear_1_name, b.tear_2_name, b.scadutree_level, "
+            f"b.weapon_upgrade_levels, "
             f"{'b.curio_selections, b.rune_inventory' if table == 'sl_err_builds' else 'NULL as curio_selections, NULL as rune_inventory'}, "
             f"{'b.fortune_name, b.minor_fortune_name' if table == 'sl_err_builds' else 'NULL as fortune_name, NULL as minor_fortune_name'}, "
             f"{_enkindle_select_cols(table)} "
@@ -9690,28 +13679,34 @@ def api_sl_build_detail_desktop(request, build_ref):
                 if r:
                     spell_details.append({'id': r[0], 'name': r[1], 'type': r[2], 'fp_cost': r[3] or 0, 'slots': r[4] or 1})
 
+        upgrade_levels = _safe_json_loads(
+            row.get('weapon_upgrade_levels'), {}
+        )
         return JsonResponse({
             'id': row['id'], 'name': row['name'], 'description': row['description'] or '',
             'author': row['username'], 'author_username': row['username'], 'author_avatar': row['avatar_url'] or '',
-            'level': row['total_level'], 'tag': row['playstyle_tag'],
+            'level': row['total_level'],
+            'level_override_enabled': bool(row.get('level_override_enabled')),
+            'tag': row['playstyle_tag'],
             'is_public': bool(row['is_public']), 'upvotes': row['upvotes'],
             'share_token': row['share_token'],
             'stats': {s: row[s] for s in ('vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane')},
             'class_id': row.get('class_id'),
             'weapons': {
-                'rh1': _weapon_id_name(row.get('rh1_weapon_id')), 'rh1_aow': row.get('rh1_aow_name'), 'rh1_affinity': row.get('rh1_affinity'),
+                'rh1': _weapon_id_name(row.get('rh1_weapon_id')), 'rh1_aow': row.get('rh1_aow_name'), 'rh1_affinity': row.get('rh1_affinity'), 'rh1_upgrade_level': upgrade_levels.get('rh1'),
                 'rh1_enkindle_affix': row.get('rh1_enkindle_affix'), 'rh1_enkindle_rarity': row.get('rh1_enkindle_rarity'),
-                'rh2': _weapon_id_name(row.get('rh2_weapon_id')), 'rh2_aow': row.get('rh2_aow_name'), 'rh2_affinity': row.get('rh2_affinity'),
+                'rh2': _weapon_id_name(row.get('rh2_weapon_id')), 'rh2_aow': row.get('rh2_aow_name'), 'rh2_affinity': row.get('rh2_affinity'), 'rh2_upgrade_level': upgrade_levels.get('rh2'),
                 'rh2_enkindle_affix': row.get('rh2_enkindle_affix'), 'rh2_enkindle_rarity': row.get('rh2_enkindle_rarity'),
-                'rh3': _weapon_id_name(row.get('rh3_weapon_id')), 'rh3_aow': row.get('rh3_aow_name'), 'rh3_affinity': row.get('rh3_affinity'),
+                'rh3': _weapon_id_name(row.get('rh3_weapon_id')), 'rh3_aow': row.get('rh3_aow_name'), 'rh3_affinity': row.get('rh3_affinity'), 'rh3_upgrade_level': upgrade_levels.get('rh3'),
                 'rh3_enkindle_affix': row.get('rh3_enkindle_affix'), 'rh3_enkindle_rarity': row.get('rh3_enkindle_rarity'),
-                'lh1': _weapon_id_name(row.get('lh1_weapon_id')), 'lh1_aow': row.get('lh1_aow_name'), 'lh1_affinity': row.get('lh1_affinity'),
+                'lh1': _weapon_id_name(row.get('lh1_weapon_id')), 'lh1_aow': row.get('lh1_aow_name'), 'lh1_affinity': row.get('lh1_affinity'), 'lh1_upgrade_level': upgrade_levels.get('lh1'),
                 'lh1_enkindle_affix': row.get('lh1_enkindle_affix'), 'lh1_enkindle_rarity': row.get('lh1_enkindle_rarity'),
-                'lh2': _weapon_id_name(row.get('lh2_weapon_id')), 'lh2_aow': row.get('lh2_aow_name'), 'lh2_affinity': row.get('lh2_affinity'),
+                'lh2': _weapon_id_name(row.get('lh2_weapon_id')), 'lh2_aow': row.get('lh2_aow_name'), 'lh2_affinity': row.get('lh2_affinity'), 'lh2_upgrade_level': upgrade_levels.get('lh2'),
                 'lh2_enkindle_affix': row.get('lh2_enkindle_affix'), 'lh2_enkindle_rarity': row.get('lh2_enkindle_rarity'),
-                'lh3': _weapon_id_name(row.get('lh3_weapon_id')), 'lh3_aow': row.get('lh3_aow_name'), 'lh3_affinity': row.get('lh3_affinity'),
+                'lh3': _weapon_id_name(row.get('lh3_weapon_id')), 'lh3_aow': row.get('lh3_aow_name'), 'lh3_affinity': row.get('lh3_affinity'), 'lh3_upgrade_level': upgrade_levels.get('lh3'),
                 'lh3_enkindle_affix': row.get('lh3_enkindle_affix'), 'lh3_enkindle_rarity': row.get('lh3_enkindle_rarity'),
             },
+            'weapon_upgrade_levels': upgrade_levels,
             'armor': {
                 'helm':     _armor_id_name(row.get('helm_id')),
                 'chest':    _armor_id_name(row.get('chest_id')),
@@ -9738,10 +13733,131 @@ def api_sl_build_detail_desktop(request, build_ref):
         })
 
 
+@ratelimit(key='ip', rate='120/h', block=True)
+@require_http_methods(['GET'])
+def api_sl_build_history_desktop(request, build_ref):
+    """Return immutable history for one API-key-owned ER/ERR build.
+
+    ``build_ref`` accepts the same numeric ID or share token as the desktop
+    detail endpoint.  Supplying ``?version=N`` also returns the exact saved
+    payload required to restore or inspect that revision.
+    """
+    gate = _check_app_version(request)
+    if gate:
+        return gate
+    user = _resolve_api_key_user(request)
+    if not user:
+        return JsonResponse({'error': 'Invalid or missing API key'}, status=401)
+    uid, _ = user
+
+    game = request.GET.get('game', 'elden_ring')[:32]
+    table = {'elden_ring': 'sl_er_builds', 'err': 'sl_err_builds'}.get(game)
+    if not table:
+        return JsonResponse({'error': 'Unsupported game'}, status=400)
+
+    build_ref = str(build_ref)[:100]
+    is_numeric_id = build_ref.isdigit()
+    lookup_clause = 'id=:build_ref' if is_numeric_id else 'share_token=:build_ref'
+    lookup_value = int(build_ref) if is_numeric_id else build_ref
+    requested_version = safe_int(request.GET.get('version'), None, 1)
+    now = int(time.time())
+
+    with get_db_session() as db:
+        build = db.execute(text(
+            f"SELECT * FROM {table} "
+            f"WHERE {lookup_clause} AND user_id=:uid LIMIT 1"
+        ), {'build_ref': lookup_value, 'uid': uid}).mappings().first()
+        if not build:
+            return JsonResponse({'error': 'Build not found'}, status=404)
+
+        build_id = int(build['id'])
+        pruned = _prune_sl_build_history(db, game, build_id, now)
+        if pruned:
+            db.commit()
+        rows = db.execute(text(f"""
+            SELECT version_number, payload_json, changes_json,
+                   change_reason, created_at
+            FROM {SL_BUILD_HISTORY_TABLE}
+            WHERE game_key=:game AND build_id=:build_id
+            ORDER BY version_number DESC
+        """), {'game': game, 'build_id': build_id}).mappings().all()
+
+        # Builds saved before versioning was introduced still expose a useful
+        # Current entry without requiring the app to special-case them.
+        if not rows:
+            snapshot = _sl_build_snapshot_from_row(build, game)
+            rows = [{
+                'version_number': 1,
+                'payload_json': json.dumps(
+                    snapshot, ensure_ascii=False, sort_keys=True,
+                    separators=(',', ':'),
+                ),
+                'changes_json': '[]',
+                'change_reason': 'imported',
+                'created_at': int(
+                    build.get('updated_at') or build.get('created_at') or now
+                ),
+            }]
+
+        snapshots = []
+        for row in rows:
+            try:
+                snapshots.append(json.loads(row['payload_json']))
+            except (TypeError, ValueError, json.JSONDecodeError):
+                snapshots.append({})
+        versions = _present_sl_build_history(rows, now)
+        summaries = _sl_build_snapshot_summaries(db, snapshots)
+        for version, summary in zip(versions, summaries):
+            version['summary'] = summary
+
+        response = {
+            'ok': True,
+            'build_id': build_id,
+            'share_token': build.get('share_token'),
+            'game': game,
+            'visibility': 'owner',
+            'can_restore': True,
+            'retention': {
+                'archive_months': 6,
+                'protected_archived_versions': 3,
+            },
+            'versions': versions,
+        }
+        if requested_version:
+            selected_index = next(
+                (
+                    index for index, row in enumerate(rows)
+                    if int(row['version_number']) == requested_version
+                ),
+                None,
+            )
+            if selected_index is None:
+                return JsonResponse(
+                    {'error': 'Build version not found'}, status=404,
+                )
+            snapshot = snapshots[selected_index]
+            if not snapshot:
+                return JsonResponse(
+                    {'error': 'Stored build version is invalid'}, status=500,
+                )
+            response['snapshot'] = snapshot
+            response['selected_version'] = requested_version
+
+    return JsonResponse(response)
+
+
 _SL_BUILD_TABLES = {
     'elden_ring': 'sl_er_builds',
     'err': 'sl_err_builds',
 }
+
+
+def _sl_public_share_token(value, max_length=128):
+    """Validate opaque build identifiers before any database lookup."""
+    token = str(value or '')
+    if len(token) < 6 or len(token) > max_length:
+        return ''
+    return token if re.fullmatch(r'[A-Za-z0-9_-]+', token) else ''
 
 
 def _sl_build_game_and_table(request):
@@ -9751,6 +13867,9 @@ def _sl_build_game_and_table(request):
 
 def _sl_public_build_row(db, share_token, game, table):
     if not table:
+        return None
+    share_token = _sl_public_share_token(share_token)
+    if not share_token:
         return None
     return db.execute(text(
         f"SELECT id, user_id, upvotes FROM {table} "
@@ -10035,99 +14154,331 @@ def api_sl_build_comment_delete(request, comment_id):
 @require_http_methods(['GET'])
 def api_sl_builds_browse(request):
     """
-    GET /api/soulslike/builds/browse/?game=all&tag=pve&sort=popular&q=spellsword
-    Public build browsing - no login required.
+    Public five-game build discovery with game-scoped journey evidence.
     """
     game  = request.GET.get('game', 'all')[:32]
     tag   = request.GET.get('tag', '')[:32]
+    evidence_filter = request.GET.get('evidence', '')[:32]
     sort  = request.GET.get('sort', 'recent')[:16]
     q     = request.GET.get('q', '')[:100]
     limit = safe_int(request.GET.get('limit', 30), 30, 1, 100)
-    _GAME_TABLES = _SL_BUILD_TABLES
-    if game not in {'all', *list(_GAME_TABLES)}:
+    supported_games = {
+        'elden_ring', 'err', 'nrftw', 'mortal_shell_2', 'remnant_2',
+    }
+    if game not in {'all', *supported_games}:
         game = 'all'
-    selected_tables = (
-        list(_GAME_TABLES.items())
-        if game == 'all'
-        else [(game, _GAME_TABLES[game])]
-    )
 
-    order_clause = {
-        'popular': 'upvotes DESC, created_at DESC',
-        'recent':  'created_at DESC',
-        'level':   'total_level DESC',
-    }.get(sort, 'created_at DESC')
-
+    builds = []
     with get_db_session() as db:
-        where = ['b.is_public = 1']
-        params = {
-            'lim': limit,
-            'viewer_id': safe_int(request.session.get('web_user_id'), -1),
+        table_names = {
+            row[0] for row in db.execute(text("""
+                SELECT TABLE_NAME FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA=DATABASE()
+                  AND TABLE_NAME IN (
+                    'sl_er_builds', 'sl_err_builds', 'sl_builds_v2',
+                    'ms2_builds', 'r2_builds', 'r2_archetypes',
+                    'sl_collection_sessions', 'sl_session_bosses', 'r2_runs',
+                    'sl_classes', 'sl_build_comments', 'sl_build_votes'
+                  )
+            """)).fetchall()
         }
-        if tag:
-            where.append('b.playstyle_tag = :tag')
-            params['tag'] = tag
-        if q:
-            where.append('b.name LIKE :q')
-            params['q'] = f'%{q}%'
-        where_clause = ' AND '.join(where)
+        viewer_id = safe_int(request.session.get('web_user_id'), -1)
 
-        selects = []
-        for game_key, table in selected_tables:
-            selects.append(
-                f"SELECT b.id, b.name, b.description, b.total_level, b.playstyle_tag, "
-                f"b.upvotes, b.share_token, b.created_at, b.class_id, "
-                f"u.username, u.avatar_url, '{game_key}' AS game, "
-                f"(SELECT COUNT(*) FROM sl_build_comments c "
-                f" WHERE c.game='{game_key}' AND c.build_id=b.id) AS comment_count, "
-                f"(SELECT COUNT(*) FROM sl_build_votes v "
-                f" WHERE v.game='{game_key}' AND v.build_id=b.id AND v.vote=-1) AS downvotes, "
-                f"(SELECT v.vote FROM sl_build_votes v "
-                f" WHERE v.game='{game_key}' AND v.build_id=b.id AND v.user_id=:viewer_id LIMIT 1) AS viewer_vote "
-                f"FROM {table} b JOIN web_users u ON u.id = b.user_id "
-                f"WHERE {where_clause}"
+        class_names = {}
+        if 'sl_classes' in table_names:
+            class_names = {
+                (row[2], row[0]): row[1]
+                for row in db.execute(text(
+                    "SELECT id, name, game FROM sl_classes "
+                    "WHERE game IN ('elden_ring', 'err')"
+                )).fetchall()
+            }
+
+        for game_key, table in (
+            ('elden_ring', 'sl_er_builds'), ('err', 'sl_err_builds'),
+        ):
+            if game not in {'all', game_key} or table not in table_names:
+                continue
+            conditions = ['b.is_public=1', 'u.is_banned=0']
+            params = {'viewer_id': viewer_id}
+            if tag:
+                conditions.append('b.playstyle_tag=:tag')
+                params['tag'] = tag
+            comment_column = (
+                "(SELECT COUNT(*) FROM sl_build_comments c "
+                "WHERE c.game=:game_key AND c.build_id=b.id)"
+                if 'sl_build_comments' in table_names else '0'
             )
-        union_query = ' UNION ALL '.join(selects)
-        rows = db.execute(text(
-            f"SELECT * FROM ({union_query}) public_builds "
-            f"ORDER BY {order_clause} LIMIT :lim"
-        ), params).fetchall()
+            downvote_column = (
+                "(SELECT COUNT(*) FROM sl_build_votes v "
+                "WHERE v.game=:game_key AND v.build_id=b.id AND v.vote=-1)"
+                if 'sl_build_votes' in table_names else '0'
+            )
+            viewer_vote_column = (
+                "(SELECT v.vote FROM sl_build_votes v "
+                "WHERE v.game=:game_key AND v.build_id=b.id "
+                "AND v.user_id=:viewer_id LIMIT 1)"
+                if 'sl_build_votes' in table_names else 'NULL'
+            )
+            rows = db.execute(text(f"""
+                SELECT b.id, b.user_id, b.name, b.description, b.total_level,
+                       b.playstyle_tag, b.upvotes, b.share_token, b.created_at,
+                       b.updated_at, b.class_id, u.username, u.avatar_url,
+                       {comment_column}, {downvote_column}, {viewer_vote_column}
+                FROM {table} b JOIN web_users u ON u.id=b.user_id
+                WHERE {' AND '.join(conditions)}
+                ORDER BY b.updated_at DESC LIMIT 100
+            """), {**params, 'game_key': game_key}).fetchall()
+            for row in rows:
+                builds.append({
+                    'id': row[0], 'user_id': row[1], 'name': row[2],
+                    'description': row[3] or '', 'level': row[4],
+                    'tag': row[5] or '', 'upvotes': int(row[6] or 0),
+                    'share_token': row[7] or '', 'created_at': row[8] or 0,
+                    'updated_at': row[9] or row[8] or 0,
+                    'class_name': class_names.get((game_key, row[10]), ''),
+                    'author': row[11], 'author_avatar': row[12] or '',
+                    'game': game_key, 'comment_count': int(row[13] or 0),
+                    'downvotes': int(row[14] or 0),
+                    'viewer_vote': int(row[15]) if row[15] in (-1, 1) else None,
+                    'can_vote': 'sl_build_votes' in table_names,
+                })
 
-        class_rows = db.execute(text(
-            "SELECT id, name, game FROM sl_classes "
-            "WHERE game IN ('elden_ring', 'err')"
-        )).fetchall()
-        class_names = {(r[2], r[0]): r[1] for r in class_rows}
+        if game in {'all', 'nrftw'} and 'sl_builds_v2' in table_names:
+            conditions = [
+                "b.game_key='no_rest_for_the_wicked'", 'b.is_public=1',
+                'b.archived_at IS NULL', 'u.is_banned=0',
+            ]
+            params = {}
+            if tag:
+                conditions.append('b.playstyle_tag=:tag')
+                params['tag'] = tag
+            rows = db.execute(text(f"""
+                SELECT b.id, b.user_id, b.name, b.description, b.playstyle_tag,
+                       b.upvotes, b.share_token, b.created_at, b.updated_at,
+                       b.payload_json, u.username, u.avatar_url
+                FROM sl_builds_v2 b JOIN web_users u ON u.id=b.user_id
+                WHERE {' AND '.join(conditions)}
+                ORDER BY b.updated_at DESC LIMIT 100
+            """), params).fetchall()
+            for row in rows:
+                payload = _safe_json_loads(row[9], {})
+                builds.append({
+                    'id': row[0], 'user_id': row[1], 'name': row[2],
+                    'description': row[3] or '',
+                    'level': payload.get('level'), 'tag': row[4] or '',
+                    'upvotes': int(row[5] or 0), 'share_token': row[6] or '',
+                    'created_at': row[7] or 0, 'updated_at': row[8] or row[7] or 0,
+                    'class_name': payload.get('class_name') or payload.get('class') or '',
+                    'author': row[10], 'author_avatar': row[11] or '',
+                    'game': 'nrftw', 'comment_count': 0, 'downvotes': 0,
+                    'viewer_vote': None, 'can_vote': False,
+                })
 
-    return JsonResponse({'builds': [
-        {
-            'id': r[0], 'name': r[1], 'description': r[2] or '',
-            'level': r[3], 'tag': r[4], 'upvotes': r[5],
-            'share_token': r[6], 'created_at': r[7],
-            'class_name': class_names.get((r[11], r[8]), ''),
-            'author': r[9], 'author_avatar': r[10] or '',
-            'game': r[11],
-            'game_label': 'ERR' if r[11] == 'err' else 'Elden Ring',
-            'comment_count': int(r[12] or 0),
-            'downvotes': int(r[13] or 0),
-            'viewer_vote': int(r[14]) if r[14] in (-1, 1) else None,
-        }
-        for r in rows
-    ]})
+        if game in {'all', 'mortal_shell_2'} and 'ms2_builds' in table_names and not tag:
+            conditions = ['b.is_public=1', 'u.is_banned=0']
+            params = {}
+            rows = db.execute(text(f"""
+                SELECT b.id, b.user_id, b.name, b.description, b.share_token,
+                       b.created_at, b.updated_at, b.snapshot_json,
+                       u.username, u.avatar_url
+                FROM ms2_builds b JOIN web_users u ON u.id=b.user_id
+                WHERE {' AND '.join(conditions)}
+                ORDER BY b.updated_at DESC LIMIT 100
+            """), params).fetchall()
+            for row in rows:
+                snapshot = _safe_json_loads(row[7], {})
+                shell = snapshot.get('shell_name') or snapshot.get('shell') or ''
+                if isinstance(shell, dict):
+                    shell = shell.get('name') or ''
+                builds.append({
+                    'id': row[0], 'user_id': row[1], 'name': row[2],
+                    'description': row[3] or '', 'level': None,
+                    'tag': 'shell build', 'upvotes': 0,
+                    'share_token': row[4] or '', 'created_at': row[5] or 0,
+                    'updated_at': row[6] or row[5] or 0,
+                    'class_name': f'{shell} Shell' if shell else '',
+                    'author': row[8], 'author_avatar': row[9] or '',
+                    'game': 'mortal_shell_2', 'comment_count': 0,
+                    'downvotes': 0, 'viewer_vote': None, 'can_vote': False,
+                })
+
+        if game in {'all', 'remnant_2'} and 'r2_builds' in table_names:
+            conditions = ['b.is_public=1', 'u.is_banned=0']
+            params = {}
+            if tag:
+                conditions.append('b.playstyle=:tag')
+                params['tag'] = tag
+            archetype_joins = ''
+            archetype_columns = "'' AS primary_arch, '' AS secondary_arch"
+            if 'r2_archetypes' in table_names:
+                archetype_joins = (
+                    'LEFT JOIN r2_archetypes a1 ON b.primary_archetype_id=a1.id '
+                    'LEFT JOIN r2_archetypes a2 ON b.secondary_archetype_id=a2.id'
+                )
+                archetype_columns = (
+                    "COALESCE(a1.name, '') AS primary_arch, "
+                    "COALESCE(a2.name, '') AS secondary_arch"
+                )
+            rows = db.execute(text(f"""
+                SELECT b.id, b.user_id, b.name, b.description, b.playstyle,
+                       b.share_token, b.created_at, b.updated_at,
+                       u.username, u.avatar_url, {archetype_columns}
+                FROM r2_builds b JOIN web_users u ON u.id=b.user_id
+                {archetype_joins}
+                WHERE {' AND '.join(conditions)}
+                ORDER BY b.updated_at DESC LIMIT 100
+            """), params).fetchall()
+            for row in rows:
+                archetypes = ' / '.join(value for value in (row[10], row[11]) if value)
+                builds.append({
+                    'id': row[0], 'user_id': row[1], 'name': row[2],
+                    'description': row[3] or '', 'level': None,
+                    'tag': row[4] or '', 'upvotes': 0,
+                    'share_token': row[5] or '', 'created_at': row[6] or 0,
+                    'updated_at': row[7] or row[6] or 0,
+                    'class_name': archetypes, 'author': row[8],
+                    'author_avatar': row[9] or '', 'game': 'remnant_2',
+                    'comment_count': 0, 'downvotes': 0,
+                    'viewer_vote': None, 'can_vote': False,
+                })
+
+        evidence_by_id = {}
+        evidence_by_name = {}
+        if {'sl_collection_sessions', 'sl_session_bosses'} <= table_names:
+            evidence_rows = db.execute(text("""
+                SELECT s.user_id, s.build_id, s.build_name,
+                       CASE
+                         WHEN s.game='nrftw' THEN 'nrftw'
+                         WHEN s.game='mortal_shell_2' THEN 'mortal_shell_2'
+                         WHEN s.game_mode='err' THEN 'err'
+                         ELSE 'elden_ring'
+                       END AS game_key,
+                       COUNT(DISTINCT CASE WHEN s.ended_at IS NULL THEN s.id END),
+                       COUNT(DISTINCT CASE WHEN s.ended_at IS NOT NULL THEN s.id END),
+                       COUNT(DISTINCT CASE WHEN sb.is_defeated=1 THEN sb.id END)
+                FROM sl_collection_sessions s
+                LEFT JOIN sl_session_bosses sb ON sb.session_id=s.id
+                WHERE s.is_public=1 AND COALESCE(s.is_archived, 0) != 2
+                GROUP BY s.user_id, s.build_id, s.build_name, game_key
+            """)).fetchall()
+            for row in evidence_rows:
+                evidence = {
+                    'active': int(row[4] or 0),
+                    'completed': int(row[5] or 0),
+                    'bosses': int(row[6] or 0),
+                }
+                if row[1]:
+                    evidence_by_id[(row[0], row[3], row[1])] = evidence
+                if row[2]:
+                    evidence_by_name[(row[0], row[3], row[2])] = evidence
+        if 'r2_runs' in table_names:
+            r2_evidence = db.execute(text("""
+                SELECT user_id, build_id, name,
+                       SUM(CASE WHEN is_active=1 THEN 1 ELSE 0 END),
+                       SUM(CASE WHEN is_active=0 THEN 1 ELSE 0 END),
+                       SUM(COALESCE(bosses_killed, 0))
+                FROM r2_runs WHERE is_public=1
+                GROUP BY user_id, build_id, name
+            """)).fetchall()
+            for row in r2_evidence:
+                evidence = {
+                    'active': int(row[3] or 0),
+                    'completed': int(row[4] or 0),
+                    'bosses': int(row[5] or 0),
+                }
+                if row[1]:
+                    evidence_by_id[(row[0], 'remnant_2', row[1])] = evidence
+                if row[2]:
+                    evidence_by_name[(row[0], 'remnant_2', row[2])] = evidence
+
+    game_labels = {
+        'elden_ring': 'Elden Ring', 'err': 'Elden Ring Reforged',
+        'nrftw': 'No Rest for the Wicked', 'mortal_shell_2': 'Mortal Shell II',
+        'remnant_2': 'Remnant 2',
+    }
+    evidence_labels = {
+        'theorycrafted': 'Theorycrafted',
+        'currently_testing': 'Currently Testing',
+        'boss_cleared': 'Boss Cleared',
+        'completed_journey': 'Completed Journey',
+    }
+    for build in builds:
+        evidence = (
+            evidence_by_id.get((build['user_id'], build['game'], build['id']))
+            or evidence_by_name.get((build['user_id'], build['game'], build['name']))
+            or {'active': 0, 'completed': 0, 'bosses': 0}
+        )
+        if evidence['completed']:
+            evidence_state = 'completed_journey'
+        elif evidence['active'] and evidence['bosses']:
+            evidence_state = 'boss_cleared'
+        elif evidence['active']:
+            evidence_state = 'currently_testing'
+        else:
+            evidence_state = 'theorycrafted'
+        build.update({
+            'game_label': game_labels[build['game']],
+            'evidence_state': evidence_state,
+            'evidence_label': evidence_labels[evidence_state],
+            'journey_count': evidence['active'] + evidence['completed'],
+            'bosses_cleared': evidence['bosses'],
+            'is_returning': build['game'] == 'remnant_2',
+        })
+        if build['game'] in {'elden_ring', 'err', 'nrftw'}:
+            build['detail_url'] = (
+                f"/soulslike/builder/?view={build['share_token']}"
+                f"&game={build['game']}#build-community"
+            )
+        elif build['game'] == 'mortal_shell_2':
+            build['detail_url'] = (
+                f"/soulslike/mortal-shell-2/builds/{build['share_token']}/"
+            )
+        else:
+            build['detail_url'] = '/soulslike/r2/'
+
+    if evidence_filter in evidence_labels:
+        builds = [
+            build for build in builds
+            if build['evidence_state'] == evidence_filter
+        ]
+    if q:
+        query = q.casefold()
+        builds = [
+            build for build in builds
+            if query in ' '.join((
+                str(build.get('name') or ''),
+                str(build.get('description') or ''),
+                str(build.get('class_name') or ''),
+                str(build.get('tag') or ''),
+            )).casefold()
+        ]
+
+    sort_key = {
+        'popular': lambda build: (build['upvotes'], build['updated_at']),
+        'level': lambda build: (build['level'] or 0, build['updated_at']),
+    }.get(sort, lambda build: (build['updated_at'], build['created_at']))
+    builds.sort(key=sort_key, reverse=True)
+    return JsonResponse({'builds': builds[:limit]})
 
 
 @require_http_methods(['GET'])
 def api_sl_build_detail(request, share_token):
     """GET /api/soulslike/builds/<share_token>/ - full build detail for viewing/forking."""
+    share_token = _sl_public_share_token(share_token)
+    if not share_token:
+        return JsonResponse({'error': 'Invalid build token'}, status=400)
     game  = request.GET.get('game', 'elden_ring')[:32]
     _GAME_TABLES = {'elden_ring': 'sl_er_builds', 'err': 'sl_err_builds'}
-    table = _GAME_TABLES.get(game, 'sl_er_builds')
+    table = _GAME_TABLES.get(game)
+    if not table:
+        return JsonResponse({'error': 'Unsupported game'}, status=400)
 
     with get_db_session() as db:
         row = db.execute(text(
             f"SELECT b.id, b.name, b.description, b.class_id, "
             f"b.vigor, b.mind, b.endurance, b.strength, b.dexterity, b.intelligence, b.faith, b.arcane, "
-            f"b.total_level, "
+            f"b.total_level, b.level_override_enabled, "
             f"b.rh1_weapon_id, b.rh1_aow_name, b.rh1_affinity, b.rh2_weapon_id, b.rh2_aow_name, b.rh2_affinity, b.rh3_weapon_id, b.rh3_aow_name, b.rh3_affinity, "
             f"b.lh1_weapon_id, b.lh1_aow_name, b.lh1_affinity, b.lh2_weapon_id, b.lh2_aow_name, b.lh2_affinity, b.lh3_weapon_id, b.lh3_aow_name, b.lh3_affinity, "
             f"b.helm_id, b.chest_id, b.gauntlet_id, b.leg_id, "
@@ -10135,6 +14486,7 @@ def api_sl_build_detail(request, share_token):
             f"b.spells, b.playstyle_tag, b.is_public, b.upvotes, b.share_token, b.created_at, "
             f"u.username, u.avatar_url, "
             f"b.spirit_ash_name, b.spirit_ash_upgrade, b.tear_1_name, b.tear_2_name, b.scadutree_level, "
+            f"b.weapon_upgrade_levels, "
             f"{'b.curio_selections, b.rune_inventory' if table == 'sl_err_builds' else 'NULL as curio_selections, NULL as rune_inventory'}, "
             f"{'b.fortune_name, b.minor_fortune_name' if table == 'sl_err_builds' else 'NULL as fortune_name, NULL as minor_fortune_name'}, "
             f"{_enkindle_select_cols(table)} "
@@ -10206,28 +14558,32 @@ def api_sl_build_detail(request, share_token):
             if r:
                 spell_details.append({'id': r[0], 'name': r[1], 'type': r[2], 'fp_cost': r[3] or 0, 'slots': r[4] or 1})
 
-    return JsonResponse({
+    upgrade_levels = _safe_json_loads(row.get('weapon_upgrade_levels'), {})
+    build_payload = {
         'id': row['id'], 'name': row['name'], 'description': row['description'] or '',
         'author': row['username'], 'author_username': row['username'], 'author_avatar': row['avatar_url'] or '',
-        'level': row['total_level'], 'tag': row['playstyle_tag'],
+        'level': row['total_level'],
+        'level_override_enabled': bool(row.get('level_override_enabled')),
+        'tag': row['playstyle_tag'],
         'is_public': bool(row['is_public']), 'upvotes': row['upvotes'],
         'share_token': row['share_token'],
         'stats': {s: row[s] for s in ('vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane')},
         'class_id': row.get('class_id'),
         'weapons': {
-            'rh1': _weapon_id_name(row.get('rh1_weapon_id')), 'rh1_aow': row.get('rh1_aow_name'), 'rh1_affinity': row.get('rh1_affinity'),
+            'rh1': _weapon_id_name(row.get('rh1_weapon_id')), 'rh1_aow': row.get('rh1_aow_name'), 'rh1_affinity': row.get('rh1_affinity'), 'rh1_upgrade_level': upgrade_levels.get('rh1'),
             'rh1_enkindle_affix': row.get('rh1_enkindle_affix'), 'rh1_enkindle_rarity': row.get('rh1_enkindle_rarity'),
-            'rh2': _weapon_id_name(row.get('rh2_weapon_id')), 'rh2_aow': row.get('rh2_aow_name'), 'rh2_affinity': row.get('rh2_affinity'),
+            'rh2': _weapon_id_name(row.get('rh2_weapon_id')), 'rh2_aow': row.get('rh2_aow_name'), 'rh2_affinity': row.get('rh2_affinity'), 'rh2_upgrade_level': upgrade_levels.get('rh2'),
             'rh2_enkindle_affix': row.get('rh2_enkindle_affix'), 'rh2_enkindle_rarity': row.get('rh2_enkindle_rarity'),
-            'rh3': _weapon_id_name(row.get('rh3_weapon_id')), 'rh3_aow': row.get('rh3_aow_name'), 'rh3_affinity': row.get('rh3_affinity'),
+            'rh3': _weapon_id_name(row.get('rh3_weapon_id')), 'rh3_aow': row.get('rh3_aow_name'), 'rh3_affinity': row.get('rh3_affinity'), 'rh3_upgrade_level': upgrade_levels.get('rh3'),
             'rh3_enkindle_affix': row.get('rh3_enkindle_affix'), 'rh3_enkindle_rarity': row.get('rh3_enkindle_rarity'),
-            'lh1': _weapon_id_name(row.get('lh1_weapon_id')), 'lh1_aow': row.get('lh1_aow_name'), 'lh1_affinity': row.get('lh1_affinity'),
+            'lh1': _weapon_id_name(row.get('lh1_weapon_id')), 'lh1_aow': row.get('lh1_aow_name'), 'lh1_affinity': row.get('lh1_affinity'), 'lh1_upgrade_level': upgrade_levels.get('lh1'),
             'lh1_enkindle_affix': row.get('lh1_enkindle_affix'), 'lh1_enkindle_rarity': row.get('lh1_enkindle_rarity'),
-            'lh2': _weapon_id_name(row.get('lh2_weapon_id')), 'lh2_aow': row.get('lh2_aow_name'), 'lh2_affinity': row.get('lh2_affinity'),
+            'lh2': _weapon_id_name(row.get('lh2_weapon_id')), 'lh2_aow': row.get('lh2_aow_name'), 'lh2_affinity': row.get('lh2_affinity'), 'lh2_upgrade_level': upgrade_levels.get('lh2'),
             'lh2_enkindle_affix': row.get('lh2_enkindle_affix'), 'lh2_enkindle_rarity': row.get('lh2_enkindle_rarity'),
-            'lh3': _weapon_id_name(row.get('lh3_weapon_id')), 'lh3_aow': row.get('lh3_aow_name'), 'lh3_affinity': row.get('lh3_affinity'),
+            'lh3': _weapon_id_name(row.get('lh3_weapon_id')), 'lh3_aow': row.get('lh3_aow_name'), 'lh3_affinity': row.get('lh3_affinity'), 'lh3_upgrade_level': upgrade_levels.get('lh3'),
             'lh3_enkindle_affix': row.get('lh3_enkindle_affix'), 'lh3_enkindle_rarity': row.get('lh3_enkindle_rarity'),
         },
+        'weapon_upgrade_levels': upgrade_levels,
         'armor': {
             'helm':     _armor_id_name(row.get('helm_id')),
             'chest':    _armor_id_name(row.get('chest_id')),
@@ -10252,7 +14608,23 @@ def api_sl_build_detail(request, share_token):
         'rune_inventory':     _safe_json_loads(row.get('rune_inventory'), []),
         'fortune_name':       row.get('fortune_name') or '',
         'minor_fortune_name': row.get('minor_fortune_name') or '',
-    })
+    }
+    # Keep the public build endpoint as the canonical saved-loadout source,
+    # but let the version-pinned calculator own all combat math. This prevents
+    # the boss page and builder from growing two different interpretations of
+    # talismans, Physick, Scadutree, Enkindling, Fortunes, and Binding Runes.
+    from .soulslike_database_release import _saved_build_matchup_context
+    boss_key = sanitize_text(str(request.GET.get('boss') or '')[:240])
+    physick_active = request.GET.get('physick_active') == '1'
+    active_effect_ids = [
+        value for value in str(request.GET.get('active_effects') or '').split(',')
+        if value
+    ][:24]
+    build_payload['matchup_context'] = _saved_build_matchup_context(
+        game, build_payload, boss_key, physick_active=physick_active,
+        active_effect_ids=active_effect_ids,
+    )
+    return JsonResponse(build_payload)
 
 
 # =============================================================================
@@ -10328,16 +14700,23 @@ def listener_auth_page(request):
     """
     GET /listener/auth/?state=<state>
     If user is logged in: immediately generate a one-time code and redirect
-    to http://localhost:9457/callback?code=xxx
+    to http://127.0.0.1:9457/callback?code=xxx&state=xxx
     If not logged in: show login form, then redirect after login.
     """
     import secrets as _sec
-    state = request.GET.get('state', '')[:64]
+    state = request.GET.get('state', '')
+    if not _LISTENER_OAUTH_STATE_RE.fullmatch(state):
+        return JsonResponse({
+            'error': (
+                'A valid desktop login state is required. '
+                'Update EldenTracker and start login again.'
+            ),
+        }, status=400)
 
     if not request.session.get('web_user_id'):
         # Not logged in - redirect to login with next= pointing back here
-        from urllib.parse import urlencode
-        params = urlencode({'next': f'/listener/auth/?state={state}'})
+        listener_query = urlencode({'state': state})
+        params = urlencode({'next': f'/listener/auth/?{listener_query}'})
         return redirect(f'/login/?{params}')
 
     uid = request.session['web_user_id']
@@ -10360,9 +14739,10 @@ def listener_auth_page(request):
         ), {'code': code, 'exp': now + 60, 'uid': uid})
         db.commit()
 
-    # Redirect to local Listener callback server - echo state back for CSRF validation
-    state_param = f'&state={state}' if state else ''
-    return redirect(f'http://localhost:9457/callback?code={code}{state_param}')
+    # The desktop app must compare this value with the state it generated
+    # before it exchanges the one-time code.
+    callback_query = urlencode({'code': code, 'state': state})
+    return redirect(f'http://127.0.0.1:9457/callback?{callback_query}')
 
 
 @require_http_methods(['GET'])
@@ -10406,11 +14786,15 @@ def api_listener_auth_exchange(request):
 
         db.commit()
 
-    return JsonResponse({
+    response = JsonResponse({
         'ok': True,
         'username': username,
         'api_key': api_key,
     })
+    response['Cache-Control'] = 'no-store'
+    response['Pragma'] = 'no-cache'
+    response['Referrer-Policy'] = 'no-referrer'
+    return response
 
 
 # =============================================================================
@@ -10490,7 +14874,7 @@ def api_sl_desktop_profile(request):
     with get_db_session() as db:
         # ── Saved builds ─────────────────────────────────────────────────────
         _BUILD_COLS = (
-            "id, name, total_level, playstyle_tag, is_public, share_token, "
+            "id, name, total_level, level_override_enabled, playstyle_tag, is_public, share_token, "
             "rh1_weapon_id, rh1_aow_name, rh1_affinity, rh2_weapon_id, rh2_aow_name, rh2_affinity, "
             "rh3_weapon_id, rh3_aow_name, rh3_affinity, lh1_weapon_id, lh1_aow_name, lh1_affinity, "
             "lh2_weapon_id, lh2_aow_name, lh2_affinity, lh3_weapon_id, lh3_aow_name, lh3_affinity, "
@@ -10498,7 +14882,8 @@ def api_sl_desktop_profile(request):
             "talisman_1_id, talisman_2_id, talisman_3_id, talisman_4_id, "
             "spells, vigor, mind, endurance, strength, dexterity, "
             "intelligence, faith, arcane, class_id, updated_at, "
-            "spirit_ash_name, spirit_ash_upgrade, tear_1_name, tear_2_name, scadutree_level"
+            "spirit_ash_name, spirit_ash_upgrade, tear_1_name, tear_2_name, "
+            "scadutree_level, weapon_upgrade_levels"
         )
         _PROFILE_ENKINDLE_NULLS = ", ".join(
             f"NULL as {slot}_enkindle_affix, NULL as {slot}_enkindle_rarity"
@@ -10512,62 +14897,81 @@ def api_sl_desktop_profile(request):
             f"SELECT {_BUILD_COLS}, NULL as fortune_name, NULL as minor_fortune_name, "
             f"NULL as curio_selections, NULL as rune_inventory, {_PROFILE_ENKINDLE_NULLS} "
             "FROM sl_er_builds WHERE user_id=:uid ORDER BY updated_at DESC LIMIT 50"
-        ), {'uid': uid}).fetchall()
+        ), {'uid': uid}).mappings().all()
 
         err_builds = db.execute(text(
             f"SELECT {_BUILD_COLS}, fortune_name, minor_fortune_name, "
             f"curio_selections, rune_inventory, {_PROFILE_ENKINDLE_COLS} "
             "FROM sl_err_builds WHERE user_id=:uid ORDER BY updated_at DESC LIMIT 50"
-        ), {'uid': uid}).fetchall()
+        ), {'uid': uid}).mappings().all()
 
         def _build_row(r, game):
             import json as _j
-            # Columns: id,name,level,tag,is_public,share_token,
-            #   rh1_id,rh1_aow,rh1_aff, rh2_id,rh2_aow,rh2_aff, rh3_id,rh3_aow,rh3_aff,
-            #   lh1_id,lh1_aow,lh1_aff, lh2_id,lh2_aow,lh2_aff, lh3_id,lh3_aow,lh3_aff,
-            #   helm,chest,gauntlet,leg, t1,t2,t3,t4, spells,
-            #   vigor,mind,end,str,dex,int,fai,arc, class_id, updated_at,
-            #   ash_name,ash_upg,tear1,tear2,scadu [,curio,runes]
+            upgrade_levels = _safe_json_loads(
+                r.get('weapon_upgrade_levels'), {}
+            )
             return {
-                'id': r[0], 'name': r[1], 'level': r[2], 'tag': r[3],
-                'is_public': bool(r[4]), 'share_token': r[5],
+                'id': r['id'], 'name': r['name'],
+                'level': r['total_level'], 'tag': r['playstyle_tag'],
+                'level_override_enabled': bool(r.get('level_override_enabled')),
+                'is_public': bool(r['is_public']),
+                'share_token': r['share_token'],
                 'game': game,
                 'weapons': {
-                    'rh1': r[6],  'rh1_aow': r[7],  'rh1_affinity': r[8],
-                    'rh2': r[9],  'rh2_aow': r[10], 'rh2_affinity': r[11],
-                    'rh3': r[12], 'rh3_aow': r[13], 'rh3_affinity': r[14],
-                    'lh1': r[15], 'lh1_aow': r[16], 'lh1_affinity': r[17],
-                    'lh2': r[18], 'lh2_aow': r[19], 'lh2_affinity': r[20],
-                    'lh3': r[21], 'lh3_aow': r[22], 'lh3_affinity': r[23],
-                    'rh1_enkindle_affix': r[52], 'rh1_enkindle_rarity': r[53],
-                    'rh2_enkindle_affix': r[54], 'rh2_enkindle_rarity': r[55],
-                    'rh3_enkindle_affix': r[56], 'rh3_enkindle_rarity': r[57],
-                    'lh1_enkindle_affix': r[58], 'lh1_enkindle_rarity': r[59],
-                    'lh2_enkindle_affix': r[60], 'lh2_enkindle_rarity': r[61],
-                    'lh3_enkindle_affix': r[62], 'lh3_enkindle_rarity': r[63],
+                    **{
+                        slot: r.get(f'{slot}_weapon_id')
+                        for slot in _SL_WEAPON_SLOTS
+                    },
+                    **{
+                        f'{slot}_aow': r.get(f'{slot}_aow_name')
+                        for slot in _SL_WEAPON_SLOTS
+                    },
+                    **{
+                        f'{slot}_affinity': r.get(f'{slot}_affinity')
+                        for slot in _SL_WEAPON_SLOTS
+                    },
+                    **{
+                        f'{slot}_upgrade_level': upgrade_levels.get(slot)
+                        for slot in _SL_WEAPON_SLOTS
+                    },
+                    **{
+                        f'{slot}_enkindle_affix': r.get(
+                            f'{slot}_enkindle_affix'
+                        )
+                        for slot in _SL_WEAPON_SLOTS
+                    },
+                    **{
+                        f'{slot}_enkindle_rarity': r.get(
+                            f'{slot}_enkindle_rarity'
+                        )
+                        for slot in _SL_WEAPON_SLOTS
+                    },
                 },
                 'armor': {
-                    'helm': r[24], 'chest': r[25],
-                    'gauntlet': r[26], 'leg': r[27],
+                    'helm': r.get('helm_id'), 'chest': r.get('chest_id'),
+                    'gauntlet': r.get('gauntlet_id'), 'leg': r.get('leg_id'),
                 },
-                'talismans': [r[28], r[29], r[30], r[31]],
-                'spell_ids': _j.loads(r[32] or '[]'),
+                'talismans': [r.get(f'talisman_{index}_id') for index in range(1, 5)],
+                'spell_ids': _j.loads(r.get('spells') or '[]'),
                 'stats': {
-                    'vigor': r[33], 'mind': r[34], 'endurance': r[35],
-                    'strength': r[36], 'dexterity': r[37],
-                    'intelligence': r[38], 'faith': r[39], 'arcane': r[40],
+                    stat: r.get(stat) for stat in _SL_BUILD_STAT_KEYS
                 },
-                'spirit_ash_name':    r[43],
-                'spirit_ash_upgrade': r[44] or 0,
-                'tear_1_name':        r[45],
-                'tear_2_name':        r[46],
-                'scadutree_level':    r[47] or 0,
-                'fortune_name':       r[48] or '',
-                'minor_fortune_name': r[49] or '',
-                'curio_selections':   _safe_json_loads(r[50] if len(r) > 50 else None, {}),
-                'rune_inventory':     _safe_json_loads(r[51] if len(r) > 51 else None, []),
-                'class_id': r[41],
-                'updated_at': r[42],
+                'weapon_upgrade_levels': upgrade_levels,
+                'spirit_ash_name': r.get('spirit_ash_name'),
+                'spirit_ash_upgrade': r.get('spirit_ash_upgrade') or 0,
+                'tear_1_name': r.get('tear_1_name'),
+                'tear_2_name': r.get('tear_2_name'),
+                'scadutree_level': r.get('scadutree_level') or 0,
+                'fortune_name': r.get('fortune_name') or '',
+                'minor_fortune_name': r.get('minor_fortune_name') or '',
+                'curio_selections': _safe_json_loads(
+                    r.get('curio_selections'), {}
+                ),
+                'rune_inventory': _safe_json_loads(
+                    r.get('rune_inventory'), []
+                ),
+                'class_id': r.get('class_id'),
+                'updated_at': r.get('updated_at'),
             }
 
         builds = (
@@ -10697,7 +15101,9 @@ def api_sl_builds_desktop(request):
 
     game  = request.GET.get('game', 'elden_ring')[:32]
     _GAME_TABLES = {'elden_ring': 'sl_er_builds', 'err': 'sl_err_builds'}
-    table = _GAME_TABLES.get(game, 'sl_er_builds')
+    table = _GAME_TABLES.get(game)
+    if not table:
+        return JsonResponse({'error': 'Unsupported game'}, status=400)
 
     if request.method == 'GET':
         is_err = (table == 'sl_err_builds')
@@ -10722,20 +15128,17 @@ def api_sl_builds_desktop(request):
     except Exception:
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
+    requested_build_id = safe_int(data.get('build_id'), None, 1)
     name = sanitize_text(str(data.get('name', 'Untitled Build'))[:200])
     if not name:
         return JsonResponse({'error': 'Build name required'}, status=400)
-    if not safe_int(data.get("class_id"), None):
-        return JsonResponse({"error": "A class must be selected before saving a build"}, status=400)
-
     now   = int(time.time())
     token = _sec.token_urlsafe(10)
 
     def _si(key, default=None, mn=None, mx=None):
         return safe_int(data.get(key, default), default, mn, mx)
 
-    stats = {s: _si(s, 10, 1, 99)
-             for s in ('vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane')}
+    stats = {s: _si(s, 10, 1, 99) for s in _SL_BUILD_STAT_KEYS}
 
     _VALID_TAGS = {'pve','pvp','boss_rush','challenge','beginner'}
     raw_spells = data.get('spells', [])
@@ -10762,12 +15165,55 @@ def api_sl_builds_desktop(request):
         minor_fortune_name = sanitize_text(str(data.get('minor_fortune_name') or '')[:200]) or None
 
     with get_db_session() as db:
-        existing = db.execute(text(
-            f"SELECT id, share_token FROM {table} WHERE user_id=:uid AND name=:name"
-        ), {'uid': uid, 'name': name}).fetchone()
+        selected_class_id = _si('class_id')
+        if selected_class_id:
+            minimum_error = _sl_validate_build_starting_stats(
+                db, game, selected_class_id, stats,
+            )
+            if minimum_error:
+                return minimum_error
+
+        # History restores and loaded-build saves must target the stable build
+        # ID. Name matching remains for compatibility with older clients.
+        if requested_build_id:
+            existing = db.execute(text(
+                f"SELECT * FROM {table} "
+                "WHERE id=:bid AND user_id=:uid FOR UPDATE"
+            ), {
+                'bid': requested_build_id,
+                'uid': uid,
+            }).mappings().first()
+            if not existing:
+                return JsonResponse({'error': 'Build not found'}, status=404)
+            name_conflict = db.execute(text(
+                f"SELECT id FROM {table} "
+                "WHERE user_id=:uid AND name=:name AND id<>:bid LIMIT 1"
+            ), {
+                'uid': uid,
+                'name': name,
+                'bid': requested_build_id,
+            }).fetchone()
+            if name_conflict:
+                return JsonResponse({
+                    'error': 'Another build already uses that name',
+                }, status=409)
+        else:
+            existing = db.execute(text(
+                f"SELECT * FROM {table} "
+                "WHERE user_id=:uid AND name=:name FOR UPDATE"
+            ), {'uid': uid, 'name': name}).mappings().first()
 
         if existing:
-            build_id = existing[0]
+            build_id = existing['id']
+            old_name = existing['name']
+            _record_sl_build_snapshot(
+                db,
+                game,
+                build_id,
+                _sl_build_snapshot_from_row(existing, game),
+                int(existing.get('updated_at') or existing.get('created_at') or now),
+                reason='imported',
+            )
             err_set_d = (
                 "curio_selections=:curio, rune_inventory=:runes, "
                 "fortune_name=:fortune, minor_fortune_name=:mfortune, "
@@ -10775,16 +15221,17 @@ def api_sl_builds_desktop(request):
             enk_data = _build_enkindling_save_data(data, game, db=db)
             db.execute(text(
                 f"UPDATE {table} SET "
-                "description=:desc, class_id=:cls, "
+                "name=:name, description=:desc, class_id=:cls, "
                 "vigor=:vigor, mind=:mind, endurance=:endurance, strength=:strength, "
                 "dexterity=:dex, intelligence=:int, faith=:faith, arcane=:arc, "
-                "total_level=:level, "
+                "total_level=:level, level_override_enabled=:level_override, "
                 "rh1_weapon_id=:rh1, rh1_aow_name=:rh1aow, rh1_affinity=:rh1aff, "
                 "rh2_weapon_id=:rh2, rh2_aow_name=:rh2aow, rh2_affinity=:rh2aff, "
                 "rh3_weapon_id=:rh3, rh3_aow_name=:rh3aow, rh3_affinity=:rh3aff, "
                 "lh1_weapon_id=:lh1, lh1_aow_name=:lh1aow, lh1_affinity=:lh1aff, "
                 "lh2_weapon_id=:lh2, lh2_aow_name=:lh2aow, lh2_affinity=:lh2aff, "
                 "lh3_weapon_id=:lh3, lh3_aow_name=:lh3aow, lh3_affinity=:lh3aff, "
+                "weapon_upgrade_levels=:weapon_upgrades, "
                 "helm_id=:helm, chest_id=:chest, gauntlet_id=:gaunt, leg_id=:leg, "
                 "talisman_1_id=:t1, talisman_2_id=:t2, talisman_3_id=:t3, talisman_4_id=:t4, "
                 "spells=:spells, playstyle_tag=:tag, is_public=:pub, "
@@ -10796,18 +15243,25 @@ def api_sl_builds_desktop(request):
                 "updated_at=:now "
                 f"WHERE id=:bid AND user_id=:uid"
             ), {
+                'name': name,
                 'desc': sanitize_text(str(data.get('description',''))[:1000]),
                 'cls': _si('class_id'),
                 'vigor': stats['vigor'], 'mind': stats['mind'], 'endurance': stats['endurance'],
                 'strength': stats['strength'], 'dex': stats['dexterity'],
                 'int': stats['intelligence'], 'faith': stats['faith'], 'arc': stats['arcane'],
                 'level': _si('total_level', 1, 1, 200 if game == 'err' else 713),
+                'level_override': 1 if data.get('level_override_enabled') in (
+                    True, 1, '1', 'true', 'True'
+                ) else 0,
                 'rh1': _si('rh1_weapon_id'), 'rh1aow': _aow('rh1_aow_name'), 'rh1aff': _aow('rh1_affinity'),
                 'rh2': _si('rh2_weapon_id'), 'rh2aow': _aow('rh2_aow_name'), 'rh2aff': _aow('rh2_affinity'),
                 'rh3': _si('rh3_weapon_id'), 'rh3aow': _aow('rh3_aow_name'), 'rh3aff': _aow('rh3_affinity'),
                 'lh1': _si('lh1_weapon_id'), 'lh1aow': _aow('lh1_aow_name'), 'lh1aff': _aow('lh1_affinity'),
                 'lh2': _si('lh2_weapon_id'), 'lh2aow': _aow('lh2_aow_name'), 'lh2aff': _aow('lh2_affinity'),
                 'lh3': _si('lh3_weapon_id'), 'lh3aow': _aow('lh3_aow_name'), 'lh3aff': _aow('lh3_affinity'),
+                'weapon_upgrades': _json.dumps(
+                    _sanitize_weapon_upgrade_levels(data)
+                ),
                 'helm': _si('helm_id'), 'chest': _si('chest_id'),
                 'gaunt': _si('gauntlet_id'), 'leg': _si('leg_id'),
                 't1': _si('talisman_1_id'), 't2': _si('talisman_2_id'),
@@ -10825,6 +15279,9 @@ def api_sl_builds_desktop(request):
                 **(enk_data if game == 'err' else {}),
                 'now': now, 'bid': build_id, 'uid': uid,
             })
+            renamed_runs = _rename_linked_active_runs(
+                db, build_id, uid, game, old_name, name
+            )
             raw_collected_talismans = data.get('collected_talisman_ids')
             item_sync = _sync_linked_run_build_items(
                 db,
@@ -10836,14 +15293,48 @@ def api_sl_builds_desktop(request):
                 raw_collected_talismans
                 if isinstance(raw_collected_talismans, list) else None,
             )
+            updated_row = db.execute(text(
+                f"SELECT * FROM {table} WHERE id=:bid AND user_id=:uid"
+            ), {'bid': build_id, 'uid': uid}).mappings().first()
+            updated_snapshot = _sl_build_snapshot_from_row(updated_row, game)
+            history_version, history_saved = _record_sl_build_snapshot(
+                db,
+                game,
+                build_id,
+                updated_snapshot,
+                now,
+                reason=(
+                    'restore'
+                    if safe_int(data.get('history_restore_version'), None, 1)
+                    else 'save'
+                ),
+            )
+            revision_segment_runs = (
+                advance_active_run_build_segments(
+                    db,
+                    user_id=uid,
+                    game_key=game,
+                    build_id=build_id,
+                    build_version=history_version,
+                    payload_json=_canonical_sl_build_snapshot(updated_snapshot),
+                    captured_at=now,
+                )
+                if history_saved else 0
+            )
+            _record_sl_build_legacy(db, updated_row, game)
             db.commit()
             return JsonResponse({
                 'ok': True,
                 'build_id': build_id,
-                'share_token': existing[1],
+                'share_token': existing['share_token'],
                 'updated': True,
+                'renamed': old_name != name,
+                'renamed_runs': renamed_runs,
                 'item_sync': item_sync,
                 'talisman_sync': item_sync,
+                'history_version': history_version,
+                'history_saved': history_saved,
+                'active_run_revision_segments': revision_segment_runs,
             })
 
         build_count = db.execute(text(
@@ -10861,12 +15352,18 @@ def api_sl_builds_desktop(request):
             'strength': stats['strength'], 'dex': stats['dexterity'],
             'int': stats['intelligence'], 'faith': stats['faith'], 'arc': stats['arcane'],
             'level': _si('total_level', 1, 1, 200 if game == 'err' else 713),
+            'level_override': 1 if data.get('level_override_enabled') in (
+                True, 1, '1', 'true', 'True'
+            ) else 0,
             'rh1': _si('rh1_weapon_id'), 'rh1aow': _aow('rh1_aow_name'), 'rh1aff': _aow('rh1_affinity'),
             'rh2': _si('rh2_weapon_id'), 'rh2aow': _aow('rh2_aow_name'), 'rh2aff': _aow('rh2_affinity'),
             'rh3': _si('rh3_weapon_id'), 'rh3aow': _aow('rh3_aow_name'), 'rh3aff': _aow('rh3_affinity'),
             'lh1': _si('lh1_weapon_id'), 'lh1aow': _aow('lh1_aow_name'), 'lh1aff': _aow('lh1_affinity'),
             'lh2': _si('lh2_weapon_id'), 'lh2aow': _aow('lh2_aow_name'), 'lh2aff': _aow('lh2_affinity'),
             'lh3': _si('lh3_weapon_id'), 'lh3aow': _aow('lh3_aow_name'), 'lh3aff': _aow('lh3_affinity'),
+            'weapon_upgrades': _json.dumps(
+                _sanitize_weapon_upgrade_levels(data)
+            ),
             'helm': _si('helm_id'), 'chest': _si('chest_id'),
             'gaunt': _si('gauntlet_id'), 'leg': _si('leg_id'),
             't1': _si('talisman_1_id'), 't2': _si('talisman_2_id'),
@@ -10889,13 +15386,14 @@ def api_sl_builds_desktop(request):
                 INSERT INTO sl_err_builds
                     (user_id, name, description, class_id,
                      vigor, mind, endurance, strength, dexterity, intelligence, faith, arcane,
-                     total_level,
+                     total_level, level_override_enabled,
                      rh1_weapon_id, rh1_aow_name, rh1_affinity,
                      rh2_weapon_id, rh2_aow_name, rh2_affinity,
                      rh3_weapon_id, rh3_aow_name, rh3_affinity,
                      lh1_weapon_id, lh1_aow_name, lh1_affinity,
                      lh2_weapon_id, lh2_aow_name, lh2_affinity,
                      lh3_weapon_id, lh3_aow_name, lh3_affinity,
+                     weapon_upgrade_levels,
                      helm_id, chest_id, gauntlet_id, leg_id,
                      talisman_1_id, talisman_2_id, talisman_3_id, talisman_4_id,
                      spells, playstyle_tag, is_public, share_token,
@@ -10906,9 +15404,10 @@ def api_sl_builds_desktop(request):
                 VALUES
                     (:uid, :name, :desc, :cls,
                      :vigor, :mind, :endurance, :strength, :dex, :int, :faith, :arc,
-                     :level,
+                     :level, :level_override,
                      :rh1, :rh1aow, :rh1aff, :rh2, :rh2aow, :rh2aff, :rh3, :rh3aow, :rh3aff,
                      :lh1, :lh1aow, :lh1aff, :lh2, :lh2aow, :lh2aff, :lh3, :lh3aow, :lh3aff,
+                     :weapon_upgrades,
                      :helm, :chest, :gaunt, :leg,
                      :t1, :t2, :t3, :t4,
                      :spells, :tag, :pub, :token,
@@ -10923,13 +15422,14 @@ def api_sl_builds_desktop(request):
                 INSERT INTO sl_er_builds
                     (user_id, name, description, class_id,
                      vigor, mind, endurance, strength, dexterity, intelligence, faith, arcane,
-                     total_level,
+                     total_level, level_override_enabled,
                      rh1_weapon_id, rh1_aow_name, rh1_affinity,
                      rh2_weapon_id, rh2_aow_name, rh2_affinity,
                      rh3_weapon_id, rh3_aow_name, rh3_affinity,
                      lh1_weapon_id, lh1_aow_name, lh1_affinity,
                      lh2_weapon_id, lh2_aow_name, lh2_affinity,
                      lh3_weapon_id, lh3_aow_name, lh3_affinity,
+                     weapon_upgrade_levels,
                      helm_id, chest_id, gauntlet_id, leg_id,
                      talisman_1_id, talisman_2_id, talisman_3_id, talisman_4_id,
                      spells, playstyle_tag, is_public, share_token,
@@ -10938,9 +15438,10 @@ def api_sl_builds_desktop(request):
                 VALUES
                     (:uid, :name, :desc, :cls,
                      :vigor, :mind, :endurance, :strength, :dex, :int, :faith, :arc,
-                     :level,
+                     :level, :level_override,
                      :rh1, :rh1aow, :rh1aff, :rh2, :rh2aow, :rh2aff, :rh3, :rh3aow, :rh3aff,
                      :lh1, :lh1aow, :lh1aff, :lh2, :lh2aow, :lh2aff, :lh3, :lh3aow, :lh3aff,
+                     :weapon_upgrades,
                      :helm, :chest, :gaunt, :leg,
                      :t1, :t2, :t3, :t4,
                      :spells, :tag, :pub, :token,
@@ -10948,6 +15449,25 @@ def api_sl_builds_desktop(request):
                      :now, :now)
             """), _common_params)
         build_id = db.execute(text("SELECT LAST_INSERT_ID()")).scalar()
+        created_row = db.execute(text(
+            f"SELECT * FROM {table} WHERE id=:bid AND user_id=:uid"
+        ), {'bid': build_id, 'uid': uid}).mappings().first()
+        history_version, _ = _record_sl_build_snapshot(
+            db,
+            game,
+            build_id,
+            _sl_build_snapshot_from_row(created_row, game),
+            now,
+            reason='created',
+        )
+        _record_sl_build_legacy(db, created_row, game)
         db.commit()
 
-    return JsonResponse({'ok': True, 'build_id': build_id, 'share_token': token, 'updated': False})
+    return JsonResponse({
+        'ok': True,
+        'build_id': build_id,
+        'share_token': token,
+        'updated': False,
+        'history_version': history_version,
+        'history_saved': True,
+    })

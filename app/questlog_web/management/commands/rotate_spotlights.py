@@ -126,6 +126,8 @@ class Command(BaseCommand):
 
             # ── COMMUNITY ────────────────────────────────────────────────
             communities = db.query(WebCommunity).filter_by(network_status='approved').all()
+            from app.questlog_web.community_identity import dedupe_community_rows
+            communities = dedupe_community_rows(communities)
             if communities:
                 if do_week and (force or not _has_active_slot(db, 'community', 'week')):
                     pick = random.choice(communities)

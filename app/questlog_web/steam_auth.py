@@ -10,12 +10,16 @@ Steam uses OpenID 2.0 for authentication. The flow is:
 To get a Steam Web API key: https://steamcommunity.com/dev/apikey
 """
 
+import hmac
 import re
 import time
 import logging
 import requests
 from urllib.parse import urlencode, parse_qs
 from typing import Optional, Dict, Tuple
+
+from app.security_logging import safe_exception_summary
+from app.utils.secure_http import steam_api_get, steam_owned_games_get
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +28,18 @@ STEAM_OPENID_URL = "https://steamcommunity.com/openid/login"
 
 # Steam API for user profile data
 STEAM_API_URL = "https://api.steampowered.com"
+
+
+class SteamAPIError(RuntimeError):
+    """A safe, structured Steam failure suitable for application handling.
+
+    The message never contains a URL, API key, Steam ID, or response body.
+    """
+
+    def __init__(self, kind: str, *, status_code: Optional[int] = None):
+        super().__init__(kind)
+        self.kind = kind
+        self.status_code = status_code
 
 
 def get_steam_login_url(return_url: str, realm: str) -> str:
@@ -48,7 +64,11 @@ def get_steam_login_url(return_url: str, realm: str) -> str:
     return f"{STEAM_OPENID_URL}?{urlencode(params)}"
 
 
-def verify_steam_login(request_params: Dict) -> Tuple[bool, Optional[str]]:
+def verify_steam_login(
+    request_params: Dict,
+    *,
+    expected_return_to: str,
+) -> Tuple[bool, Optional[str]]:
     """
     Verify Steam OpenID login response.
 
@@ -63,6 +83,33 @@ def verify_steam_login(request_params: Dict) -> Tuple[bool, Optional[str]]:
         logger.warning("Steam login: invalid openid.mode")
         return False, None
 
+    signed_fields = {
+        field.strip()
+        for field in request_params.get('openid.signed', '').split(',')
+        if field.strip()
+    }
+    required_signed_fields = {
+        'op_endpoint', 'claimed_id', 'identity', 'return_to', 'response_nonce',
+    }
+    if not required_signed_fields.issubset(signed_fields):
+        logger.warning("Steam login: required OpenID fields were not signed")
+        return False, None
+
+    if request_params.get('openid.op_endpoint') != STEAM_OPENID_URL:
+        logger.warning("Steam login: unexpected OpenID provider endpoint")
+        return False, None
+
+    returned_to = request_params.get('openid.return_to', '')
+    if not expected_return_to or not hmac.compare_digest(returned_to, expected_return_to):
+        logger.warning("Steam login: return_to did not match the initiated link flow")
+        return False, None
+
+    claimed_id = request_params.get('openid.claimed_id', '')
+    identity = request_params.get('openid.identity', '')
+    if not hmac.compare_digest(identity, claimed_id):
+        logger.warning("Steam login: claimed identity did not match identity")
+        return False, None
+
     # Build verification request
     verify_params = {
         'openid.assoc_handle': request_params.get('openid.assoc_handle'),
@@ -73,7 +120,6 @@ def verify_steam_login(request_params: Dict) -> Tuple[bool, Optional[str]]:
     }
 
     # Add signed fields
-    signed_fields = request_params.get('openid.signed', '').split(',')
     for field in signed_fields:
         key = f'openid.{field}'
         if key in request_params:
@@ -84,20 +130,23 @@ def verify_steam_login(request_params: Dict) -> Tuple[bool, Optional[str]]:
         response = requests.post(
             STEAM_OPENID_URL,
             data=verify_params,
-            timeout=10
+            timeout=10,
+            allow_redirects=False,
         )
+        response.raise_for_status()
 
-        if 'is_valid:true' not in response.text:
+        if 'is_valid:true' not in {line.strip() for line in response.text.splitlines()}:
             logger.warning("Steam login: verification failed")
             return False, None
 
         # Extract Steam ID from claimed_id
         # Format: https://steamcommunity.com/openid/id/76561198012345678
-        claimed_id = request_params.get('openid.claimed_id', '')
-        match = re.search(r'steamcommunity\.com/openid/id/(\d+)', claimed_id)
+        match = re.fullmatch(
+            r'https://steamcommunity\.com/openid/id/(\d{17})', claimed_id,
+        )
 
         if not match:
-            logger.warning(f"Steam login: could not extract Steam ID from {claimed_id}")
+            logger.warning("Steam login: claimed identity had an invalid format")
             return False, None
 
         steam_id = match.group(1)
@@ -105,7 +154,7 @@ def verify_steam_login(request_params: Dict) -> Tuple[bool, Optional[str]]:
         return True, steam_id
 
     except requests.RequestException as e:
-        logger.error(f"Steam login verification request failed: {e}")
+        logger.error("Steam login verification request failed: %s", safe_exception_summary(e))
         return False, None
 
 
@@ -126,12 +175,11 @@ def get_steam_user_profile(steam_id: str, api_key: str) -> Optional[Dict]:
 
     url = f"{STEAM_API_URL}/ISteamUser/GetPlayerSummaries/v2/"
     params = {
-        'key': api_key,
         'steamids': steam_id
     }
 
     try:
-        response = requests.get(url, params=params, timeout=10)
+        response = steam_api_get(url, api_key, params=params, timeout=10)
         response.raise_for_status()
         data = response.json()
 
@@ -155,12 +203,18 @@ def get_steam_user_profile(steam_id: str, api_key: str) -> Optional[Dict]:
             'country_code': player.get('loccountrycode'),
         }
 
-    except requests.RequestException as e:
-        logger.error(f"Failed to fetch Steam profile for {steam_id}: {e}")
+    except (requests.RequestException, ValueError) as e:
+        logger.error("Failed to fetch Steam profile for %s: %s", steam_id, safe_exception_summary(e))
         return None
 
 
-def get_steam_owned_games(steam_id: str, api_key: str, include_free: bool = True) -> Optional[list]:
+def get_steam_owned_games(
+    steam_id: str,
+    api_key: str,
+    include_free: bool = True,
+    *,
+    raise_on_error: bool = False,
+) -> Optional[list]:
     """
     Fetch user's owned Steam games.
 
@@ -176,18 +230,45 @@ def get_steam_owned_games(steam_id: str, api_key: str, include_free: bool = True
     """
     if not api_key:
         logger.warning("Steam API key not configured, can't fetch games")
+        if raise_on_error:
+            raise SteamAPIError("not_configured")
         return None
 
-    url = f"{STEAM_API_URL}/IPlayerService/GetOwnedGames/v1/"
     params = {
-        'key': api_key,
         'steamid': steam_id,
         'include_appinfo': 1,
         'include_played_free_games': 1 if include_free else 0,
     }
 
     try:
-        response = requests.get(url, params=params, timeout=15)
+        # Use the documented GET parameter for this endpoint only. Keep this
+        # compatibility exception isolated and guarded in secure_http.
+        response = steam_owned_games_get(api_key, params=params, timeout=15)
+        if response.status_code in (401, 403):
+            logger.error(
+                "Steam owned-games request rejected credentials status=%s",
+                response.status_code,
+            )
+            if raise_on_error:
+                raise SteamAPIError(
+                    "credentials_rejected", status_code=response.status_code
+                )
+            return None
+        if response.status_code == 429:
+            logger.warning("Steam owned-games request rate limited")
+            if raise_on_error:
+                raise SteamAPIError("rate_limited", status_code=429)
+            return None
+        if response.status_code >= 500:
+            logger.warning(
+                "Steam owned-games upstream unavailable status=%s",
+                response.status_code,
+            )
+            if raise_on_error:
+                raise SteamAPIError(
+                    "upstream_unavailable", status_code=response.status_code
+                )
+            return None
         response.raise_for_status()
         data = response.json()
 
@@ -196,6 +277,8 @@ def get_steam_owned_games(steam_id: str, api_key: str, include_free: bool = True
         # Sort by playtime
         games.sort(key=lambda g: g.get('playtime_forever', 0), reverse=True)
 
+        # Removed/unavailable Steam apps can be returned without app info.
+        # They cannot be searched or rendered safely, so omit them here.
         return [
             {
                 'app_id': game.get('appid'),
@@ -206,10 +289,17 @@ def get_steam_owned_games(steam_id: str, api_key: str, include_free: bool = True
                 'last_played': game.get('rtime_last_played'),
             }
             for game in games
+            if game.get('appid') and str(game.get('name') or '').strip()
         ]
 
-    except requests.RequestException as e:
-        logger.error(f"Failed to fetch Steam games for {steam_id}: {e}")
+    except SteamAPIError:
+        raise
+    except (requests.RequestException, ValueError) as e:
+        logger.error(
+            "Steam owned-games request failed: %s", safe_exception_summary(e)
+        )
+        if raise_on_error:
+            raise SteamAPIError("request_failed") from None
         return None
 
 
@@ -230,13 +320,12 @@ def get_steam_recently_played(steam_id: str, api_key: str, count: int = 10) -> O
 
     url = f"{STEAM_API_URL}/IPlayerService/GetRecentlyPlayedGames/v1/"
     params = {
-        'key': api_key,
         'steamid': steam_id,
         'count': count,
     }
 
     try:
-        response = requests.get(url, params=params, timeout=10)
+        response = steam_api_get(url, api_key, params=params, timeout=10)
         response.raise_for_status()
         data = response.json()
 
@@ -255,8 +344,8 @@ def get_steam_recently_played(steam_id: str, api_key: str, count: int = 10) -> O
             for game in games
         ]
 
-    except requests.RequestException as e:
-        logger.error(f"Failed to fetch recently played games for {steam_id}: {e}")
+    except (requests.RequestException, ValueError) as e:
+        logger.error("Failed to fetch recently played games for %s: %s", steam_id, safe_exception_summary(e))
         return None
 
 
@@ -275,15 +364,19 @@ def get_steam_stats(steam_id: str, api_key: str):
     # Total playtime from owned games
     try:
         url = f"{STEAM_API_URL}/IPlayerService/GetOwnedGames/v1/"
-        resp = requests.get(url, params={
-            'key': api_key, 'steamid': steam_id,
+        resp = steam_api_get(url, api_key, params={
+            'steamid': steam_id,
             'include_played_free_games': 1,
         }, timeout=15)
         resp.raise_for_status()
         games = resp.json().get('response', {}).get('games', [])
         hours_total = sum(g.get('playtime_forever', 0) for g in games)  # in minutes
-    except requests.RequestException as e:
-        logger.error(f"get_steam_stats: failed to fetch owned games for {steam_id}: {e}")
+    except (requests.RequestException, ValueError) as e:
+        logger.error(
+            "get_steam_stats: failed to fetch owned games for %s: %s",
+            steam_id,
+            safe_exception_summary(e),
+        )
         return None
 
     # Total unlocked achievements via GetPlayerAchievements per game is too slow at scale.
@@ -297,19 +390,24 @@ def get_steam_stats(steam_id: str, api_key: str):
             if not app_id or game.get('playtime_forever', 0) == 0:
                 continue
             try:
-                ach_resp = requests.get(
+                ach_resp = steam_api_get(
                     f"{STEAM_API_URL}/ISteamUserStats/GetPlayerAchievements/v1/",
-                    params={'key': api_key, 'steamid': steam_id, 'appid': app_id},
+                    api_key,
+                    params={'steamid': steam_id, 'appid': app_id},
                     timeout=5,
                 )
                 if ach_resp.status_code == 200:
                     ach_data = ach_resp.json().get('playerstats', {})
                     achievements = ach_data.get('achievements', [])
                     achievements_total += sum(1 for a in achievements if a.get('achieved') == 1)
-            except requests.RequestException:
+            except (requests.RequestException, ValueError):
                 continue  # skip this game, not fatal
     except Exception as e:
-        logger.warning(f"get_steam_stats: achievement scan partial failure for {steam_id}: {e}")
+        logger.warning(
+            "get_steam_stats: achievement scan partial failure for %s: %s",
+            steam_id,
+            safe_exception_summary(e),
+        )
 
     return {
         'achievements_total': achievements_total,

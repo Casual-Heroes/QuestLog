@@ -1,0 +1,87 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}{{ boss.name }} - No Rest for the Wicked Bosses - QuestLog{% endblock %}
+{% block web_content %}
+{% include "questlog_web/partials/nrftw_database_chrome.html" %}
+<main class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+  <a href="{% url 'questlog_web_soulslike_database' %}?game=nrftw&amp;category=bosses" class="text-xs font-bold text-gray-500 hover:text-white"><i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>All bosses</a>
+
+  <section class="mt-6 rounded-3xl border border-neutral-800 bg-neutral-900/50 p-6 sm:p-8">
+    <div class="flex items-start gap-4">
+      <span class="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-violet-900/60 bg-violet-950/40 text-3xl text-violet-300">
+        {% if boss.portrait_url %}<img src="{{ boss.portrait_url }}" alt="{{ boss.name }} portrait" class="h-full w-full object-cover">
+        {% elif boss.map_icon_url %}<img src="{{ boss.map_icon_url }}" alt="" class="h-full w-full object-contain p-2">
+        {% else %}<i class="fas fa-skull" aria-hidden="true"></i>{% endif %}
+      </span>
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-widest text-violet-400">{{ boss.variant_label }} boss variant</p>
+        <h1 class="mt-2 text-4xl font-black text-white">{{ boss.name }}</h1>
+        {% if boss.regions %}<p class="mt-2 text-sm text-gray-400"><i class="fas fa-map-location-dot mr-2 text-violet-400" aria-hidden="true"></i>{{ boss.regions|join:', ' }}</p>{% endif %}
+      </div>
+    </div>
+    <div class="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><p class="text-[10px] uppercase tracking-widest text-gray-600">Region</p><p class="mt-2 font-bold text-white">{{ boss.regions|join:', '|default:'Unknown' }}</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><p class="text-[10px] uppercase tracking-widest text-gray-600">Danger levels</p><p class="mt-2 font-bold text-white">{{ boss.danger_min|default_if_none:'?' }}–{{ boss.danger_max|default_if_none:'?' }}</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><p class="text-[10px] uppercase tracking-widest text-gray-600">Combat modifiers</p><p class="mt-2 font-bold text-white">{{ boss.affix_count }}</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><p class="text-[10px] uppercase tracking-widest text-gray-600">Possible drops</p><p class="mt-2 font-bold text-white">{{ boss.drop_row_count }} item{{ boss.drop_row_count|pluralize }}</p></div>
+    </div>
+  </section>
+
+  {% if variants|length > 1 %}
+  <section class="mt-7 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-[10px] font-bold uppercase tracking-widest text-violet-400">Encounter variants</p><h2 class="mt-1 text-xl font-black text-white">{{ variants|length }} encounter forms</h2></div><p class="text-xs text-gray-600">Choose a form to inspect its modifiers and possible drops.</p></div>
+    <div class="mt-4 grid gap-2 sm:grid-cols-2">
+      {% for variant in variants %}<a href="{{ variant.url }}?level={{ boss.combat.selected_level }}" class="rounded-xl border p-3 transition {% if variant.id == boss.id %}border-violet-500 bg-violet-950/30{% else %}border-neutral-800 bg-neutral-950 hover:border-violet-800{% endif %}"><div class="flex items-center justify-between gap-2"><strong class="text-sm text-white">{{ variant.variant_label }}</strong>{% if variant.id == boss.id %}<span class="text-[9px] font-bold uppercase tracking-widest text-violet-300">Selected</span>{% endif %}</div><p class="mt-2 text-[10px] uppercase tracking-wider text-gray-600">{{ variant.affix_count }} combat modifier{{ variant.affix_count|pluralize }}</p></a>{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="mt-7 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5 sm:p-6">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div><p class="text-[10px] font-bold uppercase tracking-widest text-rose-400">Level-scaled combat</p><h2 class="mt-1 text-xl font-black text-white">Combat profile</h2></div>
+      {% if boss.combat.available_levels %}<form method="get" class="flex items-end gap-2"><label class="text-[10px] font-bold uppercase tracking-widest text-gray-500">Level<select name="level" class="mt-1 block rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm font-bold text-white">{% for level in boss.combat.available_levels %}<option value="{{ level }}"{% if level == boss.combat.selected_level %} selected{% endif %}>{{ level }}</option>{% endfor %}</select></label><button type="submit" class="rounded-lg border border-violet-700 bg-violet-950/40 px-3 py-2 text-xs font-bold text-violet-200 hover:border-violet-500">Apply</button></form>{% endif %}
+    </div>
+    {% if boss.combat.has_data %}
+      <div class="mt-5 grid gap-3 sm:grid-cols-2">
+        <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><p class="text-[10px] uppercase tracking-widest text-gray-600">HP at level {{ boss.combat.selected_level }}</p><p class="mt-2 text-3xl font-black text-white">{% if boss.combat.has_health %}{{ boss.combat.health }}{% else %}Unknown{% endif %}</p></div>
+        <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><p class="text-[10px] uppercase tracking-widest text-gray-600">Base damage at level {{ boss.combat.selected_level }}</p><p class="mt-2 text-3xl font-black text-white">{% if boss.combat.has_base_damage %}{{ boss.combat.base_damage }}{% else %}Unknown{% endif %}</p></div>
+      </div>
+      <p class="mt-3 text-xs leading-5 text-gray-500">Base damage is the enemy's level-scaled damage stat. Individual attacks can apply their own multipliers and conditions.</p>
+      <div class="mt-5 grid gap-4 lg:grid-cols-3">
+        <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4">
+          <h3 class="text-sm font-black text-white">Combat modifiers</h3>
+          {% if boss.combat.affixes %}<div class="mt-3 space-y-3">{% for affix in boss.combat.affixes %}<div class="rounded-lg border border-neutral-800 bg-neutral-900/70 p-3"><p class="text-[10px] font-bold uppercase tracking-wider text-violet-400">{{ affix.name }}</p>{% if affix.effects %}<ul class="mt-2 space-y-1">{% for effect in affix.effects %}<li class="flex justify-between gap-3 text-xs"><span class="text-gray-400">{{ effect.stat }}</span><strong class="text-white">{{ effect.effect }}</strong></li>{% endfor %}</ul>{% else %}<p class="mt-2 text-xs text-gray-600">No direct combat-stat change.</p>{% endif %}</div>{% endfor %}</div>{% else %}<p class="mt-3 text-xs text-gray-600">No combat modifiers.</p>{% endif %}
+        </div>
+        <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><h3 class="text-sm font-black text-white">Weaknesses</h3>{% if boss.combat.weaknesses %}<ul class="mt-3 space-y-2">{% for row in boss.combat.weaknesses %}<li class="flex justify-between gap-3 rounded-lg bg-rose-950/20 px-3 py-2 text-xs"><span class="text-rose-200">{{ row.stat }}</span><strong class="text-rose-300">{{ row.effect }}</strong></li>{% endfor %}</ul>{% else %}<p class="mt-3 text-xs text-gray-600">None identified in this profile.</p>{% endif %}</div>
+        <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><h3 class="text-sm font-black text-white">Resistances</h3>{% if boss.combat.resistances %}<ul class="mt-3 space-y-2">{% for row in boss.combat.resistances %}<li class="flex justify-between gap-3 rounded-lg bg-emerald-950/20 px-3 py-2 text-xs"><span class="text-emerald-200">{{ row.stat }}</span><strong class="text-emerald-300">{{ row.effect }}</strong></li>{% endfor %}</ul>{% else %}<p class="mt-3 text-xs text-gray-600">None identified in this profile.</p>{% endif %}</div>
+      </div>
+    {% else %}<p class="mt-3 text-sm leading-6 text-gray-500">No evaluated combat profile is present for this variant.</p>{% endif %}
+  </section>
+
+  <section class="mt-7 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5 sm:p-6">
+    <div><p class="text-[10px] font-bold uppercase tracking-widest text-amber-400">Encounter rewards</p><h2 class="mt-1 text-xl font-black text-white">Possible drops</h2></div>
+    {% if boss.resolved_loot_tables %}
+      <div class="mt-5 space-y-5">
+        {% for route in boss.resolved_loot_tables %}<article class="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950">
+          <header class="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 px-4 py-3"><strong class="text-sm text-white">{{ route.display_label }}</strong><span class="rounded-full bg-violet-950/60 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-violet-300">{{ route.row_count }} possible drop{{ route.row_count|pluralize }}</span></header>
+          <div class="space-y-4 p-4">
+            {% for group in route.groups %}<section>
+              <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-xs font-bold uppercase tracking-wider text-gray-400">Reward pool {{ group.display_index }}</h3>{% if group.roll_counts %}<div class="flex flex-wrap gap-1">{% for roll in group.roll_counts %}<span class="rounded bg-neutral-800 px-2 py-1 text-[10px] text-gray-300">{{ roll.count }} roll{{ roll.count|pluralize }}{% if roll.chance %} · {{ roll.chance }} chance{% endif %}</span>{% endfor %}</div>{% endif %}</div>
+              <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                {% for drop in group.rows %}{% if drop.url %}<a href="{{ drop.url }}" class="flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-900/70 p-3 transition hover:border-violet-700">{% else %}<div class="flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-900/70 p-3">{% endif %}
+                  {% if drop.image_url %}<img src="{{ drop.image_url }}" alt="" class="h-12 w-12 shrink-0 rounded-lg object-contain" loading="lazy">{% else %}<span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-neutral-800 text-gray-600"><i class="fas fa-dice" aria-hidden="true"></i></span>{% endif %}
+                  <span class="min-w-0 flex-1"><strong class="block truncate text-sm text-white">{{ drop.name }}</strong><span class="mt-1 block text-[10px] text-gray-500">{% if drop.selection_chance %}{{ drop.selection_chance }} chance per selection{% endif %}{% if drop.quantity %}{% if drop.selection_chance %} · {% endif %}Quantity {{ drop.quantity }}{% endif %}</span></span>
+                {% if drop.url %}</a>{% else %}</div>{% endif %}{% endfor %}
+              </div>
+            </section>{% endfor %}
+          </div>
+        </article>{% endfor %}
+      </div>
+      <p class="mt-4 text-xs leading-5 text-gray-500">Reward pools are separate reward rolls, not player counts. Percentages are calculated from the exported relative selection weights inside each pool.</p>
+    {% elif boss.drops %}
+      <ul class="mt-4 space-y-2">{% for drop in boss.drops %}<li><a href="{{ drop.url }}" class="flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950 p-2 text-sm font-bold text-gray-200 hover:border-violet-700 hover:text-white">{% if drop.image_url %}<img src="{{ drop.image_url }}" alt="" class="h-10 w-10 rounded object-contain" loading="lazy">{% endif %}<span class="min-w-0 flex-1 truncate">{{ drop.name }}</span>{% if drop.quantity %}<span class="text-xs text-gray-500">×{{ drop.quantity }}</span>{% endif %}</a></li>{% endfor %}</ul>
+    {% elif boss.loot_tables %}<p class="mt-3 text-sm leading-6 text-gray-500">Drop information exists for this encounter, but the item list is unavailable.</p>
+    {% else %}<p class="mt-3 text-sm leading-6 text-gray-500">No drops are identified for this boss variant.</p>{% endif %}
+  </section>
+
+</main>
+{% endblock %}

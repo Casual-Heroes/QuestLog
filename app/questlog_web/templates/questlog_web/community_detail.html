@@ -44,7 +44,14 @@
               <span id="communityActivityBadge"></span>
             </div>
           </div>
-          <div id="joinBtn" class="flex-shrink-0 pb-1"></div>
+          <div class="flex flex-shrink-0 items-center gap-2 pb-1">
+            <div id="joinBtn"></div>
+            <button id="ownerDeliveryBtn" type="button"
+                    @click="tab='overview'; history.replaceState(null,'',location.pathname); openOwnerIntegrations()"
+                    class="hidden items-center gap-2 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-sm font-semibold text-indigo-300 hover:bg-indigo-500/20 transition">
+              <i class="fas fa-paper-plane text-xs"></i><span class="hidden sm:inline">Delivery</span>
+            </button>
+          </div>
         </div>
         <p id="communityShortDesc" class="hidden text-sm font-medium text-gray-300 mb-1"></p>
         <p id="communityDesc" class="hidden text-sm text-gray-400 leading-relaxed"></p>
@@ -122,7 +129,9 @@
           <button data-csp-click="switchOwnerTab('settings')" id="ownerTabSettings"
             class="px-5 py-3 text-sm font-semibold text-white border-b-2 border-indigo-500 transition">Settings</button>
           <button data-csp-click="switchOwnerTab('integrations')" id="ownerTabIntegrations"
-            class="px-5 py-3 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">Integrations</button>
+            class="px-5 py-3 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">Delivery</button>
+          <button data-csp-click="switchOwnerTab('lfgsetup')" id="ownerTabLfgsetup"
+            class="px-5 py-3 text-sm font-semibold text-gray-400 hover:text-white border-b-2 border-transparent transition">LFG Setup</button>
         </div>
 
         <!-- Settings sub-panel -->
@@ -171,28 +180,122 @@
 
         <!-- Integrations sub-panel -->
         <div id="ownerSubIntegrations" class="hidden p-5">
-          <p class="text-xs text-gray-500 mb-4">Post Game Night announcements automatically to your Discord or Fluxer server when you create an event.</p>
-          <div class="space-y-4">
-            <div>
-              <label class="block text-xs text-gray-400 mb-1">Discord Webhook URL</label>
-              <div class="flex gap-2">
-                <input type="url" id="editDiscordWebhook" placeholder="https://discord.com/api/webhooks/..."
-                  class="flex-1 bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition">
-                <button data-csp-click="testWebhook('discord')" class="px-3 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-xl transition whitespace-nowrap">Test</button>
+          <div class="mb-4 rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-3">
+            <p class="text-sm font-semibold text-white">LFG and events are separate</p>
+            <p class="text-xs text-gray-400 mt-1">An LFG is a game-specific group looking for players. A scheduled event can be a game night, movie night, watch party, meetup, or anything your community plans ahead.</p>
+          </div>
+          <div class="rounded-xl border border-neutral-800 bg-neutral-950/40 p-4">
+            <p class="text-xs font-bold uppercase tracking-wider text-amber-400">LFG posts</p>
+            <p class="mt-1 text-xs text-gray-500">QuestLog uses your configured bot channel first. These webhooks take over automatically if the bot is not installed or cannot deliver.</p>
+            <div class="mt-3 space-y-3">
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">Discord LFG Webhook URL</label>
+                <div class="flex gap-2">
+                  <input type="url" id="editLfgDiscordWebhook" placeholder="https://discord.com/api/webhooks/..."
+                    class="flex-1 min-w-0 bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition">
+                  <button data-csp-click="testWebhook('discord','lfg')" class="px-3 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-xl transition whitespace-nowrap">Test</button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">Fluxer LFG Webhook URL</label>
+                <div class="flex gap-2">
+                  <input type="url" id="editLfgFluxerWebhook" placeholder="https://fluxer.app/api/webhooks/..."
+                    class="flex-1 min-w-0 bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition">
+                  <button data-csp-click="testWebhook('fluxer','lfg')" class="px-3 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-xl transition whitespace-nowrap">Test</button>
+                </div>
               </div>
             </div>
-            <div>
-              <label class="block text-xs text-gray-400 mb-1">Fluxer Webhook URL</label>
-              <div class="flex gap-2">
-                <input type="url" id="editFluxerWebhook" placeholder="https://fluxer.app/api/webhooks/..."
-                  class="flex-1 bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition">
-                <button data-csp-click="testWebhook('fluxer')" class="px-3 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-xl transition whitespace-nowrap">Test</button>
+            <p class="mt-3 text-[11px] leading-relaxed text-gray-600">Discord Forum or Media webhooks can create one thread per LFG. A normal text-channel webhook posts the embed without starting a thread.</p>
+          </div>
+
+          <div class="mt-4 rounded-xl border border-neutral-800 bg-neutral-950/40 p-4">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-emerald-400">Recent LFG delivery</p>
+                <p class="mt-1 text-xs text-gray-500">See whether QuestLog reached the connected community and retry a failed delivery.</p>
               </div>
+              <button type="button" data-csp-click="loadLfgDeliveryHealth()"
+                class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-1.5 text-xs font-semibold text-gray-300 transition hover:border-emerald-500/40 hover:text-white">
+                Refresh
+              </button>
+            </div>
+            <div id="lfgDeliveryHealth" class="mt-3 space-y-2">
+              <p class="text-xs text-gray-600">No LFG deliveries yet.</p>
             </div>
           </div>
+
+          <div class="mt-4 rounded-xl border border-neutral-800 bg-neutral-950/40 p-4">
+            <p class="text-xs font-bold uppercase tracking-wider text-indigo-400">Scheduled event announcements</p>
+            <p class="mt-1 text-xs text-gray-500">Example: movie night or a weekly community session. These webhooks receive the announcement card.</p>
+            <div class="mt-3 space-y-3">
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">Discord Event Webhook URL</label>
+              <div class="flex gap-2">
+                <input type="url" id="editEventDiscordWebhook" placeholder="https://discord.com/api/webhooks/..."
+                  class="flex-1 min-w-0 bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition">
+                <button data-csp-click="testWebhook('discord','event')" class="px-3 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-xl transition whitespace-nowrap">Test</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">Fluxer Event Webhook URL</label>
+              <div class="flex gap-2">
+                <input type="url" id="editEventFluxerWebhook" placeholder="https://fluxer.app/api/webhooks/..."
+                  class="flex-1 min-w-0 bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition">
+                <button data-csp-click="testWebhook('fluxer','event')" class="px-3 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-xl transition whitespace-nowrap">Test</button>
+              </div>
+            </div>
+            </div>
+            <div id="nativeDiscordEventStatus" class="mt-3 rounded-lg border border-neutral-800 bg-neutral-900/70 px-3 py-2 text-xs text-gray-500"></div>
+          </div>
           <div class="flex items-center gap-3 mt-4">
-            <button data-csp-click="saveIntegrations()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Save Webhooks</button>
+            <button data-csp-click="saveIntegrations()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Save Delivery Settings</button>
             <span id="integrationsStatus" class="text-xs text-gray-500"></span>
+          </div>
+        </div>
+
+        <div id="ownerSubLfgsetup" class="hidden p-5">
+          <div class="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-4">
+            <p class="text-sm font-semibold text-white">One setup for QuestLog, Discord, and Fluxer</p>
+            <p class="mt-1 text-xs leading-relaxed text-gray-400">Player questions are answered by each person. Group details describe the whole LFG. Roster slots are optional jobs such as Tank, Healer, Combat, or Breeder. A bot is not required to configure any of this.</p>
+          </div>
+          <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div class="flex-1">
+              <label class="mb-1 block text-xs text-gray-400">Game setup</label>
+              <select id="lfgSchemaGame" data-csp-change="selectLfgSchemaGame(this.value)"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white"></select>
+            </div>
+            <button type="button" data-csp-click="addLfgSchemaField('member')" class="rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200">+ Player question</button>
+            <button type="button" data-csp-click="addLfgSchemaField('group')" class="rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200">+ Group detail</button>
+            <button type="button" data-csp-click="addLfgRosterSlot()" class="rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200">+ Roster slot</button>
+          </div>
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-start">
+            <div class="relative min-w-0 flex-1">
+              <input id="lfgSchemaNewGame" type="text" maxlength="200" autocomplete="off"
+                data-csp-input="searchLfgSchemaGames(this.value)" placeholder="Search IGDB for another game..."
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white placeholder:text-gray-600">
+              <div id="lfgSchemaSearchResults"
+                class="absolute z-30 mt-1 hidden max-h-80 w-full overflow-y-auto rounded-xl border border-neutral-700 bg-neutral-900 shadow-2xl"></div>
+              <div id="lfgSchemaSelectedGame"
+                class="mt-2 hidden items-center gap-3 rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-2.5">
+                <img id="lfgSchemaSelectedCover" alt="" class="hidden h-14 w-10 flex-shrink-0 rounded object-cover">
+                <div id="lfgSchemaSelectedCoverFallback" class="flex h-14 w-10 flex-shrink-0 items-center justify-center rounded bg-neutral-800 text-gray-600">
+                  <i class="fas fa-gamepad"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p id="lfgSchemaSelectedName" class="truncate text-sm font-semibold text-white"></p>
+                  <p id="lfgSchemaSelectedPlatforms" class="truncate text-xs text-gray-500"></p>
+                </div>
+                <button type="button" data-csp-click="clearLfgSchemaGameSelection()" class="px-2 text-xs text-gray-500 hover:text-white">Change</button>
+              </div>
+            </div>
+            <button type="button" data-csp-click="startLfgSchemaGame()"
+              class="rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/20">Add game setup</button>
+          </div>
+          <div id="lfgSchemaEditor" class="mt-4 space-y-4"><p class="text-xs text-gray-600">Loading LFG setups...</p></div>
+          <div class="mt-4 flex flex-wrap items-center gap-3">
+            <button id="saveLfgSchemaButton" type="button" data-csp-click="saveLfgSchema()" class="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-500">Save LFG Setup</button>
+            <button id="resetLfgSchemaButton" type="button" data-csp-click="resetLfgSchema()" class="rounded-xl border border-neutral-700 px-4 py-2 text-sm font-semibold text-gray-300 hover:text-white">Use QuestLog Default</button>
+            <span id="lfgSchemaStatus" class="text-xs text-gray-500"></span>
           </div>
         </div>
 
@@ -203,14 +306,14 @@
     <!-- WALL TAB -->
     <div x-show="tab==='wall'" class="space-y-4">
 
-      <!-- Game Nights / Events - header always visible to owner, list shown when events exist -->
+      <!-- Community events - header always visible to owner, list shown when events exist -->
       <div id="gameNightsHeader" class="hidden">
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-sm font-semibold text-white flex items-center gap-2">
             <svg class="w-4 h-4 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-            Game Nights
+            Community Events
           </h3>
-          <button id="createEventBtn" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition" data-csp-click="openCreateEvent()">+ Schedule Night</button>
+          <button id="createEventBtn" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition" data-csp-click="openCreateEvent()">+ Schedule Event</button>
         </div>
       </div>
       <div id="eventsSection" class="hidden">
@@ -220,8 +323,20 @@
       <!-- Create Event modal -->
       <div id="createEventModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
         <div class="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-md p-6">
-          <h3 class="text-base font-semibold text-white mb-4">Schedule a Game Night</h3>
+          <h3 class="text-base font-semibold text-white mb-4">Schedule a Community Event</h3>
           <div class="space-y-3">
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">Activity *</label>
+              <select id="evActivityType" class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition">
+                <option value="game_night">Game Night</option>
+                <option value="movie_night">Movie Night</option>
+                <option value="watch_party">Watch Party</option>
+                <option value="raid">Raid / Tournament</option>
+                <option value="community_meetup">Community Meetup</option>
+                <option value="workshop">Workshop / Help Session</option>
+                <option value="other">Other Community Event</option>
+              </select>
+            </div>
             <div>
               <label class="block text-xs text-gray-400 mb-1">Title *</label>
               <input type="text" id="evTitle" maxlength="200" placeholder="e.g. Friday Night Raid"
@@ -268,6 +383,11 @@
                 class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition resize-none"></textarea>
             </div>
             <div>
+              <label class="block text-xs text-gray-400 mb-1">Location</label>
+              <input type="text" id="evLocation" maxlength="100" placeholder="e.g. Community Discord"
+                class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition">
+            </div>
+            <div>
               <label class="block text-xs text-gray-400 mb-1">Max Attendees (optional)</label>
               <input type="number" id="evMax" min="1" max="9999" placeholder="Leave blank for unlimited"
                 class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition">
@@ -283,11 +403,15 @@
             </div>
             <label class="flex items-center gap-2 text-xs text-gray-400 cursor-pointer select-none">
               <input type="checkbox" id="evWebhook" class="w-4 h-4 rounded">
-              <span>Post announcement to connected Discord/Fluxer</span>
+              <span>Post announcement to the event webhook(s)</span>
+            </label>
+            <label id="evDiscordNativeWrap" class="flex items-start gap-2 text-xs text-gray-400 cursor-pointer select-none">
+              <input type="checkbox" id="evDiscordNative" class="mt-0.5 w-4 h-4 rounded">
+              <span><strong class="text-gray-300">Create in Discord Events</strong><br><span id="evDiscordNativeHelp" class="text-gray-600">Requires the QuestLog bot with Create Events permission.</span></span>
             </label>
             <p class="text-xs text-indigo-400 flex items-center gap-1">
               <i class="fas fa-calendar-alt"></i>
-              This Game Night will appear on the
+              This event will appear on the
               <a href="{% url 'questlog_web_lfg_calendar' %}" target="_blank" class="underline hover:text-indigo-300 transition">Group &amp; Raid Planner calendar</a>.
             </p>
           </div>
@@ -329,7 +453,7 @@
               <label class="cursor-pointer flex items-center gap-1.5 text-gray-500 hover:text-green-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-medium transition" title="Photo">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                 <span class="hidden sm:inline">Photo</span>
-                <input type="file" id="wallImageInput" accept="image/jpeg,image/png,image/gif,image/webp" class="hidden" data-csp-change="wallHandleImage(this)">
+                <input type="file" id="wallImageInput" accept="image/jpeg,image/png,image/gif,image/webp" multiple class="hidden" data-csp-change="wallHandleImage(this)">
               </label>
               <button data-csp-click="wallToggleGif()" class="flex items-center gap-1.5 text-gray-500 hover:text-purple-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-bold transition" title="GIF">GIF</button>
               <button data-csp-click="wallToggleEmoji()" class="flex items-center gap-1.5 text-gray-500 hover:text-yellow-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Emoji">
@@ -409,102 +533,22 @@
       <div id="lfgList" class="space-y-3"></div>
       <div id="lfgEmpty" class="hidden text-center py-10">
         <p class="text-gray-500 text-sm">No active LFG groups for this community.</p>
-        <a href="/lfg/create/" class="mt-2 inline-block px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Create LFG Post</a>
+        <a href="/lfg/create/?community_id={{ community_id }}" class="mt-2 inline-block px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Create LFG Post</a>
       </div>
     </div>
 
     <!-- MEMBERS TAB -->
     <div x-show="tab==='members'">
+      <div class="flex items-center justify-between mb-3">
+        <p class="text-xs text-gray-500">QuestLog accounts linked to this community</p>
+        <p id="questlogMemberCount" class="text-xs font-semibold text-indigo-400"></p>
+      </div>
       <div id="membersLoading" class="text-center py-8 text-gray-600">
         <svg class="w-6 h-6 mx-auto animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 12 0 12 12h4z"></path></svg>
       </div>
       <div id="memberGrid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3"></div>
       <div id="membersEmpty" class="hidden text-center py-10">
         <p class="text-gray-500 text-sm">No members found.</p>
-      </div>
-      <div id="membersLoadMore" class="hidden text-center mt-4">
-        <button data-csp-click="loadMembers(true)" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Load more</button>
-      </div>
-    </div>
-
-    <!-- NETWORK TAB -->
-    <div x-show="tab==='network'" class="space-y-5">
-
-      <!-- Owner: connect button + pending requests -->
-      <div id="networkOwnerPanel" class="hidden">
-        <!-- Pending incoming requests -->
-        <div id="networkPendingIn" class="hidden bg-neutral-900 border border-amber-500/20 rounded-2xl p-4 mb-4">
-          <h3 class="text-sm font-semibold text-amber-400 mb-3 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-            Connection Requests
-          </h3>
-          <div id="networkPendingInList" class="space-y-2"></div>
-        </div>
-        <!-- Outgoing pending -->
-        <div id="networkPendingOut" class="hidden bg-neutral-900 border border-neutral-800 rounded-2xl p-4 mb-4">
-          <h3 class="text-sm font-semibold text-gray-400 mb-3">Sent Requests</h3>
-          <div id="networkPendingOutList" class="space-y-2"></div>
-        </div>
-        <!-- Connect button -->
-        <button data-csp-click="openConnectSearch()" class="w-full py-3 border-2 border-dashed border-neutral-700 hover:border-indigo-500/50 rounded-2xl text-sm text-gray-500 hover:text-indigo-400 transition flex items-center justify-center gap-2">
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-          Connect with another community
-        </button>
-      </div>
-
-      <!-- Connect search modal -->
-      <div id="connectModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-        <div class="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-md p-6">
-          <h3 class="text-base font-semibold text-white mb-1">Connect a Community</h3>
-          <p class="text-xs text-gray-500 mb-4">Search for a community to send a connection request. Their owner will need to accept.</p>
-          <input type="text" id="connectSearchInput" placeholder="Search communities..."
-            class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 transition"
-            data-csp-input="searchConnectCommunities(this.value)">
-          <div id="connectSearchResults" class="mt-2 space-y-1 max-h-60 overflow-y-auto"></div>
-          <div id="connectSearchStatus" class="hidden mt-3 text-xs text-center"></div>
-          <button data-csp-click="closeConnectSearch()" class="mt-4 w-full py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Cancel</button>
-        </div>
-      </div>
-
-      <!-- Network loading -->
-      <div id="networkLoading" class="text-center py-8 text-gray-600">
-        <svg class="w-6 h-6 mx-auto animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 12 0 12 12h4z"></path></svg>
-      </div>
-
-      <!-- No connections yet -->
-      <div id="networkEmpty" class="hidden text-center py-10">
-        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-neutral-800 flex items-center justify-center">
-          <svg class="w-7 h-7 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
-        </div>
-        <p class="text-gray-500 text-sm">No connected communities yet.</p>
-        <p class="text-gray-600 text-xs mt-1">Connect with communities you vibe with to share Game Nights, LFG, and posts.</p>
-      </div>
-
-      <!-- Partner feeds -->
-      <div id="networkFeed" class="space-y-6"></div>
-
-    </div>
-
-    <!-- LFG TAB -->
-    <div x-show="tab==='lfg'" class="space-y-3">
-      <div id="lfgLoading" class="text-center py-8 text-gray-600">
-        <svg class="w-6 h-6 mx-auto animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 12 0 12 12h4z"></path></svg>
-      </div>
-      <div id="lfgList" class="space-y-3"></div>
-      <div id="lfgEmpty" class="hidden text-center py-10">
-        <p class="text-gray-500 text-sm">No active LFG groups for this community.</p>
-        <a href="/lfg/create/" class="mt-2 inline-block px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Create LFG Post</a>
-      </div>
-    </div>
-
-    <!-- MEMBERS TAB -->
-    <div x-show="tab==='members'">
-      <div id="membersLoading" class="text-center py-8 text-gray-600">
-        <svg class="w-6 h-6 mx-auto animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 12 0 12 12h4z"></path></svg>
-      </div>
-      <div id="memberGrid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3"></div>
-      <div id="membersEmpty" class="hidden text-center py-10">
-        <p class="text-gray-500 text-sm">No QuestLog members yet.</p>
       </div>
       <div id="membersLoadMore" class="hidden text-center mt-4">
         <button data-csp-click="loadMembers(true)" class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 text-sm rounded-xl transition">Load more</button>
@@ -595,6 +639,8 @@ document.addEventListener('DOMContentLoaded', function() {
   let networkLoaded = false;
   let isOwner = false;
   let isMember = false;
+  let communityHasDiscordBot = false;
+  let communityHasEventWebhook = false;
 
   window.wallLoaded = false;
   window.lfgLoaded = false;
@@ -710,11 +756,18 @@ document.addEventListener('DOMContentLoaded', function() {
       document.getElementById('statActivity').className = 'text-xl font-bold ' + tier.color;
 
       isOwner = c.is_owner;
+      communityHasDiscordBot = !!c.discord_native_events_available;
+      communityHasEventWebhook = !!(
+        c.event_discord_webhook_url || c.discord_webhook_url ||
+        c.event_fluxer_webhook_url || c.fluxer_webhook_url
+      );
 
       // Owner panel
       if (c.is_owner) {
         const panel = document.getElementById('ownerPanel');
         panel.classList.remove('hidden');
+        document.getElementById('ownerDeliveryBtn').classList.remove('hidden');
+        document.getElementById('ownerDeliveryBtn').classList.add('inline-flex');
         document.getElementById('editMemberCount').value = c.member_count || 0;
         const _actTier = ACTIVITY_TIERS[c.activity_level] || { label: 'Unknown', color: 'text-gray-400' };
         const _actEl = document.getElementById('editActivityDisplay');
@@ -727,9 +780,19 @@ document.addEventListener('DOMContentLoaded', function() {
           document.getElementById('memberCountRow').classList.add('hidden');
           document.getElementById('platformSyncHint').classList.remove('hidden');
         }
-        // Populate webhook fields
-        document.getElementById('editDiscordWebhook').value = c.discord_webhook_url || '';
-        document.getElementById('editFluxerWebhook').value = c.fluxer_webhook_url || '';
+        // Populate independent LFG and scheduled-event destinations.
+        document.getElementById('editLfgDiscordWebhook').value = c.lfg_discord_webhook_url || '';
+        document.getElementById('editLfgFluxerWebhook').value = c.lfg_fluxer_webhook_url || '';
+        document.getElementById('editEventDiscordWebhook').value = c.event_discord_webhook_url || c.discord_webhook_url || '';
+        document.getElementById('editEventFluxerWebhook').value = c.event_fluxer_webhook_url || c.fluxer_webhook_url || '';
+        const nativeStatus = document.getElementById('nativeDiscordEventStatus');
+        nativeStatus.textContent = communityHasDiscordBot
+          ? 'Discord Events is available. Scheduled activities can be added to the server Events panel as well as announced in a channel.'
+          : 'Connect the QuestLog bot to this community’s Discord server to create native Discord Events. Webhooks can only post announcement messages.';
+        nativeStatus.className = communityHasDiscordBot
+          ? 'mt-3 rounded-lg border border-green-500/20 bg-green-500/5 px-3 py-2 text-xs text-green-300'
+          : 'mt-3 rounded-lg border border-neutral-800 bg-neutral-900/70 px-3 py-2 text-xs text-gray-500';
+        loadLfgDeliveryHealth();
       }
 
       document.getElementById('loadingState').classList.add('hidden');
@@ -813,7 +876,7 @@ document.addEventListener('DOMContentLoaded', function() {
   };
 
   // ---- Wall composer state ----
-  let wallUploadedImage = null;  // { image_url, thumbnail_url }
+  let wallUploadedImages = [];   // up to four { image_url, thumbnail_url }
   let wallSelectedGif = null;    // { url }
   let wallSelectedGame = null;   // { name, steam_id }
   let wallGifTimeout = null;
@@ -859,7 +922,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   window.wallUpdatePost = function() {
     const content = document.getElementById('wallInput').value.trim();
-    document.getElementById('wallPostBtn').disabled = !content && !wallUploadedImage && !wallSelectedGif;
+    document.getElementById('wallPostBtn').disabled = !content && !wallUploadedImages.length && !wallSelectedGif;
   };
 
   window.wallToggleEmoji = function() {
@@ -945,7 +1008,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   window.wallSelectGif = function(url, preview) {
     wallSelectedGif = { url: url };
-    wallUploadedImage = null;
+    wallUploadedImages = [];
     document.getElementById('wallGifPicker').classList.add('hidden');
     const mp = document.getElementById('wallMediaPreview');
     mp.classList.remove('hidden');
@@ -954,30 +1017,48 @@ document.addEventListener('DOMContentLoaded', function() {
   };
 
   window.wallClearMedia = function() {
-    wallUploadedImage = null;
+    wallUploadedImages = [];
     wallSelectedGif = null;
     const mp = document.getElementById('wallMediaPreview');
     mp.classList.add('hidden'); mp.innerHTML = '';
     wallUpdatePost();
   };
 
+  function wallRenderImagePreviews() {
+    const mp = document.getElementById('wallMediaPreview');
+    if (!wallUploadedImages.length) {
+      mp.classList.add('hidden');
+      mp.innerHTML = '';
+      wallUpdatePost();
+      return;
+    }
+    mp.classList.remove('hidden');
+    mp.innerHTML = '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' + wallUploadedImages.map(function(image, index) {
+      return '<div class="relative"><img src="' + escapeHtml(image.thumbnail_url || image.image_url) + '" class="w-full h-28 object-cover rounded-lg" alt=""><button data-csp-click="wallRemoveImage(' + index + ')" class="absolute top-1 right-1 bg-black/70 rounded-full p-1 hover:bg-red-600 transition" title="Remove image"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
+    }).join('') + '</div><p class="text-[11px] text-gray-500 mt-1.5">' + wallUploadedImages.length + ' of 4 images</p>';
+    wallUpdatePost();
+  }
+
+  window.wallRemoveImage = function(index) {
+    wallUploadedImages.splice(index, 1);
+    wallRenderImagePreviews();
+  };
+
   window.wallHandleImage = async function(input) {
-    const file = input.files[0];
-    if (!file) return;
+    const remaining = Math.max(0, 4 - wallUploadedImages.length);
+    const files = Array.from(input.files || []).slice(0, remaining);
+    if (!files.length) return;
     wallSelectedGif = null;
-    const fd = new FormData();
-    fd.append('image', file);
-    try {
-      const r = await csrfFetch('/api/upload/image/', { method: 'POST', body: fd });
-      const d = await r.json();
-      if (d.success) {
-        wallUploadedImage = d;
-        const mp = document.getElementById('wallMediaPreview');
-        mp.classList.remove('hidden');
-        mp.innerHTML = '<div class="relative inline-block"><img src="' + escapeHtml(d.image_url) + '" class="max-h-40 rounded-lg"><button data-csp-click="wallClearMedia()" class="absolute top-1 right-1 bg-black/60 rounded-full p-1 hover:bg-red-600/80 transition"><svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button></div>';
-        wallUpdatePost();
-      }
-    } catch(e) {}
+    for (const file of files) {
+      const fd = new FormData();
+      fd.append('image', file);
+      try {
+        const r = await csrfFetch('/api/upload/image/', { method: 'POST', body: fd });
+        const d = await r.json();
+        if (r.ok && d.success) wallUploadedImages.push(d);
+      } catch(e) {}
+    }
+    wallRenderImagePreviews();
     input.value = '';
   };
 
@@ -1054,14 +1135,18 @@ document.addEventListener('DOMContentLoaded', function() {
     if (p.game_tag_name) {
       const gameHref = p.game_tag_steam_id
         ? 'https://store.steampowered.com/app/' + p.game_tag_steam_id + '/'
-        : (p.game_tag_igdb_url || ('/ql/lfg/browse/?game=' + encodeURIComponent(p.game_tag_name)));
+        : (p.game_tag_igdb_url || ('/lfg/?game=' + encodeURIComponent(p.game_tag_name)));
       const gameTarget = (p.game_tag_steam_id || p.game_tag_igdb_url) ? ' target="_blank" rel="noopener noreferrer"' : '';
       html += '<div class="mt-2"><a href="' + gameHref + '"' + gameTarget + ' class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 rounded-full text-xs font-medium transition"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg>' + escapeHtml(p.game_tag_name) + '</a></div>';
     }
-    if (p.media_url) {
-      if (p.media_type === 'gif' || p.media_type === 'image') {
-        html += '<div class="mt-3"><img src="' + escapeHtml(p.media_url) + '" class="rounded-xl max-w-full max-h-80 object-contain" loading="lazy" alt=""></div>';
-      }
+    const images = Array.isArray(p.media_urls) ? p.media_urls : [];
+    if (images.length) {
+      const gridClass = images.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
+      html += '<div class="mt-3 grid ' + gridClass + ' gap-1.5">' + images.map(function(image) {
+        return '<img src="' + escapeHtml(image.image_url || image.thumbnail_url || '') + '" class="rounded-xl w-full max-h-80 object-cover" loading="lazy" alt="">';
+      }).join('') + '</div>';
+    } else if (p.media_url && p.media_type === 'gif') {
+      html += '<div class="mt-3"><img src="' + escapeHtml(p.media_url) + '" class="rounded-xl max-w-full max-h-80 object-contain" loading="lazy" alt=""></div>';
     }
     return html;
   }
@@ -1449,13 +1534,13 @@ document.addEventListener('DOMContentLoaded', function() {
   window.submitWallPost = async function() {
     const input = document.getElementById('wallInput');
     const content = input.value.trim();
-    if (!content && !wallUploadedImage && !wallSelectedGif) return;
+    if (!content && !wallUploadedImages.length && !wallSelectedGif) return;
     const btn = document.getElementById('wallPostBtn');
     btn.disabled = true;
     const body = {};
     if (content) body.content = content;
     if (wallSelectedGif) body.gif_url = wallSelectedGif.url;
-    if (wallUploadedImage) body.image_url = wallUploadedImage.image_url;
+    if (wallUploadedImages.length) body.media_urls = wallUploadedImages;
     if (wallSelectedGame) {
       body.game_tag_name = wallSelectedGame.name;
       if (wallSelectedGame.steam_id) body.game_tag_steam_id = wallSelectedGame.steam_id;
@@ -1530,6 +1615,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // ---- LFG ----
   window.loadLFG = async function() {
+    window.lfgLoaded = true;
+    document.getElementById('lfgList').innerHTML = '';
+    document.getElementById('lfgEmpty').classList.add('hidden');
     document.getElementById('lfgLoading').classList.remove('hidden');
     try {
       const r = await csrfFetch('/api/lfg/?community_id=' + communityId + '&limit=20');
@@ -1571,6 +1659,7 @@ document.addEventListener('DOMContentLoaded', function() {
       document.getElementById('membersLoading').classList.add('hidden');
       if (!r.ok) return;
       const d = await r.json();
+      document.getElementById('questlogMemberCount').textContent = (d.total || 0).toLocaleString() + ' linked';
       if (!d.members.length && membersPage === 1) {
         document.getElementById('membersEmpty').classList.remove('hidden');
         return;
@@ -1610,6 +1699,19 @@ document.addEventListener('DOMContentLoaded', function() {
     return 'In ' + Math.floor(diff / 86400) + 'd';
   }
 
+  const COMMUNITY_ACTIVITY_LABELS = {
+    game_night: 'Game Night', movie_night: 'Movie Night', watch_party: 'Watch Party',
+    raid: 'Raid / Tournament', community_meetup: 'Community Meetup',
+    workshop: 'Workshop / Help Session', other: 'Other Community Event'
+  };
+
+  function eventActivityOptions(selected) {
+    return Object.keys(COMMUNITY_ACTIVITY_LABELS).map(function(value) {
+      return '<option value="' + value + '"' + (selected === value ? ' selected' : '') + '>'
+        + COMMUNITY_ACTIVITY_LABELS[value] + '</option>';
+    }).join('');
+  }
+
   function buildEventCard(ev) {
     const el = document.createElement('div');
     el.id = 'event-' + ev.id;
@@ -1621,6 +1723,14 @@ document.addEventListener('DOMContentLoaded', function() {
     const pastLabel = ev.is_past ? '<span class="text-xs text-gray-500 ml-2">(Ended)</span>' : '';
     const countdown = ev.is_past ? '' : '<span class="text-xs text-indigo-400 font-medium">' + escapeHtml(eventCountdown(ev.starts_at)) + '</span>';
     const gameLabel = ev.game_tag_name ? '<span class="text-xs text-gray-500">' + escapeHtml(ev.game_tag_name) + '</span>' : '';
+    const activityLabel = '<span class="inline-flex items-center rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold text-indigo-300">' + escapeHtml(ev.activity_label || 'Community Event') + '</span>';
+    const discordLabel = ev.discord_sync_status === 'synced'
+      ? '<span class="inline-flex items-center gap-1 rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold text-blue-300"><i class="fab fa-discord"></i> Discord Event</span>'
+      : (ev.create_discord_event && ev.discord_sync_status === 'failed'
+        ? (ev.can_manage
+          ? '<button type="button" data-csp-click="retryDiscordEvent(' + ev.id + ')" class="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-300 hover:bg-red-500/20" title="' + escapeHtml(ev.discord_sync_error || 'Discord sync failed') + '"><i class="fab fa-discord"></i> Retry Discord</button>'
+          : '<span class="text-[10px] text-red-400" title="' + escapeHtml(ev.discord_sync_error || 'Discord sync failed') + '">Discord sync failed</span>')
+        : '');
     const RECUR_LABELS = { weekly: 'Weekly', biweekly: 'Every 2 weeks', monthly: 'Monthly' };
     const recurLabel = (ev.recurrence && ev.recurrence !== 'none')
       ? '<span class="inline-flex items-center gap-1 text-xs text-purple-400 font-medium px-1.5 py-0.5 bg-purple-500/10 rounded-full"><svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>' + (RECUR_LABELS[ev.recurrence] || ev.recurrence) + '</span>'
@@ -1655,6 +1765,11 @@ document.addEventListener('DOMContentLoaded', function() {
       ? '<div id="ev-edit-' + ev.id + '" class="hidden mt-4 bg-neutral-800 border border-indigo-700/40 rounded-xl p-4 space-y-3">'
           + '<p class="text-xs font-bold text-indigo-400 uppercase tracking-wider flex items-center gap-1.5"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>Editing Event</p>'
           + '<div class="grid grid-cols-2 gap-3">'
+            + '<div><label class="text-xs text-gray-400 mb-1 block">Activity</label>'
+              + '<select id="ev-edit-type-' + ev.id + '" class="w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition">'
+              + eventActivityOptions(ev.activity_type || 'game_night') + '</select></div>'
+            + '<div><label class="text-xs text-gray-400 mb-1 block">Location</label>'
+              + '<input id="ev-edit-location-' + ev.id + '" type="text" maxlength="100" value="' + escapeHtml(ev.location || '') + '" class="w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition"></div>'
             + '<div class="col-span-2"><label class="text-xs text-gray-400 mb-1 block">Title</label>'
               + '<input id="ev-edit-title-' + ev.id + '" type="text" maxlength="200" value="' + escapeHtml(ev.title) + '" class="w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition"></div>'
             + '<div><label class="text-xs text-gray-400 mb-1 block">Date & Time</label>'
@@ -1690,7 +1805,7 @@ document.addEventListener('DOMContentLoaded', function() {
       + '<div class="flex-1 min-w-0">'
         + '<div class="flex items-center gap-2 flex-wrap">'
           + '<p id="ev-title-' + ev.id + '" class="text-sm font-semibold text-white">' + escapeHtml(ev.title) + pastLabel + '</p>'
-          + countdown + recurLabel
+          + activityLabel + countdown + recurLabel + discordLabel
         + '</div>'
         + '<div class="flex items-center gap-2 mt-1 flex-wrap">'
           + '<span id="ev-date-' + ev.id + '" class="text-xs text-gray-500">' + escapeHtml(formatEventDate(ev.starts_at)) + ' - ' + ev.duration_mins + ' min</span>'
@@ -1733,6 +1848,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const editedGame = _editEvGameSelected[eventId];
     const payload = {
       title: title,
+      activity_type: document.getElementById('ev-edit-type-' + eventId).value,
+      location: document.getElementById('ev-edit-location-' + eventId).value.trim(),
       description: document.getElementById('ev-edit-desc-' + eventId).value.trim(),
       game_tag_name: document.getElementById('ev-edit-game-' + eventId).value.trim(),
       game_tag_steam_id: editedGame ? (editedGame.steam_id || null) : null,
@@ -1772,6 +1889,7 @@ document.addEventListener('DOMContentLoaded', function() {
       }
       closeEditEvent(eventId);
       errEl.classList.add('hidden');
+      loadEvents();
     } catch(e) { errEl.textContent = 'Request failed.'; errEl.classList.remove('hidden'); }
   };
 
@@ -1846,6 +1964,28 @@ document.addEventListener('DOMContentLoaded', function() {
     } catch(e) {}
   };
 
+  window.retryDiscordEvent = async function(eventId) {
+    try {
+      const r = await csrfFetch('/api/communities/' + communityId + '/events/' + eventId + '/', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ retry_discord: true }),
+      });
+      const d = await r.json();
+      if (!r.ok) {
+        alert(d.error || 'Discord could not create this event.');
+        return;
+      }
+      const failed = (d.discord_events || []).find(function(result) { return result && !result.ok; });
+      if (failed) {
+        alert(failed.error || 'Discord could not create this event. Check the bot’s Create Events permission.');
+      }
+      loadEvents();
+    } catch (e) {
+      alert('QuestLog could not retry Discord right now.');
+    }
+  };
+
   function _removeEventEl(eventId) {
     const el = document.getElementById('event-' + eventId);
     if (el) el.remove();
@@ -1862,8 +2002,15 @@ document.addEventListener('DOMContentLoaded', function() {
       const r = await csrfFetch('/api/communities/' + communityId + '/events/' + eventId + '/', {
         method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}),
       });
-      if (r.ok) _removeEventEl(eventId);
-    } catch(e) {}
+      const d = await r.json();
+      if (r.ok) {
+        _removeEventEl(eventId);
+      } else {
+        alert(d.error || 'QuestLog could not remove this event from Discord. The event was not cancelled.');
+      }
+    } catch(e) {
+      alert('QuestLog could not cancel this event right now.');
+    }
   };
 
   window.cancelEventSeries = async function(eventId) {
@@ -1872,24 +2019,39 @@ document.addEventListener('DOMContentLoaded', function() {
       const r = await csrfFetch('/api/communities/' + communityId + '/events/' + eventId + '/', {
         method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cancel_series: true }),
       });
+      const d = await r.json();
       if (r.ok) {
         // Remove all event cards from the list (all siblings share the series)
         const list = document.getElementById('eventsList');
         if (list) list.innerHTML = '';
         document.getElementById('eventsSection').classList.add('hidden');
         if (!isOwner) document.getElementById('gameNightsHeader').classList.add('hidden');
+      } else {
+        alert(d.error || 'QuestLog could not remove this event series from Discord. The series was not cancelled.');
       }
-    } catch(e) {}
+    } catch(e) {
+      alert('QuestLog could not cancel this event series right now.');
+    }
   };
 
   window.openCreateEvent = function() {
     document.getElementById('createEventModal').classList.remove('hidden');
     document.getElementById('createEventError').classList.add('hidden');
     document.getElementById('createEventError').textContent = '';
-    // Set min datetime to now
+    // Leave enough room for Discord to accept and publish a native event.
     const now = new Date();
+    now.setMinutes(now.getMinutes() + 5);
     now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
     document.getElementById('evDate').min = now.toISOString().slice(0, 16);
+    document.getElementById('evDiscordNative').checked = communityHasDiscordBot;
+    document.getElementById('evDiscordNative').disabled = !communityHasDiscordBot;
+    document.getElementById('evWebhook').checked = communityHasEventWebhook;
+    document.getElementById('evDiscordNativeHelp').textContent = communityHasDiscordBot
+      ? 'Adds the activity to Discord’s server Events panel.'
+      : 'Connect the QuestLog bot with Create Events permission first.';
+    if (!document.getElementById('evLocation').value) {
+      document.getElementById('evLocation').value = 'Community Discord';
+    }
   };
 
   window.closeCreateEvent = function() {
@@ -1905,13 +2067,17 @@ document.addEventListener('DOMContentLoaded', function() {
     if (!dateVal) { errEl.textContent = 'Date and time are required.'; errEl.classList.remove('hidden'); return; }
 
     const startsAt = Math.floor(new Date(dateVal).getTime() / 1000);
-    if (isNaN(startsAt) || startsAt < Math.floor(Date.now() / 1000) - 300) {
+    const discordNative = document.getElementById('evDiscordNative').checked;
+    const minimumStart = Math.floor(Date.now() / 1000) + (discordNative ? 60 : 0);
+    if (isNaN(startsAt) || startsAt < minimumStart) {
       errEl.textContent = 'Date must be in the future.'; errEl.classList.remove('hidden'); return;
     }
 
     const payload = {
       title: title,
+      activity_type: document.getElementById('evActivityType').value,
       description: document.getElementById('evDesc').value.trim(),
+      location: document.getElementById('evLocation').value.trim(),
       game_tag_name: document.getElementById('evGame').value.trim(),
       game_tag_steam_id: _evGameSelected ? (_evGameSelected.steam_id || null) : null,
       starts_at: startsAt,
@@ -1919,6 +2085,7 @@ document.addEventListener('DOMContentLoaded', function() {
       max_attendees: parseInt(document.getElementById('evMax').value) || null,
       recurrence: document.getElementById('evRecurrence').value,
       send_webhook: document.getElementById('evWebhook').checked,
+      create_discord_event: discordNative,
     };
 
     try {
@@ -1935,10 +2102,17 @@ document.addEventListener('DOMContentLoaded', function() {
       document.getElementById('evDesc').value = '';
       document.getElementById('evMax').value = '';
       document.getElementById('evRecurrence').value = 'none';
-      document.getElementById('evWebhook').checked = false;
+      document.getElementById('evActivityType').value = 'game_night';
+      document.getElementById('evLocation').value = '';
+      document.getElementById('evWebhook').checked = communityHasEventWebhook;
+      document.getElementById('evDiscordNative').checked = communityHasDiscordBot;
       evClearGame();
       // Reload events - header already visible, section will appear with events
       loadEvents();
+      const discordFailure = (d.discord_events || []).find(function(result) { return result && !result.ok; });
+      if (discordFailure) {
+        alert('The activity is scheduled on QuestLog, but Discord could not add it to the server Events panel. ' + (discordFailure.error || 'Check the bot’s Create Events permission.'));
+      }
     } catch(e) {
       errEl.textContent = 'Request failed.'; errEl.classList.remove('hidden');
     }
@@ -2060,7 +2234,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // ---- Owner panel sub-tabs ----
   window.switchOwnerTab = function(tab) {
-    const tabs = ['settings', 'integrations'];
+    const tabs = ['settings', 'integrations', 'lfgsetup'];
     tabs.forEach(function(t) {
       const btn = document.getElementById('ownerTab' + t.charAt(0).toUpperCase() + t.slice(1));
       const sub = document.getElementById('ownerSub' + t.charAt(0).toUpperCase() + t.slice(1));
@@ -2072,11 +2246,462 @@ document.addEventListener('DOMContentLoaded', function() {
         sub.classList.add('hidden');
       }
     });
+    if (tab === 'integrations') loadLfgDeliveryHealth();
+    if (tab === 'lfgsetup') loadLfgSchemas();
+  };
+
+  window.openOwnerIntegrations = function() {
+    switchOwnerTab('integrations');
+    setTimeout(function() {
+      document.getElementById('ownerPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 0);
+  };
+
+  // ---- Unified LFG setup ----
+  let lfgSchemaGames = [];
+  let activeLfgSchema = null;
+  let selectedLfgSchemaGame = null;
+  let lfgSchemaSearchTimer = null;
+
+  function lfgSchemaIdentity(game) {
+    return String((game && (game.game_key || game.game_name)) || '').trim().toLowerCase();
+  }
+
+  function updateLfgSchemaActionLabels() {
+    const name = activeLfgSchema ? activeLfgSchema.game_name : '';
+    const save = document.getElementById('saveLfgSchemaButton');
+    const reset = document.getElementById('resetLfgSchemaButton');
+    if (save) {
+      save.textContent = name ? 'Save ' + name + ' Setup' : 'Save LFG Setup';
+      save.disabled = !name;
+    }
+    if (reset) {
+      reset.textContent = name ? 'Use QuestLog Default for ' + name : 'Use QuestLog Default';
+      reset.disabled = !name;
+    }
+  }
+
+  function rebuildLfgSchemaPicker(preferredIdentity) {
+    const picker = document.getElementById('lfgSchemaGame');
+    picker.innerHTML = lfgSchemaGames.length
+      ? lfgSchemaGames.map((game, index) => '<option value="' + index + '">' + escapeHtml(game.game_name) + ' · ' + (game.source === 'new' ? 'new' : 'v' + game.version) + '</option>').join('')
+      : '<option value="">No community game setups yet</option>';
+    let selectedIndex = lfgSchemaGames.findIndex(game => lfgSchemaIdentity(game) === preferredIdentity);
+    if (selectedIndex < 0) selectedIndex = lfgSchemaGames.length ? 0 : -1;
+    activeLfgSchema = selectedIndex >= 0 ? lfgSchemaGames[selectedIndex] : null;
+    picker.value = selectedIndex >= 0 ? String(selectedIndex) : '';
+    renderLfgSchemaEditor();
+  }
+
+  function activeLfgSchemaMatchesPicker() {
+    const picker = document.getElementById('lfgSchemaGame');
+    const selected = lfgSchemaGames[parseInt(picker.value)];
+    return Boolean(
+      activeLfgSchema && selected
+      && lfgSchemaIdentity(activeLfgSchema) === lfgSchemaIdentity(selected)
+    );
+  }
+
+  function lfgSchemaPlatformList(value) {
+    if (Array.isArray(value)) return value.map(item => String(item).trim()).filter(Boolean);
+    return String(value || '').split(',').map(item => item.trim()).filter(Boolean);
+  }
+
+  window.searchLfgSchemaGames = function(query) {
+    clearTimeout(lfgSchemaSearchTimer);
+    const results = document.getElementById('lfgSchemaSearchResults');
+    const normalized = String(query || '').trim();
+    if (selectedLfgSchemaGame && selectedLfgSchemaGame.name !== normalized) {
+      selectedLfgSchemaGame = null;
+      document.getElementById('lfgSchemaSelectedGame').classList.add('hidden');
+      document.getElementById('lfgSchemaSelectedGame').classList.remove('flex');
+    }
+    if (normalized.length < 2) {
+      results.classList.add('hidden');
+      results.innerHTML = '';
+      return;
+    }
+    results.classList.remove('hidden');
+    results.innerHTML = '<p class="px-3 py-2.5 text-xs text-gray-500"><i class="fas fa-spinner fa-spin mr-1"></i>Searching IGDB...</p>';
+    lfgSchemaSearchTimer = setTimeout(function() {
+      fetch('/api/igdb/search/?q=' + encodeURIComponent(normalized) + '&limit=8', {credentials: 'same-origin'})
+        .then(function(response) { return response.json(); })
+        .then(function(data) {
+          const games = data.games || data.results || [];
+          results.innerHTML = '';
+          games.forEach(function(game) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'flex w-full items-center gap-3 border-b border-neutral-800 px-3 py-2.5 text-left transition last:border-0 hover:bg-neutral-800';
+            const platforms = lfgSchemaPlatformList(game.platforms).join(', ');
+            button.innerHTML = (game.cover_url
+              ? '<img src="' + escapeHtml(game.cover_url) + '" class="h-14 w-10 flex-shrink-0 rounded object-cover" alt="">'
+              : '<div class="flex h-14 w-10 flex-shrink-0 items-center justify-center rounded bg-neutral-800 text-gray-600"><i class="fas fa-gamepad"></i></div>')
+              + '<span class="min-w-0"><span class="block truncate text-sm font-medium text-white">' + escapeHtml(game.name || '') + '</span>'
+              + '<span class="block truncate text-xs text-gray-500">' + escapeHtml(platforms || 'Platforms unavailable')
+              + (game.release_year ? ' (' + escapeHtml(String(game.release_year)) + ')' : '') + '</span></span>';
+            button.addEventListener('mousedown', function(event) {
+              event.preventDefault();
+              selectLfgSchemaGameResult(game);
+            });
+            results.appendChild(button);
+          });
+          const custom = document.createElement('button');
+          custom.type = 'button';
+          custom.className = 'w-full border-t border-neutral-700 px-3 py-2.5 text-left text-xs text-gray-400 hover:bg-neutral-800 hover:text-white';
+          custom.textContent = games.length ? 'Game not listed? Use "' + normalized + '" as a custom game' : 'No IGDB match. Use "' + normalized + '" as a custom game';
+          custom.addEventListener('mousedown', function(event) {
+            event.preventDefault();
+            selectLfgSchemaGameResult({name: normalized, source: 'custom'});
+          });
+          results.appendChild(custom);
+        })
+        .catch(function() {
+          results.innerHTML = '<p class="px-3 py-2.5 text-xs text-red-400">IGDB search failed. Please try again.</p>';
+        });
+    }, 300);
+  };
+
+  window.selectLfgSchemaGameResult = function(game) {
+    selectedLfgSchemaGame = game;
+    const input = document.getElementById('lfgSchemaNewGame');
+    const results = document.getElementById('lfgSchemaSearchResults');
+    const selected = document.getElementById('lfgSchemaSelectedGame');
+    const cover = document.getElementById('lfgSchemaSelectedCover');
+    const fallback = document.getElementById('lfgSchemaSelectedCoverFallback');
+    input.value = game.name || '';
+    results.classList.add('hidden');
+    document.getElementById('lfgSchemaSelectedName').textContent = game.name || '';
+    document.getElementById('lfgSchemaSelectedPlatforms').textContent = game.source === 'custom'
+      ? 'Custom game without IGDB metadata'
+      : (lfgSchemaPlatformList(game.platforms).join(', ') || 'IGDB game');
+    if (game.cover_url) {
+      cover.src = game.cover_url;
+      cover.classList.remove('hidden');
+      fallback.classList.add('hidden');
+    } else {
+      cover.removeAttribute('src');
+      cover.classList.add('hidden');
+      fallback.classList.remove('hidden');
+    }
+    selected.classList.remove('hidden');
+    selected.classList.add('flex');
+  };
+
+  window.clearLfgSchemaGameSelection = function() {
+    selectedLfgSchemaGame = null;
+    document.getElementById('lfgSchemaNewGame').value = '';
+    const selected = document.getElementById('lfgSchemaSelectedGame');
+    selected.classList.add('hidden');
+    selected.classList.remove('flex');
+    document.getElementById('lfgSchemaNewGame').focus();
+  };
+
+  window.loadLfgSchemas = async function(preferredIdentity) {
+    if (!isOwner) return;
+    const editor = document.getElementById('lfgSchemaEditor');
+    const keepIdentity = String(preferredIdentity || lfgSchemaIdentity(activeLfgSchema)).toLowerCase();
+    try {
+      const response = await fetch('/api/communities/' + communityId + '/lfg-schemas/', {credentials: 'same-origin'});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load LFG setup.');
+      lfgSchemaGames = data.games || [];
+      rebuildLfgSchemaPicker(keepIdentity);
+    } catch (error) {
+      editor.innerHTML = '<p class="text-xs text-red-400">' + escapeHtml(error.message) + '</p>';
+    }
+  };
+
+  window.selectLfgSchemaGame = function(value) {
+    activeLfgSchema = lfgSchemaGames[parseInt(value)] || null;
+    renderLfgSchemaEditor();
+  };
+
+  window.startLfgSchemaGame = function() {
+    const input = document.getElementById('lfgSchemaNewGame');
+    const gameName = (input.value || '').trim();
+    const status = document.getElementById('lfgSchemaStatus');
+    if (!gameName) {
+      status.textContent = 'Enter a game name first.';
+      status.className = 'text-xs text-amber-300';
+      input.focus();
+      return;
+    }
+    if (!selectedLfgSchemaGame || selectedLfgSchemaGame.name !== gameName) {
+      status.textContent = 'Select a result from IGDB, or choose the custom game option.';
+      status.className = 'text-xs text-amber-300';
+      searchLfgSchemaGames(gameName);
+      return;
+    }
+    const existingIndex = lfgSchemaGames.findIndex(game => game.game_name.toLowerCase() === gameName.toLowerCase());
+    if (existingIndex >= 0) {
+      document.getElementById('lfgSchemaGame').value = String(existingIndex);
+      selectLfgSchemaGame(String(existingIndex));
+      clearLfgSchemaGameSelection();
+      status.textContent = 'That game already has a setup.';
+      status.className = 'text-xs text-gray-400';
+      return;
+    }
+    const catalogGame = selectedLfgSchemaGame;
+    const platforms = lfgSchemaPlatformList(catalogGame.platforms);
+    activeLfgSchema = {
+      id: null,
+      community_id: communityId,
+      game_key: gameName,
+      game_name: gameName,
+      version: 1,
+      source: 'new',
+      schema: {
+        version: 1,
+        game_name: gameName,
+        member_fields: [],
+        group_fields: [],
+        roster_slots: [],
+        rank_requirement: {enabled: false, label: 'Rank', min: 1, max: 999},
+        group_size: {default: 4, maximum: 40, activity_presets: {}},
+        game_metadata: {
+          source: catalogGame.source === 'custom' ? 'custom' : 'igdb',
+          igdb_id: catalogGame.id ? String(catalogGame.id) : null,
+          igdb_slug: catalogGame.slug || '',
+          cover_url: catalogGame.cover_url || '',
+          platforms: platforms,
+          release_year: catalogGame.release_year || null,
+          steam_app_id: catalogGame.steam_id ? String(catalogGame.steam_id) : null,
+          game_modes: Array.isArray(catalogGame.game_modes) ? catalogGame.game_modes : [],
+        },
+      },
+    };
+    lfgSchemaGames.push(activeLfgSchema);
+    rebuildLfgSchemaPicker(lfgSchemaIdentity(activeLfgSchema));
+    clearLfgSchemaGameSelection();
+    status.textContent = 'New setup started. Add questions or roster slots, then save.';
+    status.className = 'text-xs text-indigo-300';
+    renderLfgSchemaEditor();
+  };
+
+  function lfgFieldCard(field, scope, index) {
+    const choices = field.choices;
+    const simple = Array.isArray(choices) && choices.every(choice => typeof choice === 'string' || (choice && !choice.role));
+    const choiceText = simple ? choices.map(choice => typeof choice === 'string' ? choice : choice.value).join(', ') : '';
+    const preserved = choices && !simple
+      ? '<p class="mt-2 text-[11px] text-amber-300">Conditional choices or role mappings are preserved. This simple editor will not flatten them.</p>' : '';
+    return '<div class="rounded-xl border border-neutral-800 bg-neutral-950/50 p-3">'
+      + '<div class="grid gap-2 sm:grid-cols-[1fr_150px_auto]">'
+      + '<input value="' + escapeHtml(field.label || '') + '" data-csp-change="updateLfgField(\'' + scope + '\',' + index + ',\'label\',this.value)" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white" aria-label="Question label">'
+      + '<select data-csp-change="updateLfgField(\'' + scope + '\',' + index + ',\'input\',this.value)" class="rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-2 text-xs text-white">'
+      + ['select','multi_select','text','number','ffxiv_job'].map(type => '<option value="' + type + '"' + (field.input === type ? ' selected' : '') + '>' + type.replace('_',' ') + '</option>').join('') + '</select>'
+      + '<button type="button" data-csp-click="removeLfgField(\'' + scope + '\',' + index + ')" class="rounded-lg px-3 py-2 text-xs text-red-300">Remove</button></div>'
+      + (simple ? '<input value="' + escapeHtml(choiceText) + '" data-csp-change="updateLfgFieldChoices(\'' + scope + '\',' + index + ',this.value)" class="mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs text-gray-200" placeholder="Choices separated by commas">' : '')
+      + preserved + '</div>';
+  }
+
+  function lfgSchemaGameMetadataCard(schema) {
+    const metadata = schema.game_metadata || {};
+    if (!metadata.source) return '';
+    const platforms = lfgSchemaPlatformList(metadata.platforms).join(', ');
+    const details = [platforms, metadata.release_year ? String(metadata.release_year) : ''].filter(Boolean).join(' · ');
+    return '<section class="flex items-center gap-3 rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-3">'
+      + (metadata.cover_url
+        ? '<img src="' + escapeHtml(metadata.cover_url) + '" class="h-16 w-12 flex-shrink-0 rounded object-cover" alt="">'
+        : '<div class="flex h-16 w-12 flex-shrink-0 items-center justify-center rounded bg-neutral-800 text-gray-600"><i class="fas fa-gamepad"></i></div>')
+      + '<div class="min-w-0"><p class="truncate text-sm font-semibold text-white">' + escapeHtml(schema.game_name || activeLfgSchema.game_name) + '</p>'
+      + '<p class="truncate text-xs text-gray-500">' + escapeHtml(details || (metadata.source === 'igdb' ? 'IGDB game' : 'Custom game')) + '</p>'
+      + (metadata.igdb_id ? '<p class="mt-1 text-[11px] text-indigo-300">IGDB #' + escapeHtml(String(metadata.igdb_id)) + '</p>' : '')
+      + '</div></section>';
+  }
+
+  window.renderLfgSchemaEditor = function() {
+    const editor = document.getElementById('lfgSchemaEditor');
+    updateLfgSchemaActionLabels();
+    if (!activeLfgSchema) {
+      editor.innerHTML = '<div class="rounded-xl border border-neutral-800 p-4 text-xs text-gray-500">Community game setups will appear here after the Warden import or after a game is added to this community.</div>';
+      return;
+    }
+    const schema = activeLfgSchema.schema;
+    const member = schema.member_fields || [];
+    const group = schema.group_fields || [];
+    const slots = schema.roster_slots || [];
+    editor.innerHTML = lfgSchemaGameMetadataCard(schema)
+      + '<section><div class="mb-2"><p class="text-xs font-bold uppercase tracking-wider text-cyan-300">Player questions</p><p class="text-[11px] text-gray-500">Each player answers these for themselves.</p></div><div class="space-y-2">'
+      + (member.map((field, index) => lfgFieldCard(field, 'member', index)).join('') || '<p class="text-xs text-gray-600">None</p>') + '</div></section>'
+      + '<section><div class="mb-2"><p class="text-xs font-bold uppercase tracking-wider text-purple-300">Group details</p><p class="text-[11px] text-gray-500">Answered once for the whole LFG.</p></div><div class="space-y-2">'
+      + (group.map((field, index) => lfgFieldCard(field, 'group', index)).join('') || '<p class="text-xs text-gray-600">None</p>') + '</div></section>'
+      + '<section><div class="mb-2"><p class="text-xs font-bold uppercase tracking-wider text-amber-300">Roster slots</p><p class="text-[11px] text-gray-500">Optional. Leave empty for games without fixed roles.</p></div><div class="grid gap-2 sm:grid-cols-2">'
+      + (slots.map((slot, index) => '<div class="flex gap-2 rounded-xl border border-neutral-800 bg-neutral-950/50 p-3"><input value="' + escapeHtml(slot.label || '') + '" data-csp-change="updateLfgSlot(' + index + ',\'label\',this.value)" class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white"><input type="number" min="0" max="40" value="' + (slot.capacity || 0) + '" data-csp-change="updateLfgSlot(' + index + ',\'capacity\',this.value)" class="w-20 rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-2 text-sm text-white"><button type="button" data-csp-click="removeLfgSlot(' + index + ')" class="text-xs text-red-300">×</button></div>').join('') || '<p class="text-xs text-gray-600">No roster roles</p>') + '</div></section>';
+  };
+
+  window.updateLfgField = function(scope, index, key, value) {
+    const fields = activeLfgSchema.schema[scope === 'member' ? 'member_fields' : 'group_fields'];
+    fields[index][key] = value;
+  };
+  window.updateLfgFieldChoices = function(scope, index, value) {
+    const fields = activeLfgSchema.schema[scope === 'member' ? 'member_fields' : 'group_fields'];
+    fields[index].choices = value.split(',').map(choice => choice.trim()).filter(Boolean).map(choice => ({value: choice, label: choice}));
+  };
+  window.removeLfgField = function(scope, index) {
+    activeLfgSchema.schema[scope === 'member' ? 'member_fields' : 'group_fields'].splice(index, 1);
+    renderLfgSchemaEditor();
+  };
+  window.addLfgSchemaField = function(scope) {
+    if (!activeLfgSchema) return;
+    const fields = activeLfgSchema.schema[scope === 'member' ? 'member_fields' : 'group_fields'];
+    const number = fields.length + 1;
+    fields.push({key: scope + '-field-' + number, legacy_key: 'New question', label: 'New question', scope: scope, input: 'text', required: false});
+    renderLfgSchemaEditor();
+  };
+  window.updateLfgSlot = function(index, key, value) {
+    activeLfgSchema.schema.roster_slots[index][key] = key === 'capacity' ? parseInt(value || '0') : value;
+  };
+  window.removeLfgSlot = function(index) { activeLfgSchema.schema.roster_slots.splice(index, 1); renderLfgSchemaEditor(); };
+  window.addLfgRosterSlot = function() {
+    if (!activeLfgSchema) return;
+    const slots = activeLfgSchema.schema.roster_slots;
+    slots.push({slot: 'role-' + (slots.length + 1), label: 'New role', color: 'gray', icon: 'user', capacity: 1});
+    renderLfgSchemaEditor();
+  };
+  window.saveLfgSchema = async function() {
+    if (!activeLfgSchema) return;
+    const status = document.getElementById('lfgSchemaStatus');
+    if (!activeLfgSchemaMatchesPicker()) {
+      status.textContent = 'The selected game changed. Select the game again before saving.';
+      status.className = 'text-xs text-red-400';
+      return;
+    }
+    const target = activeLfgSchema;
+    status.textContent = 'Saving ' + target.game_name + '...';
+    const response = await csrfFetch('/api/communities/' + communityId + '/lfg-schemas/', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({game_name:target.game_name, game_key:target.game_key, schema_id:target.id, base_checksum:target.checksum || null, schema:target.schema})});
+    const data = await response.json();
+    status.textContent = response.ok ? target.game_name + ' saved as version ' + data.version + '.' : (data.error || 'Save failed.');
+    status.className = response.ok ? 'text-xs text-green-400' : 'text-xs text-red-400';
+    if (response.ok) loadLfgSchemas(data.game_key);
+  };
+
+  async function showQuestLogDefaultFor(target) {
+    const response = await fetch('/api/lfg/schema/?game_name=' + encodeURIComponent(target.game_name), {credentials:'same-origin'});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not load the QuestLog default.');
+    const metadata = target.schema && target.schema.game_metadata;
+    const schema = data.schema;
+    if (metadata && !schema.game_metadata) schema.game_metadata = metadata;
+    const draft = {
+      id: null,
+      community_id: null,
+      game_key: data.game_key || target.game_key,
+      game_name: target.game_name,
+      version: schema.version || 1,
+      checksum: data.checksum,
+      source: 'questlog_default',
+      schema: schema,
+    };
+    const identity = lfgSchemaIdentity(draft);
+    const existingIndex = lfgSchemaGames.findIndex(game => lfgSchemaIdentity(game) === identity);
+    if (existingIndex >= 0) lfgSchemaGames[existingIndex] = draft;
+    else lfgSchemaGames.push(draft);
+    rebuildLfgSchemaPicker(identity);
+  }
+
+  window.resetLfgSchema = async function() {
+    if (!activeLfgSchema) return;
+    const status = document.getElementById('lfgSchemaStatus');
+    if (!activeLfgSchemaMatchesPicker()) {
+      status.textContent = 'The selected game changed. Select the game again before loading defaults.';
+      status.className = 'text-xs text-red-400';
+      return;
+    }
+    const target = activeLfgSchema;
+    try {
+      if (target.id) {
+        if (!confirm('Remove the community setup for ' + target.game_name + ' and use the QuestLog default?')) return;
+        const response = await csrfFetch('/api/communities/' + communityId + '/lfg-schemas/', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'reset', game_name:target.game_name, game_key:target.game_key, schema_id:target.id, base_checksum:target.checksum || null})});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Reset failed.');
+        await loadLfgSchemas(target.game_key);
+      }
+      await showQuestLogDefaultFor(target);
+      status.textContent = 'QuestLog defaults loaded for ' + target.game_name + '. Add or change questions, then save only if you want a community override.';
+      status.className = 'text-xs text-green-400';
+    } catch (error) {
+      status.textContent = error.message || 'Could not load the QuestLog default.';
+      status.className = 'text-xs text-red-400';
+    }
   };
 
   // ---- Integrations ----
-  window.testWebhook = async function(platform) {
-    const field = platform === 'discord' ? 'editDiscordWebhook' : 'editFluxerWebhook';
+  window.loadLfgDeliveryHealth = async function() {
+    const container = document.getElementById('lfgDeliveryHealth');
+    if (!container || !isOwner) return;
+    container.innerHTML = '<p class="text-xs text-gray-500"><i class="fas fa-spinner fa-spin mr-1"></i>Checking delivery...</p>';
+    try {
+      const response = await fetch('/api/communities/' + communityId + '/lfg-delivery-status/', {
+        credentials: 'same-origin',
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load delivery status.');
+      if (!data.jobs || !data.jobs.length) {
+        container.innerHTML = '<p class="text-xs text-gray-600">No LFG deliveries yet. The first community LFG will show here.</p>';
+        return;
+      }
+      const statusMeta = {
+        delivered: {label: 'Delivered', badge: 'border-green-500/20 bg-green-500/10 text-green-300'},
+        pending: {label: 'Pending', badge: 'border-amber-500/20 bg-amber-500/10 text-amber-300'},
+        queued: {label: 'Queued for bot', badge: 'border-cyan-500/20 bg-cyan-500/10 text-cyan-300'},
+        processing: {label: 'Sending', badge: 'border-cyan-500/20 bg-cyan-500/10 text-cyan-300'},
+        retrying: {label: 'Retrying', badge: 'border-amber-500/20 bg-amber-500/10 text-amber-300'},
+        fallback: {label: 'Switched to webhook', badge: 'border-purple-500/20 bg-purple-500/10 text-purple-300'},
+        dead_letter: {label: 'Needs attention', badge: 'border-red-500/20 bg-red-500/10 text-red-300'},
+      };
+      container.innerHTML = data.jobs.slice(0, 8).map(function(job) {
+        const meta = {...(statusMeta[job.status] || statusMeta.pending)};
+        if (job.status === 'delivered') {
+          meta.label = job.transport === 'webhook' ? 'Delivered by webhook' : 'Delivered by bot';
+        } else if (job.status === 'pending' && job.transport === 'webhook' && job.last_error_code === 'bot_fallback') {
+          meta.label = 'Webhook fallback';
+        }
+        const when = job.updated_at ? new Date(job.updated_at * 1000).toLocaleString() : '';
+        const error = job.last_error_code === 'permission_missing'
+          ? 'QuestLog does not have permission to post there.'
+          : job.last_error_code === 'destination_missing'
+            ? 'That channel or webhook no longer exists.'
+            : job.last_error_code === 'bot_fallback'
+              ? 'The bot could not deliver, so QuestLog used the saved LFG webhook.'
+            : (job.last_error_message || '');
+        const retry = job.status === 'dead_letter' || job.status === 'retrying'
+          ? '<button type="button" data-lfg-delivery-retry="' + job.id + '" class="text-[11px] font-semibold text-indigo-300 hover:text-indigo-200">Retry</button>'
+          : '';
+        return '<div class="rounded-lg border border-neutral-800 bg-neutral-900/80 p-3">'
+          + '<div class="flex items-start justify-between gap-3">'
+          + '<div class="min-w-0"><p class="truncate text-xs font-semibold text-white">' + escapeHtml(job.group_title || 'QuestLog LFG') + '</p>'
+          + '<p class="mt-0.5 text-[11px] capitalize text-gray-500">' + escapeHtml(job.platform) + ' ' + escapeHtml(job.transport) + ' - ' + escapeHtml(job.action) + '</p></div>'
+          + '<span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ' + meta.badge + '">' + meta.label + '</span></div>'
+          + (error ? '<p class="mt-2 text-[11px] text-red-300">' + escapeHtml(error) + '</p>' : '')
+          + '<div class="mt-2 flex items-center justify-between gap-2"><span class="text-[10px] text-gray-600">' + escapeHtml(when) + '</span>' + retry + '</div></div>';
+      }).join('');
+    } catch (error) {
+      container.innerHTML = '<p class="text-xs text-red-400">Could not load delivery status.</p>';
+    }
+  };
+
+  async function retryLfgDelivery(jobId, button) {
+    button.disabled = true;
+    button.textContent = 'Retrying...';
+    try {
+      const response = await csrfFetch('/api/communities/' + communityId + '/lfg-delivery-status/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({job_id: parseInt(jobId)}),
+      });
+      if (!response.ok) throw new Error('Retry failed');
+    } catch (error) {
+      const status = document.getElementById('integrationsStatus');
+      status.textContent = 'Retry failed.';
+      status.className = 'text-xs text-red-400';
+    }
+    loadLfgDeliveryHealth();
+  }
+
+  window.testWebhook = async function(platform, purpose) {
+    const prefix = purpose === 'lfg' ? 'editLfg' : 'editEvent';
+    const field = prefix + (platform === 'discord' ? 'DiscordWebhook' : 'FluxerWebhook');
     const url = document.getElementById(field).value.trim();
     const statusEl = document.getElementById('integrationsStatus');
     if (!url) { statusEl.textContent = 'Enter a URL first.'; statusEl.className = 'text-xs text-red-400'; return; }
@@ -2085,7 +2710,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const r = await csrfFetch('/api/communities/' + communityId + '/integrations/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'test', url }),
+        body: JSON.stringify({ action: 'test', platform, url }),
       });
       const d = await r.json();
       if (r.ok) { statusEl.textContent = 'Test sent!'; statusEl.className = 'text-xs text-green-400'; }
@@ -2105,12 +2730,20 @@ document.addEventListener('DOMContentLoaded', function() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'save',
-          discord_webhook_url: document.getElementById('editDiscordWebhook').value.trim(),
-          fluxer_webhook_url: document.getElementById('editFluxerWebhook').value.trim(),
+          lfg_discord_webhook_url: document.getElementById('editLfgDiscordWebhook').value.trim(),
+          lfg_fluxer_webhook_url: document.getElementById('editLfgFluxerWebhook').value.trim(),
+          event_discord_webhook_url: document.getElementById('editEventDiscordWebhook').value.trim(),
+          event_fluxer_webhook_url: document.getElementById('editEventFluxerWebhook').value.trim(),
         }),
       });
       const d = await r.json();
-      if (r.ok) { statusEl.textContent = 'Saved!'; statusEl.className = 'text-xs text-green-400'; }
+      if (r.ok) {
+        communityHasEventWebhook = !!(
+          document.getElementById('editEventDiscordWebhook').value.trim() ||
+          document.getElementById('editEventFluxerWebhook').value.trim()
+        );
+        statusEl.textContent = 'Saved!'; statusEl.className = 'text-xs text-green-400';
+      }
       else { statusEl.textContent = d.error || 'Save failed.'; statusEl.className = 'text-xs text-red-400'; }
     } catch(e) {
       statusEl.textContent = 'Save failed.'; statusEl.className = 'text-xs text-red-400';
@@ -2454,6 +3087,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Close wall pickers on outside click
   document.addEventListener('click', function(e) {
+    const retryButton = e.target.closest('[data-lfg-delivery-retry]');
+    if (retryButton) {
+      e.preventDefault();
+      retryLfgDelivery(retryButton.dataset.lfgDeliveryRetry, retryButton);
+      return;
+    }
     ['wallEmojiPicker', 'wallGifPicker', 'wallGameSearch', 'wallGameResults'].forEach(function(id) {
       const el = document.getElementById(id);
       if (el && !el.classList.contains('hidden') && !el.contains(e.target) && !e.target.closest('[onclick*="wallToggle"]') && !e.target.closest('[onclick*="wallShow"]')) {

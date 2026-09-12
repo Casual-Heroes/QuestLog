@@ -1,84 +1,97 @@
-<div class="overflow-hidden bg-neutral-900 border {% if run.is_featured %}border-amber-500/35{% else %}border-neutral-800{% endif %} rounded-xl transition">
-<a href="/soulslike/runs/{{ run.token }}/"
-   class="block hover:bg-neutral-800/30 rounded-t-xl p-4 transition group">
-  <div class="flex items-start justify-between">
-    <div class="flex-1 min-w-0">
-      <div class="flex items-center gap-2 mb-1">
+<article class="journey-card {% if journey_primary %}journey-card-primary{% endif %} {% if run.is_featured %}is-featured{% endif %}">
+  <div class="journey-card-glow" aria-hidden="true"></div>
+  <div class="relative p-5 sm:p-6">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
         {% if run.is_active %}
-        <span class="flex items-center gap-1 text-[10px] text-green-400 font-bold">
-          <span class="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse"></span>ACTIVE
-        </span>
+        <span class="journey-status is-active"><span class="journey-status-dot"></span>Active journey</span>
         {% else %}
-        <span class="text-[10px] text-gray-500 font-semibold">
-          <i class="fas fa-check-circle mr-0.5"></i>COMPLETED
-        </span>
+        <span class="journey-status is-complete"><i class="fas fa-check" aria-hidden="true"></i>Completed</span>
         {% endif %}
-        <span class="text-[10px] text-gray-600">{% if run.game_mode == 'err' %}Elden Ring Reforged{% elif run.game == 'elden_ring' %}Elden Ring{% else %}{{ run.game|title }}{% endif %}</span>
-      </div>
-      <div class="text-white font-bold group-hover:text-amber-300 transition truncate">{{ run.build_name }}</div>
-      <div class="flex items-center gap-3 mt-1.5 flex-wrap">
-        <span class="text-[11px] text-red-400 font-bold">
-          <i class="fas fa-skull mr-0.5 text-[9px]"></i>{{ run.deaths }} deaths
+        <span class="journey-game {% if run.game_mode == 'err' %}is-err{% elif run.game == 'nrftw' %}is-nrftw{% elif run.game == 'mortal_shell_2' %}is-ms2{% endif %}">
+          {% if run.game_mode == 'err' %}Elden Ring Reforged{% elif run.game == 'elden_ring' %}Elden Ring{% elif run.game == 'nrftw' %}No Rest for the Wicked{% elif run.game == 'mortal_shell_2' %}Mortal Shell II{% else %}{{ run.game|title }}{% endif %}
         </span>
-        {% if run.bosses_killed %}
-        <span class="text-[11px] text-amber-600">
-          <i class="fas fa-dragon mr-0.5 text-[9px]"></i>{{ run.bosses_killed }} bosses
-        </span>
-        {% endif %}
-        {% if run.total %}
-        <span class="text-[11px] text-green-600">
-          <i class="fas fa-check-circle mr-0.5 text-[9px]"></i>{{ run.collected }}/{{ run.total }} items
-        </span>
-        {% endif %}
+        {% if run.is_featured %}<span class="journey-home-label"><i class="fas fa-star" aria-hidden="true"></i>On Home</span>{% endif %}
       </div>
-      {% if run.total %}
-      <div class="mt-1.5 h-1 bg-neutral-800 rounded-full overflow-hidden w-48">
-        <div class="h-full bg-green-600 rounded-full csp-width-{% widthratio run.collected run.total 100 %}"></div>
-      </div>
+      <span class="text-[11px] font-semibold text-neutral-300">
+        {% if run.is_public %}<i class="fas fa-earth-americas mr-1 text-emerald-400" aria-hidden="true"></i>Shared with QuestLog{% else %}<i class="fas fa-lock mr-1 text-neutral-500" aria-hidden="true"></i>Private{% endif %}
+      </span>
+    </div>
+
+    <div class="mt-4 {% if journey_primary %}max-w-4xl{% endif %}">
+      <p class="text-[10px] font-black uppercase tracking-[0.18em] text-amber-400">{% if run.is_active %}Continue where you left off{% else %}Journey record{% endif %}</p>
+      <h2 class="mt-1 text-xl font-black leading-tight text-white {% if journey_primary %}sm:text-3xl{% endif %}">{{ run.build_name }}</h2>
+      {% if run.build_action.level or run.build_action.playstyle %}
+      <p class="mt-2 text-xs font-bold text-neutral-300">{% if run.build_action.level %}Level {{ run.build_action.level }}{% endif %}{% if run.build_action.level and run.build_action.playstyle %} · {% endif %}{% if run.build_action.playstyle %}{{ run.build_action.playstyle|title }} build{% endif %}</p>
+      {% endif %}
+      {% if run.latest_clear %}
+      <p class="mt-3 text-sm text-neutral-200"><span class="font-black text-emerald-300">Latest victory</span> · {{ run.latest_clear.name }}</p>
+      {% endif %}
+      {% if run.latest_session %}
+      <p class="mt-1 text-xs text-neutral-300"><span class="font-bold text-white">Last session</span> · {{ run.latest_session.metrics.tracked_play_label }} · {{ run.latest_session.metrics.deaths }} death{{ run.latest_session.metrics.deaths|pluralize }} · longest life {{ run.latest_session.metrics.longest_life_label }}</p>
       {% endif %}
     </div>
-    <div class="text-right flex-shrink-0 ml-4 text-gray-600 text-[10px]">
-      {% if run.last_death %}
-      <div>Last: {{ run.last_death }}</div>
+
+    {% if run.is_active and run.current_fight %}
+    <div class="journey-focus mt-5 {% if run.current_fight.severity == 'wall' or run.current_fight.severity == 'entrenched_wall' %}is-wall{% endif %}">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-[0.16em] {% if run.current_fight.severity == 'wall' or run.current_fight.severity == 'entrenched_wall' %}text-rose-300{% else %}text-amber-300{% endif %}">
+            {% if run.current_fight.severity == 'wall' or run.current_fight.severity == 'entrenched_wall' %}Current wall{% else %}Current fight{% endif %}
+          </p>
+          <p class="mt-1 text-lg font-black text-white">{{ run.current_fight.name }}</p>
+        </div>
+        <span class="journey-evidence {% if run.current_fight.confidence == 'strong' %}is-strong{% elif run.current_fight.confidence == 'useful' %}is-useful{% endif %}">{{ run.current_fight.confidence_label }}</span>
+      </div>
+      <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-neutral-200">
+        <span><strong class="text-white">{{ run.current_fight.attempts }}</strong> observed attempt{{ run.current_fight.attempts|pluralize }}</span>
+        <span><strong class="text-white">{{ run.current_fight.deaths }}</strong> attributed death{{ run.current_fight.deaths|pluralize }}</span>
+        <span><strong class="text-white">{{ run.current_fight.sessions }}</strong> session{{ run.current_fight.sessions|pluralize }}</span>
+        {% if run.current_fight.has_revision_evidence %}<span class="font-bold text-violet-300"><i class="fas fa-code-compare mr-1" aria-hidden="true"></i>Build-change evidence ready</span>{% endif %}
+      </div>
+    </div>
+    {% elif run.is_active %}
+    <div class="journey-focus mt-5">
+      <p class="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-300">Journey pulse</p>
+      {% if not run.latest_clear %}
+      <p class="mt-1 text-base font-black text-white">No boss wall detected yet.</p>
+      <p class="mt-1 text-xs text-neutral-300">Focus a boss while you play and QuestLog will connect attempts, survival, and build changes to that fight.</p>
+      {% else %}
+      <p class="mt-1 text-base font-black text-white">No boss wall detected right now.</p>
+      <p class="mt-1 text-xs text-neutral-300">Your latest recorded encounter ended in a clear.</p>
       {% endif %}
     </div>
-  </div>
-</a>
-<div class="flex items-center justify-between gap-3 border-t border-neutral-800 px-4 py-2.5">
-  {% if run.is_active %}
-  <span class="text-[10px] text-gray-600">
-    {% if run.is_featured %}
-    This journey appears on your Home page.
-    {% else %}
-    Choose which active journey appears on Home.
     {% endif %}
-  </span>
-  <div class="flex shrink-0 items-center gap-2">
-    <button type="button"
-            data-featured-run-token="{% if not run.is_featured %}{{ run.token }}{% endif %}"
-            class="js-feature-run rounded-lg border {% if run.is_featured %}border-amber-500/30 bg-amber-500/10 text-amber-300{% else %}border-neutral-700 bg-neutral-800 text-gray-300{% endif %} px-3 py-1.5 text-[10px] font-bold transition hover:border-amber-500/50 hover:text-amber-200">
-      <i class="fas fa-{% if run.is_featured %}star{% else %}house{% endif %} mr-1"></i>
-      {% if run.is_featured %}Remove from Home{% else %}Feature on Home{% endif %}
-    </button>
-    <button type="button"
-            class="js-delete-run rounded-lg border border-red-900/60 bg-red-950/20 px-3 py-1.5 text-[10px] font-bold text-red-400 transition hover:border-red-700 hover:text-red-300"
-            data-run-token="{{ run.token }}"
-            data-run-name="{{ run.build_name|escape }}"
-            data-run-public="{% if run.is_public %}true{% else %}false{% endif %}"
-            data-run-active="true">
-      <i class="fas fa-trash mr-1"></i>Delete
-    </button>
+
+    <div class="journey-metrics mt-5">
+      <div><span class="journey-metric-label">Bosses defeated</span><strong>{{ run.bosses_killed }}{% if run.bosses_total %}<small>/{{ run.bosses_total }}</small>{% endif %}</strong></div>
+      <div><span class="journey-metric-label">Deaths</span><strong>{{ run.deaths }}</strong></div>
+      <div><span class="journey-metric-label">Longest life</span><strong>{{ run.longest_life }}</strong></div>
+      <div><span class="journey-metric-label">Collection</span><strong>{% if run.total %}{{ run.collected }}<small>/{{ run.total }}</small>{% else %}<small>Not tracked</small>{% endif %}</strong></div>
+    </div>
+
+    {% if run.total %}
+    <div class="mt-4">
+      <div class="mb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-neutral-300"><span>Collection progress</span><span>{% widthratio run.collected run.total 100 %}%</span></div>
+      <div class="h-1.5 overflow-hidden rounded-full bg-neutral-800"><div class="h-full rounded-full bg-emerald-500 csp-width-{% widthratio run.collected run.total 100 %}"></div></div>
+    </div>
+    {% endif %}
   </div>
-  {% else %}
-  <span class="text-[10px] text-gray-600">Completed run record</span>
-  <button type="button"
-          class="js-delete-run shrink-0 rounded-lg border border-red-900/60 bg-red-950/20 px-3 py-1.5 text-[10px] font-bold text-red-400 transition hover:border-red-700 hover:text-red-300"
-          data-run-token="{{ run.token }}"
-          data-run-name="{{ run.build_name|escape }}"
-          data-run-public="{% if run.is_public %}true{% else %}false{% endif %}"
-          data-run-active="false">
-    <i class="fas fa-trash mr-1"></i>Delete
-  </button>
-  {% endif %}
-</div>
-</div>
+
+  <div class="journey-actions relative flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <div class="flex flex-wrap gap-2">
+      <a href="/soulslike/runs/{{ run.token }}/" class="journey-primary-action"><i class="fas fa-{% if run.is_active %}play{% else %}book-open{% endif %}" aria-hidden="true"></i>{% if run.is_active %}Resume Journey{% else %}Review Journey{% endif %}</a>
+      {% if run.build_action %}<a href="{{ run.build_action.url }}" class="journey-secondary-action"><i class="fas fa-shield-halved" aria-hidden="true"></i>Open Build</a>{% endif %}
+      {% if run.current_fight %}<a href="/soulslike/intelligence/boss-walls/{{ run.token }}/" class="journey-secondary-action"><i class="fas fa-chart-line" aria-hidden="true"></i>Boss Report</a>{% else %}<a href="/soulslike/intelligence/sessions/{{ run.token }}/" class="journey-secondary-action"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i>Sessions</a>{% endif %}
+    </div>
+
+    <details class="journey-more relative">
+      <summary aria-label="More journey actions"><i class="fas fa-ellipsis" aria-hidden="true"></i><span>More</span></summary>
+      <div class="journey-more-menu">
+        <a href="/soulslike/intelligence/compare/{{ run.token }}/"><i class="fas fa-code-compare" aria-hidden="true"></i>Compare journeys</a>
+        {% if run.is_active %}<button type="button" data-featured-run-token="{% if not run.is_featured %}{{ run.token }}{% endif %}" class="js-feature-run"><i class="fas fa-{% if run.is_featured %}star{% else %}house{% endif %}" aria-hidden="true"></i>{% if run.is_featured %}Remove from Home{% else %}Show on Home{% endif %}</button>{% endif %}
+        <button type="button" class="js-delete-run is-danger" data-run-token="{{ run.token }}" data-run-name="{{ run.build_name|escape }}" data-run-public="{% if run.is_public %}true{% else %}false{% endif %}" data-run-active="{% if run.is_active %}true{% else %}false{% endif %}"><i class="fas fa-trash" aria-hidden="true"></i>Delete journey</button>
+      </div>
+    </details>
+  </div>
+</article>

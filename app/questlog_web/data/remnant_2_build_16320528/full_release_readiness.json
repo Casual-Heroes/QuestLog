@@ -1,0 +1,169 @@
+{
+  "generated_at": "2026-09-07T14:21:24+00:00",
+  "game_id": "remnant-2",
+  "build_id": "16320528",
+  "status": "site_ingest_ready_with_native_validated_encounter_scaling",
+  "gameplay": {
+    "generated_at": "2026-09-04T20:10:27+00:00",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "requested_gameplay_packages": 7209,
+    "matched_exports": 7209,
+    "record_count": 7209,
+    "parsed_records": 7149,
+    "oversized_level_support_stubs": 60,
+    "normalization_failures": 0,
+    "relationship_count": 22760,
+    "spawn_item_count": 3205,
+    "data_table_rows": 1641,
+    "domain_record_counts": {
+      "characters": 1214,
+      "combat": 1414,
+      "items": 2281,
+      "locations": 562,
+      "quests": 1391,
+      "spawn_tables": 446,
+      "stats": 64,
+      "vendors": 191
+    }
+  },
+  "icons": {
+    "requested": 1615,
+    "exported": 1615,
+    "missing": 0
+  },
+  "catalog": {
+    "records": 2264,
+    "categories": {
+      "amulets": 111,
+      "archetypes": 69,
+      "armor": 145,
+      "consumables": 176,
+      "engrams": 18,
+      "materials": 111,
+      "mods_mutators": 541,
+      "perks": 105,
+      "quest_items": 109,
+      "relic_fragments": 59,
+      "relics": 27,
+      "rings": 274,
+      "skills": 121,
+      "traits": 130,
+      "weapons": 268
+    },
+    "availability": {
+      "class_or_runtime_tool": 6,
+      "cut_or_dormant": 3,
+      "shipped": 1343,
+      "support_asset": 912
+    }
+  },
+  "relationships": {
+    "acquisition_records": 2104,
+    "effect_input_records": 2257,
+    "builder_calculation_graph_records": 1104,
+    "builder_records_with_static_inputs": 1027,
+    "builder_records": 1104
+  },
+  "gates": {
+    "selected_gameplay_package_coverage": "pass",
+    "normalization": "pass",
+    "icon_package_coverage": "pass",
+    "static_effect_inputs": "pass",
+    "acquisition_graph": "pass",
+    "core_weapon_display_formulas": "pass",
+    "upgrade_and_combat_formula_validation": "pending",
+    "difficulty_and_party_scaling_data": "pass",
+    "archetype_progression": "pass",
+    "genuine_trait_catalog": "pass",
+    "aberration_profiles": "pass",
+    "boss_rush_planner_data": "pass",
+    "affix_pool_normalization": "pass",
+    "prism_planner_static_data": "pass",
+    "boss_media": "pass",
+    "world_level_formula_order_and_rounding": "pass",
+    "trait_manual_point_cap": "pending",
+    "prism_offer_rng_and_native_order": "pending",
+    "party_character_scaling": "pass",
+    "difficulty_category_composition": "pass",
+    "power_level_weighting_and_rounding": "pass"
+  },
+  "runtime_validation": {
+    "observations": 3,
+    "captures": 3,
+    "validated_weapons": [
+      "Plasma Cutter",
+      "Repair Tool",
+      "Harvester Scythe"
+    ]
+  },
+  "security": {
+    "aes_key_included": false,
+    "usmap_included": false,
+    "raw_game_packages_included": false
+  },
+  "boss_media": {
+    "bosses": 32,
+    "mapped": 32,
+    "exported": 32,
+    "missing": 0
+  },
+  "systems": {
+    "difficulties": 4,
+    "party_rows": 4,
+    "computed_stat_profiles": 11,
+    "archetypes": 16,
+    "builder_archetypes": 14,
+    "prototype_archetypes": 2,
+    "genuine_traits": 42,
+    "aberration_variants": 2,
+    "boss_rush_modes": 3,
+    "boss_rush_stages": 20,
+    "boss_rush_upgrades": 31,
+    "affix_tables": 7,
+    "affix_entries": 421,
+    "affix_modifiers": 33,
+    "prism_standard_and_fusion_rows": 68,
+    "prism_fusion_recipes": 23,
+    "prism_legendary_effects": 42,
+    "unique_prisms": 7,
+    "prism_restriction_assets": 27,
+    "regular_item_icons_added": 3,
+    "catalog_records_icon_linked": 3,
+    "asset_records_icon_linked": 0
+  },
+  "validated_examples": {
+    "nightweaver_apocalypse_world_21_four_players": {
+      "inputs": {
+        "base_health": 2600.0,
+        "base_damage": 40.0,
+        "level": 21,
+        "players": 4,
+        "profile": "boss",
+        "difficulty": "apocalypse",
+        "category": "world_boss"
+      },
+      "health": {
+        "world_linear_scalar": 3.399998664855957,
+        "world_curve_scalar": 1.5874152183532715,
+        "world_scalar": 5.397209644317627,
+        "party_scalar": 3.5500001907348633,
+        "difficulty_scalar": 4.125,
+        "total_scalar": 79.03539276123047,
+        "value_float32": 205492.015625,
+        "display_integer": 205492
+      },
+      "damage": {
+        "world_linear_scalar": 1.6999993324279785,
+        "world_curve_scalar": 1.2734862565994263,
+        "world_scalar": 2.1649258136749268,
+        "party_scalar": 1.3000000715255737,
+        "difficulty_scalar": 2.612499952316284,
+        "total_scalar": 7.352629661560059,
+        "value_float32": 294.1051940917969,
+        "display_integer": 294
+      },
+      "actor_binding": "/Game/World_Fae/Characters/Nightweaver/Blueprints/Char_Nightweaver -> Character_Boss_ComputedStats"
+    }
+  }
+}

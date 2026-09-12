@@ -5,7 +5,7 @@
   <meta property="og:title" content="{% block og_title %}Casual Heroes - Aging, But Still Looting{% endblock %}">
   <meta property="og:description" content="{% block og_description %}A community for working adults, parents, and gamers who grew up but never quite left Neverland.{% endblock %}">
   <meta property="og:image" content="{% block og_image %}https://questlog.casual-heroes.com/static/img/siteassets/homepage/CHLogoFinal.png{% endblock %}">
-  <meta property="og:image:alt" content="Casual Heroes Logo">
+  <meta property="og:image:alt" content="{% block og_image_alt %}Casual Heroes Logo{% endblock %}">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="680">
@@ -21,7 +21,7 @@
 
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" type="image/png" href="{% static 'img/siteassets/homepage/CHLogofav.png' %}?v=2">
+  <link rel="icon" type="image/png" href="{% block favicon %}{% static 'img/siteassets/homepage/CHLogofav.png' %}?v=2{% endblock %}">
   <title>{% block title %}Casual Heroes{% endblock %}</title>
 
   <!-- Early connection hints: warm up CDN connections before any blocking resources -->
@@ -34,8 +34,9 @@
 
   <link href="{% static 'questlog_web/css/tailwind.min.css' %}" rel="stylesheet">
   <link href="{% static 'questlog_web/css/csp_progress.css' %}" rel="stylesheet">
+  {% block combobox_assets %}{% endblock %}
   <meta name="csp-nonce" content="{{ request.csp_nonce }}">
-  <script src="{% static 'questlog_web/csp_event_bindings.js' %}"></script>
+  <script src="{% static 'questlog_web/csp_event_bindings.js' %}?v=20260815-1"></script>
   <style nonce="{{ request.csp_nonce }}">[x-cloak] { display: none !important; }</style>
   <!-- Alpine.js 3.14.1 with SRI -->
   {% block alpine_js %}
@@ -62,7 +63,7 @@
   </style>
 
   <!-- XSS Protection: DOMPurify library -->
-  <script nonce="{{ request.csp_nonce }}" src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js" integrity="sha384-cwS6YdhLI7XS60eoDiC+egV0qHp8zI+Cms46R0nbn8JrmoAzV9uFL60etMZhAnSu" crossorigin="anonymous"></script>
+  <script nonce="{{ request.csp_nonce }}" src="https://cdn.jsdelivr.net/npm/dompurify@3.4.14/dist/purify.min.js" integrity="sha384-46dPGH1XlTmj7bc50bqLjTdORXs/3EP2QpA/6EWbelYWOY9VGp+87RT61S3Mcslb" crossorigin="anonymous"></script>
   <script nonce="{{ request.csp_nonce }}" src="{% static 'js/xss-protection.js' %}"></script>
   {% block extra_css %}{% endblock %}
 </head>
@@ -508,6 +509,7 @@
 
         <!-- Social icons -->
         <div class="flex gap-5 items-center text-lg">
+          {% block footer_socials %}
           {% block footer_community_link %}
           <a href="https://discord.gg/DrNyP6gSHx" target="_blank" rel="noopener noreferrer" class="text-gray-400 hover:text-white transition"><i class="fab fa-discord"></i></a>
           {% endblock %}
@@ -517,15 +519,18 @@
           <a href="https://www.facebook.com/CasualHeroesCmty" class="text-gray-400 hover:text-white transition"><i class="fab fa-facebook"></i></a>
           <a href="https://www.instagram.com/casualheroescommunity/" class="text-gray-400 hover:text-white transition"><i class="fab fa-instagram"></i></a>
           <a href="https://www.tiktok.com/@casualheroes" class="text-gray-400 hover:text-white transition"><i class="fab fa-tiktok"></i></a>
+          {% endblock %}
         </div>
 
         <!-- Copyright -->
-        <p class="text-gray-600 text-xs">© 2026 Casual Heroes</p>
+        {% block footer_copyright %}<p class="text-gray-600 text-xs">© 2026 Casual Heroes</p>{% endblock %}
 
         <!-- Disclaimer -->
+        {% block footer_disclaimer %}
         <p class="text-xs text-gray-700 text-center max-w-2xl leading-relaxed">
           All referenced images, logos, and characters are registered trademarks of their respective game studios. Casual Heroes claims no ownership over any game assets, which are used here solely for illustrative and community engagement purposes.
         </p>
+        {% endblock %}
 
       </div>
     </footer>

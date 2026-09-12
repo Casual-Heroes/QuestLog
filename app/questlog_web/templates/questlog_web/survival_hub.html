@@ -1,7 +1,7 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
-{% block title %}Survival & Hosted Games - Casual Heroes{% endblock %}
-{% block og_title %}Survival & Hosted Games - Casual Heroes{% endblock %}
+{% block title %}Survival & Hosted Games - QuestLog{% endblock %}
+{% block og_title %}Survival & Hosted Games - QuestLog{% endblock %}
 {% block og_description %}Find Casual Heroes survival servers, live status, players, communities, and game tools.{% endblock %}
 {% block extra_css %}
 <style nonce="{{ request.csp_nonce }}">
@@ -68,7 +68,7 @@
           {% elif game.steam_header_url %}
           <img src="{{ game.steam_header_url }}" alt="{{ game.name }}" class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
           {% elif game.steam_appid %}
-          <img src="https://cdn.cloudflare.steamstatic.com/steam/apps/{{ game.steam_appid }}/header.jpg"
+          <img src="https://shared.steamstatic.com/store_item_assets/steam/apps/{{ game.steam_appid }}/header.jpg"
                alt="{{ game.name }}" class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
           {% else %}
           <div class="flex h-full items-center justify-center text-lg text-neutral-600"><i class="fas fa-server"></i></div>
@@ -128,31 +128,6 @@
       </a>
     </div>
   </div>
-
-  <!-- Palworld community stats -->
-  {% if stats.total_players or stats.total_pals or stats.total_guilds or stats.total_captures %}
-  <div>
-    <span class="text-xs text-gray-500 uppercase tracking-widest font-bold">Palworld community data</span>
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
-      <div class="bg-neutral-900/60 border border-neutral-800 rounded-xl p-4 text-center">
-        <div class="text-2xl font-black text-emerald-400">{{ stats.total_players }}</div>
-        <div class="text-[10px] text-gray-500 uppercase tracking-widest mt-0.5">Players Tracked</div>
-      </div>
-      <div class="bg-neutral-900/60 border border-neutral-800 rounded-xl p-4 text-center">
-        <div class="text-2xl font-black text-amber-400">{{ stats.total_pals }}</div>
-        <div class="text-[10px] text-gray-500 uppercase tracking-widest mt-0.5">Pals Recorded</div>
-      </div>
-      <div class="bg-neutral-900/60 border border-neutral-800 rounded-xl p-4 text-center">
-        <div class="text-2xl font-black text-indigo-400">{{ stats.total_guilds }}</div>
-        <div class="text-[10px] text-gray-500 uppercase tracking-widest mt-0.5">Guilds</div>
-      </div>
-      <div class="bg-neutral-900/60 border border-neutral-800 rounded-xl p-4 text-center">
-        <div class="text-2xl font-black text-green-400">{{ stats.total_captures }}</div>
-        <div class="text-[10px] text-gray-500 uppercase tracking-widest mt-0.5">Total Pals Caught</div>
-      </div>
-    </div>
-  </div>
-  {% endif %}
 
 </div>
 

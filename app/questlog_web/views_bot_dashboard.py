@@ -27,6 +27,7 @@ import logging
 from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
+from django.conf import settings
 
 from app.db import get_db_session
 from sqlalchemy import text
@@ -34,7 +35,7 @@ from .models import (
     WebCommunityBotConfig, WebCommunity,
     WebFluxerGuildChannel, WebFluxerGuildRole, WebFluxerGuildSettings,
     WebBridgeConfig,
-    WebFluxerLfgGame, WebFluxerLfgGroup, WebFluxerLfgMember,
+    WebFluxerLfgGame, WebFluxerLfgGroup, WebFluxerLfgMember, WebLFGGroup,
     WebFluxerLfgAttendance, WebFluxerLfgMemberStats, WebFluxerLfgConfig,
     WebFluxerWelcomeConfig, WebFluxerReactionRole,
     WebFluxerRaffle, WebFluxerRaffleEntry,
@@ -48,6 +49,12 @@ from .models import (
 )
 from django_ratelimit.decorators import ratelimit
 from .helpers import web_admin_required, web_login_required, fluxer_guild_required, fluxer_login_required, discord_guild_required, discord_login_required, add_web_user_context, safe_int, sanitize_text
+from .lfg_service import (
+    LFGError,
+    create_group as create_canonical_lfg,
+    transition_group as transition_canonical_lfg,
+    update_group as update_canonical_lfg,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -416,7 +423,7 @@ def _fetch_fluxer_guild_name(guild_id: str, db) -> str:
 def unified_dashboard(request):
     """
     Unified server dashboard landing page.
-    Shows all servers the logged-in user owns/admins across Discord, Fluxer, and Matrix.
+    Shows all servers the logged-in user owns/admins across Discord and Fluxer.
     Accepts full QL session or lite Discord OAuth session.
     Each platform section links to the appropriate per-guild dashboard.
     """
@@ -438,42 +445,13 @@ def unified_dashboard(request):
     # --- Linked platform status ---
     has_discord = bool(getattr(wu, 'discord_id', None))
     has_fluxer = bool(getattr(wu, 'fluxer_id', None))
-    user_matrix_id = getattr(wu, 'matrix_id', None) or ''
-    has_matrix = bool(user_matrix_id)
-
-    # --- Matrix spaces this user owns or admins ---
-    matrix_spaces = []
-    if has_matrix:
-        from .models import WebMatrixSpaceSettings
-        with get_db_session() as db:
-            rows = db.query(WebMatrixSpaceSettings).filter_by(bot_present=1).order_by(
-                WebMatrixSpaceSettings.space_name
-            ).all()
-            for r in rows:
-                is_owner = r.owner_matrix_id == user_matrix_id
-                admin_ids = []
-                if r.admin_matrix_ids:
-                    try:
-                        admin_ids = json.loads(r.admin_matrix_ids)
-                    except Exception:
-                        pass
-                if is_owner or user_matrix_id in admin_ids or request.user.is_superuser:
-                    matrix_spaces.append({
-                        'id': r.space_id,
-                        'name': r.space_name or r.space_id,
-                        'member_count': r.member_count,
-                        'room_count': r.room_count,
-                    })
-
     return render(request, 'questlog_web/unified_dashboard.html', {
         'web_user': wu,
         'active_page': 'dashboard',
         'fluxer_guilds': fluxer_owned,
         'discord_guilds': discord_owned,
-        'matrix_spaces': matrix_spaces,
         'has_discord': has_discord,
         'has_fluxer': has_fluxer,
-        'has_matrix': has_matrix,
     })
 
 
@@ -822,18 +800,7 @@ def fluxer_guild_bridge(request, guild_id):
         ).all()
         channels_data = [{'value': c.channel_id, 'label': c.channel_name or c.channel_id} for c in channels]
 
-        # Matrix spaces for the optional Matrix bridge leg
-        from .models import WebMatrixSpaceSettings, WebMatrixRoom
-        space_rows = db.query(WebMatrixSpaceSettings).filter_by(bot_present=1).order_by(
-            WebMatrixSpaceSettings.space_name
-        ).all()
         matrix_spaces = []
-        for s in space_rows:
-            room_rows = db.query(WebMatrixRoom).filter_by(space_id=s.space_id, is_space=0).order_by(
-                WebMatrixRoom.room_name
-            ).all()
-            rooms = [{'value': r.room_id, 'label': r.room_name} for r in room_rows if r.room_name and r.room_name != r.room_id]
-            matrix_spaces.append({'id': s.space_id, 'name': s.space_name or s.space_id, 'channels': rooms})
 
         # Discord guilds: all guilds this user's discord_id is a member of (bot present)
         discord_guilds = []
@@ -941,9 +908,11 @@ def _fetch_youtube_avatars(channel_ids: list) -> dict:
             return {}
         # Up to 50 IDs per call
         ids_param = ','.join(channel_ids[:50])
+        from app.utils.secure_http import google_api_headers
         resp = _req.get(
             'https://www.googleapis.com/youtube/v3/channels',
-            params={'part': 'snippet', 'id': ids_param, 'key': api_key, 'maxResults': 50},
+            params={'part': 'snippet', 'id': ids_param, 'maxResults': 50},
+            headers=google_api_headers(api_key),
             timeout=5,
         )
         if resp.status_code != 200:
@@ -4632,6 +4601,10 @@ def fluxer_guild_featured_creators(request, guild_id):
 
 
 def _group_dict(g: WebFluxerLfgGroup, members: list) -> dict:
+    try:
+        parsed_role_schema = json.loads(g.role_schema) if getattr(g, 'role_schema', None) else None
+    except (TypeError, ValueError):
+        parsed_role_schema = None
     return {
         'id': g.id,
         'game_id': g.game_id,
@@ -4650,9 +4623,20 @@ def _group_dict(g: WebFluxerLfgGroup, members: list) -> dict:
         'healers_needed': getattr(g, 'healers_needed', 0) or 0,
         'dps_needed': getattr(g, 'dps_needed', 0) or 0,
         'support_needed': getattr(g, 'support_needed', 0) or 0,
-        'role_schema': json.loads(g.role_schema) if getattr(g, 'role_schema', None) else None,
+        'role_schema': parsed_role_schema,
         'recurrence': getattr(g, 'recurrence', 'none') or 'none',
     }
+
+
+def _canonical_fluxer_lfg(db, guild_id, group_id, *, lock=False):
+    query = db.query(WebLFGGroup)
+    if lock:
+        query = query.with_for_update()
+    return query.filter(
+        WebLFGGroup.origin_platform == 'fluxer_guild',
+        WebLFGGroup.origin_group_id == group_id,
+        WebLFGGroup.origin_guild_id == str(guild_id),
+    ).first()
 
 
 @fluxer_guild_required
@@ -4704,7 +4688,7 @@ def api_fluxer_guild_lfg_groups(request, guild_id):
             return JsonResponse({'error': 'Title is required'}, status=400)
 
         now = int(time.time())
-        max_size = safe_int(data.get('max_size'), default=game.max_group_size or 5, min_val=2, max_val=100)
+        max_size = safe_int(data.get('max_size'), default=game.max_group_size or 5, min_val=2, max_val=40)
         st_raw = data.get('scheduled_time')
         scheduled_time = safe_int(st_raw, default=0, min_val=1, max_val=9999999999) if st_raw else None
         description = (data.get('description') or '')[:2000] or None
@@ -4716,22 +4700,6 @@ def api_fluxer_guild_lfg_groups(request, guild_id):
         game_cover_url = (data.get('game_cover_url') or game.cover_url or '')[:500] or None
         _sil_raw = (data.get('server_invite_link') or '').strip()
         server_invite_link = _sil_raw[:500] if _sil_raw.startswith('https://') else None
-
-        # Role composition
-        use_roles = bool(data.get('use_roles', False))
-        tanks_needed = safe_int(data.get('tanks_needed'), default=0, min_val=0, max_val=50) if use_roles else 0
-        healers_needed = safe_int(data.get('healers_needed'), default=0, min_val=0, max_val=50) if use_roles else 0
-        dps_needed = safe_int(data.get('dps_needed'), default=0, min_val=0, max_val=200) if use_roles else 0
-        support_needed = safe_int(data.get('support_needed'), default=0, min_val=0, max_val=50) if use_roles else 0
-        enforce_role_limits = bool(data.get('enforce_role_limits', True))
-        role_schema_raw = data.get('role_schema')
-        # Survival games: no slot counts - role_schema stores opt-in flag for card display
-        if use_roles and not role_schema_raw and not (tanks_needed or healers_needed or dps_needed or support_needed):
-            role_schema = '{"survival":true}'
-        else:
-            role_schema = json.dumps(role_schema_raw) if role_schema_raw and isinstance(role_schema_raw, list) else None
-        if use_roles:
-            max_size = (tanks_needed + healers_needed + dps_needed + support_needed) or max_size
 
         # Role composition
         use_roles = bool(data.get('use_roles', False))
@@ -4793,13 +4761,59 @@ def api_fluxer_guild_lfg_groups(request, guild_id):
             ))
             group.current_size = 2
 
+        if not request.web_user:
+            db.rollback()
+            return JsonResponse({'error': 'A linked QuestLog account is required to create LFGs'}, status=403)
+
+        linked_community = db.query(WebCommunity).filter(
+            WebCommunity.platform == 'fluxer',
+            WebCommunity.platform_id == str(guild_id),
+            WebCommunity.owner_id == request.web_user.id,
+            WebCommunity.is_active == True,
+            WebCommunity.is_banned == False,
+        ).first()
+        canonical_payload = {
+            'title': title,
+            'description': description,
+            'game_name': game.name,
+            'game_id': game.igdb_id,
+            'game_image_url': game_cover_url,
+            'group_size': max_size,
+            'scheduled_time': scheduled_time,
+            'use_roles': use_roles,
+            'tanks_needed': tanks_needed,
+            'healers_needed': healers_needed,
+            'dps_needed': dps_needed,
+            'support_needed': support_needed,
+            'role_schema': role_schema_raw if isinstance(role_schema_raw, list) else None,
+            'server_invite_link': server_invite_link,
+            'selections': selections,
+            'selected_role': creator_role,
+            'community_id': linked_community.id if linked_community else None,
+            'allow_network_discovery': post_to_network,
+        }
+        try:
+            web_group = create_canonical_lfg(
+                db,
+                request.web_user,
+                canonical_payload,
+                origin={
+                    'platform': 'fluxer_guild',
+                    'group_id': group.id,
+                    'guild_id': str(guild_id),
+                    'guild_name': guild_display_name,
+                },
+            )
+        except LFGError as error:
+            db.rollback()
+            return JsonResponse({'error': error.message, 'code': error.code}, status=error.status)
         db.commit()
 
         # Post to QuestLog Network if requested - fire and forget
         network_group_id = None
         if post_to_network:
             try:
-                from .models import WebLFGGroup, WebLFGMember, WebCommunityBotConfig
+                from .models import WebCommunityBotConfig
                 from sqlalchemy import text as _text
                 import json as _json, time as _time
                 from .views_discovery import _parse_role_schema as _prs
@@ -4807,46 +4821,9 @@ def api_fluxer_guild_lfg_groups(request, guild_id):
 
                 web_role_schema = _prs(role_schema) if role_schema else []
 
-                # Site post only if linked QuestLog account exists
-                web_group = None
-                group_url = ''
-                if request.web_user:
-                    web_group = WebLFGGroup(
-                        creator_id=request.web_user.id,
-                        title=title,
-                        description=description,
-                        game_name=game.name,
-                        game_image_url=game_cover_url,
-                        group_size=max_size,
-                        current_size=1,
-                        scheduled_time=scheduled_time,
-                        status='open',
-                        use_roles=1 if use_roles else 0,
-                        tanks_needed=tanks_needed,
-                        healers_needed=healers_needed,
-                        dps_needed=dps_needed,
-                        support_needed=support_needed,
-                        role_schema=role_schema,
-                        created_at=now,
-                        updated_at=now,
-                        origin_platform='fluxer',
-                        origin_group_id=group.id,
-                        origin_guild_id=str(guild_id),
-                        origin_guild_name=guild_display_name,
-                    )
-                    db.add(web_group)
-                    db.flush()
-                    db.add(WebLFGMember(
-                        group_id=web_group.id,
-                        user_id=request.web_user.id,
-                        role=creator_role,
-                        selections=json.dumps(selections) if selections else None,
-                        is_creator=True,
-                        status='joined',
-                        joined_at=now,
-                    ))
-                    db.commit()
-                    group_url = f"https://casual-heroes.comlfg/{web_group.id}/"
+                group_url = (
+                    f"https://questlog.casual-heroes.com/lfg/{web_group.share_token or web_group.id}/"
+                )
 
                 # Always broadcast to opted-in guilds - no linked account required
                 embed_data = _blfg(
@@ -4871,7 +4848,7 @@ def api_fluxer_guild_lfg_groups(request, guild_id):
                     server_invite_link=server_invite_link,
                 )
                 embed_data["color"] = 0xFEE75C
-                embed_data["footer"] = "QuestLog Network - casual-heroes.comlfg/"
+                embed_data["footer"] = "QuestLog Network - questlog.casual-heroes.com/lfg/"
                 embed_data["fields"].append({"name": "Posted via", "value": "Fluxer", "inline": True})
                 embed_data["thread_name"] = f"{title} - {game.name} - {creator_name}"
 
@@ -4918,9 +4895,18 @@ def api_fluxer_guild_lfg_groups(request, guild_id):
                 import logging as _logging
                 _logging.getLogger(__name__).warning(f"[FLUXER_BROADCAST] network post failed for group {group.id}: {_e}", exc_info=True)
 
+        from .lfg_delivery import deliver_community_lfg
+        delivery = deliver_community_lfg(web_group.id)
         members = [{'id': 1, 'username': creator_name, 'role': creator_role,
                     'is_creator': True, 'selections': selections, 'joined_at': now}]
-        return JsonResponse({'success': True, 'group': _group_dict(group, members), 'network_group_id': network_group_id})
+        return JsonResponse({
+            'success': True,
+            'group': _group_dict(group, members),
+            'canonical_group_id': web_group.id,
+            'canonical_share_token': web_group.share_token,
+            'network_group_id': network_group_id,
+            'delivery': delivery,
+        })
 
 
 @fluxer_guild_required
@@ -4936,7 +4922,18 @@ def api_fluxer_guild_lfg_group_detail(request, guild_id, group_id):
         if request.method == 'DELETE':
             group.status = 'closed'
             group.closed_at = int(time.time())
+            canonical = _canonical_fluxer_lfg(db, guild_id, group.id, lock=True)
+            if canonical and request.web_user:
+                try:
+                    transition_canonical_lfg(db, request.web_user, canonical.id, 'cancelled')
+                except LFGError as error:
+                    if error.code != 'lfg_closed':
+                        db.rollback()
+                        return JsonResponse({'error': error.message, 'code': error.code}, status=error.status)
             db.commit()
+            if canonical:
+                from .lfg_delivery import refresh_community_webhook_lfg
+                refresh_community_webhook_lfg(canonical.id, None)
             return JsonResponse({'success': True})
 
         # PUT
@@ -4950,7 +4947,7 @@ def api_fluxer_guild_lfg_group_detail(request, guild_id, group_id):
         if 'description' in data:
             group.description = (data.get('description') or '')[:2000] or None
         if 'max_size' in data:
-            group.max_size = safe_int(data['max_size'], default=group.max_size, min_val=2, max_val=100)
+            group.max_size = safe_int(data['max_size'], default=group.max_size, min_val=2, max_val=40)
         if 'scheduled_time' in data:
             st = data.get('scheduled_time')
             group.scheduled_time = safe_int(st, default=0, min_val=1, max_val=9999999999) if st else None
@@ -5002,7 +4999,38 @@ def api_fluxer_guild_lfg_group_detail(request, guild_id, group_id):
         # Auto-set full/open based on capacity (only if not being manually closed)
         if group.status != 'closed':
             group.status = 'full' if group.current_size >= group.max_size else 'open'
+
+        canonical = _canonical_fluxer_lfg(db, guild_id, group.id, lock=True)
+        if canonical and request.web_user:
+            schema_value = None
+            if group.role_schema:
+                try:
+                    parsed = json.loads(group.role_schema)
+                    schema_value = parsed if isinstance(parsed, list) else None
+                except (TypeError, ValueError):
+                    schema_value = None
+            try:
+                update_canonical_lfg(db, request.web_user, canonical.id, {
+                    'title': group.title,
+                    'description': group.description,
+                    'group_size': group.max_size,
+                    'scheduled_time': group.scheduled_time,
+                    'use_roles': bool(total_slots),
+                    'tanks_needed': group.tanks_needed or 0,
+                    'healers_needed': group.healers_needed or 0,
+                    'dps_needed': group.dps_needed or 0,
+                    'support_needed': group.support_needed or 0,
+                    'role_schema': schema_value,
+                })
+                if group.status == 'closed':
+                    transition_canonical_lfg(db, request.web_user, canonical.id, 'cancelled')
+            except LFGError as error:
+                db.rollback()
+                return JsonResponse({'error': error.message, 'code': error.code}, status=error.status)
         db.commit()
+        if canonical:
+            from .lfg_delivery import refresh_community_webhook_lfg
+            refresh_community_webhook_lfg(canonical.id, None)
         return JsonResponse({'success': True})
 
 
@@ -5706,12 +5734,12 @@ def _bridge_dict(b: WebBridgeConfig) -> dict:
         'discord_guild_id': b.discord_guild_id or '',
         'discord_channel_id': b.discord_channel_id or '',
         'fluxer_channel_id': b.fluxer_channel_id or '',
-        'matrix_space_id': b.matrix_space_id or '',
-        'matrix_room_id': b.matrix_room_id or '',
+        'matrix_space_id': (b.matrix_space_id or '') if settings.PUBLIC_MATRIX_ENABLED else '',
+        'matrix_room_id': (b.matrix_room_id or '') if settings.PUBLIC_MATRIX_ENABLED else '',
         'relay_discord_to_fluxer': bool(b.relay_discord_to_fluxer),
         'relay_fluxer_to_discord': bool(b.relay_fluxer_to_discord),
-        'relay_matrix_outbound': bool(getattr(b, 'relay_matrix_outbound', 1)),
-        'relay_matrix_inbound': bool(getattr(b, 'relay_matrix_inbound', 1)),
+        'relay_matrix_outbound': settings.PUBLIC_MATRIX_ENABLED and bool(getattr(b, 'relay_matrix_outbound', 1)),
+        'relay_matrix_inbound': settings.PUBLIC_MATRIX_ENABLED and bool(getattr(b, 'relay_matrix_inbound', 1)),
         'max_msg_len': b.max_msg_len,
         'enabled': bool(b.enabled),
         'created_at': b.created_at,
@@ -5741,11 +5769,11 @@ def api_fluxer_guild_bridges(request, guild_id):
     discord_guild_id = str(data.get('discord_guild_id', '') or '').strip()[:20]
     discord_channel_id = str(data.get('discord_channel_id', '') or '').strip()[:20]
     fluxer_channel_id = str(data.get('fluxer_channel_id', '') or '').strip()[:20]
-    matrix_space_id = str(data.get('matrix_space_id', '') or '').strip()[:512]
-    matrix_room_id = str(data.get('matrix_room_id', '') or '').strip()[:512]
+    matrix_space_id = ''
+    matrix_room_id = ''
 
-    if not discord_channel_id and not matrix_room_id:
-        return JsonResponse({'error': 'discord_channel_id or matrix_room_id is required'}, status=400)
+    if not discord_channel_id:
+        return JsonResponse({'error': 'discord_channel_id is required'}, status=400)
 
     # Validate that the fluxer_channel_id belongs to this guild (if provided)
     with get_db_session() as db:
@@ -5758,13 +5786,6 @@ def api_fluxer_guild_bridges(request, guild_id):
             if fluxer_channel_id not in known_channels:
                 return JsonResponse({'error': 'Unknown Fluxer channel'}, status=400)
 
-        # If matrix_room_id is set, resolve the correct space_id from web_matrix_rooms
-        if matrix_room_id and not matrix_space_id:
-            from .models import WebMatrixRoom
-            room_row = db.query(WebMatrixRoom).filter_by(room_id=matrix_room_id).first()
-            if room_row:
-                matrix_space_id = room_row.space_id
-
         now = int(time.time())
         bridge = WebBridgeConfig(
             name=name,
@@ -5776,8 +5797,8 @@ def api_fluxer_guild_bridges(request, guild_id):
             matrix_room_id=matrix_room_id or None,
             relay_discord_to_fluxer=1 if data.get('relay_discord_to_fluxer', True) else 0,
             relay_fluxer_to_discord=1 if data.get('relay_fluxer_to_discord', True) else 0,
-            relay_matrix_outbound=1 if data.get('relay_matrix_outbound', True) else 0,
-            relay_matrix_inbound=1 if data.get('relay_matrix_inbound', True) else 0,
+            relay_matrix_outbound=0,
+            relay_matrix_inbound=0,
             max_msg_len=safe_int(data.get('max_msg_len', 1000), default=1000, min_val=50, max_val=2000),
             enabled=1,
             created_at=now,
@@ -5844,13 +5865,13 @@ def api_fluxer_guild_bridge_detail(request, guild_id, bridge_id):
                 if ch not in known:
                     return JsonResponse({'error': 'Unknown Fluxer channel'}, status=400)
             bridge.fluxer_channel_id = ch or None
-        if 'matrix_space_id' in data:
+        if settings.PUBLIC_MATRIX_ENABLED and 'matrix_space_id' in data:
             bridge.matrix_space_id = str(data['matrix_space_id'] or '')[:255] or None
-        if 'matrix_room_id' in data:
+        if settings.PUBLIC_MATRIX_ENABLED and 'matrix_room_id' in data:
             bridge.matrix_room_id = str(data['matrix_room_id'] or '')[:255] or None
-        if 'relay_matrix_outbound' in data:
+        if settings.PUBLIC_MATRIX_ENABLED and 'relay_matrix_outbound' in data:
             bridge.relay_matrix_outbound = 1 if data['relay_matrix_outbound'] else 0
-        if 'relay_matrix_inbound' in data:
+        if settings.PUBLIC_MATRIX_ENABLED and 'relay_matrix_inbound' in data:
             bridge.relay_matrix_inbound = 1 if data['relay_matrix_inbound'] else 0
         db.commit()
         db.refresh(bridge)

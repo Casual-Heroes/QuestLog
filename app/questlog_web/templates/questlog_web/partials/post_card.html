@@ -137,26 +137,33 @@ function renderPostCard(post, options = {}) {
     if (!images || images.length === 0) return '';
     const count = images.length;
 
-    // Single image: natural aspect ratio, centered, max-height cap
+    // Every image uses the same in-page full-size viewer. Keeping the click
+    // target on a real button also prevents the surrounding post card from
+    // navigating away before the viewer can open.
     if (count === 1) {
-      return `<div class="rounded-lg overflow-hidden flex justify-center bg-neutral-950/50">` +
+      return `<button type="button" aria-label="Open image full size"` +
+        ` class="group relative flex w-full justify-center overflow-hidden rounded-lg bg-neutral-950/50"` +
+        ` data-lightbox-src="${escapePost(images[0].image_url)}"` +
+        ` data-csp-click="openLightbox(this.dataset.lightboxSrc)">` +
         `<img src="${escapePost(images[0].image_url)}" alt="Post image"` +
-        ` class="max-w-full max-h-[520px] object-contain cursor-pointer hover:opacity-90 transition rounded-lg"` +
-        ` data-open-url="${escapePost(images[0].image_url)}" data-open-target="_blank"` +
-        ` loading="lazy"></div>`;
+        ` class="max-h-[620px] max-w-full object-contain transition group-hover:opacity-90"` +
+        ` loading="lazy">` +
+        `<span class="absolute bottom-2 right-2 rounded-md bg-black/75 px-2 py-1 text-xs font-medium text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">` +
+        `<i class="fas fa-expand-alt mr-1"></i>View full size</span></button>`;
     }
 
-    // 2+ images: grid with fixed-height crop (like Twitter)
-    let gridClass = 'grid gap-1 rounded-lg overflow-hidden';
-    gridClass += count === 2 ? ' grid-cols-2' : ' grid-cols-2';
-    let html = `<div class="${gridClass}">`;
+    // Galleries preserve the whole image rather than cropping screenshots.
+    // The full-resolution source opens in the shared lightbox.
+    let html = '<div class="grid grid-cols-1 gap-2 overflow-hidden rounded-lg sm:grid-cols-2">';
     images.forEach((img, i) => {
-      const span = (count === 3 && i === 0) ? 'col-span-1 row-span-2' : '';
-      const h = count === 2 ? 'h-64' : 'h-48';
-      html += `<img src="${escapePost(img.image_url)}" alt="Post image"` +
-        ` class="w-full ${h} object-cover cursor-pointer hover:opacity-90 transition ${span}"` +
-        ` data-csp-click="openLightbox('${escapePost(img.image_url)}')"` +
-        ` loading="lazy">`;
+      html += `<button type="button" aria-label="Open image ${i + 1} of ${count} full size"` +
+        ` class="group relative flex min-h-40 items-center justify-center overflow-hidden rounded-lg bg-neutral-950/70"` +
+        ` data-lightbox-src="${escapePost(img.image_url)}"` +
+        ` data-csp-click="openLightbox(this.dataset.lightboxSrc)">` +
+        `<img src="${escapePost(img.image_url)}" alt="Post image ${i + 1} of ${count}"` +
+        ` class="max-h-80 w-full object-contain transition group-hover:opacity-90" loading="lazy">` +
+        `<span class="absolute bottom-2 right-2 rounded-md bg-black/75 px-2 py-1 text-xs font-medium text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">` +
+        `<i class="fas fa-expand-alt mr-1"></i>View</span></button>`;
     });
     html += '</div>';
     return html;

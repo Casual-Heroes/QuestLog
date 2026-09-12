@@ -71,10 +71,13 @@
         <div class="flex items-center gap-3 px-5 py-3">
           <span class="w-6 text-center text-sm font-black {% if forloop.first %}text-amber-400{% else %}text-gray-600{% endif %}">#{{ forloop.counter }}</span>
           <a href="/u/{{ leader.username }}/" class="min-w-0 flex-1 truncate text-sm font-semibold text-white hover:text-amber-300">{{ leader.username }}</a>
+          {% if leader.is_live %}
+          <span class="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-emerald-300">Live</span>
+          {% endif %}
           <span class="text-sm font-black text-amber-300">{{ leader.value }} bosses</span>
         </div>
         {% empty %}
-        <div class="px-5 py-7 text-center text-sm text-gray-500">SoulsLike records will appear after public runs are submitted.</div>
+        <div class="px-5 py-7 text-center text-sm text-gray-500">Live and completed public runs will appear here as bosses are defeated.</div>
         {% endfor %}
       </div>
     </section>

@@ -13,6 +13,7 @@ _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix='pageview')
 
 # Map URL prefix → section label. Order matters - first match wins.
 SECTION_MAP = [
+    ('/my-questlog',       'my_questlog'),
     ('/soulslike/tracker',  'soulslike_tracker'),
     ('/soulslike',          'soulslike'),
     ('/survival/palworld',  'palworld'),
@@ -25,6 +26,7 @@ SECTION_MAP = [
     ('/gamesweplay',        'games_we_play'),
     ('/hosted-games',       'hosted_games'),
     ('/communities',        'communities'),
+    ('/gameswefound',       'discover'),
     ('/discover',           'discover'),
     ('/blog',               'blog'),
     ('/creators',           'creators'),
@@ -32,6 +34,13 @@ SECTION_MAP = [
     ('/leaderboard',        'leaderboard'),
     ('/u/',                 'profile'),
     ('/register',           'register'),
+    ('/login',              'login'),
+    ('/messages',           'messages'),
+    ('/feedback',           'feedback'),
+    ('/settings',           'settings'),
+    ('/giveaways',          'giveaways'),
+    ('/network',            'network'),
+    ('/whats-new',          'whats_new'),
     ('/getting-started',    'getting_started'),
     ('/feed',               'feed'),
 ]
@@ -79,10 +88,14 @@ VISITOR_COOKIE_MAX_AGE = 365 * 24 * 3600  # 1 year
 
 
 def _classify_path(path):
+    if path == '/':
+        return 'home'
     for prefix, label in SECTION_MAP:
         if path.startswith(prefix):
             return label
-    return None
+    # Keep an exact path for every other successful, non-API page instead of
+    # silently dropping routes that have not yet been added to SECTION_MAP.
+    return 'other'
 
 
 def _classify_referrer(referrer):
@@ -110,17 +123,9 @@ def _write_view(path, section, ip, user_id, referrer, utm_source, utm_medium,
         from sqlalchemy import text
         ip_hash = hashlib.sha256(ip.encode()).hexdigest() if ip else None
         now = int(time.time())
-        # Dedup: one view per ip_hash per section per calendar day
-        day_start = now - (now % 86400)
         with get_engine().connect() as conn:
-            if ip_hash:
-                existing = conn.execute(text("""
-                    SELECT id FROM web_page_views
-                    WHERE ip_hash=:h AND section=:s AND created_at >= :ds
-                    LIMIT 1
-                """), {'h': ip_hash, 's': section, 'ds': day_start}).fetchone()
-                if existing:
-                    return  # already recorded this ip+section today
+            # Store each successful page load. Unique visitors are calculated
+            # separately from the one-way IP hash in admin reporting.
             conn.execute(text("""
                 INSERT INTO web_page_views
                   (section, path, ip_hash, user_id, referrer, utm_source,
@@ -145,8 +150,8 @@ def _write_view(path, section, ip, user_id, referrer, utm_source, utm_medium,
         pass
 
 
-def _write_interaction(event_name, user_id, context):
-    """Record an allowlisted product interaction without collecting an IP."""
+def _write_interaction(event_name, user_id, context, visitor_hash=None, source='questlog_home'):
+    """Record an allowlisted product interaction without collecting a raw IP."""
     try:
         from app.db import get_engine
         from sqlalchemy import text
@@ -157,11 +162,13 @@ def _write_interaction(event_name, user_id, context):
                   (section, path, ip_hash, user_id, referrer, utm_source,
                    utm_medium, utm_campaign, is_new_visitor, created_at)
                 VALUES
-                  ('interaction', :path, NULL, :user_id, NULL, 'questlog_home',
+                  ('interaction', :path, :visitor_hash, :user_id, NULL, :source,
                    'product', :context, 0, :created_at)
             """), {
                 'path': f'/interaction/{event_name}'[:500],
+                'visitor_hash': visitor_hash,
                 'user_id': user_id,
+                'source': str(source or 'questlog_home')[:100],
                 'context': (context or 'none')[:100],
                 'created_at': now,
             })
@@ -170,13 +177,16 @@ def _write_interaction(event_name, user_id, context):
         pass
 
 
-def record_product_interaction(event_name, user_id=None, context=''):
+def record_product_interaction(event_name, user_id=None, context='', visitor_hash=None,
+                               source='questlog_home'):
     """Queue privacy-conscious interaction analytics on the existing view store."""
     _executor.submit(
         _write_interaction,
         str(event_name or '')[:80],
         user_id,
         str(context or '')[:100],
+        str(visitor_hash or '')[:64] or None,
+        str(source or 'questlog_home')[:100],
     )
 
 
@@ -187,10 +197,12 @@ class PageViewMiddleware:
     def __call__(self, request):
         response = self.get_response(request)
 
-        # Only track successful GET page views
+        # Only track successful HTML documents. Browsers automatically request
+        # service workers, manifests, and other assets; those are not page views.
+        content_type = response.get('Content-Type', '').lower()
         if (request.method != 'GET'
                 or response.status_code not in (200,)
-                or response.get('Content-Type', '').startswith('application/json')):
+                or not content_type.startswith('text/html')):
             return response
 
         path = request.path
@@ -203,8 +215,6 @@ class PageViewMiddleware:
             return response
 
         section = _classify_path(path)
-        if not section:
-            return response
 
         # IP
         ip = (request.META.get('HTTP_CF_CONNECTING_IP')

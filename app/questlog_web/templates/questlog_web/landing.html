@@ -1,9 +1,9 @@
 {% extends "questlog_web/base_web.html" %}
 
-{% block title %}QuestLog | Aging, But Still Looting{% endblock %}
-{% block og_title %}QuestLog | Aging, But Still Looting{% endblock %}
+{% block title %}QuestLog | Your Games, Builds, Progress, and People{% endblock %}
+{% block og_title %}QuestLog | Your Games, Builds, Progress, and People{% endblock %}
 {% block og_description %}Tell QuestLog what you play. Find useful tools, progress tracking, people, communities, and hosted servers built around your games.{% endblock %}
-{% block twitter_title %}QuestLog | Aging, But Still Looting{% endblock %}
+{% block twitter_title %}QuestLog | Your Games, Builds, Progress, and People{% endblock %}
 {% block twitter_description %}Tell QuestLog what you play. Find useful tools, progress tracking, people, communities, and hosted servers built around your games.{% endblock %}
 
 {% block extra_css %}
@@ -13,7 +13,11 @@
 #sidebar-overlay {
   display: none !important;
 }
+#ql-desktop-header {
+  padding-left: 0 !important;
+}
 #ql-main-content {
+  flex: 0 0 100% !important;
   margin-left: 0 !important;
   padding: 0 !important;
   width: 100% !important;
