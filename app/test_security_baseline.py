@@ -1,0 +1,65 @@
+from pathlib import Path
+
+from django.conf import settings
+from django.test import SimpleTestCase
+
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class SecurityDependencyBaselineTests(SimpleTestCase):
+    def test_security_patched_dependencies_remain_pinned(self):
+        requirements = (ROOT / 'requirements.txt').read_text(encoding='utf-8')
+        for requirement in (
+            'Django==5.2.17',
+            'aiohttp==3.14.3',
+            'cryptography==50.0.0',
+            'h2==4.4.1',
+            'hpack==4.2.0',
+            'sqlparse==0.6.0',
+        ):
+            self.assertIn(requirement, requirements)
+
+    def test_operator_scanners_are_not_production_runtime_dependencies(self):
+        requirements = (ROOT / 'requirements.txt').read_text(encoding='utf-8')
+        self.assertNotIn('\nsafety==', requirements.casefold())
+        self.assertNotIn('\nsafety-schemas==', requirements.casefold())
+        self.assertNotIn('\nnltk==', requirements.casefold())
+
+    def test_dompurify_is_patched_and_integrity_pinned(self):
+        template = (ROOT / 'app/templates/base.html').read_text(encoding='utf-8')
+        self.assertIn('dompurify@3.4.14/dist/purify.min.js', template)
+        self.assertIn(
+            'integrity="sha384-46dPGH1XlTmj7bc50bqLjTdORXs/3EP2QpA/'
+            '6EWbelYWOY9VGp+87RT61S3Mcslb"',
+            template,
+        )
+        self.assertNotIn('dompurify@3.0.6', template)
+
+
+class SecurityConfigurationBaselineTests(SimpleTestCase):
+    def test_csp_denies_plugins_and_constrains_base_and_forms(self):
+        self.assertEqual(settings.CSP_OBJECT_SRC, ("'none'",))
+        self.assertEqual(settings.CSP_BASE_URI, ("'self'",))
+        self.assertEqual(
+            set(settings.CSP_FORM_ACTION),
+            {
+                "'self'",
+                'https://billing.stripe.com',
+                'https://checkout.stripe.com',
+            },
+        )
+
+    def test_csp_requires_nonces_instead_of_allowing_inline_code(self):
+        self.assertNotIn("'unsafe-inline'", settings.CSP_SCRIPT_SRC)
+        self.assertNotIn("'unsafe-inline'", settings.CSP_STYLE_SRC)
+        self.assertEqual(settings.CSP_SCRIPT_SRC_ATTR, ("'none'",))
+        self.assertEqual(settings.CSP_STYLE_SRC_ATTR, ("'none'",))
+        self.assertEqual(
+            set(settings.CSP_INCLUDE_NONCE_IN),
+            {'script-src', 'style-src'},
+        )
+
+    def test_production_app_log_level_is_not_debug(self):
+        if not settings.DEBUG:
+            self.assertEqual(settings.LOGGING['loggers']['app']['level'], 'INFO')
