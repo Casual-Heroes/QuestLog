@@ -125,7 +125,7 @@
         <option value="audit">Audit Log</option>
         {% if not is_mod_only %}<option value="bot-network">Bot Network</option>{% endif %}
         {% if not is_mod_only %}<option value="bot-stats">Bot Stats</option>{% endif %}
-        {% if not is_mod_only %}<option value="platform-monitoring" data-url="{% url 'questlog_web_platform_monitoring' %}">Platform Monitoring</option>{% endif %}
+        {% if not is_mod_only %}<option value="platform-monitoring" data-url="/admin/platform-monitoring/">Platform Monitoring</option>{% endif %}
         {% if not is_mod_only %}<option value="broadcasts">Broadcasts</option>{% endif %}
         <option value="communities">Communities</option>
         <option value="posts">Content Mod</option>
@@ -252,7 +252,7 @@
           <button data-csp-click="switchTab('bot-stats')" id="tab-bot-stats" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-chart-bar mr-1"></i>Bot Stats
           </button>
-          <a href="{% url 'questlog_web_platform_monitoring' %}" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition inline-flex items-center">
+          <a href="/admin/platform-monitoring/" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition inline-flex items-center">
             <i class="fas fa-shield-alt mr-1 text-cyan-400"></i>Platform Monitoring
           </a>
           <button data-csp-click="switchTab('rss')" id="tab-rss" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">

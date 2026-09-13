@@ -188,4 +188,4 @@ class OperationsOwnerTests(unittest.TestCase):
         self.assertNotIn("Execute action", source)
 
         admin_source = get_template("questlog_web/admin.html").template.source
-        self.assertIn("questlog_web_platform_monitoring", admin_source)
+        self.assertIn('/admin/platform-monitoring/', admin_source)
