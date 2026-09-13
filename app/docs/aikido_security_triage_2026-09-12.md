@@ -7,8 +7,9 @@ This review covers the private QuestLog repository and the live
 QuestLog-Bot, QuestLogBot-Fluxer, QuestLog-EldenTracker, or the GitHub
 organization require separate repository or organization-owner work.
 
-No change in this review activates AI agents, deploys code, merges the feature
-branch into `main`, or changes production services.
+No change in this review activates AI agents or merges the feature branch into
+`main`. The reviewed application hardening and Nginx header cleanup were
+activated in production after the checks documented below passed.
 
 ## Confirmed and addressed on the feature branch
 
@@ -26,9 +27,9 @@ branch into `main`, or changes production services.
 | Highlight.js resources lack SRI | The pinned JavaScript and stylesheet are now vendored locally. The standalone flair page pins Font Awesome with SRI. |
 | External ESO tooltip script lacks SRI | Removed. It was blocked by CSP and no tooltip markup depended on it. |
 
-## Confirmed production configuration drift
+## Production activation
 
-The live application currently sends:
+Before activation, the live application sent:
 
 - `unsafe-inline` in `script-src` and `style-src`
 - `unsafe-eval` in `script-src`
@@ -36,20 +37,25 @@ The live application currently sends:
   and Permissions-Policy headers
 - conflicting X-Frame-Options values of `DENY` and `SAMEORIGIN`
 
-The duplicate headers come from both Django and the enabled Nginx QuestLog
-site configuration. The feature branch removes `unsafe-inline`, removes
-`unsafe-eval`, uses request-specific nonces, and serves Alpine's CSP build
-locally. Production will not inherit those improvements until the reviewed
-branch is released.
+The duplicate headers came from both Django and the enabled Nginx QuestLog site
+configuration. Production now keeps Django as the single owner of these
+headers. The active policy removes `unsafe-inline` and `unsafe-eval`, uses
+request-specific nonces, and serves Alpine's CSP build locally. The canonical
+production virtual host is tracked at
+`deploy/nginx/questlog-production.conf`.
 
 Cloudflare Turnstile remains an explicit SRI exception on authentication
 pages. Cloudflare serves that integration from a stable loader URL but changes
 its response independently, so a fixed integrity hash would break CAPTCHA
 delivery. Its origin remains narrowly allowed by CSP.
 
-Before production activation, remove the duplicate security headers from the
-QuestLog Nginx virtual host and keep Django as the single owner. Validate with
-`nginx -t`, reload Nginx, and inspect the public response headers again.
+Production activation completed on 2026-09-12. Nginx syntax validation passed,
+Nginx and `casualheroes.service` reloaded successfully, and both the direct
+origin and Cloudflare responses returned exactly one HSTS, X-Frame-Options,
+X-Content-Type-Options, Referrer-Policy, and Permissions-Policy header. The
+obsolete X-XSS-Protection header is absent. The pre-change Nginx configuration
+is stored outside `sites-enabled` at
+`/etc/nginx/backups/questlog.casual-heroes.com.codex-backup-20260912-c2a52dcc`.
 
 ## Reviewed findings that are not exposed secrets
 
