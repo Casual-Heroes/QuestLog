@@ -34,11 +34,12 @@
     <div class="space-y-1.5">
       {% for gamer in member_people.newcomers|slice:":3" %}
       <div class="flex items-center gap-2.5 rounded-xl bg-neutral-950/60 p-2">
-        <a href="/u/{{ gamer.username }}/" class="shrink-0">
+        <a href="/u/{{ gamer.username }}/"
+           aria-label="View {{ gamer.display_name }}'s profile"
+           class="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-indigo-800 text-[10px] font-bold text-white">
+          <span aria-hidden="true">{{ gamer.username|slice:":2"|upper }}</span>
           {% if gamer.avatar_url %}
-          <img src="{{ gamer.avatar_url }}" alt="" class="h-9 w-9 rounded-full object-cover">
-          {% else %}
-          <span class="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-800 text-[10px] font-bold text-white">{{ gamer.username|slice:":2"|upper }}</span>
+          <img src="{{ gamer.avatar_url }}" alt="" class="absolute inset-0 h-full w-full object-cover" data-hide-on-error>
           {% endif %}
         </a>
         <a href="/u/{{ gamer.username }}/" class="min-w-0 flex-1">

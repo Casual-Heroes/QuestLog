@@ -164,7 +164,7 @@
                {% if web_user.allow_messages %}checked{% endif %}
                data-csp-change="saveUserPrefs()"
                class="rounded bg-neutral-700 border-neutral-600 text-green-500 focus:ring-green-500">
-        <span class="text-sm text-gray-300">Allow other users to message me</span>
+        <span class="text-sm text-gray-300">Allow my friends to message me <span class="text-gray-500 text-xs">(E2EE optional)</span></span>
       </label>
       {% if web_user.is_hero %}
       <label class="flex items-center gap-3 cursor-pointer">

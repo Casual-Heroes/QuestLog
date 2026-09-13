@@ -55,6 +55,49 @@ class TwitchService:
         query_string = '&'.join([f"{k}={v}" for k, v in params.items()])
         return f"https://id.twitch.tv/oauth2/authorize?{query_string}"
 
+    def get_app_access_token(self) -> str:
+        """Return an app token for public broadcaster resources such as clips."""
+        try:
+            response = requests.post(
+                'https://id.twitch.tv/oauth2/token',
+                data={
+                    'client_id': self.client_id,
+                    'client_secret': self.client_secret,
+                    'grant_type': 'client_credentials',
+                },
+                timeout=10,
+            )
+            response.raise_for_status()
+            token = response.json().get('access_token')
+            if not token:
+                raise TwitchAPIError("Twitch did not return an app access token")
+            return token
+        except requests.exceptions.RequestException as exc:
+            raise TwitchAPIError(f"Failed to authorize Twitch clip sync: {exc}") from exc
+
+    def get_clips(self, access_token: str, broadcaster_id: str,
+                  started_at: str, ended_at: str, max_results: int = 100) -> List[Dict[str, Any]]:
+        """Get clips captured for a broadcaster in a bounded UTC window."""
+        try:
+            response = requests.get(
+                'https://api.twitch.tv/helix/clips',
+                params={
+                    'broadcaster_id': broadcaster_id,
+                    'started_at': started_at,
+                    'ended_at': ended_at,
+                    'first': max(1, min(100, int(max_results))),
+                },
+                headers={
+                    'Authorization': f'Bearer {access_token}',
+                    'Client-Id': self.client_id,
+                },
+                timeout=15,
+            )
+            response.raise_for_status()
+            return response.json().get('data', [])
+        except requests.exceptions.RequestException as exc:
+            raise TwitchAPIError(f"Failed to synchronize Twitch clips: {exc}") from exc
+
     def exchange_code_for_token(self, code: str) -> Dict[str, Any]:
         """
         Exchange authorization code for access and refresh tokens.

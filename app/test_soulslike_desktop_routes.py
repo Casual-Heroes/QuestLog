@@ -57,6 +57,11 @@ class SoulslikeDesktopRouteTests(SimpleTestCase):
         self.assertEqual(match.url_name, 'api_sl_build_delete_desktop')
         self.assertEqual(match.kwargs['build_id'], 11)
 
+    def test_run_delete_route_is_shared_with_desktop_sync(self):
+        match = resolve('/api/soulslike/session/example-run/delete/')
+        self.assertEqual(match.url_name, 'api_sl_delete_run')
+        self.assertEqual(match.kwargs['token'], 'example-run')
+
     def test_err_enkindling_routes_are_registered(self):
         self.assertEqual(
             resolve('/api/soulslike/err/enkindling/').url_name,
@@ -72,8 +77,8 @@ class SoulslikeDesktopRouteTests(SimpleTestCase):
             Path(__file__).parent / 'questlog_web/views_pages.py'
         ).read_text(encoding='utf-8')
         self.assertIn('_PROFILE_ENKINDLE_COLS', source)
-        self.assertIn("'rh1_enkindle_affix': r[52]", source)
-        self.assertIn("'lh3_enkindle_rarity': r[63]", source)
+        self.assertIn("'rh1_enkindle_affix': row.get('rh1_enkindle_affix')", source)
+        self.assertIn("f'{slot}_enkindle_rarity'", source)
 
     def test_live_enkindling_descriptions_use_regulation_calculator_values(self):
         request = self.factory.get('/api/soulslike/err/enkindling/')

@@ -1,7 +1,7 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Messages - {{ other_user.display_name }} | Casual Heroes{% endblock %}
+{% block title %}Messages - {{ other_user.display_name }} | QuestLog{% endblock %}
 
 {% block web_content %}
 <style nonce="{{ request.csp_nonce }}">
@@ -90,22 +90,22 @@
       <a href="/u/{{ other_user.username }}/" class="text-sm font-semibold text-white hover:text-indigo-300 transition truncate block leading-tight">{{ other_user.display_name }}</a>
       <p class="text-xs text-gray-500 leading-tight">@{{ other_user.username }}</p>
     </div>
-    <span class="flex items-center gap-1 text-xs text-green-500/70 flex-shrink-0">
+    <span id="message-mode-badge" class="flex items-center gap-1 text-xs {% if dm_optional_e2ee %}text-gray-500{% else %}text-green-500/70{% endif %} flex-shrink-0">
       <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
-      E2EE
+      {% if dm_optional_e2ee %}Standard{% else %}E2EE{% endif %}
     </span>
   </div>
 
   <!-- Warnings -->
   <div id="no-key-warning" class="hidden px-4 pt-3 flex-shrink-0">
     <div class="p-3 rounded-xl border border-yellow-500/30 bg-yellow-500/10 flex items-center justify-between gap-3">
-      <p class="text-yellow-200 text-xs">Encryption keys not found. Set up keys to send and read messages.</p>
+      <p class="text-yellow-200 text-xs">{% if dm_optional_e2ee %}Set up your encryption keys before enabling E2EE. Standard friend messages still work without keys.{% else %}Encryption keys not found. Set up keys to send and read messages.{% endif %}</p>
       <button data-csp-click="openKeySetupModal()" class="flex-shrink-0 px-3 py-1.5 rounded-lg bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-200 text-xs font-medium transition">Set Up</button>
     </div>
   </div>
   <div id="no-recipient-key-warning" class="hidden px-4 pt-3 flex-shrink-0">
     <div class="p-3 rounded-xl border border-neutral-700 bg-neutral-800/50">
-      <p class="text-gray-400 text-xs">{{ other_user.display_name }} hasn't set up encrypted messaging yet. Ask them to visit Messages and set up their keys.</p>
+      <p class="text-gray-400 text-xs">{{ other_user.display_name }} hasn't set up encrypted messaging yet.{% if dm_optional_e2ee %} You can keep using standard messages.{% else %} Ask them to visit Messages and set up their keys.{% endif %}</p>
     </div>
   </div>
 
@@ -128,6 +128,13 @@
 
   <!-- Composer -->
   <div id="composer-wrap" class="hidden">
+    {% if dm_optional_e2ee %}<div class="flex items-center justify-between gap-3 mb-2 px-1">
+      <p id="message-mode-help" class="text-[11px] text-gray-600">Standard messages are encrypted at rest by QuestLog.</p>
+      <button id="e2ee-toggle" type="button" data-csp-click="toggleE2EE()"
+              class="flex-shrink-0 px-2.5 py-1 rounded-lg border border-neutral-700 bg-neutral-800 text-gray-400 hover:text-white hover:border-neutral-600 text-[11px] font-medium transition">
+        Enable E2EE
+      </button>
+    </div>{% endif %}
     <div class="flex items-end gap-2">
       <textarea
         id="compose-input"
@@ -144,9 +151,9 @@
         <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
       </button>
     </div>
-    <p class="text-[11px] text-gray-700 mt-1.5 flex items-center gap-1">
+    <p id="composer-privacy-note" class="text-[11px] text-gray-700 mt-1.5 flex items-center gap-1">
       <svg class="w-3 h-3 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
-      Messages are end-to-end encrypted. Casual Heroes cannot read them.
+      {% if dm_optional_e2ee %}Only friends can send you direct messages.{% else %}Messages are end-to-end encrypted. QuestLog cannot read them.{% endif %}
     </p>
   </div>
 
@@ -162,10 +169,12 @@ document.addEventListener('DOMContentLoaded', function() {
   const OTHER_NAME = "{{ other_user.display_name|default:other_user.username|escapejs }}";
   const OTHER_AVATAR = "{{ other_user.avatar_url|default:''|escapejs }}";
   const OTHER_PUBKEY_JWK = {% if other_user.pubkey %}"{{ other_user.pubkey|escapejs }}"{% else %}null{% endif %};
+  const OPTIONAL_E2EE = {% if dm_optional_e2ee %}true{% else %}false{% endif %};
 
   let myPrivKey = null;
   let myPubKey = null;
   let recipientPubKey = null;
+  let e2eeEnabled = false;
   let latestMessageAt = 0;
   let pollTimer = null;
   let decryptErrors = 0;
@@ -290,7 +299,7 @@ document.addEventListener('DOMContentLoaded', function() {
     return '<div class="msg-avatar-placeholder">' + escapeHtml(name.charAt(0).toUpperCase()) + '</div>';
   }
 
-  function appendMessage(text, isMine, ts, msgId) {
+  function appendMessage(text, isMine, ts, msgId, mode) {
     document.getElementById('messages-empty').classList.add('hidden');
     const list = document.getElementById('messages-list');
 
@@ -313,6 +322,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const name = isMine ? MY_NAME : OTHER_NAME;
     const avatar = isMine ? MY_AVATAR : OTHER_AVATAR;
+    const privacyMark = mode === 'e2ee'
+      ? '<span class="ml-1 text-[9px] opacity-60" title="End-to-end encrypted">&#128274;</span>'
+      : '';
 
     const row = document.createElement('div');
     row.className = 'msg-row' + (firstInGroup ? ' first-in-group' : ' grouped') + (isMine ? ' justify-end' : '');
@@ -323,7 +335,7 @@ document.addEventListener('DOMContentLoaded', function() {
         '<div class="msg-bubble-wrap mine">' +
           (firstInGroup ? '<div class="msg-meta justify-end"><span class="text-gray-400 font-medium text-xs">' + escapeHtml(name) + '</span><span>' + formatTime(ts) + '</span></div>' : '') +
           '<div class="group relative">' +
-            '<div class="msg-bubble mine">' + escapeHtml(text) + '</div>' +
+            '<div class="msg-bubble mine">' + escapeHtml(text) + privacyMark + '</div>' +
             '<button data-csp-click="deleteMsg(' + msgId + ',this)" title="Delete" class="msg-delete-btn absolute top-1 -left-6 opacity-0 group-hover:opacity-100 text-gray-600 hover:text-red-400 transition">' +
               '<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>' +
             '</button>' +
@@ -336,7 +348,7 @@ document.addEventListener('DOMContentLoaded', function() {
         (firstInGroup ? avatarEl(name, avatar, false) : '<div class="msg-avatar-spacer"></div>') +
         '<div class="msg-bubble-wrap">' +
           (firstInGroup ? '<div class="msg-meta"><span class="text-gray-300 font-medium text-xs">' + escapeHtml(name) + '</span><span>' + formatTime(ts) + '</span></div>' : '') +
-          '<div class="msg-bubble theirs">' + escapeHtml(text) + '</div>' +
+          '<div class="msg-bubble theirs">' + escapeHtml(text) + privacyMark + '</div>' +
           (!firstInGroup ? '<div class="msg-time">' + formatTime(ts) + '</div>' : '') +
         '</div>';
     }
@@ -356,9 +368,14 @@ document.addEventListener('DOMContentLoaded', function() {
   async function renderMessages(msgs) {
     for (const m of msgs) {
       if (m.created_at > latestMessageAt) latestMessageAt = m.created_at;
+      if (m.mode === 'standard') {
+        appendMessage(m.body || '[Message unavailable]', m.is_mine, m.created_at, m.id, 'standard');
+        continue;
+      }
       try {
+        if (!myPrivKey) throw new Error('missing private key');
         const text = await decryptMessage(m);
-        appendMessage(text, m.is_mine, m.created_at, m.id);
+        appendMessage(text, m.is_mine, m.created_at, m.id, 'e2ee');
       } catch(e) {
         decryptErrors++;
         appendDecryptFail(m.is_mine);
@@ -414,21 +431,26 @@ document.addEventListener('DOMContentLoaded', function() {
   window.sendMessage = async function() {
     const input = document.getElementById('compose-input');
     const text = input.value.trim();
-    if (!text || !myPrivKey || !recipientPubKey) return;
+    if (!text) return;
+    if (e2eeEnabled && (!myPrivKey || !recipientPubKey)) return;
     const btn = document.getElementById('send-btn');
     btn.disabled = true;
     input.value = '';
     cspSetStyle(input, 'height', '');
     try {
-      const encrypted = await encryptMessage(text, recipientPubKey, myPrivKey);
+      let payload = { to_user_id: OTHER_USER_ID, mode: 'standard', body: text };
+      if (e2eeEnabled) {
+        const encrypted = await encryptMessage(text, recipientPubKey, myPrivKey);
+        payload = { to_user_id: OTHER_USER_ID, mode: 'e2ee', ...encrypted };
+      }
       const resp = await csrfFetch('/api/dm/send/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to_user_id: OTHER_USER_ID, ...encrypted }),
+        body: JSON.stringify(payload),
       });
       if (resp.ok) {
         const d = await resp.json();
-        appendMessage(text, true, d.created_at, d.message_id);
+        appendMessage(text, true, d.created_at, d.message_id, d.mode);
         latestMessageAt = d.created_at;
         scrollToBottom();
       } else { input.value = text; }
@@ -453,17 +475,78 @@ document.addEventListener('DOMContentLoaded', function() {
     } catch(e) {}
   };
 
+  function syncEncryptionUI() {
+    const badge = document.getElementById('message-mode-badge');
+    const toggle = document.getElementById('e2ee-toggle');
+    const help = document.getElementById('message-mode-help');
+    const note = document.getElementById('composer-privacy-note');
+    if (!OPTIONAL_E2EE) return;
+    if (e2eeEnabled) {
+      badge.lastChild.textContent = ' E2EE';
+      badge.className = 'flex items-center gap-1 text-xs text-green-500/70 flex-shrink-0';
+      toggle.textContent = 'Disable E2EE';
+      toggle.className = 'flex-shrink-0 px-2.5 py-1 rounded-lg border border-green-500/30 bg-green-500/10 text-green-300 hover:bg-green-500/20 text-[11px] font-medium transition';
+      help.textContent = 'Your new messages will use E2EE on this browser.';
+      note.lastChild.textContent = ' New messages are end-to-end encrypted. QuestLog cannot read them.';
+    } else {
+      badge.lastChild.textContent = ' Standard';
+      badge.className = 'flex items-center gap-1 text-xs text-gray-500 flex-shrink-0';
+      toggle.textContent = 'Enable E2EE';
+      toggle.className = 'flex-shrink-0 px-2.5 py-1 rounded-lg border border-neutral-700 bg-neutral-800 text-gray-400 hover:text-white hover:border-neutral-600 text-[11px] font-medium transition';
+      help.textContent = 'Standard messages are encrypted at rest by QuestLog.';
+      note.lastChild.textContent = ' Only friends can send you direct messages.';
+    }
+  }
+
+  window.toggleE2EE = function() {
+    document.getElementById('no-key-warning').classList.add('hidden');
+    document.getElementById('no-recipient-key-warning').classList.add('hidden');
+    if (e2eeEnabled) {
+      e2eeEnabled = false;
+      localStorage.removeItem('ql_dm_e2ee_' + CONVO_ID);
+      syncEncryptionUI();
+      return;
+    }
+    if (!myPrivKey) {
+      document.getElementById('no-key-warning').classList.remove('hidden');
+      openKeySetupModal();
+      return;
+    }
+    if (!recipientPubKey) {
+      document.getElementById('no-recipient-key-warning').classList.remove('hidden');
+      return;
+    }
+    e2eeEnabled = true;
+    localStorage.setItem('ql_dm_e2ee_' + CONVO_ID, '1');
+    syncEncryptionUI();
+  };
+
   // --- Init ---
   async function init() {
     const hasMyKey = await loadMyKeys();
-    if (!hasMyKey) {
-      document.getElementById('no-key-warning').classList.remove('hidden');
-      document.getElementById('messages-loading').classList.add('hidden');
-      document.getElementById('messages-empty').classList.remove('hidden');
+    const hasRecipientKey = await loadRecipientKey();
+    if (!OPTIONAL_E2EE) {
+      e2eeEnabled = true;
+      if (!hasMyKey) {
+        document.getElementById('no-key-warning').classList.remove('hidden');
+        document.getElementById('messages-loading').classList.add('hidden');
+        document.getElementById('messages-empty').classList.remove('hidden');
+        return;
+      }
+      if (!hasRecipientKey) {
+        document.getElementById('no-recipient-key-warning').classList.remove('hidden');
+      }
+      document.getElementById('composer-wrap').classList.remove('hidden');
+      await loadMessages();
+      startPolling();
       return;
     }
-    const hasRecipientKey = await loadRecipientKey();
-    if (!hasRecipientKey) document.getElementById('no-recipient-key-warning').classList.remove('hidden');
+    e2eeEnabled = localStorage.getItem('ql_dm_e2ee_' + CONVO_ID) === '1';
+    if (e2eeEnabled && (!hasMyKey || !hasRecipientKey)) {
+      e2eeEnabled = false;
+      localStorage.removeItem('ql_dm_e2ee_' + CONVO_ID);
+    }
+    syncEncryptionUI();
     document.getElementById('composer-wrap').classList.remove('hidden');
     await loadMessages();
     startPolling();

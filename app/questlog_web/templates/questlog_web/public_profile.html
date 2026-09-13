@@ -5,11 +5,11 @@
 
 {% block og_title %}{% if og_title %}{{ og_title }}{% else %}QuestLog{% endif %}{% endblock %}
 {% block og_description %}{% if og_desc %}{{ og_desc }}{% else %}View this profile on QuestLog{% endif %}{% endblock %}
-{% block og_image %}{% if og_image %}{{ og_image }}{% else %}https://dashboard.casual-heroes.com/static/img/siteassets/homepage/CHLogoFinal.png{% endif %}{% endblock %}
-{% block og_url %}{% if og_url %}{{ og_url }}{% else %}https://casual-heroes.com{% endif %}{% endblock %}
+{% block og_image %}{% if og_image %}{{ og_image }}{% else %}https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png{% endif %}{% endblock %}
+{% block og_url %}{% if og_url %}{{ og_url }}{% else %}https://questlog.casual-heroes.com{% endif %}{% endblock %}
 {% block twitter_title %}{% if og_title %}{{ og_title }}{% else %}QuestLog{% endif %}{% endblock %}
 {% block twitter_description %}{% if og_desc %}{{ og_desc }}{% else %}View this profile on QuestLog{% endif %}{% endblock %}
-{% block twitter_image %}{% if og_image %}{{ og_image }}{% else %}https://dashboard.casual-heroes.com/static/img/siteassets/homepage/CHLogoFinal.png{% endif %}{% endblock %}
+{% block twitter_image %}{% if og_image %}{{ og_image }}{% else %}https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png{% endif %}{% endblock %}
 
 <style nonce="{{ request.csp_nonce }}">
 .active-shelf-tab {
@@ -31,6 +31,7 @@
 </style>
 
 {% block web_content %}
+{% include "questlog_web/partials/profile_mobile_styles.html" %}
 {% include "questlog_web/partials/post_card.html" %}
 
 {% if error %}
@@ -42,28 +43,28 @@
 </div>
 {% else %}
 
-<div class="max-w-4xl mx-auto px-4 pb-10">
+<div class="ql-profile-page max-w-4xl mx-auto px-4 pb-10">
 
   <!-- Banner -->
-  <div class="relative rounded-xl overflow-hidden mb-0 h-36 bg-gradient-to-br from-indigo-900/60 via-purple-900/40 to-neutral-900">
+  <div class="ql-profile-banner relative rounded-xl overflow-hidden mb-0 h-36 bg-gradient-to-br from-indigo-900/60 via-purple-900/40 to-neutral-900">
     {% if profile_user.banner_url %}
     <img src="{{ profile_user.banner_url }}" alt="banner" class="w-full h-full object-cover absolute inset-0">
     {% endif %}
   </div>
 
   <!-- Header card -->
-  <div class="bg-neutral-900/80 border border-neutral-800 border-t-0 rounded-b-xl px-6 pb-5 mb-5">
-    <div class="flex items-end gap-4 -mt-10 mb-4">
+  <div class="ql-profile-card bg-neutral-900/80 border border-neutral-800 border-t-0 rounded-b-xl px-6 pt-5 pb-5 mb-5">
+    <div class="ql-profile-identity-row flex items-center gap-4 mb-4">
 
       <!-- Avatar -->
       {% if profile_user.avatar_url %}
       <img src="{{ profile_user.avatar_url }}" alt="{{ profile_user.username }}" id="profile-avatar"
-           class="w-20 h-20 rounded-xl object-cover ring-4 flex-shrink-0
+           class="ql-profile-avatar w-20 h-20 rounded-xl object-cover ring-4 flex-shrink-0
            {% if profile_user.is_live %}ring-rose-500 shadow-[0_0_14px_#f43f5e]
            {% elif profile_user.show_playing_status and profile_user.current_game %}ring-cyan-400 shadow-[0_0_14px_#22d3ee]
            {% else %}ring-neutral-900{% endif %}">
       {% else %}
-      <div id="profile-avatar" class="w-20 h-20 rounded-xl ring-4 flex-shrink-0 bg-indigo-600 flex items-center justify-center
+      <div id="profile-avatar" class="ql-profile-avatar w-20 h-20 rounded-xl ring-4 flex-shrink-0 bg-indigo-600 flex items-center justify-center
            {% if profile_user.is_live %}ring-rose-500 shadow-[0_0_14px_#f43f5e]
            {% elif profile_user.show_playing_status and profile_user.current_game %}ring-cyan-400 shadow-[0_0_14px_#22d3ee]
            {% else %}ring-neutral-900{% endif %}">
@@ -72,8 +73,8 @@
       {% endif %}
 
       <!-- Name + badges -->
-      <div class="flex-1 min-w-0 pt-12">
-        <div class="flex flex-wrap items-center gap-2 mb-0.5">
+      <div class="ql-profile-copy flex-1 min-w-0">
+        <div class="ql-profile-name-row flex flex-wrap items-center gap-2 mb-0.5">
           <h1 class="text-xl font-bold text-white">{{ profile_user.display_name|default:profile_user.username }}</h1>
           {% if profile_user.is_admin %}<span class="px-2 py-0.5 bg-yellow-500/20 text-yellow-400 text-xs rounded-full font-medium"><i class="fas fa-crown mr-1"></i>Admin</span>{% endif %}
           {% if profile_user.is_mod and not profile_user.is_admin %}<span class="px-2 py-0.5 bg-blue-600/20 text-blue-400 text-xs rounded-full font-medium"><i class="fas fa-user-shield mr-1"></i>Mod</span>{% endif %}
@@ -88,21 +89,21 @@
         {% if rank_title %}<p class="text-xs text-amber-400 font-medium mt-0.5">{{ rank_title }}</p>{% endif %}
         {% if profile_user.is_live %}
         <a id="profile-live-pill" href="{{ profile_user.live_url }}" target="_blank" rel="noopener"
-           class="inline-flex items-center gap-1.5 text-rose-500 text-xs font-semibold mt-1 hover:text-rose-400">
+           class="ql-profile-status inline-flex items-center gap-1.5 text-rose-500 text-xs font-semibold mt-1 hover:text-rose-400">
           <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse flex-shrink-0"></span>
           Live on {{ profile_user.live_platform|title }}{% if profile_user.live_title %} &middot; {{ profile_user.live_title|truncatechars:60 }}{% endif %}
         </a>
         {% else %}
         <a id="profile-live-pill" class="hidden"></a>
         {% endif %}
-        <div id="profile-playing-pill" class="{% if not profile_user.show_playing_status or not profile_user.current_game %}hidden {% endif %}inline-flex items-center gap-1.5 text-cyan-400 text-xs font-semibold mt-1">
+        <div id="profile-playing-pill" class="ql-profile-status {% if not profile_user.show_playing_status or not profile_user.current_game %}hidden {% endif %}inline-flex items-center gap-1.5 text-cyan-400 text-xs font-semibold mt-1">
           <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse flex-shrink-0"></span>
           Playing <a id="profile-playing-game" href="#" target="_blank" rel="noopener" class="hover:underline ml-1">{{ profile_user.current_game }}</a>
         </div>
       </div>
 
       <!-- Action buttons -->
-      <div class="flex gap-2 pb-1 pt-12 flex-shrink-0">
+      <div class="ql-profile-actions {% if is_own_profile %}ql-profile-actions-owner{% elif not web_user %}ql-profile-actions-guest{% endif %} flex gap-2 pb-1 pt-12 flex-shrink-0">
         {% if is_own_profile %}
         <a href="{% url 'questlog_web_profile' %}#edit" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
           <i class="fas fa-edit mr-1"></i>Edit Profile
@@ -134,32 +135,23 @@
         </a>
         {% endif %}
       </div>
-      {% if profile_user.is_live %}
-      <a id="profile-live-pill" href="{{ profile_user.live_url }}" target="_blank" rel="noopener"
-         class="inline-flex items-center gap-2 bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 rounded-full mt-1 hover:bg-rose-500/20 transition">
-        <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse flex-shrink-0"></span>
-        <span class="text-rose-400 text-xs font-semibold">Live on {{ profile_user.live_platform|title }}</span>
-      </a>
-      {% else %}
-      <a id="profile-live-pill" class="hidden"></a>
-      {% endif %}
     </div>
 
     <!-- Stats row -->
-    <div class="flex flex-wrap gap-4 text-sm border-t border-neutral-800 pt-4 items-center">
-      <button data-csp-click="showTab('followers')" class="hover:opacity-80 transition">
+    <div class="ql-profile-stats flex flex-wrap gap-4 text-sm border-t border-neutral-800 pt-4 items-center">
+      <button data-csp-click="showTab('followers')" class="ql-profile-stat hover:opacity-80 transition">
         <span class="text-white font-semibold">{{ profile_user.follower_count|default:"0" }}</span>
-        <span class="text-gray-500 font-normal"> Followers</span>
+        <span class="ql-profile-stat-label text-gray-500 font-normal">Followers</span>
       </button>
-      <button data-csp-click="showTab('following')" class="hover:opacity-80 transition">
+      <button data-csp-click="showTab('following')" class="ql-profile-stat hover:opacity-80 transition">
         <span class="text-white font-semibold">{{ profile_user.following_count|default:"0" }}</span>
-        <span class="text-gray-500 font-normal"> Following</span>
+        <span class="ql-profile-stat-label text-gray-500 font-normal">Following</span>
       </button>
-      <span class="text-white font-semibold">{{ profile_user.hero_points|default:"0" }} <span class="text-gray-500 font-normal">Hero Points</span></span>
-      <span class="text-white font-semibold">Level {{ profile_user.web_level|default:"1" }}</span>
+      <span class="ql-profile-stat text-white font-semibold">{{ profile_user.hero_points|default:"0" }} <span class="ql-profile-stat-label text-gray-500 font-normal">Hero Points</span></span>
+      <span class="ql-profile-stat text-white font-semibold">Level {{ profile_user.web_level|default:"1" }}</span>
       <!-- Legacy Rank badge -->
       {% with t=profile_user.legacy_tier|default:1 s=profile_user.legacy_score|default:0 %}
-      <a href="{% url 'questlog_web_public_legacy' profile_user.username %}" class="flex items-center gap-1.5 hover:opacity-80 transition" title="View Legacy Rank">
+      <a href="{% url 'questlog_web_public_legacy' profile_user.username %}" class="ql-profile-stat ql-profile-legacy flex items-center gap-1.5 hover:opacity-80 transition" title="View Legacy Rank">
         {% if t == 1 %}<img src="{% static 'img/legacy/Common.png' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-gray-400">{{ s }}</span><span class="text-gray-500 font-normal">Wanderer points</span>
         {% elif t == 2 %}<img src="{% static 'img/legacy/Rare.png' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-blue-400">{{ s }}</span><span class="text-gray-500 font-normal">Ranger points</span>
         {% elif t == 3 %}<img src="{% static 'img/legacy/Epic.png' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-purple-400">{{ s }}</span><span class="text-gray-500 font-normal">Warden points</span>
@@ -168,7 +160,7 @@
         {% endif %}
       </a>
       {% if web_user and not is_own_profile %}
-      <a href="{% url 'questlog_web_legacy_nominate' %}" class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-yellow-700/20 hover:bg-yellow-600/30 border border-yellow-700/40 text-yellow-400 text-xs font-semibold transition" title="Nominate {{ profile_user.username }}">
+      <a href="{% url 'questlog_web_legacy_nominate' %}" class="ql-profile-nominate flex items-center gap-1 px-2 py-0.5 rounded-full bg-yellow-700/20 hover:bg-yellow-600/30 border border-yellow-700/40 text-yellow-400 text-xs font-semibold transition" title="Nominate {{ profile_user.username }}">
         <i class="fas fa-star text-[9px]"></i> Nominate
       </a>
       {% endif %}
@@ -177,7 +169,7 @@
   </div>
 
   <!-- Tab bar -->
-  <div class="flex gap-1 mb-5 bg-neutral-900/50 border border-neutral-800 rounded-xl p-1">
+  <div class="ql-profile-tabs flex gap-1 mb-5 bg-neutral-900/50 border border-neutral-800 rounded-xl p-1">
     <button id="pub-tab-profile" data-csp-click="pubTab('profile')"
             class="pub-tab flex-1 py-2 rounded-lg text-sm font-semibold transition bg-white text-neutral-900">
       <i class="fas fa-user mr-1.5"></i>Profile
@@ -215,7 +207,7 @@
     <p class="text-gray-300 text-sm leading-relaxed {% if playstyle_list or genres or gaming_platforms %}mb-4{% endif %}">{{ profile_user.bio }}</p>
     {% endif %}
     {% if playstyle_list or genres or gaming_platforms %}
-    <div class="flex flex-wrap gap-1.5 {% if profile_user.bio %}border-t border-neutral-800 pt-4{% endif %}">
+    <div class="ql-profile-tags flex flex-wrap gap-1.5 {% if profile_user.bio %}border-t border-neutral-800 pt-4{% endif %}">
       {% for s in playstyle_list %}<span class="px-2 py-0.5 bg-green-500/15 text-green-300 rounded text-xs">{{ s }}</span>{% endfor %}
       {% for g in genres %}<span class="px-2 py-0.5 bg-purple-500/15 text-purple-300 rounded text-xs">{{ g }}</span>{% endfor %}
       {% for p in gaming_platforms %}<span class="px-2 py-0.5 bg-blue-500/15 text-blue-300 rounded text-xs">{{ p }}</span>{% endfor %}
@@ -238,7 +230,7 @@
       {% endif %}
     </div>
     {% if creator_categories or creator_games %}
-    <div class="mt-4 flex flex-wrap gap-1.5">
+    <div class="ql-profile-tags mt-4 flex flex-wrap gap-1.5">
       {% for category in creator_categories %}
       <span class="rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-200">{{ category }}</span>
       {% endfor %}
@@ -256,7 +248,7 @@
   {% if profile_user.steam_profile_url or profile_user.twitch_username or profile_user.youtube_channel_name or profile_user.discord_username or profile_user.fluxer_username or cp %}
   <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-5 mb-5">
     <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3"><i class="fas fa-link mr-1"></i>Links</h3>
-    <div class="flex flex-wrap gap-2">
+    <div class="ql-profile-links flex flex-wrap gap-2">
       {% if profile_user.steam_profile_url %}
       <a href="{{ profile_user.steam_profile_url }}" target="_blank" rel="noopener" class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 rounded-lg text-blue-400 hover:text-blue-300 transition text-sm"><i class="fab fa-steam"></i><span>Steam</span></a>
       {% endif %}
@@ -282,6 +274,7 @@
         {% if cp.bluesky_url %}<a href="{{ cp.bluesky_url }}" target="_blank" rel="noopener" class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 rounded-lg text-sky-400 hover:text-sky-300 transition text-sm"><i class="fas fa-cloud"></i><span>Bluesky</span></a>{% endif %}
         {% if cp.tiktok_url %}<a href="{{ cp.tiktok_url }}" target="_blank" rel="noopener" class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 rounded-lg text-pink-400 hover:text-pink-300 transition text-sm"><i class="fab fa-tiktok"></i><span>TikTok</span></a>{% endif %}
         {% if cp.instagram_url %}<a href="{{ cp.instagram_url }}" target="_blank" rel="noopener" class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 rounded-lg text-pink-500 hover:text-pink-400 transition text-sm"><i class="fab fa-instagram"></i><span>Instagram</span></a>{% endif %}
+        {% if cp.root_url %}<a href="{{ cp.root_url }}" target="_blank" rel="noopener" class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 rounded-lg text-rose-400 hover:text-rose-300 transition text-sm"><i class="fas fa-leaf"></i><span>Root</span></a>{% endif %}
         {% if cp.website_url %}<a href="{{ cp.website_url }}" target="_blank" rel="noopener" class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 rounded-lg text-green-400 hover:text-green-300 transition text-sm"><i class="fas fa-globe"></i><span>Website</span></a>{% endif %}
       {% endif %}
     </div>
@@ -790,7 +783,7 @@ function loadGameShelf() {
         if (libWtp && libWtpCovers) {
           if (libWtpCount) libWtpCount.textContent = ptGames.length + ' game' + (ptGames.length === 1 ? '' : 's');
           libWtpCovers.innerHTML = ptGames.map(function(g) {
-            return '<a href="/ql/lfg/create/?game=' + encodeURIComponent(g.name) + '" class="relative group block rounded-lg border border-orange-500/50 bg-neutral-800 overflow-hidden aspect-[2/3]" title="Create LFG for ' + _esc(g.name) + '">'
+            return '<a href="/lfg/create/?game=' + encodeURIComponent(g.name) + '" class="relative group block rounded-lg border border-orange-500/50 bg-neutral-800 overflow-hidden aspect-[2/3]" title="Create LFG for ' + _esc(g.name) + '">'
               + _gameCoverImg(g)
               + '<div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex flex-col items-center justify-center gap-1 p-1"><i class="fas fa-users text-orange-300 text-sm"></i><span class="text-white text-[10px] font-bold text-center leading-tight">' + _esc(g.name) + '</span><span class="text-orange-300 text-[9px]">Create LFG</span></div></a>';
           }).join('');

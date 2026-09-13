@@ -301,7 +301,6 @@ const VOICE_PLATFORM_ITEMS = [
   { value: 'Discord',  label: 'Discord'  },
   { value: 'TeamSpeak',label: 'TeamSpeak'},
   { value: 'Mumble',   label: 'Mumble'   },
-  { value: 'Matrix',   label: 'Matrix'   },
   { value: 'Fluxer',   label: 'Fluxer'   },
   { value: 'Stoat',    label: 'Stoat'    },
   { value: 'Root',     label: 'Root'     },
@@ -347,7 +346,7 @@ function renderGroup() {
   document.getElementById('groupSlots').textContent = `${g.current_size}/${g.group_size}`;
 
   const statusEl = document.getElementById('groupStatus');
-  const statusColors = { open: 'text-green-400', full: 'text-yellow-400', cancelled: 'text-red-400' };
+  const statusColors = { open: 'text-green-400', full: 'text-yellow-400', started: 'text-blue-400', completed: 'text-emerald-400', cancelled: 'text-red-400' };
   statusEl.className = `text-xl font-bold capitalize ${statusColors[g.status] || 'text-gray-300'}`;
   statusEl.textContent = g.status;
 
@@ -392,8 +391,14 @@ function renderActions() {
   el.innerHTML = '';
 
   const isCancelled = g.status === 'cancelled';
+  const isCompleted = g.status === 'completed';
   if (g.viewer_is_creator) {
-    if (isCancelled) {
+    if (isCompleted) {
+      el.innerHTML = `
+        <span class="bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 px-4 py-2 rounded-lg text-sm font-medium">
+          <i class="fas fa-check-circle mr-2"></i>Session completed
+        </span>`;
+    } else if (isCancelled) {
       el.innerHTML = `
         <span class="bg-neutral-800 text-gray-500 px-4 py-2 rounded-lg text-sm font-medium cursor-not-allowed opacity-50">
           <i class="fas fa-pencil-alt mr-2"></i>Edit Class
@@ -402,7 +407,7 @@ function renderActions() {
           <i class="fas fa-edit mr-2"></i>Edit Group
         </span>
         <button data-csp-click="confirmDelete()" class="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
-          <i class="fas fa-trash mr-2"></i>Delete Group
+          <i class="fas fa-trash mr-2"></i>Delete forever
         </button>`;
     } else {
       el.innerHTML = `
@@ -412,8 +417,11 @@ function renderActions() {
         <button data-csp-click="openEditModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
           <i class="fas fa-edit mr-2"></i>Edit Group
         </button>
+        <button data-csp-click="completeGroup()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+          <i class="fas fa-check-circle mr-2"></i>Mark Completed
+        </button>
         <button data-csp-click="confirmDelete()" class="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
-          <i class="fas fa-trash mr-2"></i>Delete Group
+          <i class="fas fa-times-circle mr-2"></i>Cancel Group
         </button>`;
       document.getElementById('coLeaderBtn').classList.remove('hidden');
     }
@@ -979,50 +987,6 @@ const GAME_TEMPLATES = {
       {value:'Farmer/Gatherer',  role:'support'},
     ]},
   ],
-  palworld: [
-    { name: 'Role', choices: [
-      {value:'Tank/Defender',   role:'tank'},
-      {value:'Support/Healer',  role:'healer'},
-      {value:'Combat (Melee)',  role:'dps'},
-      {value:'Combat (Ranged)', role:'dps'},
-      {value:'Scout/Explorer',  role:'dps'},
-      {value:'Builder',         role:'support'},
-      {value:'Gatherer',        role:'support'},
-      {value:'Tamer/Breeder',   role:'support'},
-      {value:'Crafter',         role:'support'},
-    ]},
-  ],
-  enshrouded: [
-    { name: 'Role', choices: [
-      {value:'Tank',            role:'tank'},
-      {value:'Healer',          role:'healer'},
-      {value:'Ranger (DPS)',    role:'dps'},
-      {value:'Mage (DPS)',      role:'dps'},
-      {value:'Fighter (DPS)',   role:'dps'},
-      {value:'Builder',         role:'support'},
-      {value:'Crafter',         role:'support'},
-    ]},
-  ],
-  valheim: [
-    { name: 'Role', choices: [
-      {value:'Berserker (Tank)', role:'tank'},
-      {value:'Healer/Support',   role:'healer'},
-      {value:'Archer (DPS)',     role:'dps'},
-      {value:'Warrior (DPS)',    role:'dps'},
-      {value:'Builder',          role:'support'},
-      {value:'Gatherer',         role:'support'},
-    ]},
-  ],
-  rust: [
-    { name: 'Role', choices: [
-      {value:'Raider',           role:'tank'},
-      {value:'Medic/Support',    role:'healer'},
-      {value:'Gunner (DPS)',     role:'dps'},
-      {value:'Scout',            role:'dps'},
-      {value:'Builder',          role:'support'},
-      {value:'Farmer/Gatherer',  role:'support'},
-    ]},
-  ],
 };
 
 function detectGameType(name) {
@@ -1397,6 +1361,26 @@ async function confirmDelete() {
   }
 }
 
+async function completeGroup() {
+  if (!confirm(`Mark "${groupData.title}" completed? This closes joining and records a completed LFG session.`)) return;
+  try {
+    const res = await csrfFetch(`/api/lfg/${groupId}/status/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'completed' }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      await loadGroupDetail();
+      showToast('LFG marked completed.');
+    } else {
+      alert(data.error || 'Failed to complete group');
+    }
+  } catch {
+    alert('Request failed. Please try again.');
+  }
+}
+
 // ─── Leave ────────────────────────────────────────────────────────────────────
 
 async function confirmLeave() {
@@ -1535,7 +1519,7 @@ function renderLfgPostContent(p) {
   if (p.game_tag_name) {
     const gameHref = p.game_tag_steam_id
       ? 'https://store.steampowered.com/app/' + p.game_tag_steam_id + '/'
-      : (p.game_tag_igdb_url || ('/ql/lfg/browse/?game=' + encodeURIComponent(p.game_tag_name)));
+      : (p.game_tag_igdb_url || ('/lfg/?game=' + encodeURIComponent(p.game_tag_name)));
     const gameTarget = (p.game_tag_steam_id || p.game_tag_igdb_url) ? ' target="_blank" rel="noopener noreferrer"' : '';
     html += '<div class="mt-2"><a href="' + gameHref + '"' + gameTarget + ' class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 rounded-full text-xs font-medium transition"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg>' + escapeHtml(p.game_tag_name) + '</a></div>';
   }

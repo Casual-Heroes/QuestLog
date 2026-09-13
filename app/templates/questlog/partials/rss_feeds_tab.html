@@ -363,7 +363,7 @@
   // CSRF-aware fetch function for RSS
   async function rssCsrfFetch(url, options = {}) {
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value ||
-                      document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1];
+                      getCSRFToken();
     options.headers = options.headers || {};
     if (!options.headers['X-CSRFToken']) {
       options.headers['X-CSRFToken'] = csrfToken;

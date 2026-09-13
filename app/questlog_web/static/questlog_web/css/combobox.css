@@ -1,0 +1,147 @@
+.ql-combobox-native {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.ql-combobox {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  color: #e5e7eb;
+  font-size: .875rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.ql-combobox-native.mt-1 + .ql-combobox { margin-top: .25rem; }
+
+.ql-combobox-button {
+  display: flex;
+  width: 100%;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  border: 1px solid #404040;
+  border-radius: .375rem;
+  background: #111014;
+  padding: .55rem .75rem;
+  color: #e5e7eb;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ql-combobox-button:hover,
+.ql-combobox-button:focus-visible,
+.ql-combobox[data-open="true"] .ql-combobox-button {
+  border-color: #7c3aed;
+  outline: none;
+}
+
+.ql-combobox-button:disabled {
+  cursor: not-allowed;
+  opacity: .65;
+}
+
+.ql-combobox-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ql-combobox-chevron {
+  flex: 0 0 auto;
+  color: #a3a3a3;
+  font-size: .7rem;
+}
+
+.ql-combobox-panel {
+  position: absolute;
+  z-index: 1000;
+  top: calc(100% + .3rem);
+  left: 0;
+  display: none;
+  width: max(100%, 18rem);
+  max-width: min(32rem, calc(100vw - 2rem));
+  overflow: hidden;
+  border: 1px solid #5b21b6;
+  border-radius: .5rem;
+  background: #0d0b14;
+  box-shadow: 0 18px 48px rgba(0,0,0,.72);
+}
+
+.ql-combobox[data-open="true"] .ql-combobox-panel { display: block; }
+.ql-combobox.ql-combobox-up .ql-combobox-panel { top: auto; bottom: calc(100% + .3rem); }
+.ql-combobox.ql-combobox-align-right .ql-combobox-panel { right: 0; left: auto; }
+
+.ql-combobox-search {
+  display: block;
+  width: calc(100% - 1rem);
+  margin: .5rem;
+  border: 1px solid #404040;
+  border-radius: .375rem;
+  background: #17151d;
+  padding: .6rem .7rem;
+  color: #f5f5f5;
+  font: inherit;
+  outline: none;
+}
+
+.ql-combobox-search:focus { border-color: #8b5cf6; }
+
+.ql-combobox-options {
+  max-height: min(22rem, 52vh);
+  overflow-y: auto;
+  padding: 0 .35rem .35rem;
+}
+
+.ql-combobox-option {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: .3rem;
+  background: transparent;
+  padding: .55rem .65rem;
+  color: #d4d4d4;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.ql-combobox-option:hover,
+.ql-combobox-option:focus-visible,
+.ql-combobox-option[data-active="true"] {
+  background: rgba(124,58,237,.22);
+  color: #fff;
+  outline: none;
+}
+
+.ql-combobox-option[aria-selected="true"] {
+  color: #c4b5fd;
+  font-weight: 700;
+}
+
+.ql-combobox-empty {
+  padding: 1rem;
+  color: #8d8a84;
+  text-align: center;
+  font-size: .8rem;
+}
+
+@media (max-width: 639px) {
+  .ql-combobox-panel {
+    width: min(28rem, calc(100vw - 1rem));
+    max-width: calc(100vw - 1rem);
+  }
+}

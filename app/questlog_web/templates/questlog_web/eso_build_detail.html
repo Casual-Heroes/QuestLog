@@ -1,10 +1,6 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
-{% block title %}{{ build.title }} | ESO Builds | Casual Heroes{% endblock %}
-
-{% block extra_head %}
-<script nonce="{{ request.csp_nonce }}" async src="https://www.elderscrollsbote.de/esodb/tooltips.js"></script>
-{% endblock %}
+{% block title %}{{ build.title }} | ESO Builds | QuestLog{% endblock %}
 
 {% block web_content %}
 

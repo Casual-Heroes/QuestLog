@@ -1,0 +1,294 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}QuestLog Intelligence{% endblock %}
+
+{% block web_content %}
+<div class="mx-auto max-w-7xl px-4 py-7 sm:px-6">
+  <div class="mb-5 flex items-center gap-2 text-xs text-gray-600">
+    <a href="/soulslike/" class="transition hover:text-gray-300">SoulsLike Hub</a><span>/</span>
+    <a href="/soulslike/runs/" class="transition hover:text-gray-300">My Runs</a><span>/</span>
+    <span class="text-gray-400">Intelligence</span>
+  </div>
+
+  <section class="relative overflow-hidden rounded-3xl border border-violet-500/25 bg-gradient-to-br from-violet-950/50 via-neutral-950 to-cyan-950/30 p-6 sm:p-9">
+    <div class="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-cyan-400/10 blur-3xl"></div>
+    <div class="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <div class="max-w-3xl">
+        <p class="text-[10px] font-black uppercase tracking-[0.25em] text-cyan-300">Your history, making sense</p>
+        <h1 class="mt-2 text-3xl font-black text-white sm:text-5xl">Are you actually getting better?</h1>
+        <p class="mt-3 max-w-2xl text-sm leading-6 text-gray-300">QuestLog compares the nights you play, the journeys you finish, and the build revisions you try - without mixing those three stories together.</p>
+      </div>
+      <form method="get" data-intelligence-filters class="grid w-full gap-2 rounded-2xl border border-white/10 bg-black/30 p-3 sm:grid-cols-2 lg:w-auto lg:min-w-[460px]">
+        <input type="hidden" name="view" value="{{ selected_intelligence_view }}">
+        <select name="game" data-intelligence-filter class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs font-bold text-white outline-none focus:border-violet-500">
+          <option value="elden_ring"{% if selected_game_scope == 'elden_ring' %} selected{% endif %}>Elden Ring</option>
+          <option value="err"{% if selected_game_scope == 'err' %} selected{% endif %}>Elden Ring Reforged</option>
+          <option value="nrftw"{% if selected_game_scope == 'nrftw' %} selected{% endif %}>No Rest for the Wicked</option>
+          <option value="mortal_shell_2"{% if selected_game_scope == 'mortal_shell_2' %} selected{% endif %}>Mortal Shell II</option>
+        </select>
+        <select name="window" data-intelligence-filter class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs font-bold text-white outline-none focus:border-violet-500">
+          <option value="3"{% if selected_window == 3 %} selected{% endif %}>Latest 3 journeys</option>
+          <option value="5"{% if selected_window == 5 %} selected{% endif %}>Latest 5 journeys</option>
+          <option value="10"{% if selected_window == 10 %} selected{% endif %}>Latest 10 journeys</option>
+          <option value="20"{% if selected_window == 20 %} selected{% endif %}>Latest 20 journeys</option>
+        </select>
+      </form>
+    </div>
+  </section>
+
+  {% if selected_game_scope == 'nrftw' %}
+  <div class="mt-5">{% include "questlog_web/partials/nrftw_release_notice.html" %}</div>
+  {% endif %}
+
+  {% if trends.run_count %}
+  <nav class="sticky top-14 z-30 -mx-2 mt-5 flex gap-2 overflow-x-auto rounded-xl border border-neutral-800 bg-neutral-950/95 p-2 shadow-2xl backdrop-blur" aria-label="Intelligence comparison views">
+    {% if selected_game_scope != 'mortal_shell_2' or ms2_reference_ready %}
+    <a href="/soulslike/intelligence/boss-walls/{{ trends.session_run_token }}/" class="group min-w-[15rem] flex-1 rounded-xl border border-red-500/20 bg-red-950/10 p-3 transition hover:border-red-400/45 hover:bg-red-950/20">
+      <div class="flex items-start justify-between gap-4">
+        <div><p class="text-[10px] font-black uppercase tracking-[0.18em] text-red-300">Boss walls</p><h2 class="mt-1 text-lg font-black text-white">What is stopping this run?</h2></div>
+        <i class="fas fa-arrow-right mt-1 text-xs text-red-400"></i>
+      </div>
+      <p class="mt-2 hidden text-xs leading-5 text-gray-400 2xl:block">See boss pressure across sessions and whether the evidence changed around a build revision.</p>
+      <p class="mt-3 text-[10px] font-bold text-red-300">Open latest journey boss analysis</p>
+    </a>
+    {% endif %}
+    <a href="/soulslike/intelligence/sessions/{{ trends.session_run_token }}/" class="group min-w-[15rem] flex-1 rounded-xl border border-emerald-500/20 bg-emerald-950/10 p-3 transition hover:border-emerald-400/45 hover:bg-emerald-950/20">
+      <div class="flex items-start justify-between gap-4">
+        <div><p class="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-300">Play sessions</p><h2 class="mt-1 text-lg font-black text-white">Tonight against last time</h2></div>
+        <i class="fas fa-arrow-right mt-1 text-xs text-emerald-400"></i>
+      </div>
+      <p class="mt-2 hidden text-xs leading-5 text-gray-400 2xl:block">Compare one sitting inside your latest journey: death rate and survival{% if selected_game_scope != 'mortal_shell_2' or ms2_reference_ready %}, plus the bosses and build used{% endif %}.</p>
+      <p class="mt-3 text-[10px] font-bold text-emerald-300">Open latest journey sessions</p>
+    </a>
+    <a href="?game={{ selected_game_scope }}&window={{ selected_window }}&view=journey#run-progress" aria-current="{% if selected_intelligence_view == 'journey' %}page{% else %}false{% endif %}" class="group min-w-[15rem] flex-1 rounded-xl border p-3 transition {% if selected_intelligence_view == 'journey' %}border-cyan-400/60 bg-cyan-950/30 ring-1 ring-cyan-400/20{% else %}border-cyan-500/20 bg-cyan-950/10 hover:border-cyan-400/45 hover:bg-cyan-950/20{% endif %}">
+      <div class="flex items-start justify-between gap-4">
+        <div><p class="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">Run progress</p><h2 class="mt-1 text-lg font-black text-white">Journey against journey</h2></div>
+        <i class="fas {% if selected_intelligence_view == 'journey' %}fa-circle-check{% else %}fa-arrow-right{% endif %} mt-1 text-xs text-cyan-400"></i>
+      </div>
+      <p class="mt-2 hidden text-xs leading-5 text-gray-400 2xl:block">Compare ended runs with another ended run or your current live checkpoint.</p>
+      <p class="mt-3 text-[10px] font-bold text-cyan-300">{{ trends.completed_run_count }} ended{% if trends.active_run_count %} · {{ trends.active_run_count }} live{% endif %}</p>
+    </a>
+    {% if selected_game_scope != 'mortal_shell_2' or ms2_reference_ready %}<a href="?game={{ selected_game_scope }}&window={{ selected_window }}&view=revisions#build-revisions" aria-current="{% if selected_intelligence_view == 'revisions' %}page{% else %}false{% endif %}" class="group min-w-[15rem] flex-1 rounded-xl border p-3 transition {% if selected_intelligence_view == 'revisions' %}border-violet-400/60 bg-violet-950/35 ring-1 ring-violet-400/20{% else %}border-violet-500/25 bg-violet-950/15 hover:border-violet-400/50 hover:bg-violet-950/25{% endif %}">
+      <div class="flex items-start justify-between gap-4">
+        <div><p class="text-[10px] font-black uppercase tracking-[0.18em] text-violet-300">Build revisions</p><h2 class="mt-1 text-lg font-black text-white">Revision against revision</h2></div>
+        <i class="fas {% if selected_intelligence_view == 'revisions' %}fa-circle-check{% else %}fa-arrow-right{% endif %} mt-1 text-xs text-violet-400"></i>
+      </div>
+      <p class="mt-2 hidden text-xs leading-5 text-gray-400 2xl:block">See whether a respec changed deaths, boss clears, attempts, or pace inside the same run.</p>
+      <p class="mt-3 text-[10px] font-bold text-violet-300">{{ trends.build_version_performance.version_count }} captured revision{{ trends.build_version_performance.version_count|pluralize }} · {{ trends.build_version_performance.transitions|length }} change{{ trends.build_version_performance.transitions|length|pluralize }}</p>
+    </a>{% endif %}
+  </nav>
+  {% if selected_game_scope == 'mortal_shell_2' and not ms2_reference_ready %}
+  <div class="mt-3 rounded-2xl border border-amber-700/30 bg-amber-950/15 px-5 py-4">
+    <p class="text-sm font-black text-white">Sessions and journey comparisons are ready.</p>
+    <p class="mt-1 text-xs leading-5 text-gray-500">Boss walls and build revision comparisons will appear here after Mortal Shell II's verified reference package is installed. QuestLog will not guess at boss or equipment identities.</p>
+  </div>
+  {% endif %}
+  {% endif %}
+
+  {% if trends.run_count == 0 %}
+  <section class="mt-5 rounded-2xl border border-neutral-800 bg-neutral-900/70 px-6 py-14 text-center">
+    <i class="fas fa-chart-line text-4xl text-gray-700"></i>
+    <h2 class="mt-4 text-xl font-black text-white">No tracked {{ trends.game_label }} runs yet.</h2>
+    <p class="mt-2 text-sm text-gray-500">Start a linked run and QuestLog will begin building the history.</p>
+    <a href="/soulslike/runs/" class="mt-5 inline-flex rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-black text-white transition hover:bg-violet-500">Open My Runs</a>
+  </section>
+  {% else %}
+
+  {% if selected_intelligence_view == 'journey' %}
+  <section id="run-progress" class="mt-5 scroll-mt-40 grid grid-cols-2 gap-3 {% if selected_game_scope == 'mortal_shell_2' and not ms2_reference_ready %}lg:grid-cols-3{% else %}lg:grid-cols-4{% endif %}">
+    <article class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5"><p class="text-3xl font-black text-white">{{ trends.run_count }}</p><p class="mt-1 text-[10px] font-black uppercase tracking-wider text-gray-600">Runs in view{% if trends.active_run_count %} · {{ trends.active_run_count }} live{% endif %}</p></article>
+    <article class="rounded-2xl border border-red-900/30 bg-red-950/15 p-5"><p class="text-3xl font-black text-red-300">{{ trends.totals.deaths }}</p><p class="mt-1 text-[10px] font-black uppercase tracking-wider text-gray-600">Recorded deaths</p></article>
+    <article class="rounded-2xl border border-cyan-900/30 bg-cyan-950/15 p-5"><p class="text-2xl font-black text-cyan-200">{{ trends.totals.tracked_play_label }}</p><p class="mt-1 text-[10px] font-black uppercase tracking-wider text-gray-600">Tracked play time</p></article>
+    {% if selected_game_scope != 'mortal_shell_2' or ms2_reference_ready %}<article class="rounded-2xl border border-amber-900/30 bg-amber-950/15 p-5"><p class="text-3xl font-black text-amber-200">{{ trends.totals.bosses_defeated }}</p><p class="mt-1 text-[10px] font-black uppercase tracking-wider text-gray-600">Boss clears</p></article>{% endif %}
+  </section>
+
+  {% if selected_game_scope != 'mortal_shell_2' or ms2_reference_ready %}
+  <section class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-4">
+      <p class="text-[9px] font-black uppercase tracking-[0.16em] text-amber-300">Deaths per boss clear</p>
+      <div class="mt-2 flex items-end justify-between gap-3"><p class="text-2xl font-black text-white">{{ trends.trends.recorded_deaths_per_clear.average|default_if_none:" - " }}</p>{% if trends.trends.recorded_deaths_per_clear.available %}<span class="text-[10px] font-bold {% if trends.trends.recorded_deaths_per_clear.direction == 'improving' %}text-emerald-400{% elif trends.trends.recorded_deaths_per_clear.direction == 'steady' %}text-gray-500{% else %}text-amber-400{% endif %}">{{ trends.trends.recorded_deaths_per_clear.direction|title }}</span>{% endif %}</div>
+      <p class="mt-1 text-[10px] text-gray-600">Selected-window average. Lower is better.</p>
+    </article>
+    <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-4">
+      <p class="text-[9px] font-black uppercase tracking-[0.16em] text-cyan-300">Boss clears per tracked hour</p>
+      <div class="mt-2 flex items-end justify-between gap-3"><p class="text-2xl font-black text-white">{{ trends.trends.bosses_per_tracked_hour.average|default_if_none:" - " }}</p>{% if trends.trends.bosses_per_tracked_hour.available %}<span class="text-[10px] font-bold {% if trends.trends.bosses_per_tracked_hour.direction == 'improving' %}text-emerald-400{% elif trends.trends.bosses_per_tracked_hour.direction == 'steady' %}text-gray-500{% else %}text-amber-400{% endif %}">{{ trends.trends.bosses_per_tracked_hour.direction|title }}</span>{% endif %}</div>
+      <p class="mt-1 text-[10px] text-gray-600">A progression pace, not boss-fight duration.</p>
+    </article>
+    <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-4 sm:col-span-2 lg:col-span-1">
+      <p class="text-[9px] font-black uppercase tracking-[0.16em] text-violet-300">Observed attempts per major clear</p>
+      <div class="mt-2 flex items-end justify-between gap-3"><p class="text-2xl font-black text-white">{{ trends.trends.average_observed_attempts_per_major_clear.average|default_if_none:" - " }}</p>{% if trends.trends.average_observed_attempts_per_major_clear.available %}<span class="text-[10px] font-bold {% if trends.trends.average_observed_attempts_per_major_clear.direction == 'improving' %}text-emerald-400{% elif trends.trends.average_observed_attempts_per_major_clear.direction == 'steady' %}text-gray-500{% else %}text-amber-400{% endif %}">{{ trends.trends.average_observed_attempts_per_major_clear.direction|title }}</span>{% endif %}</div>
+      <p class="mt-1 text-[10px] text-gray-600">Great Enemy through God tiers. Lower is better.</p>
+    </article>
+  </section>
+  {% endif %}
+
+  {% if trends.insights %}
+  <section class="mt-5 rounded-2xl border border-violet-500/20 bg-violet-950/15 p-5">
+    <div class="mb-4"><p class="text-[10px] font-black uppercase tracking-[0.18em] text-violet-300">What stands out</p><p class="mt-1 text-xs text-gray-600">Calculated from this {{ trends.run_count }}-run window.</p></div>
+    <div class="grid gap-3 md:grid-cols-2">
+      {% for insight in trends.insights %}
+      <article class="rounded-xl border border-white/5 bg-black/20 p-4"><h2 class="text-sm font-black {% if insight.tone == 'positive' %}text-emerald-300{% elif insight.tone == 'warning' %}text-amber-300{% else %}text-white{% endif %}">{{ insight.title }}</h2><p class="mt-1 text-xs leading-5 text-gray-400">{{ insight.body }}</p></article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="mt-5 grid gap-5 xl:grid-cols-[1.5fr_1fr]">
+    <section class="overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/60">
+      <div class="flex items-start justify-between gap-4 border-b border-neutral-800 px-5 py-4">
+        <div><p class="text-[10px] font-black uppercase tracking-[0.18em] text-red-300">Deaths by run</p><h2 class="mt-1 text-lg font-black text-white">The direction, not just the total</h2></div>
+        {% if trends.trends.deaths.available %}<div class="text-right"><p class="text-xs font-black {% if trends.trends.deaths.direction == 'improving' %}text-emerald-400{% elif trends.trends.deaths.direction == 'steady' %}text-gray-400{% else %}text-amber-400{% endif %}">{{ trends.trends.deaths.direction|title }}</p><p class="text-[10px] text-gray-600">{{ trends.trends.deaths.slope_per_run }} per run</p></div>{% endif %}
+      </div>
+      <div class="p-5">
+        {% if trends.run_count >= 2 %}
+        <svg viewBox="0 0 {{ trends.chart_width }} {{ trends.chart_height }}" class="h-48 w-full" role="img" aria-label="Recorded deaths across completed runs">
+          <line x1="20" y1="160" x2="620" y2="160" stroke="#27272a" stroke-width="1"></line>
+          <polyline points="{{ trends.death_chart_points }}" fill="none" stroke="#a78bfa" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></polyline>
+          {% for run in trends.runs %}<circle cx="{{ run.chart_x }}" cy="{{ run.chart_y }}" r="6" fill="#22d3ee" stroke="#09090b" stroke-width="3"><title>{{ run.build_name }}: {{ run.metrics.deaths }} deaths</title></circle>{% endfor %}
+        </svg>
+        {% else %}<div class="py-14 text-center text-sm text-gray-600">Finish one more run to draw a trend.</div>{% endif %}
+        <div class="mt-2 grid gap-2 sm:grid-cols-3">
+          <div class="rounded-xl bg-black/20 p-3"><p class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Average</p><p class="mt-1 text-lg font-black text-white">{{ trends.trends.deaths.average|default_if_none:" - " }}</p></div>
+          <div class="rounded-xl bg-black/20 p-3"><p class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Best / highest</p><p class="mt-1 text-lg font-black text-white">{{ trends.trends.deaths.minimum|default_if_none:" - " }} <span class="text-gray-700">/</span> {{ trends.trends.deaths.maximum|default_if_none:" - " }}</p></div>
+          <div class="rounded-xl bg-black/20 p-3"><p class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Consistency spread</p><p class="mt-1 text-lg font-black text-white">{{ trends.trends.deaths.standard_deviation|default_if_none:" - " }}</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+      <p class="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">Coverage check</p><h2 class="mt-1 text-lg font-black text-white">What QuestLog can prove</h2>
+      <div class="mt-5 space-y-4">
+        <div><div class="flex justify-between text-xs"><span class="text-gray-400">Tracked play time</span><span class="font-bold text-white">{{ trends.coverage.tracked_time_runs }}/{{ trends.coverage.run_count }}</span></div></div>
+        {% if selected_game_scope != 'mortal_shell_2' or ms2_reference_ready %}
+        <div><div class="flex justify-between text-xs"><span class="text-gray-400">Boss-clear attempts</span><span class="font-bold text-white">{{ trends.coverage.boss_clear_runs }}/{{ trends.coverage.run_count }}</span></div></div>
+        <div><div class="flex justify-between text-xs"><span class="text-gray-400">Run-start build snapshot</span><span class="font-bold text-white">{{ trends.coverage.build_snapshot_runs }}/{{ trends.coverage.run_count }}</span></div></div>
+        <div><div class="flex justify-between text-xs"><span class="text-gray-400">Repeated exact build versions</span><span class="font-bold text-white">{{ trends.coverage.comparable_build_versions }}</span></div></div>
+        {% endif %}
+      </div>
+      <p class="mt-5 rounded-xl border border-white/5 bg-black/20 p-3 text-xs leading-5 text-gray-500">Missing coverage weakens a conclusion. QuestLog shows the gap instead of filling it with a guess.</p>
+    </section>
+  </div>
+
+  {% if selected_game_scope != 'mortal_shell_2' or ms2_reference_ready %}<section class="mt-5 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+    <div class="flex items-end justify-between gap-4"><div><p class="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">Repeat encounters</p><h2 class="mt-1 text-lg font-black text-white">The bosses you keep meeting</h2></div><span class="text-xs text-gray-600">{{ trends.repeat_bosses|length }} repeated</span></div>
+    {% if trends.repeat_bosses %}
+    <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {% for boss in trends.repeat_bosses|slice:":9" %}
+      <article class="rounded-xl border border-neutral-800 bg-black/20 p-4">
+        <div class="flex items-start justify-between gap-3"><h3 class="truncate text-sm font-black text-white">{{ boss.name }}</h3><span class="rounded-full px-2 py-0.5 text-[9px] font-black {% if boss.direction == 'improving' %}bg-emerald-500/10 text-emerald-400{% elif boss.direction == 'harder' %}bg-amber-500/10 text-amber-400{% else %}bg-neutral-800 text-gray-500{% endif %}">{{ boss.direction|title }}</span></div>
+        <div class="mt-3 grid grid-cols-3 gap-2 text-center"><div><p class="font-black text-white">{{ boss.appearances }}</p><p class="text-[8px] uppercase text-gray-600">Runs</p></div><div><p class="font-black text-white">{{ boss.clears }}</p><p class="text-[8px] uppercase text-gray-600">Clears</p></div><div><p class="font-black text-white">{{ boss.best_clear_deaths|default_if_none:" - " }}</p><p class="text-[8px] uppercase text-gray-600">Best deaths</p></div></div>
+        {% if boss.best_time_to_defeat_label %}<p class="mt-3 border-t border-white/5 pt-3 text-[10px] text-gray-500">Fastest reach to recorded clear <span class="float-right font-bold text-cyan-300">{{ boss.best_time_to_defeat_label }}</span></p>{% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}<p class="mt-4 text-sm text-gray-600">No meaningful boss encounter appears in at least two runs in this window.</p>{% endif %}
+  </section>{% endif %}
+  {% endif %}
+
+  {% if selected_intelligence_view == 'revisions' %}
+  <section id="build-revisions" class="mt-5 scroll-mt-40 rounded-2xl border border-violet-500/20 bg-violet-950/10 p-5">
+    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-violet-300">Build revision performance</p><h2 class="mt-1 text-lg font-black text-white">Did the respec help inside this run?</h2>
+    <div class="mt-4 rounded-xl border {% if trends.build_version_performance.conclusion.status == 'improving' %}border-emerald-500/25 bg-emerald-950/15{% elif trends.build_version_performance.conclusion.status == 'worsening' %}border-amber-500/25 bg-amber-950/15{% else %}border-white/5 bg-black/20{% endif %} p-4"><h3 class="text-sm font-black {% if trends.build_version_performance.conclusion.status == 'improving' %}text-emerald-300{% elif trends.build_version_performance.conclusion.status == 'worsening' %}text-amber-300{% else %}text-white{% endif %}">{{ trends.build_version_performance.conclusion.title }}</h3><p class="mt-1 text-xs leading-5 text-gray-400">{{ trends.build_version_performance.conclusion.body }}</p></div>
+    {% if trends.build_version_performance.versions %}
+    <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {% for version in trends.build_version_performance.versions %}
+      <article class="rounded-xl border {% if version.comparison_ready %}border-violet-500/25{% else %}border-neutral-800{% endif %} bg-black/20 p-4">
+        <div class="flex items-start justify-between gap-3"><div class="min-w-0"><h3 class="truncate text-sm font-black text-white">{{ version.build_name }}</h3><p class="mt-0.5 text-[10px] font-bold text-violet-300">{{ version.version_label }}</p></div><span class="rounded-full bg-neutral-900 px-2 py-1 text-[9px] font-black {% if version.signal == 'improving' %}text-emerald-400{% elif version.signal == 'worsening' %}text-amber-400{% else %}text-gray-500{% endif %}">{{ version.signal|title }}</span></div>
+        <p class="mt-2 truncate text-[10px] text-gray-600">{{ version.archetype|default:"Stat focus unavailable" }}{% if version.rh1_name %} · {{ version.rh1_name }}{% endif %}</p>
+        <div class="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4"><div><p class="font-black text-white">{{ version.tracked_play_label }}</p><p class="text-[8px] uppercase text-gray-600">Evidence time</p></div><div><p class="font-black text-white">{{ version.total_deaths }}</p><p class="text-[8px] uppercase text-gray-600">Deaths</p></div><div><p class="font-black text-white">{{ version.bosses_defeated }}</p><p class="text-[8px] uppercase text-gray-600">Boss clears</p></div><div><p class="font-black text-white">{{ version.average_deaths_per_tracked_hour|default_if_none:" - " }}</p><p class="text-[8px] uppercase text-gray-600">Deaths/hr</p></div></div>
+        {% if version.comparison_ready %}<p class="mt-3 border-t border-white/5 pt-3 text-[10px] text-gray-500">Repeated revision signal <span class="float-right font-black {% if version.signal == 'improving' %}text-emerald-400{% elif version.signal == 'worsening' %}text-amber-400{% else %}text-gray-400{% endif %}">{{ version.signal|title }}</span></p>{% else %}<p class="mt-3 text-[10px] text-gray-600">This exact revision has one recorded segment so far.</p>{% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if trends.build_version_performance.transitions %}
+    <div class="mt-5 border-t border-white/5 pt-4">
+      <p class="text-[10px] font-black uppercase tracking-[0.15em] text-gray-500">Revision changes inside runs</p>
+      <div class="mt-3 space-y-4">
+        {% for transition in trends.build_version_performance.transitions %}
+        <article class="rounded-2xl border border-neutral-800 bg-black/20 p-4 sm:p-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-black text-white">{{ transition.from_version_label }} <span class="px-1 text-gray-700">→</span> {{ transition.to_version_label }}</h3>
+              <p class="mt-0.5 text-[10px] text-gray-600">{{ transition.run_name }}{% if transition.run_is_active %} · current run{% endif %}</p>
+            </div>
+            <span class="rounded-full bg-neutral-950 px-2.5 py-1 text-xs font-black {% if transition.direction == 'better' %}text-emerald-400{% elif transition.direction == 'worse' %}text-amber-400{% else %}text-gray-500{% endif %}">{{ transition.direction|title }}</span>
+          </div>
+          {% if transition.has_rollout_baseline %}<p class="mt-3 rounded-lg border border-amber-500/15 bg-amber-950/15 px-2.5 py-2 text-[10px] leading-4 text-amber-300">The starting side was recovered when revision tracking launched. Future changes are pinned exactly when you save them.</p>{% endif %}
+          <p class="mt-3 text-xs leading-5 text-gray-500">{{ transition.summary }}</p>
+          <div class="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-white/5 bg-neutral-950/70 p-3 text-[10px]">
+            <div><p class="font-black text-cyan-300">Before respec</p><p class="mt-1 text-gray-500">{{ transition.evidence.before_tracked_play_label }} tracked · {{ transition.evidence.before_deaths }} deaths · {{ transition.evidence.before_bosses_defeated }} clears</p></div>
+            <div><p class="font-black text-violet-300">After respec</p><p class="mt-1 text-gray-500">{{ transition.evidence.after_tracked_play_label }} tracked · {{ transition.evidence.after_deaths }} deaths · {{ transition.evidence.after_bosses_defeated }} clears</p></div>
+          </div>
+
+          {% if transition.metric_changes %}
+          <div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {% for metric in transition.metric_changes %}<div class="rounded-lg border border-white/5 bg-neutral-950 p-2.5"><p class="text-[8px] font-black uppercase tracking-wider text-gray-600">{{ metric.label }}</p><p class="mt-1 text-xs font-black text-white">{{ metric.before }} → {{ metric.after }}</p><p class="mt-0.5 text-[9px] {% if metric.direction == 'better' %}text-emerald-400{% elif metric.direction == 'worse' %}text-amber-400{% else %}text-gray-500{% endif %}">{{ metric.direction|title }}</p></div>{% endfor %}
+          </div>
+          {% else %}<p class="mt-4 rounded-lg border border-violet-500/15 bg-violet-950/20 p-3 text-[10px] text-violet-300">The build change is saved. QuestLog needs tracked time, deaths, or boss clears on both sides before it can judge performance.</p>{% endif %}
+
+          {% if transition.boss_outcomes %}
+          <div class="mt-4">
+            <p class="text-[9px] font-black uppercase tracking-wider text-gray-500">Bosses around this respec</p>
+            <div class="mt-2 grid gap-2 md:grid-cols-2">
+              {% for boss in transition.boss_outcomes|slice:":12" %}<div class="rounded-lg border {% if boss.signal == 'cleared_after_respec' or boss.signal == 'fewer_deaths' %}border-emerald-500/20 bg-emerald-950/10{% elif boss.signal == 'more_deaths' %}border-amber-500/20 bg-amber-950/10{% else %}border-neutral-800 bg-neutral-950{% endif %} p-3"><div class="flex items-start justify-between gap-2"><p class="text-xs font-black text-white">{{ boss.name }}</p>{% if boss.cleared_after %}<span class="text-[9px] font-black text-emerald-400">Cleared{% if boss.after_time_to_clear_label %} in {{ boss.after_time_to_clear_label }}{% endif %}</span>{% endif %}</div><p class="mt-1 text-[10px] text-gray-400">Recorded deaths: <strong class="text-white">{{ boss.before_deaths }}</strong> before → <strong class="text-white">{{ boss.after_deaths }}</strong> after</p><p class="mt-1 text-[9px] {% if boss.signal == 'cleared_after_respec' or boss.signal == 'fewer_deaths' %}text-emerald-400{% elif boss.signal == 'more_deaths' %}text-amber-400{% else %}text-gray-600{% endif %}">{{ boss.signal_label }}</p></div>{% endfor %}
+            </div>
+          </div>
+          {% else %}<p class="mt-4 rounded-lg border border-neutral-800 bg-neutral-950/70 p-3 text-[10px] text-gray-500">No boss has activity on the after-respec side yet. When you keep fighting - or clear a boss you were stuck on - QuestLog will show the before/after deaths here.</p>
+          {% endif %}
+
+          <div class="mt-5 grid gap-3 lg:grid-cols-2">
+            {% include "questlog_web/partials/sl_build_revision_spec.html" with detail=transition.before_detail revision_label="Before respec" accent_class="text-cyan-300" %}
+            {% include "questlog_web/partials/sl_build_revision_spec.html" with detail=transition.after_detail revision_label="After respec" accent_class="text-violet-300" %}
+          </div>
+          {% if transition.changes %}<div class="mt-4 flex flex-wrap gap-1.5">{% for change in transition.changes %}<span class="rounded-md border border-white/5 bg-neutral-950 px-2 py-1 text-[9px] text-gray-400">{{ change.label }}: {{ change.before|default_if_none:" - " }} → {{ change.after|default_if_none:" - " }}</span>{% endfor %}</div>{% endif %}
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if selected_intelligence_view == 'journey' %}
+  <section class="mt-5 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-fuchsia-300">Build cohorts</p><h2 class="mt-1 text-lg font-black text-white">How each stat focus performs for you</h2>
+    {% if trends.build_cohorts %}
+    <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {% for cohort in trends.build_cohorts %}
+      <article class="rounded-xl border {% if cohort.comparison_ready %}border-fuchsia-500/25{% else %}border-neutral-800{% endif %} bg-black/20 p-4"><div class="flex justify-between gap-3"><h3 class="text-sm font-black text-white">{{ cohort.archetype }}</h3><span class="text-[10px] text-gray-600">{{ cohort.run_count }} run{{ cohort.run_count|pluralize }}</span></div><div class="mt-3 grid grid-cols-2 gap-2 text-xs"><p class="text-gray-500">Avg. deaths <span class="float-right font-black text-white">{{ cohort.average_deaths }}</span></p><p class="text-gray-500">Avg. bosses <span class="float-right font-black text-white">{{ cohort.average_bosses_defeated }}</span></p><p class="text-gray-500">Avg. pace <span class="float-right font-black text-white">{{ cohort.average_bosses_per_tracked_hour|default_if_none:" - " }}</span></p><p class="text-gray-500">Avg. time <span class="float-right font-black text-white">{{ cohort.average_tracked_play_label|default_if_none:" - " }}</span></p></div>{% if not cohort.comparison_ready %}<p class="mt-3 text-[10px] text-gray-600">Needs one more run with this focus.</p>{% endif %}</article>
+      {% endfor %}
+    </div>
+    {% else %}<div class="mt-4 rounded-xl border border-amber-900/30 bg-amber-950/15 p-4"><p class="text-sm font-bold text-amber-300">No run-start build snapshots in this window yet.</p><p class="mt-1 text-xs leading-5 text-gray-500">New linked runs now pin their build automatically, so Strength vs. Faith and similar comparisons will grow from real evidence.</p></div>{% endif %}
+  </section>
+
+  <section class="mt-5 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">Early correlations</p><h2 class="mt-1 text-lg font-black text-white">What moved together in your recorded runs</h2>
+    <p class="mt-1 text-xs leading-5 text-gray-500">These are associations, not causes. QuestLog waits for at least three pinned build snapshots with changing values, then shows the exact sample size.</p>
+    {% if trends.stat_correlations %}
+    <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {% for item in trends.stat_correlations|slice:":6" %}
+      <article class="rounded-xl border border-neutral-800 bg-black/20 p-4"><div class="flex items-start justify-between gap-3"><h3 class="text-sm font-black text-white">{{ item.stat_label }} → {{ item.outcome_label }}</h3><span class="rounded-full bg-cyan-500/10 px-2 py-0.5 text-[9px] font-black text-cyan-300">n={{ item.sample_size }}</span></div><p class="mt-2 text-xs leading-5 text-gray-400">{{ item.summary }}</p><p class="mt-3 text-[10px] text-gray-600">{{ item.strength|title }} association · r={{ item.coefficient }}</p></article>
+      {% endfor %}
+    </div>
+    {% else %}<div class="mt-4 rounded-xl border border-neutral-800 bg-black/20 p-4"><p class="text-sm font-bold text-gray-300">Not enough proven variation yet.</p><p class="mt-1 text-xs leading-5 text-gray-600">New linked runs will build this carefully. QuestLog will not turn one build swap into a claim.</p></div>{% endif %}
+  </section>
+
+  <section class="mt-5 overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/60">
+    <div class="border-b border-neutral-800 px-5 py-4"><p class="text-[10px] font-black uppercase tracking-[0.18em] text-gray-500">The runs behind this</p><h2 class="mt-1 text-lg font-black text-white">Selected history</h2></div>
+    <div class="divide-y divide-neutral-800">{% for run in trends.runs %}<a href="/soulslike/runs/{{ run.token }}/" class="grid grid-cols-[1fr_auto_auto] items-center gap-4 px-5 py-3 transition hover:bg-white/[0.02]"><div class="min-w-0"><p class="truncate text-sm font-bold text-white">{{ run.build_name }}</p><p class="text-[10px] text-gray-600">{{ run.started_label }}</p></div><p class="text-xs font-bold text-red-300">{{ run.metrics.deaths }} deaths</p><i class="fas fa-chevron-right text-[10px] text-gray-700"></i></a>{% endfor %}</div>
+  </section>
+
+  <details class="mt-5 rounded-2xl border border-neutral-800 bg-neutral-950/60 p-5"><summary class="cursor-pointer text-sm font-bold text-gray-300">How these trends are calculated</summary><div class="mt-4 space-y-3 text-xs leading-5 text-gray-500"><p><strong class="text-gray-300">Direction:</strong> {{ trends.definitions.trend }}</p><p><strong class="text-gray-300">Consistency:</strong> {{ trends.definitions.consistency }}</p><p><strong class="text-gray-300">Major boss:</strong> {{ trends.definitions.major_boss }}</p><p><strong class="text-gray-300">Build version:</strong> {{ trends.definitions.build_version_performance }}</p><p><strong class="text-gray-300">Build cohort:</strong> {{ trends.definitions.build_cohort }}</p><p><strong class="text-gray-300">Correlation:</strong> {{ trends.definitions.correlation }}</p><p class="font-mono text-[10px] text-gray-700">Contract {{ trends.schema_version }}</p></div></details>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script nonce="{{ request.csp_nonce }}">
+document.querySelectorAll('[data-intelligence-filter]').forEach((filter) => {
+  filter.addEventListener('change', () => filter.form?.requestSubmit());
+});
+</script>
+{% endblock %}

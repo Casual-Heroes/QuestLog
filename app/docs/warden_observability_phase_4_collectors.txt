@@ -1,0 +1,39 @@
+WARDEN OBSERVABILITY PHASE 4 COLLECTORS
+
+Status
+
+Authorization-denial, HTTP health, and CreatorOS integration-failure collectors
+are wired in code. The central capture gate remains disabled and no production
+observability schema or privacy key is installed.
+
+Authorization denials
+
+The existing admin authorization decorator now emits a passive denied event for
+missing Django superuser authority, missing site administrator authority, or a
+suspended administrator account. The existing access-control decision remains
+authoritative. Monitoring cannot allow or deny the request.
+
+HTTP health
+
+Middleware records responses with status 500 or higher and requests over the
+reviewed latency threshold. It stores the route name, response status, and a
+coarse latency bucket. It does not store URLs, query strings, request bodies,
+response bodies, headers, or exception text.
+
+Integration failures
+
+CreatorOS Twitch and YouTube synchronization failures record provider, sync
+type, and exception class. They do not store OAuth tokens, provider responses,
+channel IDs, video contents, or exception messages.
+
+Access requests
+
+Contributor and Guide Writer request types are approved in the catalog but are
+not yet wired to the current direct role controls. Existing direct grants do not
+meet the planned WebAuthn approval and receipt requirements, so Phase 4 does not
+misrepresent them as non-repudiated approvals.
+
+No automated response
+
+Collectors cannot retry integrations, block requests, change roles, disable
+accounts, restart services, or invoke an AI model.

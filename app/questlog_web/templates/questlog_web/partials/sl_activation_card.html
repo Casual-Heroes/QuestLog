@@ -1,0 +1,42 @@
+{% if is_owner %}
+<section id="questlog-activation-card" class="section-card p-4 {% if is_public %}border-emerald-800/40 bg-emerald-950/10{% else %}border-violet-800/40 bg-violet-950/10{% endif %}">
+  <div class="flex items-start gap-3">
+    <i class="fas {% if is_public %}fa-signal text-emerald-400{% else %}fa-eye-slash text-violet-400{% endif %} mt-1 text-sm"></i>
+    <div class="min-w-0 flex-1">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-xs font-bold text-white">
+          {% if is_public %}This run is live on QuestLog{% else %}Want other Tarnished to find this run?{% endif %}
+        </p>
+        <div class="flex flex-wrap gap-1.5 text-[10px] text-gray-500">
+          <span class="rounded-full border border-neutral-700 bg-black/20 px-2 py-0.5"><strong class="text-gray-200">{{ social_pulse.tracker_count }}</strong> tracked player{{ social_pulse.tracker_count|pluralize }}</span>
+          <span class="rounded-full border border-neutral-700 bg-black/20 px-2 py-0.5"><strong class="text-gray-200">{{ social_pulse.public_run_count }}</strong> public run{{ social_pulse.public_run_count|pluralize }}</span>
+        </div>
+      </div>
+      <p class="mt-1 text-[11px] leading-relaxed text-gray-500">
+        {% if is_public %}
+        Watch your rank change and find Elden Ring players on the same path.
+        {% else %}
+        Make it public to join the live leaderboard and Community Journeys.
+        {% endif %}
+      </p>
+      <p id="questlog-activation-error" class="mt-2 hidden text-[11px] text-red-300"></p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        {% if not is_public %}
+        <button id="questlog-publish-run" type="button" data-csp-click="activateQuestLogRun()"
+                class="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white transition hover:bg-violet-600">
+          <i class="fas fa-bolt"></i> Join the live leaderboard
+        </button>
+        {% else %}
+        <a href="/soulslike/leaderboards/" class="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white transition hover:bg-emerald-700">
+          <i class="fas fa-ranking-star"></i> Watch my live rank
+        </a>
+        {% endif %}
+        <a href="/gamers/?game=Elden%20Ring" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-bold text-gray-400 transition hover:text-white">
+          <i class="fas fa-user-group"></i> Find players
+        </a>
+        <a href="/communities/" class="inline-flex items-center px-2 py-2 text-xs text-gray-600 transition hover:text-gray-300">Browse communities</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}

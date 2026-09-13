@@ -267,8 +267,7 @@ let thumbnailModeSelectInstance = null;
 function getCsrfToken() {
   const csrfInput = document.querySelector('[name=csrfmiddlewaretoken]');
   if (csrfInput) return csrfInput.value;
-  const cookieValue = document.cookie.split('; ').find(row => row.startsWith('csrftoken='));
-  return cookieValue ? cookieValue.split('=')[1] : null;
+  return getCSRFToken();
 }
 
 // Initialize

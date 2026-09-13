@@ -15,6 +15,11 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
 
+try:
+    from soulslike_armor_passives import armor_passive
+except ModuleNotFoundError:  # Imported as scripts.build_err_builder_regulation.
+    from scripts.soulslike_armor_passives import armor_passive
+
 
 DAMAGE_FIELDS = {
     "0": "attackBasePhysics",
@@ -58,6 +63,28 @@ REINFORCE_SCALING_FIELDS = {
     "fai": "correctFaithRate",
     "arc": "correctLuckRate",
 }
+STATUS_FIELDS = {
+    "poison": "poizonAttackPower",
+    "scarlet_rot": "diseaseAttackPower",
+    "bleed": "bloodAttackPower",
+    "frost": "freezeAttackPower",
+    "sleep": "sleepAttackPower",
+    "madness": "madnessAttackPower",
+    "death_blight": "curseAttackPower",
+}
+STATUS_GRAPH_FIELDS = {
+    "poison": "correctType_Poison",
+    "bleed": "correctType_Blood",
+    "sleep": "correctType_Sleep",
+    "madness": "correctType_Madness",
+}
+DEFAULT_STATUS_GRAPH_ID = 6
+PHYSICAL_ATTACK_TYPE_FIELDS = (
+    ("physical", "isNormalAttackType:1"),
+    ("strike", "isBlowAttackType:1"),
+    ("slash", "isSlashAttackType:1"),
+    ("pierce", "isThrustAttackType:1"),
+)
 AFFINITY_NAMES = {
     -1: "Standard",
     0: "Standard",
@@ -123,6 +150,25 @@ FORTUNE_SPEFFECT_IDS = {
     "Bulwark": 9033000,
 }
 
+ERR_SCALING_TIERS = [
+    {"minimum": 3.00, "grade": "S+"},
+    {"minimum": 2.25, "grade": "S"},
+    {"minimum": 2.16, "grade": "A+"},
+    {"minimum": 1.89, "grade": "A"},
+    {"minimum": 1.80, "grade": "A-"},
+    {"minimum": 1.71, "grade": "B+"},
+    {"minimum": 1.44, "grade": "B"},
+    {"minimum": 1.35, "grade": "B-"},
+    {"minimum": 1.26, "grade": "C+"},
+    {"minimum": 0.99, "grade": "C"},
+    {"minimum": 0.90, "grade": "C-"},
+    {"minimum": 0.81, "grade": "D+"},
+    {"minimum": 0.54, "grade": "D"},
+    {"minimum": 0.45, "grade": "D-"},
+    {"minimum": 0.22, "grade": "E"},
+    {"minimum": 0.01, "grade": "F"},
+]
+
 # ERR-added and renamed weapons do not have public names in Paramdex. Their IDs
 # are stable EquipParamWeapon row IDs, verified against type, requirements,
 # damage, scaling, AEC, reinforcement profile, and neighboring named rows.
@@ -167,6 +213,7 @@ WEAPON_ID_ALIASES = {
     "Grave Spear": 16170000,
     "Greatswords of Radahn": 4530000,
     "Horned Warrior's Swords": 7530000,
+    "Immortal Coil": 5080000,
     "Iron Spike": 1120000,
     "Lordsworn's Spear": 16180000,
     "Mad Sun Shield": 31200000,
@@ -293,7 +340,74 @@ def reinforce_row_base(profile_id):
     return profile_id
 
 
-def build_armor_export(armor_rows):
+def build_weapon_status_export(row, reinforce_rows, sp_effect_rows, max_upgrade):
+    """Decode regulation-backed innate buildup at every upgrade level.
+
+    EquipParamWeapon supplies up to three base SpEffect references. Each
+    ReinforceParamWeapon row supplies the matching ID offsets. The game merges
+    those SpEffect status fields in slot order; it does not add them together.
+    """
+    references = [
+        int(row.get(f"spEffectBehaviorId{slot}", 0) or 0)
+        for slot in range(3)
+    ]
+    references = [
+        reference if reference in sp_effect_rows and any(
+            sp_effect_rows[reference].get(field, 0)
+            for field in STATUS_FIELDS.values()
+        ) else 0
+        for reference in references
+    ]
+    if not any(references):
+        return None
+
+    reinforce_type = int(row["reinforceTypeId"])
+    levels = []
+    present_statuses = set()
+    for level in range(max_upgrade + 1):
+        reinforce_row = reinforce_rows.get(reinforce_row_base(reinforce_type) + level)
+        if reinforce_row is None:
+            raise RuntimeError(
+                f"Missing ReinforceParamWeapon {reinforce_type + level} "
+                f"for weapon row {int(row['id'])}"
+            )
+        offsets = [
+            int(reinforce_row.get(f"spEffectId{slot}", 0) or 0)
+            for slot in range(1, 4)
+        ]
+        buildup = {}
+        for slot, reference in enumerate(references):
+            if not reference:
+                continue
+            effect = sp_effect_rows.get(reference + offsets[slot])
+            if effect is None:
+                raise RuntimeError(
+                    f"Missing SpEffectParam {reference + offsets[slot]} "
+                    f"for weapon row {int(row['id'])} level {level}"
+                )
+            # Object-assignment semantics match the game's decoded weapon data:
+            # a later status-bearing slot replaces the same status from an
+            # earlier slot instead of summing it.
+            for status, field in STATUS_FIELDS.items():
+                value = float(effect.get(field, 0) or 0)
+                if value:
+                    buildup[status] = int(value) if value.is_integer() else value
+        levels.append(buildup)
+        present_statuses.update(buildup)
+
+    graph_ids = {
+        status: int(row.get(STATUS_GRAPH_FIELDS.get(status, ""), 0) or 0)
+        or DEFAULT_STATUS_GRAPH_ID
+        for status in sorted(present_statuses)
+    }
+    return {
+        "base_by_level": levels,
+        "calc_correct_graph_ids": graph_ids,
+        "sp_effect_references": references,
+    }
+
+
+def build_armor_export(armor_rows, sp_effect_rows):
     return dict(sorted({
         row["paramdexName"]: {
             "regulation_id": row_id,
@@ -301,6 +415,9 @@ def build_armor_export(armor_rows):
             "weight": row.get("weight", 0),
             # ERR stores displayed poise as a per-piece correction rate.
             "poise": round(float(row.get("toughnessCorrectRate", 0)) * 1000, 3),
+            "poise_rate": float(row.get("toughnessCorrectRate", 0)),
+            "resident_sp_effect_id": int(row.get("residentSpEffectId", -1)),
+            "passive": armor_passive(row, sp_effect_rows),
         }
         for row_id, row in armor_rows.items()
         if row.get("paramdexName")
@@ -388,6 +505,12 @@ def build_dataset(reference, regulation_dir, version):
         used_curves.update(graphs.values())
         used_reinforce.add(int(row["reinforceTypeId"]))
         used_aec.add(int(row["attackElementCorrectId"]))
+        max_upgrade = 10 if int(row["reinforceTypeId"]) >= 19000 else 25
+        status = build_weapon_status_export(
+            row, reinforce_rows, sp_effect_rows, max_upgrade,
+        )
+        if status:
+            used_curves.update(status["calc_correct_graph_ids"].values())
         weapons[weapon_name][affinity] = {
             "requirements": {
                 stat: row[field]
@@ -407,10 +530,21 @@ def build_dataset(reference, regulation_dir, version):
             "aec_id": int(row["attackElementCorrectId"]),
             "calc_correct_graph_ids": graphs,
             "reinforce_type_id": int(row["reinforceTypeId"]),
-            "max_upgrade": 10 if int(row["reinforceTypeId"]) >= 19000 else 25,
+            "max_upgrade": max_upgrade,
             "weight": row.get("weight", 0),
             "sorcery_tool": bool(row.get("enableMagic") or row.get("enableSorcery")),
             "incantation_tool": bool(row.get("enableMiracle")),
+            "physical_attack_types": [
+                damage_type
+                for damage_type, field in PHYSICAL_ATTACK_TYPE_FIELDS
+                if bool(row.get(field))
+            ],
+            "physical_attack_type_source": (
+                "EquipParamWeapon attack-type flags"
+                if any(bool(row.get(field)) for _, field in PHYSICAL_ATTACK_TYPE_FIELDS)
+                else "attack or ammunition dependent"
+            ),
+            **({"status": status} if status else {}),
         }
 
     if missing:
@@ -494,9 +628,17 @@ def build_dataset(reference, regulation_dir, version):
     return {
         "game": "err",
         "regulation_version": version,
+        "status_buildup_model": {
+            "source": "SpEffectParam.isUseStatusAilmentAtkPowerCorrect + CalcCorrectGraph 6",
+            "arcane_curve_id": 6,
+            "arcane_curve_scale": 0.5,
+            "applies_to": "all_status_effects",
+            "displayed_in_game": False,
+        },
+        "scaling_tiers": ERR_SCALING_TIERS,
         "classes": classes,
         "derived_curves": derived_curves,
-        "armor": build_armor_export(armor_rows),
+        "armor": build_armor_export(armor_rows, sp_effect_rows),
         "talismans": build_talisman_export(accessory_rows, sp_effect_rows),
         "weight_sources": build_weight_source_export(sp_effect_rows),
         "weapons": dict(sorted((name, dict(variants)) for name, variants in weapons.items())),
@@ -523,11 +665,18 @@ def main():
         armor_rows = load_param(args.regulation_dir / "EquipParamProtector.param.xml")
         accessory_rows = load_param(args.regulation_dir / "EquipParamAccessory.param.xml")
         sp_effect_rows = load_param(args.regulation_dir / "SpEffectParam.param.xml")
-        dataset["armor"] = build_armor_export(armor_rows)
+        dataset["armor"] = build_armor_export(armor_rows, sp_effect_rows)
         dataset["talismans"] = build_talisman_export(
             accessory_rows, sp_effect_rows
         )
         dataset["weight_sources"] = build_weight_source_export(sp_effect_rows)
+        dataset["status_buildup_model"] = {
+            "source": "SpEffectParam.isUseStatusAilmentAtkPowerCorrect + CalcCorrectGraph 6",
+            "arcane_curve_id": 6,
+            "arcane_curve_scale": 0.5,
+            "applies_to": "all_status_effects",
+            "displayed_in_game": False,
+        }
         dataset["regulation_version"] = args.version
     else:
         if not args.reference:

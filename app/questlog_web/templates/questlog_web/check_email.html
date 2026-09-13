@@ -55,6 +55,20 @@
     line-height: 1.5;
 }
 
+.ql-spam-warning {
+    margin: 20px 0;
+    padding: 16px;
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    border-radius: 10px;
+    background: rgba(120, 53, 15, 0.2);
+    color: #fde68a;
+    text-align: left;
+    font-size: 0.9rem;
+    line-height: 1.55;
+}
+
+.ql-spam-warning strong { color: #fbbf24; }
+
 .ql-btn-primary {
     display: inline-block;
     padding: 12px 28px;
@@ -142,12 +156,13 @@
     <p class="ql-check-text">
       Click the link in the email to activate your account.
     </p>
-    <p class="ql-check-text" data-csp-style-3bfe52b8681e>
-      <i class="fas fa-exclamation-triangle" data-csp-style-8992c2350145></i>Don't see it? Check your <strong>spam or junk folder</strong> - our emails sometimes end up there.
-    </p>
+    <div class="ql-spam-warning">
+      <strong><i class="fas fa-exclamation-triangle"></i> Check Spam or Junk now.</strong><br>
+      Gmail may place the message there. Open it and choose <strong>Not spam</strong> so future QuestLog emails reach your inbox.
+    </div>
 
     <p class="ql-check-hint">
-      Didn't get it? Check your spam folder, or click below to resend.
+      Still don't see it after checking Spam or Junk? Send a new link below.
     </p>
 
     <div data-csp-style-433e967d7254>

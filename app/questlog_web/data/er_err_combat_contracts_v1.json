@@ -1,0 +1,47 @@
+{
+  "schema": "questlog.soulslike.combat_runtime.v1",
+  "generated_from": "er_err_combat_contracts_site_handoff_2026_09_07",
+  "games": {
+    "elden_ring": {
+      "version": "1.17",
+      "clear_count_source_sha256": "8906cfe742404ac1050ef06231e91baa102b146969b399c1d7ab293e65951c34",
+      "sp_effect_source_sha256": "58cc8be709d0464e4b52962b8700d6d390f25ed4e7bdc8253d6fbf1b24f17271",
+      "cycles": [
+        {"cycle": 0, "hp": 1.0, "attack": 1.0, "defense": 1.0, "status_resistance": 1.0, "stance_damage_taken": 1.0, "runes": 1.0},
+        {"cycle": 1, "hp": 1.0, "attack": 1.0, "defense": 1.0, "status_resistance": 1.0, "stance_damage_taken": 1.0, "runes": 1.0},
+        {"cycle": 2, "hp": 1.1, "attack": 1.1, "defense": 1.025, "status_resistance": 1.015, "stance_damage_taken": 0.95, "runes": 1.1},
+        {"cycle": 3, "hp": 1.15, "attack": 1.15, "defense": 1.05, "status_resistance": 1.03, "stance_damage_taken": 0.9, "runes": 1.125},
+        {"cycle": 4, "hp": 1.2, "attack": 1.2, "defense": 1.1, "status_resistance": 1.045, "stance_damage_taken": 0.85, "runes": 1.2},
+        {"cycle": 5, "hp": 1.3, "attack": 1.3, "defense": 1.15, "status_resistance": 1.06, "stance_damage_taken": 0.8, "runes": 1.225},
+        {"cycle": 6, "hp": 1.35, "attack": 1.35, "defense": 1.2, "status_resistance": 1.075, "stance_damage_taken": 0.7, "runes": 1.25},
+        {"cycle": 7, "hp": 1.4, "attack": 1.45, "defense": 1.3, "status_resistance": 1.09, "stance_damage_taken": 0.6, "runes": 1.275}
+      ],
+      "effects": {
+        "spell:golden vow": {"source_id": 1660000, "source_state_info": 0, "source_fields": ["atkPlayerDmgCorrectRate_*", "atkEnemyDmgCorrectRate_*", "defPlayerDmgCorrectRate_*", "defEnemyDmgCorrectRate_*"], "family": "aura", "stacking_key": "er:golden-vow-aura", "stacking_scope": "character", "duration": 80, "attack": {"0": 1.15, "1": 1.15, "2": 1.15, "3": 1.15, "4": 1.15}, "attack_pve": {"0": 1.15, "1": 1.15, "2": 1.15, "3": 1.15, "4": 1.15}, "attack_pvp": {"0": 1.075, "1": 1.075, "2": 1.075, "3": 1.075, "4": 1.075}, "incoming_damage_pve": 0.9, "incoming_damage_pvp": 0.95, "summary": "PvE: 15% more damage and 10% less incoming damage. PvP: 7.5% more damage and 5% less incoming damage."},
+        "aow:golden vow": {"source_id": 1730, "source_state_info": 50, "source_fields": ["atkPlayerDmgCorrectRate_*", "atkEnemyDmgCorrectRate_*", "defPlayerDmgCorrectRate_*", "defEnemyDmgCorrectRate_*"], "family": "aura", "stacking_key": "er:golden-vow-aura", "stacking_scope": "character", "duration": 45, "attack": {"0": 1.115, "1": 1.115, "2": 1.115, "3": 1.115, "4": 1.115}, "attack_pve": {"0": 1.115, "1": 1.115, "2": 1.115, "3": 1.115, "4": 1.115}, "attack_pvp": {"0": 1.025, "1": 1.025, "2": 1.025, "3": 1.025, "4": 1.025}, "incoming_damage_pve": 0.925, "incoming_damage_pvp": 0.985, "summary": "PvE: 11.5% more damage and 7.5% less incoming damage. PvP: 2.5% more damage and 1.5% less incoming damage."},
+        "spell:flame, grant me strength": {"source_id": 1605000, "source_state_info": 200, "source_fields": ["atkPlayerDmgCorrectRate_*", "atkEnemyDmgCorrectRate_*", "staminaRecoverChangeSpeed"], "family": "body", "stacking_key": "er:body-state-200", "stacking_scope": "character", "duration": 30, "attack": {"0": 1.2, "2": 1.2}, "attack_pve": {"0": 1.2, "2": 1.2}, "attack_pvp": {"0": 1.15, "2": 1.15}, "stamina_recovery_flat": 5, "summary": "PvE: 20% more physical and fire damage. PvP: 15% more physical and fire damage. Also adds 5 stamina recovery per second."}
+      }
+    },
+    "err": {
+      "version": "2.3.3.2",
+      "clear_count_source_sha256": "b3a2ff9e0e7354e1c0d2c5f0d0379bbc9299775f1c914b868eda0e065c810bf7",
+      "sp_effect_source_sha256": "5e47e9ff08eba46791d23e921c324a4f74f3c08e9857b6e3954442e9a0a4024b",
+      "cycles": [
+        {"cycle": 0, "hp": 1.0, "attack": 1.0, "defense": 1.0, "status_resistance": 1.0, "stance_damage_taken": 1.0, "runes": 1.0},
+        {"cycle": 1, "hp": 1.042, "attack": 1.029, "defense": 1.0, "status_resistance": 1.042, "stance_damage_taken": 0.979, "runes": 1.0},
+        {"cycle": 2, "hp": 1.083, "attack": 1.071, "defense": 1.0, "status_resistance": 1.083, "stance_damage_taken": 0.96, "runes": 1.0},
+        {"cycle": 3, "hp": 1.167, "attack": 1.143, "defense": 1.0, "status_resistance": 1.167, "stance_damage_taken": 0.923, "runes": 1.0},
+        {"cycle": 4, "hp": 1.25, "attack": 1.214, "defense": 1.0, "status_resistance": 1.25, "stance_damage_taken": 0.889, "runes": 1.0},
+        {"cycle": 5, "hp": 1.333, "attack": 1.286, "defense": 1.0, "status_resistance": 1.333, "stance_damage_taken": 0.857, "runes": 1.0},
+        {"cycle": 6, "hp": 1.417, "attack": 1.358, "defense": 1.0, "status_resistance": 1.417, "stance_damage_taken": 0.827, "runes": 1.0},
+        {"cycle": 7, "hp": 1.5, "attack": 1.429, "defense": 1.0, "status_resistance": 1.5, "stance_damage_taken": 0.8, "runes": 1.0}
+      ],
+      "effects": {
+        "spell:golden vow": {"source_id": 1660000, "source_state_info": 661, "source_fields": ["atkPlayerDmgCorrectRate_*", "atkEnemyDmgCorrectRate_*", "defPlayerDmgCorrectRate_*", "defEnemyDmgCorrectRate_*"], "family": "Reforged aura", "stacking_key": "err:state-661", "stacking_scope": "character", "duration": 50, "attack": {"0": 1.1, "1": 1.1, "2": 1.1, "3": 1.1, "4": 1.1}, "attack_pve": {"0": 1.1, "1": 1.1, "2": 1.1, "3": 1.1, "4": 1.1}, "attack_pvp": {"0": 1.1, "1": 1.1, "2": 1.1, "3": 1.1, "4": 1.1}, "incoming_damage_pve": 0.9, "incoming_damage_pvp": 0.9, "summary": "10% more damage and 10% less incoming damage while the Reforged incantation is active."},
+        "aow:golden vow": {"source_id": 1730, "source_state_info": 661, "source_fields": ["atkPlayerDmgCorrectRate_*", "atkEnemyDmgCorrectRate_*", "defPlayerDmgCorrectRate_*", "defEnemyDmgCorrectRate_*"], "family": "Reforged aura", "stacking_key": "err:state-661", "stacking_scope": "character", "duration": 30, "attack": {"0": 1.1, "1": 1.1, "2": 1.1, "3": 1.1, "4": 1.1}, "attack_pve": {"0": 1.1, "1": 1.1, "2": 1.1, "3": 1.1, "4": 1.1}, "attack_pvp": {"0": 1.1, "1": 1.1, "2": 1.1, "3": 1.1, "4": 1.1}, "incoming_damage_pve": 0.9, "incoming_damage_pvp": 0.9, "summary": "10% more damage and 10% less incoming damage while the Reforged weapon-skill buff is active."},
+        "spell:flame, grant me strength": {"source_id": 1605000, "source_state_info": 200, "source_fields": ["atkPlayerDmgCorrectRate_*", "atkEnemyDmgCorrectRate_*", "staminaRecoverChangeSpeed"], "family": "Reforged body", "stacking_key": "err:state-200", "stacking_scope": "character", "duration": 40, "attack": {"0": 1.12, "2": 1.12}, "attack_pve": {"0": 1.12, "2": 1.12}, "attack_pvp": {"0": 1.12, "2": 1.12}, "stamina_recovery_flat": 40, "summary": "12% more physical and fire damage and 40 additional stamina recovery per second while active."},
+        "spell:frenzyflame armament": {"catalog_id": 121, "source_id": 1734010, "source_state_info": 0, "source_fields": ["effectEndurance", "fireAttackPower", "fireAttackPowerRate", "bAdjustFaithAblity", "atkOccurrenceSpEffectId"], "family": "Reforged weapon coating", "stacking_key": "err:weapon-coating", "stacking_scope": "weapon", "duration": 60, "attack": {"2": 1.015}, "weapon_coating": {"damage_type": "2", "faith_only_incantation_coefficient": 0.07, "on_hit_status": {"madness": 25}, "on_hit_stance": 25, "status_uses_err_arcane_correction": true, "cast_event": {"madness": 175, "stance": 25}, "on_hit_source_id": 1734001, "cast_source_id": 1734000}, "summary": "For 60 seconds, adds Fire damage equal to 7% of the casting seal's Faith-only incantation scaling, then applies the coating's 1.5% Fire rate. Each connected weapon hit adds 25 base Madness buildup and 25 stance damage. The cast has a separate 175 base Madness and 25 stance event; it is not repeated on each weapon hit."}
+      }
+    }
+  }
+}

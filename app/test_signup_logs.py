@@ -114,7 +114,7 @@ class SignupLogDestinationTests(SimpleTestCase):
         self.assertIn('discord_pending_broadcasts', db.executions[1][0])
         self.assertEqual(db.executions[1][1]['g'], 20)
         self.assertEqual(db.executions[1][1]['c'], 21)
-        self.assertIn('just verified their account', db.executions[0][1]['p'])
+        self.assertIn('verified their QuestLog email', db.executions[0][1]['p'])
         self.assertEqual(db.commits, 1)
 
     def test_admin_serializer_reports_unconfigured_legacy_state(self):
@@ -138,7 +138,7 @@ class SignupLogDestinationTests(SimpleTestCase):
             / 'questlog_web'
             / 'admin.html'
         ).read_text(encoding='utf-8')
-        self.assertIn('Account Verification Logs', template)
+        self.assertIn('Account Registration &amp; Verification Logs', template)
         self.assertIn('signup-fluxer-channel-container', template)
         self.assertIn('signup-discord-channel-container', template)
         self.assertIn('function signupSaveChannels()', template)

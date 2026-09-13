@@ -23,10 +23,10 @@ from app.questlog_web.fluxer_webhooks import notify_new_job_guide
 logger = logging.getLogger(__name__)
 
 FLUXER_GUIDES_CHANNEL = '1499144185146676012'
-FLUXER_GUIDES_INVITE  = 'https://web.fluxer.app/channels/1474761008438513445/1499144185146676012'
+DISCORD_GUIDES_INVITE = 'https://discord.gg/DrNyP6gSHx'
 
 # ---------------------------------------------------------------------------
-# Job definitions - static, won't change patch to patch
+# Job definitions
 # ---------------------------------------------------------------------------
 
 JOBS = {
@@ -57,7 +57,7 @@ JOBS = {
     'rdm': {'name': 'Red Mage',      'role': 'Caster DPS', 'abbr': 'RDM', 'icon': 'rdm'},
     'pct': {'name': 'Pictomancer',   'role': 'Caster DPS', 'abbr': 'PCT', 'icon': 'pct'},
     'blu': {'name': 'Blue Mage',     'role': 'Limited',    'abbr': 'BLU', 'icon': 'blu'},
-    'bst': {'name': 'Beast Master',  'role': 'Limited',    'abbr': 'BST', 'icon': 'bst'},
+    'bst': {'name': 'Beastmaster',   'role': 'Limited',    'abbr': 'BST', 'icon': 'bst'},
 }
 
 ROLE_ORDER = ['Tank', 'Healer', 'Melee DPS', 'Ranged DPS', 'Caster DPS', 'Limited']
@@ -87,6 +87,19 @@ GUIDE_TAGS = [
 ]
 
 PATCHES = ['7.5']
+
+
+def _job_is_available(job_key):
+    job = JOBS.get(job_key)
+    return bool(job and job.get('available', True))
+
+
+def _available_jobs_for_role(role):
+    return (
+        (key, info)
+        for key, info in JOBS.items()
+        if info['role'] == role and _job_is_available(key)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -247,7 +260,7 @@ def _comment_to_dict(c, author, viewer_id=None, db=None):
 
 @add_web_user_context
 def ffxiv_job_guides(request):
-    """Job cards listing page - all 21 jobs grouped by role."""
+    """Job cards listing page - currently available jobs grouped by role."""
     with get_db_session() as db:
         # Guide counts per job
         counts = dict(
@@ -268,10 +281,9 @@ def ffxiv_job_guides(request):
                 'color': ROLE_COLORS[role],
                 'border':ROLE_BORDERS[role],
                 'guide_count': counts.get(key, 0),
-                'icon_url': f'https://xivapi.com/i/062000/0620{_job_icon_id(key)}.png',
+                'icon_url': _job_icon_url(key),
             }
-            for key, info in JOBS.items()
-            if info['role'] == role
+            for key, info in _available_jobs_for_role(role)
         ]
         if jobs_in_role:
             roles.append({
@@ -285,7 +297,7 @@ def ffxiv_job_guides(request):
         'active_page':'ffxiv_job_guides',
         'roles':      roles,
         'total_guides': sum(counts.values()),
-        'fluxer_channel': FLUXER_GUIDES_INVITE,
+        'discord_channel': DISCORD_GUIDES_INVITE,
     }
     return render(request, 'questlog_web/ffxiv_job_guides.html', context)
 
@@ -294,7 +306,7 @@ def ffxiv_job_guides(request):
 def ffxiv_job_hub(request, job_key):
     """Per-job hub - lists all guides for that job."""
     job_key = job_key.lower()
-    if job_key not in JOBS:
+    if not _job_is_available(job_key):
         return redirect('ffxiv_job_guides')
 
     job = JOBS[job_key]
@@ -338,10 +350,10 @@ def ffxiv_job_hub(request, job_key):
                 'key':         k,
                 'name':        v['name'],
                 'abbr':        v['abbr'],
-                'icon_url':    f'https://xivapi.com/i/062000/0620{_job_icon_id(k)}.png',
+                'icon_url':    _job_icon_url(k),
                 'guide_count': counts.get(k, 0),
             }
-            for k, v in JOBS.items() if v['role'] == role
+            for k, v in _available_jobs_for_role(role)
         ]
         if jobs_in_role:
             role_groups.append({'name': role, 'jobs': jobs_in_role})
@@ -351,7 +363,7 @@ def ffxiv_job_hub(request, job_key):
         'active_page':   'ffxiv_job_guides',
         'job':           job,
         'job_key':       job_key,
-        'job_icon_url':  f'https://xivapi.com/i/062000/0620{_job_icon_id(job_key)}.png',
+        'job_icon_url':  _job_icon_url(job_key),
         'role_color':    ROLE_COLORS[job['role']],
         'role_border':   ROLE_BORDERS[job['role']],
         'roles':         role_groups,
@@ -362,7 +374,7 @@ def ffxiv_job_hub(request, job_key):
         'total_pages':   (total + per_page - 1) // per_page,
         'tag_filter':    tag_filter,
         'guide_tags':    GUIDE_TAGS,
-        'fluxer_channel':FLUXER_GUIDES_INVITE,
+        'discord_channel': DISCORD_GUIDES_INVITE,
     }
     return render(request, 'questlog_web/ffxiv_job_hub.html', context)
 
@@ -418,14 +430,14 @@ def ffxiv_guide_detail(request, slug):
         'guide':           guide_dict,
         'job':             job,
         'job_key':         guide_dict['job_key'],
-        'job_icon_url':    f"https://xivapi.com/i/062000/0620{_job_icon_id(guide_dict['job_key'])}.png",
+        'job_icon_url':    _job_icon_url(guide_dict['job_key']),
         'role_color':      ROLE_COLORS.get(job.get('role', ''), 'text-gray-400'),
         'comments':        comments,
         'is_author':       is_author,
         'is_admin':        is_admin,
         'guide_tags':      GUIDE_TAGS,
         'patches':         PATCHES,
-        'fluxer_channel':  FLUXER_GUIDES_INVITE,
+        'discord_channel': DISCORD_GUIDES_INVITE,
     }
     return render(request, 'questlog_web/ffxiv_guide_detail.html', context)
 
@@ -435,7 +447,7 @@ def ffxiv_guide_detail(request, slug):
 def ffxiv_guide_create(request, job_key):
     """Guide creation page."""
     job_key = job_key.lower()
-    if job_key not in JOBS:
+    if not _job_is_available(job_key):
         return redirect('ffxiv_job_guides')
 
     job = JOBS[job_key]
@@ -444,7 +456,7 @@ def ffxiv_guide_create(request, job_key):
         'active_page': 'ffxiv_job_guides',
         'job':         job,
         'job_key':     job_key,
-        'job_icon_url':f'https://xivapi.com/i/062000/0620{_job_icon_id(job_key)}.png',
+        'job_icon_url':_job_icon_url(job_key),
         'role_color':  ROLE_COLORS[job['role']],
         'guide_tags':  GUIDE_TAGS,
         'patches':     PATCHES,
@@ -481,7 +493,7 @@ def ffxiv_guide_edit(request, slug):
         'active_page':  'ffxiv_job_guides',
         'job':          job,
         'job_key':      guide.job_key,
-        'job_icon_url': f"https://xivapi.com/i/062000/0620{_job_icon_id(guide.job_key)}.png",
+        'job_icon_url': _job_icon_url(guide.job_key),
         'role_color':   ROLE_COLORS.get(job.get('role', ''), 'text-gray-400'),
         'guide_tags':   GUIDE_TAGS,
         'patches':      PATCHES,
@@ -509,7 +521,7 @@ def ffxiv_guide_edit(request, slug):
 def api_ffxiv_guide_save(request, job_key):
     """POST /api/ffxiv/guides/<job>/create/ - create a new guide."""
     job_key = job_key.lower()
-    if job_key not in JOBS:
+    if not _job_is_available(job_key):
         return JsonResponse({'error': 'Invalid job'}, status=400)
 
     try:
@@ -722,7 +734,7 @@ def api_ffxiv_guide_comment(request, guide_id):
         result = _comment_to_dict(comment, author, web_user.id, db)
 
     try:
-        award_xp(web_user.id, 'comment_create', ref_id=guide_id)
+        award_xp(web_user.id, 'comment_create', ref_id=comment.id)
     except Exception:
         pass
 
@@ -830,15 +842,27 @@ def api_ffxiv_guide_hide(request, guide_id):
 # ---------------------------------------------------------------------------
 
 _JOB_ICON_MAP = {
-    'pld': '05', 'war': '01', 'drk': '32', 'gnb': '37',
-    'whm': '06', 'sch': '28', 'ast': '33', 'sge': '40',
-    'mnk': '02', 'drg': '04', 'nin': '30', 'sam': '34',
+    'pld': '19', 'war': '21', 'drk': '32', 'gnb': '37',
+    'whm': '24', 'sch': '28', 'ast': '33', 'sge': '40',
+    'mnk': '20', 'drg': '22', 'nin': '30', 'sam': '34',
     'rpr': '39', 'vpr': '41',
-    'brd': '05', 'mch': '31', 'dnc': '38',
-    'blm': '07', 'smn': '27', 'rdm': '35', 'pct': '42',
+    'brd': '23', 'mch': '31', 'dnc': '38',
+    'blm': '25', 'smn': '27', 'rdm': '35', 'pct': '42',
     'blu': '36',
-    'bst': '43',
+}
+
+_JOB_ICON_URL_OVERRIDES = {
+    # The legacy XIVAPI 062043 asset is a companion/chocobo icon. Use the
+    # current official Lodestone Beastmaster job icon instead.
+    'bst': 'https://lds-img.finalfantasyxiv.com/h/_/OFfyg3oiCvw6DQmECas-wZv01A.png',
 }
 
 def _job_icon_id(job_key):
     return _JOB_ICON_MAP.get(job_key, '00')
+
+
+def _job_icon_url(job_key):
+    override = _JOB_ICON_URL_OVERRIDES.get(job_key)
+    if override:
+        return override
+    return f'https://xivapi.com/i/062000/0620{_job_icon_id(job_key)}.png'

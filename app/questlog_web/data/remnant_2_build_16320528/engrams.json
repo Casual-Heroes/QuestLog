@@ -1,0 +1,1883 @@
+[
+  {
+    "id": "r2:engrams:engram-medic:ddec3a7c",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Medic",
+    "name": "Caduceus Idol",
+    "description": "Intertwined serpents coiled around a staff, with a pair of wings soaring above. This ancient symbol has graced the emblems of countless healers and medical practitioners throughout human history, representing their dedication to the art of healing and saving lives.",
+    "flavor_text": "\"Protectors are hard to come by, but healers are even rarer. If you've got someone keeping the enemy at bay and someone taking the hits, you better have a damn good healer on your team to keep them alive.\"",
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Archetypes/Medic/Engram_Medic",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_CaduceusIdol_Medic_Icon",
+    "properties": {
+      "ArchetypeAward": {
+        "ObjectName": "BlueprintGeneratedClass'Award_Medic_C'",
+        "ObjectPath": "/Game/_Core/AccountAwards/Archetypes/Award_Medic.1"
+      },
+      "StatsComp": {
+        "ObjectName": "StatsComponent'Default__Engram_Medic_C:StatsComp'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Medic/Engram_Medic.15"
+      },
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__Engram_Medic_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Medic/Engram_Medic.6"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "095A32CE4E8A1349245B45A46CC13E22",
+        "SourceString": "Caduceus Idol",
+        "LocalizedString": "Caduceus Idol"
+      },
+      "Description": {
+        "Namespace": "",
+        "Key": "BF877D7643C32D8445800299B5BDD046",
+        "SourceString": "Intertwined serpents coiled around a staff, with a pair of wings soaring above. This ancient symbol has graced the emblems of countless healers and medical practitioners throughout human history, representing their dedication to the art of healing and saving lives.",
+        "LocalizedString": "Intertwined serpents coiled around a staff, with a pair of wings soaring above. This ancient symbol has graced the emblems of countless healers and medical practitioners throughout human history, representing their dedication to the art of healing and saving lives."
+      },
+      "FlavorText": {
+        "Namespace": "",
+        "Key": "ECFDB26F4A560A1CDC65529941EA6030",
+        "SourceString": "\"Protectors are hard to come by, but healers are even rarer. If you've got someone keeping the enemy at bay and someone taking the hits, you better have a damn good healer on your team to keep them alive.\"",
+        "LocalizedString": "\"Protectors are hard to come by, but healers are even rarer. If you've got someone keeping the enemy at bay and someone taking the hits, you better have a damn good healer on your team to keep them alive.\""
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Engram_CaduceusIdol_Medic_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_CaduceusIdol_Medic_Icon.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_CaduceusIdol_Medic_Icon.T_UI_Engram_CaduceusIdol_Medic_Icon",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_CaduceusIdol_Medic_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_CaduceusIdol_Medic_Icon.0"
+      },
+      "InspectActor": {
+        "AssetPathName": "/Game/World_Base/Items/Archetypes/Medic/Engram_Medic_Inspect.Engram_Medic_Inspect_C",
+        "SubPathString": ""
+      },
+      "UseInteractInfo": true,
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "9C4CAFB2469AD27B926A7FBCFD4B087A",
+        "SourceString": "Caduceus Idol",
+        "LocalizedString": "Caduceus Idol"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_CaduceusIdol_Medic_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_CaduceusIdol_Medic_Icon.0"
+      },
+      "PickupSound": {
+        "SoundObject": {
+          "ObjectName": "AkAudioEvent'Item_Book_Pickup'",
+          "ObjectPath": "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup.1"
+        }
+      },
+      "bNetUseOwnerRelevancy": false
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "095A32CE4E8A1349245B45A46CC13E22",
+        "namespace": "",
+        "en": "Caduceus Idol"
+      },
+      "Description": {
+        "key": "BF877D7643C32D8445800299B5BDD046",
+        "namespace": "",
+        "en": "Intertwined serpents coiled around a staff, with a pair of wings soaring above. This ancient symbol has graced the emblems of countless healers and medical practitioners throughout human history, representing their dedication to the art of healing and saving lives."
+      },
+      "FlavorText": {
+        "key": "ECFDB26F4A560A1CDC65529941EA6030",
+        "namespace": "",
+        "en": "\"Protectors are hard to come by, but healers are even rarer. If you've got someone keeping the enemy at bay and someone taking the hits, you better have a damn good healer on your team to keep them alive.\""
+      },
+      "InteractLabel": {
+        "key": "9C4CAFB2469AD27B926A7FBCFD4B087A",
+        "namespace": "",
+        "en": "Caduceus Idol"
+      }
+    },
+    "references": [
+      "/Game/_Core/AccountAwards/Archetypes/Award_Medic",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_CaduceusIdol_Medic_Icon",
+      "/Game/World_Base/Items/Archetypes/Medic/Engram_Medic",
+      "/Game/World_Base/Items/Archetypes/Medic/Engram_Medic_Inspect",
+      "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Archetypes/Medic/Engram_Medic.json",
+      "source_sha256": "4304671a245c6bb3ae8a52b20ff6d5c96c0303be1ed6fecbf0c0a08665272dd5"
+    },
+    "icon": "media/icons/f39e873ef4-T_UI_Engram_CaduceusIdol_Medic_Icon.png"
+  },
+  {
+    "id": "r2:engrams:engram-warden:e4195893",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Warden",
+    "name": "Command Module",
+    "description": "A control device that relays mental directives to your personal combat drone, which once belonged to a Seeker of the Convocation.",
+    "flavor_text": "“The Drzyr could not survive without machines. Their way of life depended upon us to uphold it. We were expendable, able to be remade and repaired again and again to suit the needs of the Drzyr. This solemn service, we would offer to our creators without question.”",
+    "dlc": "dlc3",
+    "package": "/Game/World_DLC3/Items/Archetypes/Warden/Engram_Warden",
+    "decode": "class_default",
+    "icon_object_path": "/Game/World_DLC3/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_CommandModule_Icon",
+    "properties": {
+      "ArchetypeAward": {
+        "ObjectName": "BlueprintGeneratedClass'Award_Warden_C'",
+        "ObjectPath": "/Game/World_DLC3/Items/Archetypes/Warden/Award_Warden.1"
+      },
+      "StatsComp": {
+        "ObjectName": "StatsComponent'Default__Engram_Warden_C:StatsComp'",
+        "ObjectPath": "/Game/World_DLC3/Items/Archetypes/Warden/Engram_Warden.9"
+      },
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__Engram_Warden_C:Persistence'",
+        "ObjectPath": "/Game/World_DLC3/Items/Archetypes/Warden/Engram_Warden.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "B15C46D34658D633B2582CB1B842F6BA",
+        "SourceString": "Command Module",
+        "LocalizedString": "Command Module"
+      },
+      "Description": {
+        "Namespace": "",
+        "Key": "1EE895F9471B6D9A65929796334E507B",
+        "SourceString": "A control device that relays mental directives to your personal combat drone, which once belonged to a Seeker of the Convocation.",
+        "LocalizedString": "A control device that relays mental directives to your personal combat drone, which once belonged to a Seeker of the Convocation."
+      },
+      "FlavorText": {
+        "Namespace": "",
+        "Key": "35C9F6224AF3E210DE85A3A00B288F9D",
+        "SourceString": "“The Drzyr could not survive without machines. Their way of life depended upon us to uphold it. We were expendable, able to be remade and repaired again and again to suit the needs of the Drzyr. This solemn service, we would offer to our creators without question.”",
+        "LocalizedString": "“The Drzyr could not survive without machines. Their way of life depended upon us to uphold it. We were expendable, able to be remade and repaired again and again to suit the needs of the Drzyr. This solemn service, we would offer to our creators without question.”"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Engram_CommandModule_Icon'",
+        "ObjectPath": "/Game/World_DLC3/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_CommandModule_Icon.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/World_DLC3/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_CommandModule_Icon.T_UI_Engram_CommandModule_Icon",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_CommandModule_Icon'",
+        "ObjectPath": "/Game/World_DLC3/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_CommandModule_Icon.0"
+      },
+      "InspectActor": {
+        "AssetPathName": "/Game/World_DLC3/Items/Archetypes/Warden/Engram_Warden_Inspect.Engram_Warden_Inspect_C",
+        "SubPathString": ""
+      },
+      "UseInteractInfo": true,
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "199742BF4C9B3311B7580E95D09204C0",
+        "SourceString": "Command Module",
+        "LocalizedString": "Command Module"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_CommandModule_Icon'",
+        "ObjectPath": "/Game/World_DLC3/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_CommandModule_Icon.0"
+      },
+      "PickupSound": {
+        "SoundObject": {
+          "ObjectName": "AkAudioEvent'Item_Book_Pickup'",
+          "ObjectPath": "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup.1"
+        }
+      },
+      "RequiredEntitlement": {
+        "ObjectName": "BlueprintGeneratedClass'Entitlement_DLC3_C'",
+        "ObjectPath": "/Game/_Core/Systems/Entitlement_DLC3.0"
+      },
+      "Tags": [
+        "SharedPickup",
+        "NonStarterArchetype",
+        "WardenArchetype"
+      ]
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "B15C46D34658D633B2582CB1B842F6BA",
+        "namespace": "",
+        "en": "Command Module"
+      },
+      "Description": {
+        "key": "1EE895F9471B6D9A65929796334E507B",
+        "namespace": "",
+        "en": "A control device that relays mental directives to your personal combat drone, which once belonged to a Seeker of the Convocation."
+      },
+      "FlavorText": {
+        "key": "35C9F6224AF3E210DE85A3A00B288F9D",
+        "namespace": "",
+        "en": "“The Drzyr could not survive without machines. Their way of life depended upon us to uphold it. We were expendable, able to be remade and repaired again and again to suit the needs of the Drzyr. This solemn service, we would offer to our creators without question.”"
+      },
+      "InteractLabel": {
+        "key": "199742BF4C9B3311B7580E95D09204C0",
+        "namespace": "",
+        "en": "Command Module"
+      }
+    },
+    "references": [
+      "/Game/_Core/Systems/Entitlement_DLC3",
+      "/Game/World_DLC3/Items/Archetypes/Warden/Award_Warden",
+      "/Game/World_DLC3/Items/Archetypes/Warden/Engram_Warden",
+      "/Game/World_DLC3/Items/Archetypes/Warden/Engram_Warden_Inspect",
+      "/Game/World_DLC3/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_CommandModule_Icon",
+      "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_DLC3/Items/Archetypes/Warden/Engram_Warden.json",
+      "source_sha256": "507b8388594ab239bc1659f0fa0585a3cf23afea28908fd1395f8795fb74ed57"
+    },
+    "icon": "media/icons/bd809518c5-T_UI_Engram_CommandModule_Icon.png"
+  },
+  {
+    "id": "r2:engrams:engram-ritualist:2d8f0574",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Ritualist",
+    "name": "Cursed Effigy",
+    "description": "An ordinary straw toy that’s been twisted into something sinister. That eye seems to follow you wherever you go, to look straight through you and see everything you’ve tried to keep hidden within. It terrifies you to your bones, but you know this is just the sort of power you’ll need to survive these insurmountable odds.",
+    "flavor_text": "“To dally in the arcane is a fool’s errand. The key is to get as close to the powers of darkness as one can without allowing their meddling to sully your own reputation or prospects. A harsh fall awaits those who step too far down this path, though admittedly, there is much to be gained for those who manage to walk through the infernal flames without falling to ash.”",
+    "dlc": "dlc1",
+    "package": "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/Engram_Ritualist",
+    "decode": "class_default",
+    "icon_object_path": "/Game/World_DLC1/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_Ritualist_RaggedPoppet_Open_Icon_2",
+    "properties": {
+      "ArchetypeAward": {
+        "ObjectName": "BlueprintGeneratedClass'Award_Ritualist_C'",
+        "ObjectPath": "/Game/World_DLC1/Items/Archetypes/Ritualist/Award_Ritualist.1"
+      },
+      "StatsComp": {
+        "ObjectName": "StatsComponent'Default__Engram_Ritualist_C:StatsComp'",
+        "ObjectPath": "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/Engram_Ritualist.7"
+      },
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__Engram_Ritualist_C:Persistence'",
+        "ObjectPath": "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/Engram_Ritualist.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "DF5CF5AA4261E05E5B1FFC9838637024",
+        "SourceString": "Cursed Effigy",
+        "LocalizedString": "Cursed Effigy"
+      },
+      "Description": {
+        "Namespace": "",
+        "Key": "719B265A4BD54C8EAD8C2CB3441EE0DF",
+        "SourceString": "An ordinary straw toy that’s been twisted into something sinister. That eye seems to follow you wherever you go, to look straight through you and see everything you’ve tried to keep hidden within. It terrifies you to your bones, but you know this is just the sort of power you’ll need to survive these insurmountable odds.",
+        "LocalizedString": "An ordinary straw toy that’s been twisted into something sinister. That eye seems to follow you wherever you go, to look straight through you and see everything you’ve tried to keep hidden within. It terrifies you to your bones, but you know this is just the sort of power you’ll need to survive these insurmountable odds."
+      },
+      "FlavorText": {
+        "Namespace": "",
+        "Key": "F3F25FA748E77B9721779384BD1C51A9",
+        "SourceString": "“To dally in the arcane is a fool’s errand. The key is to get as close to the powers of darkness as one can without allowing their meddling to sully your own reputation or prospects. A harsh fall awaits those who step too far down this path, though admittedly, there is much to be gained for those who manage to walk through the infernal flames without falling to ash.”",
+        "LocalizedString": "“To dally in the arcane is a fool’s errand. The key is to get as close to the powers of darkness as one can without allowing their meddling to sully your own reputation or prospects. A harsh fall awaits those who step too far down this path, though admittedly, there is much to be gained for those who manage to walk through the infernal flames without falling to ash.”"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Engram_Ritualist_RaggedPoppet_Open_Icon_2'",
+        "ObjectPath": "/Game/World_DLC1/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_Ritualist_RaggedPoppet_Open_Icon_2.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/World_DLC1/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_Ritualist_RaggedPoppet_Open_Icon_2.T_UI_Engram_Ritualist_RaggedPoppet_Open_Icon_2",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_Ritualist_RaggedPoppet_Open_Icon_2'",
+        "ObjectPath": "/Game/World_DLC1/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_Ritualist_RaggedPoppet_Open_Icon_2.0"
+      },
+      "InspectActor": {
+        "AssetPathName": "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/Engram_Ritualist_Inspect.Engram_Ritualist_Inspect_C",
+        "SubPathString": ""
+      },
+      "UseInteractInfo": true,
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "0A01FB7642B0C492D176859E269CC2A1",
+        "SourceString": "Cursed Effigy",
+        "LocalizedString": "Cursed Effigy"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_Ritualist_RaggedPoppet_Open_Icon_2'",
+        "ObjectPath": "/Game/World_DLC1/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_Ritualist_RaggedPoppet_Open_Icon_2.0"
+      },
+      "RequiredEntitlement": {
+        "ObjectName": "BlueprintGeneratedClass'Entitlement_DLC1_C'",
+        "ObjectPath": "/Game/_Core/Systems/Entitlement_DLC1.0"
+      },
+      "bNetUseOwnerRelevancy": false,
+      "Tags": [
+        "SharedPickup",
+        "NonStarterArchetype",
+        "RitualistArchetype"
+      ]
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "DF5CF5AA4261E05E5B1FFC9838637024",
+        "namespace": "",
+        "en": "Cursed Effigy"
+      },
+      "Description": {
+        "key": "719B265A4BD54C8EAD8C2CB3441EE0DF",
+        "namespace": "",
+        "en": "An ordinary straw toy that’s been twisted into something sinister. That eye seems to follow you wherever you go, to look straight through you and see everything you’ve tried to keep hidden within. It terrifies you to your bones, but you know this is just the sort of power you’ll need to survive these insurmountable odds."
+      },
+      "FlavorText": {
+        "key": "F3F25FA748E77B9721779384BD1C51A9",
+        "namespace": "",
+        "en": "“To dally in the arcane is a fool’s errand. The key is to get as close to the powers of darkness as one can without allowing their meddling to sully your own reputation or prospects. A harsh fall awaits those who step too far down this path, though admittedly, there is much to be gained for those who manage to walk through the infernal flames without falling to ash.”"
+      },
+      "InteractLabel": {
+        "key": "0A01FB7642B0C492D176859E269CC2A1",
+        "namespace": "",
+        "en": "Cursed Effigy"
+      }
+    },
+    "references": [
+      "/Game/_Core/Systems/Entitlement_DLC1",
+      "/Game/World_DLC1/Items/Archetypes/Ritualist/Award_Ritualist",
+      "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/Engram_Ritualist",
+      "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/Engram_Ritualist_Inspect",
+      "/Game/World_DLC1/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_Ritualist_RaggedPoppet_Open_Icon_2"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_DLC1/Items/Archetypes/Ritualist/Engram/Engram_Ritualist.json",
+      "source_sha256": "eb6db4ffc1e2440f793352b73e0b93d40a7c81ed809b08c59f63024057f764db"
+    },
+    "icon": "media/icons/b254bd929d-T_UI_Engram_Ritualist_RaggedPoppet_Open_Icon_2.png"
+  },
+  {
+    "id": "r2:engrams:engram-engineer:6a9ec0d0",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Engineer",
+    "name": "Drzyr Caliper",
+    "description": "An otherwordly measuring device designed to find the smallest of imperfections. One of those imperfections seems to be human ingenuity.",
+    "flavor_text": "\"This is a Drzyr Caliper. I know that because it told me. Its calibrations are done at a subatomic scale while rearranging matter. Didn't even know what subatomic meant before picking up this thing. Seems like \"caliper\" isn't the term it wanted to use either but that's the best alternative it could find to fit our language and understanding.\"",
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Archetypes/Engineer/Engram_Engineer",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_DrzyrCaliper_Engineer_PoweredUp_Icon",
+    "properties": {
+      "ArchetypeAward": {
+        "ObjectName": "BlueprintGeneratedClass'Award_Engineer_C'",
+        "ObjectPath": "/Game/_Core/AccountAwards/Archetypes/Award_Engineer.1"
+      },
+      "StatsComp": {
+        "ObjectName": "StatsComponent'Default__Engram_Engineer_C:StatsComp'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Engineer/Engram_Engineer.13"
+      },
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__Engram_Engineer_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Engineer/Engram_Engineer.5"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "E414D6FE4B4589AF203A458AA3373182",
+        "SourceString": "Drzyr Caliper",
+        "LocalizedString": "Drzyr Caliper"
+      },
+      "Description": {
+        "Namespace": "",
+        "Key": "05FA4BFE4241D37472372EA1366B9C0C",
+        "SourceString": "An otherwordly measuring device designed to find the smallest of imperfections. One of those imperfections seems to be human ingenuity.",
+        "LocalizedString": "An otherwordly measuring device designed to find the smallest of imperfections. One of those imperfections seems to be human ingenuity."
+      },
+      "FlavorText": {
+        "Namespace": "",
+        "Key": "5940E53541CAA81F39A8638348D7436D",
+        "SourceString": "\"This is a Drzyr Caliper. I know that because it told me. Its calibrations are done at a subatomic scale while rearranging matter. Didn't even know what subatomic meant before picking up this thing. Seems like \"caliper\" isn't the term it wanted to use either but that's the best alternative it could find to fit our language and understanding.\"",
+        "LocalizedString": "\"This is a Drzyr Caliper. I know that because it told me. Its calibrations are done at a subatomic scale while rearranging matter. Didn't even know what subatomic meant before picking up this thing. Seems like \"caliper\" isn't the term it wanted to use either but that's the best alternative it could find to fit our language and understanding.\""
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Engram_DrzyrCaliper_Engineer_PoweredUp_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_DrzyrCaliper_Engineer_PoweredUp_Icon.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_DrzyrCaliper_Engineer_PoweredUp_Icon.T_UI_Engram_DrzyrCaliper_Engineer_PoweredUp_Icon",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_DrzyrCaliper_Engineer_PoweredUp_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_DrzyrCaliper_Engineer_PoweredUp_Icon.0"
+      },
+      "InspectActor": {
+        "AssetPathName": "/Game/World_Base/Items/Archetypes/Engineer/Engram_Engineer_Inspect.Engram_Engineer_Inspect_C",
+        "SubPathString": ""
+      },
+      "UseInteractInfo": true,
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "2862AACF4B14374A796A578069FD4CD6",
+        "SourceString": "Drzyr Caliper",
+        "LocalizedString": "Drzyr Caliper"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_DrzyrCaliper_Engineer_PoweredUp_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_DrzyrCaliper_Engineer_PoweredUp_Icon.0"
+      },
+      "PickupSound": {
+        "SoundObject": {
+          "ObjectName": "AkAudioEvent'Item_Book_Pickup'",
+          "ObjectPath": "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup.1"
+        }
+      },
+      "LootFxOverride": {
+        "ObjectName": "NiagaraSystem'NS_LootFX_Material_Special'",
+        "ObjectPath": "/Game/VFX/Global_Particles/LootFX/NS_LootFX_Material_Special.63"
+      },
+      "bNetUseOwnerRelevancy": false,
+      "Tags": [
+        "SharedPickup",
+        "NonStarterArchetype"
+      ]
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "E414D6FE4B4589AF203A458AA3373182",
+        "namespace": "",
+        "en": "Drzyr Caliper"
+      },
+      "Description": {
+        "key": "05FA4BFE4241D37472372EA1366B9C0C",
+        "namespace": "",
+        "en": "An otherwordly measuring device designed to find the smallest of imperfections. One of those imperfections seems to be human ingenuity."
+      },
+      "FlavorText": {
+        "key": "5940E53541CAA81F39A8638348D7436D",
+        "namespace": "",
+        "en": "\"This is a Drzyr Caliper. I know that because it told me. Its calibrations are done at a subatomic scale while rearranging matter. Didn't even know what subatomic meant before picking up this thing. Seems like \"caliper\" isn't the term it wanted to use either but that's the best alternative it could find to fit our language and understanding.\""
+      },
+      "InteractLabel": {
+        "key": "2862AACF4B14374A796A578069FD4CD6",
+        "namespace": "",
+        "en": "Drzyr Caliper"
+      }
+    },
+    "references": [
+      "/Game/_Core/AccountAwards/Archetypes/Award_Engineer",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_DrzyrCaliper_Engineer_PoweredUp_Icon",
+      "/Game/VFX/Global_Particles/LootFX/NS_LootFX_Material_Special",
+      "/Game/World_Base/Items/Archetypes/Engineer/Engram_Engineer",
+      "/Game/World_Base/Items/Archetypes/Engineer/Engram_Engineer_Inspect",
+      "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Archetypes/Engineer/Engram_Engineer.json",
+      "source_sha256": "3bd67944d93f5ba37448e6c75454981343e03919e0627d3556fa950ec8861b50"
+    },
+    "icon": "media/icons/230c6fdfec-T_UI_Engram_DrzyrCaliper_Engineer_PoweredUp_Icon.png"
+  },
+  {
+    "id": "r2:engrams:engram-ragged-poppet-ritualist:17814975",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Ragged_Poppet_Ritualist",
+    "name": "Engram_Ragged_Poppet_Ritualist",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "dlc1",
+    "package": "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/Engram_Ragged_Poppet_Ritualist",
+    "decode": "best_export",
+    "icon_object_path": null,
+    "properties": {
+      "StaticMaterials": [
+        {
+          "MaterialInterface": {
+            "ObjectName": "MaterialInstanceConstant'M_Engram_Ragged_Poppet_Ritualist_Base'",
+            "ObjectPath": "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/M_Engram_Ragged_Poppet_Ritualist_Base.0"
+          },
+          "MaterialSlotName": "Cloth_Base",
+          "ImportedMaterialSlotName": "Cloth_Base",
+          "UVChannelData": {
+            "bInitialized": true,
+            "bOverrideDensities": false,
+            "LocalUVDensities": 34.992477,
+            "LocalUVDensities[1]": 85.42373,
+            "LocalUVDensities[2]": 0.0,
+            "LocalUVDensities[3]": 0.0
+          }
+        },
+        {
+          "MaterialInterface": {
+            "ObjectName": "MaterialInstanceConstant'M_Engram_Ragged_Poppet_Ritualist_Eye'",
+            "ObjectPath": "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/M_Engram_Ragged_Poppet_Ritualist_Eye.0"
+          },
+          "MaterialSlotName": "Eye_Inner",
+          "ImportedMaterialSlotName": "Eye_Inner",
+          "UVChannelData": {
+            "bInitialized": true,
+            "bOverrideDensities": false,
+            "LocalUVDensities": 0.0,
+            "LocalUVDensities[1]": 0.0,
+            "LocalUVDensities[2]": 0.0,
+            "LocalUVDensities[3]": 0.0
+          }
+        },
+        {
+          "MaterialInterface": {
+            "ObjectName": "MaterialInstanceConstant'M_Engram_Ragged_Poppet_Ritualist_Eye'",
+            "ObjectPath": "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/M_Engram_Ragged_Poppet_Ritualist_Eye.0"
+          },
+          "MaterialSlotName": "Eye_Lens_Outer",
+          "ImportedMaterialSlotName": "Eye_Lens_Outer",
+          "UVChannelData": {
+            "bInitialized": true,
+            "bOverrideDensities": false,
+            "LocalUVDensities": 0.0,
+            "LocalUVDensities[1]": 0.0,
+            "LocalUVDensities[2]": 0.0,
+            "LocalUVDensities[3]": 0.0
+          }
+        }
+      ],
+      "LightmapUVDensity": 85.42373,
+      "LightMapResolution": 64,
+      "LightMapCoordinateIndex": 1,
+      "ExtendedBounds": {
+        "Origin": {
+          "X": 0.37420988,
+          "Y": -0.7011782,
+          "Z": 8.410633
+        },
+        "BoxExtent": {
+          "X": 6.6433587,
+          "Y": 3.7694516,
+          "Z": 9.318222
+        },
+        "SphereRadius": 10.209284792948067
+      }
+    },
+    "calculation_fields": {},
+    "localization": {},
+    "references": [
+      "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/M_Engram_Ragged_Poppet_Ritualist_Base",
+      "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/M_Engram_Ragged_Poppet_Ritualist_Eye"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_DLC1/Items/Archetypes/Ritualist/Engram/Engram_Ragged_Poppet_Ritualist.json",
+      "source_sha256": "6429d0316b74c9ba48fed5f8b1f3fd9d6d94272af14119f5793642a45dcbb4f4"
+    }
+  },
+  {
+    "id": "r2:engrams:engram-ragged-poppet-ritualist-open:8e17f289",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Ragged_Poppet_Ritualist_Open",
+    "name": "Engram_Ragged_Poppet_Ritualist_Open",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "dlc1",
+    "package": "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/Engram_Ragged_Poppet_Ritualist_Open",
+    "decode": "best_export",
+    "icon_object_path": null,
+    "properties": {
+      "StaticMaterials": [
+        {
+          "MaterialInterface": {
+            "ObjectName": "MaterialInstanceConstant'M_Engram_Ragged_Poppet_Ritualist_Base'",
+            "ObjectPath": "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/M_Engram_Ragged_Poppet_Ritualist_Base.0"
+          },
+          "MaterialSlotName": "Cloth_Base",
+          "ImportedMaterialSlotName": "Cloth_Base",
+          "UVChannelData": {
+            "bInitialized": true,
+            "bOverrideDensities": false,
+            "LocalUVDensities": 23.902729,
+            "LocalUVDensities[1]": 74.8965,
+            "LocalUVDensities[2]": 0.0,
+            "LocalUVDensities[3]": 0.0
+          }
+        },
+        {
+          "MaterialInterface": {
+            "ObjectName": "MaterialInstanceConstant'M_Engram_Ragged_Poppet_Ritualist_Eye'",
+            "ObjectPath": "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/M_Engram_Ragged_Poppet_Ritualist_Eye.0"
+          },
+          "MaterialSlotName": "Eye_Inner",
+          "ImportedMaterialSlotName": "Eye_Inner",
+          "UVChannelData": {
+            "bInitialized": true,
+            "bOverrideDensities": false,
+            "LocalUVDensities": 8.270631,
+            "LocalUVDensities[1]": 90.20692,
+            "LocalUVDensities[2]": 0.0,
+            "LocalUVDensities[3]": 0.0
+          }
+        },
+        {
+          "MaterialInterface": {
+            "ObjectName": "MaterialInstanceConstant'M_Engram_Ragged_Poppet_Ritualist_Lens'",
+            "ObjectPath": "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/M_Engram_Ragged_Poppet_Ritualist_Lens.0"
+          },
+          "MaterialSlotName": "Eye_Lens_Outer",
+          "ImportedMaterialSlotName": "Eye_Lens_Outer",
+          "UVChannelData": {
+            "bInitialized": true,
+            "bOverrideDensities": false,
+            "LocalUVDensities": 8.332088,
+            "LocalUVDensities[1]": 89.59038,
+            "LocalUVDensities[2]": 0.0,
+            "LocalUVDensities[3]": 0.0
+          }
+        }
+      ],
+      "LightmapUVDensity": 75.89622,
+      "LightMapResolution": 64,
+      "LightMapCoordinateIndex": 1,
+      "ExtendedBounds": {
+        "Origin": {
+          "X": 0.37420988,
+          "Y": -0.7011782,
+          "Z": 8.410633
+        },
+        "BoxExtent": {
+          "X": 6.6433587,
+          "Y": 3.7694516,
+          "Z": 9.318222
+        },
+        "SphereRadius": 10.209284782409668
+      }
+    },
+    "calculation_fields": {},
+    "localization": {},
+    "references": [
+      "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/M_Engram_Ragged_Poppet_Ritualist_Base",
+      "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/M_Engram_Ragged_Poppet_Ritualist_Eye",
+      "/Game/World_DLC1/Items/Archetypes/Ritualist/Engram/M_Engram_Ragged_Poppet_Ritualist_Lens"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_DLC1/Items/Archetypes/Ritualist/Engram/Engram_Ragged_Poppet_Ritualist_Open.json",
+      "source_sha256": "0543280758652cf7e3fcf2d8130933e20e63a2f2bdc4825211a02379c1ed1206"
+    }
+  },
+  {
+    "id": "r2:engrams:engram-explorer:11c4dd81",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Explorer",
+    "name": "Golden Compass",
+    "description": "A navigational instrument for determining one's heading. This is an old one, must have seen many horizons.",
+    "flavor_text": "\"Ever wonder why those strange red stones spring to life when a human ventures near? Stories say it thrives off mankind's inherent nature to explore the unknown. And, in sensing that, its own nature to connect worlds is brought to life. My gut tells me, though, the stones are simply a force of nature. Same as how a compass needle points toward enlightenment or death, indifferent to the wanderlust or wellbeing of the one holding it.\"",
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Archetypes/Explorer/Engram_Explorer",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_GoldCompass_Explorer_Icon",
+    "properties": {
+      "ArchetypeAward": {
+        "ObjectName": "BlueprintGeneratedClass'Award_Explorer_C'",
+        "ObjectPath": "/Game/_Core/AccountAwards/Archetypes/Award_Explorer.1"
+      },
+      "StatsComp": {
+        "ObjectName": "StatsComponent'Default__Engram_Explorer_C:StatsComp'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Explorer/Engram_Explorer.13"
+      },
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__Engram_Explorer_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Explorer/Engram_Explorer.5"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "6913A2E442DA6764C0F682B951476D77",
+        "SourceString": "Golden Compass",
+        "LocalizedString": "Golden Compass"
+      },
+      "Description": {
+        "Namespace": "",
+        "Key": "35F4B53140234306808DA4BA920730F4",
+        "SourceString": "A navigational instrument for determining one's heading. This is an old one, must have seen many horizons.",
+        "LocalizedString": "A navigational instrument for determining one's heading. This is an old one, must have seen many horizons."
+      },
+      "FlavorText": {
+        "Namespace": "",
+        "Key": "E4D11CDD4039B2CDF4D8FE940426C00D",
+        "SourceString": "\"Ever wonder why those strange red stones spring to life when a human ventures near? Stories say it thrives off mankind's inherent nature to explore the unknown. And, in sensing that, its own nature to connect worlds is brought to life. My gut tells me, though, the stones are simply a force of nature. Same as how a compass needle points toward enlightenment or death, indifferent to the wanderlust or wellbeing of the one holding it.\"",
+        "LocalizedString": "\"Ever wonder why those strange red stones spring to life when a human ventures near? Stories say it thrives off mankind's inherent nature to explore the unknown. And, in sensing that, its own nature to connect worlds is brought to life. My gut tells me, though, the stones are simply a force of nature. Same as how a compass needle points toward enlightenment or death, indifferent to the wanderlust or wellbeing of the one holding it.\""
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Engram_GoldCompass_Explorer_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_GoldCompass_Explorer_Icon.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_GoldCompass_Explorer_Icon.T_UI_Engram_GoldCompass_Explorer_Icon",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_GoldCompass_Explorer_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_GoldCompass_Explorer_Icon.0"
+      },
+      "InspectActor": {
+        "AssetPathName": "/Game/World_Base/Items/Archetypes/Explorer/Engram_Explorer_Inspect.Engram_Explorer_Inspect_C",
+        "SubPathString": ""
+      },
+      "UseInteractInfo": true,
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "D87AE95C455A034B4F88CB994E6024F2",
+        "SourceString": "Golden Compass",
+        "LocalizedString": "Golden Compass"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_GoldCompass_Explorer_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_GoldCompass_Explorer_Icon.0"
+      },
+      "PickupSound": {
+        "SoundObject": {
+          "ObjectName": "AkAudioEvent'Item_Book_Pickup'",
+          "ObjectPath": "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup.1"
+        }
+      },
+      "LootFxOverride": {
+        "ObjectName": "NiagaraSystem'NS_LootFX_Material_Special'",
+        "ObjectPath": "/Game/VFX/Global_Particles/LootFX/NS_LootFX_Material_Special.63"
+      },
+      "Tags": [
+        "SharedPickup",
+        "NonStarterArchetype",
+        "Corrupted"
+      ]
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "6913A2E442DA6764C0F682B951476D77",
+        "namespace": "",
+        "en": "Golden Compass"
+      },
+      "Description": {
+        "key": "35F4B53140234306808DA4BA920730F4",
+        "namespace": "",
+        "en": "A navigational instrument for determining one's heading. This is an old one, must have seen many horizons."
+      },
+      "FlavorText": {
+        "key": "E4D11CDD4039B2CDF4D8FE940426C00D",
+        "namespace": "",
+        "en": "\"Ever wonder why those strange red stones spring to life when a human ventures near? Stories say it thrives off mankind's inherent nature to explore the unknown. And, in sensing that, its own nature to connect worlds is brought to life. My gut tells me, though, the stones are simply a force of nature. Same as how a compass needle points toward enlightenment or death, indifferent to the wanderlust or wellbeing of the one holding it.\""
+      },
+      "InteractLabel": {
+        "key": "D87AE95C455A034B4F88CB994E6024F2",
+        "namespace": "",
+        "en": "Golden Compass"
+      }
+    },
+    "references": [
+      "/Game/_Core/AccountAwards/Archetypes/Award_Explorer",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_GoldCompass_Explorer_Icon",
+      "/Game/VFX/Global_Particles/LootFX/NS_LootFX_Material_Special",
+      "/Game/World_Base/Items/Archetypes/Explorer/Engram_Explorer",
+      "/Game/World_Base/Items/Archetypes/Explorer/Engram_Explorer_Inspect",
+      "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Archetypes/Explorer/Engram_Explorer.json",
+      "source_sha256": "8140271aaa502000e6251a4990790fb7c8e30df17e62b4169562fe9b23addbe4"
+    },
+    "icon": "media/icons/da9b56b638-T_UI_Engram_GoldCompass_Explorer_Icon.png"
+  },
+  {
+    "id": "r2:engrams:engram-archon:fe73568b",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Archon",
+    "name": "Hexahedron",
+    "description": "A complex-looking cube with moving parts and inscribed with otherworldly instructions. An unsolvable puzzle—the joy of which is found in the attempt.",
+    "flavor_text": "\"There was a time when even I did not know my purpose. Intrinsically, I knew what I was intended to do—but not why. It may not be my providence to ever know, but there is always more to learn.\"",
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Archetypes/Archon/Engram_Archon",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_Archon_PoweredUp_Icon",
+    "properties": {
+      "ArchetypeAward": {
+        "ObjectName": "BlueprintGeneratedClass'Award_Arcanist_C'",
+        "ObjectPath": "/Game/_Core/AccountAwards/Archetypes/Award_Arcanist.1"
+      },
+      "StatsComp": {
+        "ObjectName": "StatsComponent'Default__Engram_Archon_C:StatsComp'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Archon/Engram_Archon.15"
+      },
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__Engram_Archon_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Archon/Engram_Archon.5"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "11C4C5F342611C834B6D45954160A206",
+        "SourceString": "Hexahedron",
+        "LocalizedString": "Hexahedron"
+      },
+      "Description": {
+        "Namespace": "",
+        "Key": "1610FF9B40633C609B674A83B4BA0322",
+        "SourceString": "A complex-looking cube with moving parts and inscribed with otherworldly instructions. An unsolvable puzzle—the joy of which is found in the attempt.",
+        "LocalizedString": "A complex-looking cube with moving parts and inscribed with otherworldly instructions. An unsolvable puzzle—the joy of which is found in the attempt."
+      },
+      "FlavorText": {
+        "Namespace": "",
+        "Key": "6E0E8F204CE849E03DF9629450A62DC5",
+        "SourceString": "\"There was a time when even I did not know my purpose. Intrinsically, I knew what I was intended to do—but not why. It may not be my providence to ever know, but there is always more to learn.\"",
+        "LocalizedString": "\"There was a time when even I did not know my purpose. Intrinsically, I knew what I was intended to do—but not why. It may not be my providence to ever know, but there is always more to learn.\""
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Engram_Archon_PoweredUp_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_Archon_PoweredUp_Icon.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_Archon_PoweredUp_Icon.T_UI_Engram_Archon_PoweredUp_Icon",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_Archon_PoweredUp_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_Archon_PoweredUp_Icon.0"
+      },
+      "InspectActor": {
+        "AssetPathName": "/Game/World_Base/Items/Archetypes/Archon/Engram_Archon_Inspect.Engram_Archon_Inspect_C",
+        "SubPathString": ""
+      },
+      "UseInteractInfo": true,
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "E3BCE12C47F9E3422F43CFAC51666FD4",
+        "SourceString": "Hexahedron",
+        "LocalizedString": "Hexahedron"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_Archon_PoweredUp_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_Archon_PoweredUp_Icon.0"
+      },
+      "PickupSound": {
+        "SoundObject": {
+          "ObjectName": "AkAudioEvent'Item_Book_Pickup'",
+          "ObjectPath": "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup.1"
+        }
+      },
+      "LootFxOverride": {
+        "ObjectName": "NiagaraSystem'NS_LootFX_Material_Special'",
+        "ObjectPath": "/Game/VFX/Global_Particles/LootFX/NS_LootFX_Material_Special.63"
+      },
+      "Tags": [
+        "SharedPickup",
+        "NonStarterArchetype"
+      ]
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "11C4C5F342611C834B6D45954160A206",
+        "namespace": "",
+        "en": "Hexahedron"
+      },
+      "Description": {
+        "key": "1610FF9B40633C609B674A83B4BA0322",
+        "namespace": "",
+        "en": "A complex-looking cube with moving parts and inscribed with otherworldly instructions. An unsolvable puzzle—the joy of which is found in the attempt."
+      },
+      "FlavorText": {
+        "key": "6E0E8F204CE849E03DF9629450A62DC5",
+        "namespace": "",
+        "en": "\"There was a time when even I did not know my purpose. Intrinsically, I knew what I was intended to do—but not why. It may not be my providence to ever know, but there is always more to learn.\""
+      },
+      "InteractLabel": {
+        "key": "E3BCE12C47F9E3422F43CFAC51666FD4",
+        "namespace": "",
+        "en": "Hexahedron"
+      }
+    },
+    "references": [
+      "/Game/_Core/AccountAwards/Archetypes/Award_Arcanist",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_Archon_PoweredUp_Icon",
+      "/Game/VFX/Global_Particles/LootFX/NS_LootFX_Material_Special",
+      "/Game/World_Base/Items/Archetypes/Archon/Engram_Archon",
+      "/Game/World_Base/Items/Archetypes/Archon/Engram_Archon_Inspect",
+      "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Archetypes/Archon/Engram_Archon.json",
+      "source_sha256": "bcb61804fff66c774ab1174838051396fa9697ad9091f8717ea527cf59efc58b"
+    },
+    "icon": "media/icons/bce0e035dc-T_UI_Engram_Archon_PoweredUp_Icon.png"
+  },
+  {
+    "id": "r2:engrams:engram-gunslinger:c72364fb",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Gunslinger",
+    "name": "Iron Cylinder",
+    "description": "Though it may have seen better days, its functionality remains intact, making it a reliable and useful tool in the right hands.",
+    "flavor_text": "\"I'm sure you're already aware, but let me emphasize: the key to defeating the Root is pointing the barrel of the gun directly at them.\"",
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Archetypes/Gunslinger/Engram_Gunslinger",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_IronCylinder_Gunslinger_Icon",
+    "properties": {
+      "ArchetypeAward": {
+        "ObjectName": "BlueprintGeneratedClass'Award_Gunslinger_C'",
+        "ObjectPath": "/Game/_Core/AccountAwards/Archetypes/Award_Gunslinger.1"
+      },
+      "StatsComp": {
+        "ObjectName": "StatsComponent'Default__Engram_Gunslinger_C:StatsComp'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Gunslinger/Engram_Gunslinger.13"
+      },
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__Engram_Gunslinger_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Gunslinger/Engram_Gunslinger.5"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "5B7D6FAD46915D6D76ACF1BA2DA96BDB",
+        "SourceString": "Iron Cylinder",
+        "LocalizedString": "Iron Cylinder"
+      },
+      "Description": {
+        "Namespace": "",
+        "Key": "AC08726049875179CD057281A15AE63D",
+        "SourceString": "Though it may have seen better days, its functionality remains intact, making it a reliable and useful tool in the right hands.",
+        "LocalizedString": "Though it may have seen better days, its functionality remains intact, making it a reliable and useful tool in the right hands."
+      },
+      "FlavorText": {
+        "Namespace": "",
+        "Key": "A62DC7A64E4A9BAE148375B158EF49FF",
+        "SourceString": "\"I'm sure you're already aware, but let me emphasize: the key to defeating the Root is pointing the barrel of the gun directly at them.\"",
+        "LocalizedString": "\"I'm sure you're already aware, but let me emphasize: the key to defeating the Root is pointing the barrel of the gun directly at them.\""
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Engram_IronCylinder_Gunslinger_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_IronCylinder_Gunslinger_Icon.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_IronCylinder_Gunslinger_Icon.T_UI_Engram_IronCylinder_Gunslinger_Icon",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_IronCylinder_Gunslinger_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_IronCylinder_Gunslinger_Icon.0"
+      },
+      "InspectActor": {
+        "AssetPathName": "/Game/World_Base/Items/Archetypes/Gunslinger/Engram_Gunslinger_Inspect.Engram_Gunslinger_Inspect_C",
+        "SubPathString": ""
+      },
+      "UseInteractInfo": true,
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "315FB5A94A3039908FEE3CB88FEF2CA8",
+        "SourceString": "Iron Cylinder",
+        "LocalizedString": "Iron Cylinder"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_IronCylinder_Gunslinger_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_IronCylinder_Gunslinger_Icon.0"
+      },
+      "PickupSound": {
+        "SoundObject": {
+          "ObjectName": "AkAudioEvent'Item_Book_Pickup'",
+          "ObjectPath": "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup.1"
+        }
+      },
+      "bNetUseOwnerRelevancy": false,
+      "Tags": [
+        "SharedPickup",
+        "NonStarterArchetype"
+      ]
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "5B7D6FAD46915D6D76ACF1BA2DA96BDB",
+        "namespace": "",
+        "en": "Iron Cylinder"
+      },
+      "Description": {
+        "key": "AC08726049875179CD057281A15AE63D",
+        "namespace": "",
+        "en": "Though it may have seen better days, its functionality remains intact, making it a reliable and useful tool in the right hands."
+      },
+      "FlavorText": {
+        "key": "A62DC7A64E4A9BAE148375B158EF49FF",
+        "namespace": "",
+        "en": "\"I'm sure you're already aware, but let me emphasize: the key to defeating the Root is pointing the barrel of the gun directly at them.\""
+      },
+      "InteractLabel": {
+        "key": "315FB5A94A3039908FEE3CB88FEF2CA8",
+        "namespace": "",
+        "en": "Iron Cylinder"
+      }
+    },
+    "references": [
+      "/Game/_Core/AccountAwards/Archetypes/Award_Gunslinger",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_IronCylinder_Gunslinger_Icon",
+      "/Game/World_Base/Items/Archetypes/Gunslinger/Engram_Gunslinger",
+      "/Game/World_Base/Items/Archetypes/Gunslinger/Engram_Gunslinger_Inspect",
+      "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Archetypes/Gunslinger/Engram_Gunslinger.json",
+      "source_sha256": "d568bdb84f7414b0905e9440cf6ac70a7665a47674610962c0cf96446242113a"
+    },
+    "icon": "media/icons/ca547dc31f-T_UI_Engram_IronCylinder_Gunslinger_Icon.png"
+  },
+  {
+    "id": "r2:engrams:engram-alchemist:c2fc7afc",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Alchemist",
+    "name": "Philosopher's Stone",
+    "description": "A stone such as this has been sought after on Earth for millennia. The fact that it's real—and that it exists here—raises so many questions.",
+    "flavor_text": "\"Prima materia. The substance from which all matter is born—the fundament of life and substrate of chaos. All that is Fae can be traced back to this stone, and this stone can be traced back to all that is Fae.\"",
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Archetypes/Alchemist/Engram_Alchemist",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_PhilosopherStone_Alchemist_Icon",
+    "properties": {
+      "ArchetypeAward": {
+        "ObjectName": "BlueprintGeneratedClass'Award_Alchemist_C'",
+        "ObjectPath": "/Game/_Core/AccountAwards/Archetypes/Award_Alchemist.1"
+      },
+      "StatsComp": {
+        "ObjectName": "StatsComponent'Default__Engram_Alchemist_C:StatsComp'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Alchemist/Engram_Alchemist.15"
+      },
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__Engram_Alchemist_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Alchemist/Engram_Alchemist.6"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "60FBC97F4036633C6DDB279F4111D642",
+        "SourceString": "Philosopher's Stone",
+        "LocalizedString": "Philosopher's Stone"
+      },
+      "Description": {
+        "Namespace": "",
+        "Key": "E408425044CA0D43D5186DB07A3E1F07",
+        "SourceString": "A stone such as this has been sought after on Earth for millennia. The fact that it's real—and that it exists here—raises so many questions.",
+        "LocalizedString": "A stone such as this has been sought after on Earth for millennia. The fact that it's real—and that it exists here—raises so many questions."
+      },
+      "FlavorText": {
+        "Namespace": "",
+        "Key": "4132EAA54E4D8B9E0778DF88CC872B23",
+        "SourceString": "\"Prima materia. The substance from which all matter is born—the fundament of life and substrate of chaos. All that is Fae can be traced back to this stone, and this stone can be traced back to all that is Fae.\"",
+        "LocalizedString": "\"Prima materia. The substance from which all matter is born—the fundament of life and substrate of chaos. All that is Fae can be traced back to this stone, and this stone can be traced back to all that is Fae.\""
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Engram_PhilosopherStone_Alchemist_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_PhilosopherStone_Alchemist_Icon.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_PhilosopherStone_Alchemist_Icon.T_UI_Engram_PhilosopherStone_Alchemist_Icon",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_PhilosopherStone_Alchemist_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_PhilosopherStone_Alchemist_Icon.0"
+      },
+      "InspectActor": {
+        "AssetPathName": "/Game/World_Base/Items/Archetypes/Alchemist/Engram_Alchemist_Inspect.Engram_Alchemist_Inspect_C",
+        "SubPathString": ""
+      },
+      "UseInteractInfo": true,
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "318CB18347E6E039CE980590BBB1E66A",
+        "SourceString": "Philosopher's Stone",
+        "LocalizedString": "Philosopher's Stone"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_PhilosopherStone_Alchemist_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_PhilosopherStone_Alchemist_Icon.0"
+      },
+      "PickupSound": {
+        "SoundObject": {
+          "ObjectName": "AkAudioEvent'Item_Book_Pickup'",
+          "ObjectPath": "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup.1"
+        }
+      },
+      "LootFxOverride": {
+        "ObjectName": "NiagaraSystem'NS_LootFX_Material_Special'",
+        "ObjectPath": "/Game/VFX/Global_Particles/LootFX/NS_LootFX_Material_Special.63"
+      },
+      "Tags": [
+        "SharedPickup",
+        "NonStarterArchetype"
+      ]
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "60FBC97F4036633C6DDB279F4111D642",
+        "namespace": "",
+        "en": "Philosopher's Stone"
+      },
+      "Description": {
+        "key": "E408425044CA0D43D5186DB07A3E1F07",
+        "namespace": "",
+        "en": "A stone such as this has been sought after on Earth for millennia. The fact that it's real—and that it exists here—raises so many questions."
+      },
+      "FlavorText": {
+        "key": "4132EAA54E4D8B9E0778DF88CC872B23",
+        "namespace": "",
+        "en": "\"Prima materia. The substance from which all matter is born—the fundament of life and substrate of chaos. All that is Fae can be traced back to this stone, and this stone can be traced back to all that is Fae.\""
+      },
+      "InteractLabel": {
+        "key": "318CB18347E6E039CE980590BBB1E66A",
+        "namespace": "",
+        "en": "Philosopher's Stone"
+      }
+    },
+    "references": [
+      "/Game/_Core/AccountAwards/Archetypes/Award_Alchemist",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_PhilosopherStone_Alchemist_Icon",
+      "/Game/VFX/Global_Particles/LootFX/NS_LootFX_Material_Special",
+      "/Game/World_Base/Items/Archetypes/Alchemist/Engram_Alchemist",
+      "/Game/World_Base/Items/Archetypes/Alchemist/Engram_Alchemist_Inspect",
+      "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Archetypes/Alchemist/Engram_Alchemist.json",
+      "source_sha256": "38f984cf665a0da0cb555cc24b1d8701e05dc41d40183775932cb051107a68ad"
+    },
+    "icon": "media/icons/1e77a0cab9-T_UI_Engram_PhilosopherStone_Alchemist_Icon.png"
+  },
+  {
+    "id": "r2:engrams:engram-invader:7e5a56f9",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Invader",
+    "name": "Serrated Root Blade",
+    "description": "Soft as flesh near the glowing bits, like a flashlight pressed against skin. Deadly sharp everywhere else.",
+    "flavor_text": "\"There exists a human phrase on Earth: if one cannot beat them, join them. I find this wisdom erroneous, but perhaps the Anomaly finds it applicable.\"",
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Archetypes/Invader/Engram_Invader",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SerratedRootBlade_Invader_Icon",
+    "properties": {
+      "ArchetypeAward": {
+        "ObjectName": "BlueprintGeneratedClass'Award_Invader_C'",
+        "ObjectPath": "/Game/_Core/AccountAwards/Archetypes/Award_Invader.1"
+      },
+      "StatsComp": {
+        "ObjectName": "StatsComponent'Default__Engram_Invader_C:StatsComp'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Invader/Engram_Invader.15"
+      },
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__Engram_Invader_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Invader/Engram_Invader.6"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "99C04178462F77CA187B73B5AD4B9FE3",
+        "SourceString": "Serrated Root Blade",
+        "LocalizedString": "Serrated Root Blade"
+      },
+      "Description": {
+        "Namespace": "",
+        "Key": "94C6C3BA4353088A9666E8A0741DA07B",
+        "SourceString": "Soft as flesh near the glowing bits, like a flashlight pressed against skin. Deadly sharp everywhere else.",
+        "LocalizedString": "Soft as flesh near the glowing bits, like a flashlight pressed against skin. Deadly sharp everywhere else."
+      },
+      "FlavorText": {
+        "Namespace": "",
+        "Key": "BE5CA2D64287F82A7ED79BBB377CB633",
+        "SourceString": "\"There exists a human phrase on Earth: if one cannot beat them, join them. I find this wisdom erroneous, but perhaps the Anomaly finds it applicable.\"",
+        "LocalizedString": "\"There exists a human phrase on Earth: if one cannot beat them, join them. I find this wisdom erroneous, but perhaps the Anomaly finds it applicable.\""
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Engram_SerratedRootBlade_Invader_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SerratedRootBlade_Invader_Icon.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SerratedRootBlade_Invader_Icon.T_UI_Engram_SerratedRootBlade_Invader_Icon",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_SerratedRootBlade_Invader_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SerratedRootBlade_Invader_Icon.0"
+      },
+      "InspectActor": {
+        "AssetPathName": "/Game/World_Base/Items/Archetypes/Invader/Engram_Invader_Inspect.Engram_Invader_Inspect_C",
+        "SubPathString": ""
+      },
+      "UseInteractInfo": true,
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "1C18A9D8485F7F843AFA9D8D1B0E8F53",
+        "SourceString": "Serrated Root Blade",
+        "LocalizedString": "Serrated Root Blade"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_SerratedRootBlade_Invader_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SerratedRootBlade_Invader_Icon.0"
+      },
+      "PickupSound": {
+        "SoundObject": {
+          "ObjectName": "AkAudioEvent'Item_Book_Pickup'",
+          "ObjectPath": "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup.1"
+        }
+      },
+      "LootFxOverride": {
+        "ObjectName": "NiagaraSystem'NS_LootFX_Material_Special'",
+        "ObjectPath": "/Game/VFX/Global_Particles/LootFX/NS_LootFX_Material_Special.63"
+      },
+      "Tags": [
+        "SharedPickup",
+        "NonStarterArchetype",
+        "Corrupted"
+      ]
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "99C04178462F77CA187B73B5AD4B9FE3",
+        "namespace": "",
+        "en": "Serrated Root Blade"
+      },
+      "Description": {
+        "key": "94C6C3BA4353088A9666E8A0741DA07B",
+        "namespace": "",
+        "en": "Soft as flesh near the glowing bits, like a flashlight pressed against skin. Deadly sharp everywhere else."
+      },
+      "FlavorText": {
+        "key": "BE5CA2D64287F82A7ED79BBB377CB633",
+        "namespace": "",
+        "en": "\"There exists a human phrase on Earth: if one cannot beat them, join them. I find this wisdom erroneous, but perhaps the Anomaly finds it applicable.\""
+      },
+      "InteractLabel": {
+        "key": "1C18A9D8485F7F843AFA9D8D1B0E8F53",
+        "namespace": "",
+        "en": "Serrated Root Blade"
+      }
+    },
+    "references": [
+      "/Game/_Core/AccountAwards/Archetypes/Award_Invader",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SerratedRootBlade_Invader_Icon",
+      "/Game/VFX/Global_Particles/LootFX/NS_LootFX_Material_Special",
+      "/Game/World_Base/Items/Archetypes/Invader/Engram_Invader",
+      "/Game/World_Base/Items/Archetypes/Invader/Engram_Invader_Inspect",
+      "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Archetypes/Invader/Engram_Invader.json",
+      "source_sha256": "6a96b62522b97534681c9d9f631781ca06e2f7d89219015e3846b60b45bd2c92"
+    },
+    "icon": "media/icons/7e61f69b9a-T_UI_Engram_SerratedRootBlade_Invader_Icon.png"
+  },
+  {
+    "id": "r2:engrams:engram-handler:40c7c458",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Handler",
+    "name": "Silent Whistle",
+    "description": "Emitting ultrasonic frequencies, this tool is a must-have for any dog handler, making it irresistible to any well-trained canine and the ultimate key to dog communication.",
+    "flavor_text": "\"It's fascinating how dogs can pick up on this sound. The pitch is completely out of our range of hearing, almost like an entire universe exists beyond what we can perceive.\"",
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Archetypes/Handler/Engram_Handler",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SilentWhistle_Handler_Icon",
+    "properties": {
+      "ArchetypeAward": {
+        "ObjectName": "BlueprintGeneratedClass'Award_Handler_C'",
+        "ObjectPath": "/Game/_Core/AccountAwards/Archetypes/Award_Handler.1"
+      },
+      "StatsComp": {
+        "ObjectName": "StatsComponent'Default__Engram_Handler_C:StatsComp'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Handler/Engram_Handler.13"
+      },
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__Engram_Handler_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Handler/Engram_Handler.5"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "D971F7F34791DFAAD3457089A737F3AB",
+        "SourceString": "Silent Whistle",
+        "LocalizedString": "Silent Whistle"
+      },
+      "Description": {
+        "Namespace": "",
+        "Key": "FBDE2F844115E377E4E3BB889CBE53B6",
+        "SourceString": "Emitting ultrasonic frequencies, this tool is a must-have for any dog handler, making it irresistible to any well-trained canine and the ultimate key to dog communication.",
+        "LocalizedString": "Emitting ultrasonic frequencies, this tool is a must-have for any dog handler, making it irresistible to any well-trained canine and the ultimate key to dog communication."
+      },
+      "FlavorText": {
+        "Namespace": "",
+        "Key": "B2CA6D3E41EEB2ED2C30B6A2C17B4846",
+        "SourceString": "\"It's fascinating how dogs can pick up on this sound. The pitch is completely out of our range of hearing, almost like an entire universe exists beyond what we can perceive.\"",
+        "LocalizedString": "\"It's fascinating how dogs can pick up on this sound. The pitch is completely out of our range of hearing, almost like an entire universe exists beyond what we can perceive.\""
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Engram_SilentWhistle_Handler_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SilentWhistle_Handler_Icon.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SilentWhistle_Handler_Icon.T_UI_Engram_SilentWhistle_Handler_Icon",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_SilentWhistle_Handler_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SilentWhistle_Handler_Icon.0"
+      },
+      "InspectActor": {
+        "AssetPathName": "/Game/World_Base/Items/Archetypes/Handler/Engram_Handler_Inspect.Engram_Handler_Inspect_C",
+        "SubPathString": ""
+      },
+      "UseInteractInfo": true,
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "F4DB30BD4B15900ADF89209AE0287EFA",
+        "SourceString": "Silent Whistle",
+        "LocalizedString": "Silent Whistle"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_SilentWhistle_Handler_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SilentWhistle_Handler_Icon.0"
+      },
+      "PickupSound": {
+        "SoundObject": {
+          "ObjectName": "AkAudioEvent'Item_Book_Pickup'",
+          "ObjectPath": "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup.1"
+        }
+      },
+      "bNetUseOwnerRelevancy": false
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "D971F7F34791DFAAD3457089A737F3AB",
+        "namespace": "",
+        "en": "Silent Whistle"
+      },
+      "Description": {
+        "key": "FBDE2F844115E377E4E3BB889CBE53B6",
+        "namespace": "",
+        "en": "Emitting ultrasonic frequencies, this tool is a must-have for any dog handler, making it irresistible to any well-trained canine and the ultimate key to dog communication."
+      },
+      "FlavorText": {
+        "key": "B2CA6D3E41EEB2ED2C30B6A2C17B4846",
+        "namespace": "",
+        "en": "\"It's fascinating how dogs can pick up on this sound. The pitch is completely out of our range of hearing, almost like an entire universe exists beyond what we can perceive.\""
+      },
+      "InteractLabel": {
+        "key": "F4DB30BD4B15900ADF89209AE0287EFA",
+        "namespace": "",
+        "en": "Silent Whistle"
+      }
+    },
+    "references": [
+      "/Game/_Core/AccountAwards/Archetypes/Award_Handler",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SilentWhistle_Handler_Icon",
+      "/Game/World_Base/Items/Archetypes/Handler/Engram_Handler",
+      "/Game/World_Base/Items/Archetypes/Handler/Engram_Handler_Inspect",
+      "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Archetypes/Handler/Engram_Handler.json",
+      "source_sha256": "d1f6b0d039bd3cb56c34a3586224115671bc6c9153b3bb13c3603e9ed2328b4f"
+    },
+    "icon": "media/icons/227cad1e25-T_UI_Engram_SilentWhistle_Handler_Icon.png"
+  },
+  {
+    "id": "r2:engrams:engram-hunter:1a610f13",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Hunter",
+    "name": "Sniper War Medal",
+    "description": "A small yet intricately detailed piece, featuring two guns crossed over each other. Despite being worn, it still bears a sense of pride and honor.",
+    "flavor_text": "\"I remember a time before the Root, when the greatest threat we faced was the possibility of conflict with other humans.\"",
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Archetypes/Hunter/Engram_Hunter",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SniperWarMedal_Hunter_Icon",
+    "properties": {
+      "ArchetypeAward": {
+        "ObjectName": "BlueprintGeneratedClass'Award_Hunter_C'",
+        "ObjectPath": "/Game/_Core/AccountAwards/Archetypes/Award_Hunter.1"
+      },
+      "StatsComp": {
+        "ObjectName": "StatsComponent'Default__Engram_Hunter_C:StatsComp'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Hunter/Engram_Hunter.13"
+      },
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__Engram_Hunter_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Hunter/Engram_Hunter.5"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "69208839428D72BD011C809C1929D3E8",
+        "SourceString": "Sniper War Medal",
+        "LocalizedString": "Sniper War Medal"
+      },
+      "Description": {
+        "Namespace": "",
+        "Key": "11C0FDA2481CA572D629B8980EB903CC",
+        "SourceString": "A small yet intricately detailed piece, featuring two guns crossed over each other. Despite being worn, it still bears a sense of pride and honor.",
+        "LocalizedString": "A small yet intricately detailed piece, featuring two guns crossed over each other. Despite being worn, it still bears a sense of pride and honor."
+      },
+      "FlavorText": {
+        "Namespace": "",
+        "Key": "2FC828804BAC89AA45263FA952BE8B55",
+        "SourceString": "\"I remember a time before the Root, when the greatest threat we faced was the possibility of conflict with other humans.\"",
+        "LocalizedString": "\"I remember a time before the Root, when the greatest threat we faced was the possibility of conflict with other humans.\""
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Engram_SniperWarMedal_Hunter_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SniperWarMedal_Hunter_Icon.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SniperWarMedal_Hunter_Icon.T_UI_Engram_SniperWarMedal_Hunter_Icon",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_SniperWarMedal_Hunter_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SniperWarMedal_Hunter_Icon.0"
+      },
+      "InspectActor": {
+        "AssetPathName": "/Game/World_Base/Items/Archetypes/Hunter/Engram_Hunter_Inspect.Engram_Hunter_Inspect_C",
+        "SubPathString": ""
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "24040DBC44397E25B6DB9AA1FFCE3BFD",
+        "SourceString": "Sniper War Medal",
+        "LocalizedString": "Sniper War Medal"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_SniperWarMedal_Hunter_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SniperWarMedal_Hunter_Icon.0"
+      },
+      "PickupSound": {
+        "SoundObject": {
+          "ObjectName": "AkAudioEvent'Item_Book_Pickup'",
+          "ObjectPath": "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup.1"
+        }
+      },
+      "bNetUseOwnerRelevancy": false
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "69208839428D72BD011C809C1929D3E8",
+        "namespace": "",
+        "en": "Sniper War Medal"
+      },
+      "Description": {
+        "key": "11C0FDA2481CA572D629B8980EB903CC",
+        "namespace": "",
+        "en": "A small yet intricately detailed piece, featuring two guns crossed over each other. Despite being worn, it still bears a sense of pride and honor."
+      },
+      "FlavorText": {
+        "key": "2FC828804BAC89AA45263FA952BE8B55",
+        "namespace": "",
+        "en": "\"I remember a time before the Root, when the greatest threat we faced was the possibility of conflict with other humans.\""
+      },
+      "InteractLabel": {
+        "key": "24040DBC44397E25B6DB9AA1FFCE3BFD",
+        "namespace": "",
+        "en": "Sniper War Medal"
+      }
+    },
+    "references": [
+      "/Game/_Core/AccountAwards/Archetypes/Award_Hunter",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_SniperWarMedal_Hunter_Icon",
+      "/Game/World_Base/Items/Archetypes/Hunter/Engram_Hunter",
+      "/Game/World_Base/Items/Archetypes/Hunter/Engram_Hunter_Inspect",
+      "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Archetypes/Hunter/Engram_Hunter.json",
+      "source_sha256": "7c2ca905d06916a902facdf9d3b4edb98435ed2a4fd3218e236d40e6f634d04d"
+    },
+    "icon": "media/icons/736067f91a-T_UI_Engram_SniperWarMedal_Hunter_Icon.png"
+  },
+  {
+    "id": "r2:engrams:engram-invoker:8421de1d",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Invoker",
+    "name": "Spirit Flute",
+    "description": "A pan flute that has been restored to its former glory. Three brilliant stones pulse with a power that is palpable before you even place your lips to the mouthpiece. When you hold it, you can feel rather than hear a distant song come alive within your very bones, and your heart quickens to the beat.",
+    "flavor_text": "“A sister of the forest, and one of the water. A cursed sister of stone. I have heard tale of three such spirits, yet no fable escapes my ear. Quietly, secretly, there are whispers of a fourth, forgotten sister... Who is she? What became of her? For now, that remains another secret that belongs to kin-mother Yaesha alone.”",
+    "dlc": "dlc2",
+    "package": "/Game/World_DLC2/Items/Archetypes/Invoker/Engram/Engram_Invoker",
+    "decode": "class_default",
+    "icon_object_path": "/Game/World_DLC2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_Invoker_Flute_Awakened2_Icon",
+    "properties": {
+      "ArchetypeAward": {
+        "ObjectName": "BlueprintGeneratedClass'Award_Invoker_C'",
+        "ObjectPath": "/Game/World_DLC2/Items/Archetypes/Invoker/Award_Invoker.1"
+      },
+      "StatsComp": {
+        "ObjectName": "StatsComponent'Default__Engram_Invoker_C:StatsComp'",
+        "ObjectPath": "/Game/World_DLC2/Items/Archetypes/Invoker/Engram/Engram_Invoker.8"
+      },
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__Engram_Invoker_C:Persistence'",
+        "ObjectPath": "/Game/World_DLC2/Items/Archetypes/Invoker/Engram/Engram_Invoker.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "D44B647E452EDE30740589B43505BF8F",
+        "SourceString": "Spirit Flute",
+        "LocalizedString": "Spirit Flute"
+      },
+      "Description": {
+        "Namespace": "",
+        "Key": "9B2973424E8880AF417D668710C6B19D",
+        "SourceString": "A pan flute that has been restored to its former glory. Three brilliant stones pulse with a power that is palpable before you even place your lips to the mouthpiece. When you hold it, you can feel rather than hear a distant song come alive within your very bones, and your heart quickens to the beat.",
+        "LocalizedString": "A pan flute that has been restored to its former glory. Three brilliant stones pulse with a power that is palpable before you even place your lips to the mouthpiece. When you hold it, you can feel rather than hear a distant song come alive within your very bones, and your heart quickens to the beat."
+      },
+      "FlavorText": {
+        "Namespace": "",
+        "Key": "2F37EEAB4556C3D163F569AC5D1427F9",
+        "SourceString": "“A sister of the forest, and one of the water. A cursed sister of stone. I have heard tale of three such spirits, yet no fable escapes my ear. Quietly, secretly, there are whispers of a fourth, forgotten sister... Who is she? What became of her? For now, that remains another secret that belongs to kin-mother Yaesha alone.”",
+        "LocalizedString": "“A sister of the forest, and one of the water. A cursed sister of stone. I have heard tale of three such spirits, yet no fable escapes my ear. Quietly, secretly, there are whispers of a fourth, forgotten sister... Who is she? What became of her? For now, that remains another secret that belongs to kin-mother Yaesha alone.”"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Engram_Invoker_Flute_Awakened2_Icon'",
+        "ObjectPath": "/Game/World_DLC2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_Invoker_Flute_Awakened2_Icon.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/World_DLC2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_Invoker_Flute_Awakened2_Icon.T_UI_Engram_Invoker_Flute_Awakened2_Icon",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_Invoker_Flute_Awakened2_Icon'",
+        "ObjectPath": "/Game/World_DLC2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_Invoker_Flute_Awakened2_Icon.0"
+      },
+      "InspectActor": {
+        "AssetPathName": "/Game/World_DLC2/Items/Archetypes/Invoker/Engram/Engram_Invoker_Inspect.Engram_Invoker_Inspect_C",
+        "SubPathString": ""
+      },
+      "UseInteractInfo": true,
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "FA44A1FA405FD2D544804C992E542CD6",
+        "SourceString": "Spirit Flute",
+        "LocalizedString": "Spirit Flute"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_Invoker_Flute_Awakened2_Icon'",
+        "ObjectPath": "/Game/World_DLC2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_Invoker_Flute_Awakened2_Icon.0"
+      },
+      "RequiredEntitlement": {
+        "ObjectName": "BlueprintGeneratedClass'Entitlement_DLC2_C'",
+        "ObjectPath": "/Game/_Core/Systems/Entitlement_DLC2.0"
+      },
+      "bNetUseOwnerRelevancy": false,
+      "Tags": [
+        "SharedPickup",
+        "NonStarterArchetype",
+        "InvokerArchetype"
+      ]
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "D44B647E452EDE30740589B43505BF8F",
+        "namespace": "",
+        "en": "Spirit Flute"
+      },
+      "Description": {
+        "key": "9B2973424E8880AF417D668710C6B19D",
+        "namespace": "",
+        "en": "A pan flute that has been restored to its former glory. Three brilliant stones pulse with a power that is palpable before you even place your lips to the mouthpiece. When you hold it, you can feel rather than hear a distant song come alive within your very bones, and your heart quickens to the beat."
+      },
+      "FlavorText": {
+        "key": "2F37EEAB4556C3D163F569AC5D1427F9",
+        "namespace": "",
+        "en": "“A sister of the forest, and one of the water. A cursed sister of stone. I have heard tale of three such spirits, yet no fable escapes my ear. Quietly, secretly, there are whispers of a fourth, forgotten sister... Who is she? What became of her? For now, that remains another secret that belongs to kin-mother Yaesha alone.”"
+      },
+      "InteractLabel": {
+        "key": "FA44A1FA405FD2D544804C992E542CD6",
+        "namespace": "",
+        "en": "Spirit Flute"
+      }
+    },
+    "references": [
+      "/Game/_Core/Systems/Entitlement_DLC2",
+      "/Game/World_DLC2/Items/Archetypes/Invoker/Award_Invoker",
+      "/Game/World_DLC2/Items/Archetypes/Invoker/Engram/Engram_Invoker",
+      "/Game/World_DLC2/Items/Archetypes/Invoker/Engram/Engram_Invoker_Inspect",
+      "/Game/World_DLC2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engram/T_UI_Engram_Invoker_Flute_Awakened2_Icon"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_DLC2/Items/Archetypes/Invoker/Engram/Engram_Invoker.json",
+      "source_sha256": "ad03748f5202af96caaf9878b6c2050c41ab4887b4621e09686601577e558e45"
+    },
+    "icon": "media/icons/d6fc7f9642-T_UI_Engram_Invoker_Flute_Awakened2_Icon.png"
+  },
+  {
+    "id": "r2:engrams:engram-challenger:6b8ef905",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Challenger",
+    "name": "Steel Enswell",
+    "description": "The metal surface is stained with dried blood and the handle has a lingering smell of sweat. Despite being a solid object, it always feels chillingly cold to the touch.",
+    "flavor_text": "\"For all our previous technological achievements, it's often the simplest remedies that prove most effective. A cold piece of metal pressed to a wound can do wonders for healing. Sometimes the most straightforward solutions are the best.\"",
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Archetypes/Challenger/Engram_Challenger",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_Challenger_PolishedEnswell_Icon",
+    "properties": {
+      "ArchetypeAward": {
+        "ObjectName": "BlueprintGeneratedClass'Award_Challenger_C'",
+        "ObjectPath": "/Game/_Core/AccountAwards/Archetypes/Award_Challenger.1"
+      },
+      "StatsComp": {
+        "ObjectName": "StatsComponent'Default__Engram_Challenger_C:StatsComp'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Challenger/Engram_Challenger.13"
+      },
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__Engram_Challenger_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Challenger/Engram_Challenger.5"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "9066911C43A7D2F6A25AE2ACA2C980B5",
+        "SourceString": "Steel Enswell",
+        "LocalizedString": "Steel Enswell"
+      },
+      "Description": {
+        "Namespace": "",
+        "Key": "1F64711F4DBF86EACB2FFFB1D4576827",
+        "SourceString": "The metal surface is stained with dried blood and the handle has a lingering smell of sweat. Despite being a solid object, it always feels chillingly cold to the touch.",
+        "LocalizedString": "The metal surface is stained with dried blood and the handle has a lingering smell of sweat. Despite being a solid object, it always feels chillingly cold to the touch."
+      },
+      "FlavorText": {
+        "Namespace": "",
+        "Key": "9D7E25074512E8C495B1D88855A99E05",
+        "SourceString": "\"For all our previous technological achievements, it's often the simplest remedies that prove most effective. A cold piece of metal pressed to a wound can do wonders for healing. Sometimes the most straightforward solutions are the best.\"",
+        "LocalizedString": "\"For all our previous technological achievements, it's often the simplest remedies that prove most effective. A cold piece of metal pressed to a wound can do wonders for healing. Sometimes the most straightforward solutions are the best.\""
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Engram_Challenger_PolishedEnswell_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_Challenger_PolishedEnswell_Icon.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_Challenger_PolishedEnswell_Icon.T_UI_Engram_Challenger_PolishedEnswell_Icon",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_Challenger_PolishedEnswell_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_Challenger_PolishedEnswell_Icon.0"
+      },
+      "InspectActor": {
+        "AssetPathName": "/Game/World_Base/Items/Archetypes/Challenger/Engram_Challenger_Inspect.Engram_Challenger_Inspect_C",
+        "SubPathString": ""
+      },
+      "UseInteractInfo": true,
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "0907A9AA4DC3F3F2BF50F68B23528DE3",
+        "SourceString": "Steel Enswell",
+        "LocalizedString": "Steel Enswell"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Engram_Challenger_PolishedEnswell_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_Challenger_PolishedEnswell_Icon.0"
+      },
+      "PickupSound": {
+        "SoundObject": {
+          "ObjectName": "AkAudioEvent'Item_Book_Pickup'",
+          "ObjectPath": "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup.1"
+        }
+      },
+      "bNetUseOwnerRelevancy": false
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "9066911C43A7D2F6A25AE2ACA2C980B5",
+        "namespace": "",
+        "en": "Steel Enswell"
+      },
+      "Description": {
+        "key": "1F64711F4DBF86EACB2FFFB1D4576827",
+        "namespace": "",
+        "en": "The metal surface is stained with dried blood and the handle has a lingering smell of sweat. Despite being a solid object, it always feels chillingly cold to the touch."
+      },
+      "FlavorText": {
+        "key": "9D7E25074512E8C495B1D88855A99E05",
+        "namespace": "",
+        "en": "\"For all our previous technological achievements, it's often the simplest remedies that prove most effective. A cold piece of metal pressed to a wound can do wonders for healing. Sometimes the most straightforward solutions are the best.\""
+      },
+      "InteractLabel": {
+        "key": "0907A9AA4DC3F3F2BF50F68B23528DE3",
+        "namespace": "",
+        "en": "Steel Enswell"
+      }
+    },
+    "references": [
+      "/Game/_Core/AccountAwards/Archetypes/Award_Challenger",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_Engram_Challenger_PolishedEnswell_Icon",
+      "/Game/World_Base/Items/Archetypes/Challenger/Engram_Challenger",
+      "/Game/World_Base/Items/Archetypes/Challenger/Engram_Challenger_Inspect",
+      "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Archetypes/Challenger/Engram_Challenger.json",
+      "source_sha256": "bba0e26da93d4f5bb0dd750ec0cdb0fc686ef08eef0be6b0700271e0ee7768d6"
+    },
+    "icon": "media/icons/8957896563-T_UI_Engram_Challenger_PolishedEnswell_Icon.png"
+  },
+  {
+    "id": "r2:engrams:engram-summoner:7db66fc8",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "engrams",
+    "internal_name": "Engram_Summoner",
+    "name": "Tome of the Bringer",
+    "description": "An enigma in its own right, its contents seem to have a dramatic flair that captures your attention. However, beneath the theatrics lies an undeniable power that demands respect.",
+    "flavor_text": "\"I don't like the looks of that book, but I’ll be the first to admit, in the fight against the Root, nothing is off limits, including...whatever the hell that is.”",
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Archetypes/Summoner/Engram_Summoner",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_UsableMaterial_TomeOfTheBringer_Icon",
+    "properties": {
+      "ArchetypeAward": {
+        "ObjectName": "BlueprintGeneratedClass'Award_Summoner_C'",
+        "ObjectPath": "/Game/_Core/AccountAwards/Archetypes/Award_Summoner.1"
+      },
+      "StatsComp": {
+        "ObjectName": "StatsComponent'Default__Engram_Summoner_C:StatsComp'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Summoner/Engram_Summoner.15"
+      },
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__Engram_Summoner_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Archetypes/Summoner/Engram_Summoner.6"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "F1F3C0624EFA8E7EE704A18043F4B897",
+        "SourceString": "Tome of the Bringer",
+        "LocalizedString": "Tome of the Bringer"
+      },
+      "Description": {
+        "Namespace": "",
+        "Key": "138BACE040976B55CDAC909061346640",
+        "SourceString": "An enigma in its own right, its contents seem to have a dramatic flair that captures your attention. However, beneath the theatrics lies an undeniable power that demands respect.",
+        "LocalizedString": "An enigma in its own right, its contents seem to have a dramatic flair that captures your attention. However, beneath the theatrics lies an undeniable power that demands respect."
+      },
+      "FlavorText": {
+        "Namespace": "",
+        "Key": "2364F03B40C321E81A0AD6AD7D28AE91",
+        "SourceString": "\"I don't like the looks of that book, but I’ll be the first to admit, in the fight against the Root, nothing is off limits, including...whatever the hell that is.”",
+        "LocalizedString": "\"I don't like the looks of that book, but I’ll be the first to admit, in the fight against the Root, nothing is off limits, including...whatever the hell that is.”"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_UsableMaterial_TomeOfTheBringer_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_UsableMaterial_TomeOfTheBringer_Icon.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_UsableMaterial_TomeOfTheBringer_Icon.T_UI_UsableMaterial_TomeOfTheBringer_Icon",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_UsableMaterial_TomeOfTheBringer_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_UsableMaterial_TomeOfTheBringer_Icon.0"
+      },
+      "InspectActor": {
+        "AssetPathName": "/Game/World_Base/Items/Archetypes/Summoner/Engram_Summoner_Inspect.Engram_Summoner_Inspect_C",
+        "SubPathString": ""
+      },
+      "UseInteractInfo": true,
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "0AA6F55E44E4EB89153E69A7FD17D76F",
+        "SourceString": "Tome of the Bringer",
+        "LocalizedString": "Tome of the Bringer"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_UsableMaterial_TomeOfTheBringer_Icon'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_UsableMaterial_TomeOfTheBringer_Icon.0"
+      },
+      "PickupSound": {
+        "SoundObject": {
+          "ObjectName": "AkAudioEvent'Item_Book_Pickup'",
+          "ObjectPath": "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup.1"
+        }
+      },
+      "LootFxOverride": {
+        "ObjectName": "NiagaraSystem'NS_LootFX_Material_Special'",
+        "ObjectPath": "/Game/VFX/Global_Particles/LootFX/NS_LootFX_Material_Special.63"
+      },
+      "bNetUseOwnerRelevancy": false,
+      "Tags": [
+        "SharedPickup",
+        "NonStarterArchetype"
+      ]
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "F1F3C0624EFA8E7EE704A18043F4B897",
+        "namespace": "",
+        "en": "Tome of the Bringer"
+      },
+      "Description": {
+        "key": "138BACE040976B55CDAC909061346640",
+        "namespace": "",
+        "en": "An enigma in its own right, its contents seem to have a dramatic flair that captures your attention. However, beneath the theatrics lies an undeniable power that demands respect."
+      },
+      "FlavorText": {
+        "key": "2364F03B40C321E81A0AD6AD7D28AE91",
+        "namespace": "",
+        "en": "\"I don't like the looks of that book, but I’ll be the first to admit, in the fight against the Root, nothing is off limits, including...whatever the hell that is.”"
+      },
+      "InteractLabel": {
+        "key": "0AA6F55E44E4EB89153E69A7FD17D76F",
+        "namespace": "",
+        "en": "Tome of the Bringer"
+      }
+    },
+    "references": [
+      "/Game/_Core/AccountAwards/Archetypes/Award_Summoner",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Engrams/T_UI_UsableMaterial_TomeOfTheBringer_Icon",
+      "/Game/VFX/Global_Particles/LootFX/NS_LootFX_Material_Special",
+      "/Game/World_Base/Items/Archetypes/Summoner/Engram_Summoner",
+      "/Game/World_Base/Items/Archetypes/Summoner/Engram_Summoner_Inspect",
+      "/Game/WwiseAudio/Events/Objects/Objects_Global/Items/Pickups/Item_Book_Pickup"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Archetypes/Summoner/Engram_Summoner.json",
+      "source_sha256": "38301a8c0bd75797103a76152bc09ca6328149979dd5d0c756873b82e96fb4af"
+    },
+    "icon": "media/icons/b6c05ed7a2-T_UI_UsableMaterial_TomeOfTheBringer_Icon.png"
+  }
+]

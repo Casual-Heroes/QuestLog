@@ -27,6 +27,17 @@ from sqlalchemy import text
 
 logger = logging.getLogger(__name__)
 
+# Some AMP instances intentionally remain in AMP's default datastore instead of
+# a game SSD datastore.  Keep these as additional read-only lookup roots.  The
+# web server can only use the Server B path after that directory is mounted at
+# the matching local path.
+_INSTANCE_ROOT_FALLBACKS = {
+    'CH-HeroesofPalpagos02': (
+        '/home/amp/.ampdata/instances/CH-HeroesofPalpagos02',
+        '/mnt/remote/serverb/ampdata/instances/CH-HeroesofPalpagos02',
+    ),
+}
+
 # .NET DateTime ticks (100ns intervals since 0001-01-01) -> Unix epoch offset
 _DOTNET_EPOCH_TICKS = 621355968000000000
 
@@ -51,6 +62,12 @@ def _find_palworld_save_dir(instance_root: str) -> str | None:
     # recently modified Level.sav as the active one.
     matches.sort(key=lambda p: os.path.getmtime(os.path.join(p, 'Level.sav')) if os.path.exists(os.path.join(p, 'Level.sav')) else 0)
     return matches[-1]
+
+
+def _instance_roots(instance_name: str, configured_root: str) -> list[str]:
+    """Return unique candidate roots without requiring an AMP datastore move."""
+    roots = [configured_root, *_INSTANCE_ROOT_FALLBACKS.get(instance_name, ())]
+    return list(dict.fromkeys(os.path.normpath(root) for root in roots if root))
 
 
 def _parse_sav_properties(sav_path: str) -> dict:
@@ -158,9 +175,10 @@ class Command(BaseCommand):
             return
 
         for instance_name, amp_log_dir in instances:
-            instance_root = os.path.dirname(amp_log_dir)  # AMP_Logs is a sibling of the game's own root
+            configured_root = os.path.dirname(amp_log_dir)  # AMP_Logs is a sibling of the game's own root
+            instance_roots = _instance_roots(instance_name, configured_root)
             try:
-                self._snapshot_instance(engine, instance_name, instance_root, today, now)
+                self._snapshot_instance(engine, instance_name, instance_roots, today, now)
             except Exception as e:
                 logger.error(f'snapshot_palworld_stats: unhandled error for {instance_name}: {e}')
                 self._record_failed_snapshot(engine, instance_name, today, now, str(e))
@@ -178,12 +196,30 @@ class Command(BaseCommand):
         except Exception as e:
             logger.error(f'snapshot_palworld_stats: could not even record failure for {instance_name}: {e}')
 
-    def _snapshot_instance(self, engine, instance_name: str, instance_root: str, today, now: int):
-        save_dir = _find_palworld_save_dir(instance_root)
+    def _snapshot_instance(self, engine, instance_name: str, instance_roots: list[str], today, now: int):
+        save_dir = None
+        selected_root = None
+        for instance_root in instance_roots:
+            save_dir = _find_palworld_save_dir(instance_root)
+            if save_dir:
+                selected_root = instance_root
+                break
         if not save_dir:
-            logger.warning(f'snapshot_palworld_stats: no Palworld save directory found under {instance_root} for {instance_name}')
-            self._record_failed_snapshot(engine, instance_name, today, now, 'No Palworld save directory found')
+            checked = ', '.join(instance_roots)
+            message = f'No Palworld save directory found. Checked: {checked}'
+            logger.warning(
+                'snapshot_palworld_stats: no Palworld save directory found for %s; checked %s',
+                instance_name,
+                checked,
+            )
+            self._record_failed_snapshot(engine, instance_name, today, now, message)
             return
+
+        logger.info(
+            'snapshot_palworld_stats: using instance root %s for %s',
+            selected_root,
+            instance_name,
+        )
 
         level_sav = os.path.join(save_dir, 'Level.sav')
         if not os.path.exists(level_sav):

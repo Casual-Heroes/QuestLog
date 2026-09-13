@@ -1,0 +1,18 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}No Rest for the Wicked Items - QuestLog{% endblock %}
+{% block web_content %}
+{% include "questlog_web/partials/nrftw_database_chrome.html" %}
+<main class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+  <div class="flex flex-wrap items-end justify-between gap-5"><div><p class="text-[11px] font-bold uppercase tracking-widest text-rose-400">Browse the database</p><h2 class="mt-1 text-4xl font-black text-white">Items</h2><p class="mt-2 text-sm text-neutral-300">{{ result_count }} matching items</p></div></div>
+  <form method="get" action="{% url 'questlog_web_soulslike_database' %}" class="mt-8 grid gap-3 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-4 md:grid-cols-[1fr_240px_auto]">
+    <input type="hidden" name="game" value="nrftw"><input type="hidden" name="category" value="items">
+    <input name="q" value="{{ query }}" maxlength="100" placeholder="Search by item name or ID" class="rounded-lg border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm text-white outline-none focus:border-rose-500">
+    <select name="item_type" class="rounded-lg border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm text-white"><option value="">All item types</option>{% for category in categories %}<option value="{{ category.key }}" {% if selected_category == category.key %}selected{% endif %}>{{ category.label }}</option>{% endfor %}</select>
+    <button class="rounded-lg bg-rose-600 px-5 py-3 text-sm font-black text-white hover:bg-rose-500">Search</button>
+  </form>
+  <div class="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+    {% for item in page_obj %}<a href="{{ item.url }}" class="overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/70 transition hover:border-rose-600"><div class="aspect-square bg-neutral-950 p-3">{% if item.image_url %}<img src="{{ item.image_url }}" alt="" class="h-full w-full object-contain" loading="lazy">{% else %}<span class="flex h-full items-center justify-center text-gray-700"><i class="fas fa-diamond" aria-hidden="true"></i></span>{% endif %}</div><div class="p-3"><p class="line-clamp-2 text-sm font-black text-white">{{ item.name }}</p><p class="mt-1 text-[10px] uppercase tracking-widest text-gray-600">{{ item.category_label }}</p></div></a>{% empty %}<div class="col-span-full rounded-2xl border border-dashed border-neutral-800 p-12 text-center text-gray-500">No matching items.</div>{% endfor %}
+  </div>
+  {% if page_obj.has_other_pages %}<nav class="mt-8 flex items-center justify-center gap-3 text-sm">{% if page_obj.has_previous %}<a href="{% url 'questlog_web_soulslike_database' %}?game=nrftw&amp;category=items&amp;q={{ query|urlencode }}&amp;item_type={{ selected_category|urlencode }}&amp;page={{ page_obj.previous_page_number }}" class="rounded-lg border border-neutral-700 px-4 py-2 text-white">Previous</a>{% endif %}<span class="text-gray-500">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="{% url 'questlog_web_soulslike_database' %}?game=nrftw&amp;category=items&amp;q={{ query|urlencode }}&amp;item_type={{ selected_category|urlencode }}&amp;page={{ page_obj.next_page_number }}" class="rounded-lg border border-neutral-700 px-4 py-2 text-white">Next</a>{% endif %}</nav>{% endif %}
+</main>
+{% endblock %}

@@ -28,10 +28,10 @@
         </div>
       </div>
       <div class="flex items-center gap-3">
-        <a href="{{ fluxer_channel }}" target="_blank" rel="noopener"
+        <a href="{{ discord_channel }}" target="_blank" rel="noopener"
            class="flex items-center gap-2 px-3 py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg text-sm hover:bg-indigo-600/30 transition">
-          <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" class="w-4 h-4 object-contain" alt="Fluxer">
-          Discuss in Fluxer
+          <i class="fab fa-discord" aria-hidden="true"></i>
+          Discuss in Discord
         </a>
         {% if web_user %}
         <a href="/ffxiv/tools/job-guides/{{ job_key }}/create/"

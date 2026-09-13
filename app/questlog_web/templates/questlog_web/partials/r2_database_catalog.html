@@ -1,0 +1,191 @@
+<style nonce="{{ request.csp_nonce }}">
+@media(max-width:479px){
+  #r2-catalog-title{font-size:1.75rem;line-height:2.1rem}
+  .r2-catalog-card{min-width:0;padding:.85rem}
+  .r2-catalog-card>.flex{gap:.75rem}
+  .r2-catalog-card>.flex>div:first-child{width:3.75rem;height:3.75rem}
+  .r2-catalog-card>.flex>div:first-child img{width:3.25rem;height:3.25rem}
+  .r2-catalog-card h3,.r2-catalog-card p,.r2-catalog-card dd{overflow-wrap:anywhere}
+}
+.r2-meta-token:not(:last-child)::after{content:" · ";color:#737373}
+.r2-catalog-card{min-width:0;overflow:hidden}
+.r2-catalog-card>.flex{align-items:flex-start}
+.r2-catalog-media{width:5rem;height:5rem;min-width:5rem;overflow:hidden}
+.r2-catalog-media img{display:block;width:4.5rem;height:4.5rem;object-fit:contain}
+.r2-affix-rules td,.r2-affix-rules th{padding:.65rem .75rem;text-align:center;border-bottom:1px solid #262626}
+.r2-affix-rules th:first-child,.r2-affix-rules td:first-child{text-align:left}
+@media(max-width:639px){
+  .r2-catalog-card>.flex{flex-direction:column}
+  .r2-catalog-media{width:4rem;height:4rem;min-width:4rem}
+  .r2-catalog-media img{width:3.5rem;height:3.5rem}
+}
+</style>
+<section class="mt-5 min-w-0" aria-labelledby="r2-catalog-title">
+  <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+    <div>
+      <p class="gdb-game-accent text-[10px] font-black uppercase tracking-[.2em]">Remnant II database</p>
+      <h2 id="r2-catalog-title" class="mt-2 text-3xl font-black text-white">{{ r2_catalog_label }}</h2>
+      <p class="mt-2 text-sm text-neutral-300"><span id="r2-visible-count">{{ r2_catalog_rows|length }}</span>{% if database_category == 'aberrations' %} enemy variants that can appear as Aberrations.{% else %} options.{% endif %}</p>
+    </div>
+    <div class="flex w-full flex-col gap-2 sm:flex-row lg:max-w-2xl">
+      <label class="min-w-0 flex-1"><span class="sr-only">Search {{ r2_catalog_label }}</span><input id="r2-catalog-search" type="search" maxlength="100" placeholder="Search names and descriptions…" class="gdb-game-focus w-full rounded-lg border border-neutral-700 bg-neutral-950 px-4 py-2.5 text-sm text-white outline-none placeholder:text-neutral-500"></label>
+      <label><span class="sr-only">Filter downloadable content</span><select id="r2-dlc-filter" class="gdb-game-focus w-full rounded-lg border border-neutral-700 bg-neutral-950 px-4 py-2.5 text-sm text-white outline-none"><option value="">All releases</option><option value="base">Base game</option><option value="dlc1">The Awakened King</option><option value="dlc2">The Forgotten Kingdom</option><option value="dlc3">The Dark Horizon</option></select></label>
+    </div>
+  </div>
+
+  {% if database_category == 'weapons' %}
+  <div class="mt-4 flex flex-wrap gap-2" id="r2-type-filter">
+    <button type="button" data-r2-type="" class="gdb-game-button rounded-lg border px-3 py-2 text-xs font-black">All weapons</button>
+    <button type="button" data-r2-type="long gun" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Long guns</button>
+    <button type="button" data-r2-type="hand gun" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Hand guns</button>
+    <button type="button" data-r2-type="melee" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Melee</button>
+  </div>
+  {% elif database_category == 'mods_mutators' %}
+  <div class="mt-4 flex flex-wrap gap-2" id="r2-type-filter">
+    <button type="button" data-r2-type="" class="gdb-game-button rounded-lg border px-3 py-2 text-xs font-black">All</button>
+    <button type="button" data-r2-type="mod" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Weapon mods</button>
+    <button type="button" data-r2-type="mutator" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Mutators</button>
+  </div>
+  {% elif database_category == 'perks' %}
+  <div class="mt-4 flex flex-wrap gap-2" id="r2-type-filter">
+    <button type="button" data-r2-type="" class="gdb-game-button rounded-lg border px-3 py-2 text-xs font-black">All perks</button>
+    <button type="button" data-r2-type="Prime Perk" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Prime</button>
+    <button type="button" data-r2-type="Damage Perk" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Damage</button>
+    <button type="button" data-r2-type="Team Perk" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Team</button>
+    <button type="button" data-r2-type="Utility Perk" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Utility</button>
+    <button type="button" data-r2-type="Relic Perk" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Relic</button>
+  </div>
+  {% elif database_category == 'traits' %}
+  <div class="mt-4 flex flex-wrap gap-2" id="r2-type-filter">
+    <button type="button" data-r2-type="" class="gdb-game-button rounded-lg border px-3 py-2 text-xs font-black">All traits</button>
+    <button type="button" data-r2-type="core trait" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Core</button>
+    <button type="button" data-r2-type="archetype trait" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Archetype</button>
+    <button type="button" data-r2-type="unlockable trait" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Unlockable</button>
+  </div>
+  {% elif database_category == 'boss_rush' %}
+  <div class="mt-4 flex flex-wrap gap-2" id="r2-type-filter">
+    <button type="button" data-r2-type="" class="gdb-game-button rounded-lg border px-3 py-2 text-xs font-black">All</button>
+    <button type="button" data-r2-type="mode" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Modes</button>
+    <button type="button" data-r2-type="upgrade" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Upgrades</button>
+  </div>
+  {% elif database_category == 'affixes' %}
+  <div class="mt-4 flex flex-wrap gap-2" id="r2-type-filter">
+    <button type="button" data-r2-type="" class="gdb-game-button rounded-lg border px-3 py-2 text-xs font-black">All affixes</button>
+    <button type="button" data-r2-type="simple affix" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Simple stat affixes</button>
+    <button type="button" data-r2-type="complex affix" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Complex mechanic affixes</button>
+  </div>
+  {% elif database_category == 'aberrations' %}
+  <div class="mt-4 flex flex-wrap gap-2" id="r2-world-filter">
+    <button type="button" data-r2-world="" class="gdb-game-button rounded-lg border px-3 py-2 text-xs font-black">All worlds</button>
+    <button type="button" data-r2-world="Losomn" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Losomn</button>
+    <button type="button" data-r2-world="Yaesha" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Yaesha</button>
+    <button type="button" data-r2-world="N'Erud" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">N'Erud</button>
+    <button type="button" data-r2-world="Root Earth" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Root Earth</button>
+    <button type="button" data-r2-world="Labyrinth" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Labyrinth</button>
+  </div>
+  {% endif %}
+
+  {% if database_category == 'affixes' %}
+  <section class="mt-5 rounded-xl border border-purple-900/60 bg-purple-950/10 p-4">
+    <h3 class="text-base font-black text-white">Simple affixes by enemy class</h3>
+    <p class="mt-1 text-xs leading-5 text-neutral-400">The count is determined by both difficulty and encounter class. Complex mechanic affixes are a separate pool and can be added where that encounter supports them.</p>
+    <div class="mt-3 overflow-x-auto">
+      <table class="r2-affix-rules w-full min-w-[520px] text-xs text-neutral-300">
+        <thead><tr class="text-[10px] uppercase tracking-wider text-neutral-500"><th>Enemy class</th><th>Survivor</th><th>Veteran</th><th>Nightmare</th><th>Apocalypse</th></tr></thead>
+        <tbody>
+          <tr><th class="text-white">Aberration</th><td>1</td><td>1</td><td>2</td><td>2</td></tr>
+          <tr><th class="text-white">Boss</th><td>0</td><td>1</td><td>1</td><td>2</td></tr>
+          <tr><th class="text-white">World Boss</th><td>0</td><td>0</td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <div id="r2-catalog-grid" class="mt-6 grid gap-3 {% if database_category == 'perks' or database_category == 'skills' or database_category == 'traits' %}lg:grid-cols-2{% else %}sm:grid-cols-2 xl:grid-cols-3{% endif %}">
+    {% for row in r2_catalog_rows %}
+    <article class="r2-catalog-card rounded-xl border border-neutral-800 bg-neutral-950 p-4" data-search="{{ row.name|lower }} {{ row.description|lower }} {{ row.archetype|lower }} {{ row.world|lower }} {{ row.dlc_label|lower }}" data-dlc="{{ row.dlc }}" data-type="{% if database_category == 'mods_mutators' %}{{ row.kind }}{% else %}{{ row.type }}{% endif %}" data-world="{{ row.world }}">
+      <div class="flex gap-4">
+        <div class="r2-catalog-media flex shrink-0 items-center justify-center rounded-lg border border-neutral-800 bg-black/40">
+          {% if row.image_path %}<img src="{{ row.image_path }}" alt="" loading="lazy" data-hide-on-error>{% elif database_category == 'aberrations' %}<i class="fas fa-virus text-2xl text-red-400" aria-hidden="true"></i>{% elif database_category == 'prisms' %}<i class="fas fa-gem text-2xl text-purple-400" aria-hidden="true"></i>{% else %}<i class="fas fa-diamond text-xl text-neutral-700" aria-hidden="true"></i>{% endif %}
+        </div>
+        <div class="min-w-0 flex-1">
+          <h3 class="text-base font-black leading-5 text-white">{% if row.detail_url %}<a href="{{ row.detail_url }}" class="hover:text-purple-300">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}</h3>
+          {% if row.archetype or row.type or row.kind or row.world or row.dlc_label %}<p class="mt-1 text-[10px] font-bold uppercase tracking-wider text-purple-300">{% if row.archetype %}<span class="r2-meta-token">{{ row.archetype }}</span>{% endif %}{% if database_category == 'mods_mutators' and row.kind %}<span class="r2-meta-token">{{ row.kind }}</span>{% elif row.type %}<span class="r2-meta-token">{{ row.type }}</span>{% endif %}{% if row.world %}<span class="r2-meta-token">{{ row.world }}</span>{% endif %}{% if row.dlc_label %}<span class="r2-meta-token">{{ row.dlc_label }}</span>{% endif %}</p>{% endif %}
+          {% if row.description %}<div class="mt-3"><span class="block text-[9px] font-black uppercase tracking-wider text-neutral-500">What it does</span><p class="mt-1 text-xs leading-5 text-neutral-300">{{ row.description }}</p></div>{% endif %}
+        </div>
+      </div>
+      {% if row.stats %}
+      <dl class="mt-4 grid grid-cols-2 gap-2 border-t border-neutral-800 pt-3">
+        {% for stat in row.stats %}<div class="min-w-0 rounded-lg bg-neutral-900 px-3 py-2"><dt class="break-words text-[9px] font-black uppercase tracking-wider text-neutral-500">{{ stat.label }}</dt><dd class="mt-1 break-words text-sm font-bold text-cyan-200">{{ stat.display_value|default:stat.value }}{{ stat.suffix }}</dd></div>{% endfor %}
+      </dl>
+      {% endif %}
+      {% if row.max_upgrade_damage != None %}<p class="mt-2 text-[11px] text-cyan-200"><strong>At +{{ row.max_upgrade_level }}:</strong> {{ row.max_upgrade_damage|floatformat:-2 }} damage</p>{% endif %}
+      {% if row.material_use %}<p class="mt-3 border-t border-neutral-800 pt-3 text-xs text-neutral-300"><strong class="text-white">Used for:</strong> {{ row.material_use }}</p>{% endif %}
+      {% if row.material_use and row.related_contexts %}<p class="mt-2 text-xs leading-5 text-neutral-400"><strong class="text-neutral-200">Found through:</strong> {% for context in row.related_contexts %}{{ context }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+      {% if row.related_quests %}<p class="mt-3 border-t border-neutral-800 pt-3 text-xs leading-5 text-neutral-300"><strong class="text-white">Quest:</strong> {% for quest in row.related_quests %}{{ quest }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+      {% if row.drop_note %}<p class="mt-3 border-t border-neutral-800 pt-3 text-xs leading-5 text-neutral-300"><strong class="text-white">Drops:</strong> {{ row.drop_note }}</p>{% endif %}
+      {% if row.rewards %}<p class="mt-3 border-t border-neutral-800 pt-3 text-xs leading-5 text-neutral-300"><strong class="text-white">Rewards:</strong> {% for reward in row.rewards %}{{ reward }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+      {% if database_category == 'bosses' and row.affixes_by_difficulty %}
+      <details class="mt-3 border-t border-neutral-800 pt-3">
+        <summary class="cursor-pointer text-xs font-bold text-purple-300">Possible affixes by difficulty</summary>
+        <div class="mt-2 space-y-2 text-[11px] leading-5 text-neutral-300">
+          {% for difficulty, pool in row.affixes_by_difficulty.items %}
+            <p><strong class="capitalize text-white">{{ difficulty }}</strong> · {{ pool.roll_min|default:0 }} simple {% if pool.roll_min == 1 %}affix{% else %}affixes{% endif %}{% if pool.modifiers %}<br>{% for modifier in pool.modifiers %}{{ modifier.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</p>
+          {% empty %}{% endfor %}
+          {% if row.type == 'campaign boss' %}<p class="text-neutral-500">No boss-affix pool is assigned to this fixed campaign encounter in the extracted tables.</p>{% endif %}
+        </div>
+      </details>
+      {% endif %}
+      {% if row.detail_url %}<a href="{{ row.detail_url }}" class="mt-4 inline-flex rounded-lg border border-purple-700 px-3 py-2 text-xs font-black text-purple-200 hover:bg-purple-950/50">{% if database_category == 'archetypes' %}Open class{% else %}Open matchup{% endif %}</a>{% endif %}
+    </article>
+    {% empty %}
+    <div class="col-span-full rounded-xl border border-neutral-800 bg-neutral-950 p-8 text-center text-sm text-neutral-400">No player-facing records are available in this category.</div>
+    {% endfor %}
+  </div>
+  <div id="r2-empty" class="mt-6 hidden rounded-xl border border-neutral-800 bg-neutral-950 p-8 text-center text-sm text-neutral-400">No matches. Try a broader search.</div>
+
+</section>
+
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const search = document.getElementById('r2-catalog-search');
+  const dlc = document.getElementById('r2-dlc-filter');
+  const cards = [...document.querySelectorAll('.r2-catalog-card')];
+  const count = document.getElementById('r2-visible-count');
+  const empty = document.getElementById('r2-empty');
+  let type = '';
+  let world = '';
+  const refresh = () => {
+    const query = (search.value || '').trim().toLowerCase();
+    let visible = 0;
+    cards.forEach(card => {
+      const show = (!query || card.dataset.search.includes(query)) &&
+        (!dlc.value || card.dataset.dlc === dlc.value) &&
+        (!type || card.dataset.type === type) &&
+        (!world || card.dataset.world === world);
+      card.classList.toggle('hidden', !show);
+      if (show) visible += 1;
+    });
+    count.textContent = visible;
+    empty.classList.toggle('hidden', visible !== 0);
+  };
+  search.addEventListener('input', refresh);
+  dlc.addEventListener('change', refresh);
+  document.querySelectorAll('[data-r2-type]').forEach(button => button.addEventListener('click', () => {
+    type = button.dataset.r2Type || '';
+    document.querySelectorAll('[data-r2-type]').forEach(candidate => candidate.classList.toggle('gdb-game-button', candidate === button));
+    refresh();
+  }));
+  document.querySelectorAll('[data-r2-world]').forEach(button => button.addEventListener('click', () => {
+    world = button.dataset.r2World || '';
+    document.querySelectorAll('[data-r2-world]').forEach(option => {
+      const active = (option.dataset.r2World || '') === world;
+      option.classList.toggle('gdb-game-button', active);
+      option.classList.toggle('border-neutral-700', !active);
+      option.classList.toggle('text-neutral-300', !active);
+    });
+    refresh();
+  }));
+})();
+</script>

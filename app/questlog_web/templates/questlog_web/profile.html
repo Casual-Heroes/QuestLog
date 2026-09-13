@@ -4,37 +4,39 @@
 {% block title %}My Profile - QuestLog{% endblock %}
 
 {% block web_content %}
+{% include "questlog_web/partials/profile_mobile_styles.html" %}
+{% include "questlog_web/partials/connected_account_styles.html" %}
 <!-- csp-static-style-migration -->
 <style nonce="{{ request.csp_nonce }}">
 [data-csp-style-5225e5b7d763] { width:0% }
 [data-csp-style-a13003aa01d9] { height:4.5rem }
 </style>
 
-<div x-data="{ tab: window.location.hash === '#library' ? 'library' : window.location.hash === '#connected' ? 'connected' : window.location.hash === '#edit' ? 'edit' : window.location.hash === '#content' ? 'content' : window.location.hash === '#achievements' ? 'achievements' : window.location.hash === '#dev' ? 'dev' : 'overview' }" class="max-w-4xl mx-auto px-4 pb-10">
+<div x-data="{ tab: window.location.hash === '#library' ? 'library' : window.location.hash === '#connected' ? 'connected' : window.location.hash === '#edit' ? 'edit' : window.location.hash === '#content' ? 'content' : window.location.hash === '#achievements' ? 'achievements' : window.location.hash === '#dev' ? 'dev' : 'overview' }" class="ql-profile-page max-w-4xl mx-auto px-4 pb-10">
 
   <!-- ── Profile Header ─────────────────────────────────────────── -->
   <!-- Banner -->
-  <div class="relative rounded-xl overflow-hidden mb-0 h-36 bg-gradient-to-br from-indigo-900/60 via-purple-900/40 to-neutral-900">
+  <div class="ql-profile-banner relative rounded-xl overflow-hidden mb-0 h-36 bg-gradient-to-br from-indigo-900/60 via-purple-900/40 to-neutral-900">
     {% if web_user.banner_url %}
     <img src="{{ web_user.banner_url }}" alt="banner" class="w-full h-full object-cover absolute inset-0">
     {% endif %}
   </div>
 
   <!-- Avatar + name row -->
-  <div class="bg-neutral-900/80 border border-neutral-800 border-t-0 rounded-b-xl px-6 pb-5 mb-6">
-    <div class="flex items-end gap-4 -mt-10 mb-4">
+  <div class="ql-profile-card bg-neutral-900/80 border border-neutral-800 border-t-0 rounded-b-xl px-6 pt-5 pb-5 mb-6">
+    <div class="ql-profile-identity-row flex items-center gap-4 mb-4">
       <!-- Avatar -->
       {% if web_user.avatar_url %}
       <img src="{{ web_user.avatar_url }}" alt="{{ web_user.username }}"
-           class="w-20 h-20 rounded-xl object-cover ring-4 {% if web_user.is_live %}ring-rose-500 shadow-[0_0_14px_#f43f5e]{% elif web_user.show_playing_status and web_user.current_game %}ring-cyan-400 shadow-[0_0_14px_#22d3ee]{% else %}ring-neutral-900{% endif %} flex-shrink-0">
+           class="ql-profile-avatar w-20 h-20 rounded-xl object-cover ring-4 {% if web_user.is_live %}ring-rose-500 shadow-[0_0_14px_#f43f5e]{% elif web_user.show_playing_status and web_user.current_game %}ring-cyan-400 shadow-[0_0_14px_#22d3ee]{% else %}ring-neutral-900{% endif %} flex-shrink-0">
       {% else %}
-      <div class="w-20 h-20 rounded-xl ring-4 {% if web_user.is_live %}ring-rose-500 shadow-[0_0_14px_#f43f5e]{% elif web_user.show_playing_status and web_user.current_game %}ring-cyan-400 shadow-[0_0_14px_#22d3ee]{% else %}ring-neutral-900{% endif %} flex-shrink-0 bg-indigo-600 flex items-center justify-center">
+      <div class="ql-profile-avatar w-20 h-20 rounded-xl ring-4 {% if web_user.is_live %}ring-rose-500 shadow-[0_0_14px_#f43f5e]{% elif web_user.show_playing_status and web_user.current_game %}ring-cyan-400 shadow-[0_0_14px_#22d3ee]{% else %}ring-neutral-900{% endif %} flex-shrink-0 bg-indigo-600 flex items-center justify-center">
         <span class="text-2xl font-bold text-white">{{ web_user.username|slice:":2"|upper }}</span>
       </div>
       {% endif %}
 
-      <div class="flex-1 min-w-0 pt-12">
-        <div class="flex flex-wrap items-center gap-2 mb-0.5">
+      <div class="ql-profile-copy flex-1 min-w-0">
+        <div class="ql-profile-name-row flex flex-wrap items-center gap-2 mb-0.5">
           <h1 class="text-xl font-bold text-white">{{ web_user.display_name|default:web_user.username }}</h1>
           {% if web_user.is_admin %}<span class="px-2 py-0.5 bg-yellow-500/20 text-yellow-400 text-xs rounded-full font-medium"><i class="fas fa-crown mr-1"></i>Admin</span>{% endif %}
           {% if web_user.is_mod and not web_user.is_admin %}<span class="px-2 py-0.5 bg-blue-600/20 text-blue-400 text-xs rounded-full font-medium"><i class="fas fa-user-shield mr-1"></i>Mod</span>{% endif %}
@@ -46,7 +48,7 @@
         <p id="profile-rank-title" class="text-xs text-amber-400 font-medium mt-0.5"></p>
         {% if web_user.is_live %}
         <a href="{{ web_user.live_url }}" target="_blank" rel="noopener"
-           class="inline-flex items-center gap-1.5 text-rose-500 text-xs font-semibold mt-1 hover:text-rose-400">
+           class="ql-profile-status inline-flex items-center gap-1.5 text-rose-500 text-xs font-semibold mt-1 hover:text-rose-400">
           <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse flex-shrink-0"></span>
           Live on {{ web_user.live_platform|title }}{% if web_user.live_title %} &middot; {{ web_user.live_title|truncatechars:60 }}{% endif %}
         </a>
@@ -55,15 +57,15 @@
     </div>
 
     <!-- Stats row -->
-    <div class="flex flex-wrap gap-4 text-sm border-t border-neutral-800 pt-4 items-center">
-      <span class="text-white font-semibold">{{ web_user.post_count|default:"0" }} <span class="text-gray-500 font-normal">Posts</span></span>
-      <span class="text-white font-semibold">{{ web_user.follower_count|default:"0" }} <span class="text-gray-500 font-normal">Followers</span></span>
-      <span class="text-white font-semibold">{{ web_user.following_count|default:"0" }} <span class="text-gray-500 font-normal">Following</span></span>
-      <span class="text-white font-semibold">{{ web_user.hero_points|default:"0" }} <span class="text-gray-500 font-normal">Hero Points</span></span>
-      <span class="text-white font-semibold">Level {{ web_user.web_level|default:"1" }} <span class="text-gray-500 font-normal">/ {{ web_user.web_xp|default:"0" }} XP</span></span>
+    <div class="ql-profile-stats flex flex-wrap gap-4 text-sm border-t border-neutral-800 pt-4 items-center">
+      <span class="ql-profile-stat text-white font-semibold">{{ web_user.post_count|default:"0" }} <span class="ql-profile-stat-label text-gray-500 font-normal">Posts</span></span>
+      <span class="ql-profile-stat text-white font-semibold">{{ web_user.follower_count|default:"0" }} <span class="ql-profile-stat-label text-gray-500 font-normal">Followers</span></span>
+      <span class="ql-profile-stat text-white font-semibold">{{ web_user.following_count|default:"0" }} <span class="ql-profile-stat-label text-gray-500 font-normal">Following</span></span>
+      <span class="ql-profile-stat text-white font-semibold">{{ web_user.hero_points|default:"0" }} <span class="ql-profile-stat-label text-gray-500 font-normal">Hero Points</span></span>
+      <span class="ql-profile-stat text-white font-semibold">Level {{ web_user.web_level|default:"1" }} <span class="ql-profile-stat-label text-gray-500 font-normal">/ {{ web_user.web_xp|default:"0" }} XP</span></span>
       <!-- Legacy Rank badge -->
       {% with t=web_user.legacy_tier|default:1 s=web_user.legacy_score|default:0 %}
-      <a href="{% url 'questlog_web_legacy' %}" class="flex items-center gap-1.5 hover:opacity-80 transition" title="Your Legacy Rank">
+      <a href="{% url 'questlog_web_legacy' %}" class="ql-profile-stat ql-profile-legacy flex items-center gap-1.5 hover:opacity-80 transition" title="Your Legacy Rank">
         {% if t == 1 %}<img src="{% static 'img/legacy/Common.png' %}"    alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-gray-400">{{ s }}</span><span class="text-gray-500 font-normal">Wanderer points</span>
         {% elif t == 2 %}<img src="{% static 'img/legacy/Rare.png' %}"    alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-blue-400">{{ s }}</span><span class="text-gray-500 font-normal">Ranger points</span>
         {% elif t == 3 %}<img src="{% static 'img/legacy/Epic.png' %}"    alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-purple-400">{{ s }}</span><span class="text-gray-500 font-normal">Warden points</span>
@@ -76,7 +78,7 @@
   </div>
 
   <!-- Tab bar -->
-  <div class="flex gap-1 mb-5 overflow-x-auto bg-neutral-900/50 border border-neutral-800 rounded-xl p-1">
+  <div class="ql-profile-tabs flex gap-1 mb-5 overflow-x-auto bg-neutral-900/50 border border-neutral-800 rounded-xl p-1">
     <button @click="tab='overview'; history.replaceState(null,'',location.pathname)"
             :class="tab==='overview' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
             class="flex-1 py-2 rounded-lg text-sm font-semibold transition">
@@ -139,7 +141,7 @@
         {% if playstyle_list %}
         <div class="flex items-center gap-2">
           <i class="fas fa-gamepad text-indigo-400 text-xs w-4 flex-shrink-0"></i>
-          <div class="flex flex-wrap gap-1">
+          <div class="ql-profile-tags flex flex-wrap gap-1">
             {% for s in playstyle_list %}
             <span class="px-2 py-0.5 bg-indigo-900/30 text-indigo-300 text-xs rounded">{{ s }}</span>
             {% endfor %}
@@ -149,7 +151,7 @@
         {% if gaming_platforms_list %}
         <div class="flex items-center gap-2">
           <i class="fas fa-desktop text-gray-500 text-xs w-4"></i>
-          <div class="flex flex-wrap gap-1">
+          <div class="ql-profile-tags flex flex-wrap gap-1">
             {% for p in gaming_platforms_list %}
             <span class="px-2 py-0.5 bg-neutral-700 text-gray-300 text-xs rounded">{{ p }}</span>
             {% endfor %}
@@ -159,7 +161,7 @@
         {% if favorite_genres_list %}
         <div class="flex items-center gap-2">
           <i class="fas fa-tag text-gray-500 text-xs w-4"></i>
-          <div class="flex flex-wrap gap-1">
+          <div class="ql-profile-tags flex flex-wrap gap-1">
             {% for g in favorite_genres_list %}
             <span class="px-2 py-0.5 bg-indigo-900/40 text-indigo-300 text-xs rounded">{{ g }}</span>
             {% endfor %}
@@ -192,21 +194,14 @@
         <button @click="tab='connected'; history.replaceState(null,'',location.pathname+'#connected')"
                 class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg transition">Manage</button>
       </div>
-      <div class="flex flex-wrap gap-2">
-        {% if web_user.steam_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-blue-900/30 border border-blue-800/40 rounded-lg text-xs text-blue-300"><i class="fab fa-steam"></i>Steam</span>{% endif %}
-        {% if web_user.discord_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-indigo-900/30 border border-indigo-800/40 rounded-lg text-xs text-indigo-300"><i class="fab fa-discord"></i>Discord</span>{% endif %}
-        {% if web_user.fluxer_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-purple-900/30 border border-purple-800/40 rounded-lg text-xs text-purple-300"><span class="font-bold">F</span>Fluxer</span>{% endif %}
-        {% if web_user.matrix_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-teal-900/30 border border-teal-800/40 rounded-lg text-xs text-teal-300"><i class="fas fa-comment-dots"></i>QuestChat</span>{% endif %}
-        {% if web_user.twitch_username %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-purple-900/30 border border-purple-800/40 rounded-lg text-xs text-purple-300"><i class="fab fa-twitch"></i>Twitch</span>{% endif %}
-        {% if not web_user.steam_id and not web_user.discord_id and not web_user.fluxer_id %}<p class="text-gray-600 text-xs">No accounts connected yet. <button @click="tab='connected'" class="text-indigo-400 hover:underline">Connect one</button></p>{% endif %}
-      </div>
-      <div class="flex flex-wrap gap-2">
-        {% if web_user.steam_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-blue-900/30 border border-blue-800/40 rounded-lg text-xs text-blue-300"><i class="fab fa-steam"></i>Steam</span>{% endif %}
-        {% if web_user.discord_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-indigo-900/30 border border-indigo-800/40 rounded-lg text-xs text-indigo-300"><i class="fab fa-discord"></i>Discord</span>{% endif %}
-        {% if web_user.fluxer_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-purple-900/30 border border-purple-800/40 rounded-lg text-xs text-purple-300"><span class="font-bold">F</span>Fluxer</span>{% endif %}
-        {% if web_user.matrix_id %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-teal-900/30 border border-teal-800/40 rounded-lg text-xs text-teal-300"><i class="fas fa-comment-dots"></i>QuestChat</span>{% endif %}
-        {% if web_user.twitch_username %}<span class="flex items-center gap-1.5 px-2.5 py-1 bg-purple-900/30 border border-purple-800/40 rounded-lg text-xs text-purple-300"><i class="fab fa-twitch"></i>Twitch</span>{% endif %}
-        {% if not web_user.steam_id and not web_user.discord_id and not web_user.fluxer_id %}<p class="text-gray-600 text-xs">No accounts connected yet. <button @click="tab='connected'" class="text-indigo-400 hover:underline">Connect one</button></p>{% endif %}
+      <div class="ql-profile-links flex flex-wrap gap-2">
+        {% for account in connected_account_summary %}
+        <span class="flex items-center gap-1.5 px-2.5 py-1 bg-neutral-800 border border-neutral-700 rounded-lg text-xs text-gray-300">
+          {% if account.icon_class %}<i class="{{ account.icon_class }}"></i>{% else %}<strong>{{ account.icon_text }}</strong>{% endif %}{{ account.name }}
+        </span>
+        {% empty %}
+        <p class="text-gray-600 text-xs">No accounts connected yet. <button @click="tab='connected'" class="text-indigo-400 hover:underline">Connect one</button></p>
+        {% endfor %}
       </div>
     </div>
 
@@ -410,7 +405,7 @@
               <i class="fas fa-envelope text-indigo-400 text-xs"></i>
               Allow other users to message me
             </p>
-            <p class="text-gray-500 text-xs mt-0.5">Lets mutual follows send you encrypted site DMs. <a href="/messages/" class="text-indigo-400 hover:underline">Open Messages</a></p>
+            <p class="text-gray-500 text-xs mt-0.5">Lets friends (mutual follows) send you site DMs. E2EE can be enabled per conversation. <a href="/messages/" class="text-indigo-400 hover:underline">Open Messages</a></p>
           </div>
         </label>
         {% if web_user.is_hero %}
@@ -561,7 +556,51 @@
 
     <!-- Connected Accounts -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-5">
-      <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3"><i class="fas fa-link text-indigo-400 mr-1"></i>Connected Accounts</h3>
+      <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider"><i class="fas fa-link text-indigo-400 mr-1"></i>Connected Accounts</h3>
+      <p class="text-xs text-gray-500 mt-1 mb-5">Your QuestLog is the main account. These connections bring in the games, communities, or channels you choose.</p>
+
+      <div class="ql-connection-groups">
+        {% for group in connected_account_groups %}
+        <section>
+          <div class="ql-connection-group-head">
+            <h3>{{ group.label }}</h3>
+            <p>{{ group.description }}</p>
+          </div>
+          <div class="ql-connection-list">
+            {% for account in group.accounts %}
+              {% include "questlog_web/partials/connected_account_card.html" with account=account %}
+            {% endfor %}
+          </div>
+        </section>
+        {% endfor %}
+      </div>
+
+      <section class="ql-community-links">
+        <div class="ql-community-links-head">
+          <h3>Community links</h3>
+          <p>These are links shown on your profile. They do not sign in, sync data, or connect an account.</p>
+        </div>
+        <div class="ql-community-link-grid">
+          <div class="ql-community-link-card">
+            <header><i class="fas fa-paw"></i><strong>Stoat invite</strong></header>
+            <input type="url" id="stoatInviteInput" value="{{ web_user.revolt_url|default:'' }}" placeholder="https://stoat.gg/invite/...">
+            <div class="ql-community-link-actions">
+              <button data-csp-click="saveCommunityLink('revolt_url', 'stoatInviteInput', this)">Save link</button>
+              {% if web_user.revolt_url %}<button class="remove" data-csp-click="clearCommunityLink('revolt_url', 'stoatInviteInput', this)">Remove</button>{% endif %}
+            </div>
+          </div>
+          <div class="ql-community-link-card">
+            <header><i class="fas fa-leaf"></i><strong>Root invite</strong></header>
+            <input type="url" id="rootInviteInput" value="{{ web_user.root_url|default:'' }}" placeholder="https://rootapp.gg/invite/...">
+            <div class="ql-community-link-actions">
+              <button data-csp-click="saveCommunityLink('root_url', 'rootInviteInput', this)">Save link</button>
+              {% if web_user.root_url %}<button class="remove" data-csp-click="clearCommunityLink('root_url', 'rootInviteInput', this)">Remove</button>{% endif %}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {% comment %}Legacy hard-coded account list retained temporarily for migration reference.
       <div class="space-y-2">
         <!-- Steam -->
         <div class="bg-neutral-800/50 rounded-lg overflow-hidden">
@@ -669,27 +708,6 @@
           <a href="{% url 'questlog_web_fluxer_link' %}" class="text-xs bg-purple-700 hover:bg-purple-600 text-white px-3 py-1.5 rounded-lg transition">Connect</a>
           {% endif %}
         </div>
-        <!-- Matrix / QuestChat -->
-        <div class="flex items-center justify-between p-3 bg-neutral-800/50 rounded-lg">
-          <div class="flex items-center gap-3">
-            <i class="fas fa-comment-dots text-xl text-teal-400"></i>
-            <div>
-              <p class="text-white text-sm font-medium">QuestChat (Matrix)</p>
-              {% if web_user.matrix_id %}<p class="text-xs text-gray-400">{{ web_user.matrix_id }}</p>{% else %}<p class="text-xs text-gray-500">Not connected</p>{% endif %}
-            </div>
-          </div>
-          {% if web_user.matrix_id %}
-          <div class="flex items-center gap-3">
-            <span class="text-green-400 text-xs"><i class="fas fa-check-circle mr-1"></i>Connected</span>
-            <form method="post" action="{% url 'questlog_web_matrix_unlink' %}" data-confirm="Disconnect QuestChat account?" class="inline">
-              {% csrf_token %}
-              <button type="submit" class="text-red-400 hover:text-red-300 text-xs font-medium transition">Disconnect</button>
-            </form>
-          </div>
-          {% else %}
-          <a href="{% url 'questlog_web_matrix_link' %}" class="text-xs bg-teal-700 hover:bg-teal-600 text-white px-3 py-1.5 rounded-lg transition">Connect</a>
-          {% endif %}
-        </div>
         <!-- Stoat -->
         <div class="bg-neutral-800/50 rounded-lg overflow-hidden">
           <div class="flex items-center justify-between p-3">
@@ -732,7 +750,7 @@
           </div>
           <div class="border-t border-neutral-700/50 px-4 py-3 bg-neutral-900/30">
             <input type="url" id="rootInviteInput" value="{{ web_user.root_url|default:'' }}"
-                   placeholder="https://rootapp.io/invite/..."
+                   placeholder="https://rootapp.gg/invite/..."
                    class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-rose-500 focus:outline-none">
             <button data-csp-click="saveCommunityLink('root_url', 'rootInviteInput', this)"
                     class="mt-2 text-xs bg-rose-600/30 hover:bg-rose-600/50 text-rose-300 border border-rose-700/50 px-3 py-1.5 rounded-lg transition">Save</button>
@@ -843,6 +861,7 @@
           {% endif %}
         {% endif %}
       </div>
+      {% endcomment %}
 
       {% if user_communities|length >= 1 %}
       <!-- Primary Community picker -->
@@ -1254,6 +1273,7 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ block.super }}
 {{ playstyle_list|default:"[]"|json_script:"profile-playstyle-data" }}
 {{ gaming_platforms_list|default:"[]"|json_script:"profile-platforms-data" }}
 {{ favorite_genres_list|default:"[]"|json_script:"profile-genres-data" }}
@@ -1465,11 +1485,21 @@
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({[field]: val || null}),
       });
-      const d = await res.json();
-      btn.textContent = d.id ? 'Saved!' : 'Failed';
-      setTimeout(() => { btn.textContent = 'Save'; btn.disabled = false; }, 1500);
+      const contentType = res.headers.get('content-type') || '';
+      const d = contentType.includes('application/json') ? await res.json() : {};
+      if (res.ok && d.success) {
+        btn.textContent = 'Saved!';
+        btn.classList.remove('text-red-400');
+        setTimeout(() => { btn.textContent = 'Save'; btn.disabled = false; }, 1500);
+      } else {
+        btn.textContent = d.error || `Could not save (${res.status})`;
+        btn.classList.add('text-red-400');
+        btn.disabled = false;
+      }
     } catch(e) {
-      btn.textContent = 'Error'; btn.disabled = false;
+      btn.textContent = 'Network error  -  try again';
+      btn.classList.add('text-red-400');
+      btn.disabled = false;
     }
   };
   window.clearCommunityLink = async function(field, inputId, btn) {

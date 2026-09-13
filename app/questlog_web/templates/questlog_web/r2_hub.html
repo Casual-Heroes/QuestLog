@@ -1,101 +1,34 @@
 {% extends "questlog_web/base_web.html" %}
-{% load static %}
-{% block title %}Remnant 2 Hub | QuestLog{% endblock %}
+{% block title %}Remnant 2 Is Returning | QuestLog{% endblock %}
+{% block og_title %}Remnant 2 Is Returning to QuestLog{% endblock %}
+{% block og_description %}QuestLog is rebuilding Remnant 2 builds and journeys around a refreshed game-data and image set.{% endblock %}
 
 {% block web_content %}
-<div class="max-w-4xl mx-auto px-3 py-6">
+<main class="mx-auto max-w-6xl px-4 py-8 text-white sm:px-6 sm:py-12">
+  <div class="flex items-center gap-2 text-xs text-neutral-300"><a href="/soulslike/" class="hover:text-white">SoulsLike Hub</a><span>/</span><span class="text-white">Remnant 2</span></div>
 
-  <!-- Breadcrumb -->
-  <div class="flex items-center gap-2 text-xs text-gray-600 mb-4">
-    <a href="/soulslike/" class="hover:text-gray-400 transition">SoulsLike Hub</a>
-    <span>/</span>
-    <span class="text-gray-400">Remnant 2</span>
-  </div>
-
-  <!-- Header -->
-  <div class="flex items-start justify-between mb-6">
-    <div>
-      <h1 class="text-2xl font-black text-white flex items-center gap-3">
-        <span class="text-2xl">🌀</span> Remnant 2
-      </h1>
-      <p class="text-gray-500 text-sm mt-1">Run tracker - persistent manifest - community runs</p>
+  <section class="relative mt-5 overflow-hidden rounded-3xl border border-cyan-900/60 bg-neutral-950 px-6 py-10 sm:px-10 sm:py-14">
+    <div class="pointer-events-none absolute -right-24 -top-32 h-80 w-80 rounded-full bg-cyan-700/15 blur-3xl"></div>
+    <div class="relative max-w-3xl">
+      <span class="inline-flex rounded-full border border-cyan-700/60 bg-cyan-950/50 px-3 py-1 text-[10px] font-black uppercase tracking-[.16em] text-cyan-200">Data rebuild underway</span>
+      <h1 class="mt-5 text-4xl font-black leading-tight text-white sm:text-6xl">Remnant 2 is returning to QuestLog.</h1>
+      <p class="mt-5 max-w-2xl text-sm leading-7 text-neutral-200 sm:text-base">We are rebuilding the planner and game database around a refreshed extraction and original image set. Existing public builds and journeys remain part of the community while the new data is prepared.</p>
+      <div class="mt-7 flex flex-wrap gap-3">
+        <a href="/soulslike/builds/?game=remnant_2" class="rounded-xl bg-cyan-500 px-5 py-3 text-sm font-black text-neutral-950 hover:bg-cyan-400"><i class="fas fa-shield-halved mr-2" aria-hidden="true"></i>Community Builds{% if legacy_counts.builds %} · {{ legacy_counts.builds }}{% endif %}</a>
+        <a href="/soulslike/community-runs/?game=remnant_2" class="rounded-xl border border-neutral-600 bg-neutral-900 px-5 py-3 text-sm font-black text-white hover:border-cyan-500"><i class="fas fa-route mr-2 text-cyan-300" aria-hidden="true"></i>Community Journeys{% if legacy_counts.journeys %} · {{ legacy_counts.journeys }}{% endif %}</a>
+      </div>
     </div>
-    <div class="flex gap-2">
-      <a href="/soulslike/r2/runs/" class="px-4 py-2 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded-lg transition">
-        <i class="fas fa-play mr-1"></i>My Runs
-      </a>
+  </section>
+
+  <section class="mt-10" aria-labelledby="r2-return-plan">
+    <p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-300">One shared QuestLog standard</p>
+    <h2 id="r2-return-plan" class="mt-2 text-3xl font-black text-white">What comes back with it</h2>
+    <div class="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><i class="fas fa-database text-cyan-300" aria-hidden="true"></i><h3 class="mt-3 font-black text-white">Game Database</h3><p class="mt-2 text-xs leading-5 text-neutral-300">Archetypes, weapons, mods, mutators, armor, rings, relics, traits, prisms, bosses, and their real relationships.</p></article>
+      <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><i class="fas fa-hammer text-violet-300" aria-hidden="true"></i><h3 class="mt-3 font-black text-white">Shared Builder</h3><p class="mt-2 text-xs leading-5 text-neutral-300">The same Build Planner structure used by every supported QuestLog SoulsLike.</p></article>
+      <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><i class="fas fa-route text-emerald-300" aria-hidden="true"></i><h3 class="mt-3 font-black text-white">Journeys</h3><p class="mt-2 text-xs leading-5 text-neutral-300">Builds, worlds, bosses, discoveries, deaths, sessions, and revisions kept together.</p></article>
+      <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><i class="fas fa-image text-amber-300" aria-hidden="true"></i><h3 class="mt-3 font-black text-white">Original Images</h3><p class="mt-2 text-xs leading-5 text-neutral-300">A clean media set supplied for the rebuilt catalog instead of reusing the retired presentation.</p></article>
     </div>
-  </div>
-
-  <!-- Stats grid -->
-  <div class="grid grid-cols-3 lg:grid-cols-5 gap-2 mb-6">
-    {% for label, val, color in stats_list %}
-    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-3 text-center">
-      <div class="text-lg font-black {{ color }}">{{ val }}</div>
-      <div class="text-[10px] text-gray-500 uppercase tracking-wider mt-0.5">{{ label }}</div>
-    </div>
-    {% endfor %}
-  </div>
-
-  <!-- Feature cards -->
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-
-    <!-- Builder temporarily offline while its image set is replaced. -->
-    <div class="block bg-neutral-900 border border-neutral-800 rounded-2xl p-5 opacity-75">
-      <div class="text-2xl mb-3">🧬</div>
-      <h2 class="text-gray-300 font-bold text-base mb-1">Build Planner</h2>
-      <p class="text-gray-500 text-xs">Temporarily offline while we replace its image library with original or licensed artwork.</p>
-      <div class="mt-3 text-gray-600 text-xs font-semibold">Rebuild in progress</div>
-    </div>
-
-    <!-- Run Tracker -->
-    <a href="/soulslike/r2/runs/" class="block bg-neutral-900 border border-green-900/40 hover:border-green-600/60 rounded-2xl p-5 transition group">
-      <div class="text-2xl mb-3">🗺</div>
-      <h2 class="text-white font-bold text-base mb-1 group-hover:text-green-300 transition">Run Tracker</h2>
-      <p class="text-gray-500 text-xs">Track bosses and items per run. Import from previous runs - your manifest grows forever.</p>
-      <div class="mt-3 text-green-500 text-xs font-semibold">Start a Run -></div>
-    </a>
-
-    <!-- Guides (reuse sl_guides with game filter) -->
-    <a href="/soulslike/guides/?game=remnant2" class="block bg-neutral-900 border border-amber-900/40 hover:border-amber-600/60 rounded-2xl p-5 transition group">
-      <div class="text-2xl mb-3">📖</div>
-      <h2 class="text-white font-bold text-base mb-1 group-hover:text-amber-300 transition">Guides</h2>
-      <p class="text-gray-500 text-xs">Community-written guides for builds, strategies, and world navigation.</p>
-      <div class="mt-3 text-amber-500 text-xs font-semibold">Browse Guides -></div>
-    </a>
-  </div>
-
-  <!-- Recent public runs -->
-  {% if recent_runs %}
-  <div class="mb-2">
-    <h2 class="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">
-      <i class="fas fa-globe mr-1"></i>Recent Community Runs
-    </h2>
-    <div class="space-y-2">
-      {% for run in recent_runs %}
-      <a href="/soulslike/r2/runs/{{ run.token }}/" class="flex items-center gap-3 bg-neutral-900 border border-neutral-800 hover:border-neutral-600 rounded-xl px-4 py-3 transition group">
-        <div class="w-7 h-7 rounded-full bg-neutral-700 flex-shrink-0 overflow-hidden">
-          {% if run.avatar %}
-          <img src="{{ run.avatar }}" class="w-full h-full object-cover" alt="" loading="lazy">
-          {% else %}
-          <div class="w-full h-full flex items-center justify-center text-gray-500 text-xs">{{ run.username|first|upper }}</div>
-          {% endif %}
-        </div>
-        <div class="flex-1 min-w-0">
-          <span class="text-white text-sm font-semibold group-hover:text-purple-300 transition truncate block">{{ run.name }}</span>
-          <span class="text-gray-500 text-[11px]">by {{ run.username }} - {{ run.run_type }}</span>
-        </div>
-        <div class="flex items-center gap-3 text-[11px] text-gray-500 flex-shrink-0">
-          {% if run.is_hardcore %}<span class="text-red-400 font-bold text-[10px]">HC</span>{% endif %}
-          <span><i class="fas fa-skull text-[9px] mr-0.5"></i>{{ run.deaths }}</span>
-          <span><i class="fas fa-dragon text-[9px] mr-0.5"></i>{{ run.bosses_killed }}</span>
-          {% if run.is_active %}<span class="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse"></span>{% endif %}
-        </div>
-      </a>
-      {% endfor %}
-    </div>
-  </div>
-  {% endif %}
-
-</div>
+  </section>
+</main>
 {% endblock %}

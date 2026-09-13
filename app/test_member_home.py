@@ -246,9 +246,9 @@ class GuestHomeTests(SimpleTestCase):
             'server_indie_spotlight': None,
         })
 
-        self.assertIn('Built for adults who still game', html)
+        self.assertIn('Your games. One QuestLog.', html)
         self.assertIn('What are you playing?', html)
-        self.assertIn('QuestLog turns a game into a useful home.', html)
+        self.assertIn('Start with a game. Go somewhere useful.', html)
         self.assertIn('data-steam-id="1245620"', html)
         self.assertIn('function coverForGame(game)', html)
         self.assertNotIn('No Algorithm', html)
@@ -306,13 +306,12 @@ class MarketingLandingTests(SimpleTestCase):
             'server_indie_spotlight': None,
         })
 
-        self.assertIn('Aging, But Still Looting.', html)
-        self.assertIn('Your games finally have a home.', html)
+        self.assertIn('Your games. One QuestLog.', html)
+        self.assertIn('Your games. Your builds.', html)
         self.assertIn('What are you playing?', html)
         self.assertIn('Meet gamers, not an algorithm.', html)
         self.assertIn('Bring your QuestLog to your stream.', html)
-        self.assertIn('We live on Discord', html)
-        self.assertIn('Indie Heroes', html)
+        self.assertIn('This is a community', html)
         self.assertNotIn('Early Access', html)
         self.assertNotIn('Explore the Network', html)
         self.assertNotIn('We live on Fluxer', html)

@@ -43,8 +43,7 @@
   };
 
   function csrfToken() {
-    var match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
-    return match ? decodeURIComponent(match[1]) : '';
+    return getCSRFToken();
   }
 
   function secureFetch(url, options) {

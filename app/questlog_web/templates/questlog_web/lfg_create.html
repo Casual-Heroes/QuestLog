@@ -178,6 +178,20 @@
       <p class="text-xs text-gray-500 mt-1">Add an invite link so players in other servers can join yours directly from the broadcast embed</p>
     </div>
 
+    {% if lfg_communities %}
+    <div class="bg-neutral-900/50 border border-neutral-800 rounded-xl p-4">
+      <label for="communityId" class="text-sm text-gray-300 mb-2 block">Home community <span class="text-xs font-normal text-gray-500">Optional</span></label>
+      <select id="communityId" name="community_id"
+              class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2.5 text-white text-sm focus:border-green-500 focus:outline-none">
+        <option value="">No home community</option>
+        {% for community in lfg_communities %}
+        <option value="{{ community.id }}" {% if community.selected %}selected{% endif %}>{{ community.name }} · {{ community.platform|title }}</option>
+        {% endfor %}
+      </select>
+      <p class="text-xs text-gray-500 mt-2">This chooses where the LFG lives. QuestLog uses that community's bot first, then its saved LFG webhook if needed.</p>
+    </div>
+    {% endif %}
+
     <!-- QuestLog Network broadcast opt-in -->
     <div class="bg-neutral-800 border border-purple-700/40 rounded-xl p-4">
       <label class="flex items-start gap-3 cursor-pointer">
@@ -186,11 +200,11 @@
         <div>
           <span class="text-white font-medium flex items-center gap-2">
             <i class="fas fa-satellite-dish text-purple-400"></i>
-            Broadcast to QuestLog Network
+            Also broadcast to QuestLog Network
           </span>
           <p class="text-gray-400 text-xs mt-0.5">
-            Announce this LFG to all communities subscribed to the QuestLog Network.
-            Your group will appear in their Fluxer and Discord servers automatically.
+            Send this LFG to communities subscribed to this game through a configured bot or LFG webhook.
+            Your home community receives it only once.
           </p>
         </div>
       </label>
@@ -222,7 +236,8 @@ const BUILTIN_GAME_IDENTIFIERS = {
   pantheon:  ['pantheon', 'pantheon: rise of the fallen'],
   gw2:       ['guild wars 2', 'gw2'],
   eso:       ['elder scrolls online', 'eso', 'teso'],
-  // Survival - custom role schema (Combat/Gatherer/Breeder/Builder)
+  // Survival - game questions remain available as a compatibility fallback.
+  // Canonical QuestLog schemas decide whether a game actually has roster slots.
   palworld:  ['palworld', 'pal world'],
   enshrouded:['enshrouded'],
   vrising:   ['v rising', 'vrising'],
@@ -324,36 +339,6 @@ const GAME_TEMPLATES = {
     { name: 'Experience', choices: ['New/Learning','Casual','Experienced','Hardcore'] },
     { name: 'Server Type', multi: true, maxSelections: 5, choices: ['PvE','PvP','PvE-C','Modded','Official','Private','Hardcore','Community/Social','Roleplay','Boosted Rates','Open Join','Vanilla','No Wipe','Seasonal Wipe'] },
     { name: 'Server Info', freetext: true },
-  ],
-  palworld: [
-    { name: 'Platform', choices: ['PC','Xbox','PlayStation','Cross-platform'] },
-    { name: 'Experience', choices: ['New/Learning','Casual','Experienced','Hardcore'] },
-    { name: 'Server Type', multi: true, maxSelections: 5, choices: ['PvE','PvP','PvE-C','Modded','Official','Private','Hardcore','Community/Social','Roleplay','Boosted Rates','Open Join','Vanilla','No Wipe','Seasonal Wipe'] },
-    { name: 'Server Info', freetext: true, choices: [] },
-  ],
-  enshrouded: [
-    { name: 'Platform', choices: ['PC','Xbox','PlayStation','Cross-platform'] },
-    { name: 'Experience', choices: ['New/Learning','Casual','Experienced','Hardcore'] },
-    { name: 'Server Type', multi: true, maxSelections: 5, choices: ['PvE','PvP','PvE-C','Modded','Official','Private','Hardcore','Community/Social','Roleplay','Boosted Rates','Open Join','Vanilla','No Wipe','Seasonal Wipe'] },
-    { name: 'Server Info', freetext: true, choices: [] },
-  ],
-  vrising: [
-    { name: 'Platform', choices: ['PC','PlayStation','Cross-platform'] },
-    { name: 'Experience', choices: ['New/Learning','Casual','Experienced','Hardcore'] },
-    { name: 'Server Type', multi: true, maxSelections: 5, choices: ['PvE','PvP','PvE-C','Modded','Official','Private','Hardcore','Community/Social','Roleplay','Boosted Rates','Open Join','Vanilla','No Wipe','Seasonal Wipe'] },
-    { name: 'Server Info', freetext: true, choices: [] },
-  ],
-  valheim: [
-    { name: 'Platform', choices: ['PC','Xbox','Cross-platform'] },
-    { name: 'Experience', choices: ['New/Learning','Casual','Experienced','Hardcore'] },
-    { name: 'Server Type', multi: true, maxSelections: 5, choices: ['PvE','PvP','PvE-C','Modded','Official','Private','Hardcore','Community/Social','Roleplay','Boosted Rates','Open Join','Vanilla','No Wipe','Seasonal Wipe'] },
-    { name: 'Server Info', freetext: true, choices: [] },
-  ],
-  rust: [
-    { name: 'Platform', choices: ['PC','Xbox','PlayStation','Cross-platform'] },
-    { name: 'Experience', choices: ['New/Learning','Casual','Experienced','Hardcore'] },
-    { name: 'Server Type', multi: true, maxSelections: 5, choices: ['PvE','PvP','PvE-C','Modded','Official','Private','Hardcore','Community/Social','Roleplay','Boosted Rates','Open Join','Vanilla','No Wipe','Seasonal Wipe'] },
-    { name: 'Server Info', freetext: true, choices: [] },
   ],
 };
 
@@ -625,7 +610,8 @@ const DEFAULT_ROLE_SCHEMA = [
   {slot: 'support', label: 'Support', color: 'yellow', icon: 'music'},
 ];
 
-// Survival games share the same role schema
+// Palworld-only emergency fallback when the canonical schema API is unavailable.
+// Other survival games intentionally do not inherit Palworld's Breeder role.
 const SURVIVAL_ROLE_SCHEMA = [
   {slot: 'tank',    label: 'Combat',   color: 'orange', icon: 'fist-raised'},
   {slot: 'dps',     label: 'Gatherer', color: 'yellow', icon: 'leaf'},
@@ -633,16 +619,11 @@ const SURVIVAL_ROLE_SCHEMA = [
   {slot: 'support', label: 'Builder',  color: 'cyan',   icon: 'hammer'},
 ];
 
-const GAME_ROLE_SCHEMAS = {
-  palworld:   SURVIVAL_ROLE_SCHEMA,
-  enshrouded: SURVIVAL_ROLE_SCHEMA,
-  valheim:    SURVIVAL_ROLE_SCHEMA,
-  rust:       SURVIVAL_ROLE_SCHEMA,
-  vrising:    SURVIVAL_ROLE_SCHEMA,
-};
-
 // Games that hide the role composition section entirely (no slot system makes sense)
-const NO_ROLES = ['diablo', 'poe', 'grimdawn', 'cod', 'battlefield'];
+const NO_ROLES = [
+  'diablo', 'poe', 'grimdawn', 'cod', 'battlefield',
+  'enshrouded', 'vrising', 'valheim', 'rust',
+];
 
 let currentRoleSchema = DEFAULT_ROLE_SCHEMA;
 
@@ -658,7 +639,10 @@ const ROLE_COLOR_CLASSES = {
   gray:   {text: 'text-gray-400',   border: 'border-gray-700'},
 };
 
-const SCHEMA_SLOT_DEFAULTS = {tank: 1, healer: 1, dps: 3, support: 1};
+const SCHEMA_SLOT_DEFAULTS = {
+  default:  {tank: 1, healer: 1, dps: 3, support: 0},
+  survival: {tank: 2, healer: 1, dps: 2, support: 1},
+};
 let _lastRenderedSchema = null;
 
 function renderRoleSchemaInputs() {
@@ -666,12 +650,14 @@ function renderRoleSchemaInputs() {
   if (!grid) return;
   const schemaChanged = currentRoleSchema !== _lastRenderedSchema;
   _lastRenderedSchema = currentRoleSchema;
-  const schemaDefaults = SCHEMA_SLOT_DEFAULTS;
+  const schemaDefaults = currentRoleSchema === SURVIVAL_ROLE_SCHEMA
+    ? SCHEMA_SLOT_DEFAULTS.survival
+    : SCHEMA_SLOT_DEFAULTS.default;
   grid.innerHTML = currentRoleSchema.map(r => {
     const colors = ROLE_COLOR_CLASSES[r.color] || ROLE_COLOR_CLASSES.gray;
     // Only reuse current value if schema hasn't changed; otherwise use per-schema defaults
     const existing = !schemaChanged ? document.getElementById(r.slot + 'Needed') : null;
-    const val = existing ? existing.value : (schemaDefaults[r.slot] ?? 1);
+    const val = existing ? existing.value : (r.capacity ?? schemaDefaults[r.slot] ?? 1);
     return `<div>
       <label class="text-sm text-gray-300 mb-2 block">
         <i class="fas fa-${escapeHtml(r.icon)} ${colors.text} mr-1"></i>${escapeHtml(r.label)}
@@ -699,6 +685,8 @@ function detectGameType(name) {
 const SURVIVAL_GAME_TYPES = new Set(['palworld','enshrouded','vrising','valheim','rust']);
 
 let currentGameType = null;
+let currentCanonicalSchema = null;
+let currentCanonicalGameKey = null;
 let conditionalSelects = {}; // cache of custom select instances for conditional fields
 
 // ─── Profile game quick-select ───────────────────────────────────────────────
@@ -717,15 +705,8 @@ _runOnReady(function() {
     const searchEl = document.getElementById('gameSearch');
     if (searchEl) searchEl.value = name;
     selectGame({name, id: '', cover_url: '', platforms: ''});
-    try {
-      const res = await fetch(`/api/igdb/search/?q=${encodeURIComponent(name)}&limit=3`);
-      const data = await res.json();
-      const games = data.games || [];
-      const exact = games.find(g => g.name.toLowerCase() === name.toLowerCase()) || games[0];
-      if (exact) {
-        selectGame({name: exact.name, id: String(exact.id || ''), cover_url: exact.cover_url || '', platforms: exact.platforms || ''});
-      }
-    } catch(e) { console.error('prefill_game IGDB fetch failed:', e); }
+    const resolved = await resolvePrefilledGame(name);
+    if (resolved) selectGame(resolved);
   })();
   {% endif %}
   const bar = document.getElementById('profileGameButtons');
@@ -809,6 +790,50 @@ async function searchGames(q) {
   }
 }
 
+async function resolvePrefilledGame(name) {
+  const normalized = name.trim().toLowerCase();
+  try {
+    const res = await fetch(`/api/igdb/search/?q=${encodeURIComponent(name)}&limit=8`);
+    if (res.ok) {
+      const data = await res.json();
+      const games = data.games || [];
+      const exact = games.find(g => (g.name || '').trim().toLowerCase() === normalized);
+      const usable = exact || games.find(g => g.cover_url) || games[0];
+      if (usable && usable.cover_url) {
+        return {
+          name: usable.name || name,
+          id: String(usable.id || ''),
+          steam_id: String(usable.steam_id || ''),
+          cover_url: usable.cover_url,
+          platforms: usable.platforms || '',
+        };
+      }
+    }
+  } catch (e) {
+    console.warn('QuestLog game catalog lookup failed:', e);
+  }
+
+  try {
+    const res = await fetch(`/api/steam/game-search/?q=${encodeURIComponent(name)}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const games = data.results || [];
+    const exact = games.find(g => (g.name || '').trim().toLowerCase() === normalized);
+    const usable = exact || games[0];
+    if (!usable) return null;
+    return {
+      name: usable.name || name,
+      id: '',
+      steam_id: String(usable.appid || ''),
+      cover_url: usable.header_url || usable.tiny_image || '',
+      platforms: 'PC',
+    };
+  } catch (e) {
+    console.warn('Steam artwork lookup failed:', e);
+    return null;
+  }
+}
+
 function renderGameResults(games, query) {
   const container = document.getElementById('gameSearchResults');
   container.innerHTML = '';
@@ -852,7 +877,7 @@ function selectGame(game) {
   document.getElementById('gameId').value = game.id || '';
   document.getElementById('gameImageUrl').value = game.cover_url || '';
   document.getElementById('gameSearch').value = game.name;
-  showSelectedPreview(game.name, game.cover_url || '', game.platforms || '');
+  showSelectedPreview(game.name, game.cover_url || '', game.platforms || '', game.steam_id || '');
   hideGameResults();
   updateGameSpecificOptions(game.name);
   // Fetch community ownership count for selected game
@@ -881,12 +906,23 @@ function setCustomGameName(name) {
   updateGameSpecificOptions(name);
 }
 
-function showSelectedPreview(name, imgUrl, platforms) {
+function showSelectedPreview(name, imgUrl, platforms, steamId) {
   document.getElementById('gameSelectedName').textContent = name;
   document.getElementById('gameSelectedPlatforms').textContent = platforms;
   const img = document.getElementById('gameSelectedImg');
   const placeholder = document.getElementById('gameSelectedImgPlaceholder');
   if (imgUrl) {
+    img.onerror = function() {
+      if (this.dataset.fallbackTried === '1') {
+        this.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+        return;
+      }
+      this.dataset.fallbackTried = '1';
+      this.src = '/api/library/cover-fallback/?name=' + encodeURIComponent(name)
+        + (steamId ? '&sid=' + encodeURIComponent(steamId) : '');
+    };
+    delete img.dataset.fallbackTried;
     img.src = imgUrl; img.classList.remove('hidden'); placeholder.classList.add('hidden');
   } else {
     img.classList.add('hidden'); placeholder.classList.remove('hidden');
@@ -969,13 +1005,59 @@ function _ffxivSetSummary(fieldId, text) {
 
 // ─── Game-specific options ────────────────────────────────────────────────────
 
-function updateGameSpecificOptions(gameName) {
+async function updateGameSpecificOptions(gameName) {
+  currentCanonicalSchema = null;
+  currentCanonicalGameKey = null;
+  const communityId = document.getElementById('communityId')?.value || '';
+  try {
+    const response = await fetch('/api/lfg/schema/?game_name=' + encodeURIComponent(gameName)
+      + (communityId ? '&community_id=' + encodeURIComponent(communityId) : ''), {credentials: 'same-origin'});
+    const data = await response.json();
+    if (response.ok && data.schema) {
+      currentCanonicalSchema = data.schema;
+      currentCanonicalGameKey = data.game_key;
+    }
+  } catch (error) {
+    console.warn('QuestLog LFG setup could not be loaded; using the legacy form fallback.', error);
+  }
+  renderGameSpecificOptions(gameName);
+}
+
+function _canonicalFieldToLegacy(field) {
+  const converted = {
+    key: field.key,
+    name: field.legacy_key || field.label,
+    choices: field.choices || [],
+    depends_on: field.depends_on || null,
+    exclude_same_as: field.exclude_same_as || null,
+    multi: field.input === 'multi_select',
+    maxSelections: field.max_selections || null,
+    freetext: ['text', 'number'].includes(field.input),
+    placeholder: field.placeholder || '',
+    ffxiv_job_picker: field.input === 'ffxiv_job',
+  };
+  return converted;
+}
+
+function _canonicalTemplates(schema) {
+  const converted = [...(schema.member_fields || []), ...(schema.group_fields || [])].map(_canonicalFieldToLegacy);
+  const names = Object.fromEntries(converted.map(field => [field.key, field.name]));
+  converted.forEach(field => {
+    if (field.depends_on) field.depends_on = names[field.depends_on] || field.depends_on;
+    if (field.exclude_same_as) field.exclude_same_as = names[field.exclude_same_as] || field.exclude_same_as;
+  });
+  return converted;
+}
+
+function renderGameSpecificOptions(gameName) {
   const section = document.getElementById('gameSpecificOptionsSection');
   const container = document.getElementById('gameSpecificOptions');
   conditionalSelects = {};
   currentGameType = detectGameType(gameName);
 
-  const templates = (currentGameType ? GAME_TEMPLATES[currentGameType] : null) || [];
+  const templates = currentCanonicalSchema
+    ? _canonicalTemplates(currentCanonicalSchema)
+    : ((currentGameType ? GAME_TEMPLATES[currentGameType] : null) || []);
 
   // Survival = any game whose template has a 'Server Type' field (DB-driven, no hardcoded list needed)
   const _isSurvivalGame = templates.some(f => f.name === 'Server Type');
@@ -1040,22 +1122,30 @@ function updateGameSpecificOptions(gameName) {
   container.innerHTML = html;
   section.classList.remove('hidden');
 
-  currentRoleSchema = DEFAULT_ROLE_SCHEMA;
+  const canonicalSlots = currentCanonicalSchema ? (currentCanonicalSchema.roster_slots || []) : null;
+  currentRoleSchema = canonicalSlots
+    ? canonicalSlots.map(slot => ({
+        slot: slot.legacy_slot || slot.slot,
+        label: slot.label,
+        color: slot.color || 'gray',
+        icon: slot.icon || 'user',
+        capacity: Number(slot.capacity || 0),
+      }))
+    : (currentGameType === 'palworld' ? SURVIVAL_ROLE_SCHEMA : DEFAULT_ROLE_SCHEMA);
   renderRoleSchemaInputs();
 
   const roleSection = document.getElementById('useRoles').closest('.bg-neutral-900\\/50');
-  if (NO_ROLES.includes(currentGameType)) {
+  if ((canonicalSlots && canonicalSlots.length === 0) || (!canonicalSlots && NO_ROLES.includes(currentGameType))) {
     // No-role ARPGs/FPS: hide role section entirely
     roleSection.classList.add('hidden');
     document.getElementById('useRoles').checked = false;
     document.getElementById('rolesContainer').classList.add('hidden');
     document.getElementById('groupSizeLabel').childNodes[0].textContent = 'Group Size ';
-  } else if (_isSurvivalGame) {
-    // Survival: auto-enable roles silently, hide the section (template handles role via Server Type)
-    roleSection.classList.add('hidden');
+  } else if (canonicalSlots && canonicalSlots.length) {
+    roleSection.classList.remove('hidden');
     document.getElementById('useRoles').checked = true;
     document.getElementById('rolesContainer').classList.remove('hidden');
-    document.getElementById('groupSizeLabel').childNodes[0].textContent = 'Server Size ';
+    document.getElementById('groupSizeLabel').childNodes[0].textContent = _isSurvivalGame ? 'Server Size ' : 'Group Size ';
   } else {
     roleSection.classList.remove('hidden');
     document.getElementById('groupSizeLabel').childNodes[0].textContent = 'Group Size ';
@@ -1088,26 +1178,6 @@ function updateGameSpecificOptions(gameName) {
       });
     }
 
-    if (!choices.length) { wrapper.classList.add('hidden'); return; }
-    wrapper.classList.remove('hidden');
-
-    const containerId = `opt_cs_container_${_fieldId(field.name)}`;
-    wrapper.innerHTML = `<div id="${containerId}"></div>`;
-    const items = [
-      { value: '', label: `Select ${field.name.toLowerCase()}...` },
-      ...choices.map(c => ({ value: c, label: c })),
-    ];
-    const inst = createCustomSelect({
-      container: `#${containerId}`,
-      name: `opt_${field.name}`,
-      label: field.name,
-      placeholder: `Select ${field.name.toLowerCase()}...`,
-      items,
-      selected: '',
-      color: 'green',
-      onSelect: (val) => { _setDataField(field.name, val); },
-    });
-    conditionalSelects[field.name] = inst;
   }
 }
 
@@ -1584,7 +1654,7 @@ function _updateConditionalCustomFields(parentName, parentVal, templates) {
     wrapper.innerHTML = `<div id="${containerId}"></div>`;
     const items = [
       { value: '', label: `Select ${field.name.toLowerCase()}...` },
-      ...choices.map(c => ({ value: c, label: c })),
+      ...choices.map(c => ({ value: typeof c === 'object' ? c.value : c, label: typeof c === 'object' ? (c.label || c.value) : c })),
     ];
     const inst = createCustomSelect({
       container: `#${containerId}`,
@@ -1696,7 +1766,6 @@ const voicePlatformSelect = createCustomSelect({
   items: [
     { value: '',          label: 'No Voice Chat' },
     { value: 'Discord',   label: 'Discord' },
-    { value: 'Matrix',    label: 'Matrix' },
     { value: 'Fluxer',    label: 'Fluxer' },
     { value: 'Stoat',     label: 'Stoat' },
     { value: 'Root',      label: 'Root' },
@@ -1736,10 +1805,13 @@ document.getElementById('createGroupForm').addEventListener('submit', async (e) 
   btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Creating...';
 
   const selections = collectSelections();
+  const broadcastChecked = Boolean(document.getElementById('broadcastNetwork')?.checked);
   // For survival games, Role is a sub-choice label (e.g. "Tank/Defender") - keep it in selections
   // so the browse/detail survival grid can bucket the creator correctly.
   // For MMOs (gw2/eso), Role is a generic tank/healer/dps/support - extract to selected_role.
-  const _submitTemplates = (currentGameType ? GAME_TEMPLATES[currentGameType] : null) || [];
+  const _submitTemplates = currentCanonicalSchema
+    ? _canonicalTemplates(currentCanonicalSchema)
+    : ((currentGameType ? GAME_TEMPLATES[currentGameType] : null) || []);
   const _submitIsSurvival = _submitTemplates.some(f => f.name === 'Server Type');
   let roleVal = null;
   if (!_submitIsSurvival) {
@@ -1758,6 +1830,8 @@ document.getElementById('createGroupForm').addEventListener('submit', async (e) 
     voice_platform: voicePlatformSelect.getValue() || null,
     voice_link:     document.getElementById('voiceLink').value || null,
     server_invite_link: (document.getElementById('serverInviteLink').value || '').trim() || null,
+    community_id:   document.getElementById('communityId')?.value || null,
+    broadcast_network: broadcastChecked,
     use_roles:      document.getElementById('useRoles').checked,
     selections:     selections,
     selected_role:  roleVal,
@@ -1770,25 +1844,14 @@ document.getElementById('createGroupForm').addEventListener('submit', async (e) 
   }
 
   if (formData.use_roles) {
-    if (_submitIsSurvival) {
-      // Survival: use fixed defaults, always send the survival schema
-      const d = SCHEMA_SLOT_DEFAULTS.survival;
-      formData.tanks_needed   = d.tank;
-      formData.healers_needed = d.healer;
-      formData.dps_needed     = d.dps;
-      formData.support_needed = d.support;
-      formData.role_schema    = currentRoleSchema;
-    } else {
-      formData.tanks_needed    = parseInt(document.getElementById('tankNeeded')?.value    || document.getElementById('tanksNeeded')?.value)    || 0;
-      formData.healers_needed  = parseInt(document.getElementById('healerNeeded')?.value  || document.getElementById('healersNeeded')?.value)  || 0;
-      formData.dps_needed      = parseInt(document.getElementById('dpsNeeded')?.value)    || 0;
-      formData.support_needed  = parseInt(document.getElementById('supportNeeded')?.value) || 0;
-      // Send role_schema only if it differs from the default (custom labels)
-      const isDefault = currentRoleSchema === DEFAULT_ROLE_SCHEMA ||
-        currentRoleSchema.every((r, i) => r.label === DEFAULT_ROLE_SCHEMA[i].label);
-      if (!isDefault) {
-        formData.role_schema = currentRoleSchema;
-      }
+    formData.tanks_needed    = parseInt(document.getElementById('tankNeeded')?.value    || document.getElementById('tanksNeeded')?.value)    || 0;
+    formData.healers_needed  = parseInt(document.getElementById('healerNeeded')?.value  || document.getElementById('healersNeeded')?.value)  || 0;
+    formData.dps_needed      = parseInt(document.getElementById('dpsNeeded')?.value)    || 0;
+    formData.support_needed  = parseInt(document.getElementById('supportNeeded')?.value) || 0;
+    const isDefault = currentRoleSchema.length === DEFAULT_ROLE_SCHEMA.length &&
+      currentRoleSchema.every((r, i) => DEFAULT_ROLE_SCHEMA[i] && r.label === DEFAULT_ROLE_SCHEMA[i].label);
+    if (!isDefault || currentCanonicalSchema) {
+      formData.role_schema = currentRoleSchema;
     }
   }
 
@@ -1802,16 +1865,12 @@ document.getElementById('createGroupForm').addEventListener('submit', async (e) 
     const data = await response.json();
 
     if (data.success || data.id) {
-      // Broadcast to QuestLog Network if opted in
-      const broadcastChecked = document.getElementById('broadcastNetwork') && document.getElementById('broadcastNetwork').checked;
       const newLfgId = data.id || (data.group && data.group.id);
-      if (broadcastChecked && newLfgId) {
-        try {
-          await csrfFetch(`/api/lfg/${newLfgId}/broadcast-network/`, { method: 'POST' });
-        } catch (_) { /* broadcast is best-effort, don't block redirect */ }
+      if (broadcastChecked && data.network_delivery && data.network_delivery.success === false) {
+        alert('Your group was created, but the QuestLog Network broadcast could not be queued.');
       }
       const detailSlug = data.share_token || newLfgId;
-      window.location.href = detailSlug ? `/ql/lfg/${detailSlug}/` : '{% url "questlog_web_lfg_browse" %}';
+      window.location.href = detailSlug ? `/lfg/${detailSlug}/` : '{% url "questlog_web_lfg_browse" %}';
     } else {
       alert(data.error || 'Failed to create group');
       btn.disabled = false;

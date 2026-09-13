@@ -1,0 +1,45 @@
+{
+  "dataset": "remnant2_systems_readiness",
+  "schema_version": 1,
+  "game_id": "remnant-2",
+  "steam_build_id": "16320528",
+  "generated_at": "2026-09-07T14:14:55+00:00",
+  "counts": {
+    "difficulties": 4,
+    "party_rows": 4,
+    "computed_stat_profiles": 11,
+    "archetypes": 16,
+    "builder_archetypes": 14,
+    "prototype_archetypes": 2,
+    "genuine_traits": 42,
+    "aberration_variants": 2,
+    "boss_rush_modes": 3,
+    "boss_rush_stages": 20,
+    "boss_rush_upgrades": 31,
+    "affix_tables": 7,
+    "affix_entries": 421,
+    "affix_modifiers": 33,
+    "prism_standard_and_fusion_rows": 68,
+    "prism_fusion_recipes": 23,
+    "prism_legendary_effects": 42,
+    "unique_prisms": 7,
+    "prism_restriction_assets": 27
+  },
+  "ready": [
+    "difficulty rows and category composition",
+    "exact world/player character scaling",
+    "Power Level weighting and rounding",
+    "party spawn rows",
+    "archetype unlock progression",
+    "genuine trait catalog",
+    "aberration variants",
+    "Boss Rush modes/stages/upgrades",
+    "affix pools and modifiers",
+    "Prism XP/segments/fusions/legendary pool"
+  ],
+  "gated": [
+    "trait manual-point cap",
+    "Prism offer RNG/native selection order",
+    "final proc/DPS/mitigation order"
+  ]
+}

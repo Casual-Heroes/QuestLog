@@ -1,0 +1,65 @@
+<article class="workshop-card" id="build-row-{{ b.id }}-{{ b.game_key }}">
+  <div class="workshop-card-accent is-{{ b.game_key }}" aria-hidden="true"></div>
+  <div class="relative p-5">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="workshop-game is-{{ b.game_key }}">{{ b.game_short }}</span>
+        <span class="workshop-status is-{{ b.status }}">
+          {% if b.status == 'in_use' %}<span class="workshop-live-dot"></span>{% elif b.status == 'tested' %}<i class="fas fa-check" aria-hidden="true"></i>{% elif b.status == 'archived' %}<i class="fas fa-box-archive" aria-hidden="true"></i>{% else %}<i class="fas fa-pen-ruler" aria-hidden="true"></i>{% endif %}
+          {{ b.status_label }}
+        </span>
+      </div>
+      <span class="text-[11px] font-bold text-neutral-300">
+        {% if b.is_public %}<i class="fas fa-earth-americas mr-1 text-emerald-400" aria-hidden="true"></i>Shared with QuestLog{% else %}<i class="fas fa-lock mr-1 text-neutral-500" aria-hidden="true"></i>Private{% endif %}
+      </span>
+    </div>
+
+    <div class="mt-4">
+      <p class="text-[10px] font-black uppercase tracking-[0.16em] text-neutral-400">{{ b.game_label }}</p>
+      <h3 class="mt-1 text-xl font-black leading-tight text-white">{{ b.name }}</h3>
+      <p class="mt-2 text-xs font-bold text-neutral-300">
+        {% if b.level %}Level {{ b.level }}{% endif %}
+        {% if b.level and b.playstyle %} · {% endif %}
+        {% if b.playstyle %}{{ b.playstyle|title }}{% endif %}
+        {% if not b.level and not b.playstyle %}Build details ready in the planner{% endif %}
+      </p>
+    </div>
+
+    <div class="workshop-evidence mt-5 is-{{ b.status }}">
+      {% if b.status == 'in_use' %}
+      <div>
+        <p class="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-300">Playing now</p>
+        <p class="mt-1 text-sm font-black text-white">This build is connected to an active journey.</p>
+      </div>
+      <a href="/soulslike/runs/{{ b.run_token }}/" class="workshop-evidence-action"><i class="fas fa-play" aria-hidden="true"></i>Resume</a>
+      {% elif b.status == 'tested' %}
+      <div>
+        <p class="text-[10px] font-black uppercase tracking-[0.16em] text-cyan-300">Play evidence</p>
+        <p class="mt-1 text-sm font-black text-white">Used in {{ b.journey_count }} recorded journey{{ b.journey_count|pluralize }}.</p>
+      </div>
+      <a href="/soulslike/runs/{{ b.run_token }}/" class="workshop-evidence-action"><i class="fas fa-book-open" aria-hidden="true"></i>Review</a>
+      {% elif b.status == 'archived' %}
+      <div>
+        <p class="text-[10px] font-black uppercase tracking-[0.16em] text-neutral-300">Older game data</p>
+        <p class="mt-1 text-sm font-black text-white">Preserved for history and comparison.</p>
+      </div>
+      {% else %}
+      <div>
+        <p class="text-[10px] font-black uppercase tracking-[0.16em] text-violet-300">Ready to shape</p>
+        <p class="mt-1 text-sm font-black text-white">Theorycrafted - no journey evidence yet.</p>
+      </div>
+      <button type="button" data-csp-click="quickStartFromBuild('{{ b.id }}', '{{ b.name|escapejs }}', '{{ b.game }}', '{{ b.game_mode }}')" class="workshop-evidence-action"><i class="fas fa-play" aria-hidden="true"></i>Start Journey</button>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="workshop-actions relative flex items-center justify-between gap-3 px-5 py-3.5">
+    <p class="text-[10px] font-bold text-neutral-400">Updated {{ b.updated|default:"recently" }}</p>
+    <div class="flex items-center gap-2">
+      <a href="{{ b.edit_url }}" class="workshop-open-action"><i class="fas fa-shield-halved" aria-hidden="true"></i>Open Build</a>
+      {% if b.delete_url %}
+      <button type="button" data-csp-click="deleteBuild('{{ b.id }}', '{{ b.game_key }}', '{{ b.name|escapejs }}', '{{ b.delete_url|escapejs }}')" class="workshop-more-action" aria-label="Delete {{ b.name }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
+      {% endif %}
+    </div>
+  </div>
+</article>

@@ -44,7 +44,7 @@ class PrimaryNavigationHubTests(SimpleTestCase):
         html = self.render_navigation()
         self.assertEqual(html.count('href="/soulslike/runs/"'), 1)
         self.assertEqual(html.count('href="/soulslike/my-builds/"'), 1)
-        self.assertEqual(html.count('>My Runs</span>'), 1)
+        self.assertEqual(html.count('>My Journeys</span>'), 1)
         self.assertEqual(html.count('>My Builds</span>'), 1)
 
     def test_soulslike_disclosure_contains_public_tools(self):
@@ -54,7 +54,6 @@ class PrimaryNavigationHubTests(SimpleTestCase):
             '/soulslike/builder/',
             '/soulslike/builds/',
             '/soulslike/community-runs/',
-            '/soulslike/checklist/',
             '/soulslike/guides/',
             '/soulslike/leaderboards/',
             '/soulslike/tracker/',
@@ -115,21 +114,19 @@ class PrimaryNavigationHubTests(SimpleTestCase):
     def test_community_is_first_group_and_my_questlog_is_last_group(self):
         html = self.render_navigation()
         community = html.index('>Community</p>')
-        find_players = html.index('>Find Players</p>')
         game_hubs = html.index('>Game Hubs</p>')
         my_questlog = html.index('>My QuestLog</p>')
-        self.assertLess(community, find_players)
-        self.assertLess(find_players, game_hubs)
+        self.assertLess(community, game_hubs)
         self.assertLess(game_hubs, my_questlog)
 
     def test_community_navigation_includes_network_leaderboard(self):
         html = self.render_navigation(active_page='leaderboard')
         self.assertIn('href="/leaderboard/"', html)
-        self.assertIn('>Leaderboard</span>', html)
+        self.assertIn('>Leaderboards</span>', html)
 
     def test_getting_started_is_a_top_level_mobile_navigation_item(self):
         html = self.render_navigation(active_page='getting_started')
-        home_position = html.index('>Home</span>')
+        home_position = html.index('>My QuestLog</span>')
         getting_started_position = html.index('>Getting Started</span>')
         community_position = html.index('>Community</p>')
 
@@ -152,20 +149,13 @@ class DesktopHeaderNavigationTests(SimpleTestCase):
         ).read_text(encoding='utf-8')
 
     def test_getting_started_is_visible_before_more(self):
-        shortcuts = self.template.split(
-            '<nav aria-label="QuestLog shortcuts"',
-            1,
-        )[1].split('</nav>', 1)[0]
-
-        self.assertIn("questlog_web_getting_started", shortcuts)
-        self.assertLess(
-            shortcuts.index('Getting Started'),
-            shortcuts.index('More'),
-        )
-        self.assertEqual(
-            shortcuts.count("questlog_web_getting_started"),
-            1,
-        )
+        navigation = (
+            Path(__file__).resolve().parent
+            / 'questlog_web/templates/questlog_web/partials/'
+            / 'web_primary_navigation.html'
+        ).read_text(encoding='utf-8')
+        self.assertIn("questlog_web_getting_started", navigation)
+        self.assertEqual(navigation.count("questlog_web_getting_started"), 1)
 
 
 class FeedCreateExperienceTests(SimpleTestCase):

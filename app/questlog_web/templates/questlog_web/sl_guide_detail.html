@@ -164,9 +164,7 @@ var GUIDE_ID = {{ guide.id }};
 var LIKED    = {% if guide.liked %}true{% else %}false{% endif %};
 
 function getCsrf() {
-  var c = document.cookie.split(';');
-  for (var i=0;i<c.length;i++){ var p=c[i].trim(); if(p.startsWith('csrftoken=')) return p.slice(10); }
-  return '';
+  return getCSRFToken();
 }
 
 function toggleLike() {

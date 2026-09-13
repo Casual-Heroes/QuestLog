@@ -1,0 +1,51 @@
+{% if web_user and warden_user_agents_available %}
+{% include "questlog_web/_agent_access_bootstrap.html" %}
+<section class="mt-6 rounded-2xl border border-cyan-800/70 bg-cyan-950/15 p-5 sm:p-6" aria-labelledby="game-agent-heading">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div><p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-300">Game Intelligence</p><h2 id="game-agent-heading" class="mt-1 text-2xl font-black text-white">Ask about this exact matchup</h2><p class="mt-2 max-w-3xl text-sm leading-6 text-neutral-300">Ask naturally. The agent receives this boss, the attributes currently shown on this page, and the latest approved {{ database_game_label }} regulation-backed calculation. It cannot change your build.</p></div>
+    <span class="rounded-full border border-amber-700 px-3 py-1 text-[10px] font-black uppercase text-amber-200">Advice only</span>
+  </div>
+  <form data-warden-game-form data-ask-url="{% url 'questlog_web_api_game_agent_boss_ask' %}" data-job-url-template="{% url 'questlog_web_api_game_agent_job' 'WARDEN_JOB_ID' %}" class="mt-4 flex flex-col gap-3 sm:flex-row">
+    {% csrf_token %}
+    <label class="min-w-0 flex-1"><span class="sr-only">Question for Game Intelligence</span><textarea name="message" required minlength="2" maxlength="8000" rows="3" placeholder="I am struggling against {{ boss.name }} and my damage feels low. What should I change?" class="w-full rounded-xl border border-cyan-800 bg-neutral-950 p-4 text-sm leading-6 text-white placeholder:text-neutral-600"></textarea></label>
+    <button class="h-fit rounded-xl bg-cyan-500 px-5 py-3 text-sm font-black text-neutral-950 disabled:cursor-wait disabled:opacity-50 sm:self-end">Ask Game Intelligence</button>
+  </form>
+  <div data-warden-game-status class="mt-4 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+  <article data-warden-game-result class="mt-5 hidden rounded-xl border border-cyan-800 bg-neutral-950/80 p-5"><h3 class="font-black text-white">Grounded matchup guidance</h3><div data-warden-game-answer class="mt-3 whitespace-pre-wrap text-sm leading-6 text-neutral-200"></div><div class="mt-5"><h4 class="text-xs font-black uppercase text-neutral-500">Evidence used</h4><ul data-warden-game-citations class="mt-2 space-y-1 text-xs text-neutral-400"></ul></div></article>
+</section>
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  const form = document.querySelector('[data-warden-game-form]');
+  if (!form) return;
+  const page = document.getElementById('boss-database-detail');
+  const matchupForm = document.getElementById('boss-matchup-form');
+  const statusBox = document.querySelector('[data-warden-game-status]');
+  const resultBox = document.querySelector('[data-warden-game-result]');
+  const button = form.querySelector('button');
+  const wait = function (ms) { return new Promise(function (resolve) { window.setTimeout(resolve, ms); }); };
+  function status(message, failed) { statusBox.className = 'mt-4 rounded-xl border px-4 py-3 text-sm ' + (failed ? 'border-red-800 bg-red-950/20 text-red-200' : 'border-cyan-800 bg-cyan-950/20 text-cyan-100'); statusBox.textContent = message; }
+  async function json(response) { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'The game agent could not complete that request.'); return data; }
+  async function poll(jobId) {
+    const url = form.dataset.jobUrlTemplate.replace('WARDEN_JOB_ID', encodeURIComponent(jobId));
+    for (let attempt = 0; attempt < 45; attempt += 1) {
+      const accessToken = await window.questlogAgentAccess();
+      const data = await fetch(url, {headers: {Accept: 'application/json', Authorization: 'Bearer ' + accessToken}}).then(json);
+      if (data.status === 'completed') return data.result;
+      if (data.status === 'failed') throw new Error(data.error);
+      status(data.status === 'running' ? 'Game Intelligence is checking the matchup evidence.' : 'Your isolated request is queued.');
+      await wait(1500);
+    }
+    throw new Error('The request is still processing. You can try again shortly.');
+  }
+  form.addEventListener('submit', async function (event) {
+    event.preventDefault(); if (button.disabled) return; button.disabled = true; resultBox.classList.add('hidden'); status('Submitting this matchup for isolated review.');
+    const stats = {}; ['vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane'].forEach(function (key) { const input = matchupForm.querySelector('[name="' + key + '"]'); stats[key] = input ? Number(input.value) : 10; });
+    try {
+      const accessToken = await window.questlogAgentAccess();
+      const created = await fetch(form.dataset.askUrl, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': form.querySelector('[name=csrfmiddlewaretoken]').value, Authorization: 'Bearer ' + accessToken}, body: JSON.stringify({message: form.elements.message.value, game: page.dataset.game, boss_key: page.dataset.bossKey, stats: stats, journey_cycle: Number(matchupForm.querySelector('[name=ng_plus]').value || 0), client_request_id: window.crypto.randomUUID()})}).then(json);
+      const result = await poll(created.job_id); resultBox.classList.remove('hidden'); resultBox.querySelector('[data-warden-game-answer]').textContent = result.answer; const citations = resultBox.querySelector('[data-warden-game-citations]'); citations.replaceChildren(); (result.citations || []).forEach(function (item) { const row = document.createElement('li'); row.textContent = item.title; citations.appendChild(row); }); status('Game Intelligence finished. Your build was not changed.');
+    } catch (error) { status(error.message, true); } finally { button.disabled = false; }
+  });
+})();
+</script>
+{% endif %}

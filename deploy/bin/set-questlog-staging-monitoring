@@ -1,0 +1,170 @@
+#!/bin/sh
+set -eu
+
+ENV_FILE=/etc/casual-heroes/questlog-staging.env
+SERVICE=casualheroes-staging.service
+MANAGE=/srv/ch-webserver-staging/deploy/bin/questlog-staging-manage
+MODE=
+CONFIRM=
+TEMP_ENV=
+ROLLBACK_ENV=
+CHANGED=false
+
+usage() {
+    echo "Usage: $0 --enable|--disable --confirm <phrase>" >&2
+    echo "Enable phrase: ENABLE-ZERO-TOKEN-STAGING-MONITORING" >&2
+    echo "Disable phrase: DISABLE-STAGING-MONITORING" >&2
+}
+
+fail() {
+    echo "ERROR: $1" >&2
+    exit 1
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --enable)
+            [ -z "$MODE" ] || fail "choose exactly one mode"
+            MODE=enable
+            shift
+            ;;
+        --disable)
+            [ -z "$MODE" ] || fail "choose exactly one mode"
+            MODE=disable
+            shift
+            ;;
+        --confirm)
+            [ "$#" -ge 2 ] || fail "--confirm requires a value"
+            CONFIRM=$2
+            shift 2
+            ;;
+        --help|-h)
+            usage
+            exit 0
+            ;;
+        *)
+            usage
+            fail "unknown argument: $1"
+            ;;
+    esac
+done
+
+[ "$(id -u)" -eq 0 ] || fail "this command must run as root"
+[ -n "$MODE" ] || fail "choose --enable or --disable"
+[ -f "$ENV_FILE" ] && [ ! -L "$ENV_FILE" ] || fail "staging environment is unsafe"
+[ "$(stat -c '%u' "$ENV_FILE")" -eq 0 ] || fail "staging environment must be root owned"
+case "$(stat -c '%a' "$ENV_FILE")" in
+    400|440|600|640) ;;
+    *) fail "staging environment permissions are unsafe" ;;
+esac
+[ -x "$MANAGE" ] || fail "staging management wrapper is missing"
+
+value() {
+    key=$1
+    count=$(grep -c "^${key}=" "$ENV_FILE" || true)
+    [ "$count" -eq 1 ] || fail "$key must occur exactly once"
+    sed -n "s/^${key}=//p" "$ENV_FILE"
+}
+
+for required_key in \
+    QUESTLOG_ENVIRONMENT \
+    WARDEN_OBSERVABILITY_ENVIRONMENT \
+    WARDEN_OBSERVABILITY_HMAC_KEY_B64 \
+    WARDEN_OPENAI_API_KEY \
+    WARDEN_USER_AGENTS_AVAILABLE \
+    WARDEN_ACCESS_GOVERNANCE_ENFORCED \
+    WARDEN_ROLE_EXECUTION_AVAILABLE \
+    WARDEN_OBSERVABILITY_CAPTURE_ENABLED \
+    WARDEN_PLATFORM_OBSERVERS_AVAILABLE \
+    WARDEN_TRAFFIC_CAPTURE_PERCENT
+do
+    value "$required_key" >/dev/null
+done
+
+APPROVAL_KEY_COUNT=$(grep -c '^WARDEN_STAGING_PLATFORM_MONITORING_APPROVED=' \
+    "$ENV_FILE" || true)
+[ "$APPROVAL_KEY_COUNT" -le 1 ] || \
+    fail "WARDEN_STAGING_PLATFORM_MONITORING_APPROVED occurs more than once"
+
+[ "$(value QUESTLOG_ENVIRONMENT)" = staging ] || fail "environment is not staging"
+[ "$(value WARDEN_OBSERVABILITY_ENVIRONMENT)" = staging ] || \
+    fail "observability environment is not staging"
+[ -n "$(value WARDEN_OBSERVABILITY_HMAC_KEY_B64)" ] || \
+    fail "staging observability HMAC key is missing"
+[ -z "$(value WARDEN_OPENAI_API_KEY)" ] || fail "AI provider key must remain blank"
+[ "$(value WARDEN_USER_AGENTS_AVAILABLE)" = false ] || \
+    fail "user agents must remain disabled"
+[ "$(value WARDEN_ACCESS_GOVERNANCE_ENFORCED)" = false ] || \
+    fail "access-governance enforcement must remain disabled"
+[ "$(value WARDEN_ROLE_EXECUTION_AVAILABLE)" = false ] || \
+    fail "role execution must remain disabled"
+[ "$(value WARDEN_TRAFFIC_CAPTURE_PERCENT)" = 0 ] || \
+    fail "routine traffic sampling must remain 0 percent"
+
+case "$MODE:$CONFIRM" in
+    enable:ENABLE-ZERO-TOKEN-STAGING-MONITORING)
+        APPROVED=true
+        CAPTURE=true
+        OBSERVERS=true
+        ;;
+    disable:DISABLE-STAGING-MONITORING)
+        APPROVED=false
+        CAPTURE=false
+        OBSERVERS=false
+        ;;
+    *) fail "confirmation phrase does not match the requested mode" ;;
+esac
+
+cleanup() {
+    if [ "$CHANGED" = true ] && [ -n "$ROLLBACK_ENV" ] && [ -f "$ROLLBACK_ENV" ]; then
+        install -o root -g www-data -m 0640 "$ROLLBACK_ENV" "$ENV_FILE"
+        systemctl restart "$SERVICE" >/dev/null 2>&1 || true
+        echo "Staging environment rolled back after activation failure." >&2
+    fi
+    [ -z "$TEMP_ENV" ] || rm -f "$TEMP_ENV"
+    [ -z "$ROLLBACK_ENV" ] || rm -f "$ROLLBACK_ENV"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+ENV_DIRECTORY=$(dirname "$ENV_FILE")
+TEMP_ENV=$(mktemp "$ENV_DIRECTORY/.questlog-staging.monitoring.XXXXXX")
+ROLLBACK_ENV=$(mktemp "$ENV_DIRECTORY/.questlog-staging.rollback.XXXXXX")
+install -o root -g www-data -m 0640 "$ENV_FILE" "$ROLLBACK_ENV"
+
+awk \
+    -v approved="$APPROVED" \
+    -v capture="$CAPTURE" \
+    -v observers="$OBSERVERS" '
+    /^WARDEN_STAGING_PLATFORM_MONITORING_APPROVED=/ {
+        print "WARDEN_STAGING_PLATFORM_MONITORING_APPROVED=" approved
+        seen_approval = 1
+        next
+    }
+    /^WARDEN_OBSERVABILITY_CAPTURE_ENABLED=/ {
+        print "WARDEN_OBSERVABILITY_CAPTURE_ENABLED=" capture
+        next
+    }
+    /^WARDEN_PLATFORM_OBSERVERS_AVAILABLE=/ {
+        print "WARDEN_PLATFORM_OBSERVERS_AVAILABLE=" observers
+        next
+    }
+    { print }
+    END {
+        if (!seen_approval) {
+            print "WARDEN_STAGING_PLATFORM_MONITORING_APPROVED=" approved
+        }
+    }
+' "$ENV_FILE" > "$TEMP_ENV"
+install -o root -g www-data -m 0640 "$TEMP_ENV" "$ENV_FILE"
+CHANGED=true
+
+systemctl restart "$SERVICE"
+systemctl is-active --quiet "$SERVICE" || fail "staging service did not become active"
+sudo -u www-data "$MANAGE" validate_staging_isolation
+
+CHANGED=false
+echo "Staging platform monitoring is $MODE."
+echo "Routine traffic sampling is 0 percent."
+echo "AI provider key, user agents, and role execution remain disabled."
+echo "AI token cost for platform monitoring is zero."

@@ -27,7 +27,7 @@
       Admin Panel
       {% endif %}
     </h1>
-    <p class="text-gray-400 mt-1">Manage Casual Heroes</p>
+    <p class="text-gray-400 mt-1">Manage QuestLog</p>
   </div>
 </div>
 
@@ -75,11 +75,23 @@
   {% endif %}
 
   <!-- Quick Stats -->
-  <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-6">
+  <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-9 gap-3 mb-6">
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-3 text-center">
       <p class="text-2xl font-bold text-white" id="statUsers">-</p>
-      <p class="text-xs text-gray-400">Members (all)</p>
+      <p class="text-xs text-gray-400">Members</p>
     </div>
+    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-3 text-center">
+      <p class="text-2xl font-bold text-emerald-400" id="statVerifiedUsers">-</p>
+      <p class="text-xs text-gray-400">Verified</p>
+    </div>
+    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-3 text-center">
+      <p class="text-2xl font-bold text-amber-400" id="statUnverifiedUsers">-</p>
+      <p class="text-xs text-gray-400">Awaiting Verification</p>
+    </div>
+    <button type="button" data-csp-click="openDiscordReview()" class="bg-neutral-900/50 rounded-lg border border-amber-800/50 p-3 text-center hover:bg-amber-950/20 hover:border-amber-600/60 transition" title="Open accounts with Discord issues or review signals">
+      <p class="text-2xl font-bold text-amber-300" id="statDiscordReview">-</p>
+      <p class="text-xs text-gray-400">Discord Review</p>
+    </button>
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-3 text-center">
       <p class="text-2xl font-bold text-white" id="statGroups">-</p>
       <p class="text-xs text-gray-400">LFG Groups</p>
@@ -108,11 +120,12 @@
   <div class="mb-6">
     <!-- Mobile dropdown -->
     <div class="sm:hidden">
-      <select id="tabDropdown" data-csp-change="switchTab(this.value)" class="w-full bg-neutral-900 border border-neutral-700 text-white rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-yellow-500">
+      <select id="tabDropdown" data-csp-change="handleAdminMobileNavigation(this)" class="w-full bg-neutral-900 border border-neutral-700 text-white rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-yellow-500">
         {% if not is_mod_only %}<option value="announcements">Announcements</option>{% endif %}
         <option value="audit">Audit Log</option>
         {% if not is_mod_only %}<option value="bot-network">Bot Network</option>{% endif %}
         {% if not is_mod_only %}<option value="bot-stats">Bot Stats</option>{% endif %}
+        {% if not is_mod_only %}<option value="platform-monitoring" data-url="/admin/platform-monitoring/">Platform Monitoring</option>{% endif %}
         {% if not is_mod_only %}<option value="broadcasts">Broadcasts</option>{% endif %}
         <option value="communities">Communities</option>
         <option value="posts">Content Mod</option>
@@ -124,7 +137,8 @@
         {% if not is_mod_only %}<option value="feedback">Feedback</option>{% endif %}
         {% if not is_mod_only %}<option value="flairs">Flairs</option>{% endif %}
         {% if not is_mod_only %}<option value="games">Found Games</option>{% endif %}
-        <option value="games-we-play">Games We Play</option>
+        <option value="games-we-play" data-url="{% url 'questlog_web_admin_games_tracker' %}">Games We Play</option>
+        <option value="quest-control" data-url="{% url 'questlog_web_admin_quest_control' %}">Quest Control</option>
         <option value="giveaways">Giveaways</option>
         {% if not is_mod_only %}<option value="hero-subs">Hero Subs</option>{% endif %}
         {% if not is_mod_only %}<option value="tracker-stats">Tracker Stats</option>{% endif %}
@@ -238,6 +252,9 @@
           <button data-csp-click="switchTab('bot-stats')" id="tab-bot-stats" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-chart-bar mr-1"></i>Bot Stats
           </button>
+          <a href="/admin/platform-monitoring/" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition inline-flex items-center">
+            <i class="fas fa-shield-alt mr-1 text-cyan-400"></i>Platform Monitoring
+          </a>
           <button data-csp-click="switchTab('rss')" id="tab-rss" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-rss mr-1"></i>RSS
           </button>
@@ -481,9 +498,48 @@
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-lg font-semibold text-white"><i class="fas fa-user-shield text-cyan-400 mr-2"></i>Member Management</h2>
     </div>
-    <p class="text-gray-400 text-sm mb-4">View members, manage access, timeouts, and account privileges.</p>
-    <div class="mb-4">
-      <input type="text" id="userSearchInput" placeholder="Search members..." class="w-full md:w-64 bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white text-sm focus:border-cyan-500 focus:outline-none hover:bg-neutral-700/50 transition-colors">
+    <p class="text-gray-400 text-sm mb-4">See who joined, who verified, and which accounts still need attention.</p>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+      <div class="bg-neutral-900/60 border border-neutral-800 rounded-lg p-3">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-cyan-400 mb-1">Newest Member</p>
+        <div id="memberNewestSummary" class="text-sm text-gray-400">Loading...</div>
+      </div>
+      <div class="bg-neutral-900/60 border border-neutral-800 rounded-lg p-3">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1">Verified Accounts</p>
+        <p class="text-xl font-bold text-white" id="memberVerifiedSummary">-</p>
+        <p class="text-xs text-gray-500">Ready to use QuestLog</p>
+      </div>
+      <div class="bg-neutral-900/60 border border-neutral-800 rounded-lg p-3">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-amber-400 mb-1">Needs Attention</p>
+        <p class="text-xl font-bold text-white" id="memberUnverifiedSummary">-</p>
+        <p class="text-xs text-gray-500"><span id="memberJoinedWeekSummary">-</span> joined in the last 7 days</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mb-4">
+      <input type="text" id="userSearchInput" placeholder="Search members..." class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white text-sm focus:border-cyan-500 focus:outline-none hover:bg-neutral-700/50 transition-colors">
+      <select id="userStatusFilter" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-cyan-500 focus:outline-none">
+        <option value="all">All verification states</option>
+        <option value="discord_review">Discord review</option>
+        <option value="verified">Verified</option>
+        <option value="unverified">Awaiting verification</option>
+        <option value="disabled">Disabled</option>
+        <option value="banned">Banned</option>
+      </select>
+      <select id="userPeriodFilter" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-cyan-500 focus:outline-none">
+        <option value="all">Joined any time</option>
+        <option value="1d">Joined in 24 hours</option>
+        <option value="7d">Joined in 7 days</option>
+        <option value="30d">Joined in 30 days</option>
+      </select>
+      <select id="userSortSelect" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-cyan-500 focus:outline-none">
+        <option value="newest">Newest members first</option>
+        <option value="oldest">Oldest members first</option>
+        <option value="verified">Recently verified</option>
+        <option value="last_login">Recent login</option>
+        <option value="username">Username</option>
+      </select>
     </div>
     <div id="adminUsersList" class="space-y-3">
       <div class="text-center text-gray-500 py-8"><i class="fas fa-spinner fa-spin text-2xl"></i></div>
@@ -1058,6 +1114,16 @@
 let currentTab = 'audit';
 const tabLoaded = {};
 
+function handleAdminMobileNavigation(select) {
+  const option = select && select.selectedOptions ? select.selectedOptions[0] : null;
+  const targetUrl = option ? option.dataset.url : '';
+  if (targetUrl) {
+    window.location.assign(targetUrl);
+    return;
+  }
+  if (select && select.value) switchTab(select.value);
+}
+
 function switchTab(tab) {
   document.querySelectorAll('.admin-panel').forEach(p => p.classList.add('hidden'));
   document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
@@ -1259,15 +1325,21 @@ async function toggleLoginLock() {
 async function loadStats() {
   try {
     const r = await fetch('{% url "questlog_web_api_admin_stats" %}');
+    if (!r.ok) throw new Error('Admin stats request failed (' + r.status + ')');
     const d = await r.json();
     document.getElementById('statUsers').textContent = d.users || 0;
+    document.getElementById('statVerifiedUsers').textContent = d.verified_users || 0;
+    document.getElementById('statUnverifiedUsers').textContent = d.unverified_users || 0;
+    document.getElementById('statDiscordReview').textContent = d.discord_review || 0;
     document.getElementById('statGroups').textContent = d.lfg_groups || 0;
     document.getElementById('statCommunities').textContent = d.communities || 0;
     document.getElementById('statPending').textContent = d.pending_communities || 0;
     document.getElementById('statCreators').textContent = d.creators || 0;
     document.getElementById('statFoundGames').textContent = d.found_games || 0;
 
-  } catch(e) { console.error('Stats load failed:', e); }
+  } catch(e) {
+    console.error('Stats load failed:', e);
+  }
 }
 
 // ============================================================
@@ -1382,6 +1454,9 @@ async function loadAdminCommunities() {
 function renderAdminCommunities() {
   const pending = adminCommunities.filter(c => c.network_status === 'pending');
   const rest = adminCommunities.filter(c => c.network_status !== 'pending');
+  const platformBadges = comm => (comm.platforms || [comm.platform]).map(platform =>
+    `<span class="text-xs px-1.5 py-0.5 rounded capitalize bg-neutral-700 text-gray-300">${escapeHtml(platform)}</span>`
+  ).join('');
 
   // Pending counter badge
   document.getElementById('pendingCommCount').textContent = pending.length;
@@ -1411,7 +1486,7 @@ function renderAdminCommunities() {
               <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-white font-semibold">${escapeHtml(comm.name)}</span>
-                  <span class="text-xs px-1.5 py-0.5 rounded bg-neutral-700 text-gray-300 capitalize">${comm.platform}</span>
+                  ${platformBadges(comm)}
                   <span class="text-xs px-1.5 py-0.5 rounded bg-orange-600/20 text-orange-400">Pending</span>
                 </div>
                 <div class="text-xs text-gray-500 mt-0.5">
@@ -1457,10 +1532,10 @@ function renderAdminCommunities() {
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <span class="text-white font-medium">${escapeHtml(comm.name)}</span>
-            <span class="text-xs px-1.5 py-0.5 rounded capitalize bg-neutral-700 text-gray-300">${comm.platform}</span>
+            ${platformBadges(comm)}
             ${statusBadge(comm.network_status)}
           </div>
-          <div class="text-xs text-gray-500 mt-1">${comm.member_count} members | Discovery: ${comm.allow_discovery ? 'On' : 'Off'} | Unified XP: ${comm.site_xp_to_guild ? '<span class="text-blue-400">On</span>' : 'Off'}${comm.site_xp_to_guild === false && comm.network_status === 'pending' ? ' <span class="text-yellow-400">(requested)</span>' : ''} | ${formatTimestamp(comm.created_at)}</div>
+          <div class="text-xs text-gray-500 mt-1">${comm.member_count} members | ${comm.connection_count || 1} platform connection${(comm.connection_count || 1) === 1 ? '' : 's'} | Discovery: ${comm.allow_discovery ? 'On' : 'Off'} | Unified XP: ${comm.site_xp_to_guild ? '<span class="text-blue-400">On</span>' : 'Off'}${comm.site_xp_to_guild === false && comm.network_status === 'pending' ? ' <span class="text-yellow-400">(requested)</span>' : ''} | ${formatTimestamp(comm.created_at)}</div>
         </div>
         <div class="flex gap-1 flex-shrink-0">
           ${comm.network_status === 'pending' ? `<button data-csp-click="communityAction(${comm.id}, 'approve')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Approve</button><button data-csp-click="communityAction(${comm.id}, 'deny')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition">Deny</button>` : ''}
@@ -2159,16 +2234,32 @@ async function deleteRSSFeed(id) {
 // USERS
 // ============================================================
 let adminUsers = [];
+let adminUserSummary = {};
 let userSearchListenerAdded = false;
+
+function openDiscordReview() {
+  const filter = document.getElementById('userStatusFilter');
+  if (filter) filter.value = 'discord_review';
+  tabLoaded.users = false;
+  switchTab('users');
+}
 
 async function loadUsers() {
   try {
     const q = (document.getElementById('userSearchInput').value || '').trim();
-    const url = q ? `{% url "questlog_web_api_admin_users" %}?q=${encodeURIComponent(q)}` : '{% url "questlog_web_api_admin_users" %}';
+    const params = new URLSearchParams({
+      status: document.getElementById('userStatusFilter').value || 'all',
+      period: document.getElementById('userPeriodFilter').value || 'all',
+      sort: document.getElementById('userSortSelect').value || 'newest'
+    });
+    if (q) params.set('q', q);
+    const url = `{% url "questlog_web_api_admin_users" %}?${params.toString()}`;
     const r = await fetch(url);
     const d = await r.json();
     adminUsers = d.users || [];
+    adminUserSummary = d.summary || {};
     window._adminFlairs = d.admin_flairs || [];
+    renderMemberSummary();
     renderUsers();
     if (!userSearchListenerAdded) {
       userSearchListenerAdded = true;
@@ -2177,10 +2268,48 @@ async function loadUsers() {
         clearTimeout(searchTimer);
         searchTimer = setTimeout(() => { tabLoaded.users = false; loadUsers(); }, 400);
       });
+      ['userStatusFilter', 'userPeriodFilter', 'userSortSelect'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => {
+          tabLoaded.users = false;
+          loadUsers();
+        });
+      });
     }
   } catch(e) {
     document.getElementById('adminUsersList').innerHTML = '<div class="text-red-400 text-center py-4">Failed to load</div>';
   }
+}
+
+function renderMemberSummary() {
+  document.getElementById('memberVerifiedSummary').textContent =
+    `${adminUserSummary.verified || 0} of ${adminUserSummary.total || 0}`;
+  document.getElementById('memberUnverifiedSummary').textContent =
+    adminUserSummary.unverified || 0;
+  document.getElementById('memberJoinedWeekSummary').textContent =
+    adminUserSummary.joined_7d || 0;
+
+  const newest = adminUserSummary.newest_member;
+  const target = document.getElementById('memberNewestSummary');
+  if (!newest) {
+    target.textContent = 'No members yet';
+    return;
+  }
+  const status = newest.email_verified
+    ? '<span class="text-emerald-400">Verified</span>'
+    : '<span class="text-amber-400">Awaiting verification</span>';
+  target.innerHTML = `
+    <div class="flex items-center gap-2">
+      ${avatarHtml(newest.username, newest.avatar_url, 'w-8 h-8 flex-shrink-0')}
+      <div class="min-w-0">
+        <a href="/u/${encodeURIComponent(newest.username)}/" target="_blank"
+           class="font-semibold text-white hover:text-cyan-400">
+          ${escapeHtml(newest.display_name || newest.username)}
+        </a>
+        <div class="text-xs text-gray-500">
+          Joined ${formatTimestamp(newest.created_at)} &middot; ${status}
+        </div>
+      </div>
+    </div>`;
 }
 
 function renderUsers() {
@@ -2204,6 +2333,10 @@ function renderUsers() {
       !u.email_verified ? '<span class="text-xs px-1.5 py-0.5 rounded bg-yellow-600/20 text-yellow-400"><i class="fas fa-envelope text-[10px] mr-0.5"></i>Unverified</span>' : '',
       u.is_banned ? '<span class="text-xs px-1.5 py-0.5 rounded bg-red-600/20 text-red-400">Banned</span>' : '',
       u.is_disabled ? '<span class="text-xs px-1.5 py-0.5 rounded bg-orange-600/20 text-orange-400">Disabled</span>' : '',
+      u.discord_protection_status === 'restricted' ? '<span class="text-xs px-1.5 py-0.5 rounded bg-red-600/20 text-red-300">Discord Restricted</span>' : '',
+      u.discord_protection_status === 'appeal_pending' ? '<span class="text-xs px-1.5 py-0.5 rounded bg-amber-600/20 text-amber-300">Discord Appeal</span>' : '',
+      u.discord_protection_status === 'approved' && (u.discord_protection_reasons || []).length ? '<span class="text-xs px-1.5 py-0.5 rounded bg-amber-600/20 text-amber-300">Discord Review</span>' : '',
+      u.discord_protection_status === 'exempt' ? '<span class="text-xs px-1.5 py-0.5 rounded bg-emerald-600/20 text-emerald-300">Discord Exempt</span>' : '',
       isTimedOut ? '<span class="text-xs px-1.5 py-0.5 rounded bg-blue-600/20 text-blue-400">Timed Out</span>' : '',
     ].filter(Boolean).join('');
 
@@ -2225,7 +2358,13 @@ function renderUsers() {
       <!-- Status badges -->
       ${badges ? `<div class="flex flex-wrap gap-1 mb-2">${badges}</div>` : ''}
       ${u.ban_reason ? `<div class="text-xs text-red-400 mb-2">Ban: ${escapeHtml(u.ban_reason)}</div>` : ''}
-      <div class="text-xs text-gray-600 mb-2">Last login: ${formatTimestamp(u.last_login_at)}</div>
+      ${u.discord_protection_status === 'appeal_pending' && u.discord_appeal_message ? `<div class="text-xs text-amber-200 bg-amber-950/30 border border-amber-800/30 rounded p-2 mb-2"><strong>Discord appeal:</strong> ${escapeHtml(u.discord_appeal_message)}</div>` : ''}
+      ${(u.discord_protection_reasons || []).length ? `<div class="text-xs text-amber-200 bg-amber-950/20 border border-amber-800/20 rounded p-2 mb-2"><strong>Discord review signals:</strong> ${u.discord_protection_reasons.map(reason => escapeHtml(reason.replaceAll('_', ' '))).join(', ')}</div>` : ''}
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-1 text-xs text-gray-500 mb-2">
+        <div><span class="text-gray-600">Joined:</span> ${formatTimestamp(u.created_at)}</div>
+        <div><span class="text-gray-600">Verified:</span> ${u.email_verified ? formatTimestamp(u.verified_at) : '<span class="text-amber-400">Not yet</span>'}</div>
+        <div><span class="text-gray-600">Last login:</span> ${formatTimestamp(u.last_login_at)}</div>
+      </div>
       <!-- Action buttons - full width grid on mobile -->
       <div class="flex flex-wrap gap-1">
         ${!IS_MOD_ONLY ? (!u.is_ffxiv_member
@@ -2235,6 +2374,8 @@ function renderUsers() {
           ? `<button data-csp-click="userAction(${u.id},'grant_eso')" class="text-xs bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 px-2 py-1 rounded transition">+ESO</button>`
           : `<button data-csp-click="userAction(${u.id},'revoke_eso')" class="text-xs bg-neutral-700 text-gray-400 hover:bg-neutral-600 px-2 py-1 rounded transition">-ESO</button>`) : ''}
         ${!IS_MOD_ONLY && !u.email_verified ? `<button data-csp-click="userAction(${u.id},'verify_email')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition"><i class="fas fa-envelope-open-text"></i> Verify</button>` : ''}
+        ${!IS_MOD_ONLY && u.discord_protection_status === 'appeal_pending' ? `<button data-csp-click="userAction(${u.id},'approve_discord_appeal')" class="text-xs bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/30 px-2 py-1 rounded transition">Approve Discord Appeal</button><button data-csp-click="userAction(${u.id},'reject_discord_appeal')" class="text-xs bg-red-600/20 text-red-300 hover:bg-red-600/30 px-2 py-1 rounded transition">Reject Appeal</button>` : ''}
+        ${!IS_MOD_ONLY && u.discord_protection_status === 'approved' && (u.discord_protection_reasons || []).length ? `<button data-csp-click="userAction(${u.id},'clear_discord_review')" class="text-xs bg-amber-600/20 text-amber-300 hover:bg-amber-600/30 px-2 py-1 rounded transition">Acknowledge Discord Review</button>` : ''}
         ${!IS_MOD_ONLY && u.indie_dev_pending && !u.is_indie_dev ? `<span class="text-xs bg-emerald-900/40 text-emerald-300 border border-emerald-700/40 px-2 py-1 rounded font-semibold"><i class="fas fa-rocket mr-1"></i>Dev App</span><button data-csp-click="userAction(${u.id},'approve_dev')" class="text-xs bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600/30 px-2 py-1 rounded transition">Approve</button><button data-csp-click="userAction(${u.id},'reject_dev')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition">Reject</button>` : ''}
         ${!IS_MOD_ONLY ? (!u.is_contributor
           ? `<button data-csp-click="userAction(${u.id},'grant_contributor')" class="text-xs bg-violet-600/20 text-violet-300 hover:bg-violet-600/30 px-2 py-1 rounded transition">+Contrib</button>`
@@ -2302,10 +2443,10 @@ async function purgeUser(id, username) {
 }
 
 async function timeoutUser(id) {
-  const hours = prompt('Timeout duration in hours (1–720):', '24');
+  const hours = prompt('Timeout duration in hours (1-720):', '24');
   if (hours === null) return;
   const h = parseInt(hours);
-  if (!h || h < 1 || h > 720) return alert('Enter a valid number of hours (1–720)');
+  if (!h || h < 1 || h > 720) return alert('Enter a valid number of hours (1-720)');
   const reason = prompt('Timeout reason (optional):');
   if (reason === null) return;
   try {
@@ -2499,24 +2640,47 @@ function renderAuditLog() {
     ban_user: 'text-red-400', unban_user: 'text-green-400',
     purge_community: 'text-red-400', delete_creator: 'text-red-400',
     delete_raffle: 'text-red-400', delete_rss_feed: 'text-red-400',
+    repair_duplicate_xp_event: 'text-amber-300',
+    repair_duplicate_legacy_event: 'text-cyan-300',
   };
 
   c.innerHTML = auditEntries.map(e => {
     const color = actionColors[e.action] || 'text-blue-400';
     const isFailed = e.action.includes('failed');
+    const display = e.display || {};
+    const facts = Array.isArray(display.facts) ? display.facts : [];
+    const actionLabel = display.action_label || String(e.action || 'Admin action').replaceAll('_', ' ');
+    const targetLabel = display.target_label || '';
+    const rawDetails = e.details ? escapeHtml(JSON.stringify(e.details, null, 2)) : '';
+    const sourceLabel = e.ip_address === 'cli-local' ? 'Command line' : e.ip_address;
     return `
-    <div class="bg-neutral-900/50 border ${isFailed ? 'border-red-800/50' : 'border-neutral-800'} rounded-lg px-4 py-3 flex items-start justify-between gap-4">
+    <div class="bg-neutral-900/50 border ${isFailed ? 'border-red-800/50' : 'border-neutral-800'} rounded-xl px-4 py-4 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="text-sm font-medium text-white">${escapeHtml(e.admin_username)}</span>
-          <span class="text-sm ${color} font-mono">${escapeHtml(e.action)}</span>
-          ${e.target_type ? `<span class="text-xs text-gray-500">${e.target_type}${e.target_id ? '#' + e.target_id : ''}</span>` : ''}
+          <span class="text-sm ${color} font-semibold">${escapeHtml(actionLabel)}</span>
+          ${targetLabel ? `<span class="rounded-full border border-neutral-700 bg-neutral-800/70 px-2 py-0.5 text-[10px] font-semibold text-gray-400">${escapeHtml(targetLabel)}</span>` : ''}
         </div>
-        ${e.details ? `<div class="text-xs text-gray-500 mt-1 truncate">${escapeHtml(JSON.stringify(e.details))}</div>` : ''}
+        ${display.summary ? `<p class="mt-2 text-sm leading-5 text-gray-300">${escapeHtml(display.summary)}</p>` : ''}
+        ${facts.length ? `<div class="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">${facts.map(fact => {
+          const valueColor = fact.tone === 'negative' ? 'text-red-300' : 'text-gray-200';
+          return `<div class="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2">
+            <p class="text-[9px] font-bold uppercase tracking-wider text-gray-600">${escapeHtml(fact.label || '')}</p>
+            <p class="mt-0.5 text-xs font-semibold ${valueColor}">${escapeHtml(fact.value || '')}</p>
+          </div>`;
+        }).join('')}</div>` : ''}
+        ${display.reason ? `<div class="mt-3 rounded-lg border border-neutral-800 bg-neutral-950/40 px-3 py-2">
+          <p class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Reason</p>
+          <p class="mt-1 text-xs leading-5 text-gray-400">${escapeHtml(display.reason)}</p>
+        </div>` : ''}
+        ${rawDetails ? `<details class="mt-3 group">
+          <summary class="cursor-pointer text-[10px] font-semibold text-gray-600 hover:text-gray-400">Technical details</summary>
+          <pre class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-neutral-800 bg-black/30 p-3 text-[10px] leading-4 text-gray-500">${rawDetails}</pre>
+        </details>` : ''}
       </div>
-      <div class="text-right shrink-0">
+      <div class="sm:text-right shrink-0">
         <div class="text-xs text-gray-500">${formatTimestamp(e.created_at)}</div>
-        <div class="text-xs text-gray-600 font-mono">${escapeHtml(e.ip_address)}</div>
+        <div class="text-xs text-gray-600">${escapeHtml(sourceLabel)}</div>
       </div>
     </div>`;
   }).join('');
@@ -2824,7 +2988,7 @@ function renderPollsList() {
         ${p.options.map(o => {
           const pct = totalVotes > 0 ? Math.round((o.vote_count / totalVotes) * 100) : 0;
           const isWinner = o.id === p.winner_option_id;
-          const imgSrc = o.image_url || (o.steam_appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${o.steam_appid}/header.jpg` : '');
+          const imgSrc = o.image_url || (o.steam_appid ? `https://shared.steamstatic.com/store_item_assets/steam/apps/${o.steam_appid}/header.jpg` : '');
           return `
           <div class="flex items-center gap-3 bg-neutral-900/60 rounded-lg p-2">
             ${imgSrc ? `<img src="${escapeHtml(imgSrc)}" class="w-14 h-9 object-cover rounded flex-shrink-0" data-hide-on-error>` : '<div class="w-14 h-9 bg-neutral-800 rounded flex-shrink-0 flex items-center justify-center"><i class="fas fa-gamepad text-neutral-600"></i></div>'}
@@ -4486,7 +4650,7 @@ function renderBotStats(d) {
   </div>
 
   <!-- Site totals row 2 -->
-  <div class="grid grid-cols-2 sm:grid-cols-2 gap-3 mb-5">
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
     <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 text-center">
       <p class="text-3xl font-bold text-amber-400" id="ts-downloads">-</p>
       <p class="text-xs text-gray-500 mt-1 uppercase tracking-wide">Tracker Downloads</p>
@@ -4494,6 +4658,10 @@ function renderBotStats(d) {
     <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 text-center">
       <p class="text-3xl font-bold text-red-400" id="ts-tracker-views">-</p>
       <p class="text-xs text-gray-500 mt-1 uppercase tracking-wide">Tracker Page Views</p>
+    </div>
+    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 text-center">
+      <p class="text-3xl font-bold text-emerald-400" id="ts-new-accounts">-</p>
+      <p class="text-xs text-gray-500 mt-1 uppercase tracking-wide">Accounts Created</p>
     </div>
   </div>
 
@@ -4512,6 +4680,81 @@ function renderBotStats(d) {
     <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
       <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2"><i class="fas fa-chart-line text-emerald-400 text-xs"></i>Daily Views (last 14 days)</h3>
       <div id="ts-daily" class="space-y-1.5"></div>
+    </div>
+  </div>
+
+  <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 mb-4">
+    <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+      <div>
+        <h3 class="text-sm font-semibold text-white flex items-center gap-2"><i class="fas fa-table-list text-cyan-400 text-xs"></i>Daily Visits by Page</h3>
+        <p class="text-gray-600 text-xs mt-1">Every successfully loaded page for the selected Eastern Time calendar day.</p>
+      </div>
+      <label class="flex items-center gap-2 text-xs text-gray-500">
+        Day
+        <input id="ts-page-day" type="date" data-csp-change="loadTrackerStats()"
+               class="rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-1.5 text-xs text-gray-300 focus:outline-none focus:border-cyan-500">
+      </label>
+    </div>
+    <p id="ts-page-fidelity" class="mb-3 text-[10px] leading-relaxed text-gray-600"></p>
+    <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+      <label class="lg:col-span-2">
+        <span class="sr-only">Filter page paths</span>
+        <div class="relative">
+          <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-[10px] text-gray-600"></i>
+          <input id="ts-page-search" type="search" placeholder="Filter page path or section…"
+                 data-csp-input="renderDailyPageVisits()"
+                 class="w-full rounded-lg border border-neutral-700 bg-neutral-800 py-2 pl-8 pr-3 text-xs text-gray-200 placeholder-gray-600 focus:border-cyan-500 focus:outline-none">
+        </div>
+      </label>
+      <label>
+        <span class="sr-only">Filter by section</span>
+        <select id="ts-page-section" data-csp-change="renderDailyPageVisits()"
+                class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-2 text-xs text-gray-300 focus:border-cyan-500 focus:outline-none">
+          <option value="">All sections</option>
+        </select>
+      </label>
+      <label>
+        <span class="sr-only">Sort pages</span>
+        <select id="ts-page-sort" data-csp-change="renderDailyPageVisits()"
+                class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-2 text-xs text-gray-300 focus:border-cyan-500 focus:outline-none">
+          <option value="views_desc">Most views</option>
+          <option value="unique_desc">Most unique</option>
+          <option value="repeat_desc">Most repeat visits</option>
+          <option value="path_asc">Page A–Z</option>
+        </select>
+      </label>
+      <div class="flex gap-2">
+        <label class="min-w-0 flex-1">
+          <span class="sr-only">Number of pages</span>
+          <select id="ts-page-limit" data-csp-change="renderDailyPageVisits()"
+                  class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-2 text-xs text-gray-300 focus:border-cyan-500 focus:outline-none">
+            <option value="10">Top 10</option>
+            <option value="25">Top 25</option>
+            <option value="50" selected>Top 50</option>
+            <option value="100">Top 100</option>
+            <option value="all">Show all</option>
+          </select>
+        </label>
+        <button type="button" data-csp-click="clearDailyPageFilters()" title="Clear page filters"
+                class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 text-xs text-gray-400 transition hover:border-neutral-600 hover:text-white">
+          <i class="fas fa-rotate-left"></i>
+        </button>
+      </div>
+    </div>
+    <p id="ts-page-filter-summary" class="mb-2 text-[10px] text-gray-500"></p>
+    <div class="max-h-[32rem] overflow-auto rounded-lg border border-neutral-800">
+      <table class="w-full min-w-[44rem] text-left text-xs">
+        <thead class="sticky top-0 bg-neutral-950 text-[10px] uppercase tracking-wider text-gray-600">
+          <tr>
+            <th class="px-3 py-2 font-semibold">Page</th>
+            <th class="px-3 py-2 font-semibold">Section</th>
+            <th class="px-3 py-2 text-right font-semibold">Views</th>
+            <th class="px-3 py-2 text-right font-semibold">Unique</th>
+            <th class="px-3 py-2 text-right font-semibold">Share</th>
+          </tr>
+        </thead>
+        <tbody id="ts-daily-pages" class="divide-y divide-neutral-800"></tbody>
+      </table>
     </div>
   </div>
 
@@ -4535,6 +4778,46 @@ function renderBotStats(d) {
       <p class="text-gray-600 text-xs mb-3">Pages people click FROM within the site</p>
       <div id="ts-internal-nav" class="space-y-1.5 text-xs"></div>
     </div>
+  </div>
+
+  <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 mb-4">
+    <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+      <div>
+        <h3 class="text-sm font-semibold text-white flex items-center gap-2"><i class="fas fa-route text-amber-400 text-xs"></i>Guest Onboarding</h3>
+        <p class="text-gray-600 text-xs mt-1">Do visitors pick a game and go somewhere useful? Game names are not stored in analytics.</p>
+      </div>
+      <span class="text-[10px] uppercase tracking-wider text-gray-600">Sessions · Step rate</span>
+    </div>
+    <div id="ts-onboarding-funnel" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"></div>
+    <details class="mt-3 border-t border-neutral-800 pt-3">
+      <summary class="cursor-pointer text-xs font-semibold text-gray-400">Break down by goal, destination, and device</summary>
+      <div id="ts-onboarding-details" class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1"></div>
+    </details>
+  </div>
+
+  <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 mb-4">
+    <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+      <div>
+        <h3 class="text-sm font-semibold text-white flex items-center gap-2"><i class="fas fa-user-plus text-violet-400 text-xs"></i>Registration Funnel</h3>
+        <p class="text-gray-600 text-xs mt-1">Unique registration sessions at each step. No form values or raw IP addresses are stored.</p>
+      </div>
+      <span class="text-[10px] uppercase tracking-wider text-gray-600">Sessions · Step rate</span>
+    </div>
+    <div id="ts-registration-funnel" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+    <p id="ts-registration-accounts-note" class="mt-3 text-[10px] leading-relaxed text-gray-600"></p>
+    <div id="ts-registration-failure-wrap" class="hidden mt-4 rounded-xl border border-red-950/80 bg-red-950/10 p-3">
+      <div class="mb-2 flex items-center justify-between gap-3">
+        <h4 class="text-xs font-semibold text-red-300"><i class="fas fa-triangle-exclamation mr-1.5"></i>Why registration was blocked</h4>
+      </div>
+      <div id="ts-registration-failures" class="grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
+      <p class="mt-2.5 text-[10px] leading-relaxed text-gray-600">
+        A session may retry and later register successfully. “Legacy” failures were recorded before precise reason tracking and cannot be split further; new failures identify the exact cause.
+      </p>
+    </div>
+    <details class="mt-3 border-t border-neutral-800 pt-3">
+      <summary class="cursor-pointer text-xs font-semibold text-gray-400">Break down by intent, method, device, and acquisition source</summary>
+      <div id="ts-registration-details" class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1"></div>
+    </details>
   </div>
 
   <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 mb-4">
@@ -4649,7 +4932,7 @@ function renderBotStats(d) {
             <option value="undying">Undying - Most 0-death runs</option>
             <option value="veteran">Veteran - Most completed runs</option>
             <option value="the_grind">The Grind - Total hours played</option>
-            <option value="sisyphus">Sisyphus - Most resets in one session</option>
+            <option value="sisyphus">Sisyphus - Most deaths to one defeated boss</option>
           </optgroup>
           <optgroup label="Hardcore">
             <option value="hc_score">HC Score - Highest point total in one HC run</option>
@@ -4727,6 +5010,7 @@ function renderBotStats(d) {
 
 <div id="panel-broadcasts" class="admin-panel hidden">
   <h2 class="text-lg font-semibold text-white mb-6"><i class="fas fa-broadcast-tower text-yellow-400 mr-2"></i>Post Broadcasts</h2>
+  <p id="bc-load-error" class="hidden mb-4 rounded-lg border border-red-800 bg-red-950/30 px-4 py-3 text-sm text-red-300"></p>
 
   <!-- Platform Channels -->
   <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 mb-6">
@@ -4764,12 +5048,32 @@ function renderBotStats(d) {
     </div>
   </div>
 
-  <!-- Account Verification Logs -->
+  <!-- Broadcast User Allowlist -->
   <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 mb-6">
     <h3 class="text-sm font-semibold text-gray-300 uppercase tracking-wider mb-1 flex items-center gap-2">
-      <i class="fas fa-user-check text-emerald-400"></i>Account Verification Logs
+      <i class="fas fa-users text-yellow-400"></i>Broadcast Users
     </h3>
-    <p class="text-gray-400 text-sm mb-4">Post the private New QuestLog Member embed after an account completes email verification. Choose a Discord channel, a Fluxer channel, or both.</p>
+    <p class="text-gray-400 text-sm mb-4">Choose which QuestLog members can publish post broadcasts to the configured platform channels.</p>
+    <div class="flex flex-col gap-2 sm:flex-row">
+      <input type="text" id="bc-user-search" autocomplete="off" placeholder="Enter an exact QuestLog username"
+             class="min-w-0 flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm">
+      <button type="button" data-csp-click="bcAddUser()"
+              class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+        <i class="fas fa-user-plus mr-1"></i>Add User
+      </button>
+    </div>
+    <p id="bc-user-error" class="hidden mt-2 text-xs text-red-400"></p>
+    <div id="bc-user-list" class="mt-4 space-y-2" aria-live="polite">
+      <p class="text-gray-500 text-sm text-center py-4">Loading broadcast users...</p>
+    </div>
+  </div>
+
+  <!-- Account Lifecycle Logs -->
+  <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 mb-6">
+    <h3 class="text-sm font-semibold text-gray-300 uppercase tracking-wider mb-1 flex items-center gap-2">
+      <i class="fas fa-user-check text-emerald-400"></i>Account Registration &amp; Verification Logs
+    </h3>
+    <p class="text-gray-400 text-sm mb-4">Post private account-security notices when someone registers, verifies an email, joins through Discord or Fluxer, or submits a Discord account review. Notices include the signup path, verification state, user ID, source IP, and Discord protection result when applicable. Every real event also appears in the in-site notification menu for administrators. Choose a Discord channel, a Fluxer channel, or both.</p>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div>
@@ -4788,13 +5092,17 @@ function renderBotStats(d) {
 
     <div class="flex flex-wrap items-center gap-3 mt-4">
       <button data-csp-click="signupSaveChannels()" class="bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
-        <i class="fas fa-save mr-1"></i>Save Verification Logs
+        <i class="fas fa-save mr-1"></i>Save Account Logs
+      </button>
+      <button id="signup-log-test-btn" data-csp-click="signupTestChannels()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+        <i class="fas fa-paper-plane mr-1"></i>Send Test Notice
       </button>
       <label class="flex items-center gap-2 cursor-pointer">
         <input type="checkbox" id="signup-log-enabled" class="rounded bg-neutral-700 border-neutral-600">
-        <span class="text-sm text-gray-300">Enable verification logs</span>
+        <span class="text-sm text-gray-300">Enable account logs</span>
       </label>
       <span id="signup-log-save-msg" class="text-xs text-green-400 hidden">Saved</span>
+      <span id="signup-log-test-msg" class="text-xs text-cyan-400 hidden"></span>
       <span id="signup-log-legacy-msg" class="text-xs text-amber-400 hidden">Using legacy environment channels until this form is saved.</span>
     </div>
   </div>
@@ -4816,14 +5124,14 @@ function renderBotStats(d) {
         <label for="staff-board-title" class="text-sm text-gray-300 mb-1 block">Embed title</label>
         <input type="text" id="staff-board-title" maxlength="256"
                class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm"
-               placeholder="Meet the Casual Heroes Team">
+               placeholder="Meet the QuestLog Team">
       </div>
       <div class="flex gap-3">
         <div class="min-w-0 flex-1">
           <label for="staff-board-footer" class="text-sm text-gray-300 mb-1 block">Footer</label>
           <input type="text" id="staff-board-footer" maxlength="256"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm"
-                 placeholder="Casual Heroes | QuestLog">
+                 placeholder="QuestLog">
         </div>
         <div>
           <label for="staff-board-color" class="text-sm text-gray-300 mb-1 block">Color</label>
@@ -5354,6 +5662,34 @@ function signupSaveChannels() {
     .catch(error => alert(error.message || 'Save failed'));
 }
 window.signupSaveChannels = signupSaveChannels;
+
+function signupTestChannels() {
+  const button = document.getElementById('signup-log-test-btn');
+  const message = document.getElementById('signup-log-test-msg');
+  button.disabled = true;
+  message.classList.add('hidden');
+  csrfFetch('/api/admin/signup-log-config/', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({})
+  })
+    .then(async response => {
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Test failed');
+      }
+      const destinations = (data.queued || []).map(
+        value => value.charAt(0).toUpperCase() + value.slice(1)
+      );
+      message.textContent = `Test queued for ${destinations.join(' and ')}.`;
+      message.classList.remove('hidden');
+    })
+    .catch(error => alert(error.message || 'Test failed'))
+    .finally(() => {
+      button.disabled = false;
+    });
+}
+window.signupTestChannels = signupTestChannels;
 
 function _staffSelectors(platform) {
   return platform === 'discord'
@@ -5896,11 +6232,16 @@ function _fcappLoadChannels(guildId, selectedChannel) {
 }
 
 function bcLoad() {
+  const loadError = document.getElementById('bc-load-error');
+  if (loadError) loadError.classList.add('hidden');
   _makeBcGuildSel([], '');
   _makeBcChannelSel([], '');
   _makeHuntGuildSel([], '');
   _makeHuntChannelSel([], '');
   _makeHuntRoleSel([], '');
+  _makeGuideGuildSel([], '');
+  _makeGuideChannelSel([], '');
+  _makeGuideRoleSel([], '');
   _makeGatheringGuildSel([], '');
   _makeGatheringChannelSel([], '');
   _makeOceanGuildSel([], '');
@@ -6028,6 +6369,12 @@ function bcLoad() {
     } else {
       _makeFcappGuildSel(guilds, '');
     }
+  }).catch(error => {
+    if (loadError) {
+      loadError.textContent = 'Some broadcast settings could not be loaded. Refresh this tab to try again.';
+      loadError.classList.remove('hidden');
+    }
+    console.error('Broadcast settings load failed:', error);
   });
 
   bcLoadUsers();
@@ -6213,10 +6560,15 @@ function fcappSaveChannels() {
 window.fcappSaveChannels = fcappSaveChannels;
 
 function bcLoadUsers() {
+  const list = document.getElementById('bc-user-list');
+  if (!list) return Promise.resolve();
+  list.innerHTML = '<p class="text-gray-500 text-sm text-center py-4">Loading broadcast users...</p>';
   csrfFetch('/api/admin/broadcast-users/')
-    .then(r => r.json())
+    .then(r => {
+      if (!r.ok) throw new Error('Broadcast users request failed (' + r.status + ')');
+      return r.json();
+    })
     .then(d => {
-      const list = document.getElementById('bc-user-list');
       const users = d.users || [];
       if (!users.length) {
         list.innerHTML = '<p class="text-gray-500 text-sm text-center py-4">No broadcast users. Add one above.</p>';
@@ -6235,12 +6587,20 @@ function bcLoadUsers() {
           </button>
         </div>
       `).join('');
+    })
+    .catch(error => {
+      list.innerHTML = '<p class="text-red-400 text-sm text-center py-4">Could not load broadcast users. Please try again.</p>';
+      console.error('Broadcast users load failed:', error);
     });
 }
 
 function bcAddUser() {
-  const username = document.getElementById('bc-user-search').value.trim();
+  const input = document.getElementById('bc-user-search');
+  const error = document.getElementById('bc-user-error');
+  if (!input) return;
+  const username = input.value.trim();
   if (!username) return;
+  if (error) error.classList.add('hidden');
   csrfFetch('/api/admin/broadcast-users/', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
@@ -6249,11 +6609,23 @@ function bcAddUser() {
     .then(r => r.json())
     .then(d => {
       if (d.success) {
-        document.getElementById('bc-user-search').value = '';
+        input.value = '';
         bcLoadUsers();
       } else {
-        alert(d.error || 'Failed to add user');
+        if (error) {
+          error.textContent = d.error || 'Failed to add user';
+          error.classList.remove('hidden');
+        } else {
+          alert(d.error || 'Failed to add user');
+        }
       }
+    })
+    .catch(fetchError => {
+      if (error) {
+        error.textContent = fetchError.message || 'Failed to add user';
+        error.classList.remove('hidden');
+      }
+      console.error('Broadcast user add failed:', fetchError);
     });
 }
 window.bcAddUser = bcAddUser;
@@ -7003,10 +7375,92 @@ async function esoReview(appId, action) {
 // ============================================================
 // INDIE HEROES SUBMISSIONS
 // ============================================================
+let trackerDailyPageRows = [];
+
+function populateDailyPageSections(rows) {
+  const select = document.getElementById('ts-page-section');
+  if (!select) return;
+  const previous = select.value;
+  const sections = new Map();
+  rows.forEach(row => {
+    const key = row.section || 'other';
+    sections.set(key, row.section_label || key.replaceAll('_', ' '));
+  });
+  const options = [...sections.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  select.innerHTML = '<option value="">All sections</option>' + options.map(([key, label]) =>
+    `<option value="${escapeHtml(key)}">${escapeHtml(label)}</option>`
+  ).join('');
+  if (options.some(([key]) => key === previous)) select.value = previous;
+}
+
+function renderDailyPageVisits() {
+  const allRows = trackerDailyPageRows || [];
+  const query = (document.getElementById('ts-page-search')?.value || '').trim().toLowerCase();
+  const section = document.getElementById('ts-page-section')?.value || '';
+  const sort = document.getElementById('ts-page-sort')?.value || 'views_desc';
+  const limitValue = document.getElementById('ts-page-limit')?.value || '50';
+
+  const matchingRows = allRows.filter(row => {
+    if (section && (row.section || 'other') !== section) return false;
+    if (!query) return true;
+    return String(row.path || '').toLowerCase().includes(query)
+      || String(row.section_label || row.section || '').toLowerCase().includes(query);
+  });
+  matchingRows.sort((a, b) => {
+    const pathCompare = String(a.path || '').localeCompare(String(b.path || ''));
+    if (sort === 'unique_desc') return Number(b.unique_visitors || 0) - Number(a.unique_visitors || 0) || Number(b.views || 0) - Number(a.views || 0) || pathCompare;
+    if (sort === 'repeat_desc') return (Number(b.views || 0) - Number(b.unique_visitors || 0)) - (Number(a.views || 0) - Number(a.unique_visitors || 0)) || Number(b.views || 0) - Number(a.views || 0) || pathCompare;
+    if (sort === 'path_asc') return pathCompare;
+    return Number(b.views || 0) - Number(a.views || 0) || Number(b.unique_visitors || 0) - Number(a.unique_visitors || 0) || pathCompare;
+  });
+
+  const limit = limitValue === 'all' ? matchingRows.length : Number(limitValue || 50);
+  const visibleRows = matchingRows.slice(0, limit);
+  const allViews = allRows.reduce((total, row) => total + Number(row.views || 0), 0);
+  const matchingViews = matchingRows.reduce((total, row) => total + Number(row.views || 0), 0);
+  const share = allViews ? Math.round(matchingViews / allViews * 100) : 0;
+  const summary = document.getElementById('ts-page-filter-summary');
+  if (summary) {
+    summary.textContent = `Showing ${visibleRows.length.toLocaleString()} of ${matchingRows.length.toLocaleString()} matching pages · ${matchingViews.toLocaleString()} views · ${share}% of this day's tracked page views`;
+  }
+
+  const body = document.getElementById('ts-daily-pages');
+  if (!body) return;
+  body.innerHTML = visibleRows.length
+    ? visibleRows.map(row => {
+        const rowShare = allViews ? Number(row.views || 0) / allViews * 100 : 0;
+        const shareLabel = rowShare > 0 && rowShare < 0.1 ? '<0.1%' : `${rowShare.toFixed(1)}%`;
+        return `<tr class="hover:bg-neutral-800/40">
+          <td class="max-w-md px-3 py-2 font-mono text-[11px] text-cyan-300">
+            <a href="${escapeHtml(row.path || '/')}" target="_blank" rel="noopener" class="hover:underline">${escapeHtml(row.path || '/')}</a>
+          </td>
+          <td class="px-3 py-2 text-gray-500">${escapeHtml(row.section_label || row.section || 'Other')}</td>
+          <td class="px-3 py-2 text-right font-semibold text-white">${Number(row.views || 0).toLocaleString()}</td>
+          <td class="px-3 py-2 text-right font-semibold text-emerald-500">${Number(row.unique_visitors || 0).toLocaleString()}</td>
+          <td class="px-3 py-2 text-right text-gray-500">${shareLabel}</td>
+        </tr>`;
+      }).join('')
+    : `<tr><td colspan="5" class="px-3 py-8 text-center text-gray-600">${allRows.length ? 'No pages match these filters.' : 'No page visits recorded for this day.'}</td></tr>`;
+}
+
+function clearDailyPageFilters() {
+  const search = document.getElementById('ts-page-search');
+  const section = document.getElementById('ts-page-section');
+  const sort = document.getElementById('ts-page-sort');
+  const limit = document.getElementById('ts-page-limit');
+  if (search) search.value = '';
+  if (section) section.value = '';
+  if (sort) sort.value = 'views_desc';
+  if (limit) limit.value = '50';
+  renderDailyPageVisits();
+}
+
 async function loadTrackerStats() {
   const days = document.getElementById('ts-period')?.value || 30;
+  const selectedPageDay = document.getElementById('ts-page-day')?.value || '';
   try {
-    const r = await csrfFetch(`/api/admin/tracker-stats/?days=${days}`);
+    const pageDayQuery = selectedPageDay ? `&page_day=${encodeURIComponent(selectedPageDay)}` : '';
+    const r = await csrfFetch(`/api/admin/tracker-stats/?days=${days}${pageDayQuery}`);
     const d = await r.json();
 
     // Totals
@@ -7015,6 +7469,7 @@ async function loadTrackerStats() {
     document.getElementById('ts-new-visitors').textContent = (d.new_visitors || 0).toLocaleString();
     document.getElementById('ts-returning-visitors').textContent = (d.returning_visitors || 0).toLocaleString();
     document.getElementById('ts-downloads').textContent = (d.tracker?.total_downloads || 0).toLocaleString();
+    document.getElementById('ts-new-accounts').textContent = (d.new_accounts || 0).toLocaleString();
     const trackerSection = (d.sections || []).find(s => s.section === 'soulslike_tracker');
     document.getElementById('ts-tracker-views').textContent = (trackerSection?.views || 0).toLocaleString();
 
@@ -7105,6 +7560,25 @@ async function loadTrackerStats() {
           </div>`).join('')
       : '<p class="text-gray-600 text-sm">No data yet</p>';
 
+    // Exact per-page visits for one selected local calendar day.
+    const pageDayInput = document.getElementById('ts-page-day');
+    if (pageDayInput) {
+      pageDayInput.max = d.today || '';
+      pageDayInput.value = d.page_day || '';
+    }
+    trackerDailyPageRows = d.daily_pages || [];
+    populateDailyPageSections(trackerDailyPageRows);
+    const fidelityStart = d.page_tracking_full_fidelity_since || '';
+    const selectedDay = String(d.page_day || '');
+    let fidelityMessage = 'Full per-page tracking is available for this day. Unique visitors use one-way hashes; raw IP addresses are not stored.';
+    if (fidelityStart && selectedDay < fidelityStart) {
+      fidelityMessage = `Historical page paths before ${fidelityStart} are incomplete because the previous tracker kept only one page per visitor per section each day.`;
+    } else if (fidelityStart && selectedDay === fidelityStart) {
+      fidelityMessage = `Full per-page tracking began during ${fidelityStart}, so this first day is partial. Unique visitors use one-way hashes; raw IP addresses are not stored.`;
+    }
+    document.getElementById('ts-page-fidelity').textContent = fidelityMessage;
+    renderDailyPageVisits();
+
     // Downloads by platform
     const platforms = d.tracker?.by_platform || {};
     document.getElementById('ts-platform-breakdown').innerHTML = Object.keys(platforms).length
@@ -7140,6 +7614,119 @@ async function loadTrackerStats() {
           </div>`;
         }).join('')
       : '<p class="text-gray-600 text-sm md:col-span-2">No member home actions recorded yet</p>';
+
+    // Guest onboarding funnel
+    const funnelData = d.onboarding_funnel || {};
+    const onboardingSteps = funnelData.steps || [];
+    const onboardingViewed = onboardingSteps.find(row => row.event === 'onboarding_viewed');
+    const onboardingVisitors = Number(onboardingViewed?.visitors || 0);
+    const onboardingLabels = {
+      onboarding_viewed: 'Saw onboarding',
+      onboarding_game_selected: 'Picked a game',
+      onboarding_intent_selected: 'Picked what to do',
+      onboarding_action_started: 'Started an action',
+    };
+    document.getElementById('ts-onboarding-funnel').innerHTML = onboardingSteps.length
+      ? onboardingSteps.map(row => {
+          const visitors = Number(row.visitors || 0);
+          const rate = onboardingVisitors ? Math.round(visitors / onboardingVisitors * 100) : 0;
+          const valueClass = row.event === 'onboarding_action_started' ? 'text-emerald-400' : 'text-white';
+          return `<div class="rounded-lg border border-neutral-800 bg-neutral-950/60 p-3">
+            <div class="text-[10px] uppercase tracking-wider text-gray-600">${escapeHtml(onboardingLabels[row.event] || row.event)}</div>
+            <div class="mt-1 flex items-end justify-between gap-2">
+              <strong class="text-xl ${valueClass}">${visitors.toLocaleString()}</strong>
+              <span class="text-xs text-gray-500">${rate}% of views</span>
+            </div>
+          </div>`;
+        }).join('')
+      : '<p class="text-gray-600 text-sm sm:col-span-2 lg:col-span-4">No onboarding data yet</p>';
+
+    const onboardingDetails = funnelData.details || [];
+    document.getElementById('ts-onboarding-details').innerHTML = onboardingDetails.length
+      ? onboardingDetails.map(row => {
+          const label = String(row.event || 'unknown').replaceAll('onboarding_', '').replaceAll('_', ' ');
+          return `<div class="flex items-center gap-3 border-b border-neutral-800/70 py-2">
+            <span class="min-w-0 flex-1 truncate text-xs capitalize text-gray-300">${escapeHtml(label)}
+              <span class="ml-2 text-[10px] normal-case text-gray-600">${escapeHtml(row.context || 'none')}</span>
+            </span>
+            <span class="w-10 text-right text-xs font-semibold text-white">${Number(row.visitors || 0).toLocaleString()}</span>
+          </div>`;
+        }).join('')
+      : '<p class="text-gray-600 text-sm md:col-span-2">No onboarding detail recorded yet</p>';
+
+    // Registration funnel
+    const funnel = d.registration_funnel || {};
+    const funnelSteps = funnel.steps || [];
+    const viewedStep = funnelSteps.find(row => row.event === 'registration_viewed');
+    const viewedVisitors = Number(viewedStep?.visitors || 0);
+    const funnelLabels = {
+      registration_viewed: 'Opened registration',
+      registration_method_selected: 'Chose a sign-up method',
+      email_form_started: 'Began email registration',
+      registration_submit_attempted: 'Tried to submit',
+      registration_native_validation_failed: 'Browser validation blocked',
+      registration_submitted: 'Reached registration server',
+      registration_validation_failed: 'Server validation failed',
+      registration_succeeded: 'Completed tracked journey',
+    };
+    document.getElementById('ts-registration-funnel').innerHTML = funnelSteps.length
+      ? funnelSteps.map(row => {
+          const visitors = Number(row.visitors || 0);
+          const rate = viewedVisitors ? Math.round(visitors / viewedVisitors * 100) : 0;
+          const isFailure = row.event === 'registration_validation_failed'
+            || row.event === 'registration_native_validation_failed';
+          const valueClass = isFailure ? 'text-red-400' : (row.event === 'registration_succeeded' ? 'text-emerald-400' : 'text-white');
+          return `<div class="rounded-lg border border-neutral-800 bg-neutral-950/60 p-3">
+            <div class="text-[10px] uppercase tracking-wider text-gray-600">${escapeHtml(funnelLabels[row.event] || row.event)}</div>
+            <div class="mt-1 flex items-end justify-between gap-2">
+              <strong class="text-xl ${valueClass}">${visitors.toLocaleString()}</strong>
+              <span class="text-xs text-gray-500">${rate}% of views</span>
+            </div>
+          </div>`;
+        }).join('')
+      : '<p class="text-gray-600 text-sm sm:col-span-2 lg:col-span-3">No registration funnel data yet</p>';
+
+    const accountMethods = funnel.accounts_by_method || {};
+    const accountBreakdown = Object.entries(accountMethods)
+      .map(([method, count]) => `${Number(count || 0).toLocaleString()} ${method}`)
+      .join(' · ');
+    document.getElementById('ts-registration-accounts-note').textContent =
+      `${Number(funnel.accounts_created || 0).toLocaleString()} usable account${Number(funnel.accounts_created || 0) === 1 ? '' : 's'} actually created in this period${accountBreakdown ? ` (${accountBreakdown})` : ''}. This authoritative total comes from account records; funnel steps include only sessions that opened registration.`;
+
+    const funnelDetails = funnel.details || [];
+    const failureReasons = funnel.failure_reasons || [];
+    const failureWrap = document.getElementById('ts-registration-failure-wrap');
+    const failureReasonLabels = {
+      turnstile: 'Turnstile challenge failed',
+      submitted_too_quickly: 'Submitted too quickly',
+      password_mismatch: 'Passwords did not match',
+      password_strength: 'Password was not strong enough',
+      security: 'Security check (legacy)',
+      password: 'Password validation (legacy)',
+      invite: 'Invite code',
+      username: 'Username validation',
+      email: 'Email validation',
+      duplicate: 'Existing account',
+      server: 'Server error',
+      none: 'Unclassified validation',
+    };
+    if (failureWrap) failureWrap.classList.toggle('hidden', !failureReasons.length);
+    document.getElementById('ts-registration-failures').innerHTML = failureReasons.map(row => `
+      <div class="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5">
+        <span class="block text-xs font-medium text-gray-300">${escapeHtml(failureReasonLabels[row.reason] || String(row.reason || 'Unknown').replaceAll('_', ' '))}</span>
+        <span class="mt-1 block text-[10px] text-gray-500"><strong class="text-red-400">${Number(row.visitors || 0).toLocaleString()}</strong> unique session${Number(row.visitors || 0) === 1 ? '' : 's'} · <strong class="text-gray-300">${Number(row.events || 0).toLocaleString()}</strong> blocked attempt${Number(row.events || 0) === 1 ? '' : 's'}</span>
+      </div>`).join('');
+    document.getElementById('ts-registration-details').innerHTML = funnelDetails.length
+      ? funnelDetails.map(row => {
+          const label = String(row.event || 'unknown').replaceAll('registration_', '').replaceAll('_', ' ');
+          return `<div class="flex items-center gap-3 border-b border-neutral-800/70 py-2">
+            <span class="min-w-0 flex-1 truncate text-xs capitalize text-gray-300">${escapeHtml(label)}
+              <span class="ml-2 text-[10px] normal-case text-gray-600">${escapeHtml(row.context || 'none')}</span>
+            </span>
+            <span class="w-10 text-right text-xs font-semibold text-white">${Number(row.visitors || 0).toLocaleString()}</span>
+          </div>`;
+        }).join('')
+      : '<p class="text-gray-600 text-sm md:col-span-2">No registration detail recorded yet</p>';
 
   } catch(e) {
     document.getElementById('ts-total-views').textContent = 'Error';
@@ -7374,7 +7961,7 @@ const CAT_DESCS = {
   'undying':'Most completed runs with 0 deaths.',
   'veteran':'Most completed runs total.',
   'the_grind':'Total hours played across all runs.',
-  'sisyphus':'Most resets in a single session.',
+  'sisyphus':'Most deaths to one focused boss before defeating it.',
   'hc_score':'Highest HC point total in one Hardcore run (boss tier points + items, 2x for deathless clear).',
   'hc_completions':'Fastest deathless full clear in Hardcore mode.',
   'hc_perma':'Most Hardcore permadeaths across all time - for the brave and reckless.',

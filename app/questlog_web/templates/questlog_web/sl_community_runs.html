@@ -1,132 +1,19 @@
 {% extends "questlog_web/base_web.html" %}
-{% block title %}Community Runs - SoulsLike | QuestLog{% endblock %}
-{% block og_title %}Community Runs - SoulsLike{% endblock %}
-{% block og_description %}Watch live runs, see what the community is playing, and follow public boss tracker sessions.{% endblock %}
-
+{% block title %}Community Journeys | QuestLog{% endblock %}
+{% block og_title %}Community SoulsLike Journeys | QuestLog{% endblock %}
+{% block og_description %}Discover active and completed player journeys across every SoulsLike supported by QuestLog.{% endblock %}
 {% block web_content %}
-<div class="max-w-3xl mx-auto px-3 py-4">
-
-  <!-- Breadcrumb -->
-  <div class="flex items-center gap-2 text-xs text-gray-600 mb-2">
-    <a href="/soulslike/" class="hover:text-gray-400 transition">SoulsLike Hub</a>
-    <span>/</span>
-    <span class="text-gray-500">Community Runs</span>
-  </div>
-
-  <!-- Header -->
+<main class="mx-auto max-w-6xl px-4 py-7 text-white sm:px-6 sm:py-10">
   {% include "questlog_web/partials/guest_gate.html" with gate_context="community_runs" %}
-
-  <div class="flex items-center justify-between mb-4">
-    <div>
-      <h1 class="text-xl font-black text-white flex items-center gap-2">
-        <i class="fas fa-users text-amber-500 text-base"></i> Community Runs
-      </h1>
-      <p class="text-xs text-gray-500 mt-0.5">
-        Public runs from the community
-        {% if active_count > 0 %}
-        <span class="ml-2 text-green-400 font-semibold">
-          <span class="inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse mr-1"></span>
-          {{ active_count }} active now
-        </span>
-        {% endif %}
-      </p>
-    </div>
-    <!-- Game filter -->
-    <div class="flex gap-1.5">
-      <a href="/soulslike/community-runs/"
-         class="px-3 py-1.5 text-xs rounded-lg border transition {% if not game_filter %}border-amber-600 text-amber-400 bg-amber-900/20{% else %}border-neutral-700 text-gray-500 hover:text-white hover:border-neutral-600{% endif %}">
-        All
-      </a>
-      <a href="/soulslike/community-runs/?game=elden_ring"
-         class="px-3 py-1.5 text-xs rounded-lg border transition {% if game_filter == 'elden_ring' %}border-amber-600 text-amber-400 bg-amber-900/20{% else %}border-neutral-700 text-gray-500 hover:text-white hover:border-neutral-600{% endif %}">
-        ER
-      </a>
-      <a href="/soulslike/community-runs/?game=err"
-         class="px-3 py-1.5 text-xs rounded-lg border transition {% if game_filter == 'err' %}border-amber-600 text-amber-400 bg-amber-900/20{% else %}border-neutral-700 text-gray-500 hover:text-white hover:border-neutral-600{% endif %}">
-        ERR
-      </a>
-    </div>
-  </div>
-
-  {% if active_runs %}
-  <section class="mb-8">
-    <h2 class="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">
-      <i class="fas fa-circle-play text-green-500 mr-1"></i>Active Public Runs
-      <span class="ml-1 text-green-700">{{ active_runs|length }}</span>
-    </h2>
-    <div class="space-y-2">
-      {% for r in active_runs %}
-        {% include "questlog_web/partials/sl_community_run_card.html" with r=r %}
-      {% endfor %}
-    </div>
-  </section>
-  {% endif %}
-
-  {% if ready_builds %}
-  <section class="mb-8">
-    <h2 class="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">
-      <i class="fas fa-shield-halved text-amber-500 mr-1"></i>Ready to Run
-      <span class="ml-1 text-gray-700">{{ ready_builds|length }}</span>
-    </h2>
-    <p class="text-[11px] text-gray-600 mb-3">Public builds waiting for their next journey.</p>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-      {% for b in ready_builds %}
-      <a href="/soulslike/builder/?view={{ b.share_token }}&game={{ b.builder_game }}"
-         class="group flex items-center gap-3 bg-neutral-900 border border-neutral-800 hover:border-amber-800/60 rounded-xl px-4 py-3 transition">
-        {% if b.avatar %}
-        <img src="{{ b.avatar }}" class="w-9 h-9 rounded-xl object-cover flex-shrink-0" alt="{{ b.username }}">
-        {% else %}
-        <div class="w-9 h-9 rounded-xl bg-neutral-700 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">{{ b.username|first|upper }}</div>
-        {% endif %}
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 mb-0.5">
-            <span class="text-[10px] px-1.5 py-0.5 rounded bg-neutral-700 text-gray-400 font-bold">{{ b.game_label }}</span>
-            {% if b.playstyle %}<span class="text-[10px] text-gray-600">{{ b.playstyle }}</span>{% endif %}
-          </div>
-          <p class="text-white text-sm font-semibold truncate group-hover:text-amber-300 transition">{{ b.name }}</p>
-          <p class="text-gray-600 text-[11px]">{{ b.username }} · Lv. {{ b.level }}</p>
-        </div>
-        <i class="fas fa-chevron-right text-gray-700 group-hover:text-amber-600 transition text-xs"></i>
-      </a>
-      {% endfor %}
-    </div>
-  </section>
-  {% endif %}
-
-  {% if completed_runs %}
-  <section class="mb-8">
-    <h2 class="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">
-      <i class="fas fa-circle-check text-gray-500 mr-1"></i>Recently Completed
-      <span class="ml-1 text-gray-700">{{ completed_runs|length }}</span>
-    </h2>
-    <div class="space-y-2">
-      {% for r in completed_runs %}
-        {% include "questlog_web/partials/sl_community_run_card.html" with r=r %}
-      {% endfor %}
-    </div>
-  </section>
-  {% endif %}
-
-  {% if not active_runs and not ready_builds and not completed_runs %}
-  <div class="text-center py-16">
-    <i class="fas fa-users text-4xl text-neutral-700 mb-4 block"></i>
-    <p class="text-gray-500 text-sm mb-2">No public runs or ready builds yet.</p>
-    <p class="text-gray-600 text-xs mb-6">Make a build public and it will appear here.</p>
-    {% if web_user %}
-    <a href="/soulslike/my-builds/" class="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-700 hover:bg-amber-600 text-white text-sm font-bold rounded-xl transition">
-      <i class="fas fa-shield-halved"></i> My Builds
-    </a>
-    {% else %}
-    <a href="/register/" class="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-700 hover:bg-amber-600 text-white text-sm font-bold rounded-xl transition">
-      <i class="fas fa-user-plus"></i> Join Free
-    </a>
-    {% endif %}
-  </div>
-  {% endif %}
-
-  <p class="text-center text-[10px] text-gray-700 mt-6">
-    Only public builds and public runs appear here. <a href="/soulslike/builder/" class="text-gray-600 hover:text-gray-400">Make your build public</a> to show up.
-  </p>
-
-</div>
+  <div class="flex items-center gap-2 text-xs text-neutral-300"><a href="/soulslike/" class="hover:text-white">SoulsLike Hub</a><span>/</span><span class="text-white">Community Journeys</span></div>
+  <header class="mt-4 flex flex-col gap-6 border-b border-neutral-800 pb-7 md:flex-row md:items-end md:justify-between">
+    <div class="max-w-3xl"><p class="text-[10px] font-black uppercase tracking-[.2em] text-emerald-300">The stories behind the builds</p><h1 class="mt-2 text-4xl font-black text-white sm:text-5xl">Community Journeys</h1><p class="mt-3 text-sm leading-6 text-neutral-200">Follow what players are actually playing: the bosses they defeated, the deaths they survived, and the builds that changed along the way.</p>{% if active_count %}<p class="mt-3 inline-flex items-center gap-2 text-xs font-black text-emerald-300"><span class="h-2 w-2 animate-pulse rounded-full bg-emerald-400"></span>{{ active_count }} active now</p>{% endif %}</div>
+    <div class="flex flex-wrap gap-2"><a href="/soulslike/builds/" class="rounded-lg border border-neutral-600 bg-neutral-900 px-4 py-2.5 text-xs font-black text-white hover:border-violet-500"><i class="fas fa-shield-halved mr-2 text-violet-300"></i>Community Builds</a>{% if web_user %}<a href="/soulslike/runs/" class="rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 hover:bg-amber-400"><i class="fas fa-route mr-2"></i>My Journeys</a>{% else %}<a href="/register/?next=/soulslike/runs/" class="rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 hover:bg-amber-400">Start a Journey</a>{% endif %}</div>
+  </header>
+  <section class="mt-7" aria-labelledby="journey-game-filter-title"><h2 id="journey-game-filter-title" class="mb-3 text-[10px] font-black uppercase tracking-[.17em] text-neutral-300">Choose a game</h2>{% include "questlog_web/partials/sl_community_game_filters.html" %}</section>
+  {% if active_runs %}<section class="mt-9" aria-labelledby="active-community-journeys"><p class="text-[10px] font-black uppercase tracking-[.17em] text-emerald-300">Happening now</p><h2 id="active-community-journeys" class="mt-1 text-2xl font-black">Active Journeys <span class="text-emerald-400">{{ active_runs|length }}</span></h2><div class="mt-4 grid gap-4 md:grid-cols-2">{% for r in active_runs %}{% include "questlog_web/partials/sl_community_run_card.html" with r=r %}{% endfor %}</div></section>{% endif %}
+  {% if completed_runs %}<section class="mt-10" aria-labelledby="completed-community-journeys"><p class="text-[10px] font-black uppercase tracking-[.17em] text-cyan-300">Evidence from play</p><h2 id="completed-community-journeys" class="mt-1 text-2xl font-black">Completed Journeys <span class="text-neutral-500">{{ completed_runs|length }}</span></h2><div class="mt-4 grid gap-4 md:grid-cols-2">{% for r in completed_runs %}{% include "questlog_web/partials/sl_community_run_card.html" with r=r %}{% endfor %}</div></section>{% endif %}
+  {% if not active_runs and not completed_runs %}<section class="mt-9 rounded-2xl border border-dashed {% if selected_game == 'remnant_2' %}border-cyan-800/70{% else %}border-neutral-700{% endif %} bg-neutral-900/40 px-5 py-14 text-center"><i class="fas {% if selected_game == 'remnant_2' %}fa-crosshairs text-cyan-300{% else %}fa-route text-emerald-300{% endif %} text-4xl"></i><h2 class="mt-4 text-2xl font-black">{% if selected_game == 'remnant_2' %}Remnant 2 is returning.{% else %}No public journeys here yet.{% endif %}</h2><p class="mx-auto mt-2 max-w-xl text-sm leading-6 text-neutral-300">{% if selected_game == 'remnant_2' %}Legacy public journeys will appear when available. New Remnant 2 journeys will use the same system once the refreshed data and images arrive.{% else %}Only genuine play records appear here. Share a journey to connect your sessions, boss clears, collection, and build history.{% endif %}</p>{% if selected_game == 'remnant_2' %}<a href="{% url 'questlog_web_database_remnant_2' %}" class="mt-5 inline-flex rounded-lg bg-cyan-500 px-4 py-2.5 text-xs font-black text-neutral-950">Open Game Database</a>{% elif web_user %}<a href="/soulslike/runs/" class="mt-5 inline-flex rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950">Open My Journeys</a>{% endif %}</section>{% endif %}
+  <p class="mt-8 text-center text-[10px] font-bold text-neutral-500">Private journeys remain visible only to their owner. Public builds without play evidence belong in <a href="/soulslike/builds/" class="text-neutral-300 hover:text-white">Community Builds</a>.</p>
+</main>
 {% endblock %}

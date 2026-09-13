@@ -9,6 +9,7 @@ import logging
 
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
 from sqlalchemy import or_, func, text
@@ -22,6 +23,7 @@ from .models import (
     WebCommunityPost, WebCommunityEvent,
 )
 from app.db import get_db_session
+from .game_artwork import normalize_game_artwork_url
 from .fluxer_webhooks import (
     notify_new_post as _fluxer_new_post,
     notify_new_post_discord as _discord_new_post,
@@ -41,6 +43,7 @@ from .helpers import (
     serialize_user_brief, serialize_post, award_hero_points, award_legacy, safe_int, EXCLUDED_USER_IDS,
     fetch_link_preview, generate_post_public_id,
 )
+from .legacy_rewards import post_character_limit, post_image_limit
 
 logger = logging.getLogger(__name__)
 
@@ -442,17 +445,7 @@ def api_posts(request):
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
-    is_champion = bool(getattr(request.web_user, 'is_hero', 0))
-    is_admin = bool(getattr(request.web_user, 'is_admin', 0))
-    legacy_tier = getattr(request.web_user, 'legacy_tier', 1) or 1
-    if is_admin:
-        char_limit = 6000
-    elif is_champion:
-        char_limit = 4000
-    elif legacy_tier >= 3:  # Warden+
-        char_limit = 2000
-    else:
-        char_limit = 1000
+    char_limit = post_character_limit(request.web_user)
     content = sanitize_text(data.get('content', ''), max_length=char_limit)
     post_type = data.get('post_type', 'text')
     if post_type not in ('text', 'image', 'video_embed', 'game_tag', 'gif'):
@@ -543,7 +536,7 @@ def api_posts(request):
             db.flush()  # Get post.id
 
             # media_urls are pre-uploaded via /api/upload/image/ - just store the references
-            max_images = 8 if (is_champion or is_admin) else 4
+            max_images = post_image_limit(request.web_user)
             if media_urls and post_type == 'image':
                 for i, img_data in enumerate(media_urls[:max_images]):
                     if isinstance(img_data, dict) and img_data.get('image_url'):
@@ -575,7 +568,7 @@ def api_posts(request):
             post_data = serialize_post(post, request.web_user.id, db)
 
             # Fan out new post to Fluxer + Discord for all users
-            _post_url = f"https://questlog.casual-heroes.com/ql/post/{post.public_id}/"
+            _post_url = f"https://questlog.casual-heroes.com/post/{post.public_id}/"
             _image_url = post.images[0].image_url if post.images else None
             _fluxer_new_post(
                 username=request.web_user.username,
@@ -798,9 +791,13 @@ def api_global_posts(request):
     feed_mode = (request.GET.get('mode') or 'for_you').strip().lower()
 
     with get_db_session() as db:
-        # Always exclude posts from banned or non-discoverable authors
+        # Always exclude posts from banned, disabled, hidden, or
+        # non-discoverable authors. Keep this aligned with trending counts.
         hidden_ids = [u.id for u in db.query(WebUser.id).filter(
-            (WebUser.is_banned == True) | (WebUser.allow_discovery == False)
+            (WebUser.is_banned == True) |
+            (WebUser.is_disabled == True) |
+            (WebUser.is_hidden == True) |
+            (WebUser.allow_discovery == False)
         ).all()]
         query = db.query(WebPost).filter(
             WebPost.is_deleted == False,
@@ -809,7 +806,7 @@ def api_global_posts(request):
         if hidden_ids:
             query = query.filter(~WebPost.author_id.in_(hidden_ids))
         if game_filter:
-            query = query.filter(WebPost.game_tag_name.ilike(f'%{game_filter}%'))
+            query = query.filter(func.lower(WebPost.game_tag_name) == game_filter.casefold())
         if feed_mode in ('new_players', 'newcomers'):
             query = query.join(WebUser, WebUser.id == WebPost.author_id).filter(
                 WebPost.post_type == 'member_joined',
@@ -841,7 +838,9 @@ def api_global_posts(request):
                 ).all()
             ]
 
-        if feed_mode == 'for_you':
+        # A game-filtered feed is the game's full visible post archive. The
+        # rotating 14-day For You window only applies to the unfiltered feed.
+        if feed_mode == 'for_you' and not game_filter:
             now = int(time.time())
             recent_cutoff = now - (3 * 86400)
             backfill_cutoff = now - (14 * 86400)
@@ -1085,7 +1084,8 @@ def _get_recent_activity(request):
         # Signal 3: posts tagged with a game in last 30 days (4x recent, 2x older)
         post_rows_recent = db.execute(text("""
             SELECT p.game_tag_name, MAX(p.game_tag_steam_id) as steam_id,
-                   MAX(fg.cover_url) as igdb_cover, COUNT(*) as cnt
+                   MAX(COALESCE(fg.header_url, fg.cover_url)) as cached_artwork,
+                   COUNT(*) as cnt
             FROM web_posts p
             JOIN web_users u ON u.id = p.author_id
             LEFT JOIN web_found_games fg ON fg.steam_app_id = p.game_tag_steam_id
@@ -1093,6 +1093,7 @@ def _get_recent_activity(request):
               AND p.is_deleted = 0 AND p.is_hidden = 0
               AND p.post_type != 'member_joined'
               AND u.is_banned = 0 AND u.is_disabled = 0
+              AND u.is_hidden = 0 AND u.allow_discovery = 1
               AND p.created_at >= :since
             GROUP BY p.game_tag_name
             ORDER BY cnt DESC
@@ -1109,16 +1110,37 @@ def _get_recent_activity(request):
               AND p.is_deleted = 0 AND p.is_hidden = 0
               AND p.post_type != 'member_joined'
               AND u.is_banned = 0 AND u.is_disabled = 0
+              AND u.is_hidden = 0 AND u.allow_discovery = 1
               AND p.created_at >= :since AND p.created_at < :recent
             GROUP BY p.game_tag_name
             ORDER BY cnt DESC
             LIMIT 30
         """), {'since': thirty_days_ago, 'recent': seven_days_ago}).fetchall()
 
+        # The displayed post count links to a game's complete filtered feed, so
+        # count that same complete visible set. The recent rows above remain the
+        # freshness signals used to rank trending games.
+        post_rows_all = db.execute(text("""
+            SELECT p.game_tag_name, MAX(p.game_tag_steam_id) as steam_id,
+                   MAX(fg.cover_url) as igdb_cover, COUNT(*) as cnt
+            FROM web_posts p
+            JOIN web_users u ON u.id = p.author_id
+            LEFT JOIN web_found_games fg ON fg.steam_app_id = p.game_tag_steam_id
+            WHERE p.game_tag_name IS NOT NULL AND p.game_tag_name != ''
+              AND p.is_deleted = 0 AND p.is_hidden = 0
+              AND p.post_type != 'member_joined'
+              AND u.is_banned = 0 AND u.is_disabled = 0
+              AND u.is_hidden = 0 AND u.allow_discovery = 1
+            GROUP BY p.game_tag_name
+            ORDER BY cnt DESC
+            LIMIT 100
+        """)).fetchall()
+
         # Signal 4: library ownership (0.5x - static, just a tiebreaker now)
         lib_rows = db.execute(text("""
             SELECT g.name, MAX(g.steam_app_id) as steam_id,
-                   MAX(fg.cover_url) as igdb_cover, COUNT(*) as cnt
+                   MAX(COALESCE(fg.header_url, fg.cover_url)) as cached_artwork,
+                   COUNT(*) as cnt
             FROM web_user_games g
             JOIN web_users u ON u.id = g.web_user_id
             LEFT JOIN web_found_games fg ON fg.steam_app_id = g.steam_app_id
@@ -1128,14 +1150,12 @@ def _get_recent_activity(request):
             LIMIT 50
         """)).fetchall()
 
-        from .helpers import get_steam_cover_url as _get_steam_cover
-
-        def _resolve_cover(igdb_cover, steam_id):
-            if igdb_cover:
-                return igdb_cover
-            if steam_id:
-                return f'https://cdn.cloudflare.steamstatic.com/steam/apps/{steam_id}/header.jpg'
-            return None
+        def _resolve_cover(cached_artwork, steam_id):
+            return normalize_game_artwork_url(
+                cached_artwork,
+                steam_id,
+                landscape=True,
+            ) or None
 
         trending_map = {}  # normalized name -> {name, cover_url, score, players}
 
@@ -1165,12 +1185,12 @@ def _get_recent_activity(request):
         for row in lfg_rows:
             name, img, gid, cnt = row[0], row[1], row[2], row[3]
             key = name.strip().lower()
-            cover = img or (f'https://cdn.cloudflare.steamstatic.com/steam/apps/{gid}/header.jpg' if gid and str(gid).isdigit() else None)
+            cover = _resolve_cover(img, gid if str(gid or '').isdigit() else None)
             _ensure(key, name, cover)
             trending_map[key]['score'] += 10.0 * cnt
             trending_map[key]['lfg_count'] = max(trending_map[key]['lfg_count'], cnt)
 
-        def _add_signal_raw(rows, pts_per, count_field):
+        def _add_signal_raw(rows, pts_per, count_field=None):
             for row in rows:
                 name, steam_id, igdb_cover, cnt = row[0], row[1], row[2], row[3]
                 if not name:
@@ -1178,12 +1198,14 @@ def _get_recent_activity(request):
                 key = name.strip().lower()
                 _ensure(key, name, _resolve_cover(igdb_cover, steam_id))
                 trending_map[key]['score'] += pts_per * cnt
-                trending_map[key][count_field] = trending_map[key].get(count_field, 0) + cnt
+                if count_field:
+                    trending_map[key][count_field] = trending_map[key].get(count_field, 0) + cnt
 
-        _add_signal_raw(post_rows_recent, 8.0, 'post_count')    # posted this week
+        _add_signal_raw(post_rows_recent, 8.0)                  # posted this week
         _add_signal_raw(pt_rows,          5.0, 'member_count')  # wants to play together
-        _add_signal_raw(post_rows_older,  3.0, 'post_count')    # posted last month
+        _add_signal_raw(post_rows_older,  3.0)                  # posted last month
         _add_signal_raw(lib_rows,         0.5, 'member_count')  # owns it (tiebreaker)
+        _add_signal_raw(post_rows_all,     0.0, 'post_count')    # full linked feed count
 
         trending_games = sorted(trending_map.values(), key=lambda x: x['score'], reverse=True)[:8]
 
@@ -2049,6 +2071,64 @@ def api_comment_like(request, comment_id):
 # NOTIFICATION API
 # =============================================================================
 
+def _notification_target_url(notification, actors=None, post_public_ids=None,
+                             comment_post_map=None, fluxer_guild_map=None):
+    """Return the in-site destination for a notification."""
+    actors = actors or {}
+    post_public_ids = post_public_ids or {}
+    comment_post_map = comment_post_map or {}
+    fluxer_guild_map = fluxer_guild_map or {}
+    target_type = notification.target_type
+    target_id = safe_int(notification.target_id, None, 1)
+
+    if target_type == 'post' and target_id in post_public_ids:
+        return reverse(
+            'questlog_web_post_detail',
+            args=[post_public_ids[target_id]],
+        )
+    if target_type == 'comment' and target_id in comment_post_map:
+        return reverse(
+            'questlog_web_post_detail',
+            args=[comment_post_map[target_id]],
+        )
+    if target_type == 'user':
+        actor = actors.get(notification.actor_id)
+        if actor:
+            return reverse('questlog_web_public_profile', args=[actor.username])
+    if target_type == 'conversation' and target_id:
+        return reverse('questlog_web_messages_thread', args=[target_id])
+    if target_type in ('lfg', 'lfg_group') and target_id:
+        return reverse('questlog_web_lfg_detail', args=[target_id])
+    if target_type == 'fluxer_lfg_group' and target_id:
+        guild_id = fluxer_guild_map.get(target_id)
+        if guild_id:
+            return (
+                reverse('questlog_web_fluxer_member_lfg_browse', args=[guild_id])
+                + f'?group={target_id}'
+            )
+        return reverse('questlog_web_lfg_browse')
+    if target_type == 'community' and target_id:
+        return reverse('questlog_web_community_detail', args=[target_id])
+    if target_type == 'ffxiv_application':
+        if notification.notification_type == 'ffxiv_app_new':
+            return reverse('questlog_web_admin') + '#ffxiv-applications'
+        return reverse('ffxiv_apply')
+    if target_type == 'eso_application':
+        if notification.notification_type == 'eso_app_new':
+            return reverse('questlog_web_admin') + '#eso-applications'
+        return reverse('eso_apply')
+    if target_type == 'giveaway':
+        return reverse('questlog_web_giveaways')
+    if target_type == 'feedback':
+        return reverse('questlog_web_feedback') + '#my-submissions'
+    if target_type == 'hunt':
+        return reverse('ffxiv_hunt_board')
+    if target_type == 'game':
+        return reverse('questlog_web_lfg_create')
+    if notification.notification_type == 'level_up':
+        return reverse('questlog_web_profile')
+    return None
+
 @web_login_required
 def api_notifications(request):
     """GET: List notifications for current user. Paginated."""
@@ -2077,7 +2157,7 @@ def api_notifications(request):
             for u in db.query(WebUser).filter(WebUser.id.in_(actor_ids)).all():
                 actors[u.id] = u
 
-        # Resolve post target_ids to public_ids so links use /ql/post/<public_id>/
+        # Resolve post target_ids to public IDs for stable detail-page links.
         post_target_ids = set(
             n.target_id for n in notifs
             if n.target_type == 'post' and n.target_id
@@ -2100,24 +2180,16 @@ def api_notifications(request):
                 "JOIN web_posts p ON p.id = c.post_id WHERE c.id IN :ids"
             ), {'ids': tuple(comment_target_ids)}).fetchall()
             comment_post_map = {r[0]: r[1] for r in rows}
-
-        def _notif_url(n):
-            if n.target_type == 'post' and n.target_id in post_public_ids:
-                return f"/ql/post/{post_public_ids[n.target_id]}/"
-            if n.target_type == 'comment' and n.target_id in comment_post_map:
-                return f"/ql/post/{comment_post_map[n.target_id]}/"
-            if n.target_type == 'user' and n.target_id:
-                actor = actors.get(n.actor_id)
-                return f"/ql/u/{actor.username}/" if actor else None
-            if n.target_type == 'ffxiv_application':
-                if n.notification_type == 'ffxiv_app_new':
-                    return "/ql/admin/#ffxiv-applications"
-                return "/ffxiv/apply/"
-            if n.target_type == 'eso_application':
-                if n.notification_type == 'eso_app_new':
-                    return "/ql/admin/#eso-applications"
-                return "/eso/apply/"
-            return None
+        fluxer_target_ids = {
+            n.target_id for n in notifs
+            if n.target_type == 'fluxer_lfg_group' and n.target_id
+        }
+        fluxer_guild_map = {}
+        if fluxer_target_ids:
+            rows = db.execute(text(
+                "SELECT id, guild_id FROM web_fluxer_lfg_groups WHERE id IN :ids"
+            ), {'ids': tuple(fluxer_target_ids)}).fetchall()
+            fluxer_guild_map = {r[0]: r[1] for r in rows}
 
         data = [{
             'id': n.id,
@@ -2125,7 +2197,13 @@ def api_notifications(request):
             'actor': serialize_user_brief(actors[n.actor_id]) if n.actor_id in actors else None,
             'target_type': n.target_type,
             'target_id': n.target_id,
-            'target_url': _notif_url(n),
+            'target_url': _notification_target_url(
+                n,
+                actors=actors,
+                post_public_ids=post_public_ids,
+                comment_post_map=comment_post_map,
+                fluxer_guild_map=fluxer_guild_map,
+            ),
             'message': n.message,
             'is_read': n.is_read,
             'created_at': n.created_at,
@@ -2468,16 +2546,7 @@ def api_post_edit(request, post_id):
         if post.post_type == 'member_joined' and not is_admin:
             return JsonResponse({'error': 'Join activity cannot be changed'}, status=403)
 
-        is_champion = bool(getattr(request.web_user, 'is_hero', 0))
-        legacy_tier = getattr(request.web_user, 'legacy_tier', 1) or 1
-        if is_admin:
-            char_limit = 6000
-        elif is_champion:
-            char_limit = 4000
-        elif legacy_tier >= 3:  # Warden+
-            char_limit = 2000
-        else:
-            char_limit = 1000
+        char_limit = post_character_limit(request.web_user)
         new_content = sanitize_text(data.get('content', ''), max_length=char_limit)
         if not new_content:
             return JsonResponse({'error': 'Post cannot be empty'}, status=400)

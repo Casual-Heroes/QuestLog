@@ -1,0 +1,114 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}{{ weapon_name }} | {{ database_game_label }} Database | QuestLog{% endblock %}
+{% block og_title %}{{ weapon_name }} | QuestLog{% endblock %}
+{% block og_description %}Version-pinned attack, scaling, requirements, affinities, and build AR for {{ weapon_name }} in {{ database_game_label }}.{% endblock %}
+
+{% block extra_css %}
+<style nonce="{{ request.csp_nonce }}">
+.gwd-shell{color:var(--ql-text-primary);background:radial-gradient(circle at 82% 0,rgba(245,158,11,.08),transparent 28%),#0a0a0a;min-height:calc(100vh - 64px)}
+.gwd-panel{background:linear-gradient(145deg,rgba(23,23,23,.98),rgba(6,6,6,.98))}
+.gwd-table{border-collapse:separate;border-spacing:0}
+.gwd-table th{position:sticky;top:0;background:#111;z-index:2}
+@media(max-width:767px){
+  .gwd-shell{overflow-x:hidden}
+  .gwd-shell h1{font-size:2rem;line-height:2.35rem;overflow-wrap:anywhere}
+  .gwd-header-actions,.gwd-header-actions>*{width:100%;min-width:0}
+  .gwd-header-actions :where(a,button){text-align:center}
+  .gwd-wide{display:none}
+  .gwd-table-wrap{overflow:visible;border:0}
+  .gwd-table{display:block;width:100%;min-width:0}
+  .gwd-table thead{display:none}
+  .gwd-table tbody{display:grid;gap:.75rem}
+  .gwd-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;padding:.85rem;border:1px solid #262626;border-radius:.8rem;background:rgba(10,10,10,.75)}
+  .gwd-table td{display:block;min-width:0;padding:0!important;border:0!important;overflow-wrap:anywhere}
+  .gwd-table td.gwd-wide{display:none}
+  .gwd-table td:first-child{grid-column:1/-1;padding-bottom:.65rem!important;border-bottom:1px solid #262626!important}
+  .gwd-table td:not(:first-child)::before{display:block;margin-bottom:.2rem;color:var(--ql-text-metadata);font-size:.62rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+  .gwd-table td:nth-child(2)::before{content:"Attack rating"}
+  .gwd-table td:nth-child(4)::before{content:"Status buildup"}
+  .gwd-table td:nth-child(6)::before{content:"Requirements"}
+}
+@media(max-width:420px){.gwd-table tr{grid-template-columns:minmax(0,1fr)}.gwd-table td:first-child{grid-column:auto}}
+</style>
+{% endblock %}
+
+{% block web_content %}
+<div class="gwd-shell">
+  <header class="border-b border-neutral-800">
+    <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <div class="text-xs font-bold text-neutral-400"><a href="{% url 'questlog_web_soulslike' %}" class="hover:text-white">SoulsLike Hub</a><span class="mx-2">/</span><a href="{{ database_base_url }}?category=weapons{% if database_build_token %}&build={{ database_build_token }}{% endif %}" class="hover:text-white">{{ database_game_label }} Weapons</a><span class="mx-2">/</span><span class="text-neutral-200">{{ weapon_name }}</span></div>
+      <div class="mt-6 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <div><p class="text-[10px] font-black uppercase tracking-[.2em] text-amber-400">Weapon detail</p><h1 class="mt-2 text-4xl font-black text-white sm:text-5xl">{{ weapon_name }}</h1><p class="mt-3 max-w-2xl text-sm leading-6 text-neutral-300">{% if weapon_upgrade_levels %}{% if weapon_is_fixed %}This weapon has one built-in upgrade path. Choose any valid weapon level below to see its damage and scaling at that exact level.{% else %}Choose any valid weapon level below to compare every available affinity at that exact level.{% endif %}{% elif weapon_is_fixed %}This weapon has one built-in upgrade path; its damage is calculated at maximum upgrade using the attributes below.{% else %}Every available affinity is calculated at maximum upgrade using the attributes below.{% endif %}</p></div>
+        <div class="gwd-header-actions flex flex-wrap gap-2">{% include "questlog_web/partials/soulslike_database_game_switcher.html" %}<a href="{{ database_base_url }}?category=weapons{% if database_build_token %}&build={{ database_build_token }}{% endif %}" class="rounded-lg border border-neutral-600 bg-neutral-900 px-4 py-2.5 text-xs font-black text-white hover:border-cyan-500">Back to Weapons</a>{% if database_build_token %}<button id="weapon-to-journey" type="button" class="rounded-lg border border-violet-700 bg-violet-950/40 px-4 py-2.5 text-xs font-black text-violet-100 hover:bg-violet-900/50">Add to Items to Collect</button>{% endif %}<a href="{% url 'questlog_web_soulslike_builder' %}?game={{ database_game }}{% if database_build_token %}&load={{ database_build_token }}{% endif %}" class="rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-black hover:bg-amber-400">Open Build Planner</a></div>
+      </div>
+      <p class="mt-5 text-xs text-neutral-400">Game version {{ regulation_version }}</p>
+    </div>
+  </header>
+
+  <main class="mx-auto grid max-w-7xl gap-5 px-4 py-8 sm:px-6 lg:grid-cols-[310px_minmax(0,1fr)]">
+    <aside>
+      <form method="get" class="gwd-panel rounded-2xl border border-neutral-800 p-5">
+        <input type="hidden" name="game" value="{{ database_game }}">{% if database_build_token %}<input type="hidden" name="build" value="{{ database_build_token }}">{% endif %}
+        <p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-300">AR calculator</p><h2 class="mt-2 text-xl font-black text-white">Compare your attributes</h2><p class="mt-2 text-xs leading-5 text-neutral-300">These are explicit calculator inputs. Permanent equipment bonuses are included only when you compare from the full builder.</p>
+        {% if weapon_upgrade_levels %}<label class="mt-4 block rounded-xl border border-amber-800/70 bg-amber-950/20 p-3"><span class="block text-[10px] font-black uppercase tracking-wider text-amber-300">Upgrade level</span><select name="upgrade" class="mt-2 w-full rounded-lg border border-amber-700 bg-neutral-950 px-3 py-2.5 text-sm font-black text-white focus:border-amber-400 focus:outline-none">{% for level in weapon_upgrade_levels %}<option value="{{ level }}" {% if level == weapon_upgrade_level %}selected{% endif %}>+{{ level }}</option>{% endfor %}</select><span class="mt-2 block text-[10px] leading-4 text-neutral-400">{{ weapon_upgrade_material }} · valid range +0 to +{{ weapon_max_upgrade }}</span></label>{% endif %}
+        <div class="mt-4 grid grid-cols-2 gap-2">
+          {% for key, value in calculator_stats.items %}
+          <label class="rounded-lg border border-neutral-800 bg-neutral-950 p-2"><span class="block text-[9px] font-black uppercase tracking-wider text-neutral-400">{{ key }}</span><input type="number" name="{{ key }}" value="{{ value }}" min="1" max="99" class="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-sm font-black text-white focus:border-cyan-500 focus:outline-none"></label>
+          {% endfor %}
+        </div>
+        <button type="submit" class="mt-4 w-full rounded-lg bg-cyan-600 px-4 py-2.5 text-xs font-black text-white hover:bg-cyan-500">{% if weapon_is_fixed %}Recalculate this weapon{% else %}Recalculate every affinity{% endif %}</button>
+      </form>
+    </aside>
+
+    <div class="min-w-0">
+      <section class="gwd-panel rounded-2xl border border-neutral-800 p-5">
+        <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-end"><div><p class="text-[10px] font-black uppercase tracking-wider text-violet-300">Against these attributes{% if weapon_upgrade_levels %} at +{{ weapon_upgrade_level }}{% endif %}</p><h2 class="mt-1 text-2xl font-black text-white">{% if weapon_is_fixed %}Weapon calculation{% else %}Affinity comparison{% endif %}</h2></div><p class="text-xs text-neutral-300">{% if weapon_is_fixed %}Built-in Standard path · cannot be infused{% if weapon_upgrade_levels %} · {{ weapon_upgrade_material }}{% endif %}{% else %}Sorted by sheet AR{% if weapon_upgrade_levels %} at +{{ weapon_upgrade_level }}{% endif %}{% endif %}</p></div>
+        <div class="gwd-table-wrap mt-5 overflow-auto rounded-xl border border-neutral-800">
+          <table class="gwd-table w-full text-left text-xs">
+            <thead class="uppercase tracking-wider text-neutral-400"><tr><th class="border-b border-neutral-800 px-4 py-3">{% if weapon_is_fixed %}Weapon path{% else %}Affinity{% endif %}</th><th class="border-b border-neutral-800 px-4 py-3">AR{% if weapon_upgrade_levels %} at +{{ weapon_upgrade_level }}{% endif %}</th><th class="gwd-wide border-b border-neutral-800 px-4 py-3">Base → {% if weapon_upgrade_levels %}+{{ weapon_upgrade_level }}{% else %}max{% endif %} attack</th><th class="border-b border-neutral-800 px-4 py-3">Status buildup</th><th class="gwd-wide border-b border-neutral-800 px-4 py-3">Scaling at {% if weapon_upgrade_levels %}+{{ weapon_upgrade_level }}{% else %}max{% endif %}</th><th class="border-b border-neutral-800 px-4 py-3">Requirements</th></tr></thead>
+            <tbody>
+              {% for row in affinity_rows %}
+              <tr class="hover:bg-white/[.025]"><td class="border-b border-neutral-900 px-4 py-4 align-top"><strong class="text-white">{% if weapon_is_fixed %}Standard{% else %}{{ row.affinity_label }}{% endif %}</strong>{% if weapon_is_fixed %}<span class="mt-1 block text-[9px] text-neutral-400">Built-in path · cannot be changed</span>{% endif %}<span class="mt-1 block text-[9px] text-neutral-500">{% if weapon_upgrade_levels %}+{{ row.upgrade_level }} of {% endif %}+{{ row.max_upgrade }} · {{ row.weight }} weight</span></td><td class="border-b border-neutral-900 px-4 py-4 align-top"><strong class="text-lg text-amber-300">{{ row.ar }}</strong><div class="mt-1 text-[9px] text-neutral-400">{% for type, value in row.ar_breakdown.items %}{{ type }} {{ value }}{% if not forloop.last %} · {% endif %}{% endfor %}</div></td><td class="gwd-wide border-b border-neutral-900 px-4 py-4 align-top text-neutral-300">{% for attack in row.attack_progression %}<span class="block">{{ attack.type }} {{ attack.base }} → {% if weapon_upgrade_levels %}{{ attack.selected }}{% else %}{{ attack.maximum }}{% endif %}</span>{% endfor %}</td><td class="border-b border-neutral-900 px-4 py-4 align-top text-neutral-300">{% for status in row.status_buildup %}<span class="block"><strong class="text-violet-300">{{ status.label }}</strong> {{ status.value }}</span>{% empty %}<span class="text-neutral-500">None</span>{% endfor %}<span class="mt-1 block text-[9px] text-neutral-500">Per 100-status contact</span></td><td class="gwd-wide border-b border-neutral-900 px-4 py-4 align-top text-neutral-300">{% if weapon_upgrade_levels %}{% for stat, grade in row.selected_scaling.items %}{% if grade != '-' %}<span class="mr-2 inline-block">{{ stat|upper }} <strong class="text-cyan-300">{{ grade }}</strong></span>{% endif %}{% endfor %}{% else %}{% for stat, grade in row.max_scaling.items %}{% if grade != '-' %}<span class="mr-2 inline-block">{{ stat|upper }} <strong class="text-cyan-300">{{ grade }}</strong></span>{% endif %}{% endfor %}{% endif %}</td><td class="border-b border-neutral-900 px-4 py-4 align-top"><div class="{% if row.requirements_met %}text-emerald-300{% else %}text-red-300{% endif %}">{% for stat, value in row.requirements.items %}{{ stat|upper }} {{ value }}{% if not forloop.last %} · {% endif %}{% empty %}None{% endfor %}</div>{% if not row.requirements_met %}<span class="mt-1 block text-[9px] text-red-300">Missing {% for stat in row.unmet %}{{ stat|upper }}{% if not forloop.last %}/{% endif %}{% endfor %}</span>{% endif %}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+  {% if database_build_token %}<div id="weapon-action-status" class="fixed bottom-5 right-5 hidden max-w-sm rounded-xl border p-4 text-sm shadow-2xl" role="status" aria-live="polite"></div>{% endif %}
+</div>
+{% if database_build_token %}
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const button = document.getElementById('weapon-to-journey');
+  const status = document.getElementById('weapon-action-status');
+  const csrfToken = () => getCSRFToken();
+  button?.addEventListener('click', async () => {
+    if (button.disabled) return;
+    button.disabled = true;
+    button.textContent = 'Adding…';
+    try {
+      const response = await fetch('{% url "api_sl_database_weapon_to_journey" database_build_token %}?game={{ database_game }}', {
+        method:'POST',
+        headers:{Accept:'application/json','Content-Type':'application/json','X-CSRFToken':csrfToken()},
+        body:JSON.stringify({weapon_name:'{{ weapon_name|escapejs }}'}),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not update the Journey.');
+      button.textContent = data.added ? 'Added to Journey' : 'Already on Journey';
+      button.classList.add('border-emerald-700','text-emerald-200');
+      status.textContent = '{{ weapon_name|escapejs }} is now in Items to Collect for the active Journey linked to this build.';
+      status.className = 'fixed bottom-5 right-5 max-w-sm rounded-xl border border-emerald-800 bg-emerald-950 p-4 text-sm text-emerald-200 shadow-2xl';
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = 'Add to Items to Collect';
+      status.textContent = error.message;
+      status.className = 'fixed bottom-5 right-5 max-w-sm rounded-xl border border-red-800 bg-red-950 p-4 text-sm text-red-200 shadow-2xl';
+    }
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

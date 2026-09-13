@@ -39,6 +39,17 @@
   let runtimeStyleSheet = null;
   let runtimeStyleSequence = 0;
 
+  function trustedNavigationUrl(rawValue, allowExternal) {
+    try {
+      const destination = new URL(String(rawValue || ''), window.location.origin);
+      if (!['https:', 'http:'].includes(destination.protocol)) return null;
+      if (!allowExternal && destination.origin !== window.location.origin) return null;
+      return destination.href;
+    } catch (error) {
+      return null;
+    }
+  }
+
   function getRuntimeStyleSheet() {
     if (runtimeStyleSheet) return runtimeStyleSheet;
     const nonce = document.querySelector('meta[name="csp-nonce"]')?.content || '';
@@ -318,8 +329,8 @@
 
     const candidates = [
       `https://shared.steamstatic.com/store_item_assets/steam/apps/${appId}/library_600x900.jpg`,
-      `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`,
-      `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`
+      `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/library_600x900.jpg`,
+      `https://shared.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`
     ];
     const attempted = new Set(
       (image.dataset.artworkAttempts || '').split('|').filter(Boolean)
@@ -418,18 +429,33 @@
         }
       }
       const navigateButton = event.target.closest('[data-navigate]');
-      if (navigateButton) window.location.assign(navigateButton.dataset.navigate);
+      if (navigateButton) {
+        const destination = trustedNavigationUrl(navigateButton.dataset.navigate, false);
+        if (destination) window.location.assign(destination);
+      }
       const openUrlButton = event.target.closest('[data-open-url]');
-      if (openUrlButton) window.open(openUrlButton.dataset.openUrl, openUrlButton.dataset.openTarget || '_blank');
+      if (openUrlButton) {
+        const destination = trustedNavigationUrl(openUrlButton.dataset.openUrl, true);
+        if (destination) {
+          const openedWindow = window.open(
+            destination,
+            openUrlButton.dataset.openTarget || '_blank',
+            'noopener,noreferrer'
+          );
+          if (openedWindow) openedWindow.opener = null;
+        }
+      }
       const historyBackButton = event.target.closest('[data-history-back]');
       if (historyBackButton) {
         event.preventDefault();
         if (window.history.length > 1) {
           window.history.back();
         } else {
-          window.location.assign(
-            historyBackButton.dataset.historyBackFallback || '/feed/'
+          const destination = trustedNavigationUrl(
+            historyBackButton.dataset.historyBackFallback || '/feed/',
+            false
           );
+          if (destination) window.location.assign(destination);
         }
       }
       if (event.target.closest('[data-reload-page]')) window.location.reload();
@@ -456,13 +482,13 @@
           !event.target.dataset.artworkOriginal) {
         event.target.dataset.artworkOriginal = event.target.currentSrc || event.target.src || '';
       }
-      if (trySteamArtworkFallback(event.target)) {
-        return;
-      }
       if (event.target.dataset.imageFallback &&
           event.target.dataset.imageFallbackAttempted !== 'true') {
         event.target.dataset.imageFallbackAttempted = 'true';
         event.target.src = event.target.dataset.imageFallback;
+        return;
+      }
+      if (trySteamArtworkFallback(event.target)) {
         return;
       }
       if (event.target.dataset.artworkFallbackExhausted === 'true') {
@@ -487,6 +513,12 @@
           fallback.classList.remove('hidden');
           fallback.classList.add('flex');
         }
+      }
+      // A remote avatar, cover, or user-uploaded image can disappear long
+      // after its URL was saved. Never leave the browser's broken-image icon
+      // in the UI when a template has no more specific fallback configured.
+      if (event.target instanceof HTMLImageElement) {
+        event.target.classList.add('hidden');
       }
     }
     const attribute = EVENT_ATTRIBUTES[event.type];

@@ -1,0 +1,33 @@
+[Unit]
+Description=QuestLog Warden Human-Requested Agent Worker
+After=network-online.target mariadb.service
+Wants=network-online.target mariadb.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/ch-webserver
+Environment="PATH=/srv/ch-webserver/chwebsiteprj/bin"
+Environment="DJANGO_SETTINGS_MODULE=casualsite.settings"
+EnvironmentFile=/etc/casual-heroes/warden-agents.env
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/python /srv/ch-webserver/manage.py run_warden_worker --poll-seconds 1
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/srv/ch-webserver/logs /srv/ch-webserver/cache
+
+[Install]
+WantedBy=multi-user.target

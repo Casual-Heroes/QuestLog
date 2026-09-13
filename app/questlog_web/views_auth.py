@@ -4,6 +4,7 @@ import re
 import time
 import json
 import hmac
+import hashlib
 import logging
 import secrets
 import urllib.parse
@@ -21,14 +22,29 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.core import signing
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives, send_mail
+from django.utils.html import escape
 from django.conf import settings as django_settings
+from django.middleware.csrf import get_token
 
 from sqlalchemy import text as sa_text
-from .models import WebUser, WebCreatorProfile, WebReferral, WebSiteConfig, WebFlair, WebUserFlair, WebEarlyAccessCode, WebXpEvent, WebHeroPointEvent, WebCommunityMember, WebUserTOTP
+from .models import WebUser, WebCreatorProfile, WebReferral, WebSiteConfig, WebFlair, WebUserFlair, WebEarlyAccessCode, WebXpEvent, WebHeroPointEvent, WebCommunityMember, WebUserTOTP, WebUserGame
 from app.db import get_db_session
+from app.utils.secure_http import require_secure_transport
 from .fluxer_webhooks import notify_member_signup_log as _log_new_member
 from .member_welcome import ensure_member_joined_post
+from .discord_protection import (
+    BLOCKED_STATUSES,
+    REASON_MESSAGES,
+    STATUS_APPEAL_PENDING,
+    apply_discord_assessment,
+    assess_discord_identity,
+    grandfather_discord_user,
+    is_discord_restricted,
+    moderation_reasons_for,
+    protection_reason_codes,
+    protection_reason_messages,
+)
 from .helpers import (
     get_web_user, web_login_required, STEAM_API_KEY, safe_redirect_url,
     award_hero_points, award_legacy, XP_TO_HP_THRESHOLD, HP_PER_THRESHOLD, HP_PER_LEVEL, _get_level_for_xp,
@@ -52,6 +68,22 @@ _DISCORD_AUTH_URL  = 'https://discord.com/api/oauth2/authorize'
 _DISCORD_TOKEN_URL = 'https://discord.com/api/oauth2/token'
 _DISCORD_API       = 'https://discord.com/api/v10'
 
+
+def _store_discord_oauth_tokens(user, token_data):
+    """Keep refreshable Discord credentials encrypted for recurring audits."""
+    from app.utils.encryption import encrypt_token
+
+    access_token = token_data.get('access_token')
+    refresh_token = token_data.get('refresh_token')
+    expires_in = int(token_data.get('expires_in') or 0)
+    if access_token:
+        user.discord_access_token_enc = encrypt_token(access_token)
+    if refresh_token:
+        user.discord_refresh_token_enc = encrypt_token(refresh_token)
+    user.discord_token_expires_at = (
+        int(time.time()) + expires_in if expires_in else None
+    )
+
 # Fluxer OAuth constants for QuestLog account linking.
 _FLUXER_CLIENT_ID       = django_settings.FLUXER_CLIENT_ID
 _FLUXER_CLIENT_SECRET   = django_settings.FLUXER_CLIENT_SECRET
@@ -70,11 +102,26 @@ def csrf_failure(request, reason=''):
         request.path,
         reason or 'unspecified reason',
     )
-    response = render(
-        request,
-        'questlog_web/csrf_failure.html',
-        status=403,
-    )
+    if request.path.startswith('/api/'):
+        response = JsonResponse({
+            'error': 'Your secure form token expired. Please try again.',
+            'code': 'csrf_failed',
+        }, status=403)
+        response['X-QuestLog-CSRF-Failed'] = '1'
+    else:
+        response = render(
+            request,
+            'questlog_web/csrf_failure.html',
+            status=403,
+        )
+    response['Cache-Control'] = 'no-store'
+    return response
+
+
+@require_http_methods(['GET'])
+def csrf_token_refresh(request):
+    """Issue a fresh masked token for one same-origin mutation retry."""
+    response = JsonResponse({'csrf_token': get_token(request)})
     response['Cache-Control'] = 'no-store'
     return response
 
@@ -122,31 +169,49 @@ def _send_verification_email(request, django_user):
     """Send account verification email."""
     token = _make_verify_token(django_user.pk)
     verify_url = request.build_absolute_uri(f'/verify-email/{token}/')
+    safe_username = escape(django_user.username)
+    safe_verify_url = escape(verify_url)
     try:
-        send_mail(
-            subject='One click to unlock QuestLog - verify your account',
-            message=(
-                f"Hey {django_user.username},\n\n"
-                f"You're almost in. Click the link below to verify your email and unlock everything:\n\n"
-                f"  {verify_url}\n\n"
-                f"Once verified you'll have access to:\n"
-                f"  - SoulsLike run tracker - deaths, bosses, items, stream overlays\n"
-                f"  - Character builder - Elden Ring, ERR, Remnant 2 - save and share builds\n"
-                f"  - Find a Group - LFG for any game on your schedule\n"
-                f"  - Leaderboards - compete with the community\n"
-                f"  - Your gaming profile and legacy score\n\n"
-                f"This link expires in 3 days. After that your account will be removed.\n\n"
-                f"If you didn't create this account, ignore this email.\n\n"
-                f"- The Casual Heroes team\n"
-                f"  questlog.casual-heroes.com"
+        message = EmailMultiAlternatives(
+            subject='Verify your QuestLog email',
+            body=(
+                f"Hi {django_user.username},\n\n"
+                f"Confirm this email address for your QuestLog account:\n\n"
+                f"{verify_url}\n\n"
+                f"This link expires in 3 days.\n\n"
+                f"If you did not create a QuestLog account, you can ignore this email.\n\n"
+                f"QuestLog\n"
+                f"https://questlog.casual-heroes.com/"
             ),
             from_email=django_settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[django_user.email],
-            fail_silently=False,
+            to=[django_user.email],
         )
+        message.attach_alternative(
+            (
+                '<!doctype html><html><body style="margin:0;background:#0a0a0a;'
+                'font-family:Arial,sans-serif;color:#e5e7eb">'
+                '<div style="max-width:560px;margin:0 auto;padding:40px 24px">'
+                '<p style="margin:0 0 12px;color:#818cf8;font-size:12px;'
+                'font-weight:700;letter-spacing:.12em;text-transform:uppercase">QuestLog</p>'
+                '<h1 style="margin:0 0 16px;color:#fff;font-size:28px">Verify your email</h1>'
+                f'<p style="line-height:1.6">Hi {safe_username},</p>'
+                '<p style="line-height:1.6">Confirm this email address for your QuestLog account.</p>'
+                f'<p style="margin:28px 0"><a href="{safe_verify_url}" style="display:inline-block;'
+                'padding:13px 20px;border-radius:10px;background:#4f46e5;color:#fff;'
+                'font-weight:700;text-decoration:none">Verify my email</a></p>'
+                '<p style="color:#9ca3af;font-size:13px;line-height:1.6">This link expires in 3 days. '
+                'If you did not create a QuestLog account, you can ignore this email.</p>'
+                '<p style="margin-top:28px;color:#6b7280;font-size:12px">'
+                'questlog.casual-heroes.com</p></div></body></html>'
+            ),
+            'text/html',
+        )
+        message.send(fail_silently=False)
         logger.info(f"Verification email sent to {django_user.username}")
+        return True
     except Exception as e:
         logger.error(f"Failed to send verification email to {django_user.username}: {e}")
+        return False
 
 
 FOUNDING_FLAIR_NAME = 'Founding Member'
@@ -246,6 +311,19 @@ def ql_login(request, early_access_bypass=False):
 
         django_user = authenticate(request, username=username, password=password)
         if django_user is None:
+            from .observability import capture_request_event
+            capture_request_event(
+                request,
+                event_type="identity.authentication.failed",
+                outcome="failure",
+                subject_type="account",
+                subject_id=username or "unknown",
+                reason_code="authentication-rejected",
+                attributes={
+                    "method": "password",
+                    "failure_reason": "authentication-rejected",
+                },
+            )
             logger.warning("Failed login attempt from %s", _get_remote_ip(request))
             # Check if this is an unverified account (inactive but correct password)
             try:
@@ -269,6 +347,16 @@ def ql_login(request, early_access_bypass=False):
 
         django_login(request, django_user)
         request.session.cycle_key()
+        from .observability import capture_request_event
+        capture_request_event(
+            request,
+            event_type="identity.authentication.succeeded",
+            outcome="success",
+            subject_type="account",
+            subject_id=username,
+            reason_code="credentials-accepted",
+            attributes={"method": "password"},
+        )
 
         with get_db_session() as db:
             user = db.query(WebUser).filter_by(username=django_user.username).first()
@@ -488,15 +576,507 @@ def api_check_invite(request):
         if not obj:
             return JsonResponse({'valid': False, 'error': 'That code is invalid or has already been used.'})
 
-    return JsonResponse({'valid': True, 'redirect': f'register/?invite={code}'})
+    params = {'invite': code}
+    next_url = safe_redirect_url(data.get('next', ''), default='')
+    if next_url:
+        params['next'] = next_url
+
+    return JsonResponse({
+        'valid': True,
+        'redirect': f"register/?{urllib.parse.urlencode(params)}",
+    })
+
+
+_ONBOARDING_INTENTS = {'build', 'tracker', 'players', 'community'}
+_ONBOARDING_DESTINATIONS = {'soulslike', 'ffxiv', 'survival', 'generic'}
+_ONBOARDING_EVENTS = {
+    'onboarding_viewed',
+    'onboarding_game_selected',
+    'onboarding_intent_selected',
+    'onboarding_action_started',
+}
+_ONBOARDING_MAX_AGE = 7 * 24 * 60 * 60
+
+
+def _clean_onboarding_game(value):
+    """Keep a short display-safe game label in the visitor's session only."""
+    value = re.sub(r'[\x00-\x1f\x7f]+', ' ', str(value or ''))
+    return re.sub(r'\s+', ' ', value).strip()[:120]
+
+
+def _clean_onboarding_id(value):
+    try:
+        value = int(value)
+    except (TypeError, ValueError):
+        return None
+    return value if value > 0 else None
+
+
+def _capture_onboarding_query(request):
+    """Persist explicit landing-page context before registration navigation."""
+    if request.method != 'GET':
+        return
+    game = _clean_onboarding_game(request.GET.get('game'))
+    if not game:
+        return
+    intent = str(request.GET.get('intent') or 'tracker').strip().lower()
+    destination = str(request.GET.get('destination') or 'generic').strip().lower()
+    request.session['questlog_onboarding'] = {
+        'game': game,
+        'intent': intent if intent in _ONBOARDING_INTENTS else 'tracker',
+        'destination': (
+            destination if destination in _ONBOARDING_DESTINATIONS else 'generic'
+        ),
+        'next': safe_redirect_url(
+            request.GET.get('next') or '/my-questlog/',
+            default='/my-questlog/',
+        ),
+        'igdb_id': _clean_onboarding_id(request.GET.get('igdb_id')),
+        'steam_app_id': _clean_onboarding_id(request.GET.get('steam_app_id')),
+        'selected_at': int(time.time()),
+    }
+    request.session.modified = True
+
+
+def _save_onboarding_game(user_id, state):
+    """Create or enrich the selected library game after account creation."""
+    game_name = _clean_onboarding_game((state or {}).get('game'))
+    if not user_id or not game_name:
+        return False
+    igdb_id = _clean_onboarding_id(state.get('igdb_id'))
+    steam_app_id = _clean_onboarding_id(state.get('steam_app_id'))
+    now = int(time.time())
+    try:
+        with get_db_session() as db:
+            query = db.query(WebUserGame).filter(WebUserGame.web_user_id == user_id)
+            if steam_app_id:
+                existing = query.filter(WebUserGame.steam_app_id == steam_app_id).first()
+            elif igdb_id:
+                existing = query.filter(WebUserGame.igdb_id == igdb_id).first()
+            else:
+                existing = query.filter(WebUserGame.name == game_name).first()
+            if not existing:
+                existing = query.filter(
+                    WebUserGame.name == game_name,
+                    WebUserGame.steam_app_id.is_(None),
+                ).first()
+            if existing:
+                existing.status = 'playing'
+                existing.updated_at = now
+                if igdb_id and existing.igdb_id is None:
+                    existing.igdb_id = igdb_id
+                if steam_app_id and existing.steam_app_id is None:
+                    existing.steam_app_id = steam_app_id
+                db.commit()
+                return False
+            db.add(WebUserGame(
+                web_user_id=user_id,
+                igdb_id=igdb_id,
+                steam_app_id=steam_app_id,
+                name=game_name,
+                cover_url=(
+                    f'https://shared.steamstatic.com/store_item_assets/steam/apps/'
+                    f'{steam_app_id}/library_600x900.jpg'
+                    if steam_app_id else None
+                ),
+                status='playing',
+                platform='PC' if steam_app_id else None,
+                added_at=now,
+                updated_at=now,
+            ))
+            db.commit()
+        return True
+    except Exception as exc:
+        logger.warning(
+            'Could not save onboarding game %r for user %s: %s',
+            game_name,
+            user_id,
+            exc,
+        )
+        return False
+
+
+def _active_onboarding_state(request):
+    """Return a recent, valid onboarding choice without trusting client fields."""
+    state = request.session.get('questlog_onboarding')
+    if not isinstance(state, dict):
+        return {}
+    try:
+        selected_at = int(state.get('selected_at') or 0)
+    except (TypeError, ValueError):
+        selected_at = 0
+    if not selected_at or int(time.time()) - selected_at > _ONBOARDING_MAX_AGE:
+        request.session.pop('questlog_onboarding', None)
+        return {}
+
+    intent = str(state.get('intent') or '').lower()
+    destination = str(state.get('destination') or '').lower()
+    next_url = safe_redirect_url(state.get('next') or '', default='')
+    return {
+        'game': _clean_onboarding_game(state.get('game')),
+        'intent': intent if intent in _ONBOARDING_INTENTS else '',
+        'destination': (
+            destination if destination in _ONBOARDING_DESTINATIONS else 'generic'
+        ),
+        'next': next_url,
+        'igdb_id': _clean_onboarding_id(state.get('igdb_id')),
+        'steam_app_id': _clean_onboarding_id(state.get('steam_app_id')),
+        'selected_at': selected_at,
+    }
+
+
+def _onboarding_return_message(state):
+    game = state.get('game') if state else ''
+    intent = state.get('intent') if state else ''
+    if not game:
+        return "Your QuestLog is ready. Let's get you back to what you were doing."
+    labels = {
+        'build': 'your build',
+        'tracker': 'your progress',
+        'players': 'the players and groups you were looking at',
+        'community': 'the communities you were looking at',
+    }
+    subject = labels.get(intent)
+    if subject:
+        return f"Your QuestLog is ready. Let's get back to {subject} for {game}."
+    return f"Your QuestLog is ready. Let's get back to {game}."
+
+
+def _registration_intent(next_url, onboarding=None):
+    """Describe the account benefit that matches the visitor's destination."""
+    onboarding = onboarding or {}
+    selected_intent = onboarding.get('intent') or ''
+    selected_game = onboarding.get('game') or ''
+    selected_destination = onboarding.get('destination') or ''
+    destination = str(next_url or '').lower()
+    if selected_intent == 'build' or '/soulslike/builder' in destination or '/soulslike/builds' in destination:
+        return {
+            'key': 'build',
+            'eyebrow': 'Your build, your way',
+            'headline': 'Keep building from where you left off.',
+            'lead': 'Save this build, follow every version, and return whenever you are ready to try the next idea.',
+            'card_title': 'Save this build to your QuestLog',
+            'card_subtitle': 'Keep the build and its history connected to you.',
+            'discord_cta': 'Save This Build with Discord',
+            'email_cta': 'Create My QuestLog',
+            'return_note': "We'll bring you back to this build after you join.",
+            'preview_title': 'Your build, saved and connected',
+            'preview_label': 'Continue where you left off',
+            'preview_item': selected_game or 'Your saved build',
+            'benefits': (
+                ('fa-history', 'amber', 'Keep the history', 'See earlier versions and how the build evolved.'),
+                ('fa-pen', 'indigo', 'Make it yours', 'Edit, organize, and refine it whenever you return.'),
+                ('fa-route', 'emerald', 'Take it into a run', 'Connect the build to a tracked gaming journey.'),
+            ),
+        }
+    if selected_intent == 'tracker' and selected_destination != 'soulslike':
+        return {
+            'key': 'tracker',
+            'eyebrow': 'Keep your game connected',
+            'headline': 'Come back to the game, not a blank page.',
+            'lead': 'Keep the tools, progress, and people around this game connected to your QuestLog so the next visit starts in the right place.',
+            'card_title': 'Keep this with your QuestLog',
+            'card_subtitle': 'Make your QuestLog, then we will bring you right back.',
+            'discord_cta': 'Continue with Discord',
+            'email_cta': 'Create My QuestLog',
+            'return_note': "We'll bring you back after you join.",
+            'preview_title': 'Your game and everything around it',
+            'preview_label': 'You were looking at',
+            'preview_item': selected_game or 'Your game',
+            'benefits': (
+                ('fa-bookmark', 'amber', 'Keep your place', 'Return to the game and tools you were already using.'),
+                ('fa-toolbox', 'indigo', 'Find the useful parts', 'See the tools QuestLog has for this game.'),
+                ('fa-user-group', 'emerald', 'See who is playing', 'Find players and groups without starting over.'),
+            ),
+        }
+    if selected_intent == 'tracker' or '/soulslike/tracker' in destination or '/soulslike/runs' in destination:
+        return {
+            'key': 'tracker',
+            'eyebrow': 'Your run, your progress',
+            'headline': 'Keep every part of the journey together.',
+            'lead': 'Your bosses, deaths, build, and breakthroughs stay connected - even when real life pauses the run.',
+            'card_title': 'Keep your run connected',
+            'card_subtitle': 'Create your free QuestLog and keep your run connected.',
+            'discord_cta': 'Continue My Run with Discord',
+            'email_cta': 'Create My QuestLog',
+            'return_note': "We'll bring you back to your run after you join.",
+            'preview_title': 'Your progress, live and saved',
+            'preview_label': 'Pick up next session',
+            'preview_item': selected_game or 'Your tracked journey',
+            'benefits': (
+                ('fa-desktop', 'indigo', 'Sync EldenTracker', 'Connect the desktop app to your QuestLog.'),
+                ('fa-skull', 'amber', 'Track deaths and bosses', 'Keep accurate progress throughout the run.'),
+                ('fa-trophy', 'emerald', 'Claim your live rank', 'See where your completed run stands.'),
+            ),
+        }
+    if selected_intent == 'players':
+        return {
+            'key': 'players',
+            'eyebrow': 'Find people who play what you play',
+            'headline': 'You already picked the game. Let\'s find the people.',
+            'lead': 'See who is playing, what they are planning, and whether the group fits before you commit your time.',
+            'card_title': 'Join the players on QuestLog',
+            'card_subtitle': 'Make your QuestLog, then keep looking from where you left off.',
+            'discord_cta': 'Continue with Discord',
+            'email_cta': 'Create My QuestLog',
+            'return_note': "We'll bring you right back after you join.",
+            'preview_title': 'Your games and the people playing them',
+            'preview_label': 'You were looking for players in',
+            'preview_item': selected_game or 'Your game',
+            'benefits': (
+                ('fa-user-group', 'emerald', 'See who is playing', 'Start with the game instead of a blank people search.'),
+                ('fa-calendar-days', 'indigo', 'Find the right time', 'Compare upcoming groups and planned sessions.'),
+                ('fa-shield-alt', 'violet', 'Know where they play', 'Find the communities connected to the game.'),
+            ),
+        }
+    if selected_intent == 'community' or any(path in destination for path in ('/communities', '/lfg', '/groups', '/calendar')):
+        return {
+            'key': 'community',
+            'eyebrow': 'Find your people',
+            'headline': 'Find people who fit the way you play.',
+            'lead': 'Meet players who share your games, pace, and schedule - without pressure to be online every night.',
+            'card_title': 'Find your people on QuestLog',
+            'card_subtitle': 'Create your free QuestLog and find the right crew for your next session.',
+            'discord_cta': 'Find My People with Discord',
+            'email_cta': 'Create My QuestLog',
+            'return_note': "We'll bring you back to the community after you join.",
+            'preview_title': 'Your games, people, and communities',
+            'preview_label': 'Built around your games',
+            'preview_item': selected_game or 'Players who fit your pace',
+            'benefits': (
+                ('fa-users', 'emerald', 'Find co-op partners', 'Connect by game, schedule, platform, and playstyle.'),
+                ('fa-shield-alt', 'violet', 'Join communities', 'Find a group that feels like home.'),
+                ('fa-calendar-days', 'indigo', 'Plan game nights', 'Create or join sessions that fit real life.'),
+            ),
+        }
+    return {
+        'key': 'general',
+        'eyebrow': 'Your games. One QuestLog.',
+        'headline': 'Keep the good runs, builds, and people with you.',
+        'lead': 'Tell QuestLog what you play. We will help you keep your progress, find the right tools, and meet people playing the same games.',
+        'card_title': 'Create your QuestLog',
+        'card_subtitle': 'Start with your games and we will show you where to go.',
+        'discord_cta': 'Create My QuestLog with Discord',
+        'email_cta': 'Create My QuestLog',
+        'return_note': '',
+        'preview_title': 'Your games, progress, and people',
+        'preview_label': 'Start with what you play',
+        'preview_item': selected_game or 'Choose a game',
+        'benefits': (
+            ('fa-skull', 'amber', 'Track every journey', 'Runs, deaths, bosses, builds, and collections.'),
+            ('fa-shield-alt', 'indigo', 'Share what you create', 'Publish builds and progress for the community.'),
+            ('fa-users', 'emerald', 'Find your people', 'LFG, communities, game nights, and hosted servers.'),
+        ),
+    }
+
+
+_REGISTRATION_FUNNEL_EVENTS = {
+    'registration_viewed',
+    'registration_method_selected',
+    'email_form_started',
+    'registration_submit_attempted',
+    'registration_native_validation_failed',
+    'registration_submitted',
+    'registration_validation_failed',
+    'registration_succeeded',
+}
+_REGISTRATION_FUNNEL_INTENTS = {'general', 'build', 'tracker', 'players', 'community'}
+_REGISTRATION_FUNNEL_METHODS = {'none', 'email', 'discord', 'fluxer'}
+_REGISTRATION_FUNNEL_DETAILS = {
+    'none', 'security', 'invite', 'username', 'email', 'password',
+    'turnstile', 'submitted_too_quickly', 'password_mismatch',
+    'password_strength', 'duplicate', 'server', 'success',
+}
+
+
+def _registration_device(request):
+    """Return a broad device class without storing the user agent."""
+    user_agent = request.META.get('HTTP_USER_AGENT', '').lower()
+    if any(marker in user_agent for marker in ('ipad', 'tablet', 'kindle')):
+        return 'tablet'
+    if any(marker in user_agent for marker in ('mobile', 'android', 'iphone')):
+        return 'mobile'
+    return 'desktop'
+
+
+def _registration_funnel_identity(request):
+    """Return a one-way session identifier used only for funnel deduplication."""
+    token = request.session.get('registration_funnel_id')
+    if not token:
+        token = secrets.token_urlsafe(24)
+        request.session['registration_funnel_id'] = token
+        request.session.modified = True
+    return hashlib.sha256(token.encode('utf-8')).hexdigest()
+
+
+def _registration_funnel_source(request):
+    """Keep a coarse acquisition source and campaign in session across OAuth."""
+    has_campaign_params = bool(request.GET.get('utm_source') or request.GET.get('utm_campaign'))
+    if request.method == 'GET' and (
+        'registration_funnel_source' not in request.session or has_campaign_params
+    ):
+        source = request.GET.get('utm_source', '').strip().lower()
+        campaign = request.GET.get('utm_campaign', '').strip().lower()
+        if not source:
+            referrer = request.META.get('HTTP_REFERER', '').lower()
+            if 'discord.' in referrer or 'discord.com' in referrer:
+                source = 'discord'
+            elif 'fluxer.' in referrer:
+                source = 'fluxer'
+            elif 'google.' in referrer:
+                source = 'google'
+            elif 'questlog.casual-heroes.com' in referrer or 'casual-heroes.com' in referrer:
+                source = 'internal'
+            else:
+                source = 'referral' if referrer else 'direct'
+        clean_source = re.sub(r'[^a-z0-9_.-]', '', source)[:10] or 'direct'
+        clean_campaign = re.sub(r'[^a-z0-9_.-]', '', campaign)[:10] or 'none'
+        request.session['registration_funnel_source'] = clean_source
+        request.session['registration_funnel_campaign'] = clean_campaign
+    return (
+        request.session.get('registration_funnel_source', 'direct'),
+        request.session.get('registration_funnel_campaign', 'none'),
+    )
+
+
+def _record_registration_event(request, event, intent='general', method='none',
+                               detail='none', user_id=None):
+    """Record only allowlisted registration metadata, never submitted values."""
+    if event not in _REGISTRATION_FUNNEL_EVENTS:
+        return False
+    intent = intent if intent in _REGISTRATION_FUNNEL_INTENTS else 'general'
+    method = method if method in _REGISTRATION_FUNNEL_METHODS else 'none'
+    detail = detail if detail in _REGISTRATION_FUNNEL_DETAILS else 'none'
+    source, campaign = _registration_funnel_source(request)
+    context = '|'.join((
+        f'intent={intent}',
+        f'method={method}',
+        f'detail={detail}',
+        f'device={_registration_device(request)}',
+        f'acq={source}',
+        f'campaign={campaign}',
+    ))
+    from app.pageview_middleware import record_product_interaction
+    record_product_interaction(
+        event,
+        user_id=user_id,
+        context=context,
+        visitor_hash=_registration_funnel_identity(request),
+        source='registration',
+    )
+    return True
+
+
+@require_http_methods(['POST'])
+@ratelimit(key='ip', rate='120/h', block=True)
+def api_registration_interaction(request):
+    """Accept allowlisted, value-free registration funnel events."""
+    try:
+        data = json.loads(request.body or b'{}')
+    except (json.JSONDecodeError, TypeError):
+        return JsonResponse({'error': 'Invalid request.'}, status=400)
+    event = str(data.get('event', '')).strip().lower()
+    intent = str(data.get('intent', 'general')).strip().lower()
+    method = str(data.get('method', 'none')).strip().lower()
+    detail = str(data.get('detail', 'none')).strip().lower()
+    if event not in _REGISTRATION_FUNNEL_EVENTS:
+        return JsonResponse({'error': 'Unsupported event.'}, status=400)
+    _record_registration_event(request, event, intent, method, detail)
+    return JsonResponse({'success': True})
+
+
+@require_http_methods(['POST'])
+@ratelimit(key='ip', rate='180/h', block=True)
+def api_onboarding_interaction(request):
+    """Remember a guest's game and goal while recording value-free events."""
+    try:
+        data = json.loads(request.body or b'{}')
+    except (json.JSONDecodeError, TypeError):
+        return JsonResponse({'error': 'Invalid request.'}, status=400)
+
+    event = str(data.get('event') or '').strip().lower()
+    if event not in _ONBOARDING_EVENTS:
+        return JsonResponse({'error': 'Unsupported event.'}, status=400)
+
+    intent = str(data.get('intent') or '').strip().lower()
+    if intent not in _ONBOARDING_INTENTS:
+        intent = ''
+    destination = str(data.get('destination') or '').strip().lower()
+    if destination not in _ONBOARDING_DESTINATIONS:
+        destination = 'generic'
+    game = _clean_onboarding_game(data.get('game'))
+    next_url = safe_redirect_url(data.get('next') or '', default='')
+
+    if event != 'onboarding_viewed' and game:
+        previous = _active_onboarding_state(request)
+        request.session['questlog_onboarding'] = {
+            'game': game,
+            'intent': intent or previous.get('intent', ''),
+            'destination': destination,
+            'next': next_url or previous.get('next', ''),
+            'igdb_id': _clean_onboarding_id(
+                data.get('igdb_id') or previous.get('igdb_id')
+            ),
+            'steam_app_id': _clean_onboarding_id(
+                data.get('steam_app_id') or previous.get('steam_app_id')
+            ),
+            'selected_at': int(time.time()),
+        }
+        request.session.modified = True
+
+    from app.pageview_middleware import record_product_interaction
+    analytics_context = '|'.join((
+        f'intent={intent or "none"}',
+        f'destination={destination}',
+        f'device={_registration_device(request)}',
+    ))
+    record_product_interaction(
+        event,
+        user_id=getattr(get_web_user(request), 'id', None),
+        context=analytics_context,
+        visitor_hash=_registration_funnel_identity(request),
+        source='onboarding',
+    )
+    return JsonResponse({'success': True})
 
 
 @ratelimit(key='ip', rate='5/h', method='POST', block=True)
 @ratelimit(key='ip', rate='60/h', method='GET', block=True)
 def ql_register(request):
     """Account registration - username + password via Django auth."""
+    _capture_onboarding_query(request)
     if request.session.get('web_user_id') and get_web_user(request):
-        return redirect('/discover/')
+        onboarding_state = _active_onboarding_state(request)
+        _save_onboarding_game(request.session.get('web_user_id'), onboarding_state)
+        request.session.pop('questlog_onboarding', None)
+        return redirect(safe_redirect_url(
+            request.GET.get('next', '') or onboarding_state.get('next', ''),
+            default='/my-questlog/',
+        ))
+
+    raw_next = (
+        request.POST.get('next', '')
+        if request.method == 'POST'
+        else request.GET.get('next', '')
+    )
+    onboarding_state = _active_onboarding_state(request)
+    requested_next = safe_redirect_url(raw_next, default='')
+    if requested_next and onboarding_state.get('next'):
+        requested_path = urllib.parse.urlparse(requested_next).path
+        onboarding_path = urllib.parse.urlparse(onboarding_state['next']).path
+        if requested_path != onboarding_path:
+            request.session.pop('questlog_onboarding', None)
+            onboarding_state = {}
+    next_url = safe_redirect_url(raw_next or onboarding_state.get('next', ''))
+    registration_context = {
+        'next': next_url,
+        'registration_intent': _registration_intent(next_url, onboarding_state),
+        'onboarding_game': onboarding_state.get('game', ''),
+        'onboarding_goal': onboarding_state.get('intent', ''),
+        'onboarding_destination': onboarding_state.get('destination', ''),
+    }
+    registration_intent_key = registration_context['registration_intent']['key']
+    _registration_funnel_source(request)
 
     # Check for invite code bypass (from ?invite=CODE query param on GET, or invite_code field on POST)
     if request.method == 'GET':
@@ -514,7 +1094,10 @@ def ql_register(request):
     with get_db_session() as db:
         cfg = db.query(WebSiteConfig).filter_by(key='logins_disabled').first()
         if cfg and cfg.value == '1' and not invite_bypass:
-            return render(request, 'questlog_web/register.html', {'registrations_disabled': True})
+            return render(request, 'questlog_web/register.html', {
+                **registration_context,
+                'registrations_disabled': True,
+            })
 
     # Capture referral code from URL on first GET so it survives form re-renders
     if request.method == 'GET' and request.GET.get('ref'):
@@ -532,7 +1115,13 @@ def ql_register(request):
         dev_game_pitch = request.POST.get('dev_game_pitch', '').strip()[:1000]
         dev_game_link = request.POST.get('dev_game_link', '').strip()[:500]
 
+        _record_registration_event(
+            request, 'registration_submitted', registration_intent_key,
+            method='email', detail='none',
+        )
+
         errors = []
+        failure_details = []
 
         # --- Anti-bot pre-checks (before any DB work) ---
 
@@ -548,6 +1137,7 @@ def ql_register(request):
             if 0 < elapsed < 3:
                 logger.warning(f"Registration timing check failed ({elapsed}s) from {_get_remote_ip(request)}")
                 errors.append("Form submitted too quickly. Please try again.")
+                failure_details.append('submitted_too_quickly')
         except (ValueError, TypeError):
             pass  # Missing/malformed timestamp - don't block
 
@@ -555,12 +1145,20 @@ def ql_register(request):
         if not _verify_turnstile(request.POST.get('cf-turnstile-response', ''), _get_remote_ip(request)):
             logger.warning(f"Turnstile failed on registration from {_get_remote_ip(request)}")
             errors.append("Security check failed. Please complete the challenge and try again.")
+            failure_details.append('turnstile')
 
         # Bail early if any pre-check failed
         if errors:
+            for failure_detail in dict.fromkeys(failure_details or ['security']):
+                _record_registration_event(
+                    request, 'registration_validation_failed',
+                    registration_intent_key, method='email',
+                    detail=failure_detail,
+                )
             for err in errors:
                 messages.error(request, err)
             return render(request, 'questlog_web/register.html', {
+                **registration_context,
                 'username': username, 'email': email,
                 'turnstile_site_key': django_settings.TURNSTILE_SITE_KEY,
                 'early_access_mode': getattr(django_settings, 'EARLY_ACCESS_ENABLED', False),
@@ -576,7 +1174,8 @@ def ql_register(request):
         _raw_invite = request.POST.get('invite_code', '').strip().upper()
         if getattr(django_settings, 'EARLY_ACCESS_ENABLED', False):
             if not _raw_invite:
-                errors.append("An invite code is required during Early Access. Get one in our Fluxer or Discord community.")
+                errors.append("An invite code is required during Early Access. Get one in our Discord community.")
+                failure_details.append('invite')
             else:
                 with get_db_session() as _idb:
                     _invite_code_obj = _idb.query(WebEarlyAccessCode).filter_by(
@@ -584,6 +1183,7 @@ def ql_register(request):
                     ).filter(WebEarlyAccessCode.used_by_user_id == None).first()
                 if not _invite_code_obj:
                     errors.append("That invite code is invalid or has already been used.")
+                    failure_details.append('invite')
         elif _raw_invite:
             # Not in early access mode but user submitted a code - look it up to mark as used
             with get_db_session() as _idb:
@@ -594,33 +1194,44 @@ def ql_register(request):
         # Validation
         if not username:
             errors.append("Username is required.")
+            failure_details.append('username')
         elif len(username) < 3 or len(username) > 30:
-            errors.append("Username must be 3–30 characters.")
+            errors.append("Username must be 3-30 characters.")
+            failure_details.append('username')
         elif not re.match(r'^[a-zA-Z0-9_-]+$', username):
             errors.append("Username can only contain letters, numbers, hyphens, and underscores.")
+            failure_details.append('username')
         elif username.lower() in _RESERVED_USERNAMES:
             errors.append("That username is not available.")
+            failure_details.append('username')
 
         if not email:
             errors.append("Email is required.")
+            failure_details.append('email')
         elif not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
             errors.append("Please enter a valid email address.")
+            failure_details.append('email')
         elif email.split('@')[-1].lower() in _DISPOSABLE_EMAIL_DOMAINS:
             errors.append("Disposable email addresses are not allowed. Please use a real email.")
+            failure_details.append('email')
 
         if not password:
             errors.append("Password is required.")
+            failure_details.append('password')
         elif password != password2:
             errors.append("Passwords do not match.")
+            failure_details.append('password_mismatch')
 
         if not errors:
             try:
                 validate_password(password)
             except ValidationError as e:
                 errors.extend(e.messages)
+                failure_details.append('password_strength')
 
         if not errors and DjangoUser.objects.filter(username__iexact=username).exists():
             errors.append("That username is already taken.")
+            failure_details.append('username')
 
         if not errors and DjangoUser.objects.filter(email__iexact=email).exists():
             # If the only existing account with this email is a passwordless Discord
@@ -640,9 +1251,16 @@ def ql_register(request):
                 return redirect('questlog_web_login')
 
         if errors:
+            for failure_detail in dict.fromkeys(failure_details or ['none']):
+                _record_registration_event(
+                    request, 'registration_validation_failed',
+                    registration_intent_key, method='email',
+                    detail=failure_detail,
+                )
             for err in errors:
                 messages.error(request, err)
             return render(request, 'questlog_web/register.html', {
+                **registration_context,
                 'username': username, 'email': email,
                 'turnstile_site_key': django_settings.TURNSTILE_SITE_KEY,
                 'early_access_mode': getattr(django_settings, 'EARLY_ACCESS_ENABLED', False),
@@ -725,7 +1343,7 @@ def ql_register(request):
             }
             logger.info(f"Dev game info stored in session for pending approval: user {user.id}")
 
-        _send_verification_email(request, django_user)
+        verification_sent = _send_verification_email(request, django_user)
 
         # Auto-login immediately - email_verified=False banner will prompt them to verify
         django_login(request, django_user)
@@ -733,15 +1351,44 @@ def ql_register(request):
         request.session['web_user_name']     = user.username
         request.session['web_user_avatar']   = user.avatar_url or ''
         request.session['web_user_is_admin'] = False
+        _record_registration_event(
+            request, 'registration_succeeded', registration_intent_key,
+            method='email', detail='success', user_id=user.id,
+        )
+        _log_new_member(
+            username=user.username,
+            profile_url=(
+                f"https://questlog.casual-heroes.com/u/{user.username}/"
+            ),
+            event='registered',
+            method='email registration',
+            user_id=user.id,
+            email_verified=False,
+            remote_ip=_get_remote_ip(request),
+        )
 
         # Dev registrations: send them straight to their game draft page
         if is_dev:
             messages.info(request, "Your dev account application has been submitted. We'll review it shortly - you'll be able to submit your game once approved.")
+            if not verification_sent:
+                messages.error(
+                    request,
+                    "We could not send your verification email. Use Resend Verification Email from the sign-in page in a few minutes.",
+                )
             return redirect('/ql/indie-heroes/')
 
-        return redirect('/')
+        if not verification_sent:
+            messages.error(
+                request,
+                "We could not send your verification email. Use Resend Verification Email from the sign-in page in a few minutes.",
+            )
+        messages.success(request, _onboarding_return_message(onboarding_state))
+        _save_onboarding_game(user.id, onboarding_state)
+        request.session.pop('questlog_onboarding', None)
+        return redirect(next_url)
 
     return render(request, 'questlog_web/register.html', {
+        **registration_context,
         'turnstile_site_key': django_settings.TURNSTILE_SITE_KEY,
         'early_access_mode': getattr(django_settings, 'EARLY_ACCESS_ENABLED', False),
         'invite_code': invite_param if invite_bypass else '',
@@ -808,6 +1455,11 @@ def verify_email(request, token):
                 f"https://questlog.casual-heroes.com/u/"
                 f"{web_user.username}/"
             ),
+            event='email_verified',
+            method='email verification link',
+            user_id=web_user.id,
+            email_verified=True,
+            remote_ip=_get_remote_ip(request),
         )
 
     # Clear pending verification state
@@ -843,11 +1495,24 @@ def resend_verification(request):
                 pass
 
         if django_user and not django_user.is_active:
-            _send_verification_email(request, django_user)
+            sent = _send_verification_email(request, django_user)
             request.session['pending_verification_uid'] = django_user.pk
             request.session['pending_verification_email'] = django_user.email
-
-        messages.success(request, "Verification email resent! Check your inbox.")
+            if sent:
+                messages.success(
+                    request,
+                    "Verification email resent. Check Spam or Junk if it is not in your inbox.",
+                )
+            else:
+                messages.error(
+                    request,
+                    "We could not send the verification email. Please try again in a few minutes.",
+                )
+        else:
+            messages.info(
+                request,
+                "If that account still needs verification, use the latest email we sent.",
+            )
         return redirect('questlog_web_login')
 
     return render(request, 'questlog_web/resend_verification.html')
@@ -865,8 +1530,16 @@ def check_email(request):
         try:
             django_user = DjangoUser.objects.get(pk=uid)
             if not django_user.is_active:
-                _send_verification_email(request, django_user)
-                messages.success(request, "Verification email resent!")
+                if _send_verification_email(request, django_user):
+                    messages.success(
+                        request,
+                        "Verification email resent. Check Spam or Junk if it is not in your inbox.",
+                    )
+                else:
+                    messages.error(
+                        request,
+                        "We could not send the verification email. Please try again in a few minutes.",
+                    )
             else:
                 messages.info(request, "Your account is already verified.")
                 return redirect('questlog_web_login')
@@ -896,15 +1569,38 @@ def logout(request):
 @web_login_required
 def steam_link(request):
     """Start Steam OpenID so the user can link their Steam account."""
-    return_url = request.build_absolute_uri('/auth/steam/callback/')
+    state = secrets.token_urlsafe(32)
+    callback_url = request.build_absolute_uri('/auth/steam/callback/')
+    return_url = f'{callback_url}?{urllib.parse.urlencode({"state": state})}'
     realm      = request.build_absolute_uri('/').rstrip('/')
+    request.session['ql_steam_link_state'] = state
+    request.session['ql_steam_link_return_to'] = return_url
+    request.session['ql_steam_link_started_at'] = int(time.time())
     return redirect(get_steam_login_url(return_url, realm))
 
 
 @web_login_required
 def steam_link_callback(request):
     """Verify Steam and attach the steam_id to the existing Matrix account."""
-    success, steam_id = verify_steam_login(request.GET.dict())
+    expected_state = request.session.pop('ql_steam_link_state', '')
+    expected_return_to = request.session.pop('ql_steam_link_return_to', '')
+    started_at = request.session.pop('ql_steam_link_started_at', 0)
+    received_state = request.GET.get('state', '')
+    state_valid = bool(
+        expected_state
+        and received_state
+        and hmac.compare_digest(received_state, expected_state)
+        and expected_return_to
+        and isinstance(started_at, int)
+        and 0 <= int(time.time()) - started_at <= 600
+    )
+    if not state_valid:
+        messages.error(request, "That Steam connection expired or was not started here. Please try again.")
+        return redirect('questlog_web_settings')
+
+    success, steam_id = verify_steam_login(
+        request.GET.dict(), expected_return_to=expected_return_to,
+    )
     if not success or not steam_id:
         messages.error(request, "Steam verification failed. Please try again.")
         return redirect('questlog_web_settings')
@@ -965,7 +1661,13 @@ def discord_sso(request):
     state = secrets.token_urlsafe(32)
     request.session['ql_discord_sso_state'] = state
     request.session['ql_discord_sso_ts'] = int(time.time())
-    next_url = safe_redirect_url(request.GET.get('next', ''), default='')
+    onboarding_state = _active_onboarding_state(request)
+    next_url = safe_redirect_url(
+        request.GET.get('next', '') or onboarding_state.get('next', ''),
+        default='',
+    )
+    funnel_intent = _registration_intent(next_url, onboarding_state)['key']
+    request.session['ql_discord_sso_intent'] = funnel_intent
     if next_url:
         request.session['ql_discord_sso_next'] = next_url
     request.session.modified = True
@@ -976,7 +1678,6 @@ def discord_sso(request):
         'response_type': 'code',
         'scope':         'identify email',
         'state':         state,
-        'prompt':        'none',
     })
     return redirect(f"{_DISCORD_AUTH_URL}?{params}")
 
@@ -993,6 +1694,8 @@ def discord_sso_callback(request):
     stored_state = request.session.pop('ql_discord_sso_state', None)
     stored_ts    = request.session.pop('ql_discord_sso_ts', 0)
     next_url     = request.session.pop('ql_discord_sso_next', None)
+    funnel_intent = request.session.pop('ql_discord_sso_intent', 'general')
+    onboarding_state = _active_onboarding_state(request)
 
     if not state or not stored_state or not hmac.compare_digest(state, stored_state):
         messages.error(request, "Invalid OAuth state. Please try again.")
@@ -1014,7 +1717,8 @@ def discord_sso_callback(request):
             'redirect_uri':  _DISCORD_REDIRECT_URI_SSO,
         }, headers={'Content-Type': 'application/x-www-form-urlencoded'}, timeout=10)
         token_resp.raise_for_status()
-        access_token = token_resp.json().get('access_token')
+        token_data = token_resp.json()
+        access_token = token_data.get('access_token')
     except Exception as e:
         logger.error(f"discord_sso_callback: token exchange failed: {e}")
         messages.error(request, "Failed to connect to Discord. Please try again.")
@@ -1048,16 +1752,40 @@ def discord_sso_callback(request):
     now = int(time.time())
 
     with get_db_session() as db:
+        assessment = assess_discord_identity(
+            discord_data,
+            now=now,
+            moderation_reasons=moderation_reasons_for(db, discord_id),
+        )
+
         # 1. Existing account linked to this Discord ID - just log in
         existing = db.query(WebUser).filter_by(discord_id=discord_id).first()
         if existing:
+            _store_discord_oauth_tokens(existing, token_data)
+            if existing.discord_protection_status in BLOCKED_STATUSES:
+                # A shell account denied at creation must pass before access.
+                apply_discord_assessment(existing, assessment)
+            elif existing.discord_protection_status != 'exempt':
+                # Members who existed before this policy are never restricted.
+                grandfather_discord_user(existing, assessment)
+            db.commit()
+            effective_approval = existing.discord_protection_status not in BLOCKED_STATUSES
+            if effective_approval:
+                _finalize_discord_connection(
+                    existing.id, discord_id, 'discord_sso_existing'
+                )
             _sso_login(request, existing)
+            if not effective_approval:
+                messages.error(request, "This Discord account does not meet QuestLog's account protection requirements.")
+                return redirect('questlog_web_discord_protection')
             messages.success(request, f"Welcome back, {existing.display_name or existing.username}!")
+            _save_onboarding_game(existing.id, onboarding_state)
+            request.session.pop('questlog_onboarding', None)
             return redirect(safe_redirect_url(next_url) or '/discover/')
 
         # 2. No Discord-linked account - check if email matches an existing account
-        if discord_email:
-            email_match = db.query(WebUser).filter_by(email=discord_email).first()
+        if discord_email and discord_data.get('verified') is True:
+            email_match = _find_web_user_by_verified_email(db, discord_email)
             if email_match:
                 # Merge: link Discord to their existing account
                 email_match.discord_id       = discord_id
@@ -1065,9 +1793,21 @@ def discord_sso_callback(request):
                 email_match.updated_at       = now
                 if avatar_url and not email_match.avatar_url:
                     email_match.avatar_url = avatar_url
+                _store_discord_oauth_tokens(email_match, token_data)
+                grandfather_discord_user(email_match, assessment)
                 db.commit()
+                effective_approval = True
+                if effective_approval:
+                    _finalize_discord_connection(
+                        email_match.id, discord_id, 'discord_sso_email_match'
+                    )
                 _sso_login(request, email_match)
+                if not effective_approval:
+                    messages.error(request, "This Discord account does not meet QuestLog's account protection requirements.")
+                    return redirect('questlog_web_discord_protection')
                 messages.success(request, f"Welcome back, {email_match.display_name or email_match.username}! Your Discord account has been linked.")
+                _save_onboarding_game(email_match.id, onboarding_state)
+                request.session.pop('questlog_onboarding', None)
                 return redirect(safe_redirect_url(next_url) or '/discover/')
 
         # 3. Brand new user - create account
@@ -1095,7 +1835,7 @@ def discord_sso_callback(request):
             username=django_user.username,
             display_name=discord_username or django_user.username,
             email=discord_email or '',
-            email_verified=True,
+            email_verified=assessment.email_verified is True,
             discord_id=discord_id,
             discord_username=discord_username,
             avatar_url=avatar_url,
@@ -1103,14 +1843,52 @@ def discord_sso_callback(request):
             updated_at=now,
             last_login_at=now,
         )
+        _store_discord_oauth_tokens(user, token_data)
+        apply_discord_assessment(user, assessment)
         db.add(user)
         db.commit()
         db.refresh(user)
-        ensure_member_joined_post(db, user, created_at=now)
-        db.commit()
+        if assessment.approved:
+            ensure_member_joined_post(db, user, created_at=now)
+            db.commit()
+            _finalize_discord_connection(
+                user.id, discord_id, 'discord_sso_new_account'
+            )
         _sso_login(request, user)
 
+    _log_new_member(
+        username=user.username,
+        profile_url=(
+            f"https://questlog.casual-heroes.com/u/{user.username}/"
+        ),
+        event=(
+            'discord_joined' if assessment.approved
+            else 'discord_restricted'
+        ),
+        method='Discord SSO',
+        user_id=user.id,
+        email_verified=assessment.email_verified,
+        remote_ip=_get_remote_ip(request),
+        protection_status=(
+            'approved' if assessment.approved else 'restricted'
+        ),
+        risk_reasons=assessment.reasons,
+    )
+
+    if not assessment.approved:
+        messages.error(request, "This Discord account does not meet QuestLog's account protection requirements. You can review the result and appeal.")
+        return redirect('questlog_web_discord_protection')
+
+    _record_registration_event(
+        request, 'registration_succeeded', funnel_intent,
+        method='discord', detail='success', user_id=user.id,
+    )
+
     messages.success(request, f"Welcome to QuestLog, {discord_username}! Your account has been created.")
+    if onboarding_state:
+        messages.info(request, _onboarding_return_message(onboarding_state))
+        _save_onboarding_game(user.id, onboarding_state)
+        request.session.pop('questlog_onboarding', None)
     messages.info(request, "Already had an account with a different email? Sign in with that account then link Discord in Settings to merge them.")
     return redirect(safe_redirect_url(next_url) or '/discover/')
 
@@ -1126,6 +1904,7 @@ def fluxer_sso(request):
     request.session['ql_fluxer_sso_state'] = state
     request.session['ql_fluxer_sso_ts'] = int(time.time())
     next_url = safe_redirect_url(request.GET.get('next', ''), default='')
+    request.session['ql_fluxer_sso_intent'] = _registration_intent(next_url)['key']
     if next_url:
         request.session['ql_fluxer_sso_next'] = next_url
     request.session.modified = True
@@ -1152,6 +1931,7 @@ def fluxer_sso_callback(request):
     stored_state = request.session.pop('ql_fluxer_sso_state', None)
     stored_ts    = request.session.pop('ql_fluxer_sso_ts', 0)
     next_url     = request.session.pop('ql_fluxer_sso_next', None)
+    funnel_intent = request.session.pop('ql_fluxer_sso_intent', 'general')
 
     if not state or not stored_state or not hmac.compare_digest(state, stored_state):
         messages.error(request, "Invalid OAuth state. Please try again.")
@@ -1208,8 +1988,12 @@ def fluxer_sso_callback(request):
             return redirect(safe_redirect_url(next_url) or '/discover/')
 
         # 2. Email matches existing account - merge
-        if fluxer_email:
-            email_match = db.query(WebUser).filter_by(email=fluxer_email).first()
+        fluxer_email_verified = (
+            fluxer_data.get('verified') is True
+            or fluxer_data.get('email_verified') is True
+        )
+        if fluxer_email and fluxer_email_verified:
+            email_match = _find_web_user_by_verified_email(db, fluxer_email)
             if email_match:
                 email_match.fluxer_id       = fluxer_id
                 email_match.fluxer_username = fluxer_username
@@ -1260,6 +2044,22 @@ def fluxer_sso_callback(request):
         db.commit()
         _sso_login(request, user)
 
+    _record_registration_event(
+        request, 'registration_succeeded', funnel_intent,
+        method='fluxer', detail='success', user_id=user.id,
+    )
+    _log_new_member(
+        username=user.username,
+        profile_url=(
+            f"https://questlog.casual-heroes.com/u/{user.username}/"
+        ),
+        event='fluxer_joined',
+        method='Fluxer SSO',
+        user_id=user.id,
+        email_verified=True,
+        remote_ip=_get_remote_ip(request),
+    )
+
     messages.success(request, f"Welcome to QuestLog, {fluxer_username}! Your account has been created.")
     messages.info(request, "Already had an account with a different email? Sign in with that account then link Fluxer in Settings to merge them.")
     return redirect(safe_redirect_url(next_url) or '/discover/')
@@ -1274,6 +2074,21 @@ def _unique_username(db, base):
             return candidate
         candidate = f"{base[:24]}{i}"
     return f"{base[:20]}{int(time.time())}"
+
+
+def _find_web_user_by_verified_email(db, email):
+    """Return one unambiguous WebUser for a provider-verified Django email.
+
+    WebUser.email is an encrypted Python property and cannot be queried safely.
+    Django's auth record is the canonical email lookup for SSO account matching.
+    """
+    usernames = list(
+        DjangoUser.objects.filter(email__iexact=email.strip()).order_by('id')
+        .values_list('username', flat=True)[:2]
+    )
+    if len(usernames) != 1:
+        return None
+    return db.query(WebUser).filter_by(username=usernames[0]).first()
 
 
 def _sso_login(request, web_user):
@@ -1291,6 +2106,183 @@ def _sso_login(request, web_user):
         web_user.last_login_at = int(time.time())
         db.merge(web_user)
         db.commit()
+
+
+def _discord_progress_totals(
+    current_xp, current_hp, guild_rows, migrated_guild_ids=()
+):
+    """Return the lossless unified balances for an unmerged Discord member."""
+    current_xp = max(0, int(current_xp or 0))
+    current_hp = max(0, int(current_hp or 0))
+    if not guild_rows:
+        return current_xp, current_hp
+    discord_xp = max(int(row[1] or 0) for row in guild_rows)
+    migrated_guild_ids = {str(value) for value in migrated_guild_ids}
+    discord_hp = sum(
+        max(0, int(row[2] or 0))
+        for row in guild_rows
+        if str(row[0]) not in migrated_guild_ids
+    )
+    # XP is a shared lifetime total, so take the highest source instead of
+    # adding two balances that may contain the same Discord activity. Hero
+    # Tokens are a spendable balance; preserve them before zeroing the legacy
+    # rows even when QuestLog happens to have the higher XP value.
+    return max(current_xp, discord_xp), current_hp + discord_hp
+
+
+def _merge_discord_progress(web_user_id, discord_id):
+    """Move one Discord member's legacy balance into canonical QuestLog state.
+
+    The legacy rows are cleared in the same transaction, making this safe to
+    call after every Discord SSO/login/link. A second call has nothing left to
+    import and cannot duplicate XP or Hero Points.
+    """
+    discord_id = int(discord_id)
+    now = int(time.time())
+    with get_db_session() as db:
+        user = (
+            db.query(WebUser)
+            .filter_by(id=int(web_user_id))
+            .with_for_update()
+            .first()
+        )
+        if not user:
+            return {'merged': False, 'reason': 'user_not_found'}
+
+        guild_rows = db.execute(sa_text(
+            "SELECT gm.guild_id, gm.xp, gm.hero_tokens, gm.message_count, "
+            "       gm.voice_minutes, gm.reaction_count, gm.media_count, gm.last_active "
+            "FROM guild_members gm "
+            "JOIN web_communities wc ON wc.platform='discord' "
+            "    AND CAST(wc.platform_id AS UNSIGNED) = gm.guild_id "
+            "    AND wc.site_xp_to_guild=1 AND wc.network_status='approved' "
+            "    AND wc.is_active=1 "
+            "WHERE gm.user_id=:did AND (gm.xp > 0 OR gm.hero_tokens > 0)"
+        ), {'did': discord_id}).fetchall()
+        if not guild_rows:
+            return {
+                'merged': False,
+                'reason': 'no_unified_discord_balance',
+                'web_xp': int(user.web_xp or 0),
+                'web_level': int(user.web_level or 1),
+                'hero_points': int(user.hero_points or 0),
+            }
+
+        migrated_guild_ids = {
+            str(row[0]) for row in db.execute(sa_text(
+                "SELECT guild_id FROM web_unified_leaderboard "
+                "WHERE user_id=:user_id AND platform='discord'"
+            ), {'user_id': user.id}).fetchall()
+        }
+
+        old_xp = int(user.web_xp or 0)
+        old_hp = int(user.hero_points or 0)
+        new_xp, new_hp = _discord_progress_totals(
+            old_xp, old_hp, guild_rows, migrated_guild_ids
+        )
+        new_level = _get_level_for_xp(new_xp, db)
+        imported_xp = max(0, new_xp - old_xp)
+        imported_hp = max(0, new_hp - old_hp)
+
+        user.web_xp = new_xp
+        user.web_level = new_level
+        user.hero_points = new_hp
+        user.updated_at = now
+
+        if imported_xp:
+            db.add(WebXpEvent(
+                user_id=user.id,
+                action_type='discord_progress_migration',
+                xp=imported_xp,
+                source='discord',
+                ref_id=f'migrate_{discord_id}',
+                created_at=now,
+            ))
+        if imported_hp:
+            db.add(WebHeroPointEvent(
+                user_id=user.id,
+                action_type='discord_token_migration',
+                points=imported_hp,
+                source='discord',
+                ref_id=f'migrate_{discord_id}',
+                created_at=now,
+            ))
+
+        for row in guild_rows:
+            guild_id = int(row[0])
+            db.execute(sa_text("""
+                INSERT INTO web_unified_leaderboard
+                    (user_id, guild_id, platform, messages, voice_mins, reactions,
+                     media_count, xp_total, last_active, updated_at)
+                VALUES
+                    (:uid, :gid, 'discord', :messages, :voice, :reactions,
+                     :media, :xp, :last_active, :now)
+                ON DUPLICATE KEY UPDATE
+                    messages=:messages, voice_mins=:voice, reactions=:reactions,
+                    media_count=:media, xp_total=:xp,
+                    last_active=:last_active, updated_at=:now
+            """), {
+                'uid': user.id,
+                'gid': str(guild_id),
+                'messages': int(row[3] or 0),
+                'voice': int(row[4] or 0),
+                'reactions': int(row[5] or 0),
+                'media': int(row[6] or 0),
+                'xp': new_xp,
+                'last_active': int(row[7] or now),
+                'now': now,
+            })
+            db.execute(sa_text(
+                "UPDATE guild_members SET xp=0,level=1,hero_tokens=0 "
+                "WHERE guild_id=:guild_id AND user_id=:discord_id"
+            ), {'guild_id': guild_id, 'discord_id': discord_id})
+
+        db.commit()
+        result = {
+            'merged': True,
+            'web_xp': new_xp,
+            'web_level': new_level,
+            'hero_points': new_hp,
+            'imported_xp': imported_xp,
+            'imported_hero_points': imported_hp,
+            'guilds': len(guild_rows),
+        }
+        logger.info(
+            "Discord progress merged for QuestLog user %s: xp=%s level=%s hp=%s",
+            user.id,
+            new_xp,
+            new_level,
+            new_hp,
+        )
+        return result
+
+
+def _finalize_discord_connection(web_user_id, discord_id, context):
+    """Run non-blocking progress and community migration for every OAuth path."""
+    result = None
+    try:
+        result = _merge_discord_progress(web_user_id, discord_id)
+    except Exception as error:
+        logger.error(
+            "%s: Discord progress merge failed for user %s: %s",
+            context,
+            web_user_id,
+            error,
+            exc_info=True,
+        )
+    try:
+        with get_db_session() as db:
+            _sync_community_memberships(
+                db, web_user_id, 'discord', str(discord_id)
+            )
+    except Exception as error:
+        logger.error(
+            "%s: Discord community sync failed for user %s: %s",
+            context,
+            web_user_id,
+            error,
+        )
+    return result
 
 
 # --- Discord linking (optional - connects Discord identity to QuestLog account) ---
@@ -1311,9 +2303,8 @@ def discord_link(request):
         'client_id':     _DISCORD_CLIENT_ID,
         'redirect_uri':  _DISCORD_REDIRECT_URI_QL,
         'response_type': 'code',
-        'scope':         'identify guilds',
+        'scope':         'identify email guilds',
         'state':         state,
-        'prompt':        'none',      # skip consent screen if already authorized
     }
     return redirect(f"{_DISCORD_AUTH_URL}?{urlencode(params)}")
 
@@ -1421,9 +2412,6 @@ def discord_link_callback(request):
         token_resp.raise_for_status()
         token_data     = token_resp.json()
         access_token   = token_data.get('access_token')
-        refresh_token  = token_data.get('refresh_token')
-        expires_in     = int(token_data.get('expires_in', 0) or 0)
-        token_expires_at = int(time.time()) + expires_in if expires_in else None
     except Exception as e:
         logger.error(f"discord_link_callback: token exchange failed: {e}")
         messages.error(request, "Failed to connect to Discord. Please try again.")
@@ -1456,6 +2444,10 @@ def discord_link_callback(request):
         discord_avatar_url = f"https://cdn.discordapp.com/embed/avatars/{int(discord_id) % 5}.png"
 
     with get_db_session() as db:
+        assessment = assess_discord_identity(
+            discord_data,
+            moderation_reasons=moderation_reasons_for(db, discord_id),
+        )
         # One Discord account per QuestLog account
         existing = db.query(WebUser).filter(
             WebUser.discord_id == discord_id,
@@ -1465,99 +2457,18 @@ def discord_link_callback(request):
             messages.error(request, "That Discord account is already linked to another QuestLog account.")
             return redirect('questlog_web_profile')
 
-        from app.utils.encryption import encrypt_token as _enc
         user = db.query(WebUser).filter_by(id=request.web_user.id).first()
         user.discord_id       = discord_id
         user.discord_username = discord_username
         user.updated_at       = int(time.time())
-        if access_token:
-            user.discord_access_token_enc  = _enc(access_token)
-        if refresh_token:
-            user.discord_refresh_token_enc = _enc(refresh_token)
-        user.discord_token_expires_at = token_expires_at
+        _store_discord_oauth_tokens(user, token_data)
+        # Linking an identity does not create a new QuestLog member, so the
+        # new-account policy must not retroactively restrict this account.
+        grandfather_discord_user(user, assessment)
         db.commit()
         web_user_id = user.id
-        current_web_xp = user.web_xp or 0
-        current_hp = user.hero_points or 0
 
-    # One-time XP merge: for every opted-in guild this Discord user has XP in,
-    # take MAX(discord_xp, web_xp) as the new unified XP (no inflation),
-    # write into web_unified_leaderboard, and zero out guild_members.
-    try:
-        with get_db_session() as db2:
-            now = int(time.time())
-
-            # Find the opted-in guild for this user's PRIMARY community only
-            # (unified XP only applies to the community the user has set as primary)
-            guild_rows = db2.execute(sa_text(
-                "SELECT gm.guild_id, gm.xp, gm.hero_tokens, gm.message_count, "
-                "       gm.voice_minutes, gm.reaction_count, gm.media_count, gm.last_active "
-                "FROM guild_members gm "
-                "JOIN web_communities wc ON wc.platform='discord' "
-                "    AND CAST(wc.platform_id AS UNSIGNED) = gm.guild_id "
-                "    AND wc.site_xp_to_guild=1 AND wc.network_status='approved' AND wc.is_active=1 "
-                "WHERE gm.user_id = :did AND gm.xp > 0"
-            ), {"did": int(discord_id)}).fetchall()
-
-            if guild_rows:
-                # Take the highest XP across all guilds as the unified value
-                max_discord_xp = max(int(r[1] or 0) for r in guild_rows)
-                new_web_xp = max(current_web_xp, max_discord_xp)
-                new_level = _get_level_for_xp(new_web_xp, db2)
-
-                # HP: add discord HP only if discord had more XP than site (wasn't already synced)
-                discord_hp = sum(int(r[2] or 0) for r in guild_rows)
-                new_hp = current_hp + discord_hp if max_discord_xp > current_web_xp else current_hp
-
-                # Update web_users
-                db2.execute(sa_text(
-                    "UPDATE web_users SET web_xp=:xp, web_level=:lvl, hero_points=:hp WHERE id=:uid"
-                ), {"xp": new_web_xp, "lvl": new_level, "hp": new_hp, "uid": web_user_id})
-
-                for r in guild_rows:
-                    # cols: guild_id, xp, hero_tokens, message_count, voice_minutes,
-                    #       reaction_count, media_count, last_active
-                    guild_id_int = int(r[0])
-                    guild_id_str = str(guild_id_int)
-                    msg   = int(r[3] or 0)
-                    voice = int(r[4] or 0)
-                    react = int(r[5] or 0)
-                    media = int(r[6] or 0)
-                    la    = int(r[7] or now)
-
-                    # Upsert into unified leaderboard
-                    db2.execute(sa_text("""
-                        INSERT INTO web_unified_leaderboard
-                            (user_id, guild_id, platform, messages, voice_mins, reactions,
-                             media_count, xp_total, last_active, updated_at)
-                        VALUES
-                            (:uid, :gid, 'discord', :msg, :voice, :react,
-                             :media, :xp, :la, :now)
-                        ON DUPLICATE KEY UPDATE
-                            messages=:msg, voice_mins=:voice, reactions=:react,
-                            media_count=:media, xp_total=:xp, last_active=:la, updated_at=:now
-                    """), {"uid": web_user_id, "gid": guild_id_str,
-                           "msg": msg, "voice": voice, "react": react,
-                           "media": media, "xp": new_web_xp, "la": la, "now": now})
-
-                    # Zero out guild_members so bot writes to unified going forward
-                    db2.execute(sa_text(
-                        "UPDATE guild_members SET xp=0, level=1, hero_tokens=0 "
-                        "WHERE guild_id=:gid AND user_id=:did"
-                    ), {"gid": guild_id_int, "did": int(discord_id)})
-
-                db2.commit()
-                logger.info(f"discord_link: merged XP for user {web_user_id} discord_id={discord_id} "
-                            f"new_web_xp={new_web_xp} level={new_level}")
-    except Exception as e:
-        logger.error(f"discord_link: XP merge failed for user {web_user_id}: {e}", exc_info=True)
-
-    # Sync community memberships from Discord guilds
-    try:
-        with get_db_session() as db_sync:
-            _sync_community_memberships(db_sync, web_user_id, 'discord', discord_id)
-    except Exception as e:
-        logger.error(f"discord_link: community sync failed for user {web_user_id}: {e}")
+    _finalize_discord_connection(web_user_id, discord_id, 'discord_link')
 
     # Redirect to profile so the user sees Connected status and My Servers
     from django.http import HttpResponseRedirect
@@ -1577,6 +2488,16 @@ def discord_unlink(request):
 
         user.discord_id       = None
         user.discord_username = None
+        user.discord_access_token_enc = None
+        user.discord_refresh_token_enc = None
+        user.discord_token_expires_at = None
+        user.discord_email_verified = None
+        user.discord_account_created_at = None
+        user.discord_protection_status = None
+        user.discord_protection_reasons = None
+        user.discord_protection_checked_at = None
+        user.discord_appeal_message = None
+        user.discord_appealed_at = None
         user.updated_at       = int(time.time())
         db.commit()
         _remove_community_memberships(db, request.web_user.id, 'discord')
@@ -1938,7 +2859,7 @@ def discord_dashboard_login(request):
         'client_id':     _DISCORD_CLIENT_ID,
         'redirect_uri':  redirect_uri,
         'response_type': 'code',
-        'scope':         'identify',
+        'scope':         'identify email',
         'state':         state,
     }
     return redirect(f"{_DISCORD_AUTH_URL}?{urlencode(params)}")
@@ -2010,6 +2931,21 @@ def discord_dashboard_callback(request):
         messages.error(request, "Could not read Discord ID. Please try again.")
         return redirect('questlog_web_home')
 
+    with get_db_session() as db:
+        known_member = db.query(WebUser).filter_by(discord_id=discord_id).first()
+        assessment = None if known_member else assess_discord_identity(
+            discord_data,
+            moderation_reasons=moderation_reasons_for(db, discord_id),
+        )
+    if assessment is not None and not assessment.approved:
+        request.session['discord_protection_denial'] = {
+            'discord_id': discord_id,
+            'reasons': list(assessment.reasons),
+            'checked_at': assessment.checked_at,
+        }
+        messages.error(request, "This Discord account does not meet the dashboard account protection requirements.")
+        return redirect('questlog_web_discord_protection')
+
     # Rotate session ID before writing auth data (session fixation prevention)
     request.session.cycle_key()
 
@@ -2021,6 +2957,76 @@ def discord_dashboard_callback(request):
     from .helpers import safe_redirect_url
     safe_next = safe_redirect_url(next_url, default='dashboard/discord/')
     return redirect(safe_next)
+
+
+@require_http_methods(["GET", "POST"])
+def discord_protection(request):
+    """Explain a Discord restriction and accept one pending appeal per account."""
+    web_user = get_web_user(request)
+    denial = request.session.get('discord_protection_denial') or {}
+
+    if request.method == 'POST':
+        if not web_user or not is_discord_restricted(web_user):
+            messages.error(request, "Sign in to the restricted QuestLog account before appealing.")
+            return redirect('questlog_web_discord_protection')
+        appeal_message = re.sub(
+            r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]+',
+            '',
+            request.POST.get('appeal_message', ''),
+        ).strip()[:1000]
+        if len(appeal_message) < 20:
+            messages.error(request, "Please include at least 20 characters so the team can review the appeal.")
+            return redirect('questlog_web_discord_protection')
+        with get_db_session() as db:
+            user = db.query(WebUser).filter_by(id=web_user.id).first()
+            if not user or not is_discord_restricted(user):
+                messages.error(request, "This account is no longer restricted.")
+                return redirect('questlog_web_home')
+            user.discord_protection_status = STATUS_APPEAL_PENDING
+            user.discord_appeal_message = appeal_message
+            user.discord_appealed_at = int(time.time())
+            user.updated_at = int(time.time())
+            db.commit()
+            notice_username = user.username
+            notice_user_id = user.id
+            notice_email_verified = bool(user.email_verified)
+            notice_reasons = protection_reason_codes(user)
+        _log_new_member(
+            username=notice_username,
+            profile_url=(
+                f'https://questlog.casual-heroes.com/u/{notice_username}/'
+            ),
+            event='discord_review_requested',
+            method='Discord protection appeal',
+            user_id=notice_user_id,
+            email_verified=notice_email_verified,
+            remote_ip=_get_remote_ip(request),
+            protection_status=STATUS_APPEAL_PENDING,
+            risk_reasons=notice_reasons,
+        )
+        messages.success(request, "Your appeal was submitted. Access stays restricted until an administrator reviews it.")
+        return redirect('questlog_web_discord_protection')
+
+    if web_user:
+        reasons = protection_reason_messages(web_user)
+        status = web_user.discord_protection_status
+        appealed_at = web_user.discord_appealed_at
+    else:
+        reasons = [
+            REASON_MESSAGES.get(reason, reason)
+            for reason in denial.get('reasons', [])
+            if isinstance(reason, str)
+        ]
+        status = 'denied'
+        appealed_at = None
+
+    return render(request, 'questlog_web/discord_protection.html', {
+        'web_user': web_user,
+        'protection_reasons': reasons,
+        'protection_status': status,
+        'appealed_at': appealed_at,
+        'minimum_age_days': getattr(django_settings, 'DISCORD_MIN_ACCOUNT_AGE_DAYS', 60),
+    }, status=403 if reasons else 200)
 
 
 # --- Twitch OAuth (creator profile) -----------------------------------------
@@ -2240,7 +3246,11 @@ def youtube_oauth_callback(request):
         access_token = token_data.get('access_token')
         refresh_token = token_data.get('refresh_token')
         if not access_token:
-            logger.error(f"YouTube token exchange failed: {token_data}")
+            logger.error(
+                "YouTube token exchange failed: HTTP %s error=%s",
+                token_resp.status_code,
+                str(token_data.get('error') or 'missing_access_token')[:100],
+            )
             messages.error(request, "Failed to get YouTube access token.")
             return redirect('questlog_web_creator_register')
 
@@ -2322,6 +3332,7 @@ def youtube_disconnect(request):
         user = db.query(WebUser).filter_by(id=request.web_user.id).first()
         if user:
             user.youtube_channel_id = None
+            user.youtube_channel_name = None
         db.commit()
 
     messages.success(request, "YouTube account disconnected.")
@@ -2521,7 +3532,7 @@ def password_reset_request(request):
                             f"{reset_url}\n\n"
                             f"This link expires in 1 hour.\n\n"
                             f"If you didn't request this, you can safely ignore this email.\n\n"
-                            f"- QuestLog at Casual Heroes"
+                            f"- The QuestLog team"
                         ),
                         from_email=django_settings.DEFAULT_FROM_EMAIL,
                         recipient_list=[django_user.email],
@@ -2603,7 +3614,10 @@ _MAS_CLIENT_ID     = getattr(django_settings, 'MAS_CLIENT_ID', '')
 _MAS_CLIENT_SECRET = getattr(django_settings, 'MAS_CLIENT_SECRET', '')
 _MAS_REDIRECT_URI  = getattr(django_settings, 'MAS_REDIRECT_URI', '')
 _MAS_ISSUER        = getattr(django_settings, 'MAS_ISSUER', 'https://sso.casual-heroes.com')
-_MAS_INTERNAL_URL  = getattr(django_settings, 'MAS_INTERNAL_URL', 'http://localhost:8181')
+_MAS_INTERNAL_URL  = require_secure_transport(
+    getattr(django_settings, 'MAS_INTERNAL_URL', 'http://localhost:8181'),
+    allow_loopback_http=True,
+).rstrip('/')
 _MAS_AUTH_URL      = f'{_MAS_ISSUER}/authorize'
 # Token + userinfo use internal URL to bypass Cloudflare on server-to-server calls
 _MAS_TOKEN_URL     = f'{_MAS_INTERNAL_URL}/oauth2/token'

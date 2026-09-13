@@ -1,0 +1,86 @@
+{
+  "schema": "questlog.ms2.character-progression.v1",
+  "steam_build_id": "25133113",
+  "name": "Harbinger",
+  "source_assets": {
+    "progression": "/Game/Sparta/Core/Player/Upgrades/DarkBro/DA_DarkbroProgression",
+    "gameplay_effect": "/Game/Sparta/Core/Player/Upgrades/DarkBro/GE_DarkbroProgression",
+    "player_component": "/Game/Sparta/Core/Player/Components/BPC_Player_Progression",
+    "level_cost_reference": "/Game/Sparta/Core/Player/Curves/C_PlayerLevelingCost"
+  },
+  "minimum_level": 1,
+  "maximum_level": 160,
+  "base_stats": {
+    "health": 75.0,
+    "shell_health_multiplier": 1.0,
+    "base_damage_bonus": 0.0,
+    "shell_ability_damage_multiplier": 1.0,
+    "critical_chance": 0.0,
+    "critical_damage_multiplier": 2.0,
+    "shell_points": 0
+  },
+  "tracks": [
+    {
+      "key": "health",
+      "label": "Health",
+      "operation": "add",
+      "initial_sequence": [3.0],
+      "repeating_sequence": [1.0, 2.0, 0.0, 1.0, 1.0, 0.0, 0.0, 4.0]
+    },
+    {
+      "key": "shell_health_percent",
+      "label": "Shell Health",
+      "operation": "add_percent_of_base",
+      "initial_sequence": [5.0, 0.0, 0.0, 6.0, 0.0, 8.0, 0.0, 9.0, 5.0, 0.0, 0.0, 6.0, 0.0, 8.0, 0.0, 9.0, 5.0, 0.0, 0.0, 6.0, 0.0, 8.0, 0.0, 9.0],
+      "repeating_sequence": [3.0, 0.0, 0.0, 3.0, 0.0, 4.0, 0.0, 4.0]
+    },
+    {
+      "key": "base_damage_bonus",
+      "label": "Base Damage",
+      "operation": "add",
+      "initial_sequence": [],
+      "repeating_sequence": [0.0, 0.0, 0.0, 1.0]
+    },
+    {
+      "key": "critical_chance",
+      "label": "Critical Chance",
+      "operation": "add",
+      "initial_sequence": [0.0],
+      "repeating_sequence": [0.0, 0.0, 0.01, 0.0, 0.0, 0.01, 0.0, 0.0]
+    },
+    {
+      "key": "critical_damage_bonus",
+      "label": "Critical Damage",
+      "operation": "add",
+      "initial_sequence": [0.0],
+      "repeating_sequence": [0.0, 0.0, 0.01, 0.0, 0.0, 0.01, 0.0, 0.0]
+    },
+    {
+      "key": "shell_points",
+      "label": "Shell Points",
+      "operation": "add",
+      "initial_sequence": [1.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0],
+      "repeating_sequence": [0.0, 1.0, 1.0, 0.0]
+    },
+    {
+      "key": "shell_ability_damage_percent",
+      "label": "Shell Ability Damage",
+      "operation": "add_percent",
+      "initial_sequence": [0.0],
+      "repeating_sequence": [0.0, 0.0, 0.05, 0.0, 0.0, 0.0, 0.05, 0.0]
+    }
+  ],
+  "level_costs": {
+    "currency": "Gloom",
+    "ready": false,
+    "boundary": "The build references C_PlayerLevelingCost, but its 1-160 curve points are not included in the normalized handoff. Gloom costs are not extrapolated from a single observed level."
+  },
+  "calculation_boundaries": [
+    "Each purchase from level L to L+1 consumes sequence index L-1.",
+    "After an initial sequence ends, its repeating sequence loops independently for that stat.",
+    "Shell Health values are additive percentage points applied to the selected Shell's base MaxShellHealth.",
+    "Base Damage is an additive BaseDamage attribute bonus before the selected attack payload multiplier.",
+    "Shell Ability Damage applies only to attacks carrying the ShellAbility damage tag.",
+    "Critical Damage is applied only when a critical roll succeeds; ordinary matchup damage remains non-critical."
+  ]
+}

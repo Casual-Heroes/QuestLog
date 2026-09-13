@@ -25,11 +25,15 @@
       <aside class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5 lg:col-span-2">
         <p class="text-xs font-bold uppercase tracking-[0.14em] text-emerald-400">How discovery works</p>
         <p class="mt-2 text-sm leading-relaxed text-gray-400">
-          Member activity drives this page. Steam data fills in useful details and brings in fresh candidates, while QuestLog connects each game to people and places to play.
+          Search QuestLog's catalogue: games saved by members, active groups and communities, and curated finds. Steam and IGDB enrich game details; this is not a live IGDB search.
+        </p>
+        <p class="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-300">
+          <i class="fas fa-gamepad" aria-hidden="true"></i>
+          <span id="catalogCount">Loading searchable games</span>
         </p>
         <div class="mt-4 flex flex-wrap items-center gap-2">
           <a href="{% url 'questlog_web_steamquest' %}" class="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white hover:bg-amber-500 transition">
-            <i class="fas fa-dice"></i>Choose for me
+            <i class="fas fa-dice"></i>What should I play?
           </a>
           <a href="/gamesuggest/" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-500 transition">
             <i class="fas fa-lightbulb"></i>Suggest a game
@@ -39,7 +43,7 @@
           </a>
         </div>
         <p class="mt-3 text-[11px] leading-relaxed text-gray-500">
-          Choose for me opens SteamQuest and picks from your linked Steam library.
+          What Should I Play? uses SteamQuest to pick from your linked Steam library.
         </p>
       </aside>
     </div>
@@ -56,6 +60,7 @@
       <span id="resultCount" class="text-sm text-gray-500"></span>
     </div>
     <div class="flex flex-wrap gap-2" id="discoveryModes">
+      <button type="button" data-discovery-mode="all" data-mode="all" class="discovery-mode rounded-full border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-gray-400 hover:text-white transition"><i class="fas fa-border-all mr-1.5"></i>All Games</button>
       <button type="button" data-discovery-mode="play_together" data-mode="play_together" class="discovery-mode rounded-full border border-indigo-500/35 bg-indigo-500/15 px-3.5 py-2 text-xs font-bold text-indigo-300 transition"><i class="fas fa-user-group mr-1.5"></i>Play Together</button>
       <button type="button" data-discovery-mode="popular" data-mode="popular" class="discovery-mode rounded-full border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-gray-400 hover:text-white transition"><i class="fas fa-fire mr-1.5"></i>Popular on QuestLog</button>
       <button type="button" data-discovery-mode="for_you" data-mode="for_you" class="discovery-mode rounded-full border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-gray-400 hover:text-white transition"><i class="fas fa-magic mr-1.5"></i>For you</button>
@@ -103,6 +108,12 @@
   <div class="mb-4">
     <h2 id="resultHeading" class="text-xl font-bold text-white">Ready to play together</h2>
     <p id="resultSummary" class="mt-1 text-sm text-gray-500">Games QuestLog members have explicitly said they want people to play with.</p>
+    <div id="activeSearchContext" class="mt-3 hidden items-center gap-2 text-xs text-indigo-200">
+      <span class="rounded-full border border-indigo-500/25 bg-indigo-500/10 px-3 py-1.5">
+        Matching <strong id="activeSearchTerm" class="font-bold text-white"></strong>
+      </span>
+      <button type="button" data-discovery-action="clear-search" class="font-semibold text-gray-400 hover:text-white">Clear search</button>
+    </div>
   </div>
   <div id="gamesList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-10">
     <div class="col-span-full text-center text-gray-500 py-16">
@@ -132,12 +143,15 @@
 let allGames = [];
 let genreSelect, platformSelect, priceSelect, sortSelect;
 let discoveryMode = 'play_together';
+let discoverySearchUrlTimer = null;
+let suppressDiscoveryHistory = false;
 const discoveryPreferences = JSON.parse(document.getElementById('game-discovery-preferences').textContent || '{}');
 const viewerFavoriteGenres = new Set((discoveryPreferences.favorite_genres || []).map(v => String(v).toLowerCase()));
 const viewerGameNames = new Set((discoveryPreferences.game_names || []).map(v => String(v).toLowerCase()));
 const isSignedIn = {% if web_user %}true{% else %}false{% endif %};
 
 const discoveryCopy = {
+  all: ['All searchable games', 'The full QuestLog catalogue before activity and discovery-lane filters are applied.'],
   play_together: ['Ready to play together', 'Games QuestLog members have explicitly said they want people to play with.'],
   popular: ['Popular on QuestLog', 'Games with the most active interest across member libraries, groups, and communities.'],
   for_you: ['Picked around your games', 'Recommendations use your favorite genres, member activity, and strong fresh finds.'],
@@ -148,6 +162,93 @@ const discoveryCopy = {
   hidden: ['Hidden gems', 'Well-reviewed games that have not yet drawn a massive review crowd.'],
   free: ['Free to play', 'Games you can try without an upfront purchase.'],
 };
+
+const discoveryUrlDefaults = {
+  lane: 'play_together',
+  q: '',
+  genre: '',
+  platform: '',
+  price: '',
+  sort: 'activity',
+};
+
+const discoveryModeHashes = {
+  all: 'all',
+  play_together: 'playtogether',
+  popular: 'popular',
+  for_you: 'foryou',
+  groups: 'groups',
+  communities: 'communities',
+  fresh: 'fresh',
+  coming: 'upcoming',
+  hidden: 'hidden',
+  free: 'freetoplay',
+};
+const discoveryHashModes = Object.fromEntries(
+  Object.entries(discoveryModeHashes).map(([mode, hash]) => [hash, mode])
+);
+
+function readDiscoveryUrlState() {
+  const params = new URLSearchParams(window.location.search);
+  const hashName = window.location.hash.replace(/^#/, '').trim().toLowerCase();
+  const hashLane = discoveryHashModes[hashName];
+  const legacyLane = params.get('lane') || params.get('mode');
+  const requestedLane = hashLane || legacyLane || discoveryUrlDefaults.lane;
+  const requestedPlatform = params.get('platform') || discoveryUrlDefaults.platform;
+  const requestedPrice = params.get('price') || discoveryUrlDefaults.price;
+  const requestedSort = params.get('sort') || discoveryUrlDefaults.sort;
+  return {
+    lane: discoveryCopy[requestedLane] ? requestedLane : discoveryUrlDefaults.lane,
+    q: params.get('q') || discoveryUrlDefaults.q,
+    genre: params.get('genre') || discoveryUrlDefaults.genre,
+    platform: ['', 'pc', 'playstation', 'xbox', 'nintendo', 'mac', 'linux'].includes(requestedPlatform)
+      ? requestedPlatform : discoveryUrlDefaults.platform,
+    price: ['', 'free', 'paid'].includes(requestedPrice) ? requestedPrice : discoveryUrlDefaults.price,
+    sort: ['activity', 'newest', 'name', 'score', 'release'].includes(requestedSort)
+      ? requestedSort : discoveryUrlDefaults.sort,
+    hasExplicitLane: Boolean(hashLane || legacyLane),
+  };
+}
+
+function writeDiscoveryUrl(method = 'replace') {
+  if (suppressDiscoveryHistory) return;
+  const url = new URL(window.location.href);
+  const search = (document.getElementById('searchFilter').value || '').trim();
+  const genre = genreSelect ? genreSelect.getValue() : '';
+  const platform = platformSelect ? platformSelect.getValue() : '';
+  const price = priceSelect ? priceSelect.getValue() : '';
+  const sort = sortSelect ? sortSelect.getValue() : discoveryUrlDefaults.sort;
+
+  url.searchParams.delete('mode');
+  url.searchParams.delete('lane');
+  url.hash = discoveryModeHashes[discoveryMode] || '';
+  search ? url.searchParams.set('q', search) : url.searchParams.delete('q');
+  genre ? url.searchParams.set('genre', genre) : url.searchParams.delete('genre');
+  platform ? url.searchParams.set('platform', platform) : url.searchParams.delete('platform');
+  price ? url.searchParams.set('price', price) : url.searchParams.delete('price');
+  sort && sort !== discoveryUrlDefaults.sort
+    ? url.searchParams.set('sort', sort)
+    : url.searchParams.delete('sort');
+
+  const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+  if (`${window.location.pathname}${window.location.search}${window.location.hash}` === nextUrl) return;
+  const historyMethod = method === 'push' ? 'pushState' : 'replaceState';
+  window.history[historyMethod]({questlogDiscovery: true}, '', nextUrl);
+}
+
+function restoreDiscoveryUrlState() {
+  const state = readDiscoveryUrlState();
+  suppressDiscoveryHistory = true;
+  discoveryMode = state.lane;
+  document.getElementById('searchFilter').value = state.q;
+  if (genreSelect) genreSelect.setValue(state.genre);
+  if (platformSelect) platformSelect.setValue(state.platform);
+  if (priceSelect) priceSelect.setValue(state.price);
+  if (sortSelect) sortSelect.setValue(state.sort);
+  suppressDiscoveryHistory = false;
+  paintDiscoveryMode();
+  filterAndRender();
+}
 
 // ── Platform helpers ──────────────────────────────────────────────────────────
 
@@ -207,6 +308,74 @@ function _priceBadge(price) {
 
 // ── Card builder ──────────────────────────────────────────────────────────────
 
+const steamArtworkQueued = new Set();
+const steamArtworkQueue = [];
+let steamArtworkActive = 0;
+const steamArtworkMaxConcurrent = 3;
+let steamArtworkObserver = null;
+
+function updateSteamArtwork(appId, headerUrl) {
+  if (!headerUrl) return;
+  allGames.forEach(game => {
+    if (String(game.steam_app_id || '') === String(appId)) {
+      game.header_url = headerUrl;
+      game.artwork_needs_refresh = false;
+    }
+  });
+  document.querySelectorAll('img[data-steam-app-id]').forEach(image => {
+    if (image.dataset.steamAppId === String(appId)) {
+      image.src = headerUrl;
+      image.dataset.refreshSteamArtwork = 'false';
+    }
+  });
+}
+
+function drainSteamArtworkQueue() {
+  while (steamArtworkActive < steamArtworkMaxConcurrent && steamArtworkQueue.length) {
+    const appId = steamArtworkQueue.shift();
+    steamArtworkActive += 1;
+    fetch(`/api/steam/app-details/?appid=${encodeURIComponent(appId)}`, {
+      credentials: 'same-origin',
+    })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => updateSteamArtwork(appId, data && data.header_url))
+      .catch(() => {})
+      .finally(() => {
+        steamArtworkActive -= 1;
+        drainSteamArtworkQueue();
+      });
+  }
+}
+
+function queueSteamArtworkRefresh(image) {
+  const appId = image && image.dataset.steamAppId;
+  if (!appId || steamArtworkQueued.has(appId)) return;
+  steamArtworkQueued.add(appId);
+  steamArtworkQueue.push(appId);
+  drainSteamArtworkQueue();
+}
+
+function observeSteamArtwork() {
+  const images = document.querySelectorAll(
+    'img[data-refresh-steam-artwork="true"]'
+  );
+  if (!images.length) return;
+  if (!('IntersectionObserver' in window)) {
+    Array.from(images).slice(0, 12).forEach(queueSteamArtworkRefresh);
+    return;
+  }
+  if (!steamArtworkObserver) {
+    steamArtworkObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        steamArtworkObserver.unobserve(entry.target);
+        queueSteamArtworkRefresh(entry.target);
+      });
+    }, {rootMargin: '300px'});
+  }
+  images.forEach(image => steamArtworkObserver.observe(image));
+}
+
 function buildCard(game, featured = false) {
   const img = game.header_url || game.cover_url;
   const consoleBadges = (game.console_platforms || []).map(_platformBadge).join('');
@@ -257,6 +426,21 @@ function buildCard(game, featured = false) {
       <span class="truncate"><i class="fas fa-people-group mr-1.5"></i>${escapeHtml(group.title)}</span>
       <span class="shrink-0 text-emerald-400">${Number(group.current_size)}/${Number(group.group_size)}</span>
     </a>`).join('');
+  const soulslikeProfiles = (game.soulslike_profiles || []).map(profile => `
+    <div class="rounded-xl border border-rose-500/25 bg-rose-500/5 p-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <a href="${escapeHtml(profile.hub_url)}" class="text-xs font-black text-rose-200 hover:text-white">
+          <i class="fas fa-fire-flame-curved mr-1.5"></i>${escapeHtml(profile.name)} tools
+        </a>
+        <span class="text-[9px] font-bold uppercase tracking-widest text-rose-400/70">${escapeHtml(profile.status)}</span>
+      </div>
+      <div class="mt-2 flex flex-wrap gap-1">
+        ${(profile.capabilities || []).map(capability => `<span class="rounded-full border border-neutral-700 bg-neutral-950/70 px-2 py-0.5 text-[9px] text-gray-500">${escapeHtml(capability)}</span>`).join('')}
+      </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        ${(profile.tools || []).map(tool => `<a href="${escapeHtml(tool.url)}" class="rounded-lg border border-rose-500/20 bg-rose-950/30 px-2.5 py-1.5 text-[10px] font-bold text-rose-300 hover:border-rose-400 hover:text-white"><i class="fas ${escapeHtml(tool.icon)} mr-1"></i>${escapeHtml(tool.label)}</a>`).join('')}
+      </div>
+    </div>`).join('');
 
   return `
     <article class="bg-neutral-900/60 border ${featured ? 'border-yellow-500/40' : 'border-neutral-800'} rounded-xl overflow-hidden hover:border-indigo-500/40 transition-colors group flex flex-col">
@@ -266,7 +450,7 @@ function buildCard(game, featured = false) {
           <i class="fas fa-gamepad text-neutral-600 text-5xl"></i>
         </div>
         ${img
-          ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(game.name)}" class="relative z-10 w-full h-full object-cover group-hover:scale-105 transition duration-300" loading="lazy" data-steam-app-id="${escapeHtml(game.steam_app_id || '')}" data-hide-on-error data-error-show-selector=".game-artwork-fallback">`
+          ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(game.name)}" class="relative z-10 w-full h-full object-cover group-hover:scale-105 transition duration-300" loading="lazy" data-steam-app-id="${escapeHtml(game.steam_app_id || '')}" data-refresh-steam-artwork="${game.artwork_needs_refresh ? 'true' : 'false'}" data-hide-on-error data-error-show-selector=".game-artwork-fallback">`
           : ''}
         <!-- Price overlay -->
         ${priceBadge ? `<div class="absolute top-2 right-2">${priceBadge}</div>` : ''}
@@ -318,6 +502,7 @@ function buildCard(game, featured = false) {
 
         ${groupLinks ? `<div class="space-y-1.5">${groupLinks}</div>` : ''}
         ${communityLinks ? `<div class="flex flex-wrap gap-1.5">${communityLinks}</div>` : ''}
+        ${soulslikeProfiles ? `<div class="space-y-2">${soulslikeProfiles}</div>` : ''}
 
         ${game.is_fresh_find ? `<p class="text-[10px] text-indigo-400/70"><i class="fas fa-compass mr-1"></i>Fresh find enriched with Steam data</p>` : ''}
 
@@ -408,8 +593,8 @@ function _matchesDiscoveryMode(game) {
   return true;
 }
 
-window.setDiscoveryMode = function(mode) {
-  discoveryMode = discoveryCopy[mode] ? mode : 'play_together';
+function paintDiscoveryMode() {
+  discoveryMode = discoveryCopy[discoveryMode] ? discoveryMode : discoveryUrlDefaults.lane;
   document.querySelectorAll('.discovery-mode').forEach(button => {
     const active = button.dataset.mode === discoveryMode;
     button.classList.toggle('border-indigo-500/35', active);
@@ -423,15 +608,27 @@ window.setDiscoveryMode = function(mode) {
   });
   document.getElementById('resultHeading').textContent = discoveryCopy[discoveryMode][0];
   document.getElementById('resultSummary').textContent = discoveryCopy[discoveryMode][1];
+}
+
+window.setDiscoveryMode = function(mode, historyMethod = 'push') {
+  discoveryMode = discoveryCopy[mode] ? mode : discoveryUrlDefaults.lane;
+  paintDiscoveryMode();
   filterAndRender();
+  writeDiscoveryUrl(historyMethod);
 };
 
 function filterAndRender() {
-  const search   = (document.getElementById('searchFilter').value || '').toLowerCase().trim();
+  const rawSearch = (document.getElementById('searchFilter').value || '').trim();
+  const search   = rawSearch.toLowerCase();
   const genre    = genreSelect    ? genreSelect.getValue()    : '';
   const platform = platformSelect ? platformSelect.getValue() : '';
   const price    = priceSelect    ? priceSelect.getValue()    : '';
   const sort     = sortSelect     ? sortSelect.getValue()     : 'activity';
+
+  const searchContext = document.getElementById('activeSearchContext');
+  document.getElementById('activeSearchTerm').textContent = rawSearch ? `“${rawSearch}”` : '';
+  searchContext.classList.toggle('hidden', !rawSearch);
+  searchContext.classList.toggle('flex', Boolean(rawSearch));
 
   let filtered = allGames.filter(g => {
     if (!_matchesDiscoveryMode(g)) return false;
@@ -482,9 +679,14 @@ function filterAndRender() {
   }
 
   const count = document.getElementById('resultCount');
-  count.textContent = filtered.length === allGames.length
-    ? `${allGames.length} games`
-    : `${filtered.length} of ${allGames.length} games`;
+  const laneCount = filtered.length.toLocaleString();
+  if (discoveryMode === 'play_together') {
+    count.textContent = `${laneCount} ${filtered.length === 1 ? 'game' : 'games'} ready to play together`;
+  } else if (discoveryMode === 'fresh') {
+    count.textContent = `${laneCount} Fresh ${filtered.length === 1 ? 'Find' : 'Finds'}`;
+  } else {
+    count.textContent = `${laneCount} ${filtered.length === 1 ? 'game' : 'games'}`;
+  }
 
   const container = document.getElementById('gamesList');
   if (!normal.length) {
@@ -497,18 +699,19 @@ function filterAndRender() {
         <p class="text-lg font-bold text-white">${featured.length ? 'Featured games are shown above' : 'Nothing in this lane yet'}</p>
         <p class="mx-auto mt-1 max-w-lg text-sm">${msg}</p>
         <div class="mt-5 flex flex-wrap justify-center gap-2">
-          <button type="button" data-discovery-mode="popular" class="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-500 transition">Show popular games</button>
+          <button type="button" data-discovery-action="show-popular" class="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-500 transition">Show popular games</button>
           <a href="/gamesuggest/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-bold text-gray-300 hover:text-white transition">Suggest a game</a>
         </div>
       </div>`;
+    observeSteamArtwork();
     return;
   }
   container.innerHTML = normal.map(g => buildCard(g)).join('');
+  observeSteamArtwork();
 }
 
 function _csrfToken() {
-  const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : '';
+  return getCSRFToken();
 }
 
 window.setPlayTogether = async function(gameId, button) {
@@ -606,7 +809,7 @@ document.addEventListener('keydown', event => {
 
 // ── Genre select (built from data) ────────────────────────────────────────────
 
-function buildGenreSelect(games) {
+function buildGenreSelect(games, selected = '') {
   const seen = new Set();
   games.forEach(g => (g.genres || []).forEach(gg => seen.add(gg)));
   const sorted = [...seen].sort();
@@ -615,26 +818,38 @@ function buildGenreSelect(games) {
     container: '#genreFilterContainer',
     name: 'genreFilter',
     items,
-    selected: '',
+    selected,
     color: 'green',
-    onSelect: filterAndRender,
+    onSelect: handleDiscoveryFilterChange,
   });
+}
+
+function handleDiscoveryFilterChange() {
+  filterAndRender();
+  if (!suppressDiscoveryHistory) writeDiscoveryUrl('push');
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 
-async function loadGames(refreshOnly = false) {
+async function loadGames(refreshOnly = false, initialState = null) {
   try {
     const resp = await fetch('{% url "questlog_web_api_games" %}');
     const data = await resp.json();
     allGames = data.games || [];
-    if (!refreshOnly) buildGenreSelect(allGames);
+    const catalogCount = document.getElementById('catalogCount');
+    if (catalogCount) {
+      catalogCount.textContent = `${allGames.length.toLocaleString()} searchable games`;
+    }
+    if (!refreshOnly) buildGenreSelect(allGames, initialState ? initialState.genre : '');
     if (!refreshOnly && discoveryMode === 'play_together' &&
+        !(initialState && initialState.hasExplicitLane) &&
         !allGames.some(game => Number(game.play_together_count || 0) > 0)) {
-      setDiscoveryMode('popular');
+      setDiscoveryMode('popular', 'replace');
       return;
     }
+    paintDiscoveryMode();
     filterAndRender();
+    if (!refreshOnly) writeDiscoveryUrl('replace');
   } catch (err) {
     console.error('Failed to load games:', err);
     document.getElementById('gamesList').innerHTML = `
@@ -646,6 +861,10 @@ async function loadGames(refreshOnly = false) {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
+  const initialState = readDiscoveryUrlState();
+  discoveryMode = initialState.lane;
+  document.getElementById('searchFilter').value = initialState.q;
+
   platformSelect = createCustomSelect({
     container: '#platformFilterContainer',
     name: 'platformFilter',
@@ -658,9 +877,9 @@ document.addEventListener('DOMContentLoaded', function() {
       { value: 'mac',         label: 'Mac' },
       { value: 'linux',       label: 'Linux' },
     ],
-    selected: '',
+    selected: initialState.platform,
     color: 'green',
-    onSelect: filterAndRender,
+    onSelect: handleDiscoveryFilterChange,
   });
 
   priceSelect = createCustomSelect({
@@ -671,9 +890,9 @@ document.addEventListener('DOMContentLoaded', function() {
       { value: 'free', label: 'Free' },
       { value: 'paid', label: 'Paid' },
     ],
-    selected: '',
+    selected: initialState.price,
     color: 'green',
-    onSelect: filterAndRender,
+    onSelect: handleDiscoveryFilterChange,
   });
 
   sortSelect = createCustomSelect({
@@ -686,12 +905,16 @@ document.addEventListener('DOMContentLoaded', function() {
       { value: 'score',   label: 'Review Score' },
       { value: 'release', label: 'Release Date' },
     ],
-    selected: 'activity',
+    selected: initialState.sort,
     color: 'green',
-    onSelect: filterAndRender,
+    onSelect: handleDiscoveryFilterChange,
   });
 
-  document.getElementById('searchFilter').addEventListener('input', filterAndRender);
+  document.getElementById('searchFilter').addEventListener('input', () => {
+    filterAndRender();
+    window.clearTimeout(discoverySearchUrlTimer);
+    discoverySearchUrlTimer = window.setTimeout(() => writeDiscoveryUrl('replace'), 250);
+  });
   document.addEventListener('click', event => {
     const modeButton = event.target.closest('[data-discovery-mode]');
     if (modeButton) {
@@ -700,11 +923,31 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     const actionButton = event.target.closest('[data-discovery-action]');
     if (!actionButton) return;
+    if (actionButton.dataset.discoveryAction === 'show-popular') {
+      suppressDiscoveryHistory = true;
+      document.getElementById('searchFilter').value = '';
+      if (genreSelect) genreSelect.setValue('');
+      if (platformSelect) platformSelect.setValue('');
+      if (priceSelect) priceSelect.setValue('');
+      if (sortSelect) sortSelect.setValue(discoveryUrlDefaults.sort);
+      suppressDiscoveryHistory = false;
+      setDiscoveryMode('popular', 'push');
+      return;
+    }
+    if (actionButton.dataset.discoveryAction === 'clear-search') {
+      document.getElementById('searchFilter').value = '';
+      filterAndRender();
+      writeDiscoveryUrl('push');
+      return;
+    }
     if (actionButton.dataset.discoveryAction === 'close-players') closeInterestedPlayers();
     if (actionButton.dataset.discoveryAction === 'show-players') showInterestedPlayers(actionButton.dataset.gameId);
     if (actionButton.dataset.discoveryAction === 'play-together') setPlayTogether(actionButton.dataset.gameId, actionButton);
   });
-  loadGames();
+  window.addEventListener('popstate', restoreDiscoveryUrlState);
+  window.addEventListener('hashchange', restoreDiscoveryUrlState);
+  paintDiscoveryMode();
+  loadGames(false, initialState);
 });
 </script>
 {% endblock %}
