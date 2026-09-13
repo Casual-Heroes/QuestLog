@@ -61,12 +61,46 @@ class StagingValidationTests(unittest.TestCase):
     def test_rejects_agent_or_role_execution(self):
         for key in (
             "WARDEN_USER_AGENTS_AVAILABLE",
-            "WARDEN_PLATFORM_OBSERVERS_AVAILABLE",
             "WARDEN_ROLE_EXECUTION_AVAILABLE",
         ):
             environment = dict(self.environment, **{key: "true"})
             with self.subTest(key=key):
                 with self.assertRaisesRegex(ImproperlyConfigured, key):
+                    validate_staging_environment(self.settings, environment)
+
+    def test_accepts_explicit_zero_token_platform_monitoring(self):
+        environment = dict(self.environment, **{
+            "WARDEN_STAGING_PLATFORM_MONITORING_APPROVED": "true",
+            "WARDEN_OBSERVABILITY_CAPTURE_ENABLED": "true",
+            "WARDEN_PLATFORM_OBSERVERS_AVAILABLE": "true",
+            "WARDEN_TRAFFIC_CAPTURE_PERCENT": "0",
+        })
+        report = validate_staging_environment(self.settings, environment)
+        self.assertTrue(report["platform_observers_enabled"])
+        self.assertTrue(report["observability_capture_enabled"])
+        self.assertEqual(report["routine_traffic_sample_percent"], 0)
+        self.assertFalse(report["ai_provider_configured"])
+
+    def test_rejects_unapproved_or_partial_platform_monitoring(self):
+        environments = (
+            dict(self.environment, WARDEN_PLATFORM_OBSERVERS_AVAILABLE="true"),
+            dict(
+                self.environment,
+                WARDEN_STAGING_PLATFORM_MONITORING_APPROVED="true",
+                WARDEN_OBSERVABILITY_CAPTURE_ENABLED="true",
+                WARDEN_PLATFORM_OBSERVERS_AVAILABLE="false",
+            ),
+            dict(
+                self.environment,
+                WARDEN_STAGING_PLATFORM_MONITORING_APPROVED="true",
+                WARDEN_OBSERVABILITY_CAPTURE_ENABLED="true",
+                WARDEN_PLATFORM_OBSERVERS_AVAILABLE="true",
+                WARDEN_TRAFFIC_CAPTURE_PERCENT="1",
+            ),
+        )
+        for environment in environments:
+            with self.subTest(environment=environment):
+                with self.assertRaises(ImproperlyConfigured):
                     validate_staging_environment(self.settings, environment)
 
     def test_rejects_provider_or_production_service_secret(self):
@@ -95,6 +129,9 @@ class StagingValidationTests(unittest.TestCase):
         self.assertEqual(values["DJANGO_DB_NAME"], "questlog_app_staging")
         self.assertEqual(values["WARDEN_DB_NAME"], "warden_staging")
         self.assertEqual(values["WARDEN_USER_AGENTS_AVAILABLE"], "false")
+        self.assertEqual(
+            values["WARDEN_STAGING_PLATFORM_MONITORING_APPROVED"], "false"
+        )
         self.assertEqual(values["WARDEN_PLATFORM_OBSERVERS_AVAILABLE"], "false")
         self.assertEqual(values["WARDEN_ROLE_EXECUTION_AVAILABLE"], "false")
         service = (
@@ -144,6 +181,9 @@ class StagingValidationTests(unittest.TestCase):
         ).read_text()
         self.assertIn("refusing to overwrite it", data_preparer)
         self.assertIn("WARDEN_PLATFORM_OBSERVERS_AVAILABLE=false", data_preparer)
+        self.assertIn(
+            "WARDEN_STAGING_PLATFORM_MONITORING_APPROVED=false", data_preparer
+        )
         self.assertIn("WARDEN_OBSERVABILITY_CAPTURE_ENABLED=false", data_preparer)
         self.assertIn("WARDEN_TRAFFIC_CAPTURE_PERCENT=0", data_preparer)
         self.assertIn("GRANT ALL PRIVILEGES ON $DJANGO_DATABASE.*", data_preparer)
@@ -153,6 +193,15 @@ class StagingValidationTests(unittest.TestCase):
         self.assertIn("--prompt-db-password", data_preparer)
         self.assertNotIn("mysql --protocol=socket", data_preparer)
         self.assertNotIn("systemctl enable", data_preparer)
+
+        monitoring_control = (
+            project_root / "deploy/bin/set-questlog-staging-monitoring"
+        ).read_text()
+        self.assertIn("ENABLE-ZERO-TOKEN-STAGING-MONITORING", monitoring_control)
+        self.assertIn("DISABLE-STAGING-MONITORING", monitoring_control)
+        self.assertIn("WARDEN_OPENAI_API_KEY", monitoring_control)
+        self.assertIn("WARDEN_TRAFFIC_CAPTURE_PERCENT", monitoring_control)
+        self.assertNotIn("systemctl enable", monitoring_control)
 
 
 if __name__ == "__main__":

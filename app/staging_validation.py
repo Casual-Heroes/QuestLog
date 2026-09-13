@@ -47,7 +47,6 @@ DANGEROUS_EXTERNAL_KEYS = (
 
 DISABLED_CONTROL_FLAGS = (
     "WARDEN_USER_AGENTS_AVAILABLE",
-    "WARDEN_PLATFORM_OBSERVERS_AVAILABLE",
     "WARDEN_ACCESS_GOVERNANCE_ENFORCED",
     "WARDEN_ROLE_EXECUTION_AVAILABLE",
 )
@@ -91,6 +90,36 @@ def validate_staging_environment(settings_object, environment=None) -> dict:
     for key in DISABLED_CONTROL_FLAGS:
         if str(values.get(key, "false")).lower() == "true":
             errors.append(f"{key} must remain false")
+
+    monitoring_approved = str(values.get(
+        "WARDEN_STAGING_PLATFORM_MONITORING_APPROVED", "false"
+    )).lower() == "true"
+    capture_enabled = str(values.get(
+        "WARDEN_OBSERVABILITY_CAPTURE_ENABLED", "false"
+    )).lower() == "true"
+    observers_enabled = str(values.get(
+        "WARDEN_PLATFORM_OBSERVERS_AVAILABLE", "false"
+    )).lower() == "true"
+    if capture_enabled != observers_enabled:
+        errors.append(
+            "staging capture and platform observers must be enabled or disabled together"
+        )
+    if (capture_enabled or observers_enabled) and not monitoring_approved:
+        errors.append(
+            "staging platform monitoring requires explicit staging approval"
+        )
+    if monitoring_approved and not (capture_enabled and observers_enabled):
+        errors.append(
+            "staging monitoring approval cannot be set while monitoring is disabled"
+        )
+    try:
+        traffic_capture_percent = int(str(values.get(
+            "WARDEN_TRAFFIC_CAPTURE_PERCENT", "0"
+        )))
+    except (TypeError, ValueError):
+        traffic_capture_percent = -1
+    if traffic_capture_percent != 0:
+        errors.append("staging routine traffic sampling must remain 0 percent")
     for key in DANGEROUS_EXTERNAL_KEYS:
         if str(values.get(key, "")).strip():
             errors.append(f"{key} must be blank in staging")
@@ -115,6 +144,9 @@ def validate_staging_environment(settings_object, environment=None) -> dict:
         "django_database": str(databases["default"]["NAME"]),
         "warden_database": str(databases["warden"]["NAME"]),
         "agents_enabled": False,
-        "platform_observers_enabled": False,
+        "platform_observers_enabled": observers_enabled,
+        "observability_capture_enabled": capture_enabled,
+        "routine_traffic_sample_percent": traffic_capture_percent,
+        "ai_provider_configured": False,
         "role_execution_enabled": False,
     }

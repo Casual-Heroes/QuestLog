@@ -63,6 +63,7 @@ Case creation requires both:
 WARDEN_OBSERVABILITY_CAPTURE_ENABLED=true
 WARDEN_PLATFORM_OBSERVERS_AVAILABLE=true
 WARDEN_TRAFFIC_CAPTURE_PERCENT=0
+WARDEN_STAGING_PLATFORM_MONITORING_APPROVED=true  # staging only
 ```
 
 Capture also requires the reviewed environment name, Warden schema, and a
@@ -97,3 +98,18 @@ process and is restored on every exit.
 Production activation requires a later explicit owner decision after staging
 evidence, retention, database grants, capacity, alert routing, and rollback are
 reviewed.
+
+## Zero-token staging monitoring
+
+The protected `set-questlog-staging-monitoring` operator command may activate
+or disable deterministic monitoring after synthetic acceptance. Activation
+requires the exact confirmation `ENABLE-ZERO-TOKEN-STAGING-MONITORING` and
+atomically enables capture, observer availability, and the staging approval
+gate. Disablement requires `DISABLE-STAGING-MONITORING` and turns all three off.
+
+The command refuses activation unless the environment is staging, the privacy
+key exists, routine traffic sampling is zero, the AI provider key is blank,
+and user agents, access enforcement, and role execution are disabled. It
+restarts only the staging service, validates database isolation, and restores
+the previous protected environment if activation fails. This monitoring path
+uses deterministic Python and SQL only and therefore consumes no AI tokens.
