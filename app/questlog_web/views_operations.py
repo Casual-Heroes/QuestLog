@@ -6,7 +6,6 @@ import os
 import time
 from datetime import datetime, timezone
 
-from django.http import HttpResponseForbidden
 from django.shortcuts import render
 from sqlalchemy import text
 
@@ -316,7 +315,11 @@ def platform_monitoring(request):
 @web_admin_required
 def operations_center(request):
     if not _is_operations_owner(request.web_user):
-        return HttpResponseForbidden("Operations Center owner authorization is required.")
+        return render(request, "questlog_web/operations_access_required.html", {
+            "web_user": request.web_user,
+            "active_page": "admin",
+            "operations_actor_id": int(request.web_user.id),
+        }, status=403)
     context = _platform_monitoring_context()
     access_requests = _access_request_snapshot()
     passkeys = _passkey_snapshot(int(request.web_user.id))

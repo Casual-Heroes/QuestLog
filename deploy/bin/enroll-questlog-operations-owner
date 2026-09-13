@@ -1,0 +1,96 @@
+#!/bin/sh
+set -eu
+
+ENV_FILE=/etc/casual-heroes/secrets.env
+SERVICE=casualheroes.service
+CODE_ROOT=/srv/ch-webserver
+PYTHON="$CODE_ROOT/chwebsiteprj/bin/python"
+MANAGE="$CODE_ROOT/manage.py"
+BACKUP_DIR=/var/backups/casualheroes
+OWNER_ID=
+CONFIRM=
+TEMP_ENV=
+ROLLBACK_ENV=
+CHANGED=false
+
+fail() {
+    echo "ERROR: $1" >&2
+    exit 1
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --owner-id)
+            [ "$#" -ge 2 ] || fail "--owner-id requires a value"
+            OWNER_ID=$2
+            shift 2
+            ;;
+        --confirm)
+            [ "$#" -ge 2 ] || fail "--confirm requires a value"
+            CONFIRM=$2
+            shift 2
+            ;;
+        *) fail "usage: $0 --owner-id <positive WebUser ID> --confirm ENROLL-OPERATIONS-OWNER-<ID>" ;;
+    esac
+done
+
+[ "$(id -u)" -eq 0 ] || fail "this command must run as root"
+case "$OWNER_ID" in ''|*[!0-9]*) fail "owner ID must be a positive integer" ;; esac
+[ "$OWNER_ID" -gt 0 ] || fail "owner ID must be a positive integer"
+[ "$CONFIRM" = "ENROLL-OPERATIONS-OWNER-$OWNER_ID" ] || fail "confirmation phrase does not match the owner ID"
+[ -f "$ENV_FILE" ] && [ ! -L "$ENV_FILE" ] || fail "production environment is unsafe"
+[ "$(stat -c '%u' "$ENV_FILE")" -eq 0 ] || fail "production environment must be root owned"
+case "$(stat -c '%a' "$ENV_FILE")" in 400|440|600|640) ;; *) fail "production environment permissions are unsafe" ;; esac
+[ -x "$PYTHON" ] || fail "production Python environment is missing"
+
+cleanup() {
+    if [ "$CHANGED" = true ] && [ -n "$ROLLBACK_ENV" ] && [ -f "$ROLLBACK_ENV" ]; then
+        install -o root -g www-data -m 0640 "$ROLLBACK_ENV" "$ENV_FILE"
+        systemctl restart "$SERVICE" >/dev/null 2>&1 || true
+        echo "Operations Center owner enrollment rolled back." >&2
+    fi
+    [ -z "$TEMP_ENV" ] || rm -f "$TEMP_ENV"
+    [ -z "$ROLLBACK_ENV" ] || rm -f "$ROLLBACK_ENV"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+runuser -u www-data -- "$PYTHON" "$MANAGE" validate_warden_operations_owner --candidate-id "$OWNER_ID"
+
+CURRENT=$(sed -n 's/^WARDEN_OPERATIONS_OWNER_IDS=//p' "$ENV_FILE")
+[ "$(grep -c '^WARDEN_OPERATIONS_OWNER_IDS=' "$ENV_FILE" || true)" -le 1 ] || fail "owner allowlist occurs more than once"
+NORMALIZED=
+OLD_IFS=$IFS
+IFS=,
+for value in $CURRENT; do
+    value=$(printf '%s' "$value" | tr -d '[:space:]')
+    [ -z "$value" ] && continue
+    case "$value" in *[!0-9]*) fail "existing owner allowlist contains an invalid ID" ;; esac
+    [ "$value" -gt 0 ] || fail "existing owner allowlist contains an invalid ID"
+    case ",$NORMALIZED," in *",$value,"*) ;; *) NORMALIZED="${NORMALIZED:+$NORMALIZED,}$value" ;; esac
+done
+IFS=$OLD_IFS
+case ",$NORMALIZED," in *",$OWNER_ID,"*) ;; *) NORMALIZED="${NORMALIZED:+$NORMALIZED,}$OWNER_ID" ;; esac
+
+install -d -o root -g root -m 0700 "$BACKUP_DIR"
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+BACKUP="$BACKUP_DIR/secrets-before-operations-owner-$STAMP.env"
+install -o root -g root -m 0600 "$ENV_FILE" "$BACKUP"
+
+ENV_DIRECTORY=$(dirname "$ENV_FILE")
+TEMP_ENV=$(mktemp "$ENV_DIRECTORY/.questlog-owner.XXXXXX")
+ROLLBACK_ENV=$(mktemp "$ENV_DIRECTORY/.questlog-owner-rollback.XXXXXX")
+install -o root -g www-data -m 0640 "$ENV_FILE" "$ROLLBACK_ENV"
+grep -Ev '^WARDEN_OPERATIONS_OWNER_IDS=' "$ENV_FILE" > "$TEMP_ENV"
+printf 'WARDEN_OPERATIONS_OWNER_IDS=%s\n' "$NORMALIZED" >> "$TEMP_ENV"
+install -o root -g www-data -m 0640 "$TEMP_ENV" "$ENV_FILE"
+CHANGED=true
+
+systemctl restart "$SERVICE"
+systemctl is-active --quiet "$SERVICE" || fail "production service did not become active"
+runuser -u www-data -- "$PYTHON" "$MANAGE" validate_warden_operations_owner
+
+CHANGED=false
+echo "Operations Center owner $OWNER_ID is enrolled."
+echo "Protected environment backup: $BACKUP"
+echo "AI, role execution, and automated actions remain disabled."

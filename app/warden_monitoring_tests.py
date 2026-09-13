@@ -1,5 +1,6 @@
 import os
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from django.template.loader import get_template
@@ -191,3 +192,16 @@ class OperationsOwnerTests(unittest.TestCase):
 
         admin_source = get_template("questlog_web/admin.html").template.source
         self.assertIn('/admin/platform-monitoring/', admin_source)
+
+    def test_owner_enrollment_has_a_guarded_admin_path(self):
+        denied = get_template("questlog_web/operations_access_required.html")
+        self.assertIn("One-time server enrollment", denied.template.source)
+        self.assertIn("ENROLL-OPERATIONS-OWNER-", denied.template.source)
+        script = (
+            Path(__file__).resolve().parents[1]
+            / "deploy" / "bin" / "enroll-questlog-operations-owner"
+        ).read_text(encoding="utf-8")
+        self.assertIn("validate_warden_operations_owner --candidate-id", script)
+        self.assertIn("secrets-before-operations-owner-", script)
+        self.assertIn("Operations Center owner enrollment rolled back", script)
+        self.assertNotIn("WARDEN_ROLE_EXECUTION_AVAILABLE=true", script)
