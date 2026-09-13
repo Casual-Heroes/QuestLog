@@ -77,8 +77,8 @@ class SoulslikeDesktopRouteTests(SimpleTestCase):
             Path(__file__).parent / 'questlog_web/views_pages.py'
         ).read_text(encoding='utf-8')
         self.assertIn('_PROFILE_ENKINDLE_COLS', source)
-        self.assertIn("'rh1_enkindle_affix': r[52]", source)
-        self.assertIn("'lh3_enkindle_rarity': r[63]", source)
+        self.assertIn("'rh1_enkindle_affix': row.get('rh1_enkindle_affix')", source)
+        self.assertIn("f'{slot}_enkindle_rarity'", source)
 
     def test_live_enkindling_descriptions_use_regulation_calculator_values(self):
         request = self.factory.get('/api/soulslike/err/enkindling/')

@@ -95,7 +95,7 @@ class SoulsLikeBuildCommunityTests(SimpleTestCase):
     def test_community_cards_expose_vote_and_comment_totals(self):
         self.assertIn('data-build-vote="1"', self.browse_template)
         self.assertIn('data-build-vote="-1"', self.browse_template)
-        self.assertIn('b.comment_count', self.browse_template)
+        self.assertIn('build.comment_count', self.browse_template)
         self.assertIn('function castBuildVote', self.browse_template)
 
     def test_comment_write_endpoint_sanitizes_and_limits_text(self):

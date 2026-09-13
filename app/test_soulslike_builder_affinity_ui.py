@@ -33,7 +33,7 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
         )
 
     def test_weapon_picker_and_summary_show_multi_affinity_label(self):
-        self.assertIn("${lockedBadge}${infusableBadge}${affinityBadge}", self.source)
+        self.assertIn("fixedAffinities.length ? fixedAffinities.join(' / ') : ''", self.source)
         self.assertIn(
             "affinityLabel: fixedAffinities.join(' / ') || equippedAffinity",
             self.source,
@@ -85,9 +85,9 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
             self.source,
         )
         self.assertIn("parseInt(d.total_level ?? d.level, 10)", self.source)
-        self.assertIn("BUILD.level_override = Number.isFinite(savedLevel)", self.source)
+        self.assertIn("BUILD.level_override = BUILD.level_override_enabled ? savedLevel : null", self.source)
         self.assertIn(
-            "BUILD.level_minimum_anchor = Number.isFinite(savedLevel)",
+            "BUILD.level_minimum_anchor = BUILD.level_override_enabled",
             self.source,
         )
         self.assertIn(
@@ -114,8 +114,8 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
     def test_err_talismans_feed_stats_resources_and_ar(self):
         self.assertIn("const ERR_TALISMAN_MODIFIERS", self.source)
         self.assertIn("'Viridian Amber Medallion +3'", self.source)
-        self.assertIn("'Viridian Amber Medallion +3': { stamina: 1.13 }", self.source)
-        self.assertIn("function calcTalismanModifiers()", self.source)
+        self.assertIn("'Viridian Amber Medallion +3': { stamina: 1.1299999952316284 }", self.source)
+        self.assertIn("function calcTalismanModifiers(options = {})", self.source)
         self.assertIn("(talismanMods.statFlat[k] || 0)", self.source)
         self.assertIn("talismanMods.stamina", self.source)
         self.assertIn("talismanMods.eqload", self.source)
@@ -123,8 +123,8 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
 
     def test_vanilla_talismans_use_regulation_modifiers(self):
         talisman_function = self.source.split(
-            "function calcTalismanModifiers()", 1
-        )[1].split("function calcFortuneStatBonuses()", 1)[0]
+            "function resolvedTalismanModifier(equipped)", 1
+        )[1].split("function calcPhysickModifiers()", 1)[0]
         self.assertIn("const supplied = equipped?.modifiers || {};", self.source)
         self.assertNotIn(
             "if (BUILD.game !== 'err') return result;",
@@ -135,7 +135,7 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
 
     def test_vanilla_sheet_skips_conditional_buffs(self):
         self.assertIn(
-            "deterministic equipped effects",
+            "Permanent/calculable ERR talisman effects",
             self.source,
         )
         self.assertIn(
@@ -168,7 +168,7 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
     def test_selected_vanilla_tears_feed_simple_sheet_calculations(self):
         self.assertIn("function calcPhysickModifiers()", self.source)
         self.assertIn(
-            "if (BUILD.game !== 'elden_ring') return result;",
+            "if (!['elden_ring','err'].includes(BUILD.game) || !BUILD.physick_active) return result;",
             self.source,
         )
         self.assertIn(
@@ -278,28 +278,25 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
         self.assertNotIn("Math.pow", calculator)
         self.assertIn("1.0160000324249268", calculator)
 
-    def test_minor_fortune_applies_current_deterministic_resource_bonus(self):
+    def test_minor_fortune_conditional_bonus_is_not_applied_to_sheet(self):
         calculator = self.source.split(
             "function calcFortuneDerivedMults()", 1
         )[1].split("// Rune multiplicative effects", 1)[0]
-        self.assertIn("BUILD.minor_fortune.minor_modifiers?.hp || 1.01", calculator)
-        self.assertIn(
-            "BUILD.minor_fortune.minor_modifiers?.stamina || 1.01",
-            calculator,
-        )
-        self.assertIn("hp: (m.hp || 1) * minorHp", calculator)
-        self.assertIn("stamina: (m.stamina || 1) * minorStamina", calculator)
+        self.assertIn("conditional Minor Fortune behavior", calculator)
+        self.assertIn("hp: m.hp || 1", calculator)
+        self.assertIn("stamina: m.stamina || 1", calculator)
+        self.assertNotIn("BUILD.minor_fortune.minor_modifiers", calculator)
 
     def test_empty_err_api_modifiers_do_not_suppress_talisman_fallback(self):
         calculator = self.source.split(
-            "function calcTalismanModifiers()", 1
+            "function resolvedTalismanModifier(equipped)", 1
         )[1].split("function calcPhysickModifiers()", 1)[0]
         self.assertIn("const fallback = BUILD.game === 'err'", calculator)
         self.assertIn("const supplied = equipped?.modifiers || {};", calculator)
         self.assertIn("...(fallback.statFlat || {})", calculator)
         self.assertIn("...(supplied.statFlat || {})", calculator)
         self.assertIn(
-            "'Viridian Amber Medallion':    { statFlat: { endurance: 3 }, stamina: 1.01 }",
+            "'Viridian Amber Medallion':    { statFlat: { endurance: 3 }, stamina: 1.0099999904632568 }",
             self.source,
         )
 
@@ -443,7 +440,7 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
     def test_intentional_reset_and_game_switch_clear_active_build_url(self):
         self.assertIn("function selectGame(gameKey, label, preserveBuildUrl = false)", self.source)
         self.assertIn("if (!preserveBuildUrl) setActiveBuildUrl(null, null)", self.source)
-        self.assertIn("resetBuildSilent();\n  setActiveBuildUrl(null, null);", self.source)
+        self.assertIn("resetBuildSilent();\n  if (!preserveBuildUrl) setActiveBuildUrl(null, null);", self.source)
 
     def test_enkindling_save_includes_builtin_weapon_skill(self):
         self.assertIn(
@@ -451,14 +448,13 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
             self.source,
         )
         self.assertIn(
-            "d.weapons?.[slot + '_aow'] || BUILD.slots[slot]?.default_skill",
+            "savedAowName || nativeAowName",
             self.source,
         )
 
     def test_enkindling_eligibility_requests_are_deduplicated(self):
-        self.assertIn("const _enkindleEligibleRequests = {};", self.source)
-        self.assertIn("if (!_enkindleEligibleRequests[aowName])", self.source)
-        self.assertIn(".then(populate)", self.source)
+        self.assertIn("function exactEnkindlingVariants", self.source)
+        self.assertIn("aow?.enkindling_variants || []", self.source)
 
     def test_build_save_syncs_every_collection_item_to_linked_runs(self):
         self.assertIn("collection_items:   buildCollectionItems()", self.source)

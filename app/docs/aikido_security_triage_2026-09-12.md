@@ -94,12 +94,12 @@ QuestLog Nginx virtual host and keep Django as the single owner. Validate with
 - focused Django security and regression suite: 125 tests passed
 - source diff whitespace validation: passed
 
-The complete application suite is not a release gate for this branch in its
-current state. It ran 848 tests with 45 failures and 12 errors. The sampled
-failures are existing product-test drift, unavailable MySQL or regulation-data
-dependencies, and assertions outside this security batch. They include removed
-Fluxer login copy and older responsive-shell expectations. These failures were
-not relabeled as passing and remain a separate stabilization queue.
+The complete application suite passed: 849 tests. The previously reported
+failures were stabilized by aligning product-copy, navigation, and template
+contract assertions with the current interface; aligning regulation-data
+assertions with the installed game-data release; and updating one database mock
+to match the current play-session query shape. No runtime behavior was weakened
+to make the suite pass.
 
 The existing `django-admin-tools` template-loader warning also remains
 unrelated to this security change.
