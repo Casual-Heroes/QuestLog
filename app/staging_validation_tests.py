@@ -126,6 +126,7 @@ class StagingValidationTests(unittest.TestCase):
         ).read_text()
         self.assertIn("git@github.com:Casual-Heroes/QuestLog.git", code_preparer)
         self.assertIn("checkout --detach", code_preparer)
+        self.assertIn('cat-file -e "$COMMIT^{commit}"', code_preparer)
         self.assertIn("refusing to overwrite it", code_preparer)
         self.assertIn("Service activation: not included", code_preparer)
         self.assertNotIn("systemctl enable", code_preparer)

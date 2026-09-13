@@ -2,6 +2,7 @@
 set -eu
 
 REPOSITORY=git@github.com:Casual-Heroes/QuestLog.git
+SOURCE_ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 TARGET=/srv/ch-webserver-staging
 STATE_ROOT=/var/lib/casualheroes-staging
 LOG_ROOT=/var/log/casualheroes-staging
@@ -59,6 +60,9 @@ OPERATOR_UID=$(id -u "$OPERATOR")
 for command_name in git python3; do
     command -v "$command_name" >/dev/null || fail "$command_name is not installed"
 done
+
+git -C "$SOURCE_ROOT" cat-file -e "$COMMIT^{commit}" 2>/dev/null || \
+    fail "approved commit is not present in the private source checkout"
 
 [ ! -e "$TARGET" ] && [ ! -L "$TARGET" ] || fail "$TARGET already exists; refusing to overwrite it"
 [ ! -e "$STATE_ROOT" ] && [ ! -L "$STATE_ROOT" ] || fail "$STATE_ROOT already exists; refusing to change it"
