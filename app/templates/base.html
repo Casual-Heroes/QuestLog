@@ -554,27 +554,39 @@
      * @returns {Promise} Fetch promise
      */
     async function csrfFetch(url, options = {}) {
-      const csrfToken = getCsrfToken();
-
-      // Only add CSRF token for state-changing methods
       const method = (options.method || 'GET').toUpperCase();
       const needsCsrf = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
-
-      if (needsCsrf && csrfToken) {
-        // Add CSRF token to headers
+      const send = function(csrfToken) {
         const headers = {
           ...options.headers,
-          'X-CSRFToken': csrfToken
+          ...(needsCsrf && csrfToken ? {'X-CSRFToken': csrfToken} : {})
         };
-
         return fetch(url, {
           ...options,
+          credentials: 'same-origin',
           headers
         });
+      };
+
+      let response = await send(getCsrfToken());
+      if (!needsCsrf || response.status !== 403 ||
+          response.headers.get('X-QuestLog-CSRF-Failed') !== '1') {
+        return response;
       }
 
-      // For GET requests or if no token found, use regular fetch
-      return fetch(url, options);
+      const refresh = await fetch('/api/security/csrf-token/', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: {'Accept': 'application/json'}
+      });
+      if (!refresh.ok) return response;
+      const payload = await refresh.json();
+      if (!payload.csrf_token) return response;
+      const meta = document.querySelector('meta[name="csrf-token"]');
+      if (meta) meta.content = payload.csrf_token;
+      response = await send(payload.csrf_token);
+      return response;
     }
 
     // Make csrfFetch available globally

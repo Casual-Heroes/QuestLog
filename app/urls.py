@@ -53,6 +53,7 @@ from .questlog_web.views_ffxiv_guides import (
 from .questlog_web.views_ffxiv_housing import (
     ffxiv_housing, api_ffxiv_housing_worlds, api_ffxiv_housing_plots, api_ffxiv_housing_sync,
 )
+from .questlog_web.views_auth import csrf_token_refresh
 from .questlog_web.views_bot_dashboard import (
     discord_guild_live_alerts,
     api_discord_guild_streamer_subs,
@@ -79,6 +80,7 @@ urlpatterns = [
     path('ql/<path:rest>', views.ql_legacy_redirect, name='ql_legacy_redirect'),
     path('gamesweplay/', views.games_we_play, name='games_we_play'),
     path('api/activity-counts/', views.api_activity_counts, name='api_activity_counts'),
+    path('api/security/csrf-token/', csrf_token_refresh, name='api_csrf_token_refresh'),
     path('api/ffxiv/world-status/', views.api_ffxiv_world_status, name='api_ffxiv_world_status'),
     path('api/ffxiv/news/', views.api_ffxiv_news, name='api_ffxiv_news'),
     path('api/eso/server-status/', views.api_eso_server_status, name='api_eso_server_status'),
