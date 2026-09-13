@@ -117,14 +117,18 @@ ACTUAL_COMMIT=$(git -C "$BUILD_ROOT" rev-parse HEAD)
 [ "$ACTUAL_COMMIT" = "$COMMIT" ] || fail "checked-out commit does not match approval"
 [ -z "$(git -C "$BUILD_ROOT" status --porcelain)" ] || fail "staging checkout is not clean"
 
-echo "Creating the isolated Python environment."
-runuser -u "$OPERATOR" -- python3 -m venv "$BUILD_ROOT/chwebsiteprj"
-runuser -u "$OPERATOR" -- "$BUILD_ROOT/chwebsiteprj/bin/pip" install \
-    --disable-pip-version-check --requirement "$BUILD_ROOT/requirements.txt"
-
-chown -R "$OPERATOR:www-data" "$BUILD_ROOT"
-chmod -R g+rX,o-rwx "$BUILD_ROOT"
 mv "$BUILD_ROOT" "$TARGET"
+
+# Python virtual environments are not relocatable. Create this only after the
+# checkout reaches its final path so every console-script shebang references
+# /srv/ch-webserver-staging rather than the temporary build directory.
+echo "Creating the isolated Python environment at its final path."
+runuser -u "$OPERATOR" -- python3 -m venv "$TARGET/chwebsiteprj"
+runuser -u "$OPERATOR" -- "$TARGET/chwebsiteprj/bin/pip" install \
+    --disable-pip-version-check --requirement "$TARGET/requirements.txt"
+
+chown -R "$OPERATOR:www-data" "$TARGET"
+chmod -R g+rX,o-rwx "$TARGET"
 
 install -d -o www-data -g www-data -m 0750 "$STATE_ROOT"
 install -d -o www-data -g www-data -m 0750 "$STATE_ROOT/cache"
