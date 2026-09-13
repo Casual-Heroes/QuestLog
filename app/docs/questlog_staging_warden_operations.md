@@ -91,8 +91,18 @@ sudo /srv/ch-webserver-staging/deploy/bin/prepare-questlog-staging-data \
 
 sudo /srv/ch-webserver-staging/deploy/bin/prepare-questlog-staging-data \
   --commit <approved-40-character-private-commit> \
+  --db-admin-user <database-administrator> \
+  --prompt-db-password \
   --apply
 ```
+
+The prompt reads the database-administrator password from the terminal without
+echoing it and stores it only in a root-owned temporary option file under
+`/run`. The file is removed on exit. The password is never placed in a command
+argument or shell history. A root-owned option file with mode `0400` or `0600`
+may be supplied using `--mysql-defaults-file` instead. Do not use either
+production application database account as the provisioner; those accounts
+should remain restricted to their existing databases.
 
 The equivalent SQL is retained below for recovery and auditing.
 

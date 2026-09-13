@@ -11,9 +11,18 @@ WARDEN_DATABASE=warden_staging
 WARDEN_USER=warden_staging
 APPLY=false
 COMMIT=
+DB_ADMIN_USER=
+MYSQL_DEFAULTS_FILE=
+PROMPT_DB_PASSWORD=false
+TEMP_ENV=
+TEMP_MYSQL_DEFAULTS=
+TTY_ECHO_DISABLED=false
 
 usage() {
-    echo "Usage: $0 --commit <40-character-sha> [--apply]" >&2
+    echo "Usage: $0 --commit <40-character-sha> [database authentication] [--apply]" >&2
+    echo "Database authentication:" >&2
+    echo "  --mysql-defaults-file <root-owned-0600-file>" >&2
+    echo "  --db-admin-user <user> --prompt-db-password" >&2
     echo "Without --apply, this command validates the code checkout and prints the plan." >&2
 }
 
@@ -31,6 +40,20 @@ while [ "$#" -gt 0 ]; do
             ;;
         --apply)
             APPLY=true
+            shift
+            ;;
+        --mysql-defaults-file)
+            [ "$#" -ge 2 ] || fail "--mysql-defaults-file requires a value"
+            MYSQL_DEFAULTS_FILE=$2
+            shift 2
+            ;;
+        --db-admin-user)
+            [ "$#" -ge 2 ] || fail "--db-admin-user requires a value"
+            DB_ADMIN_USER=$2
+            shift 2
+            ;;
+        --prompt-db-password)
+            PROMPT_DB_PASSWORD=true
             shift
             ;;
         --help|-h)
@@ -54,7 +77,7 @@ esac
 [ -d "$STATE_ROOT" ] && [ ! -L "$STATE_ROOT" ] || fail "isolated staging state directory is missing or unsafe"
 [ ! -e "$ENV_FILE" ] && [ ! -L "$ENV_FILE" ] || fail "$ENV_FILE already exists; refusing to overwrite it"
 
-for command_name in git mysql openssl install mktemp; do
+for command_name in git mysql openssl install mktemp sed stty; do
     command -v "$command_name" >/dev/null || fail "$command_name is not installed"
 done
 
@@ -75,10 +98,70 @@ fi
 
 [ "$(id -u)" -eq 0 ] || fail "--apply must run as root"
 
-DATABASE_COUNT=$(mysql --protocol=socket --batch --skip-column-names --execute \
+cleanup() {
+    if [ "$TTY_ECHO_DISABLED" = true ]; then
+        stty echo < /dev/tty 2>/dev/null || true
+    fi
+    if [ -n "$TEMP_ENV" ]; then
+        rm -f "$TEMP_ENV"
+    fi
+    if [ -n "$TEMP_MYSQL_DEFAULTS" ]; then
+        rm -f "$TEMP_MYSQL_DEFAULTS"
+    fi
+}
+trap cleanup EXIT HUP INT TERM
+
+case "$MYSQL_DEFAULTS_FILE:$PROMPT_DB_PASSWORD" in
+    ?*:true) fail "choose a protected defaults file or a password prompt, not both" ;;
+    :false) fail "database administrator authentication was not provided" ;;
+esac
+
+if [ -n "$MYSQL_DEFAULTS_FILE" ]; then
+    case "$MYSQL_DEFAULTS_FILE" in
+        /*) ;;
+        *) fail "--mysql-defaults-file must be an absolute path" ;;
+    esac
+    [ -f "$MYSQL_DEFAULTS_FILE" ] && [ ! -L "$MYSQL_DEFAULTS_FILE" ] || \
+        fail "MariaDB defaults file is missing or unsafe"
+    [ "$(stat -c '%u' "$MYSQL_DEFAULTS_FILE")" -eq 0 ] || \
+        fail "MariaDB defaults file must be owned by root"
+    case "$(stat -c '%a' "$MYSQL_DEFAULTS_FILE")" in
+        400|600) ;;
+        *) fail "MariaDB defaults file must use mode 0400 or 0600" ;;
+    esac
+    MYSQL_AUTH_FILE=$MYSQL_DEFAULTS_FILE
+else
+    case "$DB_ADMIN_USER" in
+        *[!A-Za-z0-9_.-]*|'') fail "--db-admin-user is invalid" ;;
+    esac
+    [ -r /dev/tty ] || fail "a terminal is required for the password prompt"
+    TEMP_MYSQL_DEFAULTS=$(mktemp /run/questlog-staging-mysql.XXXXXX)
+    chmod 0600 "$TEMP_MYSQL_DEFAULTS"
+    printf "MariaDB password for %s: " "$DB_ADMIN_USER" > /dev/tty
+    stty -echo < /dev/tty
+    TTY_ECHO_DISABLED=true
+    IFS= read -r DB_ADMIN_PASSWORD < /dev/tty
+    stty echo < /dev/tty
+    TTY_ECHO_DISABLED=false
+    echo > /dev/tty
+    [ -n "$DB_ADMIN_PASSWORD" ] || fail "MariaDB password cannot be empty"
+    DB_ADMIN_PASSWORD_ESCAPED=$(printf '%s' "$DB_ADMIN_PASSWORD" | \
+        sed 's/\\/\\\\/g; s/"/\\"/g')
+    {
+        echo "[client]"
+        echo "user=$DB_ADMIN_USER"
+        echo "password=\"$DB_ADMIN_PASSWORD_ESCAPED\""
+        echo "protocol=socket"
+    } > "$TEMP_MYSQL_DEFAULTS"
+    unset DB_ADMIN_PASSWORD
+    unset DB_ADMIN_PASSWORD_ESCAPED
+    MYSQL_AUTH_FILE=$TEMP_MYSQL_DEFAULTS
+fi
+
+DATABASE_COUNT=$(mysql --defaults-extra-file="$MYSQL_AUTH_FILE" --protocol=socket --batch --skip-column-names --execute \
     "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME IN ('$DJANGO_DATABASE', '$WARDEN_DATABASE')")
 [ "$DATABASE_COUNT" -eq 0 ] || fail "one or more staging databases already exist"
-USER_COUNT=$(mysql --protocol=socket --batch --skip-column-names --execute \
+USER_COUNT=$(mysql --defaults-extra-file="$MYSQL_AUTH_FILE" --protocol=socket --batch --skip-column-names --execute \
     "SELECT COUNT(*) FROM mysql.user WHERE User IN ('$DJANGO_USER', '$WARDEN_USER') AND Host = 'localhost'")
 [ "$USER_COUNT" -eq 0 ] || fail "one or more staging database users already exist"
 
@@ -93,10 +176,6 @@ WARDEN_MASTER_KEY=$(openssl rand -base64 32 | tr '/+' '_-' | tr -d '\n')
 
 install -d -o root -g www-data -m 0750 "$ENV_DIRECTORY"
 TEMP_ENV=$(mktemp "$ENV_DIRECTORY/.questlog-staging.env.XXXXXX")
-cleanup() {
-    rm -f "$TEMP_ENV"
-}
-trap cleanup EXIT HUP INT TERM
 chmod 0600 "$TEMP_ENV"
 
 {
@@ -142,7 +221,7 @@ chmod 0600 "$TEMP_ENV"
     echo "WARDEN_ENCRYPTION_MASTER_KEY=$WARDEN_MASTER_KEY"
 } > "$TEMP_ENV"
 
-mysql --protocol=socket <<SQL
+mysql --defaults-extra-file="$MYSQL_AUTH_FILE" --protocol=socket <<SQL
 CREATE DATABASE $DJANGO_DATABASE CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE DATABASE $WARDEN_DATABASE CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER '$DJANGO_USER'@'localhost' IDENTIFIED BY '$DJANGO_PASSWORD';
@@ -153,9 +232,9 @@ SQL
 
 install -o root -g www-data -m 0640 "$TEMP_ENV" "$ENV_FILE"
 
-DJANGO_GRANTS=$(mysql --protocol=socket --batch --skip-column-names --execute \
+DJANGO_GRANTS=$(mysql --defaults-extra-file="$MYSQL_AUTH_FILE" --protocol=socket --batch --skip-column-names --execute \
     "SHOW GRANTS FOR '$DJANGO_USER'@'localhost'")
-WARDEN_GRANTS=$(mysql --protocol=socket --batch --skip-column-names --execute \
+WARDEN_GRANTS=$(mysql --defaults-extra-file="$MYSQL_AUTH_FILE" --protocol=socket --batch --skip-column-names --execute \
     "SHOW GRANTS FOR '$WARDEN_USER'@'localhost'")
 echo "$DJANGO_GRANTS" | grep -F "ON \`$DJANGO_DATABASE\`.*" >/dev/null || fail "Django database grant verification failed"
 echo "$WARDEN_GRANTS" | grep -F "ON \`$WARDEN_DATABASE\`.*" >/dev/null || fail "Warden database grant verification failed"

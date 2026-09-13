@@ -142,6 +142,9 @@ class StagingValidationTests(unittest.TestCase):
         self.assertIn("GRANT ALL PRIVILEGES ON $DJANGO_DATABASE.*", data_preparer)
         self.assertIn("GRANT ALL PRIVILEGES ON $WARDEN_DATABASE.*", data_preparer)
         self.assertNotIn("GRANT ALL PRIVILEGES ON *.*", data_preparer)
+        self.assertIn('--defaults-extra-file="$MYSQL_AUTH_FILE"', data_preparer)
+        self.assertIn("--prompt-db-password", data_preparer)
+        self.assertNotIn("mysql --protocol=socket", data_preparer)
         self.assertNotIn("systemctl enable", data_preparer)
 
 
