@@ -48,6 +48,11 @@ from .views_warden import (
     api_agent_token_refresh,
 )
 from .views_operations import operations_center, platform_monitoring
+from .views_route_studio import (
+    api_route_research_job_create,
+    api_route_source_create,
+    route_studio,
+)
 from .views_access_governance import api_access_requests
 from .views_webauthn_approvals import (
     api_access_request_proposal_prepare,
@@ -520,6 +525,9 @@ from .views_dm import (
 urlpatterns = [
     path('admin/platform-monitoring/', platform_monitoring, name='questlog_web_platform_monitoring'),
     path('admin/operations/', operations_center, name='questlog_web_operations_center'),
+    path('admin/route-studio/', route_studio, name='questlog_web_route_studio'),
+    path('api/admin/route-studio/sources/', api_route_source_create, name='questlog_web_api_route_source_create'),
+    path('api/admin/route-studio/research-jobs/', api_route_research_job_create, name='questlog_web_api_route_research_job_create'),
     path('api/access-requests/', api_access_requests, name='questlog_web_api_access_requests'),
     path('api/admin/operations/access-requests/proposal/', api_access_request_proposal_prepare, name='questlog_web_api_access_request_proposal'),
     path('api/admin/operations/passkeys/registration/begin/', api_passkey_registration_begin, name='questlog_web_api_passkey_registration_begin'),
