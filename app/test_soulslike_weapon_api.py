@@ -21,6 +21,7 @@ from app.questlog_web.views_pages import (
     _sanitize_enkindling,
     _ENKINDLE_SET_CLAUSE,
 )
+from app.questlog_web.soulslike_database_release import api_sl_weapon_rankings
 
 
 class _Rows:
@@ -222,6 +223,33 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertEqual(len(reinforce['12000']['levels']), 26)
         self.assertEqual(reinforce['19000']['max_level'], 10)
         self.assertEqual(len(reinforce['19000']['levels']), 11)
+
+    def test_weapon_rankings_apply_full_build_role_multiplier(self):
+        base_request = self.factory.get('/api/soulslike/weapons/rankings/', {
+            'game': 'elden_ring',
+            'affinity': 'Standard',
+            'strength': 20,
+            'dexterity': 20,
+        })
+        modified_request = self.factory.get('/api/soulslike/weapons/rankings/', {
+            'game': 'elden_ring',
+            'affinity': 'Standard',
+            'strength': 20,
+            'dexterity': 20,
+            'role_attack_melee_0': 1.1,
+        })
+
+        base = json.loads(api_sl_weapon_rankings(base_request).content)
+        modified = json.loads(api_sl_weapon_rankings(modified_request).content)
+        base_dagger = next(row for row in base['rankings'] if row['name'] == 'Dagger')
+        modified_dagger = next(
+            row for row in modified['rankings'] if row['name'] == 'Dagger'
+        )
+
+        self.assertGreater(modified_dagger['ar'], base_dagger['ar'])
+        self.assertEqual(
+            modified['role_attack_multipliers']['melee']['0'], 1.1
+        )
 
     def test_err_weapon_variants_use_current_regulation_values(self):
         request = self.factory.get('/api/soulslike/weapons/Ruins/ar-variants/', {

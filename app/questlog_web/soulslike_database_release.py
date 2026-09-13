@@ -4825,6 +4825,13 @@ def api_sl_weapon_rankings(request):
     attack_multipliers = {
         str(index): bounded_float(f'attack_{index}') for index in range(5)
     }
+    role_attack_multipliers = {
+        role: {
+            str(index): bounded_float(f'role_attack_{role}_{index}')
+            for index in range(5)
+        }
+        for role in ('melee', 'ranged', 'casting', 'shield')
+    }
     load_mode = str(request.GET.get('equip_load_mode') or '')[:8]
     physical_curve = str(request.GET.get('equip_physical_curve') or '')[:16]
     elemental_curve = str(request.GET.get('equip_elemental_curve') or '')[:16]
@@ -4844,6 +4851,10 @@ def api_sl_weapon_rankings(request):
 
     def candidate_attack_multipliers(variant):
         multipliers = dict(attack_multipliers)
+        role = str(variant.get('weapon_role') or 'melee')
+        role_values = role_attack_multipliers.get(role) or {}
+        for damage_type, value in role_values.items():
+            multipliers[damage_type] *= value
         if equip_attack_context['load_mode'] not in {'add', 'max'}:
             return multipliers
         weight = float(variant.get('weight') or 0)
@@ -4972,6 +4983,7 @@ def api_sl_weapon_rankings(request):
         'affinity_choices': _boss_affinity_choices(game, 'all'),
         'regulation_version': regulation['regulation_version'],
         'attack_multipliers': attack_multipliers,
+        'role_attack_multipliers': role_attack_multipliers,
         'equip_attack_context': equip_attack_context,
         'regulation_sha256': (
             regulation.get('regulation_sha256')

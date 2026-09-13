@@ -259,10 +259,33 @@
     </script>
     {% endif %}
     <section id="build-context" class="gdb-game-panel mt-5 hidden rounded-2xl border p-5" aria-live="polite">
-      <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div><p class="gdb-game-accent text-[10px] font-black uppercase tracking-[.18em]">Against my build</p><h2 id="build-context-name" class="mt-1 text-xl font-black text-white"></h2><p id="build-context-stats" class="mt-2 text-xs text-neutral-200"></p></div>
-        <div class="max-w-md text-xs leading-5 text-neutral-300">Weapon rankings use allocated attributes, maximum upgrade, and the strongest available affinity. Temporary buffs and conditional effects are intentionally excluded.</div>
+      <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+        <div class="min-w-0">
+          <p class="gdb-game-accent text-[10px] font-black uppercase tracking-[.18em]">Against my build</p>
+          <h2 id="build-context-name" class="mt-1 text-xl font-black text-white"></h2>
+          <p id="build-context-level" class="mt-1 text-xs text-neutral-400"></p>
+        </div>
+        <div id="build-context-scope" class="max-w-xl rounded-lg border border-neutral-800 bg-black/25 px-3 py-2 text-xs leading-5 text-neutral-300"></div>
       </div>
+      <div class="mt-4 grid gap-4 lg:grid-cols-2">
+        <div>
+          <p class="text-[9px] font-black uppercase tracking-[.16em] text-neutral-500">Build stats used</p>
+          <div id="build-context-stats" class="mt-2 grid grid-cols-4 gap-2"></div>
+        </div>
+        <div>
+          <p class="text-[9px] font-black uppercase tracking-[.16em] text-neutral-500">Equipped weapons</p>
+          <div id="build-context-weapons" class="mt-2 grid gap-2 sm:grid-cols-2"></div>
+        </div>
+      </div>
+      <details id="build-context-coverage-wrap" class="mt-4 rounded-lg border border-neutral-800 bg-black/20 px-3 py-2 text-xs text-neutral-400">
+        <summary class="cursor-pointer font-bold text-neutral-200">What the full-build calculation includes</summary>
+        <ul id="build-context-coverage" class="mt-2 space-y-1 leading-5"></ul>
+        <div id="build-context-effects-wrap" class="mt-2 border-t border-neutral-800 pt-2">
+          <strong class="text-neutral-300">Applied deterministic effects</strong>
+          <ul id="build-context-effects" class="mt-1 space-y-1 leading-5"></ul>
+        </div>
+        <ul id="build-context-boundaries" class="mt-2 space-y-1 border-t border-neutral-800 pt-2 text-amber-200"></ul>
+      </details>
     </section>
 
     {% if database_category == 'fortunes' and database_game == 'err' %}
@@ -416,6 +439,61 @@
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character]));
   const number = value => Number(value || 0).toLocaleString(undefined, {maximumFractionDigits:1});
   const sum = object => Object.values(object || {}).reduce((total, value) => total + Number(value || 0), 0);
+  const weaponSlots = ['rh1','lh1','rh2','lh2','rh3','lh3'];
+  const weaponSlotLabels = {rh1:'Right hand 1',rh2:'Right hand 2',rh3:'Right hand 3',lh1:'Left hand 1',lh2:'Left hand 2',lh3:'Left hand 3'};
+  const statLabels = {vigor:'VIG',mind:'MND',endurance:'END',strength:'STR',dexterity:'DEX',intelligence:'INT',faith:'FAI',arcane:'ARC'};
+  const equippedWeapons = () => weaponSlots.map(slot => {
+    const weapon = build?.weapons?.[slot];
+    if (!weapon?.name) return null;
+    return {
+      slot,
+      ...weapon,
+      affinity:build.weapons[`${slot}_affinity`] || '',
+      upgrade:Number(build.weapons[`${slot}_upgrade_level`] ?? build.weapon_upgrade_levels?.[slot] ?? 0),
+      ash:build.weapons[`${slot}_aow`] || '',
+      enkindling:build.weapons[`${slot}_enkindle_affix`] || '',
+      enkindlingRarity:build.weapons[`${slot}_enkindle_rarity`] || '',
+    };
+  }).filter(Boolean);
+  const referenceLoadout = () => equippedWeapons()[0] || null;
+  function renderBuildContext() {
+    if (!build) return;
+    const context = document.getElementById('build-context');
+    const matchup = build.matchup_context || {};
+    const effectiveStats = matchup.stats || build.stats || {};
+    const allocatedStats = build.stats || {};
+    document.getElementById('build-context-name').textContent = build.name || 'Untitled build';
+    document.getElementById('build-context-level').textContent = `Level ${Number(build.level || 1)} · ${String(build.tag || 'pve').toUpperCase()} · ${game === 'err' ? 'Elden Ring Reforged' : 'Elden Ring'}`;
+    document.getElementById('build-context-stats').innerHTML = Object.entries(statLabels).map(([key,label]) => {
+      const effective = Number(effectiveStats[key] ?? allocatedStats[key] ?? 1);
+      const allocated = Number(allocatedStats[key] ?? effective);
+      const adjustment = effective - allocated;
+      return `<div class="rounded-lg border border-neutral-800 bg-black/30 px-2 py-2 text-center"><span class="block text-[9px] font-black text-neutral-500">${label}</span><strong class="mt-1 block text-sm text-white">${number(effective)}</strong>${adjustment ? `<span class="mt-0.5 block text-[8px] text-cyan-300">${number(allocated)} allocated · ${adjustment > 0 ? '+' : ''}${number(adjustment)} gear</span>` : '<span class="mt-0.5 block text-[8px] text-neutral-600">allocated</span>'}</div>`;
+    }).join('');
+    const weapons = equippedWeapons();
+    document.getElementById('build-context-weapons').innerHTML = weapons.length ? weapons.map((weapon,index) => {
+      const exactBaseline = index === 0 ? referenceRanking : null;
+      const details = [weapon.affinity || 'Fixed affinity', `+${weapon.upgrade}`];
+      if (weapon.ash) details.push(weapon.ash);
+      if (weapon.enkindling) details.push(`${weapon.enkindling}${weapon.enkindlingRarity ? ` (${weapon.enkindlingRarity})` : ''}`);
+      return `<article class="rounded-lg border ${index === 0 ? 'gdb-game-outline' : 'border-neutral-800'} bg-black/30 px-3 py-2"><div class="flex items-start justify-between gap-3"><span class="min-w-0"><span class="block text-[8px] font-black uppercase tracking-wider text-neutral-500">${weaponSlotLabels[weapon.slot]}${index === 0 ? ' · comparison baseline' : ''}</span><strong class="mt-1 block truncate text-sm text-white">${escapeHtml(weapon.name)}</strong><span class="mt-1 block text-[10px] leading-4 text-neutral-400">${escapeHtml(details.join(' · '))}</span></span>${exactBaseline ? `<span class="shrink-0 text-right"><strong class="block text-base text-emerald-300">${number(exactBaseline.ar)}</strong><span class="text-[8px] uppercase text-neutral-500">sheet AR</span></span>` : ''}</div></article>`;
+    }).join('') : '<p class="rounded-lg border border-amber-900/60 bg-amber-950/20 px-3 py-2 text-xs text-amber-200 sm:col-span-2">No weapon is saved in this build. Add one in the Build Planner to create an equipped comparison baseline.</p>';
+    const coverage = matchup.coverage || [];
+    const effects = matchup.effects || [];
+    const boundaries = matchup.boundaries || [];
+    document.getElementById('build-context-coverage').innerHTML = coverage.map(item => `<li>• ${escapeHtml(item)}</li>`).join('') || '<li>• Allocated damage attributes and the selected regulation dataset.</li>';
+    const effectsWrap = document.getElementById('build-context-effects-wrap');
+    document.getElementById('build-context-effects').innerHTML = effects.map(effect => `<li>• <span class="text-neutral-200">${escapeHtml(effect.name)}</span> <span class="text-neutral-500">(${escapeHtml(effect.source)})</span>${(effect.details || []).length ? ` — ${escapeHtml(effect.details.join(' · '))}` : ''}</li>`).join('');
+    effectsWrap.classList.toggle('hidden', !effects.length);
+    const boundaryList = document.getElementById('build-context-boundaries');
+    boundaryList.innerHTML = boundaries.map(item => `<li>Boundary: ${escapeHtml(item)}</li>`).join('');
+    boundaryList.classList.toggle('hidden', !boundaries.length);
+    const reference = referenceLoadout();
+    document.getElementById('build-context-scope').textContent = reference
+      ? `Candidates are compared at the same upgrade progress as ${reference.name} +${reference.upgrade}. Deterministic full-build modifiers are applied; active or conditional effects stay excluded unless explicitly enabled.`
+      : 'Rankings use this build’s deterministic stats. Without an equipped weapon, candidates are shown at maximum upgrade and no equipped-weapon delta is claimed.';
+    context.classList.remove('hidden');
+  }
   const weaponDetailUrl = item => {
     const name = typeof item === 'object' ? item.name : item;
     const query = new URLSearchParams({game});
@@ -687,7 +765,8 @@
     if (category === 'curios') return detailed ? ['Curio / trigger','Choose one effect','Acquisition'] : ['Curio','Trigger','First choice'];
     if (category === 'runeforging') return detailed ? ['Binding Rune','Category','Great Rune','Effect','Forge rules'] : ['Binding Rune','Category','Effect'];
     if (category === 'weapons') {
-      const values = detailed ? ['Weapon','Type','Affinity','Combined AR','Damage profile','Change vs Standard','Requirements','Weight'] : ['Weapon','Type','Affinity','Combined AR','Requirements','Weight'];
+      const comparisonLabel = referenceRanking ? 'Change vs Equipped' : 'Change vs Standard';
+      const values = detailed ? ['Weapon','Type','Affinity','Combined AR','Damage profile',comparisonLabel,'Requirements','Weight'] : ['Weapon','Type','Affinity','Combined AR','Requirements','Weight'];
       if (buildToken) values.push('Journey');
       return values;
     }
@@ -722,16 +801,19 @@
     const profileKind = damageChannels.length > 1
       ? `Split damage · ${damageChannels.length} types`
       : damageChannels.length === 1 ? 'Single damage type' : 'No attack channels';
-    const delta = ranked.difference_from_standard;
+    const delta = referenceRanking ? ranked.ar - referenceRanking.ar : ranked.difference_from_standard;
     const deltaTone = delta > 0 ? 'text-emerald-300' : delta < 0 ? 'text-amber-300' : 'text-neutral-400';
     const deltaLabel = delta === null || delta === undefined
       ? 'No Standard path'
-      : delta === 0 ? 'Same as Standard' : `${delta > 0 ? '+' : ''}${number(delta)} AR`;
+      : delta === 0 ? (referenceRanking ? 'Same as equipped' : 'Same as Standard') : `${delta > 0 ? '+' : ''}${number(delta)} AR`;
+    const comparisonDetail = referenceRanking
+      ? `${referenceWeapon} ${number(referenceRanking.ar)}`
+      : `Standard ${ranked.standard_ar === null ? 'unavailable' : number(ranked.standard_ar)}`;
     return {
-      affinity:`<strong class="gdb-game-accent">${escapeHtml(ranked.affinity)} +${ranked.max_upgrade}</strong>${ranked.is_best_affinity ? '<span class="mt-1 block text-[10px] text-neutral-400">Best at these stats</span>' : `<span class="mt-1 block text-[10px] text-neutral-400">Best here: ${escapeHtml(ranked.best_affinity)}</span>`}`,
+      affinity:`<strong class="gdb-game-accent">${escapeHtml(ranked.affinity)} +${ranked.upgrade_level}</strong>${ranked.is_best_affinity ? '<span class="mt-1 block text-[10px] text-neutral-400">Best at these stats</span>' : `<span class="mt-1 block text-[10px] text-neutral-400">Best here: ${escapeHtml(ranked.best_affinity)}</span>`}`,
       combined:`<strong class="text-lg text-emerald-300">${number(ranked.ar)}</strong><span class="mt-1 block text-[10px] text-neutral-400">total sheet AR</span>`,
       split:`<span class="flex max-w-sm flex-wrap gap-y-1">${profile || 'No attack channels'}</span><span class="mt-1 block text-[10px] text-neutral-500">${profileKind}</span>`,
-      delta:`<strong class="${deltaTone}">${escapeHtml(deltaLabel)}</strong><span class="mt-1 block text-[10px] text-neutral-400">Standard ${ranked.standard_ar === null ? 'unavailable' : number(ranked.standard_ar)}</span>`,
+      delta:`<strong class="${deltaTone}">${escapeHtml(deltaLabel)}</strong><span class="mt-1 block text-[10px] text-neutral-400">${escapeHtml(comparisonDetail)}</span>`,
     };
   }
 
@@ -1058,12 +1140,12 @@
     const response = await fetch(`/api/soulslike/builds/${encodeURIComponent(buildToken)}/?game=${encodeURIComponent(game)}`, {headers:{Accept:'application/json'}});
     if (!response.ok) throw new Error('The attached build is private, missing, or belongs to a different game.');
     build = await response.json();
-    const context = document.getElementById('build-context');
-    document.getElementById('build-context-name').textContent = build.name;
-    document.getElementById('build-context-stats').textContent = Object.entries(build.stats || {}).map(([key,value]) => `${key.slice(0,3).toUpperCase()} ${value}`).join(' · ');
-    context.classList.remove('hidden');
+    renderBuildContext();
     if (category === 'weapons') {
-      weaponStats = {...weaponStats, ...(build.stats || {})};
+      weaponStats = {
+        ...weaponStats,
+        ...(build.matchup_context?.stats || build.stats || {}),
+      };
       for (const key of ['strength','dexterity','intelligence','faith','arcane']) {
         const input = document.getElementById(`database-stat-${key}`);
         if (input) input.value = weaponStats[key];
@@ -1073,33 +1155,68 @@
 
   async function loadWeaponRankings() {
     if (category !== 'weapons' || !['elden_ring','err'].includes(game)) return;
-    const query = new URLSearchParams({
+    const reference = referenceLoadout();
+    const slotContext = reference ? (build?.matchup_context?.per_slot?.[reference.slot] || {}) : {};
+    const baseQuery = {
       game,
       ...weaponStats,
-      affinity: affinity?.value || 'best',
-    });
-    const rankingResponse = await fetch(`/api/soulslike/weapons/rankings/?${query}`, {headers:{Accept:'application/json'}});
-    if (!rankingResponse.ok) throw new Error('Build weapon rankings are temporarily unavailable.');
-    const data = await rankingResponse.json();
+      ...Object.fromEntries(Object.entries(slotContext.attack || {}).map(([key,value]) => [`attack_${key}`,value])),
+      ...Object.fromEntries(Object.entries(build?.matchup_context?.role_attack || {}).flatMap(([role,values]) => Object.entries(values || {}).map(([key,value]) => [`role_attack_${role}_${key}`,value]))),
+    };
+    if (slotContext.load_mode) {
+      Object.assign(baseQuery, {
+        equip_load_mode:slotContext.load_mode,
+        equip_load_fixed:slotContext.load_fixed || 0,
+        equip_load_other:slotContext.load_other || 0,
+        equip_physical_curve:slotContext.physical_curve || '',
+        equip_elemental_curve:slotContext.elemental_curve || '',
+      });
+    }
+    const fetchRankings = async parameters => {
+      const response = await fetch(`/api/soulslike/weapons/rankings/?${new URLSearchParams({...baseQuery,...parameters})}`, {headers:{Accept:'application/json'}});
+      if (!response.ok) throw new Error('Build weapon rankings are temporarily unavailable.');
+      return response.json();
+    };
+    let comparison = {upgrade_scope:'maximum'};
+    let referenceMaximum = null;
+    if (reference) {
+      const maximumData = await fetchRankings({affinity:'best',upgrade_scope:'maximum'});
+      referenceMaximum = (maximumData.rankings || []).find(item => String(item.name).toLocaleLowerCase() === String(reference.name).toLocaleLowerCase()) || null;
+      if (referenceMaximum) comparison = {
+        upgrade_scope:'equal',
+        reference_upgrade:Math.max(0, Math.min(Number(referenceMaximum.max_upgrade || 0), reference.upgrade)),
+        reference_max_upgrade:Number(referenceMaximum.max_upgrade || 0),
+      };
+    }
+    const selectedAffinity = affinity?.value || 'best';
+    const requests = [fetchRankings({affinity:selectedAffinity,...comparison})];
+    if (reference && referenceMaximum) {
+      requests.push(fetchRankings({affinity:reference.affinity || referenceMaximum.affinity || 'Standard',...comparison}));
+    }
+    const [data,initialBaselineData] = await Promise.all(requests);
+    let baselineData = initialBaselineData;
+    if (reference && referenceMaximum && !(baselineData?.rankings || []).some(item => String(item.name).toLocaleLowerCase() === String(reference.name).toLocaleLowerCase()) && reference.affinity !== referenceMaximum.affinity) {
+      baselineData = await fetchRankings({affinity:referenceMaximum.affinity,...comparison});
+    }
     rankings = new Map((data.rankings || []).map(item => [String(item.name).toLocaleLowerCase(), item]));
     if (affinity && affinity.options.length === 1) {
       affinity.insertAdjacentHTML('beforeend', (data.affinity_choices || []).map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join(''));
     }
     referenceWeapon = null;
     referenceRanking = null;
-    for (const slot of ['rh1','lh1','rh2','lh2','rh3','lh3']) {
-      const candidate = build?.weapons?.[slot];
-      if (candidate?.name) {
-        referenceWeapon = candidate.name;
-        referenceRanking = rankings.get(String(candidate.name).toLocaleLowerCase()) || null;
-        if (referenceRanking) break;
-      }
+    if (reference) {
+      referenceWeapon = `${reference.name} +${reference.upgrade}`;
+      referenceRanking = (baselineData?.rankings || []).find(item => String(item.name).toLocaleLowerCase() === String(reference.name).toLocaleLowerCase()) || null;
     }
     const selectedLabel = data.affinity_scope === 'best_verified_variant'
       ? 'best valid affinity for each weapon' : `${data.affinity_scope} affinity only`;
-    document.getElementById('database-scope').textContent = `Combined attack rating at maximum upgrade · ${selectedLabel} · game version ${data.regulation_version}.`;
+    const upgradeLabel = data.upgrade_scope === 'equal' && reference
+      ? `same upgrade progress as ${reference.name} +${reference.upgrade}`
+      : 'maximum upgrade';
+    document.getElementById('database-scope').textContent = `Combined attack rating at ${upgradeLabel} · ${selectedLabel} · game version ${data.regulation_version}.`;
     const note = document.getElementById('database-affinity-note');
-    if (note) note.textContent = `${build ? `Using ${build.name}` : 'Using the entered attributes'} · ${selectedLabel}. AR excludes temporary buffs, motion values, enemy defenses, and status buildup.`;
+    if (note) note.textContent = `${build ? `Using deterministic full-build inputs from ${build.name}` : 'Using the entered attributes'} · ${upgradeLabel} · ${selectedLabel}. Sheet AR excludes motion values, enemy defenses, status buildup, and inactive or conditional effects.`;
+    renderBuildContext();
   }
 
   async function initialize() {
