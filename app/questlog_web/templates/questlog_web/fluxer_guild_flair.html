@@ -362,56 +362,64 @@ function buildRow(flair) {
   const isCustom = flair.flair_type === 'custom';
   const tr = document.createElement('tr');
   tr.className = 'hover:bg-neutral-800/30 transition';
-  tr.dataset.id = flair.id;
+  const flairId = Number.parseInt(flair.id, 10);
+  if (!Number.isSafeInteger(flairId) || flairId < 1) {
+    throw new TypeError('Invalid flair identifier');
+  }
+  tr.dataset.id = String(flairId);
 
-  const nameDisplay = flair.emoji ? `${flair.emoji} ${escapeHtml(flair.flair_name)}` : escapeHtml(flair.flair_name);
+  const nameDisplay = flair.emoji
+    ? `${escapeHtml(flair.emoji)} ${escapeHtml(flair.flair_name)}`
+    : escapeHtml(flair.flair_name);
+  const hpCost = Number.isFinite(Number(flair.hp_cost)) ? Number(flair.hp_cost) : 0;
+  const displayOrder = Number.isFinite(Number(flair.display_order)) ? Number(flair.display_order) : 0;
 
-  tr.innerHTML = `
+  tr.innerHTML = DOMPurify.sanitize(`
     <td class="p-3">
       <input type="checkbox"
              ${flair.enabled ? 'checked' : ''}
-             data-csp-change="updateFlair(${flair.id}, 'enabled', this.checked)"
+             data-csp-change="updateFlair(${flairId}, 'enabled', this.checked)"
              class="w-5 h-5 text-pink-500 bg-neutral-700 border-neutral-600 rounded focus:ring-2 focus:ring-pink-500 cursor-pointer">
     </td>
     <td class="p-3">
       <div class="flex items-center gap-2">
-        <span class="text-xs bg-neutral-700 text-gray-400 px-2 py-0.5 rounded font-mono hidden id-badge">#${flair.id}</span>
+        <span class="text-xs bg-neutral-700 text-gray-400 px-2 py-0.5 rounded font-mono hidden id-badge">#${flairId}</span>
         <input type="text"
                value="${nameDisplay}"
-               data-flair-id="${flair.id}"
-               data-csp-change="updateFlair(${flair.id}, 'flair_name', this.value)"
+               data-flair-id="${flairId}"
+               data-csp-change="updateFlair(${flairId}, 'flair_name', this.value)"
                class="flex-1 min-w-0 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
       </div>
     </td>
     <td class="p-3">
       <input type="number"
-             value="${flair.hp_cost}"
+             value="${hpCost}"
              min="0"
-             data-csp-change="updateFlair(${flair.id}, 'hp_cost', parseInt(this.value) || 0)"
+             data-csp-change="updateFlair(${flairId}, 'hp_cost', parseInt(this.value) || 0)"
              class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
     </td>
     <td class="p-3 text-center">
       <input type="checkbox"
              ${flair.admin_only ? 'checked' : ''}
-             data-csp-change="updateFlair(${flair.id}, 'admin_only', this.checked)"
+             data-csp-change="updateFlair(${flairId}, 'admin_only', this.checked)"
              title="Hide from member store - admin assigns only"
              class="w-5 h-5 text-orange-500 bg-neutral-700 border-neutral-600 rounded focus:ring-2 focus:ring-orange-500 cursor-pointer">
     </td>
     <td class="p-3">
       <input type="number"
-             value="${flair.display_order}"
+             value="${displayOrder}"
              min="0"
-             data-csp-change="updateFlair(${flair.id}, 'display_order', parseInt(this.value) || 0)"
+             data-csp-change="updateFlair(${flairId}, 'display_order', parseInt(this.value) || 0)"
              class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
     </td>
     ${isCustom ? `
     <td class="p-3">
-      <button data-csp-click="deleteFlair(${flair.id})"
+      <button data-csp-click="deleteFlair(${flairId})"
               class="text-red-400 hover:text-red-300 transition p-1 rounded hover:bg-red-900/20" title="Delete">
         <i class="fas fa-trash text-sm"></i>
       </button>
     </td>` : ''}
-  `;
+  `, {USE_PROFILES: {html: true}});
   return tr;
 }
 

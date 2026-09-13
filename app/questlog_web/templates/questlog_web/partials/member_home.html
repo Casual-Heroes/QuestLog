@@ -528,9 +528,7 @@
   }
 
   function escapeText(value) {
-    var span = document.createElement('span');
-    span.textContent = value == null ? '' : String(value);
-    return span.innerHTML;
+    return escapeHTML(value == null ? '' : String(value));
   }
 
   function destinationForGame(gameName) {
@@ -596,7 +594,7 @@
           badges += '<span class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-[9px] font-semibold text-emerald-300">' +
             escapeText(playTogetherCount) + ' want' + (playTogetherCount === 1 ? 's' : '') + ' to play together</span>';
         }
-        signals.innerHTML = badges;
+        signals.innerHTML = DOMPurify.sanitize(badges, {USE_PROFILES: {html: true}});
         signals.classList.toggle('hidden', !badges);
         signals.classList.toggle('flex', Boolean(badges));
       }).catch(function () {
@@ -703,7 +701,7 @@
       html += actionLink('Browse communities', 'Find a community that supports this game', '{% url "questlog_web_communities" %}?game=' + encodedGame, 'shield-alt', 'purple');
     }
 
-    actions.innerHTML = html;
+    actions.innerHTML = DOMPurify.sanitize(html, {USE_PROFILES: {html: true}});
     actions.querySelectorAll('a').forEach(function (link) {
       link.dataset.homeEvent = 'destination_action';
       link.dataset.homeContext = destination;
@@ -888,7 +886,10 @@
           if (refresh.ok) {
             var replacementHtml = await refresh.text();
             var replacement = document.createElement('template');
-            replacement.innerHTML = replacementHtml.trim();
+            replacement.innerHTML = DOMPurify.sanitize(
+              replacementHtml.trim(),
+              {USE_PROFILES: {html: true}}
+            );
             if (replacement.content.firstElementChild) {
               suggestions.replaceWith(replacement.content.firstElementChild);
             }
@@ -949,7 +950,7 @@
       var data = await response.json();
       var servers = (data.servers || []).slice(0, 4);
       if (!servers.length) return;
-      container.innerHTML = servers.map(function (server) {
+      var serverCards = servers.map(function (server) {
         var live = Boolean(server.live_now);
         var name = escapeText(server.name || 'Server');
         var count = live && server.online != null
@@ -962,6 +963,7 @@
         return '<a href="/hosted-games/" data-home-event="server_status_opened" data-home-context="survival" class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] transition hover:border-emerald-500/40 ' + color + '">' +
           '<span class="h-1.5 w-1.5 rounded-full ' + dot + '"></span>' + name + count + '</a>';
       }).join('');
+      container.innerHTML = DOMPurify.sanitize(serverCards, {USE_PROFILES: {html: true}});
       container.classList.remove('hidden');
     } catch (error) {
       // Server status is supporting information; the hub remains useful offline.

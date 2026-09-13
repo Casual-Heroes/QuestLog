@@ -832,10 +832,14 @@ def _community_add_platform(request, db, community, data):
             if not fluxer_id_str:
                 return JsonResponse({'error': 'Connect your Fluxer account first'}, status=403)
             linked = [i for i in [discord_id, fluxer_id_str] if i]
-            ph = ','.join(f':lid{i}' for i in range(len(linked)))
-            params = {f'lid{i}': v for i, v in enumerate(linked)}
-            params['gid'] = pid
-            row = db.execute(text(f"SELECT guild_id FROM web_fluxer_guild_settings WHERE guild_id=:gid AND owner_id IN ({ph}) LIMIT 1"), params).fetchone()
+            owner_query = text(
+                "SELECT guild_id FROM web_fluxer_guild_settings "
+                "WHERE guild_id=:gid AND owner_id IN :owner_ids LIMIT 1"
+            ).bindparams(bindparam('owner_ids', expanding=True))
+            row = db.execute(
+                owner_query,
+                {'gid': pid, 'owner_ids': linked},
+            ).fetchone()
             if not row:
                 # If guild is known in our DB but user isn't owner - hard block
                 known = db.execute(text("SELECT 1 FROM web_fluxer_guild_settings WHERE guild_id=:gid LIMIT 1"), {'gid': pid}).fetchone()
@@ -1730,13 +1734,14 @@ def api_communities(request):
                 if not fluxer_id_str:
                     return JsonResponse({'error': 'Connect your Fluxer account to link a Fluxer server'}, status=403)
                 with get_db_session() as db:
-                    ph = ','.join(f':lid{i}' for i in range(len([i for i in [discord_id, fluxer_id_str] if i])))
                     linked = [i for i in [discord_id, fluxer_id_str] if i]
-                    params = {f'lid{i}': v for i, v in enumerate(linked)}
-                    params['gid'] = pid
+                    owner_query = text(
+                        "SELECT guild_id FROM web_fluxer_guild_settings "
+                        "WHERE guild_id=:gid AND owner_id IN :owner_ids LIMIT 1"
+                    ).bindparams(bindparam('owner_ids', expanding=True))
                     row = db.execute(
-                        text(f"SELECT guild_id FROM web_fluxer_guild_settings WHERE guild_id=:gid AND owner_id IN ({ph}) LIMIT 1"),
-                        params,
+                        owner_query,
+                        {'gid': pid, 'owner_ids': linked},
                     ).fetchone()
                 # If not in our DB yet (bot not joined), trust the linked Fluxer account -
                 # the user can only know their own guild ID, and ownership is verified when bot joins.
@@ -2021,14 +2026,16 @@ def api_communities(request):
         group_ids = list(set(c.community_group_id for c in communities if c.community_group_id))
         siblings_map = {}  # group_id -> list of {platform, platform_id, invite_url}
         if group_ids:
-            ph = ','.join(f':g{i}' for i in range(len(group_ids)))
-            params = {f'g{i}': v for i, v in enumerate(group_ids)}
-            sib_rows = db.execute(sa_text(f"""
+            sibling_query = sa_text("""
                 SELECT community_group_id, platform, platform_id, invite_url, allow_joins
                 FROM web_communities
-                WHERE community_group_id IN ({ph}) AND is_active=1
+                WHERE community_group_id IN :group_ids AND is_active=1
                   AND platform <> 'matrix'
-            """), params).fetchall()
+            """).bindparams(bindparam('group_ids', expanding=True))
+            sib_rows = db.execute(
+                sibling_query,
+                {'group_ids': group_ids},
+            ).fetchall()
             for row in sib_rows:
                 gid = row[0]
                 if gid not in siblings_map:
@@ -5935,8 +5942,6 @@ def api_lfg_fluxer_edit(request, post_id):
         with get_db_session() as db:
             _get_fluxer_post_for_user(db, post_id, request.web_user)
 
-            _LFG_FLUXER_EDIT_ALLOWED_COLS = {'description', 'group_size', 'scheduled_time', 'status'}
-
             updates = {}
             if 'description' in data and data['description'] is not None:
                 from .helpers import sanitize_text
@@ -5946,15 +5951,23 @@ def api_lfg_fluxer_edit(request, post_id):
             if 'scheduled_time' in data and data['scheduled_time'] is not None:
                 updates['scheduled_time'] = safe_int(data['scheduled_time'], default=None, min_val=0, max_val=9999999999)
 
-            updates = {k: v for k, v in updates.items() if k in _LFG_FLUXER_EDIT_ALLOWED_COLS}
             if not updates:
                 return JsonResponse({'error': 'No valid fields to update'}, status=400)
-            set_clause = ', '.join(f"{k} = :{k}" for k in updates)
-            updates['post_id'] = post_id
-            db.execute(
-                text(f"UPDATE fluxer_lfg_posts SET {set_clause} WHERE id = :post_id"),
-                updates,
-            )
+            if 'description' in updates:
+                db.execute(
+                    text("UPDATE fluxer_lfg_posts SET description=:value WHERE id=:post_id"),
+                    {'value': updates['description'], 'post_id': post_id},
+                )
+            if 'group_size' in updates:
+                db.execute(
+                    text("UPDATE fluxer_lfg_posts SET group_size=:value WHERE id=:post_id"),
+                    {'value': updates['group_size'], 'post_id': post_id},
+                )
+            if 'scheduled_time' in updates:
+                db.execute(
+                    text("UPDATE fluxer_lfg_posts SET scheduled_time=:value WHERE id=:post_id"),
+                    {'value': updates['scheduled_time'], 'post_id': post_id},
+                )
         return JsonResponse({'success': True})
     except ValueError as e:
         err = str(e)
@@ -6621,11 +6634,13 @@ def api_user_discord_guilds(request):
     if owned:
         guild_ids = [g['id'] for g in owned]
         with get_db_session() as db:
-            ph = ','.join(f':d{i}' for i in range(len(guild_ids)))
-            params = {f'd{i}': v for i, v in enumerate(guild_ids)}
+            registered_query = text(
+                "SELECT platform_id FROM web_communities "
+                "WHERE platform='discord' AND platform_id IN :platform_ids"
+            ).bindparams(bindparam('platform_ids', expanding=True))
             rows = db.execute(
-                text(f"SELECT platform_id FROM web_communities WHERE platform='discord' AND platform_id IN ({ph})"),
-                params,
+                registered_query,
+                {'platform_ids': guild_ids},
             ).fetchall()
             registered = {r[0] for r in rows}
         for g in owned:
@@ -6671,11 +6686,13 @@ def api_user_fluxer_guilds(request):
 
         if guilds:
             guild_ids = [g['id'] for g in guilds]
-            ph = ','.join(f':f{i}' for i in range(len(guild_ids)))
-            params = {f'f{i}': v for i, v in enumerate(guild_ids)}
+            registered_query = text(
+                "SELECT platform_id FROM web_communities "
+                "WHERE platform='fluxer' AND platform_id IN :platform_ids"
+            ).bindparams(bindparam('platform_ids', expanding=True))
             rows2 = db.execute(
-                text(f"SELECT platform_id FROM web_communities WHERE platform='fluxer' AND platform_id IN ({ph})"),
-                params,
+                registered_query,
+                {'platform_ids': guild_ids},
             ).fetchall()
             registered = {r[0] for r in rows2}
             for g in guilds:

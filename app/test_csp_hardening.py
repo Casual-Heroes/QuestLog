@@ -67,6 +67,48 @@ class CSPTemplateSourceTests(SimpleTestCase):
         self.assertIn('<style nonce="{{ request.csp_nonce }}">', source)
         self.assertIn('.active-shelf-tab {', source)
 
+    def test_frontend_sources_do_not_use_document_write(self):
+        offenders = []
+        for path in self._source_files():
+            source = path.read_text(encoding='utf-8')
+            if re.search(r'\bdocument\s*\.\s*writeln?\s*\(', source):
+                offenders.append(str(path))
+
+        self.assertEqual(offenders, [])
+
+    def test_aikido_named_dynamic_html_sinks_are_sanitized(self):
+        named_templates = (
+            self.template_root
+            / 'questlog_web'
+            / 'templates'
+            / 'questlog_web'
+            / 'fluxer_guild_flair.html',
+            self.template_root
+            / 'questlog_web'
+            / 'templates'
+            / 'questlog_web'
+            / 'partials'
+            / 'member_home.html',
+        )
+        for template in named_templates:
+            source = template.read_text(encoding='utf-8')
+            self.assertIn('DOMPurify.sanitize(', source, str(template))
+
+    def test_declarative_navigation_rejects_untrusted_schemes(self):
+        bindings = (
+            self.template_root
+            / 'questlog_web'
+            / 'static'
+            / 'questlog_web'
+            / 'csp_event_bindings.js'
+        ).read_text(encoding='utf-8')
+        self.assertIn('function trustedNavigationUrl(', bindings)
+        self.assertIn("['https:', 'http:'].includes(destination.protocol)", bindings)
+        self.assertNotIn(
+            'window.location.assign(navigateButton.dataset.navigate)',
+            bindings,
+        )
+
 
 class StrictCSPReportOnlyMiddlewareTests(SimpleTestCase):
     def setUp(self):

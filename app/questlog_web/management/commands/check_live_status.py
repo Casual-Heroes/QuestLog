@@ -156,7 +156,7 @@ def _get_latest_youtube_video(channel_id: str, api_key: str = None) -> dict | No
     No API key or quota required. Returns dict with id, title, thumbnail_url,
     published_at (epoch int), or None on failure.
     """
-    import xml.etree.ElementTree as _ET
+    from defusedxml import ElementTree as _ET
     if not channel_id:
         return None
     try:

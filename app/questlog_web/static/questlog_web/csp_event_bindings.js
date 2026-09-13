@@ -39,6 +39,17 @@
   let runtimeStyleSheet = null;
   let runtimeStyleSequence = 0;
 
+  function trustedNavigationUrl(rawValue, allowExternal) {
+    try {
+      const destination = new URL(String(rawValue || ''), window.location.origin);
+      if (!['https:', 'http:'].includes(destination.protocol)) return null;
+      if (!allowExternal && destination.origin !== window.location.origin) return null;
+      return destination.href;
+    } catch (error) {
+      return null;
+    }
+  }
+
   function getRuntimeStyleSheet() {
     if (runtimeStyleSheet) return runtimeStyleSheet;
     const nonce = document.querySelector('meta[name="csp-nonce"]')?.content || '';
@@ -418,18 +429,33 @@
         }
       }
       const navigateButton = event.target.closest('[data-navigate]');
-      if (navigateButton) window.location.assign(navigateButton.dataset.navigate);
+      if (navigateButton) {
+        const destination = trustedNavigationUrl(navigateButton.dataset.navigate, false);
+        if (destination) window.location.assign(destination);
+      }
       const openUrlButton = event.target.closest('[data-open-url]');
-      if (openUrlButton) window.open(openUrlButton.dataset.openUrl, openUrlButton.dataset.openTarget || '_blank');
+      if (openUrlButton) {
+        const destination = trustedNavigationUrl(openUrlButton.dataset.openUrl, true);
+        if (destination) {
+          const openedWindow = window.open(
+            destination,
+            openUrlButton.dataset.openTarget || '_blank',
+            'noopener,noreferrer'
+          );
+          if (openedWindow) openedWindow.opener = null;
+        }
+      }
       const historyBackButton = event.target.closest('[data-history-back]');
       if (historyBackButton) {
         event.preventDefault();
         if (window.history.length > 1) {
           window.history.back();
         } else {
-          window.location.assign(
-            historyBackButton.dataset.historyBackFallback || '/feed/'
+          const destination = trustedNavigationUrl(
+            historyBackButton.dataset.historyBackFallback || '/feed/',
+            false
           );
+          if (destination) window.location.assign(destination);
         }
       }
       if (event.target.closest('[data-reload-page]')) window.location.reload();

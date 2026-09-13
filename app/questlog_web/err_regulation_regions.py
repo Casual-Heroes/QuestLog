@@ -13,7 +13,7 @@ from html import unescape
 from pathlib import Path
 import re
 import unicodedata
-import xml.etree.ElementTree as ET
+from defusedxml import ElementTree as ET
 
 
 @dataclass(frozen=True)

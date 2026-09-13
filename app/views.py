@@ -2693,7 +2693,7 @@ _YT_CACHE_TTL = 6 * 3600  # refresh at most once every 6 hours
 def content(request):
     import time as _time
     import requests as _req
-    import xml.etree.ElementTree as _ET
+    from defusedxml import ElementTree as _ET
     from django.conf import settings as _s
     global _yt_cache
 
