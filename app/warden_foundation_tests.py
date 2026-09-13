@@ -442,7 +442,7 @@ class WardenConversationTests(unittest.TestCase):
 class WardenSchemaTests(unittest.TestCase):
     def test_schema_is_versioned_and_contains_separate_lifecycle_records(self):
         schema = "\n".join(DDL).lower()
-        self.assertEqual(SCHEMA_VERSION, "warden-control-plane-v2")
+        self.assertEqual(SCHEMA_VERSION, "warden-control-plane-v3")
         for table in (
             "warden_events",
             "warden_event_outbox",
@@ -465,8 +465,18 @@ class WardenSchemaTests(unittest.TestCase):
             "warden_executions",
             "warden_receipts",
             "warden_tool_decisions",
+            "warden_review_cases",
+            "warden_review_case_events",
+            "warden_review_case_state_events",
+            "warden_review_case_open_keys",
         ):
             self.assertIn("create table if not exists " + table, schema)
+        for view in (
+            "warden_observer_traffic_events",
+            "warden_observer_security_events",
+            "warden_observer_reliability_events",
+        ):
+            self.assertIn("view " + view, schema)
 
     def test_schema_definitions_do_not_install_or_mutate_at_import(self):
         schema = "\n".join(DDL).lower()

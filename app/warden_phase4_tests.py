@@ -33,3 +33,25 @@ class WardenHttpCollectorTests(unittest.TestCase):
         middleware = WardenObservabilityMiddleware(lambda request: HttpResponse(status=200))
         middleware(self.factory.get("/healthy-test"))
         capture.assert_not_called()
+
+    @patch.dict("os.environ", {"WARDEN_TRAFFIC_CAPTURE_PERCENT": "10"})
+    @patch("app.warden_observability_middleware.secrets.randbelow", return_value=4)
+    @patch("app.warden_observability_middleware.capture_request_event")
+    def test_sampled_traffic_excludes_request_identifiers(
+        self, capture, randbelow
+    ):
+        middleware = WardenObservabilityMiddleware(lambda request: HttpResponse(status=200))
+        middleware(self.factory.get("/sampled"))
+        self.assertEqual(capture.call_count, 1)
+        values = capture.call_args.kwargs
+        self.assertEqual(values["event_type"], "traffic.request.completed")
+        self.assertEqual(values["attributes"]["sample_percent"], 10)
+        self.assertTrue(values["include_identifiers"] is False)
+
+    @patch.dict("os.environ", {"WARDEN_TRAFFIC_CAPTURE_PERCENT": "10"})
+    @patch("app.warden_observability_middleware.secrets.randbelow", return_value=10)
+    @patch("app.warden_observability_middleware.capture_request_event")
+    def test_unsampled_traffic_creates_no_event(self, capture, randbelow):
+        middleware = WardenObservabilityMiddleware(lambda request: HttpResponse(status=200))
+        middleware(self.factory.get("/not-sampled"))
+        capture.assert_not_called()

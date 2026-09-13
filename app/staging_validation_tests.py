@@ -61,6 +61,7 @@ class StagingValidationTests(unittest.TestCase):
     def test_rejects_agent_or_role_execution(self):
         for key in (
             "WARDEN_USER_AGENTS_AVAILABLE",
+            "WARDEN_PLATFORM_OBSERVERS_AVAILABLE",
             "WARDEN_ROLE_EXECUTION_AVAILABLE",
         ):
             environment = dict(self.environment, **{key: "true"})
@@ -89,6 +90,7 @@ class StagingValidationTests(unittest.TestCase):
         self.assertEqual(values["DJANGO_DB_NAME"], "questlog_app_staging")
         self.assertEqual(values["WARDEN_DB_NAME"], "warden_staging")
         self.assertEqual(values["WARDEN_USER_AGENTS_AVAILABLE"], "false")
+        self.assertEqual(values["WARDEN_PLATFORM_OBSERVERS_AVAILABLE"], "false")
         self.assertEqual(values["WARDEN_ROLE_EXECUTION_AVAILABLE"], "false")
         service = (
             project_root / "deploy/systemd/casualheroes-staging.service"

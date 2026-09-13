@@ -23,6 +23,7 @@ DANGEROUS_EXTERNAL_KEYS = (
 
 DISABLED_CONTROL_FLAGS = (
     "WARDEN_USER_AGENTS_AVAILABLE",
+    "WARDEN_PLATFORM_OBSERVERS_AVAILABLE",
     "WARDEN_ACCESS_GOVERNANCE_ENFORCED",
     "WARDEN_ROLE_EXECUTION_AVAILABLE",
 )
@@ -90,5 +91,6 @@ def validate_staging_environment(settings_object, environment=None) -> dict:
         "django_database": str(databases["default"]["NAME"]),
         "warden_database": str(databases["warden"]["NAME"]),
         "agents_enabled": False,
+        "platform_observers_enabled": False,
         "role_execution_enabled": False,
     }

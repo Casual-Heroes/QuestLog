@@ -165,4 +165,9 @@ class OperationsOwnerTests(unittest.TestCase):
 
     def test_operations_route_and_template_are_registered(self):
         self.assertEqual(reverse("questlog_web_operations_center"), "/admin/operations/")
-        self.assertIsNotNone(get_template("questlog_web/operations_center.html"))
+        template = get_template("questlog_web/operations_center.html")
+        self.assertIsNotNone(template)
+        source = template.template.source
+        self.assertIn("Platform review cases", source)
+        self.assertIn("Only you can decide what happens next", source)
+        self.assertNotIn("Approve case automatically", source)

@@ -285,11 +285,13 @@ Use feature flags first:
 
 ```text
 WARDEN_USER_AGENTS_AVAILABLE=false
+WARDEN_PLATFORM_OBSERVERS_AVAILABLE=false
 WARDEN_ACCESS_REQUESTS_AVAILABLE=false
 WARDEN_ACCESS_GOVERNANCE_ENFORCED=false
 WARDEN_WEBAUTHN_APPROVALS_AVAILABLE=false
 WARDEN_ROLE_EXECUTION_AVAILABLE=false
 WARDEN_OBSERVABILITY_CAPTURE_ENABLED=false
+WARDEN_TRAFFIC_CAPTURE_PERCENT=0
 ```
 
 Then reload the affected service. If application rollback is needed, deploy
@@ -306,10 +308,17 @@ journalctl -u casualheroes-staging.service
 /var/log/casualheroes-staging/gunicorn-access.log
 Nginx staging access and error logs
 Warden event and receipt tables
+Warden review case and case-state tables
 ```
 
 Do not log or collect passkey assertions, access tokens, refresh tokens,
 cookies, bootstrap codes, encryption keys, OAuth secrets, or raw user content.
+
+The first platform observers are event-triggered and isolated to traffic,
+security, or reliability metadata views. They do not poll, run on a schedule,
+call an AI model, or execute a response. Keep
+`WARDEN_PLATFORM_OBSERVERS_AVAILABLE=false` until the v3 schema, lane-view
+grants, retention, capacity, and rollback checks are approved.
 
 For support correlation, collect only:
 

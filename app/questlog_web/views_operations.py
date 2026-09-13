@@ -22,6 +22,7 @@ from app.warden.observability import (
     RETENTION_POLICIES,
     observability_capture_enabled,
 )
+from app.warden.platform_observers import platform_observers_available
 
 from .helpers import web_admin_required
 
@@ -89,6 +90,63 @@ def _storage_snapshot():
             result["recent_events"] = tuple(dict(row) for row in recent)
     except Exception:
         result["storage_error"] = "Observability storage could not be read safely."
+    return result
+
+
+def _review_case_snapshot():
+    result = {
+        "installed": False,
+        "open_count": 0,
+        "high_severity_count": 0,
+        "recent": (),
+        "storage_error": None,
+    }
+    try:
+        with get_engine().connect() as connection:
+            installed = connection.execute(text("""
+                SELECT COUNT(*) FROM information_schema.tables
+                WHERE table_schema=DATABASE()
+                  AND table_name IN (
+                    'warden_review_cases',
+                    'warden_review_case_state_events',
+                    'warden_review_case_open_keys'
+                  )
+            """)).scalar()
+            if int(installed or 0) != 3:
+                return result
+            result["installed"] = True
+            totals = connection.execute(text("""
+                SELECT COUNT(*) AS open_count,
+                       SUM(CASE WHEN c.severity >= 7 THEN 1 ELSE 0 END)
+                           AS high_severity_count
+                FROM warden_review_cases c
+                JOIN warden_review_case_state_events s ON s.id=(
+                    SELECT MAX(latest.id)
+                    FROM warden_review_case_state_events latest
+                    WHERE latest.case_id=c.case_id
+                )
+                WHERE s.state='open'
+            """)).mappings().one()
+            result["open_count"] = int(totals["open_count"] or 0)
+            result["high_severity_count"] = int(
+                totals["high_severity_count"] or 0
+            )
+            rows = connection.execute(text("""
+                SELECT c.case_id,c.observer_id,c.lane,c.rule_id,c.case_type,
+                       c.severity,c.observed_count,c.created_at,s.state
+                FROM warden_review_cases c
+                JOIN warden_review_case_state_events s ON s.id=(
+                    SELECT MAX(latest.id)
+                    FROM warden_review_case_state_events latest
+                    WHERE latest.case_id=c.case_id
+                )
+                ORDER BY c.created_at DESC,c.id DESC
+                LIMIT 50
+            """)).mappings().all()
+            recent = tuple(dict(row) for row in rows)
+            result["recent"] = recent
+    except Exception:
+        result["storage_error"] = "Review case storage could not be read safely."
     return result
 
 
@@ -196,6 +254,7 @@ def operations_center(request):
             "rules": rules,
         })
     access_requests = _access_request_snapshot()
+    review_cases = _review_case_snapshot()
     passkeys = _passkey_snapshot(int(request.web_user.id))
     return render(request, "questlog_web/operations_center.html", {
         "web_user": request.web_user,
@@ -207,6 +266,8 @@ def operations_center(request):
         "catalog_rule_count": len(DETERMINISTIC_RULES),
         "ai_enabled": False,
         "automated_actions_enabled": False,
+        "platform_observers_enabled": platform_observers_available(),
+        "review_cases": review_cases,
         "access_requests": access_requests,
         "webauthn_approvals_enabled": webauthn_approvals_available(),
         "passkeys": passkeys,
