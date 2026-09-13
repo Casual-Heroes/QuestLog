@@ -6,5 +6,9 @@
   },
   "devDependencies": {
     "tailwindcss": "3.4.17"
+  },
+  "dependencies": {
+    "@alpinejs/csp": "3.14.1",
+    "highlight.js": "11.9.0"
   }
 }

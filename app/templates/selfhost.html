@@ -7,7 +7,7 @@
 {% block og_url %}https://casual-heroes.com/self-host/{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="{% static 'vendor/highlightjs/github-dark-11.9.0.min.css' %}">
 <style nonce="{{ request.csp_nonce }}">
 /* =============================================
    PAGE LAYOUT
@@ -520,7 +520,8 @@
 {% endblock %}
 
 {% block extra_js %}
-<script nonce="{{ request.csp_nonce }}" src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script nonce="{{ request.csp_nonce }}"
+        src="{% static 'vendor/highlightjs/highlight-11.9.0.min.js' %}"></script>
 <script nonce="{{ request.csp_nonce }}">
 (function() {
     // Syntax highlighting

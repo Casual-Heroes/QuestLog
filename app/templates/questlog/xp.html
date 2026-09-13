@@ -1220,7 +1220,7 @@ async function toggleXPSystem() {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-CSRFToken': getCookie('csrftoken')
+        'X-CSRFToken': getCSRFToken()
       },
       body: JSON.stringify({
         xp_enabled: newState
@@ -1504,7 +1504,7 @@ async function saveBulkLevelRoles() {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-CSRFToken': getCookie('csrftoken')
+        'X-CSRFToken': getCSRFToken()
       },
       body: JSON.stringify({ roles: roles })
     });
@@ -1574,7 +1574,7 @@ async function submitAddMember(event) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-CSRFToken': getCookie('csrftoken')
+        'X-CSRFToken': getCSRFToken()
       },
       body: JSON.stringify(data)
     });
@@ -1613,7 +1613,7 @@ async function openBulkEditModal() {
     // Fetch all members from database
     const resp = await csrfFetch(`${API_BASE}/bulk-edit/`, {
       headers: {
-        'X-CSRFToken': getCookie('csrftoken')
+        'X-CSRFToken': getCSRFToken()
       }
     });
     const result = await resp.json();
@@ -1697,7 +1697,7 @@ async function saveBulkEdit() {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-CSRFToken': getCookie('csrftoken')
+        'X-CSRFToken': getCSRFToken()
       },
       body: JSON.stringify({ members: bulkEditData })
     });
@@ -1748,7 +1748,7 @@ async function submitImportFile(event) {
     const resp = await csrfFetch(`${API_BASE}/import/`, {
       method: 'POST',
       headers: {
-        'X-CSRFToken': getCookie('csrftoken')
+        'X-CSRFToken': getCSRFToken()
       },
       body: formData
     });
@@ -1808,7 +1808,7 @@ async function removeMember(userId, displayName) {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',
-        'X-CSRFToken': getCookie('csrftoken')
+        'X-CSRFToken': getCSRFToken()
       }
     });
     const result = await resp.json();
@@ -1824,21 +1824,6 @@ async function removeMember(userId, displayName) {
 }
 
 // Helper: Get CSRF Token
-function getCookie(name) {
-  let cookieValue = null;
-  if (document.cookie && document.cookie !== '') {
-    const cookies = document.cookie.split(';');
-    for (let i = 0; i < cookies.length; i++) {
-      const cookie = cookies[i].trim();
-      if (cookie.substring(0, name.length + 1) === (name + '=')) {
-        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-        break;
-      }
-    }
-  }
-  return cookieValue;
-}
-
 // Helper: Fetch with CSRF token
 // Search Members
 document.getElementById('search-members').addEventListener('input', (e) => {

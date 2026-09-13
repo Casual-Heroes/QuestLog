@@ -462,22 +462,7 @@ let lfgPageInitialized = false;
 let lfgPageInitializing = false;
 
 // Get CSRF token from cookie
-function getCookie(name) {
-  let cookieValue = null;
-  if (document.cookie && document.cookie !== '') {
-    const cookies = document.cookie.split(';');
-    for (let i = 0; i < cookies.length; i++) {
-      const cookie = cookies[i].trim();
-      if (cookie.substring(0, name.length + 1) === (name + '=')) {
-        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-        break;
-      }
-    }
-  }
-  return cookieValue;
-}
-
-const csrfToken = getCookie('csrftoken');
+const csrfToken = getCSRFToken();
 
 // HTML Escaping function to prevent XSS
 // Custom select instances
@@ -1963,7 +1948,7 @@ async function submitEditLFG() {
       payload.max_group_size = groupSize;
     }
 
-    const csrfToken = getCookie('csrftoken');
+    const csrfToken = getCSRFToken();
     const res = await fetch(`/api/discovery/lfg/${postId}/update`, {
       method: 'PATCH',
       headers: {
@@ -1999,7 +1984,7 @@ async function deleteLFG(postId) {
   }
 
   try {
-    const csrfToken = getCookie('csrftoken');
+    const csrfToken = getCSRFToken();
     const res = await fetch(`/api/discovery/lfg/${postId}/delete`, {
       method: 'DELETE',
       headers: {
@@ -2245,7 +2230,7 @@ async function submitUpdateClass() {
       payload.player_spec = playerSpec;
     }
 
-    const csrfToken = getCookie('csrftoken');
+    const csrfToken = getCSRFToken();
     const res = await fetch(`/api/discovery/lfg/${postId}/update-class`, {
       method: 'PATCH',
       headers: {

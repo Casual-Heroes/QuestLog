@@ -367,6 +367,7 @@ CSRF_COOKIE_NAME = 'csrftoken'
 CSRF_COOKIE_DOMAIN = os.getenv('CSRF_COOKIE_DOMAIN') or None
 CSRF_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SECURE = True
+CSRF_COOKIE_HTTPONLY = True
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = True
@@ -439,19 +440,15 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024    # 5MB  -  spool to temp file ab
 # ==============================================================================
 # Content Security Policy
 # ==============================================================================
-# Inline scripts and styles require request-scoped nonces. JavaScript
-# evaluation remains temporarily available for standard Alpine.js until its
-# CSP build replaces the current bundle. Tailwind is compiled locally.
+# Inline scripts and styles require request-scoped nonces. Alpine uses its
+# locally vendored CSP build and Tailwind is compiled locally.
 
 CSP_DEFAULT_SRC = ("'self'",)
 CSP_INCLUDE_NONCE_IN = ("script-src", "style-src")
 
 CSP_SCRIPT_SRC = (
     "'self'",
-    "'unsafe-eval'",  # Temporary compatibility for standard Alpine.js.
-    "https://unpkg.com",
     "https://cdn.jsdelivr.net",  # DOMPurify
-    "https://cdnjs.cloudflare.com",
     "https://static.cloudflareinsights.com",  # Cloudflare analytics
 )
 CSP_SCRIPT_SRC_ATTR = ("'none'",)

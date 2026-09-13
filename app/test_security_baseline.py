@@ -36,6 +36,25 @@ class SecurityDependencyBaselineTests(SimpleTestCase):
         )
         self.assertNotIn('dompurify@3.0.6', template)
 
+    def test_alpine_uses_the_local_csp_build(self):
+        template = (ROOT / 'app/templates/base.html').read_text(encoding='utf-8')
+        self.assertIn(
+            "vendor/alpine-csp/alpine-csp-3.14.1.min.js",
+            template,
+        )
+        self.assertNotIn('unpkg.com/alpinejs', template)
+        self.assertTrue(
+            (ROOT / 'app/static/vendor/alpine-csp/alpine-csp-3.14.1.min.js').is_file()
+        )
+
+    def test_csrf_uses_the_masked_document_token(self):
+        template = (ROOT / 'app/templates/base.html').read_text(encoding='utf-8')
+        helper = (ROOT / 'app/static/js/csrf.js').read_text(encoding='utf-8')
+        self.assertIn('<meta name="csrf-token" content="{{ csrf_token }}">', template)
+        self.assertIn("static 'js/csrf.js'", template)
+        self.assertIn('meta[name="csrf-token"]', helper)
+        self.assertNotIn('document.cookie', helper)
+
 
 class SecurityConfigurationBaselineTests(SimpleTestCase):
     def test_csp_denies_plugins_and_constrains_base_and_forms(self):
@@ -53,12 +72,19 @@ class SecurityConfigurationBaselineTests(SimpleTestCase):
     def test_csp_requires_nonces_instead_of_allowing_inline_code(self):
         self.assertNotIn("'unsafe-inline'", settings.CSP_SCRIPT_SRC)
         self.assertNotIn("'unsafe-inline'", settings.CSP_STYLE_SRC)
+        self.assertNotIn("'unsafe-eval'", settings.CSP_SCRIPT_SRC)
         self.assertEqual(settings.CSP_SCRIPT_SRC_ATTR, ("'none'",))
         self.assertEqual(settings.CSP_STYLE_SRC_ATTR, ("'none'",))
         self.assertEqual(
             set(settings.CSP_INCLUDE_NONCE_IN),
             {'script-src', 'style-src'},
         )
+
+    def test_security_cookies_are_hardened(self):
+        self.assertTrue(settings.SESSION_COOKIE_HTTPONLY)
+        self.assertTrue(settings.SESSION_COOKIE_SECURE)
+        self.assertTrue(settings.CSRF_COOKIE_HTTPONLY)
+        self.assertTrue(settings.CSRF_COOKIE_SECURE)
 
     def test_production_app_log_level_is_not_debug(self):
         if not settings.DEBUG:

@@ -36,13 +36,14 @@
   <link href="{% static 'questlog_web/css/csp_progress.css' %}" rel="stylesheet">
   {% block combobox_assets %}{% endblock %}
   <meta name="csp-nonce" content="{{ request.csp_nonce }}">
+  <meta name="csrf-token" content="{{ csrf_token }}">
   <script src="{% static 'questlog_web/csp_event_bindings.js' %}?v=20260815-1"></script>
+  <script src="{% static 'js/csrf.js' %}?v=20260912-1"></script>
   <style nonce="{{ request.csp_nonce }}">[x-cloak] { display: none !important; }</style>
-  <!-- Alpine.js 3.14.1 with SRI -->
+  <!-- Alpine.js CSP build, vendored locally to avoid unsafe-eval and CDN drift. -->
   {% block alpine_js %}
-  <script nonce="{{ request.csp_nonce }}" defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"
-          integrity="sha384-l8f0VcPi/M1iHPv8egOnY/15TDwqgbOR1anMIJWvU6nLRgZVLTLSaNqi/TOoT5Fh"
-          crossorigin="anonymous"></script>
+  <script nonce="{{ request.csp_nonce }}" defer
+          src="{% static 'vendor/alpine-csp/alpine-csp-3.14.1.min.js' %}"></script>
   {% endblock %}
   <!-- Font Awesome 6.5.0 with SRI -->
   <link rel="stylesheet"
@@ -541,24 +542,9 @@
     // ============================
     // These functions enable secure API calls with CSRF protection.
 
-    /**
-     * Get CSRF token from Django cookie
-     * @returns {string|null} The CSRF token or null if not found
-     */
+    /** Return the masked CSRF token rendered into the base document. */
     function getCsrfToken() {
-      const name = 'csrftoken';
-      let cookieValue = null;
-      if (document.cookie && document.cookie !== '') {
-        const cookies = document.cookie.split(';');
-        for (let i = 0; i < cookies.length; i++) {
-          const cookie = cookies[i].trim();
-          if (cookie.substring(0, name.length + 1) === (name + '=')) {
-            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-            break;
-          }
-        }
-      }
-      return cookieValue;
+      return getCSRFToken();
     }
 
     /**

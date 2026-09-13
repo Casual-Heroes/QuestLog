@@ -713,9 +713,7 @@ var RAGE_CLASSES = {
 };
 
 function getCsrf() {
-  var c = document.cookie.split(';');
-  for (var i=0;i<c.length;i++){ var p=c[i].trim(); if(p.startsWith('csrftoken=')) return p.slice(10); }
-  return '';
+  return getCSRFToken();
 }
 
 function questLogActivationError(message) {

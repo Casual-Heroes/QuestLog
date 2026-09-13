@@ -84,7 +84,7 @@
 (() => {
   const button = document.getElementById('weapon-to-journey');
   const status = document.getElementById('weapon-action-status');
-  const csrfToken = () => document.cookie.split(';').map(value => value.trim()).find(value => value.startsWith('csrftoken='))?.slice(10) || '';
+  const csrfToken = () => getCSRFToken();
   button?.addEventListener('click', async () => {
     if (button.disabled) return;
     button.disabled = true;
