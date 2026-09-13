@@ -335,9 +335,10 @@ STATIC_URL = '/static/'
 MEDIA_URL = '/media/'
 
 STATICFILES_DIRS = [
-    os.path.join(BASE_DIR, 'app/static'),
     # Feature-owned assets stay versioned with their QuestLog code instead of
-    # being written into the shared deployment static directory.
+    # being written into the shared deployment static directory. ``app/static``
+    # is already discovered by Django's AppDirectoriesFinder because ``app``
+    # is installed, so listing it here would collect the same files twice.
     os.path.join(BASE_DIR, 'app', 'questlog_web', 'static'),
 ]
 

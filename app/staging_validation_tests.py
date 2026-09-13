@@ -120,6 +120,7 @@ class StagingValidationTests(unittest.TestCase):
             "if not IS_NON_PRODUCTION and _WARDEN_SECRETS.exists()",
             base_settings,
         )
+        self.assertNotIn("os.path.join(BASE_DIR, 'app/static')", base_settings)
 
         code_preparer = (
             project_root / "deploy/bin/prepare-questlog-staging-code"
