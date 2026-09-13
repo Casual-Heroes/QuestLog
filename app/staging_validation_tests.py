@@ -203,6 +203,18 @@ class StagingValidationTests(unittest.TestCase):
         self.assertIn("WARDEN_TRAFFIC_CAPTURE_PERCENT", monitoring_control)
         self.assertNotIn("systemctl enable", monitoring_control)
 
+    def test_production_monitoring_has_guarded_operator_control(self):
+        project_root = Path(__file__).resolve().parent.parent
+        control = (
+            project_root / "deploy/bin/set-questlog-production-monitoring"
+        ).read_text(encoding="utf-8")
+        self.assertIn("ENABLE-ZERO-TOKEN-PRODUCTION-MONITORING", control)
+        self.assertIn("DISABLE-PRODUCTION-MONITORING", control)
+        self.assertIn("WARDEN_TRAFFIC_CAPTURE_PERCENT=0", control)
+        self.assertIn("WARDEN_OPENAI_API_KEY=", control)
+        self.assertIn("validate_warden_production_monitoring", control)
+        self.assertIn("mariadb-dump", control)
+
 
 if __name__ == "__main__":
     unittest.main()
