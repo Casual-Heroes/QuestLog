@@ -80,6 +80,20 @@ Before any staging activation:
 5. Confirm cross-lane, missing-subject, duplicate-case, and no-action tests.
 6. Enable capture and observers only as a separately reviewed change.
 
+## Synthetic staging acceptance
+
+After staging isolation and the v3 schema are verified, the guarded
+`seed_warden_staging_observations` command may be used with the exact
+confirmation `SYNTHETIC-STAGING-ONLY`. It writes the minimum catalog-approved
+fake event set for each initial lane, then runs that lane's observer in dry-run
+mode inside the same transaction. A missing candidate rolls back the command.
+
+The fixtures use the source `system.staging-fixture`, contain no production
+identifier or content, and use normal lane retention. The command never turns
+on platform-observer availability, creates a review case, calls AI, or executes
+an action. Its temporary capture override exists only inside that management
+process and is restored on every exit.
+
 Production activation requires a later explicit owner decision after staging
 evidence, retention, database grants, capacity, alert routing, and rollback are
 reviewed.
