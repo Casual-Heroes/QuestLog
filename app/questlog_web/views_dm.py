@@ -1,21 +1,24 @@
 """
-views_dm.py - E2EE Direct Messages
+views_dm.py - Friend-only Direct Messages with optional E2EE
 
 Key design:
-- Server stores ONLY ciphertext; plaintext never transits or is stored server-side
+- Only mutual follows (QuestLog friends) may start or send direct messages
+- Standard messages are encrypted at rest with the site encryption key
+- E2EE remains available as a per-conversation client choice
+- For E2EE messages, the server stores ONLY ciphertext and never sees plaintext
 - ECDH P-256 key pairs generated in browser via Web Crypto API
 - Each message is encrypted twice: once for recipient, once for sender (so sender can read sent messages)
 - Recovery: private key encrypted locally with AES-GCM key derived from 12-word BIP39 phrase; encrypted blob
   stored on server so users can restore their key on new devices
-- Server validates all sizes/formats but cannot decrypt anything
+- Server validates both message modes and cannot decrypt E2EE content
 - Polling-based (no WebSockets needed)
 
 OWASP coverage:
-- A01 (Access Control): every endpoint checks session + block status + allow_messages
+- A01 (Access Control): sending, starting threads, and key lookup require mutual follows
 - A02 (Crypto): server enforces max sizes on crypto fields; validation rejects obviously bad formats
 - A03 (Injection): all DB access via parameterized SQLAlchemy; no raw string interpolation
-- A04 (Design): E2EE by design; server cannot read messages even if compromised
-- A05 (Misconfig): no sensitive data in logs; conversation_token is random, not sequential ID
+- A04 (Design): optional E2EE messages remain opaque to the server
+- A05 (Misconfig): no message content in logs; conversation access is checked per participant
 - A06 (Vuln Components): n/a
 - A07 (Auth): @web_login_required on all endpoints; session checked server-side
 - A08 (Integrity): server validates ciphertext field sizes; invalid JWK rejected
@@ -25,17 +28,16 @@ OWASP coverage:
 
 import json
 import logging
-import os
 import re
 import time
 
 from django.http import JsonResponse
-from django.views.decorators.http import require_http_methods, require_POST, require_GET
-from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST, require_GET
 from django.shortcuts import render, redirect
 from django_ratelimit.decorators import ratelimit
 
 from app.db import get_db_session
+from app.utils.encryption import decrypt_token, encrypt_token
 from app.questlog_web.models import WebUser, WebDMConversation, WebDMMessage, WebDMReadState, WebFollow
 from app.questlog_web.helpers import (
     web_login_required, add_web_user_context,
@@ -57,6 +59,8 @@ MAX_INBOX_PAGE       = 30      # Max conversations in inbox
 
 # Regex for valid base64 (URL-safe or standard)
 _B64_RE = re.compile(r'^[A-Za-z0-9+/=_\-]+$')
+_STANDARD_MESSAGE_MARKER = '{"kty":"QL","mode":"standard","v":1}'
+MAX_STANDARD_MESSAGE_LEN = 2000
 
 
 def _valid_base64(value, max_len):
@@ -101,6 +105,61 @@ def _get_or_create_conversation(db, user_a_id, user_b_id):
     db.add(convo)
     db.flush()
     return convo, True
+
+
+def _are_friends(db, user_a_id, user_b_id):
+    """Mutual follows are QuestLog friends and are required for every new DM."""
+    if not user_a_id or not user_b_id or user_a_id == user_b_id:
+        return False
+    a_follows_b = db.query(WebFollow).filter_by(
+        follower_id=user_a_id, following_id=user_b_id
+    ).first()
+    if not a_follows_b:
+        return False
+    b_follows_a = db.query(WebFollow).filter_by(
+        follower_id=user_b_id, following_id=user_a_id
+    ).first()
+    return bool(b_follows_a)
+
+
+def _clean_standard_message(value):
+    """Validate plain DM input without changing the text the recipient sees."""
+    if not isinstance(value, str):
+        return ''
+    value = value.replace('\x00', '').replace('\r\n', '\n').replace('\r', '\n').strip()
+    try:
+        value.encode('utf-8')
+    except UnicodeEncodeError:
+        return ''
+    return value if 0 < len(value) <= MAX_STANDARD_MESSAGE_LEN else ''
+
+
+def _message_payload(message, user_id):
+    """Return one mixed-mode message in the shape expected by the browser."""
+    is_mine = message.sender_id == user_id
+    common = {
+        'id': message.id,
+        'sender_id': message.sender_id,
+        'is_mine': is_mine,
+        'created_at': message.created_at,
+    }
+    if message.ephemeral_pubkey == _STANDARD_MESSAGE_MARKER:
+        try:
+            body = decrypt_token(message.ciphertext_for_sender)
+        except Exception:
+            logger.warning('Could not decrypt standard DM message_id=%s', message.id)
+            body = ''
+        return {**common, 'mode': 'standard', 'body': body or ''}
+    return {
+        **common,
+        'mode': 'e2ee',
+        'ciphertext': (
+            message.ciphertext_for_sender if is_mine
+            else message.ciphertext_for_recipient
+        ),
+        'ephemeral_pubkey': message.ephemeral_pubkey,
+        'iv': message.iv_sender if is_mine else message.iv_recipient,
+    }
 
 
 def _get_unread_count(db, user_id):
@@ -198,6 +257,8 @@ def api_dm_get_pubkey(request, user_id):
     with get_db_session() as db:
         if is_blocked(db, viewer_id, target_id):
             return JsonResponse({'error': 'blocked'}, status=403)
+        if not _are_friends(db, viewer_id, target_id):
+            return JsonResponse({'error': 'friends only'}, status=403)
 
         target = db.query(WebUser).filter_by(id=target_id, is_banned=False, is_disabled=False).first()
         if not target:
@@ -219,8 +280,15 @@ def api_dm_get_pubkey(request, user_id):
 @ratelimit(key='ip', rate='120/h', block=True)
 def api_dm_send(request):
     """
-    Send an encrypted message.
-    Body JSON:
+    Send a friend-only standard or E2EE message.
+
+    Standard body JSON:
+        mode                    - "standard"
+        to_user_id              - int
+        body                    - plaintext, encrypted at rest by the server
+
+    E2EE body JSON:
+        mode                    - "e2ee" (legacy clients may omit this)
         to_user_id              - int
         ciphertext_for_recipient - base64 AES-GCM ciphertext
         ciphertext_for_sender    - base64 AES-GCM ciphertext (sender's own readable copy)
@@ -238,22 +306,40 @@ def api_dm_send(request):
     if not to_user_id or to_user_id == sender_id:
         return JsonResponse({'error': 'invalid recipient'}, status=400)
 
-    ct_recipient = data.get('ciphertext_for_recipient', '')
-    ct_sender    = data.get('ciphertext_for_sender', '')
-    eph_pubkey   = data.get('ephemeral_pubkey', '')
-    iv_recipient = data.get('iv_recipient', '')
-    iv_sender    = data.get('iv_sender', '')
+    # Existing browser clients did not send a mode, so crypto fields imply E2EE.
+    mode = data.get('mode')
+    if mode is None:
+        mode = 'e2ee' if data.get('ciphertext_for_recipient') else 'standard'
+    if mode not in ('standard', 'e2ee'):
+        return JsonResponse({'error': 'invalid mode'}, status=400)
 
-    if not _valid_base64(ct_recipient, MAX_CIPHERTEXT_LEN):
-        return JsonResponse({'error': 'invalid ciphertext_for_recipient'}, status=400)
-    if not _valid_base64(ct_sender, MAX_CIPHERTEXT_LEN):
-        return JsonResponse({'error': 'invalid ciphertext_for_sender'}, status=400)
-    if not _valid_jwk(eph_pubkey, MAX_EPHEMERAL_LEN):
-        return JsonResponse({'error': 'invalid ephemeral_pubkey'}, status=400)
-    if not _valid_base64(iv_recipient, MAX_IV_LEN):
-        return JsonResponse({'error': 'invalid iv_recipient'}, status=400)
-    if not _valid_base64(iv_sender, MAX_IV_LEN):
-        return JsonResponse({'error': 'invalid iv_sender'}, status=400)
+    if mode == 'standard':
+        body = _clean_standard_message(data.get('body'))
+        if not body:
+            return JsonResponse({'error': 'message must be 1-2000 characters'}, status=400)
+        encrypted_body = encrypt_token(body)
+        ct_recipient = encrypted_body
+        ct_sender = encrypted_body
+        eph_pubkey = _STANDARD_MESSAGE_MARKER
+        iv_recipient = '-'
+        iv_sender = '-'
+    else:
+        ct_recipient = data.get('ciphertext_for_recipient', '')
+        ct_sender    = data.get('ciphertext_for_sender', '')
+        eph_pubkey   = data.get('ephemeral_pubkey', '')
+        iv_recipient = data.get('iv_recipient', '')
+        iv_sender    = data.get('iv_sender', '')
+
+        if not _valid_base64(ct_recipient, MAX_CIPHERTEXT_LEN):
+            return JsonResponse({'error': 'invalid ciphertext_for_recipient'}, status=400)
+        if not _valid_base64(ct_sender, MAX_CIPHERTEXT_LEN):
+            return JsonResponse({'error': 'invalid ciphertext_for_sender'}, status=400)
+        if not _valid_jwk(eph_pubkey, MAX_EPHEMERAL_LEN):
+            return JsonResponse({'error': 'invalid ephemeral_pubkey'}, status=400)
+        if not _valid_base64(iv_recipient, MAX_IV_LEN):
+            return JsonResponse({'error': 'invalid iv_recipient'}, status=400)
+        if not _valid_base64(iv_sender, MAX_IV_LEN):
+            return JsonResponse({'error': 'invalid iv_sender'}, status=400)
 
     now = int(time.time())
     with get_db_session() as db:
@@ -268,17 +354,14 @@ def api_dm_send(request):
             return JsonResponse({'error': 'recipient not found'}, status=404)
         if not recipient.allow_messages:
             return JsonResponse({'error': 'recipient has messages disabled'}, status=403)
-        if not recipient.pubkey:
+        if mode == 'e2ee' and not recipient.pubkey:
             return JsonResponse({'error': 'recipient has no key configured'}, status=403)
 
         if is_blocked(db, sender_id, to_user_id):
             return JsonResponse({'error': 'blocked'}, status=403)
 
-        # Require mutual follow
-        i_follow = db.query(WebFollow).filter_by(follower_id=sender_id, following_id=to_user_id).first()
-        they_follow = db.query(WebFollow).filter_by(follower_id=to_user_id, following_id=sender_id).first()
-        if not i_follow or not they_follow:
-            return JsonResponse({'error': 'must be mutual follows to message'}, status=403)
+        if not _are_friends(db, sender_id, to_user_id):
+            return JsonResponse({'error': 'must be friends to message'}, status=403)
 
         convo, created = _get_or_create_conversation(db, sender_id, to_user_id)
 
@@ -319,7 +402,12 @@ def api_dm_send(request):
         except Exception:
             pass
 
-    return JsonResponse({'ok': True, 'message_id': msg_id, 'created_at': now})
+    return JsonResponse({
+        'ok': True,
+        'message_id': msg_id,
+        'created_at': now,
+        'mode': mode,
+    })
 
 
 # ---------------------------------------------------------------------------
@@ -421,19 +509,7 @@ def api_dm_messages(request, conversation_id):
             db.add(WebDMReadState(conversation_id=convo_id, user_id=user_id, last_read_at=now))
         db.commit()
 
-        messages = []
-        for m in reversed(messages_raw):
-            is_mine = (m.sender_id == user_id)
-            messages.append({
-                'id': m.id,
-                'sender_id': m.sender_id,
-                'is_mine': is_mine,
-                # Return the right ciphertext copy so client always has something to decrypt
-                'ciphertext': m.ciphertext_for_sender if is_mine else m.ciphertext_for_recipient,
-                'ephemeral_pubkey': m.ephemeral_pubkey,
-                'iv': m.iv_sender if is_mine else m.iv_recipient,
-                'created_at': m.created_at,
-            })
+        messages = [_message_payload(m, user_id) for m in reversed(messages_raw)]
 
     return JsonResponse({'messages': messages, 'has_more': len(messages_raw) == MAX_MESSAGES_PAGE})
 
@@ -523,18 +599,7 @@ def api_dm_poll(request, conversation_id):
                 db.add(WebDMReadState(conversation_id=convo_id, user_id=user_id, last_read_at=now))
             db.commit()
 
-        messages = []
-        for m in messages_raw:
-            is_mine = (m.sender_id == user_id)
-            messages.append({
-                'id': m.id,
-                'sender_id': m.sender_id,
-                'is_mine': is_mine,
-                'ciphertext': m.ciphertext_for_sender if is_mine else m.ciphertext_for_recipient,
-                'ephemeral_pubkey': m.ephemeral_pubkey,
-                'iv': m.iv_sender if is_mine else m.iv_recipient,
-                'created_at': m.created_at,
-            })
+        messages = [_message_payload(m, user_id) for m in messages_raw]
 
     return JsonResponse({'messages': messages})
 
@@ -575,6 +640,7 @@ def messages_inbox(request):
     return render(request, 'questlog_web/messages.html', {
         'page_title': 'Messages',
         'web_user': request.web_user,
+        'dm_optional_e2ee': True,
     })
 
 
@@ -610,6 +676,7 @@ def messages_thread(request, conversation_id):
         'conversation_id': convo_id,
         'other_user': other_data,
         'web_user': request.web_user,
+        'dm_optional_e2ee': True,
     })
 
 
@@ -628,6 +695,8 @@ def messages_new(request, to_user_id):
             return redirect('questlog_web_messages')
 
         if is_blocked(db, user_id, target_id):
+            return redirect('questlog_web_messages')
+        if not _are_friends(db, user_id, target_id):
             return redirect('questlog_web_messages')
 
         convo, _ = _get_or_create_conversation(db, user_id, target_id)

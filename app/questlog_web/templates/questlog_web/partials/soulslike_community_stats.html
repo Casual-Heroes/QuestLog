@@ -1,0 +1,61 @@
+<section aria-labelledby="community-pulse-title" data-community-stats data-stats-scope="{{ stats_scope|default:'all' }}">
+  <div class="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+    <div>
+      <p class="text-[11px] font-bold uppercase tracking-[.18em] text-emerald-400">Across QuestLog</p>
+      <h2 id="community-pulse-title" class="mt-1 text-2xl font-black text-white">Community at a glance</h2>
+    </div>
+    {% if show_stats_filter %}
+    <label class="flex items-center gap-2 text-xs text-gray-500">
+      <span>Show activity for</span>
+      <select data-stats-filter class="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs text-gray-200 outline-none focus:border-amber-500">
+        <option value="all">All live games</option>
+        <option value="elden_ring">Elden Ring</option>
+        <option value="err">Elden Ring Reforged</option>
+      </select>
+    </label>
+    {% else %}
+    <p class="text-xs font-bold {% if is_err %}text-violet-300{% else %}text-amber-300{% endif %}">{{ game_profile.name }} activity</p>
+    {% endif %}
+  </div>
+  <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
+    <div class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 text-center"><div data-stat="total_runs" class="text-2xl font-black text-amber-400">{{ stats.total_runs }}</div><div class="mt-1 text-[10px] uppercase tracking-widest text-gray-500">Journeys</div></div>
+    <div class="rounded-xl border border-emerald-900/40 bg-neutral-900/60 p-4 text-center"><div data-stat="active_runs" class="text-2xl font-black text-emerald-400">{{ stats.active_runs }}</div><div class="mt-1 text-[10px] uppercase tracking-widest text-gray-500">Active now</div></div>
+    <div class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 text-center"><div data-stat="total_deaths" class="text-2xl font-black text-red-400">{{ stats.total_deaths }}</div><div class="mt-1 text-[10px] uppercase tracking-widest text-gray-500">Deaths</div></div>
+    <div class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 text-center"><div data-stat="bosses_killed" class="text-2xl font-black text-orange-400">{{ stats.bosses_killed }}</div><div class="mt-1 text-[10px] uppercase tracking-widest text-gray-500">Bosses</div></div>
+    <div class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 text-center"><div data-stat="items_collected" class="text-2xl font-black text-cyan-400">{{ stats.items_collected }}</div><div class="mt-1 text-[10px] uppercase tracking-widest text-gray-500">Items Collected</div></div>
+    <div class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 text-center"><div data-stat="total_builds" class="text-2xl font-black text-indigo-400">{{ stats.total_builds }}</div><div class="mt-1 text-[10px] uppercase tracking-widest text-gray-500">Builds</div></div>
+    <div class="col-span-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 text-center sm:col-span-1"><div data-stat="leaderboard" class="text-2xl font-black text-purple-400">{{ stats.leaderboard }}</div><div class="mt-1 text-[10px] uppercase tracking-widest text-gray-500">Players ranked</div></div>
+  </div>
+  {% if show_stats_filter %}<p class="mt-3 text-right text-[11px] text-gray-600">No Rest for the Wicked activity will join these totals when its verified data integration is ready.</p>{% endif %}
+</section>
+
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  const section = document.querySelector('[data-community-stats]');
+  if (!section) return;
+  const filter = section.querySelector('[data-stats-filter]');
+
+  function loadStats(scope) {
+    fetch('/api/soulslike/hub-stats/?game=' + encodeURIComponent(scope), {
+      credentials: 'same-origin',
+      headers: { 'Accept': 'application/json' }
+    })
+      .then(function (response) {
+        if (!response.ok) throw new Error('Could not load community activity');
+        return response.json();
+      })
+      .then(function (data) {
+        Object.keys(data).forEach(function (key) {
+          const node = section.querySelector('[data-stat="' + key + '"]');
+          if (node) node.textContent = data[key];
+        });
+      })
+      .catch(function () {});
+  }
+
+  if (filter) {
+    filter.addEventListener('change', function () { loadStats(filter.value); });
+  }
+  loadStats(section.dataset.statsScope || 'all');
+}());
+</script>

@@ -1,0 +1,1245 @@
+{
+  "dataset": "remnant2_player_traits",
+  "schema_version": 1,
+  "game_id": "remnant-2",
+  "steam_build_id": "16320528",
+  "generated_at": "2026-09-04T22:03:20+00:00",
+  "genuine_trait_count": 42,
+  "traits": [
+    {
+      "id": "r2:gameplay:trait-affliction:e78dfca4",
+      "package": "/Game/World_DLC1/Items/Traits/Affliction/Trait_Affliction",
+      "internal_name": "Trait_Affliction",
+      "name": "Affliction",
+      "description": "Increases <span color=\"R=1.0,G=0.88,B=0.5\">STATUS</> effect duration against enemies.",
+      "tags": [
+        "Archetype Trait",
+        "ArchetypeTrait",
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/Systems/Entitlement_DLC1",
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Archetype_Card_Affliction",
+        "/Game/World_DLC1/Items/Traits/Affliction/Trait_Affliction_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_DLC1/Items/Traits/Affliction/Trait_Affliction.json",
+        "source_bytes": 14247,
+        "source_sha256": "bcb46ab277518135fe260d7144d09bf3dbab1a5f096b376bb03ef881a9f358db"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-ammoreserves:7de915f9",
+      "package": "/Game/World_Base/Items/Traits/Archetype/AmmoReserves/Trait_AmmoReserves",
+      "internal_name": "Trait_AmmoReserves",
+      "name": "Ammo Reserves",
+      "description": "Increases Max Ammo Reserves.\r\n\r\n<span color=\"R=1.0,G=0.88,B=0.5\">GUNSLINGER</> Archetype Trait.",
+      "tags": [
+        "Archetype Trait",
+        "ArchetypeTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Archetype_Card_AmmoReserves",
+        "/Game/World_Base/Items/Traits/Archetype/AmmoReserves/Trait_AmmoReserves_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Archetype/AmmoReserves/Trait_AmmoReserves.json",
+        "source_bytes": 7480,
+        "source_sha256": "bbd000df740d51ada6fc8d2db90448dbeaf5be1def627b88161b2152f072de1c"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-amplitude:6ccc54e2",
+      "package": "/Game/World_Base/Items/Traits/Archetype/Amplitude/Trait_Amplitude",
+      "internal_name": "Trait_Amplitude",
+      "name": "Amplitude",
+      "description": "Increases range of AOEs.",
+      "tags": [
+        "NonStarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Amplitude",
+        "/Game/World_Base/Items/Traits/Archetype/Amplitude/Trait_Amplitude_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Archetype/Amplitude/Trait_Amplitude.json",
+        "source_bytes": 8716,
+        "source_sha256": "30f1b2db18c82ef8a00794b8e307d14adefe79d4d772d8a5072ad472561f9633"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-arcanestrike:63e20926",
+      "package": "/Game/World_Base/Items/Traits/Core/ArcaneStrike/Trait_ArcaneStrike",
+      "internal_name": "Trait_ArcaneStrike",
+      "name": "Arcane Strike",
+      "description": "Increases Mod Power generation on Melee hits.",
+      "tags": [
+        "NonStarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_ArcaneStrike",
+        "/Game/World_Base/Items/Traits/Core/ArcaneStrike/Trait_ArcaneStrike_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/ArcaneStrike/Trait_ArcaneStrike.json",
+        "source_bytes": 16851,
+        "source_sha256": "b39ea7ff163ab4437ce18df817ea3d2ac816a0e9b4ec9e7b5e4f8e40cea93ced"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-barkskin:fd3c8596",
+      "package": "/Game/World_Base/Items/Traits/Core/Barkskin/Trait_Barkskin",
+      "internal_name": "Trait_Barkskin",
+      "name": "Barkskin",
+      "description": "Reduces ALL incoming damage.",
+      "tags": [
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Barkskin",
+        "/Game/World_Base/Items/Traits/Core/Barkskin/Trait_Barkskin_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Barkskin/Trait_Barkskin.json",
+        "source_bytes": 8653,
+        "source_sha256": "9edc837721c560af03291f6b1febc573af5c44f3d7bfc2444eead8ce1922bae0"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-barrier:e99ca47f",
+      "package": "/Game/World_DLC3/Items/Archetypes/Warden/Traits/Trait_Barrier",
+      "internal_name": "Trait_Barrier",
+      "name": "Barrier",
+      "description": "Increases outgoing shield efficacy.\r\n\r\n<span color=\"R=1.0,G=0.88,B=0.5\">WARDEN</> Archetype Trait.",
+      "tags": [
+        "Archetype Trait",
+        "ArchetypeTrait",
+        "NonStarterArchetype",
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10,
+        "Level": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/World_DLC3/Items/Archetypes/Warden/Traits/Trait_Barrier_Stats",
+        "/Game/World_DLC3/UI_Icons/UI_Icons_Traits/T_UI_Icon_Trait_Archetype_Card_Barrier"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_DLC3/Items/Archetypes/Warden/Traits/Trait_Barrier.json",
+        "source_bytes": 7452,
+        "source_sha256": "6da94f39b6c1ec6e6e279c9df8e7478418b246e2feb95caa432bc5e852c33c14"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-bloodbond:d11b7738",
+      "package": "/Game/World_Base/Items/Traits/Core/BloodBond/Trait_BloodBond",
+      "internal_name": "Trait_BloodBond",
+      "name": "Blood Bond",
+      "description": "Archetype Summons absorb a portion of damage taken by the Summoner.",
+      "tags": [
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_BloodBond",
+        "/Game/World_Base/Items/Traits/Core/BloodBond/Trait_BloodBond_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/BloodBond/Trait_BloodBond.json",
+        "source_bytes": 31111,
+        "source_sha256": "590cdb395e3d257ff142ec9c532f88449bee30b7acbed0d1483cefce3af643e6"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-bloodstream:fe64f8d0",
+      "package": "/Game/World_Base/Items/Traits/Core/Bloodstream/Trait_Bloodstream",
+      "internal_name": "Trait_Bloodstream",
+      "name": "Bloodstream",
+      "description": "Increases Grey Health Regeneration rate.",
+      "tags": [
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Bloodstream",
+        "/Game/World_Base/Items/Traits/Core/Bloodstream/Trait_Bloodstream_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Bloodstream/Trait_Bloodstream.json",
+        "source_bytes": 8748,
+        "source_sha256": "edd9dfa015cafa9fb6004e0a6640c2e3cd1600fce90891d7762553c5a66f8e62"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-chakra:f682e07f",
+      "package": "/Game/World_Base/Items/Traits/Core/Chakra/Trait_Chakra",
+      "internal_name": "Trait_Chakra",
+      "name": "Chakra",
+      "description": "Increases Mod Duration",
+      "tags": [
+        "NonStarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Chakra",
+        "/Game/World_Base/Items/Traits/Core/Chakra/Trait_Chakra_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Chakra/Trait_Chakra.json",
+        "source_bytes": 8357,
+        "source_sha256": "be023b1c12eb4962756aa1297b034d2afeda9a0eff49bf5a332f58c7a8d85919"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-darkpact:0e86e08f",
+      "package": "/Game/World_DLC1/Items/Traits/DarkPact/Trait_DarkPact",
+      "internal_name": "Trait_DarkPact",
+      "name": "Dark Pact",
+      "description": "Reduces Grey Health regeneration rate.",
+      "tags": [
+        "Archetype Trait",
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10,
+        "Level": 4
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/Systems/Entitlement_DLC1",
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/World_DLC1/Items/Traits/DarkPact/Trait_DarkPact_Stats",
+        "/Game/World_DLC1/UI_Icons/UI_Icons_Traits/T_UI_Icon_Trait_Card_DarkPact"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_DLC1/Items/Traits/DarkPact/Trait_DarkPact.json",
+        "source_bytes": 7193,
+        "source_sha256": "6851002e55b67c90344d20d14c4b6dacc64cd4fe4e9fe147df20aeb2da029e8f"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-endurance:100ce61c",
+      "package": "/Game/World_Base/Items/Traits/Core/Endurance/Trait_Endurance",
+      "internal_name": "Trait_Endurance",
+      "name": "Endurance",
+      "description": "Increases Max Stamina.",
+      "tags": [
+        "StarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Endurance",
+        "/Game/World_Base/Items/Traits/Core/Endurance/Trait_Endurance_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Endurance/Trait_Endurance.json",
+        "source_bytes": 8834,
+        "source_sha256": "55d8aecbcd5ccf89bb666d0957e69b3c4aed1fb720b060e8d598dc0507b5f4c9"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-expertise:34c2548f",
+      "package": "/Game/World_Base/Items/Traits/Core/Expertise/Trait_Expertise",
+      "internal_name": "Trait_Expertise",
+      "name": "Expertise",
+      "description": "Reduces base Skill cooldowns.",
+      "tags": [
+        "StarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Expertise",
+        "/Game/World_Base/Items/Traits/Core/Expertise/Trait_Expertise_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Expertise/Trait_Expertise.json",
+        "source_bytes": 9023,
+        "source_sha256": "c1cda3738f6edeee4a9c390dd8a68d6b8c5c3efdad074ef87444ab343e72c49b"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-fitness:a20c1277",
+      "package": "/Game/World_Base/Items/Traits/Core/Fitness/Trait_Fitness",
+      "internal_name": "Trait_Fitness",
+      "name": "Fitness",
+      "description": "Increases Distance of Evade and Combat Slide.",
+      "tags": [
+        "NonStarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Evader",
+        "/Game/World_Base/Items/Traits/Core/Fitness/Trait_Fitness_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Fitness/Trait_Fitness.json",
+        "source_bytes": 8632,
+        "source_sha256": "034387bf26fed140136cbd5fc7c99813e3d71acabe3325cd15049507c5b1abc1"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-flashcaster:ee4227da",
+      "package": "/Game/World_Base/Items/Traits/Archetype/FlashCaster/Trait_FlashCaster",
+      "internal_name": "Trait_FlashCaster",
+      "name": "Flash Caster",
+      "description": "Increases Mod & Skill Cast Speed.\r\n\r\n<span color=\"R=1.0,G=0.88,B=0.5\">ARCHON</> Archetype Trait.",
+      "tags": [
+        "Archetype Trait",
+        "ArchetypeTrait",
+        "NonStarterArchetype",
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Archetype_Card_FlashCaster",
+        "/Game/World_Base/Items/Traits/Archetype/FlashCaster/Trait_FlashCaster_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Archetype/FlashCaster/Trait_FlashCaster.json",
+        "source_bytes": 7522,
+        "source_sha256": "d96f31c235a730fdc7501aec97208a44b79ab2b1ed94b76dd2ed02538e263866"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-footwork:7ee3f4d3",
+      "package": "/Game/World_Base/Items/Traits/Core/Footwork/Trait_Footwork",
+      "internal_name": "Trait_Footwork",
+      "name": "Footwork",
+      "description": "Increases Aim Movement Speed",
+      "tags": [
+        "NonStarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Footwork",
+        "/Game/World_Base/Items/Traits/Core/Footwork/Trait_Footwork_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Footwork/Trait_Footwork.json",
+        "source_bytes": 8630,
+        "source_sha256": "6970408a8576191636bfb45f470e597c030a655583eb8f231f26bde799837461"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-fortify:fad73a6e",
+      "package": "/Game/World_Base/Items/Traits/Archetype/Fortify/Trait_Fortify",
+      "internal_name": "Trait_Fortify",
+      "name": "Fortify",
+      "description": "Increases Armor effectiveness.\r\n\r\n<span color=\"R=1.0,G=0.88,B=0.5\">ENGINEER</> Archetype Trait.",
+      "tags": [
+        "Archetype Trait",
+        "ArchetypeTrait",
+        "NonStarterArchetype",
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Archetype_Card_IronSkin",
+        "/Game/World_Base/Items/Traits/Archetype/Fortify/Trait_Fortify_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Archetype/Fortify/Trait_Fortify.json",
+        "source_bytes": 7424,
+        "source_sha256": "ba6509c70d8a7ea98b777ab9e313528f2392798029613fadc49bcb81308d4a5c"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-gifted:16ee9e54",
+      "package": "/Game/World_DLC2/Items/Archetypes/Invoker/PerksAndTraits/Trait_Gifted",
+      "internal_name": "Trait_Gifted",
+      "name": "Gifted",
+      "description": "Increases Skill Duration.\r\n\r\n<span color=\"R=1.0,G=0.88,B=0.5\">INVOKER</> Archetype Trait.",
+      "tags": [
+        "Archetype Trait",
+        "ArchetypeTrait",
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10,
+        "Level": 2
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/Systems/Entitlement_DLC2",
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/World_DLC2/Items/Archetypes/Invoker/PerksAndTraits/Trait_Gifted_Stats",
+        "/Game/World_DLC2/UI_Icons/UI_Icons_Traits/T_UI_Icon_Trait_Archetype_Card_Gifted"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_DLC2/Items/Archetypes/Invoker/PerksAndTraits/Trait_Gifted.json",
+        "source_bytes": 11920,
+        "source_sha256": "2f1cdfed358e5dead491581aca3ba25514ac98a7f49146d29f5c7accb143b27b"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-glutton:35aa7aa5",
+      "package": "/Game/World_Base/Items/Traits/Core/Glutton/Trait_Glutton",
+      "internal_name": "Trait_Glutton",
+      "name": "Glutton",
+      "description": "Increases Consumable Use Speed.",
+      "tags": [
+        "NonStarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Glutton",
+        "/Game/World_Base/Items/Traits/Core/Glutton/Trait_Glutton_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Glutton/Trait_Glutton.json",
+        "source_bytes": 8606,
+        "source_sha256": "cda4ba4bfd31fe7cb78983ffef5250645943041530fcac160a76e6394fa14843"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-handling:9fe1a6a1",
+      "package": "/Game/World_Base/Items/Traits/Core/Handling/Trait_Handling",
+      "internal_name": "Trait_Handling",
+      "name": "Handling",
+      "description": "Decreases Weapon Spread and Recoil",
+      "tags": [
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Handling",
+        "/Game/World_Base/Items/Traits/Core/Handling/Trait_Handling_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Handling/Trait_Handling.json",
+        "source_bytes": 6746,
+        "source_sha256": "67cfc42086f4de5a9c614a9df503929a649c75cf58519e9a28c06a252785934d"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-insight:efc544be",
+      "package": "/Game/World_DLC3/Items/Traits/Insight/Trait_Insight",
+      "internal_name": "Trait_Insight",
+      "name": "Insight",
+      "description": "Grants Passive Mod Generation.",
+      "tags": [
+        "Archetype Trait",
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10,
+        "Level": 4
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/Systems/Entitlement_DLC3",
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/World_DLC3/Items/Traits/Insight/Trait_Insight_Stats",
+        "/Game/World_DLC3/UI_Icons/UI_Icons_Traits/T_UI_Icon_Trait_Card_Insight"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_DLC3/Items/Traits/Insight/Trait_Insight.json",
+        "source_bytes": 6836,
+        "source_sha256": "f16f96decf4ccd30561b09c00f9e3145a2e9689f2f4a94096049df8e99926f53"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-kinship:63f9b1fd",
+      "package": "/Game/World_Base/Items/Traits/Archetype/Kinship/Trait_Kinship",
+      "internal_name": "Trait_Kinship",
+      "name": "Kinship",
+      "description": "Reduces Friendly Fire Damage Dealt and Received.\r\n\r\n<span color=\"R=1.0,G=0.88,B=0.5\">HANDLER</> Archetype Trait.",
+      "tags": [
+        "Archetype Trait",
+        "ArchetypeTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Archetype_Card_Kinship",
+        "/Game/World_Base/Items/Traits/Archetype/Kinship/Trait_KinshipNew_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Archetype/Kinship/Trait_Kinship.json",
+        "source_bytes": 15728,
+        "source_sha256": "438a14b8d8c6bc6a1b87e1af24e35644ad82cb3c04b9d701c0e537e752aa6a6f"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-leech:7208735d",
+      "package": "/Game/World_Base/Items/Traits/Core/Leech/Trait_Leech",
+      "internal_name": "Trait_Leech",
+      "name": "Leech",
+      "description": "Increases Lifesteal Efficacy.",
+      "tags": [
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Leech",
+        "/Game/World_Base/Items/Traits/Core/Leech/Trait_Leech_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Leech/Trait_Leech.json",
+        "source_bytes": 6136,
+        "source_sha256": "5a5567baa0ce8b768d7a6f77b9b35fb4c74735a684d3723ce0e35f42446bcec7"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-longshot:40f4de1f",
+      "package": "/Game/World_Base/Items/Traits/Archetype/Longshot/Trait_Longshot",
+      "internal_name": "Trait_Longshot",
+      "name": "Longshot",
+      "description": "Increases Ideal Range of firearms.\r\n\r\n<span color=\"R=1.0,G=0.88,B=0.5\">HUNTER</> Archetype Trait.",
+      "tags": [
+        "Archetype Trait",
+        "ArchetypeTrait",
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Archetype_Card_Longshot",
+        "/Game/World_Base/Items/Traits/Archetype/Longshot/Trait_Longshot_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Archetype/Longshot/Trait_Longshot.json",
+        "source_bytes": 7450,
+        "source_sha256": "fc6e4f2f517f9f812a9f9a20a4b66ef9331d64fd00c315f929167f1990d8b11f"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-perception:5bbc6ecb",
+      "package": "/Game/World_DLC3/Items/Traits/Perception/Trait_Perception",
+      "internal_name": "Trait_Perception",
+      "name": "Perception",
+      "description": "Increases SLOW and HASTE effectiveness.",
+      "tags": [
+        "Archetype Trait",
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10,
+        "Level": 4
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/Systems/Entitlement_DLC3",
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/World_DLC3/Items/Traits/Perception/Trait_Perception_Stats",
+        "/Game/World_DLC3/UI_Icons/UI_Icons_Traits/T_UI_Icon_Trait_Card_Perception"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_DLC3/Items/Traits/Perception/Trait_Perception.json",
+        "source_bytes": 7712,
+        "source_sha256": "91d1c48c747a63a0db47f32ec0e65237786e5d948affd389b6e8e2371cc5b9bc"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-potency:813c89d9",
+      "package": "/Game/World_Base/Items/Traits/Archetype/Potency/Trait_Potency",
+      "internal_name": "Trait_Potency",
+      "name": "Potency",
+      "description": "Increases Consumable duration.\r\n\r\n<span color=\"R=1.0,G=0.88,B=0.5\">ALCHEMIST</> Archetype Trait.",
+      "tags": [
+        "Archetype Trait",
+        "ArchetypeTrait",
+        "NonStarterArchetype",
+        "NonStarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10,
+        "Level": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Archetype_Card_Potency",
+        "/Game/World_Base/Items/Traits/Archetype/Potency/Trait_Potency_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Archetype/Potency/Trait_Potency.json",
+        "source_bytes": 7440,
+        "source_sha256": "59dddafe131f63edc460e848ed566323238447f437c99d5ff866ee6cb0fa1f35"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-preservation:fc77ec69",
+      "package": "/Game/World_DLC3/Items/Traits/Preservation/Trait_Preservation",
+      "internal_name": "Trait_Preservation",
+      "name": "Preservation",
+      "description": "Increases Shield Duration.",
+      "tags": [
+        "Archetype Trait",
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10,
+        "Level": 4
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/Systems/Entitlement_DLC3",
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/World_DLC3/Items/Traits/Preservation/Trait_Preservation_Stats",
+        "/Game/World_DLC3/UI_Icons/UI_Icons_Traits/T_UI_Icon_Trait_Card_Preservation"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_DLC3/Items/Traits/Preservation/Trait_Preservation.json",
+        "source_bytes": 7263,
+        "source_sha256": "91d0b6aa0e8e2a3cc6bbd1e6e9926503c6337832c6d809073744450b9d9e596c"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-recovery:0af74a5d",
+      "package": "/Game/World_Base/Items/Traits/Core/Recovery/Trait_Recovery",
+      "internal_name": "Trait_Recovery",
+      "name": "Recovery",
+      "description": "Increases Stamina Regen.",
+      "tags": [
+        "NonStarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Recovery",
+        "/Game/World_Base/Items/Traits/Core/Recovery/Trait_Recovery_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Recovery/Trait_Recovery.json",
+        "source_bytes": 8794,
+        "source_sha256": "7b579cb8226e1e281f02e37a99c20b7664ad79614fd969f11cdc596a6bc71566"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-regrowth:b44c2630",
+      "package": "/Game/World_Base/Items/Traits/Archetype/Regrowth/Trait_Regrowth",
+      "internal_name": "Trait_Regrowth",
+      "name": "Regrowth",
+      "description": "Increases Health Regen rate.",
+      "tags": [
+        "Archetype Trait",
+        "ArchetypeTrait",
+        "NonStarterArchetype",
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10,
+        "Level": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Regrowth"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Archetype/Regrowth/Trait_Regrowth.json",
+        "source_bytes": 21000,
+        "source_sha256": "ebe020924786f1ecd4da872347b5fc807195330708b2c22e779c7d79c305cb82"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-resolute:da6231a1",
+      "package": "/Game/World_DLC2/Items/Traits/Resolute/Trait_Resolute",
+      "internal_name": "Trait_Resolute",
+      "name": "Resolute",
+      "description": "Increases Hit Reaction Speed.",
+      "tags": [
+        "Archetype Trait",
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10,
+        "Level": 4
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/Systems/Entitlement_DLC2",
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/World_DLC1/UI_Icons/UI_Icons_Traits/T_UI_Icon_Trait_Card_Resolute",
+        "/Game/World_DLC2/Items/Traits/Resolute/Trait_Resolute_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_DLC2/Items/Traits/Resolute/Trait_Resolute.json",
+        "source_bytes": 6839,
+        "source_sha256": "7118e2a5635a5da60e0f715ae360bc15ad2debe6e4742b3eae870cd8793faf01"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-resonance:3da4c81b",
+      "package": "/Game/World_Base/Items/Traits/Core/Resonance/Trait_Resonance",
+      "internal_name": "Trait_Resonance",
+      "name": "Resonance",
+      "description": "Increases range of auras conjured from attacks and skills.",
+      "tags": [
+        "NonStarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Resonance",
+        "/Game/World_Base/Items/Traits/Core/Resonance/Trait_Resonance_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Resonance/Trait_Resonance.json",
+        "source_bytes": 9076,
+        "source_sha256": "fc9302db6a76c5604f9dc752461df3ad7529f1d667d01a4abfacb32d90d07596"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-revivalist:ac10bbee",
+      "package": "/Game/World_Base/Items/Traits/Core/Revivalist/Trait_Revivalist",
+      "internal_name": "Trait_Revivalist",
+      "name": "Revivalist",
+      "description": "Increases the speed of reviving and being revived.",
+      "tags": [
+        "NonStarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Revivalist",
+        "/Game/World_Base/Items/Traits/Core/Revivalist/Trait_Revivalist_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Revivalist/Trait_Revivalist.json",
+        "source_bytes": 8958,
+        "source_sha256": "a57b4b21ba2da33983905f2af624fc29ef857a5df7d360818d83788ab6ca2684"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-rugged:47ac3227",
+      "package": "/Game/World_Base/Items/Traits/Core/Rugged/Trait_Rugged",
+      "internal_name": "Trait_Rugged",
+      "name": "Rugged",
+      "description": "Increases the health of Archetype Summons.",
+      "tags": [
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Archetype_Card_SummonVigor",
+        "/Game/World_Base/Items/Traits/Core/Rugged/Trait_Rugged_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Rugged/Trait_Rugged.json",
+        "source_bytes": 8632,
+        "source_sha256": "bba4a7135d866f0772b409c4879a4d6ad809060142b6daaa71d928fe5c357cca"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-scholar:f28e0507",
+      "package": "/Game/World_Base/Items/Traits/Core/Scholar/Trait_Scholar",
+      "internal_name": "Trait_Scholar",
+      "name": "Scholar",
+      "description": "Increases EXP from Kills",
+      "tags": [
+        "NonStarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_ElderKnowledge",
+        "/Game/World_Base/Items/Traits/Core/Scholar/Trait_Scholar_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Scholar/Trait_Scholar.json",
+        "source_bytes": 8405,
+        "source_sha256": "097341d5a174e70da0df12cecd3a58a69b652bb0d019a0fa9bce6dabf287d977"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-shadeskin:83c95c43",
+      "package": "/Game/World_Base/Items/Traits/Core/Shadeskin/Trait_Shadeskin",
+      "internal_name": "Trait_Shadeskin",
+      "name": "Shadeskin",
+      "description": "Increases Resistance to Elemental Damage..",
+      "tags": [
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_ShadeSkin",
+        "/Game/World_Base/Items/Traits/Core/Shadeskin/Trait_Shadeskin_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Shadeskin/Trait_Shadeskin.json",
+        "source_bytes": 8692,
+        "source_sha256": "8e9f0ed216050722247670c880bedb4edc27fc318a13e277f042d8939790d069"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-siphoner:6052dbb2",
+      "package": "/Game/World_Base/Items/Traits/Core/Siphoner/Trait_Siphoner",
+      "internal_name": "Trait_Siphoner",
+      "name": "Siphoner",
+      "description": "Increases Life Steal on all damage dealt.",
+      "tags": [
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Siphoner",
+        "/Game/World_Base/Items/Traits/Core/Siphoner/Trait_Siphoner_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Siphoner/Trait_Siphoner.json",
+        "source_bytes": 8679,
+        "source_sha256": "ce5d4cc762d1752899d4a8db6443c382cbf1b904e4a1acfa3853fe0533897577"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-spirit:a66f10bc",
+      "package": "/Game/World_Base/Items/Traits/Core/Spirit/Trait_Spirit",
+      "internal_name": "Trait_Spirit",
+      "name": "Spirit",
+      "description": "Increases Mod Power Generation.",
+      "tags": [
+        "StarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Spirit",
+        "/Game/World_Base/Items/Traits/Core/Spirit/Trait_Spirit_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Spirit/Trait_Spirit.json",
+        "source_bytes": 8762,
+        "source_sha256": "8f5ed8cb745bd8f65d6632949c8d46fcbed0ed14fa2f0edc23863b4f28ee352a"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-strongback:74eb34e1",
+      "package": "/Game/World_Base/Items/Traits/Archetype/StrongBack/Trait_StrongBack",
+      "internal_name": "Trait_StrongBack",
+      "name": "Strong Back",
+      "description": "Increases Dodge Weight Threshold.\r\n\r\n<span color=\"R=1.0,G=0.88,B=0.5\">CHALLENGER</> Archetype Trait.",
+      "tags": [
+        "Archetype Trait",
+        "ArchetypeTrait",
+        "NonStarterTrait",
+        "Trait",
+        "TraitLevel"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10,
+        "Level": 4
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_StrongBack",
+        "/Game/World_Base/Items/Traits/Archetype/StrongBack/Trait_StrongBack_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Archetype/StrongBack/Trait_StrongBack.json",
+        "source_bytes": 7473,
+        "source_sha256": "478616aa947703a70d65c569a8a3740580451e8b1bba4cdba7a10e2a34b65c2f"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-swiftness:a7ec57a0",
+      "package": "/Game/World_Base/Items/Traits/Archetype/Swiftness/Trait_Swiftness",
+      "internal_name": "Trait_Swiftness",
+      "name": "Swiftness",
+      "description": "Increases Jog and Sprint Movement Speed.\r\n\r\n<span color=\"R=1.0,G=0.88,B=0.5\">EXPLORER</> Archetype Trait.",
+      "tags": [
+        "Archetype Trait",
+        "ArchetypeTrait",
+        "NonStarterArchetype",
+        "NonStarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Archetype_Card_Swiftness",
+        "/Game/World_Base/Items/Traits/Archetype/Swiftness/Trait_Swiftness_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Archetype/Swiftness/Trait_Swiftness.json",
+        "source_bytes": 7467,
+        "source_sha256": "7d21b884c23a2da50557b0b15bfbc4e36b6255aefc8ae1a2d276b2c922447fe6"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-triage:338684ec",
+      "package": "/Game/World_Base/Items/Traits/Archetype/Triage/Trait_Triage",
+      "internal_name": "Trait_Triage",
+      "name": "Triage",
+      "description": "Increases Healing Effectiveness.\r\n\r\n<span color=\"R=1.0,G=0.88,B=0.5\">MEDIC</> Archetype Trait.",
+      "tags": [
+        "Archetype Trait",
+        "ArchetypeTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Archetype_Card_Triage",
+        "/Game/World_Base/Items/Traits/Archetype/Triage/Trait_Triage_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Archetype/Triage/Trait_Triage.json",
+        "source_bytes": 10379,
+        "source_sha256": "d15d8087566b3a9a32c293cc8eddf4351022c34cced2413e21365c15974db07a"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-untouchable:32c53841",
+      "package": "/Game/World_Base/Items/Traits/Archetype/Untouchable/Trait_Untouchable",
+      "internal_name": "Trait_Untouchable",
+      "name": "Untouchable",
+      "description": "Increases the invulnerability window for Evades and Combat Slide.\r\n\r\n<span color=\"R=1.0,G=0.88,B=0.5\">INVADER</> Archetype Trait.",
+      "tags": [
+        "Archetype Trait",
+        "ArchetypeTrait",
+        "NonStarterArchetype",
+        "NonStarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Core/T_UI_Icon_TraitCards",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Archetype_Card_EvadeWindow",
+        "/Game/World_Base/Items/Traits/Archetype/Untouchable/Trait_Untouchable_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Archetype/Untouchable/Trait_Untouchable.json",
+        "source_bytes": 7582,
+        "source_sha256": "73b6d20e8656aec04569716b59bfb54b7b1adf43e037ca3f0288964dc04e63b3"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-vigor:9c5975d7",
+      "package": "/Game/World_Base/Items/Traits/Core/Vigor/Trait_Vigor",
+      "internal_name": "Trait_Vigor",
+      "name": "Vigor",
+      "description": "Increases Max Health.",
+      "tags": [
+        "StarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_Vigor",
+        "/Game/World_Base/Items/Traits/Core/Vigor/Trait_Vigor_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Vigor/Trait_Vigor.json",
+        "source_bytes": 8712,
+        "source_sha256": "9fa47e2e3ca2f9eda424cb309d8b4ce6a7baa46e193601b67059b921eb477765"
+      }
+    },
+    {
+      "id": "r2:gameplay:trait-wayfarer:d787bdc2",
+      "package": "/Game/World_Base/Items/Traits/Core/Wayfarer/Trait_Wayfarer",
+      "internal_name": "Trait_Wayfarer",
+      "name": "Wayfarer",
+      "description": "Increases Environmental Movement Speed.",
+      "tags": [
+        "NonStarterTrait",
+        "Trait"
+      ],
+      "spendable": true,
+      "calculation_fields": {
+        "MaxLevel": 10
+      },
+      "row_handles": [],
+      "references": [
+        "/Game/_Core/TraitTypes/TraitType_Character",
+        "/Game/UI2/UI_Icons/UI_Icons_Traits/UI_Icons_Traits_Cards/T_UI_Icon_Trait_Card_WorldWalker",
+        "/Game/World_Base/Items/Traits/Core/Wayfarer/Trait_Wayfarer_Stats"
+      ],
+      "provenance": {
+        "source": "installed_game",
+        "source_file": "Remnant2/Content/World_Base/Items/Traits/Core/Wayfarer/Trait_Wayfarer.json",
+        "source_bytes": 8670,
+        "source_sha256": "a5e3808904de4e453492e9c5b58749fe6463f97e65812da7d60fd0d05ae8225b"
+      }
+    }
+  ],
+  "exclusions": {
+    "SkillTrait_*": "skill support records, never manually spendable"
+  },
+  "trait_budget": {
+    "manual_cap": null,
+    "status": "pending authoritative confirmation"
+  }
+}

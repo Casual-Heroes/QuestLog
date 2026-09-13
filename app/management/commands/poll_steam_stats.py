@@ -2,7 +2,7 @@
 Management command: poll_steam_stats
 Runs hourly (via cron). For each user who has opted in, fetches their
 latest Steam achievement count and/or hours played, computes deltas,
-and awards Hero Points accordingly.
+and awards QuestLog XP accordingly.
 
 Cron setup (run as www-data or the app user):
     0 * * * * /srv/ch-webserver/chwebsiteprj/bin/python /srv/ch-webserver/manage.py poll_steam_stats >> /srv/ch-webserver/logs/steam_poll.log 2>&1
@@ -24,7 +24,7 @@ STEAM_API_KEY = os.getenv('STEAM_API_KEY', '')
 
 
 class Command(BaseCommand):
-    help = 'Poll Steam API for opted-in users and award Hero Points for new achievements/hours.'
+    help = 'Poll Steam API for opted-in users and award QuestLog XP for new achievements/hours.'
 
     def handle(self, *args, **options):
         if not STEAM_API_KEY:
@@ -40,7 +40,7 @@ class Command(BaseCommand):
             ).all()
 
         self.stdout.write(f'Polling Steam stats for {len(users)} user(s)...')
-        total_hp = 0
+        total_xp = 0
 
         for user in users:
             try:
@@ -48,39 +48,73 @@ class Command(BaseCommand):
                 if not stats:
                     continue
 
+                # Read provider counters and close this session before calling
+                # award_xp(), which owns its own transaction.
                 with get_db_session() as db:
                     u = db.query(WebUser).filter_by(id=user.id).first()
                     if not u:
                         continue
+                    user_id = u.id
+                    username = u.username
+                    track_achievements = bool(u.track_achievements)
+                    track_hours = bool(u.track_hours_played)
+                    old_achievements = int(u.steam_achievements_total or 0)
+                    old_minutes = int(u.steam_hours_total or 0)
 
-                    # --- Achievements ---
-                    if u.track_achievements:
-                        new_total = stats['achievements_total']
-                        old_total = u.steam_achievements_total or 0
-                        delta = max(0, new_total - old_total)
-                        if delta > 0:
-                            u.steam_achievements_total = new_total
-                            db.commit()
-                            for _ in range(delta):
-                                pts = award_hero_points(u.id, 'steam_achievement', source='steam')
-                                total_hp += pts
-                            self.stdout.write(f'  {u.username}: +{delta} achievement(s), +{total_hp} XP')
+                new_achievements = int(stats['achievements_total'] or 0)
+                achievement_delta = max(0, new_achievements - old_achievements)
+                achievement_xp = 0
+                if track_achievements and achievement_delta:
+                    for achievement_total in range(
+                        old_achievements + 1, new_achievements + 1
+                    ):
+                        achievement_xp += award_hero_points(
+                            user_id,
+                            'steam_achievement',
+                            source='steam',
+                            ref_id=f'total:{achievement_total}',
+                        )
+                    total_xp += achievement_xp
+                    self.stdout.write(
+                        f'  {username}: +{achievement_delta} achievement(s), '
+                        f'+{achievement_xp} XP'
+                    )
 
-                    # --- Hours played ---
-                    if u.track_hours_played:
-                        new_minutes = stats['hours_total']
-                        old_minutes = u.steam_hours_total or 0
-                        # Award 1 HP per new hour (floor division of minutes)
-                        new_hours = new_minutes // 60
-                        old_hours = old_minutes // 60
-                        delta_hours = max(0, new_hours - old_hours)
-                        if delta_hours > 0:
-                            u.steam_hours_total = new_minutes
+                new_minutes = int(stats['hours_total'] or 0)
+                old_hours = old_minutes // 60
+                new_hours = new_minutes // 60
+                hours_delta = max(0, new_hours - old_hours)
+                hours_xp = 0
+                if track_hours and hours_delta:
+                    for total_hour in range(old_hours + 1, new_hours + 1):
+                        hours_xp += award_hero_points(
+                            user_id,
+                            'steam_hours',
+                            source='steam',
+                            ref_id=f'total-hour:{total_hour}',
+                        )
+                    total_xp += hours_xp
+                    self.stdout.write(
+                        f'  {username}: +{hours_delta}h played, +{hours_xp} XP'
+                    )
+
+                # Advance observed state only after durable awards were tried.
+                # The evidence refs make command retries safe.
+                if (track_achievements and achievement_delta) or (track_hours and hours_delta):
+                    with get_db_session() as db:
+                        current = db.query(WebUser).filter_by(id=user_id).first()
+                        if current:
+                            if track_achievements:
+                                current.steam_achievements_total = max(
+                                    int(current.steam_achievements_total or 0),
+                                    new_achievements,
+                                )
+                            if track_hours:
+                                current.steam_hours_total = max(
+                                    int(current.steam_hours_total or 0),
+                                    new_minutes,
+                                )
                             db.commit()
-                            pts = award_hero_points(u.id, 'steam_hours', source='steam',
-                                                    ref_id=str(delta_hours))
-                            total_hp += pts * delta_hours
-                            self.stdout.write(f'  {u.username}: +{delta_hours}h played, +{delta_hours} HP')
 
             except Exception as e:
                 logger.error(f'poll_steam_stats: error processing user {user.id}: {e}')
@@ -89,4 +123,4 @@ class Command(BaseCommand):
             # Rate limit - avoid hammering the Steam API
             time.sleep(0.5)
 
-        self.stdout.write(f'Done. Total HP awarded this run: {total_hp}')
+        self.stdout.write(f'Done. Total XP awarded this run: {total_xp}')

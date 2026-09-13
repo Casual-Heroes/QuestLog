@@ -26,6 +26,19 @@
     </div>
 
     <div id="questlog-create-actions" class="p-4 sm:p-5">
+      {% if web_user.is_admin %}
+      <a href="{% url 'questlog_web_whats_new' %}?compose=1"
+         class="group mb-3 flex w-full items-center gap-4 rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-950/50 to-neutral-950 p-4 text-left transition hover:border-amber-400/60 hover:bg-amber-950">
+        <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+          <i class="fas fa-bullhorn"></i>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block font-bold text-white">Announcement</span>
+          <span class="mt-0.5 block text-sm text-gray-400">Publish an update to What’s New.</span>
+        </span>
+        <i class="fas fa-chevron-right text-xs text-gray-600 transition group-hover:text-amber-300"></i>
+      </a>
+      {% endif %}
       <button type="button" data-questlog-create-post
               class="group mb-3 flex w-full items-center gap-4 rounded-2xl border border-indigo-500/30 bg-gradient-to-r from-indigo-950/70 to-neutral-950 p-4 text-left transition hover:border-indigo-400/60 hover:bg-indigo-950">
         <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-300">
@@ -94,7 +107,7 @@
         <label for="questlog-global-post-content" class="sr-only">Post content</label>
         <textarea id="questlog-global-post-content"
                   rows="3"
-                  maxlength="{% if web_user.is_admin %}6000{% elif web_user.is_hero %}4000{% elif web_user.legacy_tier >= 3 %}2000{% else %}1000{% endif %}"
+                  maxlength="{{ web_user.post_character_limit|default:1000 }}"
                   placeholder="What are you playing? Share a moment, paste a link, or paste an image."
                   class="min-h-24 w-full resize-none overflow-hidden border-0 bg-transparent pt-1 text-sm leading-relaxed text-white placeholder-gray-500 focus:outline-none focus:ring-0"></textarea>
       </div>
@@ -128,7 +141,7 @@
             <button id="questlog-global-game-toggle" type="button" class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-gray-500 hover:bg-neutral-800 hover:text-indigo-400">
               <i class="fas fa-gamepad"></i><span>Game</span>
             </button>
-            <span id="questlog-global-post-count" class="ml-1 text-[10px] text-gray-600">0/{% if web_user.is_admin %}6000{% elif web_user.is_hero %}4000{% elif web_user.legacy_tier >= 3 %}2000{% else %}1000{% endif %}</span>
+            <span id="questlog-global-post-count" class="ml-1 text-[10px] text-gray-600">0/{{ web_user.post_character_limit|default:1000 }}</span>
           </div>
 
           <div class="flex items-center justify-between gap-3 sm:justify-end">
@@ -168,7 +181,7 @@
           <label for="questlog-global-game-search" class="sr-only">Search for a game to tag</label>
           <input type="text" id="questlog-global-game-search" placeholder="Search for a game to tag..."
                  class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-indigo-500 focus:outline-none">
-          <div id="questlog-global-game-results" class="absolute left-0 right-0 top-full z-50 mt-1 hidden max-h-60 overflow-y-auto rounded-xl border border-neutral-700 bg-neutral-900 p-1 shadow-2xl"></div>
+          <div id="questlog-global-game-results" class="mt-1 hidden max-h-60 overflow-y-auto rounded-xl border border-neutral-700 bg-neutral-900 p-1 shadow-2xl"></div>
         </div>
       </div>
     </form>

@@ -1,0 +1,930 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}{{ boss.name }} Matchup | {{ database_game_label }} Database | QuestLog{% endblock %}
+{% block og_title %}{{ boss.name }} Matchup | QuestLog{% endblock %}
+{% block og_description %}Defenses, status thresholds, and build-aware weapon comparisons for {{ boss.name }}.{% endblock %}
+
+{% block extra_css %}
+<style nonce="{{ request.csp_nonce }}">
+.gbd-shell{color:var(--ql-text-primary);background:radial-gradient(circle at 80% 0,rgba(239,68,68,.08),transparent 28%),#0a0a0a;min-height:calc(100vh - 64px)}
+.gbd-panel{background:linear-gradient(145deg,rgba(23,23,23,.98),rgba(5,5,5,.98))}
+.gbd-table{border-collapse:separate;border-spacing:0}
+.gbd-table th{position:sticky;top:0;z-index:2;background:#111}
+.gbd-affinity summary{cursor:pointer;list-style:none}
+.gbd-affinity summary::-webkit-details-marker{display:none}
+.gbd-affinity[open] summary{color:#67e8f9}
+.gbd-affinity[open] .gbd-affinity-plus{transform:rotate(45deg)}
+.gbd-affinity-plus{display:inline-block;transition:transform .15s ease}
+.gbd-shell .gbd-label{color:var(--ql-text-metadata)!important}
+.gbd-shell .gbd-copy{color:var(--ql-text-secondary)!important}
+.gbd-shell .gbd-copy-strong{color:var(--ql-text-primary)!important}
+.gbd-shell .gbd-accent{color:#70b4bc!important}
+.gbd-shell .gbd-result{color:#5fbe9d!important}
+/* Matchup calculations must remain readable at normal desktop zoom. Keep this
+   scoped to the boss detail page so other builders retain their own density. */
+.gbd-shell .text-\[8px\]{font-size:10px!important}
+.gbd-shell .text-\[9px\]{font-size:11px!important}
+.gbd-shell .text-\[10px\]{font-size:12px!important}
+.gbd-affinity-scroll{max-height:28rem;overflow-x:auto;overflow-y:auto;overscroll-behavior:contain}
+.gbd-affinity-table{table-layout:fixed}
+.gbd-affinity-table col:nth-child(1){width:18%}
+.gbd-affinity-table col:nth-child(2){width:16%}
+.gbd-affinity-table col:nth-child(3){width:12%}
+.gbd-affinity-table col:nth-child(4){width:38%}
+.gbd-affinity-table col:nth-child(5){width:16%}
+.gbd-affinity-table th{color:var(--ql-text-metadata)!important;background:#141619}
+.gbd-affinity-table tbody tr{background:#0d0f11}
+.gbd-affinity-table tbody tr:nth-child(even){background:#111316}
+.gbd-affinity-table tbody tr.gbd-affinity-selected{background:#102024}
+.gbd-lane{background:#0d0f11;border:1px solid #272a2f}
+.gbd-damage-meter{display:block;width:100%;height:.45rem;appearance:none;border:0;border-radius:999px;overflow:hidden;background:#24272c}
+.gbd-damage-meter::-webkit-progress-bar{background:#24272c}
+.gbd-damage-meter::-webkit-progress-value{background:#818793;border-radius:999px}
+.gbd-damage-meter::-moz-progress-bar{background:#818793;border-radius:999px}
+.gbd-damage-best::-webkit-progress-value{background:#69c9a8}
+.gbd-damage-best::-moz-progress-bar{background:#69c9a8}
+.gbd-damage-strong::-webkit-progress-value{background:#82cbd2}
+.gbd-damage-strong::-moz-progress-bar{background:#82cbd2}
+.gbd-damage-reduced::-webkit-progress-value,.gbd-damage-poor::-webkit-progress-value{background:#bd8b68}
+.gbd-damage-reduced::-moz-progress-bar,.gbd-damage-poor::-moz-progress-bar{background:#bd8b68}
+.gbd-build-card>summary{list-style:none;cursor:pointer}
+.gbd-build-card>summary::-webkit-details-marker{display:none}
+.gbd-build-chevron{transition:transform .15s ease}
+.gbd-build-card[open] .gbd-build-chevron{transform:rotate(180deg)}
+#boss-saved-build-select,#matchup-upgrade-level{color-scheme:dark}
+#boss-saved-build-select option,#matchup-upgrade-level option{background:#171717;color:#f5f5f5}
+@media(max-width:767px){
+  .gbd-shell{overflow-x:hidden}
+  .gbd-shell h1{font-size:2rem;line-height:2.35rem;overflow-wrap:anywhere}
+  .gbd-shell h2{overflow-wrap:anywhere}
+  .gbd-header-actions,.gbd-header-actions>*{width:100%;min-width:0}
+  .gbd-header-actions a{text-align:center}
+  .gbd-wide{display:none}
+  #against-build{padding:1rem}
+  #boss-matchup-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #boss-matchup-form>label,#boss-matchup-form>button{grid-column:1/-1}
+  #boss-matchup-form>label:has(input[type="number"]){grid-column:auto}
+  #boss-matchup-form input,#boss-matchup-form select{min-width:0;font-size:16px}
+  .gbd-matchup-wrap{overflow:visible;border:0;background:transparent}
+  .gbd-matchup-table{display:block;width:100%;min-width:0!important}
+  .gbd-matchup-table>colgroup,.gbd-matchup-table>thead{display:none}
+  .gbd-matchup-table>tbody{display:grid;width:100%;gap:.75rem}
+  .gbd-matchup-table>tbody>tr{display:block;width:100%;overflow:hidden;border:1px solid #262626;border-radius:.8rem;background:rgba(10,10,10,.82)}
+  .gbd-matchup-table>tbody>tr[hidden]{display:none!important}
+  .gbd-matchup-table>tbody>tr>td{display:block;width:100%;min-width:0;padding:.8rem!important;border:0!important;overflow-wrap:anywhere}
+  .gbd-matchup-table>tbody>tr>td:not(:first-child){border-top:1px solid #262626!important}
+  .gbd-matchup-table>tbody>tr>td::before,.gbd-affinity-table td::before{display:block;margin-bottom:.25rem;color:var(--ql-text-metadata);font-size:.75rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+  .gbd-matchup-table>tbody>tr>td:nth-child(1)::before{content:"Rank"}
+  .gbd-matchup-table>tbody>tr>td:nth-child(2)::before{content:"Weapon"}
+  .gbd-matchup-table>tbody>tr>td:nth-child(3)::before{content:"Weapon path"}
+  .gbd-matchup-table>tbody>tr>td:nth-child(4)::before{content:"Normalized damage"}
+  .gbd-matchup-table>tbody>tr>td:nth-child(5)::before{content:"Status"}
+  .gbd-matchup-table>tbody>tr>td[colspan]{padding:0!important;border:0!important}
+  .gbd-matchup-table>tbody>tr>td[colspan]::before{content:none}
+  .gbd-affinity-scroll{max-height:none;overflow:visible;border:0}
+  .gbd-affinity-table{display:block;width:100%;min-width:0!important;table-layout:auto}
+  .gbd-affinity-table colgroup,.gbd-affinity-table thead{display:none}
+  .gbd-affinity-table tbody{display:grid;gap:.65rem}
+  .gbd-affinity-table tr{display:block!important;overflow:hidden;border:1px solid #262626;border-radius:.7rem}
+  .gbd-affinity-table td{display:block;width:100%;min-width:0;padding:.7rem!important;border:0!important;overflow-wrap:anywhere}
+  .gbd-affinity-table td+td{border-top:1px solid #262626!important}
+  .gbd-affinity-table td:nth-child(1)::before{content:"Affinity"}
+  .gbd-affinity-table td:nth-child(2)::before{content:"Normalized damage"}
+  .gbd-affinity-table td:nth-child(3)::before{content:"Damage by type"}
+  .gbd-affinity-table td:nth-child(4)::before{content:"Status"}
+  .gbd-affinity-table td:nth-child(5)::before{content:"Difference"}
+}
+</style>
+{% endblock %}
+
+{% block web_content %}
+<div id="boss-database-detail" class="gbd-shell" data-game="{{ database_game }}" data-boss-key="{{ boss_key }}" data-build-token="{{ database_build_token }}" data-weapon-scope="{{ weapon_scope }}" data-affinity-scope="{{ affinity_scope }}" data-combat-profile-complete="{% if combat_profile_complete is not False and boss.stance < 999 %}1{% else %}0{% endif %}">
+  <header class="border-b border-neutral-800">
+    <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <nav class="flex flex-wrap items-center gap-2 text-xs font-bold text-neutral-400" aria-label="Breadcrumb">
+        <a href="{% url 'questlog_web_soulslike' %}" class="hover:text-white">SoulsLike Hub</a><span>/</span>
+        <a href="{{ database_base_url }}?category=bosses{% if database_build_token %}&amp;build={{ database_build_token }}{% endif %}" class="hover:text-white">{{ database_game_label }} Bosses</a><span>/</span>
+        <span class="text-neutral-200">{{ boss.name }}</span>
+      </nav>
+      <div class="mt-6 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-[.2em] text-red-300">Boss matchup</p>
+          <h1 class="mt-2 text-4xl font-black text-white sm:text-5xl">{{ boss.name }}</h1>
+          <p class="mt-3 max-w-3xl text-sm leading-7 text-neutral-300">Compare this encounter’s defenses and status thresholds, then test weapons against the fight.</p>
+        </div>
+        <div class="gbd-header-actions flex flex-wrap gap-2">
+          {% include "questlog_web/partials/soulslike_database_game_switcher.html" %}
+          <a href="{{ database_base_url }}?category=bosses{% if database_build_token %}&amp;build={{ database_build_token }}{% endif %}" class="rounded-lg border border-neutral-600 bg-neutral-900 px-4 py-2.5 text-xs font-black text-white hover:border-cyan-500">All Bosses</a>
+          <a href="#against-build" class="rounded-lg border border-violet-700 bg-violet-950/35 px-4 py-2.5 text-xs font-black text-violet-200 hover:border-violet-400">{% if database_build_token %}View Build Matchup{% else %}Choose Saved Build{% endif %}</a>
+          <a href="{% url 'questlog_web_soulslike_builder' %}?game={{ database_game }}&amp;boss={{ boss_key|urlencode }}{% if database_build_token %}&amp;load={{ database_build_token }}{% endif %}" class="rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-black hover:bg-amber-400">Compare in Build Planner</a>
+        </div>
+      </div>
+      <p class="mt-5 text-xs text-neutral-400">Game version {{ regulation_version }}</p>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    {% if combat_profile_complete is False or boss.stance >= 999 %}<section class="mb-6 rounded-2xl border border-amber-800/70 bg-amber-950/20 p-5" role="status"><p class="text-sm font-bold text-amber-200">Detailed combat stats are unavailable for this encounter.</p></section>{% endif %}
+    <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Boss combat summary">
+      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-neutral-400">{% if journey_cycle.cycle %}NG+{{ journey_cycle.cycle }} base HP{% else %}New Game base HP{% endif %}</p><strong class="mt-2 block text-3xl text-white">{{ boss.hp }}</strong>{% if boss.area_scaling.area_scaled_hp is not None %}<div class="mt-4 border-t border-neutral-800 pt-4"><p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">Area-scaled HP</p><strong class="mt-1 block text-2xl text-emerald-200">{{ boss.area_scaling.area_scaled_hp }}</strong><p class="mt-1 text-xs text-neutral-300">Includes area and {% if journey_cycle.cycle %}NG+{{ journey_cycle.cycle }}{% else %}New Game{% endif %} scaling</p></div>{% endif %}</article>
+      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-neutral-400">Stance</p>{% if combat_profile_complete is not False and boss.stance < 999 %}<strong class="mt-2 block text-3xl text-white">{{ boss.stance|floatformat:-1 }}</strong>{% else %}<strong class="mt-2 block text-xl text-amber-200">N/A</strong>{% endif %}</article>
+      {% if combat_profile_complete is not False and boss.stance < 999 %}<article class="gbd-panel rounded-2xl border border-emerald-900/70 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">{{ best_damage_heading }}</p><strong class="gbd-copy-strong mt-2 block text-2xl">{{ best_damage_label }}</strong><p class="gbd-copy mt-2 text-xs">{{ best_damage_summary }} · {{ best_damage_multiplier_label }} damage{% if best_damage_tied %} · tied{% endif %}</p></article>
+      <article class="gbd-panel rounded-2xl border border-red-900/70 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-red-300">Most resistant lane{{ worst_damage_tied|yesno:'s,' }}</p><strong class="gbd-copy-strong mt-2 block text-2xl">{{ worst_damage_label }}</strong><p class="gbd-copy mt-2 text-xs">{{ worst_damage_row.response_label }} · {{ worst_damage_row.multiplier_label }} damage before flat defense{% if worst_damage_tied %} · tied{% endif %}</p></article>{% else %}
+      <article class="gbd-panel rounded-2xl border border-amber-900/70 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-amber-300">Damage defenses</p><strong class="mt-2 block text-xl text-amber-200">Encounter scaling required</strong><p class="mt-2 text-xs leading-5 text-neutral-400">Raw zeroes are not treated as neutral defenses.</p></article>
+      <article class="gbd-panel rounded-2xl border border-amber-900/70 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-amber-300">Status</p><strong class="mt-2 block text-xl text-amber-200">Data unavailable</strong><p class="mt-2 text-xs leading-5 text-neutral-400">This encounter needs scaling before status buildup can be shown.</p></article>{% endif %}
+    </section>
+
+    {% include "questlog_web/_game_agent_boss_chat.html" %}
+
+    <section class="mt-6 grid gap-5 lg:grid-cols-[1.25fr_.75fr]">
+      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5 sm:p-6">
+        <p class="text-[10px] font-black uppercase tracking-[.18em] text-emerald-300">Strengths and weaknesses</p>
+        <h2 class="mt-2 text-2xl font-black text-white">Where damage gets through</h2>
+        {% if combat_profile_complete is not False and boss.stance < 999 %}<p class="gbd-copy mt-2 text-sm leading-6">Weak means bonus damage. Neutral means no change. Resists means reduced damage.</p>
+        <div class="mt-5 space-y-2">
+          {% for row in damage_rows %}<div class="gbd-lane grid items-center gap-3 rounded-xl px-4 py-3 sm:grid-cols-[9rem_1fr_7rem]"><div><strong class="gbd-copy-strong block text-sm">{{ row.label }}</strong><span class="gbd-label mt-1 block text-xs">{{ row.rating }}</span></div><div><div class="mb-2 flex items-center justify-between gap-3 text-xs"><span class="gbd-label">{{ row.response_detail }}</span>{% if row.gap_from_best %}<span class="gbd-label">{{ row.gap_from_best|floatformat:-1 }} points behind best</span>{% else %}<span class="gbd-result">Best multiplier</span>{% endif %}</div><progress class="gbd-damage-meter gbd-damage-{{ row.rating_key }}" max="{{ row.meter_max }}" value="{{ row.meter_value }}">{{ row.multiplier_label }}</progress></div><div class="sm:text-right"><strong class="gbd-result block text-xl">{{ row.multiplier_label }}</strong><span class="gbd-label text-xs">damage multiplier</span></div></div>{% endfor %}
+        </div>
+        <p class="gbd-label mt-4 text-xs leading-5">Physical, Strike, Slash, and Pierce are separate attack types and are ranked alongside Magic, Fire, Lightning, and Holy.</p>{% else %}<div class="mt-5 rounded-xl border border-amber-900/60 bg-amber-950/15 p-4 text-sm leading-6 text-neutral-200">No damage weakness is asserted for this encounter until its character and area scaling can be applied.</div>{% endif %}
+      </article>
+
+      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5 sm:p-6">
+        <p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-300">Status plan</p>
+        <h2 class="mt-2 text-2xl font-black text-white">What can proc</h2>
+        {% if combat_profile_complete is not False and boss.stance < 999 %}<p class="mt-2 text-sm leading-6 text-neutral-300">These are this boss’s resistance thresholds, including the regulation correction applied after every proc. The 6th+ value is the cap. With a saved build, exact light, heavy, jump, skill, and spell counts appear on the equipped weapon cards below.</p>
+        <div class="mt-5 space-y-2">{% for row in status_rows %}<div class="rounded-xl border {% if row.immune %}border-red-900/70 bg-red-950/15{% else %}border-neutral-800 bg-neutral-950{% endif %} px-4 py-3"><div class="flex items-center justify-between gap-3"><strong class="text-sm text-white">{{ row.label }}</strong>{% if row.immune %}<span class="text-xs font-black text-red-300">Immune</span>{% else %}<span class="text-xs font-black text-cyan-200">1st proc: {{ row.threshold_display }} buildup</span>{% endif %}</div>{% if row.later_procs %}<div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-neutral-800 pt-2 text-[10px] leading-4 text-neutral-400">{% for proc in row.later_procs %}<span><strong class="text-neutral-200">{{ proc.label }}:</strong> {{ proc.threshold }} <span class="text-cyan-300">(+{{ proc.increase }})</span></span>{% endfor %}</div>{% endif %}</div>{% endfor %}</div>{% else %}<div class="mt-5 rounded-xl border border-amber-900/60 bg-amber-950/15 p-4 text-sm leading-6 text-neutral-200">Status buildup is unavailable until this encounter’s scaling is known.</div>{% endif %}
+      </article>
+    </section>
+
+    <section id="against-build" class="mt-6 scroll-mt-20 rounded-2xl border border-violet-800/60 bg-violet-950/15 p-5 sm:p-6" aria-labelledby="against-build-title">
+      {% if combat_profile_complete is False or boss.stance >= 999 %}<div class="mb-5 rounded-xl border border-amber-800/60 bg-amber-950/15 px-4 py-3 text-xs leading-5 text-neutral-200">Boss defense values are unavailable, so these results are not an encounter damage ranking.</div>{% endif %}
+      {% if web_user %}
+      <div class="mb-5 flex flex-col gap-3 rounded-xl border border-violet-700/40 bg-neutral-950/55 p-4 sm:flex-row sm:items-end sm:justify-between">
+        <div><p class="text-[10px] font-black uppercase tracking-[.16em] text-violet-300">Use my saved build</p><p class="mt-1 text-sm text-neutral-300">Choose a build to score its actual equipped weapon levels and affinities against this boss.</p></div>
+        <label class="w-full min-w-0 sm:w-auto sm:min-w-64"><span class="sr-only">Saved build</span><select id="boss-saved-build-select" class="w-full min-w-0 rounded-lg border border-violet-700/60 bg-neutral-950 px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-violet-400"><option value="">Loading saved builds…</option></select></label>
+      </div>
+      {% elif not database_build_token %}
+      <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-neutral-950/55 p-4"><p class="text-sm text-neutral-300">Sign in to choose one of your saved builds, or open the planner and bring a build back here.</p><a href="/login/?next={{ request.get_full_path|urlencode }}" class="rounded-lg border border-violet-700 px-4 py-2 text-xs font-black text-violet-200 hover:border-violet-400">Sign in to choose a build</a></div>
+      {% endif %}
+      <div>
+        <div class="max-w-4xl"><p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-300">Build matchup playground</p><h2 id="against-build-title" class="mt-2 text-2xl font-black text-white">{% if affinity_scope == 'best' %}Best {{ weapon_scope }} weapons for these attributes{% else %}Best {{ affinity_scope }} {{ weapon_scope }} weapons for these attributes{% endif %}</h2><p id="matchup-context" class="mt-2 text-sm leading-5 text-neutral-300">{% if comparison_upgrade == 'equipped' %}{{ weapon_scope|title }} weapons matched to your equipped progress{% elif comparison_upgrade == 'maximum' %}Maximum-upgrade {{ weapon_scope }} weapons{% elif upgrade_material == 'all' %}{{ weapon_scope|title }} weapons at equal progress: Smithing +{{ comparison_upgrade }} and Somber +{{ comparison_upgrade_somber }}{% else %}{{ weapon_scope|title }} weapons at +{{ comparison_upgrade }}{% endif %}, ranked after this boss’s defenses{% if affinity_scope != 'best' %} with the {{ affinity_scope }} affinity{% endif %}.</p></div>
+        <form id="boss-matchup-form" method="get" action="#against-build" class="mt-5">
+          <input type="hidden" name="game" value="{{ database_game }}">{% if database_build_token %}<input type="hidden" name="build" value="{{ database_build_token }}"><input type="hidden" id="matchup-physick-active-input" name="physick_active" value="0">{% endif %}
+          <label class="mb-2 block max-w-xs rounded-lg border border-amber-800/60 bg-amber-950/15 p-2"><span class="block text-[10px] font-black uppercase tracking-wider text-amber-300">Journey cycle</span><select id="matchup-ng-plus" name="ng_plus" class="ql-copy-primary mt-1 w-full bg-neutral-950 text-sm font-black outline-none">{% for level in journey_cycle_levels %}<option value="{{ level }}"{% if journey_cycle.cycle == level %} selected{% endif %}>{% if level == 0 %}New Game{% else %}NG+{{ level }}{% endif %}</option>{% endfor %}</select></label>
+          <div class="grid grid-cols-4 gap-2 sm:grid-cols-8">
+            {% if not database_build_token %}<label class="col-span-4 rounded-lg border border-emerald-900/70 bg-emerald-950/15 p-2 sm:col-span-8"><span class="block text-[8px] font-black uppercase tracking-wider text-emerald-300">Character assumption</span><select id="matchup-stat-preset" name="stat_preset" class="ql-copy-primary mt-1 w-full bg-neutral-950 text-xs font-black outline-none">{% for choice in stat_preset_choices %}<option value="{{ choice.value }}" data-vigor="{{ choice.stats.vigor }}" data-mind="{{ choice.stats.mind }}" data-endurance="{{ choice.stats.endurance }}" data-strength="{{ choice.stats.strength }}" data-dexterity="{{ choice.stats.dexterity }}" data-intelligence="{{ choice.stats.intelligence }}" data-faith="{{ choice.stats.faith }}" data-arcane="{{ choice.stats.arcane }}"{% if stat_preset == choice.value %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}{% if stat_preset == 'custom' %}<option value="custom" selected>Custom attributes</option>{% endif %}</select><span class="mt-1 block text-[9px] leading-4 text-neutral-400">The winner depends on both the boss and these attributes. Choose Minimum-stat test only when you intentionally want all attributes at 10.</span></label>{% endif %}
+            {% for key, value in calculator_stats.items %}<label class="min-w-0 rounded-lg border border-neutral-700 bg-neutral-950 p-2"><span class="block text-[8px] font-black uppercase tracking-wider text-neutral-400">{{ key|slice:':3' }}</span><input type="number" name="{{ key }}" value="{{ value }}" min="1" max="99" class="ql-copy-primary mt-1 w-full bg-transparent text-sm font-black outline-none"></label>{% endfor %}
+          </div>
+          <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-12">
+          <label class="min-w-0 rounded-lg border border-neutral-700 bg-neutral-950 p-2 lg:col-span-3"><span class="block text-[8px] font-black uppercase tracking-wider text-neutral-400">Weapon role</span><select id="matchup-scope" name="scope" class="ql-copy-primary mt-1 w-full bg-neutral-950 text-xs font-black outline-none"><option value="melee"{% if weapon_scope == 'melee' %} selected{% endif %}>Melee</option><option value="ranged"{% if weapon_scope == 'ranged' %} selected{% endif %}>Ranged</option><option value="casting"{% if weapon_scope == 'casting' %} selected{% endif %}>Casting tools</option><option value="shields"{% if weapon_scope == 'shields' %} selected{% endif %}>Shields</option><option value="all"{% if weapon_scope == 'all' %} selected{% endif %}>All weapons</option></select></label>
+          <label class="min-w-0 rounded-lg border border-neutral-700 bg-neutral-950 p-2 lg:col-span-3"><span class="block text-[8px] font-black uppercase tracking-wider text-neutral-400">Weapon type</span><select id="matchup-weapon-type" name="weapon_type" class="ql-copy-primary mt-1 w-full bg-neutral-950 text-xs font-black outline-none"><option value="all">All {{ weapon_scope }} types</option>{% for option in weapon_type_choices %}<option value="{{ option.value }}"{% if weapon_type_scope == option.value %} selected{% endif %}>{{ option.label }}</option>{% endfor %}</select></label>
+          <label class="min-w-0 rounded-lg border border-neutral-700 bg-neutral-950 p-2 sm:col-span-2 lg:col-span-6"><span class="block text-[8px] font-black uppercase tracking-wider text-neutral-400">Find a weapon</span><input id="matchup-weapon-query" name="weapon_query" value="{{ weapon_query }}" maxlength="100" placeholder="Any weapon, e.g. Katana or Greatsword" class="ql-copy-primary mt-1 w-full bg-transparent text-xs font-black outline-none"></label>
+          <label class="min-w-0 rounded-lg border border-neutral-700 bg-neutral-950 p-2 lg:col-span-3"><span class="block text-[8px] font-black uppercase tracking-wider text-neutral-400">{% if database_build_token %}Alternative affinity{% else %}Affinity{% endif %}</span><select id="matchup-affinity" name="affinity" class="ql-copy-primary mt-1 w-full bg-neutral-950 text-xs font-black outline-none"><option value="best"{% if affinity_scope == 'best' %} selected{% endif %}>Best available (complete hit)</option>{% for affinity in affinity_choices %}<option value="{{ affinity }}"{% if affinity_scope == affinity %} selected{% endif %}>{{ affinity }}</option>{% endfor %}</select></label>
+          <label class="min-w-0 rounded-lg border border-neutral-700 bg-neutral-950 p-2 lg:col-span-3"><span class="block text-[8px] font-black uppercase tracking-wider text-neutral-400">Upgrade material</span><select id="matchup-upgrade-material" name="upgrade_material" class="ql-copy-primary mt-1 w-full bg-neutral-950 text-xs font-black outline-none"><option value="all"{% if upgrade_material == 'all' %} selected{% endif %}>All weapons</option><option value="smithing"{% if upgrade_material == 'smithing' %} selected{% endif %}>Smithing Stone (+0–25)</option><option value="somber"{% if upgrade_material == 'somber' %} selected{% endif %}>Somber Smithing Stone (+0–10)</option></select></label>
+          <label class="min-w-0 rounded-lg border border-neutral-700 bg-neutral-950 p-2 lg:col-span-4"><span class="block text-[8px] font-black uppercase tracking-wider text-neutral-400">Starting weapon levels</span><select id="matchup-upgrade-level" name="upgrade" class="ql-copy-primary mt-1 w-full bg-neutral-950 text-xs font-black outline-none">{% if database_build_token %}<option value="equipped"{% if comparison_upgrade == 'equipped' %} selected{% endif %}>Use my equipped progress</option>{% endif %}<option value="maximum"{% if comparison_upgrade == 'maximum' %} selected{% endif %}>Start every weapon at maximum</option>{% for level in '01234567890123456789012345'|make_list %}<option value="{{ forloop.counter0 }}" data-upgrade-number="{{ forloop.counter0 }}"{% if comparison_upgrade == forloop.counter0|stringformat:'s' %} selected{% endif %}>+{{ forloop.counter0 }}</option>{% endfor %}</select><span class="mt-1 block text-[9px] leading-4 text-neutral-500">You can still change every weapon separately in the results.</span></label>
+          <button class="h-11 self-end justify-self-start rounded-lg bg-violet-600 px-5 text-xs font-black text-white hover:bg-violet-500 lg:col-span-2">Recalculate matchup</button>
+          </div>
+        </form>
+      </div>
+
+      {% if weapon_scope == 'ranged' %}<div class="gbd-copy mt-5 rounded-xl border border-amber-800/60 bg-amber-950/15 px-4 py-3 text-xs leading-5"><strong class="gbd-copy-strong">Ranged comparison:</strong> these are weapon-only sheet-AR values. Ammunition damage and effects, reload time, fire rate, and range are not included, so this list is not a ranged DPS ranking.</div>{% elif weapon_scope == 'all' %}<div class="gbd-copy mt-5 rounded-xl border border-amber-800/60 bg-amber-950/15 px-4 py-3 text-xs leading-5"><strong class="gbd-copy-strong">Mixed weapon roles:</strong> per-shot ranged AR, melee AR, casting tools, and shields are not direct DPS equivalents. Choose a single weapon role for a useful recommendation.</div>{% endif %}
+      <div class="gbd-copy mt-5 rounded-xl border border-cyan-900/60 bg-cyan-950/15 px-4 py-3 text-small leading-5">
+        <strong class="gbd-copy-strong">{% if database_build_token %}Rank alternative paths for this build:{% else %}Choose the path that fits the character:{% endif %}</strong> This boss’s easiest damage lane is <strong class="text-emerald-300">{{ best_damage_label }}</strong>, but that does not automatically make it every weapon’s strongest affinity. “Best available” first calculates each affinity from this character’s attributes and that weapon’s scaling{% if database_build_token %}, then applies the saved build’s active damage bonuses{% endif %}. Finally, it applies this boss’s flat defense and damage multiplier to each damage type separately. Slash, Strike, and Pierce are physical attack types, not affinities.
+      </div>
+      {% if database_build_token %}<div id="matchup-summary" class="mt-5 hidden rounded-xl border border-violet-700/60 bg-violet-950/20 p-4" aria-live="polite"></div>{% endif %}
+      {% if database_build_token %}<div id="equipped-matchup-result" class="mt-5 hidden" aria-live="polite"></div>{% endif %}
+      <div class="gbd-matchup-wrap mt-5 overflow-auto rounded-xl border border-neutral-800 bg-neutral-950">
+        <table class="gbd-matchup-table gbd-table w-full min-w-[900px] table-fixed text-left text-sm">
+          <colgroup><col class="w-[9%]"><col class="w-[17%]"><col class="w-[29%]"><col class="w-[25%]"><col class="w-[20%]"></colgroup>
+          <thead class="gbd-label text-xs uppercase tracking-wider"><tr><th class="border-b border-neutral-800 px-4 py-3">Rank</th><th class="border-b border-neutral-800 px-4 py-3">Weapon</th><th class="border-b border-neutral-800 px-4 py-3">{% if affinity_scope == 'best' %}Best weapon path{% else %}Selected weapon path{% endif %}</th><th class="border-b border-neutral-800 px-4 py-3"><span class="block">Normalized damage</span><span class="mt-0.5 block text-[9px] font-normal normal-case tracking-normal">After boss defenses</span></th><th class="border-b border-neutral-800 px-4 py-3">Status</th></tr></thead>
+          <tbody id="matchup-results">
+            {% for row in rankings %}
+              <tr class="bg-neutral-950/70">
+                <td class="gbd-label border-b border-neutral-800 px-4 py-4 align-top font-black">#{{ forloop.counter }}</td>
+                <td class="border-b border-neutral-800 px-4 py-4 align-top"><a href="{% url 'questlog_web_soulslike_weapon_detail' row.name %}?game={{ database_game }}{% if database_build_token %}&amp;build={{ database_build_token }}{% endif %}{% for key, value in calculator_stats.items %}&amp;{{ key }}={{ value }}{% endfor %}" class="gbd-copy-strong font-black hover:text-cyan-300">{{ row.name }}</a>{% if not row.requirements_met %}<span class="mt-2 block rounded border border-amber-800/70 bg-amber-950/20 px-2 py-1.5 text-[10px] leading-4 text-amber-200"><strong>Cannot wield with these attributes.</strong>{% for unmet in row.unmet_requirements %} {{ unmet.label }} {{ unmet.current }}/{{ unmet.required }}{% if not forloop.last %} ·{% endif %}{% endfor %}. Damage shown includes the game’s unmet-requirement penalty.</span>{% endif %}</td>
+                <td class="border-b border-neutral-800 px-4 py-4 align-top"><strong class="gbd-accent">{{ row.affinity }} +{{ row.upgrade_level }}</strong><span class="gbd-copy mt-1 block text-xs">Physical portion: {% if row.physical_damage_type == 'physical' %}Standard{% else %}{{ row.physical_damage_type|title }}{% endif %}</span><span class="gbd-label mt-1 block text-xs leading-5">{% if row.best_affinities|length > 1 %}Tied best available: {{ row.best_affinities|join:', ' }}{% elif row.is_best_affinity %}Best available at these attributes{% else %}Best complete-hit path is {{ row.best_affinity }}{% endif %} · {{ row.affinities_tested }} valid path{{ row.affinities_tested|pluralize }}</span>{% if row.affinity_options.1 %}<button type="button" class="gbd-copy mt-2 rounded-md border border-neutral-700 px-2.5 py-1.5 text-xs font-bold hover:border-neutral-500" data-affinity-target="affinity-row-{{ forloop.counter }}" aria-expanded="false">Compare paths</button>{% endif %}</td>
+                <td class="border-b border-neutral-800 px-4 py-4 align-top"><div class="flex items-baseline gap-2"><strong class="gbd-result text-xl">{{ row.normalized_damage }}</strong><span class="gbd-label text-[10px] uppercase tracking-wide">normalized</span></div><span class="gbd-copy mt-1 block text-xs">Sheet AR {{ row.sheet_ar }}</span><div class="gbd-copy mt-2 border-t border-neutral-800 pt-2 text-xs leading-5">{% for part in row.breakdown %}<span class="mr-3 inline-block"><span class="gbd-label">{{ part.type|title }}</span> {{ part.sheet_ar }} → {{ part.normalized_damage }}</span>{% endfor %}</div></td>
+                <td class="gbd-copy border-b border-neutral-800 px-4 py-4 align-top text-xs leading-5">{% for status in row.status_matchup %}<div class="mb-2 border-l-2 border-violet-500/60 pl-3"><strong class="block text-violet-200">{{ status.label }}</strong><span class="block text-neutral-200">Weapon buildup: {{ status.buildup }}</span>{% if status.boss_immune %}<span class="mt-0.5 block font-bold text-red-300">Boss is immune</span>{% elif status.boss_threshold %}<span class="mt-0.5 block text-neutral-400">{{ status.boss_threshold }} buildup for the first proc</span><span class="mt-0.5 block text-[10px] text-neutral-500">Choose a saved build to calculate specific attacks.</span>{% else %}<span class="mt-0.5 block text-neutral-500">Boss threshold unavailable</span>{% endif %}</div>{% empty %}<span class="gbd-label">No innate status</span>{% endfor %}</td>
+              </tr>
+              {% if row.affinity_options.1 %}
+                <tr id="affinity-row-{{ forloop.counter }}" hidden>
+                  <td colspan="5" class="border-b border-neutral-800 bg-neutral-950 px-4 pb-4 pt-2">
+                    <div class="rounded-lg border border-neutral-700 bg-neutral-900/30 p-3">
+                      <div class="mb-3 flex items-center justify-between gap-4"><div><strong class="gbd-copy-strong text-sm">{{ row.name }} affinity paths</strong><span class="gbd-label ml-2 text-xs">{{ row.affinities_tested }} available</span></div><button type="button" class="gbd-label rounded-md border border-neutral-700 px-2.5 py-1.5 text-xs font-bold hover:border-neutral-500" data-affinity-target="affinity-row-{{ forloop.counter }}">Close</button></div>
+                      <div class="gbd-affinity-scroll rounded-lg border border-neutral-800">
+                        <table class="gbd-affinity-table w-full min-w-[760px] border-collapse text-left text-sm">
+                          <colgroup><col class="w-[18%]"><col class="w-[17%]"><col class="w-[27%]"><col class="w-[23%]"><col class="w-[15%]"></colgroup>
+                          <thead class="sticky top-0 z-10 text-xs uppercase tracking-wider"><tr><th class="px-4 py-3">Affinity</th><th class="px-4 py-3"><span class="block">Normalized damage</span><span class="mt-0.5 block text-[9px] font-normal normal-case tracking-normal">After boss defenses</span></th><th class="px-4 py-3">Damage by type</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Difference</th></tr></thead>
+                          <tbody>{% for option in row.affinity_options %}<tr{% if option.affinity == row.affinity %} class="gbd-affinity-selected"{% endif %}><td class="gbd-copy-strong border-t border-neutral-800 px-4 py-3 font-bold">{{ option.affinity }} +{{ option.upgrade_level }}{% if option.affinity == row.affinity %}<span class="gbd-accent ml-2 text-[10px] uppercase tracking-wide">Selected</span>{% endif %}<span class="gbd-label mt-1 block text-[10px] font-normal">{% if option.physical_damage_type == 'physical' %}Standard{% else %}{{ option.physical_damage_type|title }}{% endif %} physical</span></td><td class="border-t border-neutral-800 px-4 py-3"><strong class="gbd-result block text-base">{{ option.normalized_damage }}</strong><span class="gbd-label text-[10px]">{% if option.base_sheet_ar != option.sheet_ar %}Base AR {{ option.base_sheet_ar }} · after build {{ option.sheet_ar }}{% else %}Sheet AR {{ option.sheet_ar }}{% endif %}</span></td><td class="gbd-copy border-t border-neutral-800 px-4 py-3">{% for part in option.breakdown %}<span class="mr-3 inline-block"><span class="gbd-label">{{ part.type|title }}</span> {% if part.attack_multiplier != 1 %}{{ part.base_sheet_ar }} ×{{ part.attack_multiplier }} = {% endif %}{{ part.sheet_ar }} → {{ part.normalized_damage }} after boss</span>{% endfor %}</td><td class="gbd-copy border-t border-neutral-800 px-4 py-3 text-xs">{% for status in option.status_matchup %}<span class="block font-bold text-violet-200">{{ status.label }} · weapon buildup {{ status.buildup }}</span>{% if status.boss_immune %}<span class="block text-red-300">Boss immune</span>{% elif status.boss_threshold %}<span class="block text-neutral-400">{{ status.boss_threshold }} for first proc · attack-specific count requires a saved build</span>{% endif %}{% empty %}<span class="gbd-label">None</span>{% endfor %}</td><td class="border-t border-neutral-800 px-4 py-3">{% if option.is_best %}<span class="gbd-result font-bold">{% if database_build_token %}Best for this build{% else %}Best at these attributes{% endif %}</span>{% else %}<span class="gbd-label">−{{ option.behind_best }} damage</span>{% endif %}</td></tr>{% endfor %}</tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              {% endif %}
+            {% empty %}
+              <tr><td colspan="5" class="gbd-copy px-5 py-10 text-center">{% if cross_game_weapon_matches %}<strong class="gbd-copy-strong block text-base">This weapon is not in {{ database_game_label }}.</strong><span class="mt-2 block">Found in {{ cross_game_weapon_matches.label }}: {{ cross_game_weapon_matches.weapons|join:', ' }}.</span><a class="mt-3 inline-block rounded-md border border-violet-600 px-3 py-2 font-black text-violet-200" href="?game={{ cross_game_weapon_matches.game }}&amp;scope={{ weapon_scope }}&amp;weapon_query={{ weapon_query|urlencode }}#against-build">Open {{ cross_game_weapon_matches.label }} matchup</a>{% else %}No weapons match these filters. Try another weapon type, name, affinity, or upgrade material.{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="mt-5 grid gap-3 md:grid-cols-2">
+        <div class="rounded-xl border {% if combat_profile_complete is not False and boss.stance < 999 %}border-emerald-900/60 bg-emerald-950/15{% else %}border-amber-900/60 bg-amber-950/15{% endif %} p-4"><strong class="text-sm text-white">What this ranking answers</strong><p id="ranking-answer-copy" class="mt-2 text-xs leading-5 text-neutral-300">Which affinity and weapon produces the strongest normalized hit against this boss at the selected attributes and upgrade levels.</p></div>
+        <div class="rounded-xl border border-amber-900/60 bg-amber-950/15 p-4"><strong class="text-sm text-white">Direct damage and status stay separate</strong><p class="mt-2 text-xs leading-5 text-neutral-300">The Direct hit score uses one shared baseline (100-motion) so weapons can be compared evenly; it is not a specific light or heavy attack. “Hits to trigger” assumes every hit applies the buildup shown and none decays between hits. Specific moves, paired attacks, attack speed, temporary buffs, and conditional effects can change the real result.</p></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script nonce="{{ request.csp_nonce }}">
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-affinity-target]');
+  if (!button) return;
+  const target = document.getElementById(button.dataset.affinityTarget || '');
+  if (!target) return;
+  const willOpen = target.hidden;
+  document.querySelectorAll('[id^="affinity-row-"]').forEach(row => {
+    row.hidden = true;
+  });
+  document.querySelectorAll('[data-affinity-target]').forEach(control => {
+    control.setAttribute('aria-expanded', 'false');
+    if (control.textContent.trim() === 'Hide paths') {
+      control.textContent = 'Compare paths';
+    }
+  });
+  if (willOpen) {
+    target.hidden = false;
+    document.querySelectorAll(`[data-affinity-target="${button.dataset.affinityTarget}"]`).forEach(control => {
+      control.setAttribute('aria-expanded', 'true');
+    });
+    if (button.textContent.trim() === 'Compare paths') {
+      button.textContent = 'Hide paths';
+    }
+  }
+});
+</script>
+
+{% if web_user %}
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const select = document.getElementById('boss-saved-build-select');
+  if (!select) return;
+  const root = document.getElementById('boss-database-detail');
+  const game = root.dataset.game;
+  const activeToken = root.dataset.buildToken || '';
+  fetch(`/api/soulslike/builds/?game=${encodeURIComponent(game)}`, {headers:{Accept:'application/json'}})
+    .then(response => response.ok ? response.json() : Promise.reject(new Error('builds unavailable')))
+    .then(payload => {
+      const builds = payload.builds || [];
+      const options = [new Option('Manual Mode (No Build)', '__manual__', false, !activeToken)];
+      builds.forEach(build => {
+        const token = String(build.share_token || '');
+        if (!/^[A-Za-z0-9_-]{6,128}$/.test(token)) return;
+        const numericLevel = Number(build.level);
+        const level = Number.isFinite(numericLevel)
+          ? Math.max(1, Math.min(713, Math.trunc(numericLevel)))
+          : 1;
+        options.push(new Option(
+          `${String(build.name || 'Untitled build')} · Lv ${level}`,
+          token,
+          false,
+          token === activeToken,
+        ));
+      });
+      select.replaceChildren(...options);
+    })
+    .catch(() => {
+      select.replaceChildren(new Option('Saved builds could not be loaded', ''));
+    });
+  select.addEventListener('change', () => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('game', game);
+    if (select.value === '__manual__') {
+      url.searchParams.delete('build');
+      url.searchParams.delete('physick_active');
+      url.searchParams.delete('active_effects');
+      ['vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane'].forEach(key => {
+        const input = document.querySelector(`[name="${key}"]`);
+        if (input) url.searchParams.set(key, input.value);
+      });
+      Array.from(url.searchParams.keys()).filter(key => key.startsWith('try_')).forEach(key => url.searchParams.delete(key));
+    } else {
+      if (!select.value) return;
+      url.searchParams.set('build', select.value);
+      url.searchParams.delete('physick_active');
+      url.searchParams.delete('active_effects');
+      ['vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane'].forEach(key => url.searchParams.delete(key));
+      Array.from(url.searchParams.keys()).filter(key => key.startsWith('try_')).forEach(key => url.searchParams.delete(key));
+    }
+    url.hash = 'against-build';
+    window.location.assign(url.toString());
+  });
+})();
+</script>
+{% endif %}
+
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const material = document.getElementById('matchup-upgrade-material');
+  const level = document.getElementById('matchup-upgrade-level');
+  if (!material || !level) return;
+  const syncUpgradeLevels = () => {
+    const cap = material.value === 'somber' ? 10 : 25;
+    Array.from(level.options).forEach(option => {
+      if (option.dataset.upgradeNumber === undefined) return;
+      const numericLevel = Number(option.dataset.upgradeNumber);
+      const allowed = numericLevel <= cap;
+      option.disabled = !allowed;
+      option.hidden = !allowed;
+      option.textContent = material.value === 'all'
+        ? `Smithing +${numericLevel} / Somber +${Math.floor(numericLevel * 10 / 25)}`
+        : `+${numericLevel}`;
+    });
+    if (level.selectedOptions[0]?.disabled) level.value = 'maximum';
+  };
+  material.addEventListener('change', () => {
+    syncUpgradeLevels();
+  });
+  syncUpgradeLevels();
+})();
+</script>
+
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const form = document.getElementById('boss-matchup-form');
+  const role = document.getElementById('matchup-scope');
+  const weaponType = document.getElementById('matchup-weapon-type');
+  if (!form || !role || !weaponType) return;
+
+  let submitting = false;
+  const recalculate = () => {
+    if (submitting) return;
+    submitting = true;
+    form.requestSubmit();
+  };
+  const roleLabels = {
+    melee: 'melee', ranged: 'ranged', casting: 'casting tool',
+    shields: 'shield', all: 'weapon',
+  };
+
+  role.addEventListener('change', () => {
+    // Type identifiers belong to one role. Never carry a melee type ID into
+    // ranged/casting/shield results while the next role catalog is loading.
+    const label = roleLabels[role.value] || 'weapon';
+    weaponType.innerHTML = `<option value="all">All ${label} types</option>`;
+    weaponType.value = 'all';
+    recalculate();
+  });
+
+  const statPreset = document.getElementById('matchup-stat-preset');
+  const statInputs = Array.from(form.querySelectorAll(
+    'input[name="vigor"],input[name="mind"],input[name="endurance"],input[name="strength"],input[name="dexterity"],input[name="intelligence"],input[name="faith"],input[name="arcane"]'
+  ));
+  statPreset?.addEventListener('change', () => {
+    const option = statPreset.selectedOptions[0];
+    if (!option || statPreset.value === 'custom') return;
+    statInputs.forEach(input => {
+      if (option.dataset[input.name] !== undefined) {
+        input.value = option.dataset[input.name];
+      }
+    });
+    recalculate();
+  });
+  statInputs.forEach(input => input.addEventListener('input', () => {
+    if (!statPreset) return;
+    let custom = statPreset.querySelector('option[value="custom"]');
+    if (!custom) {
+      custom = new Option('Custom attributes', 'custom');
+      statPreset.add(custom);
+    }
+    statPreset.value = 'custom';
+  }));
+
+  [
+    weaponType,
+    document.getElementById('matchup-affinity'),
+    document.getElementById('matchup-upgrade-material'),
+    document.getElementById('matchup-upgrade-level'),
+  ].filter(Boolean).forEach(control => control.addEventListener('change', recalculate));
+})();
+</script>
+
+{% if database_build_token %}
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const root = document.getElementById('boss-database-detail');
+  const game = root.dataset.game;
+  const boss = root.dataset.bossKey;
+  const token = root.dataset.buildToken;
+  const initialWeaponScope = root.dataset.weaponScope || 'melee';
+  const initialAffinityScope = root.dataset.affinityScope || 'best';
+  const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character]));
+  const number = value => Number(value || 0).toLocaleString(undefined,{maximumFractionDigits:1});
+  const multiplierNumber = value => Number(value || 0).toLocaleString(undefined,{maximumFractionDigits:3});
+  const statusHtml = (row,stanceWeapon = null,skillActions = [],spellActions = [],moveRelease = null) => (row.status_matchup || []).length
+    ? row.status_matchup.map(status => {
+        const statusArcaneMultiplier = Number(row.status_arcane_multiplier || 1);
+        const procThresholds = (status.proc_thresholds || []).length
+          ? status.proc_thresholds
+          : status.boss_threshold ? [{label:'1st proc',threshold:status.boss_threshold}] : [];
+        const procCounts = (buildup, unit) => procThresholds.map(proc => ({
+          label:String(proc.label || '').replace(' proc',''),
+          count:buildup > 0 ? Math.ceil(Number(proc.threshold || 0) / buildup) : null,
+          unit,
+        }));
+        const procCountHtml = counts => counts.length
+          ? `<span class="mt-1 block text-[9px] leading-4 text-violet-200">${counts.map(proc => `<strong>${escapeHtml(proc.label)}:</strong> ${number(proc.count)} ${escapeHtml(proc.unit)}`).join(' · ')}</span>`
+          : '';
+        const families = stanceWeapon?.families || {};
+        const weaponMoves = ['normal','heavy','jump'].flatMap(family => families[family] || []);
+        const verifiedSkills = skillActions.filter(action => action.hit_chain_verified).flatMap(action =>
+          (action.modes || []).map(mode => ({...mode,label:`${action.name}  -  ${mode.label || 'Skill use'}`,kind:'use'}))
+        );
+        const spellChoices = spellActions.flatMap(action => {
+          const sources = (action.status_contacts || []).length
+            ? [{label:'Cast',status_contacts:action.status_contacts}]
+            : (action.modes || []);
+          return sources.map(mode => {
+          const contacts = (mode.status_contacts || []).filter(contact => Number(contact.status?.[status.key] || 0) > 0);
+          return {
+            label:`${action.name}  -  ${mode.label || 'Cast'}`,
+            fixed:Math.floor(contacts.filter(contact => !contact.repeatable).reduce((sum,contact) => sum + Number(contact.status?.[status.key] || 0),0) * statusArcaneMultiplier),
+            repeating:Math.floor(contacts.filter(contact => contact.repeatable).reduce((sum,contact) => sum + Number(contact.status?.[status.key] || 0),0) * statusArcaneMultiplier),
+            requiresScaling:contacts.some(contact => contact.requires_status_scaling),
+          };
+          });
+        }).filter(choice => choice.fixed > 0 || choice.repeating > 0);
+        const choices = [
+          ...weaponMoves.map(move => ({...move,kind:'hit'})),
+          ...verifiedSkills,
+        ].filter(move => Number(move.weapon_status_multiplier || 0) > 0);
+        const choiceRead = !status.boss_immune && status.boss_threshold && choices.length
+          ? `<div class="mt-2 grid gap-1.5">${choices.map(move => {
+              const buildup = Math.floor(Number(status.buildup || 0) * Number(move.weapon_status_multiplier || 0));
+              const unit = move.kind === 'use' ? 'uses' : 'hits';
+              const counts = procCounts(buildup,unit);
+              return `<div class="rounded border border-violet-900/50 bg-neutral-950/55 px-2 py-1.5"><span class="flex items-center justify-between gap-2"><strong class="text-[10px] text-neutral-200">${escapeHtml(move.label)}</strong><strong class="text-[10px] text-violet-200">${buildup ? `${number(buildup)} buildup per ${move.kind === 'use' ? 'use' : 'hit'}` : 'No buildup'}</strong></span>${procCountHtml(counts)}<span class="mt-0.5 block text-[9px] text-neutral-500">Effective weapon buildup ${number(status.buildup)} × move multiplier ${multiplierNumber(move.weapon_status_multiplier)}, rounded down</span></div>`;
+            }).join('')}</div>`
+          : '';
+        const skillBoundary = skillActions.length && !verifiedSkills.length
+          ? `<span class="mt-2 block text-[9px] leading-4 text-amber-300">Equipped skill buildup is not counted until its complete hit chain is verified.</span>` : '';
+        const spellRead = !status.boss_immune && status.boss_threshold && spellChoices.length
+          ? `<div class="mt-2 border-t border-violet-900/50 pt-2"><strong class="text-[10px] text-neutral-300">Selected spells</strong><div class="mt-1 grid gap-1.5">${spellChoices.map(choice => {
+              if (choice.requiresScaling) return `<div class="rounded border border-neutral-800 bg-neutral-950/55 px-2 py-1.5"><strong class="text-[10px] text-neutral-200">${escapeHtml(choice.label)}</strong><span class="mt-0.5 block text-[9px] text-amber-300">Base buildup found, but exact casts require the spell’s catalyst scaling correction.</span></div>`;
+              if (choice.repeating > 0) {
+                const counts = procThresholds.map(proc => ({
+                  label:String(proc.label || '').replace(' proc',''),
+                  count:Math.ceil(Math.max(0,Number(proc.threshold || 0) - choice.fixed) / choice.repeating),
+                  unit:'lingering contacts',
+                }));
+                return `<div class="rounded border border-neutral-800 bg-neutral-950/55 px-2 py-1.5"><strong class="text-[10px] text-neutral-200">${escapeHtml(choice.label)}</strong>${procCountHtml(counts)}<span class="mt-0.5 block text-[9px] text-neutral-500">${number(choice.fixed)} opening + ${number(choice.repeating)} per repeated contact · each count starts at an empty gauge and requires uninterrupted target exposure</span></div>`;
+              }
+              const counts = procCounts(choice.fixed,'casts');
+              return `<div class="rounded border border-neutral-800 bg-neutral-950/55 px-2 py-1.5"><span class="flex items-center justify-between gap-2"><strong class="text-[10px] text-neutral-200">${escapeHtml(choice.label)}</strong><strong class="text-[10px] text-violet-200">${number(choice.fixed)} buildup per complete cast</strong></span>${procCountHtml(counts)}</div>`;
+            }).join('')}</div></div>` : '';
+        const spellBoundary = spellActions.length && !spellChoices.length
+          ? `<span class="mt-1 block text-[9px] leading-4 text-neutral-500">No selected spell has verified ${escapeHtml(status.label)} buildup in this export. Weapon buildup is never applied to spell casts.</span>` : '';
+        const thresholdRead = procThresholds.length
+          ? `<span class="mt-0.5 block text-neutral-400">Boss thresholds: ${procThresholds.map(proc => `${escapeHtml(String(proc.label || '').replace(' proc',''))} ${number(proc.threshold)}`).join(' · ')}</span>`
+          : '<span class="mt-0.5 block text-neutral-500">Boss threshold unavailable</span>';
+        const arcaneRead = game === 'err' ? `<span class="mt-0.5 block text-[9px] text-cyan-200">Includes ERR’s global Arcane buildup multiplier ×${multiplierNumber(statusArcaneMultiplier)}.</span>` : '';
+        return `<div class="mb-2 border-l-2 border-violet-500/60 pl-3"><strong class="block text-violet-200">${escapeHtml(status.label)}</strong><span class="block text-neutral-200">Effective weapon buildup: ${number(status.buildup)}</span>${arcaneRead}${status.boss_immune ? '<span class="mt-0.5 block font-bold text-red-300">Boss is immune</span>' : thresholdRead}${choiceRead}${skillBoundary}${spellRead}${spellBoundary}</div>`;
+      }).join('')
+    : '<span class="gbd-label">No innate status</span>';
+  const statKeys = ['vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane'];
+  const requested = new URLSearchParams(window.location.search);
+  let physickActive = requested.get('physick_active') === '1';
+  let activeEffects = new Set(
+    (requested.get('active_effects') || '').split(',').filter(Boolean).slice(0,24)
+  );
+  const physickInput = document.getElementById('matchup-physick-active-input');
+  if (physickInput) physickInput.value = physickActive ? '1' : '0';
+  const alternativeLevelOverrides = new Map();
+  const collapsedBuildSlots = new Set();
+  try {
+    const savedLevels = JSON.parse(requested.get('alternative_levels') || '{}');
+    Object.entries(savedLevels).slice(0,24).forEach(([name,level]) => {
+      const numericLevel = Number(level);
+      if (name && name.length <= 160 && Number.isInteger(numericLevel) && numericLevel >= 0 && numericLevel <= 25) alternativeLevelOverrides.set(name,numericLevel);
+    });
+  } catch (_error) {}
+  // A selected saved build owns its attributes. Old matchup URLs may contain
+  // stale effective-stat query values, so they must not override the build and
+  // then receive temporary effects a second time.
+  const weaponUrl = (name,stats) => {
+    const query = new URLSearchParams({game,build:token,...stats});
+    return `/soulslike/database/weapons/${encodeURIComponent(name)}/?${query}`;
+  };
+  async function loadBuildMatchup() {
+    const buildQuery = new URLSearchParams({
+      game,
+      boss,
+      physick_active: physickActive ? '1' : '0',
+    });
+    if (activeEffects.size) buildQuery.set('active_effects', Array.from(activeEffects).join(','));
+    const response = await fetch(`/api/soulslike/builds/${encodeURIComponent(token)}/?${buildQuery}`, {headers:{Accept:'application/json'}});
+    if (!response.ok) throw new Error('The saved build is private, missing, or belongs to another game.');
+    const build = await response.json();
+    const weaponScope = document.querySelector('[name="scope"]')?.value || initialWeaponScope;
+    const slots = ['rh1','lh1','rh2','lh2','rh3','lh3'];
+    let equippedSpecs = slots.map(slot => {
+      const weapon = build.weapons?.[slot];
+      if (!weapon?.name) return null;
+      return {
+        slot,
+        name: weapon.name,
+        affinity: requested.get(`try_${slot}_affinity`) || build.weapons?.[`${slot}_affinity`] || 'Standard',
+        upgrade_level: requested.has(`try_${slot}_level`) ? Number(requested.get(`try_${slot}_level`)) : Number(build.weapons?.[`${slot}_upgrade_level`] ?? 0),
+        type: weapon.type || '',
+      };
+    }).filter(Boolean);
+    const matchesScope = spec => {
+      const type = String(spec.type || '').toLowerCase();
+      if (weaponScope === 'all') return true;
+      if (weaponScope === 'ranged') return type.includes('bow') || type.includes('crossbow') || type.includes('ballista');
+      if (weaponScope === 'casting') return type.includes('staff') || type.includes('seal');
+      if (weaponScope === 'shields') return type.includes('shield');
+      return !type.includes('bow') && !type.includes('crossbow') && !type.includes('ballista') && !type.includes('staff') && !type.includes('seal') && !type.includes('shield');
+    };
+    const referenceSpec = equippedSpecs.find(matchesScope) || equippedSpecs[0];
+    if (referenceSpec) equippedSpecs = [referenceSpec, ...equippedSpecs.filter(spec => spec.slot !== referenceSpec.slot)];
+    const matchupStats = Object.fromEntries(
+      statKeys.map(key => [key, build.matchup_context?.stats?.[key] ?? build.stats?.[key] ?? 10])
+    );
+    statKeys.forEach(key => {
+      const input = document.querySelector(`[name="${key}"]`);
+      if (input) input.value = matchupStats[key];
+    });
+    const affinityScope = document.querySelector('[name="affinity"]')?.value || initialAffinityScope;
+    const weaponType = document.getElementById('matchup-weapon-type')?.value || 'all';
+    const weaponQuery = document.getElementById('matchup-weapon-query')?.value?.trim() || '';
+    const upgradeMaterial = document.getElementById('matchup-upgrade-material')?.value || 'all';
+    const requestedUpgrade = document.getElementById('matchup-upgrade-level')?.value || 'equipped';
+    const query = new URLSearchParams({game,boss,scope:weaponScope,affinity:affinityScope,weapon_type:weaponType,weapon_query:weaponQuery,upgrade_material:upgradeMaterial,ng_plus:requested.get('ng_plus') || '0',...matchupStats});
+    const calculationContext = build.matchup_context?.per_slot?.[referenceSpec?.slot] || null;
+    if (calculationContext) {
+      Object.entries(calculationContext.attack || {}).forEach(([damageType,multiplier]) => query.set(`attack_${damageType}`, String(multiplier)));
+      if (calculationContext.physical_curve) query.set('equip_physical_curve', calculationContext.physical_curve);
+      if (calculationContext.elemental_curve) query.set('equip_elemental_curve', calculationContext.elemental_curve);
+      if (calculationContext.physical_curve || calculationContext.elemental_curve) {
+        query.set('equip_load_mode', calculationContext.load_mode || 'add');
+        query.set('equip_load_fixed', String(calculationContext.load_fixed || 0));
+        query.set('equip_load_other', String(calculationContext.load_other || 0));
+      }
+    }
+    Object.entries(build.matchup_context?.role_attack || {}).forEach(([role,multipliers]) => {
+      Object.entries(multipliers || {}).forEach(([damageType,multiplier]) => query.set(`role_attack_${role}_${damageType}`, String(multiplier)));
+    });
+    if (requestedUpgrade === 'equipped' && equippedSpecs.length) {
+      query.set('upgrade_scope', 'equal');
+      query.set('upgrade_basis', 'equipped');
+    } else if (requestedUpgrade !== 'maximum') {
+      query.set('upgrade_scope', 'equal');
+      query.set('upgrade_basis', 'exact');
+      query.set('reference_upgrade', requestedUpgrade);
+      query.set('reference_max_upgrade', upgradeMaterial === 'somber' ? '10' : '25');
+    } else {
+      query.set('upgrade_scope', 'maximum');
+    }
+    equippedSpecs.forEach(spec => {
+      const slotContext = build.matchup_context?.per_slot?.[spec.slot];
+      if (slotContext) {
+        spec.attack_multipliers = slotContext.attack || {};
+        spec.flat_attack = slotContext.flat_attack || {};
+        spec.status_additions = slotContext.status_additions || {};
+        spec.status_multipliers = slotContext.status_multipliers || {};
+        spec.stance_addition = slotContext.stance_addition || 0;
+        spec.equip_attack_context = {
+          load_mode: slotContext.load_mode || '',
+          physical_curve: slotContext.physical_curve || '',
+          elemental_curve: slotContext.elemental_curve || '',
+          load_fixed: slotContext.load_fixed || 0,
+          load_other: slotContext.load_other || 0,
+        };
+      }
+      query.append('equipped', spec.name);
+      query.append('equipped_spec', JSON.stringify(spec));
+    });
+    slots.forEach(slot => {
+      const skillName = build.weapons?.[`${slot}_aow`];
+      if (skillName) query.append('stance_skill',JSON.stringify({slot,name:skillName}));
+    });
+    (build.spells || []).slice(0,20).forEach(spell => {
+      if (spell?.name) query.append('stance_spell',JSON.stringify({name:spell.name}));
+    });
+    alternativeLevelOverrides.forEach((upgradeLevel,name) => query.append('alternative_level', JSON.stringify({name,upgrade_level:upgradeLevel})));
+    const matchupResponse = await fetch(`/api/soulslike/boss-matchup/?${query}`, {headers:{Accept:'application/json'}});
+    const payload = await matchupResponse.json().catch(() => ({}));
+    if (!matchupResponse.ok) throw new Error(payload.error || 'The matchup could not be calculated.');
+    document.getElementById('against-build-title').textContent = `${build.name} against ${payload.boss.name}`;
+    const affinityRead = payload.affinity_scope === 'best' ? 'the best complete-hit path' : `the ${payload.affinity_scope} affinity`;
+    const upgradeRead = requestedUpgrade === 'equipped' ? 'your equipped upgrade progress' : requestedUpgrade === 'maximum' ? 'maximum upgrades' : `+${requestedUpgrade} upgrades`;
+    document.getElementById('matchup-context').textContent = `${String(payload.weapon_scope || 'weapon').replace(/^./, character => character.toUpperCase())} alternatives at ${upgradeRead}, using ${affinityRead}. Ranked after ${payload.boss.name}'s defenses with this build's attributes and supported effects.`;
+    const bestAlternative = Number(payload.rankings?.[0]?.normalized_damage || 0);
+    const currentWeapon = payload.equipped?.[0];
+    const topAlternative = payload.rankings?.[0];
+    const mapUpgradeProgress = (value,fromMaximum,toMaximum) => fromMaximum
+      ? Math.max(0,Math.min(toMaximum,Math.floor(Number(value || 0) * toMaximum / fromMaximum)))
+      : 0;
+    const sharedSmithingLevel = mapUpgradeProgress(payload.reference_upgrade,payload.reference_max_upgrade,25);
+    const sharedSomberLevel = mapUpgradeProgress(payload.reference_upgrade,payload.reference_max_upgrade,10);
+    if (requestedUpgrade === 'equipped' && currentWeapon) {
+      const equippedOption = document.querySelector('#matchup-upgrade-level option[value="equipped"]');
+      if (equippedOption) equippedOption.textContent = `Use ${String(currentWeapon.slot || 'equipped weapon').toUpperCase()}: Smithing +${sharedSmithingLevel} / Somber +${sharedSomberLevel}`;
+    }
+    const summary = document.getElementById('matchup-summary');
+    if (summary && currentWeapon) {
+      const currentAdjusted = Number(currentWeapon.normalized_damage || 0);
+      const improvement = currentAdjusted > 0 && topAlternative ? ((Number(topAlternative.normalized_damage || 0) - currentAdjusted) / currentAdjusted) * 100 : 0;
+      const bestPath = currentWeapon.best_available_affinity;
+      const pathImprovement = currentAdjusted > 0 && bestPath ? ((Number(bestPath.normalized_damage || 0) - currentAdjusted) / currentAdjusted) * 100 : 0;
+      const currentPathRead = (currentWeapon.available_affinities || []).length <= 1
+        ? `${escapeHtml(bestPath?.name || currentWeapon.affinity)} is this weapon’s only built-in path.`
+        : bestPath?.name === currentWeapon.affinity
+          ? `${escapeHtml(currentWeapon.affinity)} is already this weapon’s strongest path at the current upgrade progress.`
+          : `${escapeHtml(bestPath?.name)} +${number(bestPath?.upgrade_level)} reaches ${number(bestPath?.normalized_damage)} normalized damage (${pathImprovement >= 0 ? '+' : ''}${number(pathImprovement)}%).`;
+      const alternativeRead = topAlternative
+        ? `${escapeHtml(topAlternative.name)} · ${escapeHtml(topAlternative.affinity)} +${number(topAlternative.upgrade_level)} · ${number(topAlternative.normalized_damage)} normalized damage (${improvement >= 0 ? '+' : ''}${number(improvement)}% versus your weapon).`
+        : 'No compatible alternative matched the selected filters.';
+      const leastResisted = payload.damage_rows?.[0];
+      const defenseRead = leastResisted ? `${escapeHtml(leastResisted.label)} · ${escapeHtml(leastResisted.response_detail)}` : 'Detailed damage defenses are unavailable.';
+      const applied = build.matchup_context?.applied || [];
+      const effects = build.matchup_context?.effects || [];
+      const armor = build.matchup_context?.armor || {};
+      const boundaries = build.matchup_context?.boundaries || [];
+      const coverage = build.matchup_context?.coverage || [];
+      const selectedTears = (build.matchup_context?.physick_tears || []).filter(Boolean);
+      physickActive = Boolean(build.matchup_context?.physick_active);
+      const combatEffects = build.matchup_context?.combat_effects || [];
+      const combatState = build.matchup_context?.combat_state || {};
+      activeEffects = new Set(combatEffects.filter(effect => effect.active).map(effect => effect.id));
+      const damageEffects = effects.filter(effect => effect.affects_weapon_damage);
+      const stanceEffects = effects.filter(effect => effect.metric === 'stance');
+      const statusEffects = effects.filter(effect => effect.metric === 'status');
+      const supportEffects = effects.filter(effect => !effect.affects_weapon_damage && !['stance','status'].includes(effect.metric));
+      const inputChipsRead = applied.length
+        ? `<div class="mt-2 flex flex-wrap gap-1.5">${applied.map(item => `<span class="rounded-full border border-neutral-700 bg-neutral-950/65 px-2.5 py-1 text-[11px] leading-4 text-neutral-300">${escapeHtml(item)}</span>`).join('')}</div>`
+        : '<p class="gbd-copy mt-2 text-xs text-neutral-400">No deterministic equipment modifiers are active.</p>';
+      const effectList = (items,tone) => `<div class="mt-2 space-y-1.5">${items.map(effect => `<div class="rounded-md border border-neutral-800 bg-neutral-950/55 px-3 py-2.5"><div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><strong class="text-sm ${tone}">${escapeHtml(effect.name)}</strong><span class="gbd-label text-[10px] uppercase tracking-wider">${escapeHtml(effect.source)}</span></div><span class="gbd-copy mt-1 block text-xs leading-5 text-neutral-300">${(effect.details || []).map(escapeHtml).join(' · ')}</span></div>`).join('')}</div>`;
+      const effectGroup = (title,items,tone,borderTone) => items.length ? `<section class="rounded-lg border ${borderTone} bg-neutral-950/30 p-3"><div class="flex items-center justify-between gap-3"><strong class="text-xs uppercase tracking-wider ${tone}">${title}</strong><span class="gbd-label rounded-full border border-neutral-700 px-2 py-0.5 text-[10px]">${items.length}</span></div>${effectList(items,tone)}</section>` : '';
+      const effectGroupsRead = [
+        effectGroup('Weapon damage',damageEffects,'text-cyan-200','border-cyan-900/60'),
+        effectGroup('Status buildup',statusEffects,'text-fuchsia-200','border-fuchsia-900/60'),
+        effectGroup('Stance damage',stanceEffects,'text-amber-200','border-amber-900/60'),
+        effectGroup('Stats, defense & utility',supportEffects,'text-neutral-200','border-neutral-700'),
+      ].filter(Boolean).join('');
+      const currentDamageMath = (currentWeapon.breakdown || []).filter(part => Math.abs(Number(part.attack_multiplier || 1) - 1) > 0.000001 || Number(part.flat_attack || 0)).map(part => `${escapeHtml(String(part.type || '').replace(/^./, letter => letter.toUpperCase()))}: ${number(part.base_sheet_ar)}${Number(part.flat_attack || 0) ? ` + ${number(part.flat_attack)} coating` : ''} ×${multiplierNumber(part.attack_multiplier)} = ${number(part.sheet_ar)} sheet AR`).join(' · ');
+      const coverageRead = coverage.length ? `<ul class="mt-2 grid gap-x-5 gap-y-1.5 text-xs leading-5 text-neutral-300 md:grid-cols-2">${coverage.map(item => `<li class="flex gap-1.5"><span class="text-cyan-300">✓</span><span>${escapeHtml(item)}</span></li>`).join('')}</ul>` : '';
+      const boundaryRead = boundaries.length ? `<div class="mt-3 rounded-md border border-amber-900/60 bg-amber-950/15 px-3 py-2 text-xs leading-5 text-amber-200">${boundaries.map(escapeHtml).join(' ')}</div>` : '';
+      const calculationDetailsRead = coverageRead || boundaryRead ? `<details class="mt-3 rounded-lg border border-neutral-800 bg-neutral-950/30"><summary class="flex cursor-pointer items-center justify-between gap-3 px-3 py-2.5 text-xs font-bold text-neutral-300"><span>Calculation coverage and limits</span><span class="gbd-label text-[10px] font-normal">Expand</span></summary><div class="border-t border-neutral-800 px-3 pb-3 pt-1">${coverageRead}${boundaryRead}</div></details>` : '';
+      const physickRead = selectedTears.length ? `<section class="mt-3 flex flex-col gap-3 rounded-lg border ${physickActive ? 'border-cyan-700/70 bg-cyan-950/20' : 'border-neutral-700 bg-neutral-950/55'} p-3 sm:flex-row sm:items-center sm:justify-between"><div><span class="gbd-label block text-[9px] font-black uppercase tracking-wider ${physickActive ? 'text-cyan-300' : ''}">Wondrous Physick · ${physickActive ? 'active' : 'inactive'}</span><strong class="mt-1 block text-sm text-neutral-100">${selectedTears.map(escapeHtml).join(' + ')}</strong><span class="gbd-copy mt-1 block text-[10px] leading-4">${physickActive ? 'Supported Tear effects are included throughout this matchup.' : 'The recipe is equipped, but no Tear effects are currently calculated.'}</span></div><button type="button" data-matchup-physick-toggle class="shrink-0 rounded-lg border ${physickActive ? 'border-cyan-500 bg-cyan-950/50 text-cyan-200' : 'border-violet-600 bg-violet-700 text-white'} px-4 py-2.5 text-xs font-black hover:border-cyan-400">${physickActive ? 'Physick active ✓' : 'Activate Physick'}</button></section>` : '';
+      const combatStateReads = [];
+      if (Number(combatState.incoming_damage_reduction_percent || 0) > 0.000001) combatStateReads.push(`${number(combatState.incoming_damage_reduction_percent)}% less incoming damage`);
+      if (Number(combatState.stamina_recovery_flat || 0)) combatStateReads.push(`+${number(combatState.stamina_recovery_flat)} stamina recovery per second`);
+      const combatStateRead = combatStateReads.length ? `<div class="mt-3 rounded-lg border border-cyan-800/60 bg-cyan-950/20 px-3 py-2 text-xs text-cyan-100"><strong>Active defensive and recovery effects:</strong> ${combatStateReads.map(escapeHtml).join(' · ')}</div>` : '';
+      const combatEffectsRead = combatEffects.length ? `<section class="mt-3 rounded-lg border border-violet-800/60 bg-violet-950/10 p-3"><span class="gbd-label block text-[10px] font-black uppercase tracking-wider text-violet-300">Combat simulator</span><p class="gbd-copy mt-1 text-xs text-neutral-300">Turn on temporary effects you will actually use. Conflicts follow this game version's effect rules; weapon coatings are scoped to their target weapon.</p>${combatStateRead}<div class="mt-3 grid gap-2 sm:grid-cols-2">${combatEffects.map(effect => { const toggleable=effect.toggleable!==false; const stateLabel=toggleable?(effect.active?'Active':'Off'):'Data needed'; return `<button type="button" ${toggleable?`data-matchup-effect-toggle="${escapeHtml(effect.id)}"`:''} data-effect-conflict="${escapeHtml(effect.conflict_key)}" aria-pressed="${effect.active ? 'true' : 'false'}" ${toggleable?'':'disabled'} class="rounded-lg border ${effect.active ? 'border-cyan-500 bg-cyan-950/30' : 'border-neutral-700 bg-neutral-950/60'} p-3 text-left"><span class="flex items-start justify-between gap-2"><strong class="text-sm text-neutral-100">${escapeHtml(effect.name)}</strong><span class="text-[10px] font-black uppercase ${effect.active ? 'text-cyan-300' : toggleable ? 'text-neutral-500' : 'text-amber-300'}">${stateLabel}</span></span><span class="gbd-label mt-1 block text-[10px]">${escapeHtml(effect.source)} · ${escapeHtml(effect.group)}${effect.duration ? ` · ${number(effect.duration)} sec` : ''}</span><span class="gbd-copy mt-1 block text-xs leading-5">${escapeHtml(effect.summary)}</span>${effect.boundary ? `<span class="mt-1 block text-[10px] leading-4 text-amber-300">${escapeHtml(effect.boundary)}</span>` : ''}</button>`; }).join('')}</div></section>` : '';
+      const armorLabels = {physical:'Physical',strike:'Strike',slash:'Slash',pierce:'Pierce',magic:'Magic',fire:'Fire',lightning:'Lightning',holy:'Holy',immunity:'Immunity (Poison/Rot)',robustness:'Robustness (Bleed/Frost)',focus:'Focus (Sleep/Madness)',vitality:'Vitality (Death Blight)'};
+      const armorStatGrid = (values,suffix = '') => `<div class="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">${Object.entries(values || {}).map(([key,value]) => `<div class="rounded border border-neutral-800 bg-neutral-950/60 px-2 py-1.5"><span class="gbd-label block text-[9px] uppercase tracking-wider">${escapeHtml(armorLabels[key] || key)}</span><strong class="text-xs text-neutral-100">${number(value)}${suffix}</strong></div>`).join('')}</div>`;
+      const armorPieces = armor.pieces || [];
+      const armorTotals = armor.totals || {};
+      const armorPieceRead = armorPieces.map(piece => `<article class="rounded-lg border border-neutral-800 bg-neutral-950/60 p-3"><div class="flex flex-wrap items-start justify-between gap-2"><div><span class="gbd-label text-[9px] font-black uppercase tracking-wider">${escapeHtml(piece.slot)}</span><strong class="mt-0.5 block text-sm text-neutral-100">${escapeHtml(piece.name)}</strong></div><span class="gbd-copy text-[10px]">${number(piece.weight)} weight · ${number(piece.poise)} poise</span></div><p class="gbd-copy mt-2 text-[10px] leading-4"><strong class="text-neutral-300">Damage negation:</strong> ${Object.entries(piece.damage_negation || {}).map(([key,value]) => `${escapeHtml(armorLabels[key] || key)} ${number(value)}%`).join(' · ') || 'No listed values'}</p><p class="gbd-copy mt-1 text-[10px] leading-4"><strong class="text-neutral-300">Resistance:</strong> ${Object.entries(piece.resistances || {}).map(([key,value]) => `${escapeHtml(armorLabels[key] || key)} ${number(value)}`).join(' · ') || 'No listed values'}</p>${(piece.passive_descriptions || []).length ? `<div class="mt-2 border-t border-neutral-800 pt-2 text-[10px] leading-4 ${piece.passive_calculated ? 'text-cyan-200' : 'text-amber-200'}"><strong>${piece.passive_state === 'active_stance' ? 'Active stance bonus:' : piece.passive_calculated ? 'Included bonus:' : 'Situational bonus (not counted):'}</strong> ${(piece.passive_descriptions || []).map(escapeHtml).join(' · ')}${piece.passive_calculated ? '' : '<span class="mt-0.5 block text-neutral-400">It only works under a specific in-game condition.</span>'}</div>` : ''}</article>`).join('');
+      const meleeStanceMultiplier = Number(build.matchup_context?.role_stance?.melee || 1);
+      const bossStance = Number(payload.boss?.stance);
+      const bossStanceRead = Number.isFinite(bossStance) && bossStance < 999 ? number(bossStance) : 'Unavailable';
+      const stanceWeapon = (payload.stance_moves?.weapons || []).find(row => row.slot === currentWeapon.slot) || payload.stance_moves?.weapons?.[0];
+      const stanceFamilyLabels = {normal:'Normal attacks',heavy:'Heavy attacks',jump:'Jump attacks'};
+      const stanceFamilyRead = Object.entries(stanceFamilyLabels).map(([family,label]) => {
+        const moves = stanceWeapon?.families?.[family] || [];
+        if (!moves.length) return `<div class="rounded border border-amber-900/50 bg-neutral-950/50 px-2.5 py-2"><strong class="block text-xs text-neutral-100">${label} to break stance</strong><span class="gbd-label mt-1 block text-[10px]">Move data unavailable</span></div>`;
+        const options = moves.map((move,index) => `<option value="${index}" data-stance="${Number(move.stance_damage || 0)}" data-multiplier="${meleeStanceMultiplier}">${escapeHtml(move.label)}</option>`).join('');
+        return `<label class="rounded border border-amber-900/50 bg-neutral-950/50 px-2.5 py-2"><strong class="block text-xs text-neutral-100">${label} to break stance</strong><select data-stance-move class="mt-2 w-full rounded border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-100">${options}</select><span data-stance-result class="mt-2 block text-sm font-black text-amber-200"></span><span data-stance-detail class="mt-0.5 block text-[10px] text-neutral-400"></span></label>`;
+      }).join('');
+      const stanceActionCard = (title,actions,emptyCopy) => {
+        const choices = actions.flatMap(action => {
+          const modes = action.modes || [];
+          if (!modes.length) return [{
+            label:String(action.name || 'Equipped action'),
+            stance:0,
+            multiplier:1,
+            unit:'event',
+            disabled:true,
+            disabledReason:'stance data unavailable',
+          }];
+          return modes.map((mode,index) => ({
+            label:`${action.name}  -  ${mode.label || `Action ${index+1}`}`,
+            stance:Number(mode.stance_damage || 0),
+            multiplier:action.role === 'melee' ? meleeStanceMultiplier : 1,
+            unit:mode.candidate_route
+              ? 'regulation-candidate contact'
+              : mode.stance_formula === 'weapon_context'
+                ? 'weapon-context contact'
+                : action.role === 'casting' ? 'verified direct event' : 'use',
+            disabled:Boolean(action.requires_casting_tool),
+            disabledReason:action.requires_casting_tool ? 'equip a casting tool' : '',
+          }));
+        });
+        if (!choices.length) {
+          const equippedNames = actions.map(action => action.name).filter(Boolean);
+          const unavailableCopy = equippedNames.length
+            ? `Equipped: ${equippedNames.join(', ')}. ${escapeHtml(actions.find((action) => action.verification_note)?.verification_note || 'Exact stance hits are not shown because this release does not contain a verified action-to-hit chain for the skill.')}`
+            : emptyCopy;
+          return `<div class="rounded border border-neutral-800 bg-neutral-950/50 px-2.5 py-2"><strong class="block text-xs text-neutral-100">${title}</strong><span class="mt-1 block text-[10px] text-neutral-400">${escapeHtml(unavailableCopy)}</span></div>`;
+        }
+        const options = choices.map((choice,index) => `<option value="${index}" data-stance="${choice.stance}" data-multiplier="${choice.multiplier}" data-unit="${escapeHtml(choice.unit || 'use')}"${choice.disabled ? ' disabled' : ''}>${escapeHtml(choice.label)}${choice.disabledReason ? `  -  ${escapeHtml(choice.disabledReason)}` : ''}</option>`).join('');
+        return `<label class="rounded border border-amber-900/50 bg-neutral-950/50 px-2.5 py-2"><strong class="block text-xs text-neutral-100">${title} to break stance</strong><select data-stance-move class="mt-2 w-full rounded border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-100">${options}</select><span data-stance-result class="mt-2 block text-sm font-black text-amber-200"></span><span data-stance-detail class="mt-0.5 block text-[10px] text-neutral-400"></span></label>`;
+      };
+      const stanceSpecialRead = stanceActionCard('Skill attacks',payload.stance_moves?.skills || [],'No equipped skill resolved to verified stance-bearing hits.') + stanceActionCard('Spell attacks',payload.stance_moves?.spells || [],'No selected spell resolved to verified stance-bearing hits.');
+      const stanceVersionNote = payload.stance_moves?.version_match === false ? `<p class="mt-2 text-[10px] leading-4 text-amber-300">ERR move/stance fields are sourced from ${escapeHtml(payload.stance_moves.stance_source_release)} and are shown with that version clearly identified; the active damage release is ${escapeHtml(payload.stance_moves.calculation_release)}.</p>` : '';
+      const stanceRead = `<section data-stance-matchup class="mt-3 rounded-lg border border-amber-900/60 bg-amber-950/10 p-3"><span class="gbd-label block text-[9px] font-black uppercase tracking-wider text-amber-300">Attack stance matchup</span><div class="mt-2 grid gap-2 sm:grid-cols-2"><div><span class="gbd-label block text-[9px] uppercase">Boss stance threshold</span><strong class="text-lg text-neutral-100">${bossStanceRead}</strong></div><div><span class="gbd-label block text-[9px] uppercase">Your active melee stance bonus</span><strong class="text-lg text-amber-200">×${multiplierNumber(meleeStanceMultiplier)} <span class="text-xs">(${number((meleeStanceMultiplier - 1) * 100)}%)</span></strong></div></div><p class="gbd-copy mt-2 text-[10px] leading-4 text-amber-100">Choose the exact attack for ${escapeHtml(stanceWeapon?.name || currentWeapon.name)} +${number(stanceWeapon?.upgrade_level || 0)}. Values use weapon stance, its separate upgrade multiplier, the move multiplier, and active build stance bonuses.</p><div class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">${stanceFamilyRead}</div><div class="mt-2 grid gap-2 sm:grid-cols-2">${stanceSpecialRead}</div>${stanceVersionNote}<p class="gbd-copy mt-2 text-[10px] leading-4 text-neutral-400">Hits to break = boss stance ÷ active stance damage, rounded up. Multi-contact skill and spell choices assume every resolved contact lands. Recovery over time, misses, partial hits, and boss-specific stance resets are not assumed.</p></section>`;
+      const armorRead = armorPieces.length ? `<details data-armor-package open class="mt-3 overflow-hidden rounded-lg border border-sky-900/60 bg-sky-950/10"><summary class="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-3"><span><span class="gbd-label block text-[9px] font-black uppercase tracking-wider text-sky-300">Armor defense package</span><strong class="mt-0.5 block text-sm text-neutral-100">${number(armorTotals.weight)} weight · ${number(armorTotals.poise)} poise · ${number(armorTotals.equipped_pieces)} pieces</strong></span><span class="gbd-label text-[10px]">Collapse / expand</span></summary><div class="border-t border-sky-900/40 p-3"><div class="grid gap-3 lg:grid-cols-2"><section><strong class="text-xs text-sky-200">Combined armor damage negation</strong>${armorStatGrid(armorTotals.damage_negation,'%')}</section><section><strong class="text-xs text-sky-200">Total armor resistances</strong>${armorStatGrid(armorTotals.resistances)}</section></div><p class="gbd-copy mt-2 text-[10px] leading-4 text-neutral-400">${escapeHtml(armor.defense_boundary || '')}</p><div class="mt-3 grid gap-2 md:grid-cols-2">${armorPieceRead}</div></div></details>` : `<div data-armor-package class="mt-3 rounded-lg border border-neutral-800 bg-neutral-950/50 p-3"><span class="gbd-label text-[10px]">No armor is equipped in this saved build.</span></div>`;
+      summary.innerHTML = `<p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-300">Your full-build matchup at a glance</p>${physickRead}<div class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><div class="rounded-lg border border-neutral-800 bg-neutral-950/70 p-3"><span class="gbd-label block text-[9px] font-black uppercase tracking-wider">Your weapon after boss defenses</span><strong class="mt-1 block text-lg text-amber-200">${escapeHtml(currentWeapon.name)} · ${number(currentAdjusted)}</strong><span class="gbd-copy mt-1 block text-xs">${escapeHtml(currentWeapon.affinity)} +${number(currentWeapon.upgrade_level)} · ${number(currentWeapon.retained_percent)}% retained</span>${currentDamageMath ? `<span class="mt-2 block text-[10px] leading-4 text-cyan-200">${currentDamageMath}</span>` : ''}</div><div class="rounded-lg border border-neutral-800 bg-neutral-950/70 p-3"><span class="gbd-label block text-[9px] font-black uppercase tracking-wider">Best path for this weapon</span><p class="gbd-copy mt-1 text-xs leading-5">${currentPathRead}</p></div><div class="rounded-lg border border-neutral-800 bg-neutral-950/70 p-3"><span class="gbd-label block text-[9px] font-black uppercase tracking-wider">Best ranked alternative</span><p class="gbd-copy mt-1 text-xs leading-5">${alternativeRead}</p></div><div class="rounded-lg border border-neutral-800 bg-neutral-950/70 p-3"><span class="gbd-label block text-[9px] font-black uppercase tracking-wider">Least resisted damage</span><p class="gbd-copy mt-1 text-xs leading-5">${defenseRead}</p></div></div><section class="mt-3 rounded-xl border border-cyan-900/60 bg-cyan-950/15 p-3 sm:p-4"><div class="flex flex-wrap items-center justify-between gap-2"><div><span class="gbd-label block text-[10px] font-black uppercase tracking-wider text-cyan-300">Calculated from your full build</span><p class="gbd-copy mt-1 text-xs text-neutral-400">Only effects that alter this matchup are grouped below.</p></div><span class="gbd-label rounded-full border border-cyan-900/70 bg-cyan-950/30 px-2.5 py-1 text-[10px]">${effects.length} active effect${effects.length === 1 ? '' : 's'}</span></div>${inputChipsRead}${effectGroupsRead ? `<div class="mt-4 grid items-start gap-3 lg:grid-cols-2">${effectGroupsRead}</div>` : ''}${calculationDetailsRead}</section>${armorRead}<p class="gbd-label mt-3 text-[10px]">Percentages compare the exact weapon levels shown. Exact hits to stance break require a selected attack move. Attack speed, stamina cost, reach, skills, and other conditional effects are not silently assumed.</p>`;
+      if (combatEffectsRead) {
+        summary.querySelector('p')?.insertAdjacentHTML('afterend', combatEffectsRead);
+      }
+      summary.querySelectorAll('[data-matchup-effect-toggle]').forEach(button => {
+        button.addEventListener('click', event => {
+          const effectId = event.currentTarget.dataset.matchupEffectToggle;
+          const conflictKey = event.currentTarget.dataset.effectConflict;
+          const enabling = !activeEffects.has(effectId);
+          if (enabling) {
+            combatEffects.filter(effect => effect.conflict_key === conflictKey).forEach(effect => activeEffects.delete(effect.id));
+            activeEffects.add(effectId);
+          } else {
+            activeEffects.delete(effectId);
+          }
+          if (activeEffects.size) requested.set('active_effects', Array.from(activeEffects).join(','));
+          else requested.delete('active_effects');
+          // Keep temporary simulator state in this page instance. Rewriting
+          // history here is interpreted as a soft navigation by Chrome
+          // DevTools and currently crashes its injected web-vitals observer.
+          event.currentTarget.disabled = true;
+          loadBuildMatchup().catch(error => {
+            document.getElementById('matchup-context').textContent = error.message;
+          });
+        });
+      });
+      summary.querySelector('[data-matchup-physick-toggle]')?.addEventListener('click', event => {
+        physickActive = !physickActive;
+        if (physickActive) requested.set('physick_active', '1');
+        else requested.delete('physick_active');
+        if (physickInput) physickInput.value = physickActive ? '1' : '0';
+        event.currentTarget.disabled = true;
+        event.currentTarget.textContent = 'Recalculating…';
+        loadBuildMatchup().catch(error => {
+          document.getElementById('matchup-context').textContent = error.message;
+        });
+      });
+      summary.querySelector('[data-armor-package]')?.insertAdjacentHTML('beforebegin',stanceRead);
+      summary.querySelectorAll('[data-stance-move]').forEach(select => {
+        const updateStanceMove = () => {
+          const raw = Number(select.selectedOptions[0]?.dataset.stance || 0);
+          const activeMultiplier = Number(select.selectedOptions[0]?.dataset.multiplier || 1);
+          const unit = select.selectedOptions[0]?.dataset.unit || 'use';
+          const active = raw * activeMultiplier;
+          const result = select.parentElement.querySelector('[data-stance-result]');
+          const detail = select.parentElement.querySelector('[data-stance-detail]');
+          const hits = Number.isFinite(bossStance) && bossStance > 0 && bossStance < 999 && active > 0 ? Math.ceil(bossStance / active) : null;
+          result.textContent = hits ? `${hits} hits to break stance` : 'Hits unavailable';
+          detail.textContent = `${number(raw)} resolved stance × ${multiplierNumber(activeMultiplier)} = ${number(active)} per ${unit}`;
+        };
+        select.addEventListener('change',updateStanceMove);
+        updateStanceMove();
+      });
+      summary.classList.remove('hidden');
+    }
+    const equippedCards = (payload.equipped || []).map(row => {
+      const difference = bestAlternative - Number(row.normalized_damage || 0);
+      const comparison = difference > 0 ? `${number(difference)} behind #1` : (difference < 0 ? `${number(Math.abs(difference))} above #1` : 'Matches #1');
+      const savedAffinity = build.weapons?.[`${row.slot}_affinity`] || 'Standard';
+      const savedLevel = Number(build.weapons?.[`${row.slot}_upgrade_level`] ?? 0);
+      const changed = row.affinity !== savedAffinity || Number(row.upgrade_level) !== savedLevel;
+      const affinityOptions = (row.available_affinities || []).map(option => `<option value="${escapeHtml(option.name)}" data-max="${number(option.max_upgrade)}"${option.name === row.affinity ? ' selected' : ''}>${escapeHtml(option.name)}</option>`).join('');
+      const statusWeapon = (payload.stance_moves?.weapons || []).find(weapon => weapon.slot === row.slot);
+      const statusSkills = (payload.stance_moves?.skills || []).filter(skill => skill.slot === row.slot);
+      return `<details data-build-card="${escapeHtml(row.slot)}" ${collapsedBuildSlots.has(row.slot) ? '' : 'open'} class="gbd-build-card overflow-hidden rounded-xl border border-amber-800/60 bg-amber-950/15">
+        <summary class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-900/50 px-4 py-3">
+          <div class="flex items-center gap-2"><span class="whitespace-nowrap rounded-full border border-amber-600/70 bg-amber-950/60 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-200">Your build</span><span class="text-[10px] font-black uppercase tracking-wider text-neutral-400">${escapeHtml(String(row.slot || '').toUpperCase())}</span></div>
+          <span class="flex items-center gap-2 text-[10px] text-neutral-500">Preview only · saved build unchanged <span class="gbd-build-chevron text-sm text-amber-300" aria-hidden="true">⌄</span></span>
+        </summary>
+        <div class="grid gap-0 lg:grid-cols-[minmax(0,1.45fr)_minmax(13rem,.75fr)_minmax(13rem,.75fr)]">
+          <div class="p-4 lg:border-r lg:border-amber-900/40">
+            <a href="${weaponUrl(row.name,payload.stats)}" class="text-base font-black text-amber-100 hover:text-amber-300">${escapeHtml(row.name)}</a>
+            <span class="mt-1 block text-xs text-amber-200/70">${changed ? `Previewing ${escapeHtml(row.affinity)} +${number(row.upgrade_level)} · saved as ${escapeHtml(savedAffinity)} +${number(savedLevel)}` : `Equipped as ${escapeHtml(row.affinity)} +${number(row.upgrade_level)}`}</span>
+            <div class="mt-4 grid grid-cols-[minmax(0,1fr)_5rem] items-end gap-2">
+              <label><span class="gbd-label block text-[9px] font-black uppercase tracking-wider">Weapon path</span><select data-equipped-affinity="${escapeHtml(row.slot)}" class="mt-1 w-full rounded-md border border-amber-800/70 bg-neutral-950 px-3 py-2 text-sm font-bold text-amber-100">${affinityOptions}</select></label>
+              <label><span class="gbd-label block text-[9px] font-black uppercase tracking-wider">Level</span><input data-equipped-level="${escapeHtml(row.slot)}" type="number" min="0" max="${number(row.max_upgrade)}" value="${number(row.upgrade_level)}" class="mt-1 w-full rounded-md border border-amber-800/70 bg-neutral-950 px-3 py-2 text-sm font-bold text-amber-100"></label>
+            </div>
+          </div>
+          <div class="border-t border-amber-900/40 p-4 lg:border-t-0 lg:border-r">
+            <span class="gbd-label block text-[9px] font-black uppercase tracking-wider">Normalized damage</span>
+            <span class="mt-0.5 block text-[10px] text-neutral-500">After boss defenses</span>
+            <div class="mt-1 flex items-baseline gap-2"><strong class="text-2xl text-amber-200">${number(row.normalized_damage)}</strong></div>
+            <span class="gbd-copy mt-1 block text-xs">Sheet AR ${number(row.sheet_ar)}</span><span class="mt-0.5 block text-[10px] text-neutral-500">${comparison}</span>
+            <div class="gbd-copy mt-3 border-t border-amber-900/40 pt-2 text-xs leading-5">${(row.breakdown || []).map(part => `<span class="block"><span class="gbd-label">${escapeHtml(part.type)}</span> ${Math.abs(Number(part.attack_multiplier || 1) - 1) > 0.000001 ? `${number(part.base_sheet_ar)} ×${number(part.attack_multiplier)} = ` : ''}${number(part.sheet_ar)} → ${number(part.normalized_damage)}</span>`).join('')}</div>
+          </div>
+          <div class="border-t border-amber-900/40 p-4 lg:border-t-0">
+            <span class="gbd-label mb-2 block text-[9px] font-black uppercase tracking-wider">Status buildup by attack</span>${statusHtml(row,statusWeapon,statusSkills,payload.stance_moves?.spells || [],payload.stance_moves)}
+          </div>
+        </div>
+      </details>`;
+    }).join('');
+    const equippedResult = document.getElementById('equipped-matchup-result');
+    if (equippedResult) {
+      equippedResult.innerHTML = equippedCards;
+      equippedResult.classList.toggle('hidden', !equippedCards);
+      equippedResult.querySelectorAll('[data-build-card]').forEach(card => card.addEventListener('toggle', () => {
+        if (card.open) collapsedBuildSlots.delete(card.dataset.buildCard);
+        else collapsedBuildSlots.add(card.dataset.buildCard);
+      }));
+    }
+    const alternativeRows = (payload.rankings || []).map((row,index) => {
+      const selectedRead = (row.best_affinities || []).length > 1
+        ? `Tied highest hit: ${(row.best_affinities || []).map(escapeHtml).join(', ')}`
+        : row.is_best_affinity ? 'Best available at these attributes' : `Best complete-hit path is ${escapeHtml(row.best_affinity)}`;
+      const physicalRead = row.physical_damage_type === 'physical'
+        ? 'Standard' : String(row.physical_damage_type || 'Standard').replace(/^./, letter => letter.toUpperCase());
+      const maxUpgrade = Math.max(0,Math.min(25,Number(row.max_upgrade) || 0));
+      const hasCustomLevel = alternativeLevelOverrides.has(row.name);
+      const levelType = maxUpgrade === 10 ? 'Somber level' : maxUpgrade === 25 ? 'Smithing level' : 'Upgrade level';
+      const levelOptions = Array.from({length:maxUpgrade+1},(_unused,level) => `<option value="${level}"${level === Number(row.upgrade_level) ? ' selected' : ''}>+${level}</option>`).join('');
+      const levelControls = `<div data-alternative-controls class="mt-2 flex flex-wrap items-end gap-2"><label><span class="gbd-label block text-[9px] font-black uppercase tracking-wider">${levelType}</span><select class="mt-1 rounded border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-xs font-bold text-neutral-100" data-alternative-level data-alternative-name="${escapeHtml(row.name)}">${levelOptions}</select></label>${hasCustomLevel ? `<button type="button" data-alternative-reset data-alternative-name="${escapeHtml(row.name)}" class="rounded border border-neutral-700 px-2.5 py-1.5 text-xs font-bold text-neutral-300 hover:border-neutral-500">Use shared level</button>` : ''}</div>`;
+      const options = row.affinity_options || [];
+      const affinityRows = options.map(option => { const optionPhysical = option.physical_damage_type === 'physical' ? 'Standard' : String(option.physical_damage_type || 'Standard').replace(/^./, letter => letter.toUpperCase()); const buildAdjusted = Number(option.base_sheet_ar) !== Number(option.sheet_ar); return `<tr class="${option.affinity === row.affinity ? 'gbd-affinity-selected' : ''}"><td class="gbd-copy-strong border-t border-neutral-800 px-4 py-3 font-bold">${escapeHtml(option.affinity)} +${number(option.upgrade_level)}${option.affinity === row.affinity ? '<span class="gbd-accent ml-2 text-[10px] uppercase tracking-wide">Selected</span>' : ''}<span class="gbd-label mt-1 block text-[10px] font-normal">${escapeHtml(optionPhysical)} physical</span></td><td class="border-t border-neutral-800 px-4 py-3"><strong class="gbd-result block text-base">${number(option.normalized_damage)}</strong><span class="gbd-label text-[10px]">${buildAdjusted ? `Base AR ${number(option.base_sheet_ar)} · after build ${number(option.sheet_ar)}` : `Sheet AR ${number(option.sheet_ar)}`}</span></td><td class="gbd-copy border-t border-neutral-800 px-4 py-3">${(option.breakdown || []).map(part => `<span class="mr-3 inline-block"><span class="gbd-label">${escapeHtml(part.type)}</span> ${Math.abs(Number(part.attack_multiplier || 1) - 1) > 0.000001 ? `${number(part.base_sheet_ar)} ×${multiplierNumber(part.attack_multiplier)} = ` : ''}${number(part.sheet_ar)} → ${number(part.normalized_damage)} after boss</span>`).join('')}</td><td class="gbd-copy border-t border-neutral-800 px-4 py-3 text-xs">${statusHtml(option)}</td><td class="border-t border-neutral-800 px-4 py-3">${option.is_best ? `<span class="gbd-result font-bold">${token ? 'Best for this build' : 'Best at these attributes'}</span>` : `<span class="gbd-label">−${number(option.behind_best)} damage</span>`}</td></tr>`; }).join('');
+      const affinityTarget = `affinity-row-${index+1}`;
+      const compareControl = options.length > 1 ? `<button type="button" class="gbd-copy mt-2 rounded-md border border-neutral-700 px-2.5 py-1.5 text-xs font-bold hover:border-neutral-500" data-affinity-target="${affinityTarget}" aria-expanded="false">Compare paths</button>` : '';
+      const affinityDetails = options.length > 1 ? `<tr id="${affinityTarget}" hidden><td colspan="5" class="border-b border-neutral-800 bg-neutral-950 px-4 pb-4 pt-2"><div class="rounded-lg border border-neutral-700 bg-neutral-900/30 p-3"><div class="mb-3 flex items-center justify-between gap-4"><div><strong class="gbd-copy-strong text-sm">${escapeHtml(row.name)} affinity paths</strong><span class="gbd-label ml-2 text-xs">${number(row.affinities_tested)} available</span></div><button type="button" class="gbd-label rounded-md border border-neutral-700 px-2.5 py-1.5 text-xs font-bold hover:border-neutral-500" data-affinity-target="${affinityTarget}">Close</button></div><div class="gbd-affinity-scroll rounded-lg border border-neutral-800"><table class="gbd-affinity-table w-full min-w-[800px] table-fixed border-collapse text-left text-sm"><colgroup><col class="w-[18%]"><col class="w-[17%]"><col class="w-[27%]"><col class="w-[23%]"><col class="w-[15%]"></colgroup><thead class="sticky top-0 z-10 text-xs uppercase tracking-wider"><tr><th class="px-4 py-3">Affinity</th><th class="px-4 py-3"><span class="block">Normalized damage</span><span class="mt-0.5 block text-[9px] font-normal normal-case tracking-normal">After boss defenses</span></th><th class="px-4 py-3">Damage by type</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Difference</th></tr></thead><tbody>${affinityRows}</tbody></table></div></div></td></tr>` : '';
+      const requirementWarning = row.requirements_met ? '' : `<span class="mt-2 block rounded border border-amber-800/70 bg-amber-950/20 px-2 py-1.5 text-[10px] leading-4 text-amber-200"><strong>Cannot wield with these attributes.</strong> ${(row.unmet_requirements || []).map(item => `${escapeHtml(item.label)} ${number(item.current)}/${number(item.required)}`).join(' · ')}. Damage shown includes the game’s unmet-requirement penalty.</span>`;
+      return `<tr class="bg-neutral-950/70"><td class="gbd-label border-b border-neutral-800 px-4 py-4 align-top font-black">#${index+1}${hasCustomLevel ? '<span class="mt-2 block text-[9px] text-violet-300">Custom level</span>' : ''}</td><td class="border-b border-neutral-800 px-4 py-4 align-top"><a href="${weaponUrl(row.name,payload.stats)}" class="gbd-copy-strong font-black hover:text-cyan-300">${escapeHtml(row.name)}</a>${requirementWarning}</td><td class="border-b border-neutral-800 px-4 py-4 align-top"><strong class="gbd-accent">${escapeHtml(row.affinity)} +${number(row.upgrade_level)}</strong><span class="gbd-copy mt-1 block text-xs">Physical portion: ${escapeHtml(physicalRead)}</span><span class="gbd-label mt-1 block text-xs leading-5">${selectedRead} · ${number(row.affinities_tested)} valid path${row.affinities_tested === 1 ? '' : 's'}</span>${levelControls}${compareControl}</td><td class="border-b border-neutral-800 px-4 py-4 align-top"><div class="flex items-baseline gap-2"><strong class="gbd-result text-xl">${number(row.normalized_damage)}</strong><span class="gbd-label text-[10px] uppercase tracking-wide">normalized</span></div><span class="gbd-copy mt-1 block text-xs">Sheet AR ${number(row.sheet_ar)}</span><div class="gbd-copy mt-2 border-t border-neutral-800 pt-2 text-xs leading-5">${(row.breakdown || []).map(part => `<span class="mr-3 inline-block"><span class="gbd-label">${escapeHtml(part.type)}</span> ${number(part.sheet_ar)} → ${number(part.normalized_damage)}</span>`).join('')}</div></td><td class="gbd-copy border-b border-neutral-800 px-4 py-4 align-top text-xs leading-5">${statusHtml(row)}</td></tr>${affinityDetails}`;
+    }).join('');
+    const materialLabel = payload.upgrade_material === 'smithing' ? 'Smithing Stone' : payload.upgrade_material === 'somber' ? 'Somber Smithing Stone' : 'all';
+    const alternativesLabel = requestedUpgrade === 'equipped'
+      ? `Alternatives at the same upgrade progress as your ${String(payload.equipped[0]?.slot || 'equipped weapon').toUpperCase()} · Smithing +${sharedSmithingLevel} / Somber +${sharedSomberLevel}${materialLabel === 'all' ? '' : ` · ${materialLabel} weapons only`}`
+      : requestedUpgrade === 'maximum'
+        ? `${materialLabel === 'all' ? 'All alternatives' : `${materialLabel} alternatives`} at maximum upgrade`
+        : materialLabel === 'all'
+          ? `Alternatives at Smithing +${sharedSmithingLevel} / Somber +${sharedSomberLevel}`
+          : `${materialLabel} alternatives at +${requestedUpgrade}`;
+    const customLevelRead = alternativeLevelOverrides.size ? ` · ${alternativeLevelOverrides.size} individually adjusted` : '';
+    const separator = equippedCards && alternativeRows ? `<tr><td colspan="5" class="border-y border-neutral-700 bg-neutral-900/70 px-4 py-2 text-[10px] font-black uppercase tracking-[.16em] text-neutral-400">${escapeHtml(alternativesLabel + customLevelRead)}</td></tr>` : '';
+    const crossGame = payload.cross_game_weapon_matches;
+    const emptyRead = crossGame
+      ? `<tr><td colspan="5" class="gbd-copy px-5 py-10 text-center"><strong class="gbd-copy-strong block text-base">This weapon is not in ${escapeHtml(game === 'err' ? 'Elden Ring Reforged' : 'Elden Ring')}.</strong><span class="mt-2 block">Found in ${escapeHtml(crossGame.label)}: ${crossGame.weapons.map(escapeHtml).join(', ')}.</span><a class="mt-3 inline-block rounded-md border border-violet-600 px-3 py-2 font-black text-violet-200" href="?game=${encodeURIComponent(crossGame.game)}&scope=${encodeURIComponent(weaponScope)}&weapon_query=${encodeURIComponent(weaponQuery)}#against-build">Open ${escapeHtml(crossGame.label)} matchup</a></td></tr>`
+      : '<tr><td colspan="5" class="gbd-copy px-5 py-10 text-center">No weapons match these filters. Try another weapon type, name, affinity, or upgrade material.</td></tr>';
+    document.getElementById('matchup-results').innerHTML = separator + (alternativeRows || emptyRead);
+    const recalculateWithEquipped = slot => {
+      const affinity = document.querySelector(`[data-equipped-affinity="${slot}"]`);
+      const level = document.querySelector(`[data-equipped-level="${slot}"]`);
+      if (!affinity || !level) return;
+      requested.set(`try_${slot}_affinity`, affinity.value);
+      requested.set(`try_${slot}_level`, level.value);
+      const url = new URL(window.location.href);
+      url.search = requested.toString();
+      url.hash = 'against-build';
+      window.history.replaceState({}, '', url);
+      document.getElementById('matchup-context').textContent = 'Recalculating this weapon…';
+      loadBuildMatchup().catch(error => {
+        document.getElementById('matchup-context').textContent = error.message;
+      });
+    };
+    document.querySelectorAll('[data-equipped-affinity]').forEach(control => control.addEventListener('change', () => {
+      const level = document.querySelector(`[data-equipped-level="${control.dataset.equippedAffinity}"]`);
+      const maximum = Number(control.selectedOptions[0]?.dataset.max || level?.max || 0);
+      if (level) {
+        level.max = String(maximum);
+        if (Number(level.value) > maximum) level.value = String(maximum);
+      }
+      recalculateWithEquipped(control.dataset.equippedAffinity);
+    }));
+    document.querySelectorAll('[data-equipped-level]').forEach(level => level.addEventListener('change', () => recalculateWithEquipped(level.dataset.equippedLevel)));
+    const recalculateWithAlternativeLevels = () => {
+      const url = new URL(window.location.href);
+      if (alternativeLevelOverrides.size) requested.set('alternative_levels', JSON.stringify(Object.fromEntries(alternativeLevelOverrides)));
+      else requested.delete('alternative_levels');
+      url.search = requested.toString();
+      url.hash = 'against-build';
+      window.history.replaceState({}, '', url);
+      document.getElementById('matchup-context').textContent = 'Recalculating this weapon…';
+      loadBuildMatchup().catch(error => {
+        document.getElementById('matchup-context').textContent = error.message;
+      });
+    };
+    document.querySelectorAll('[data-alternative-level]').forEach(level => level.addEventListener('change', () => {
+      alternativeLevelOverrides.set(level.dataset.alternativeName,Number(level.value));
+      recalculateWithAlternativeLevels();
+    }));
+    document.querySelectorAll('[data-alternative-reset]').forEach(button => button.addEventListener('click', () => {
+      alternativeLevelOverrides.delete(button.dataset.alternativeName);
+      recalculateWithAlternativeLevels();
+    }));
+    const answerCopy = document.getElementById('ranking-answer-copy');
+    if (answerCopy && payload.equipped?.length && root.dataset.combatProfileComplete === '1') answerCopy.textContent = `Which affinity and weapon produces the highest baseline Direct hit after this boss's flat defense and negation under the selected upgrade material and level filters.`;
+  }
+  loadBuildMatchup().then(() => {
+    if (window.location.hash === '#against-build') {
+      document.getElementById('against-build')?.scrollIntoView({block:'start'});
+    }
+  }).catch(error => {
+    document.getElementById('matchup-context').textContent = error.message;
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

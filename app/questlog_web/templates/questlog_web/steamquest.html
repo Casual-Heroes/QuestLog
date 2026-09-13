@@ -1,12 +1,11 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
-{% block title %}SteamQuest | Casual Heroes{% endblock %}
-{% block og_title %}SteamQuest - Explore Your Library | Casual Heroes{% endblock %}
-{% block og_description %}A community for working adults, parents, and gamers who grew up but never quite left Neverland.{% endblock %}
+{% block title %}What Should I Play? | SteamQuest{% endblock %}
+{% block og_title %}What Should I Play? | SteamQuest by QuestLog{% endblock %}
+{% block og_description %}Filter your Steam library, get a useful pick, and save what you want to play next.{% endblock %}
 {% block web_content %}
 <!-- csp-static-style-migration -->
 <style nonce="{{ request.csp_nonce }}">
-[data-csp-style-6aa34d7432e7] { display:none }
 [data-csp-style-5225e5b7d763] { width:0% }
 </style>
 
@@ -18,16 +17,18 @@
     <div class="w-14 h-14 rounded-2xl bg-blue-900/30 border border-blue-700/40 flex items-center justify-center mx-auto mb-3">
       <i class="fab fa-steam text-blue-400 text-2xl"></i>
     </div>
-    <h1 class="text-3xl font-extrabold text-white mb-1">SteamQuest</h1>
-    <p class="text-gray-400 text-sm">No more staring at your library. Let fate decide.</p>
+    <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-400 mb-1">SteamQuest</p>
+    <h1 class="text-3xl font-extrabold text-white mb-1">What should I play?</h1>
+    <p class="text-gray-400 text-sm">Narrow down your Steam library, get a pick, and do something with it.</p>
   </div>
 
   {% if not has_steam %}
   <div class="bg-neutral-900 border border-blue-700/30 rounded-2xl p-10 text-center max-w-lg mx-auto">
     <i class="fab fa-steam text-blue-400 text-5xl mb-5 block"></i>
     <h2 class="text-xl font-bold text-white mb-2">Link Your Steam Account</h2>
-    <p class="text-gray-400 text-sm mb-6">SteamQuest reads your Steam library to pick a random game. Link your account in settings to get started.</p>
+    <p class="text-gray-400 text-sm mb-6">Link Steam so QuestLog can help choose from the games you already own.</p>
     <a href="{% url 'questlog_web_settings' %}"
+       data-csp-click="trackSteamLinkPrompt()"
        class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3 rounded-xl transition">
       <i class="fab fa-steam"></i> Link Steam in Settings
     </a>
@@ -78,6 +79,13 @@
           <p class="text-xs text-gray-600 mb-1" id="pool-count">Loading...</p>
           <button data-csp-click="clearAll()" class="text-xs text-gray-600 hover:text-gray-300 transition">Reset all</button>
         </div>
+      </div>
+      <div id="library-search-results" class="hidden mt-4 border-t border-neutral-800 pt-4">
+        <div class="flex items-center justify-between gap-3 mb-2">
+          <p id="library-search-count" class="text-xs font-semibold text-blue-300"></p>
+          <span class="text-[10px] uppercase tracking-wide text-gray-600">Your Steam library</span>
+        </div>
+        <div id="library-search-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
       </div>
     </div>
 
@@ -142,17 +150,26 @@
       </div>
     </div>
 
-    <!-- View toggle (always visible) -->
-    <div class="px-5 py-3 flex items-center gap-3">
-      <span class="text-xs text-gray-500 uppercase tracking-wide">View:</span>
-      <button id="btn-single" data-csp-click="setView('single')"
-              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-700 text-white border border-blue-600 transition">
-        <i class="fas fa-square mr-1"></i>Single
-      </button>
-      <button id="btn-list" data-csp-click="setView('list')"
-              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 text-gray-400 border border-neutral-700 hover:border-blue-700/50 transition">
-        <i class="fas fa-list mr-1"></i>List (10)
-      </button>
+    <!-- View toggle + primary action (always visible after the library loads) -->
+    <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="text-xs text-gray-500 uppercase tracking-wide">View:</span>
+        <button id="btn-single" data-csp-click="setView('single')"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-700 text-white border border-blue-600 transition">
+          <i class="fas fa-square mr-1"></i>Single
+        </button>
+        <button id="btn-list" data-csp-click="setView('list')"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 text-gray-400 border border-neutral-700 hover:border-blue-700/50 transition">
+          <i class="fas fa-list mr-1"></i>List (10)
+        </button>
+      </div>
+      <div id="spin-area" class="hidden">
+        <button data-csp-click="spin()" id="spin-btn" disabled
+                class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold px-5 py-2.5 rounded-xl transition shadow-lg shadow-blue-900/30">
+          <i class="fas fa-dice"></i>
+          <span id="spin-label">Pick a Random Game</span>
+        </button>
+      </div>
     </div>
 
   </div>
@@ -163,17 +180,7 @@
     <p class="text-gray-400 text-sm">Fetching your Steam library...</p>
   </div>
 
-
-
-  <!-- Spin Button -->
-  <div class="text-center mb-6" id="spin-area" data-csp-style-6aa34d7432e7>
-    <button data-csp-click="spin()" id="spin-btn" disabled
-            class="inline-flex items-center gap-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold px-12 py-4 rounded-2xl transition text-lg shadow-lg shadow-blue-900/30">
-      <i class="fas fa-dice text-xl"></i>
-      <span id="spin-label">Pick a Random Game</span>
-    </button>
-    <p class="text-gray-600 text-xs mt-2" id="spin-hint"></p>
-  </div>
+  <p class="text-center text-gray-600 text-xs mb-6" id="spin-hint"></p>
 
   <!-- List view -->
   <div id="list-view" class="hidden mb-8">
@@ -289,6 +296,14 @@
 
       <!-- Actions -->
       <div class="px-5 py-4 border-t border-neutral-800 flex flex-wrap gap-2">
+        <button id="r-play-this" data-csp-click="saveSteamQuestPick('playing')"
+                class="inline-flex items-center gap-2 bg-green-600 hover:bg-green-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
+          <i class="fas fa-play"></i> Play this
+        </button>
+        <button id="r-save-later" data-csp-click="saveSteamQuestPick('backlog')"
+                class="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
+          <i class="fas fa-bookmark"></i> Save for later
+        </button>
         <a id="r-steam-link" href="#" target="_blank" rel="noopener"
            class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
           <i class="fab fa-steam"></i> Open in Steam
@@ -301,6 +316,7 @@
                 class="inline-flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
           <i class="fas fa-sliders-h"></i> Change Search
         </button>
+        <p id="r-save-status" class="hidden basis-full text-xs" role="status" aria-live="polite"></p>
       </div>
 
       <!-- Detail loading spinner inside the card -->
@@ -314,6 +330,18 @@
 
   {% endif %}
 </div>
+
+{% if not has_steam %}
+<script nonce="{{ request.csp_nonce }}">
+window.trackSteamLinkPrompt = function() {
+  csrfFetch('/api/steamquest/interaction/', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({event: 'link_prompt_opened', context: 'steam'}),
+  }).catch(() => {});
+};
+</script>
+{% endif %}
 
 {% if has_steam %}
 <script nonce="{{ request.csp_nonce }}">
@@ -391,8 +419,8 @@ document.addEventListener('DOMContentLoaded', function() {
     { key: 'cards',        label: 'Trading Cards',    icon: 'fa-id-card',   cat_ids: [29]     },
     { key: 'cloud',        label: 'Steam Cloud',      icon: 'fa-cloud',     cat_ids: [23]     },
     { key: 'workshop',     label: 'Workshop',         icon: 'fa-tools',     cat_ids: [30]     },
-    { key: 'remote_play',  label: 'Remote Play',      icon: 'fa-tv',        cat_ids: [41]     },
-    { key: 'local_mp',     label: 'Local Multiplayer',icon: 'fa-couch',     cat_ids: [7]      },
+    { key: 'remote_play',  label: 'Remote Play',      icon: 'fa-tv',        cat_ids: [41,42,43,44] },
+    { key: 'local_mp',     label: 'Local Multiplayer',icon: 'fa-couch',     cat_ids: [24,37,39] },
   ];
 
   // State
@@ -408,6 +436,21 @@ document.addEventListener('DOMContentLoaded', function() {
   let spinGeneration = 0;
   let currentSS = [];
   let currentSSIdx = 0;
+  let pickContext = 'random';
+
+  function trackSteamQuest(eventName, context) {
+    csrfFetch('/api/steamquest/interaction/', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({event: eventName, context: context || 'none'}),
+    }).catch(() => {});
+  }
+
+  function requestTagSync() {
+    csrfFetch('/api/steamquest/sync-tags/', {method: 'POST'})
+      .then(() => trackSteamQuest('tag_sync_requested', 'library'))
+      .catch(() => {});
+  }
 
   // ---- Collapsible sections ----
   window.toggleSection = function(sectionId, btn) {
@@ -447,19 +490,26 @@ document.addEventListener('DOMContentLoaded', function() {
     .then(r => r.json())
     .then(data => {
       document.getElementById('loading-overlay').classList.add('hidden');
-      cspSetStyle(document.getElementById('spin-area'), 'display', '');
+      document.getElementById('spin-area').classList.remove('hidden');
       if (!data.ok) {
+        trackSteamQuest('library_load_failed', 'library');
         document.getElementById('spin-label').textContent = data.error || 'Error loading library';
         document.getElementById('pool-count').textContent = data.error || '';
         return;
       }
       library = data.games || [];
+      trackSteamQuest('library_loaded', 'library');
+      requestTagSync();
       rebuildPool();
       document.getElementById('spin-btn').disabled = false;
+      if (data.notice) {
+        document.getElementById('pool-count').textContent = data.notice;
+      }
     })
     .catch(() => {
+      trackSteamQuest('library_load_failed', 'library');
       document.getElementById('loading-overlay').classList.add('hidden');
-      cspSetStyle(document.getElementById('spin-area'), 'display', '');
+      document.getElementById('spin-area').classList.remove('hidden');
       document.getElementById('spin-label').textContent = 'Failed to load library';
     });
 
@@ -470,14 +520,19 @@ document.addEventListener('DOMContentLoaded', function() {
     const mode     = document.getElementById('f-mode').value;
 
     let filtered = library.filter(g => {
+      const gameName = String(g.name || '').trim();
+      if (!gameName) return false;
       const hrs = g.playtime_hours || 0;
+      // A direct name search always searches the full owned library. The
+      // playtime selector resumes controlling the randomizer when search is
+      // cleared, so a played game cannot disappear behind "Never played".
+      if (search) return gameName.toLowerCase().includes(search);
       if (playtime === 'unplayed' && hrs >  0)  return false;
       if (playtime === 'under1'   && hrs >= 1)  return false;
       if (playtime === 'under5'   && hrs >= 5)  return false;
       if (playtime === 'under10'  && hrs >= 10) return false;
       if (playtime === 'over10'   && hrs < 10)  return false;
       if (playtime === 'over50'   && hrs < 50)  return false;
-      if (search && !g.name.toLowerCase().includes(search)) return false;
       return true;
     });
 
@@ -491,7 +546,9 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     }
 
-    if (mode === 'alpha') filtered.sort((a, b) => a.name.localeCompare(b.name));
+    if (mode === 'alpha' || search) {
+      filtered.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    }
 
     pool = filtered;
 
@@ -506,9 +563,55 @@ document.addEventListener('DOMContentLoaded', function() {
     const btn = document.getElementById('spin-btn');
     if (library.length) {
       btn.disabled = n === 0;
-      document.getElementById('spin-label').textContent = n > 0 ? 'Pick a Random Game' : 'No games match';
+      document.getElementById('spin-label').textContent = n > 0
+        ? (viewMode === 'list' ? 'Show 10 Games' : 'Pick a Random Game')
+        : 'No games match';
     }
     updateSearchBar();
+    renderLibrarySearchResults(search, filtered);
+  }
+
+  function renderLibrarySearchResults(search, matches) {
+    const wrap = document.getElementById('library-search-results');
+    const list = document.getElementById('library-search-list');
+    const count = document.getElementById('library-search-count');
+    if (!search) {
+      wrap.classList.add('hidden');
+      list.innerHTML = '';
+      count.textContent = '';
+      return;
+    }
+
+    wrap.classList.remove('hidden');
+    count.textContent = matches.length === 1
+      ? '1 owned game found'
+      : `${matches.length.toLocaleString()} owned games found`;
+    if (!matches.length) {
+      list.innerHTML = '<p class="sm:col-span-2 text-sm text-gray-500 py-3">No games in your Steam library match that name.</p>';
+      return;
+    }
+
+    list.innerHTML = matches.slice(0, 20).map(game => {
+      const hrs = Number(game.playtime_hours || 0);
+      const played = hrs === 0 ? 'Never played' : hrs < 1
+        ? `${Number(game.playtime_minutes || 0)}m played`
+        : `${hrs}h played`;
+      return `<button type="button" data-csp-click="pickFromList(${Number(game.app_id)})"
+              class="flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/60 p-2.5 text-left transition hover:border-blue-700/50 hover:bg-neutral-800 group">
+        <img src="${escapeHtml(game.icon_url || '')}" alt="" class="w-10 h-10 rounded-lg bg-neutral-800 flex-shrink-0" data-hide-on-error>
+        <span class="min-w-0 flex-1">
+          <span class="block truncate text-sm font-semibold text-white group-hover:text-blue-300">${escapeHtml(String(game.name || 'Unknown game'))}</span>
+          <span class="block text-xs text-gray-500">${escapeHtml(played)}</span>
+        </span>
+        <i class="fas fa-chevron-right text-xs text-gray-700 group-hover:text-blue-400"></i>
+      </button>`;
+    }).join('');
+    if (matches.length > 20) {
+      list.insertAdjacentHTML(
+        'beforeend',
+        `<p class="sm:col-span-2 text-center text-xs text-gray-500 pt-1">Showing the first 20 matches. Keep typing to narrow it down.</p>`
+      );
+    }
   }
 
   // ---- Genre/Theme filter via local tag DB ----
@@ -518,6 +621,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function applyTagFilter(type, id) {
     const isGenre = type === 'genre';
+    trackSteamQuest('filter_changed', isGenre ? 'genre' : 'theme');
     const active = isGenre ? activeGenreTag : activeThemeTag;
 
     // Deselect
@@ -568,6 +672,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // ---- Tile toggles ----
   window.toggleFeature = function(key) {
+    trackSteamQuest('filter_changed', 'feature');
     if (activeFeatures.has(key)) activeFeatures.delete(key);
     else activeFeatures.add(key);
     updateTileState('feature-tiles', [...activeFeatures]);
@@ -658,6 +763,7 @@ document.addEventListener('DOMContentLoaded', function() {
   let activePreset = null;
 
   window.applyPreset = function(key) {
+    trackSteamQuest('filter_changed', 'feature');
     // Clicking the active preset deselects it (reset to defaults)
     if (activePreset === key) {
       activePreset = null;
@@ -712,11 +818,17 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('result-area').classList.add('hidden');
     document.getElementById('result-card').classList.add('hidden');
     document.getElementById('list-view').classList.add('hidden');
+    if (pool.length) {
+      document.getElementById('spin-label').textContent =
+        mode === 'list' ? 'Show 10 Games' : 'Pick a Random Game';
+    }
   };
 
   // ---- Spin ----
   window.spin = function() {
     if (!pool.length) return;
+    pickContext = viewMode === 'list' ? 'list' : 'random';
+    trackSteamQuest('pick_requested', pickContext);
     viewMode === 'list' ? spinList() : spinSingle();
   };
 
@@ -805,12 +917,14 @@ document.addEventListener('DOMContentLoaded', function() {
   window.pickFromList = function(appId) {
     const game = library.find(g => g.app_id === appId);
     if (!game) return;
+    pickContext = 'list';
     setView('single');
     lastAppId = appId;
     document.getElementById('searching-state').classList.add('hidden');
     document.getElementById('result-card').classList.remove('hidden');
     document.getElementById('result-area').classList.remove('hidden');
     document.getElementById('list-view').classList.add('hidden');
+    document.getElementById('library-search-results').classList.add('hidden');
     showShell(game);
     document.getElementById('spin-hint').textContent = `From a pool of ${pool.length.toLocaleString()} games`;
     spinGeneration++;
@@ -825,6 +939,10 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('result-name').textContent = game.name;
     document.getElementById('r-playtime').textContent = pt;
     document.getElementById('r-steam-link').href = `https://store.steampowered.com/app/${game.app_id}/`;
+    const saveStatus = document.getElementById('r-save-status');
+    saveStatus.textContent = '';
+    saveStatus.className = 'hidden basis-full text-xs';
+    trackSteamQuest('result_shown', pickContext);
     const hdr = document.getElementById('result-header');
     hdr.classList.add('hidden');
     hdr.onload = () => hdr.classList.remove('hidden');
@@ -849,6 +967,44 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('r-who-owns-loading').classList.remove('hidden');
     document.getElementById('r-start-group').classList.add('hidden');
   }
+
+  window.saveSteamQuestPick = function(status) {
+    const game = library.find(g => g.app_id === lastAppId);
+    if (!game || !['playing', 'backlog'].includes(status)) return;
+    const statusEl = document.getElementById('r-save-status');
+    const buttons = [document.getElementById('r-play-this'), document.getElementById('r-save-later')];
+    buttons.forEach(button => { button.disabled = true; button.classList.add('opacity-60'); });
+    statusEl.textContent = status === 'playing' ? 'Adding to Currently Playing...' : 'Saving to your backlog...';
+    statusEl.className = 'basis-full text-xs text-gray-400';
+    csrfFetch('/api/library/add/', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        name: game.name,
+        steam_app_id: game.app_id,
+        playtime_hours: game.playtime_hours || 0,
+        platform: 'Steam',
+        status: status,
+      }),
+    })
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.error || 'Could not save this game.');
+        trackSteamQuest('result_accepted', status);
+        statusEl.textContent = status === 'playing'
+          ? 'Added to Currently Playing in My QuestLog.'
+          : 'Saved to your Backlog in My QuestLog.';
+        statusEl.className = 'basis-full text-xs text-green-400';
+      })
+      .catch(error => {
+        trackSteamQuest('status_save_failed', status);
+        statusEl.textContent = error.message || 'Could not save this game. Please try again.';
+        statusEl.className = 'basis-full text-xs text-red-400';
+      })
+      .finally(() => {
+        buttons.forEach(button => { button.disabled = false; button.classList.remove('opacity-60'); });
+      });
+  };
 
   // Check if a detail object satisfies all active feature filters
   function detailMatchesFeatures(d) {
@@ -976,6 +1132,7 @@ document.addEventListener('DOMContentLoaded', function() {
       [d.has_cloud,'fa-cloud','text-sky-400','Steam Cloud'],
       [d.has_workshop,'fa-tools','text-orange-400','Workshop'],
       [d.has_remote_play,'fa-tv','text-pink-400','Remote Play'],
+      [d.has_local_multiplayer,'fa-couch','text-emerald-400','Local Multiplayer'],
     ];
     const featEl = document.getElementById('r-features');
     featureDefs.forEach(([show,icon,color,label]) => {
@@ -1058,6 +1215,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (detail && (detail.has_multiplayer || detail.has_co_op)) {
       startGroupLink.href = '/lfg/create/?game=' + encodeURIComponent(gameName);
       startGroupLink.classList.remove('hidden');
+      startGroupLink.onclick = () => trackSteamQuest('lfg_started', 'lfg');
     } else {
       startGroupLink.classList.add('hidden');
     }
@@ -1101,9 +1259,23 @@ document.addEventListener('DOMContentLoaded', function() {
   // ---- Event listeners ----
   // Clear active preset when user manually changes any filter
   function clearPresetAndRebuild() { activePreset = null; setActivePreset(null); rebuildPool(); }
-  document.getElementById('f-playtime').addEventListener('change', clearPresetAndRebuild);
-  document.getElementById('f-mode').addEventListener('change', clearPresetAndRebuild);
+  document.getElementById('f-playtime').addEventListener('change', event => {
+    trackSteamQuest('filter_changed', 'library');
+    clearPresetAndRebuild(event);
+  });
+  document.getElementById('f-mode').addEventListener('change', event => {
+    trackSteamQuest('filter_changed', 'library');
+    clearPresetAndRebuild(event);
+  });
   document.getElementById('f-search').addEventListener('input', clearPresetAndRebuild);
+  document.getElementById('f-search').addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    spin();
+  });
+  document.getElementById('r-steam-link').addEventListener('click', () => {
+    trackSteamQuest('steam_opened', 'steam');
+  });
 
 });
 </script>

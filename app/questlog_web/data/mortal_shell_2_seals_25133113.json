@@ -1,0 +1,138 @@
+{
+  "schema": "questlog.ms2.seals.v1",
+  "steam_build_id": "25133113",
+  "seal_count": 4,
+  "seals": [
+    {
+      "seal_id": "untarnished-seal",
+      "name": "Untarnished Seal",
+      "ability_name": "Guard",
+      "ability_kind": "guard",
+      "description": "Both symbol and weapon, the seal has been restored to its former glory.",
+      "ability_description": "Block incoming attacks with the weapon. Perfect Guard deals Break Damage.",
+      "acquisition_region": "Prologue",
+      "acquisition_location": "Granted automatically during the prologue.",
+      "acquisition_method": "automatic",
+      "achievement_lockout": false,
+      "icon_asset": "/Game/Sparta/UI/Icons/Seals/T_UI_Icon_UntarnishedSeal",
+      "actions": [
+        {
+          "action": "Guard",
+          "health_damage": 0,
+          "poise_damage": null,
+          "break_damage": null,
+          "duration_seconds": null,
+          "formula": "Perfect Guard Break = runtime SetByCaller payload × player BaseBreakDamage modifiers × target Break adjustment.",
+          "verified_boundary": "Guard behavior and Break event verified; authored SetByCaller magnitude is runtime-selected and not a universal constant.",
+          "site_mode": "runtime-required"
+        }
+      ]
+    },
+    {
+      "seal_id": "vatras-seal",
+      "name": "Vatra's Seal",
+      "ability_name": "Harden",
+      "ability_kind": "harden",
+      "description": "Used in stonebirth rituals, this seal possesses a fraction of its creator's power.",
+      "ability_description": "Harden your flesh to withstand the next attack. Stay still to charge Perfect Harden and deal Break Damage.",
+      "acquisition_region": "Prologue",
+      "acquisition_location": "Obtained after the Tar Golem encounter in the prologue.",
+      "acquisition_method": "encounter-progression",
+      "achievement_lockout": false,
+      "icon_asset": "/Game/Sparta/UI/Icons/Seals/T_UI_Icon_StoneSeal",
+      "actions": [
+        {
+          "action": "Harden",
+          "health_damage": 0,
+          "poise_damage": null,
+          "break_damage": null,
+          "duration_seconds": null,
+          "formula": "Harden prevents the triggering attack; Perfect Harden Break = runtime SetByCaller payload × player BaseBreakDamage modifiers × target Break adjustment.",
+          "verified_boundary": "Active Harden overrides base damage reduction to 1.0. Perfect duration is SetByCaller; no fixed duration or Break total may be invented.",
+          "site_mode": "runtime-required"
+        }
+      ]
+    },
+    {
+      "seal_id": "infinite-seal",
+      "name": "Infinite Seal",
+      "ability_name": "Parry",
+      "ability_kind": "parry",
+      "description": "A seal associated with the Infinite. Its power rewards precise timing.",
+      "ability_description": "Parry incoming attacks. A successful parry enables a riposte; its narrower timing trades safety for stronger Break interaction.",
+      "acquisition_region": "Marrow Keep",
+      "acquisition_location": "Sester Genessa's training area below the main hub; complete the parry tutorial.",
+      "acquisition_method": "tutorial-completion",
+      "achievement_lockout": false,
+      "icon_asset": "/Game/Sparta/UI/Icons/Seals/T_UI_Icon_InfiniteSeal",
+      "actions": [
+        {
+          "action": "Parry / Riposte",
+          "health_damage": null,
+          "poise_damage": null,
+          "break_damage": null,
+          "duration_seconds": 0.4,
+          "formula": "Parry Break uses the incoming-event SetByCaller magnitude and target parry resistance; riposte damage uses the selected paired-animation payload × RiposteDamageMultiplier × target final damage multiplier.",
+          "verified_boundary": "0.4 s riposte unlock/block window is extracted. Enemy-specific riposte montages are present; damage payload remains target/runtime selected.",
+          "site_mode": "target-and-runtime-required"
+        }
+      ]
+    },
+    {
+      "seal_id": "slayer-seal",
+      "name": "Slayer Seal",
+      "ability_name": "Slayer Punch",
+      "ability_kind": "charged-dash",
+      "description": "A seal for players who trade defensive seal actions for aggressive Break tools.",
+      "ability_description": "Charge and dash forward with an invulnerable punch that deals massive Break Damage and automatically ripostes a target it breaks. Gloomslayer makes sidearms deal Break Damage and restores some Health and Resolve on a glorious Riposte.",
+      "acquisition_region": "Marrow Keep",
+      "acquisition_location": "Opposite Sester Genessa's wing: follow the corridor to the cliffside stone throne/pedestal.",
+      "acquisition_method": "world-pickup",
+      "achievement_lockout": true,
+      "icon_asset": "/Game/Sparta/UI/Icons/Seals/T_UI_Icon_SlayerSeal",
+      "actions": [
+        {
+          "action": "Slayer Punch",
+          "health_damage": 100,
+          "poise_damage": 100,
+          "break_damage": 100,
+          "duration_seconds": null,
+          "formula": "Punch payload = 100 health + 100 poise + 100 break before applicable player/target modifiers. If the applied Break event breaks the target, trigger the target's valid riposte contract.",
+          "verified_boundary": "All three 100-point payload components are authored in GA_SlayerSeal_Attack. Invulnerability and auto-riposte are localized behavior; final damage still requires the target adjustment pipeline.",
+          "site_mode": "calculator-ready"
+        },
+        {
+          "action": "Gloomslayer",
+          "health_damage": null,
+          "poise_damage": null,
+          "break_damage": null,
+          "duration_seconds": null,
+          "formula": "Sidearm impact keeps its projectile health/poise payload and additionally participates in Break; glorious-riposte Health and Resolve returns are runtime effect magnitudes.",
+          "verified_boundary": "Passive behavior verified; do not substitute prose such as 'some' with an invented numeric recovery.",
+          "site_mode": "runtime-required"
+        }
+      ]
+    }
+  ],
+  "tracking_fields": [
+    "equipped_seal_id",
+    "seal_action",
+    "perfect_timing",
+    "incoming_attack_id",
+    "incoming_damage_payload",
+    "set_by_caller_break_magnitude",
+    "target_id",
+    "target_action_id",
+    "target_broken_before",
+    "target_broken_after",
+    "riposte_triggered",
+    "ng_plus",
+    "main_region_tier",
+    "adaptive_difficulty_enabled",
+    "adaptive_enemy_health_multiplier",
+    "adaptive_enemy_damage_multiplier",
+    "adaptive_break_resistance_multiplier",
+    "night_mode"
+  ],
+  "save_warning": "Equipping Slayer Seal disables achievements for the save; expose an irreversible-action confirmation before applying it in any save-aware tooling."
+}

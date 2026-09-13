@@ -131,6 +131,7 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ block.super }}
 <script nonce="{{ request.csp_nonce }}">
 (function() {
   let allFlairs = [];

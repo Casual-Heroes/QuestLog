@@ -101,7 +101,7 @@
     <!-- Spotlight quote banner -->
     <div id="ih-quote-banner" class="hidden my-5 bg-gradient-to-r from-indigo-950/60 to-neutral-900/60 border border-indigo-800/30 rounded-2xl p-5">
       <p id="ih-quote-text" class="text-indigo-200 text-base sm:text-lg font-medium italic leading-relaxed"></p>
-      <p class="text-indigo-500 text-xs mt-2 font-semibold uppercase tracking-wider">- Curated by Casual Heroes</p>
+      <p class="text-indigo-500 text-xs mt-2 font-semibold uppercase tracking-wider">- Curated by QuestLog</p>
     </div>
 
     <!-- Dev submission status bar (for self-submitted games awaiting review) -->
@@ -156,7 +156,7 @@
         <div id="ih-spotlight-section" class="hidden bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
           <div class="flex items-center gap-2 mb-3">
             <img src="{% static 'img/siteassets/homepage/CHLogoFinal.png' %}" class="w-5 h-5 rounded" alt="CH">
-            <h3 class="text-sm font-semibold text-white">Why Casual Heroes picked it</h3>
+            <h3 class="text-sm font-semibold text-white">Why QuestLog picked it</h3>
           </div>
           <div id="ih-spotlight-text" class="text-gray-300 text-sm leading-relaxed prose prose-invert max-w-none"></div>
         </div>
@@ -493,7 +493,7 @@ function renderHero() {
     const statusBar = document.getElementById('ih-submission-status-bar');
     if (statusBar && g.submission_status && g.submission_status !== 'approved') {
       const statusMap = {
-        pending:     ['bg-amber-950/40 border border-amber-800/30 text-amber-300', '<i class="fas fa-clock mr-1.5"></i>Your submission is pending review by Casual Heroes admins.'],
+        pending:     ['bg-amber-950/40 border border-amber-800/30 text-amber-300', '<i class="fas fa-clock mr-1.5"></i>Your submission is pending review by the QuestLog team.'],
         resubmitted: ['bg-blue-950/40 border border-blue-800/30 text-blue-300', '<i class="fas fa-redo mr-1.5"></i>Your resubmission is pending review.'],
         rejected:    ['bg-red-950/40 border border-red-800/30 text-red-300', '<i class="fas fa-times-circle mr-1.5"></i>Your submission was not accepted.' + (g.submission_note ? ` Note from admin: ${escapeHtml(g.submission_note)}` : '')],
       };
@@ -581,7 +581,7 @@ function renderDevTab() {
       } else if (_ihIsLoggedIn && !_ihIsDev && !_ihIsAdmin) {
         claimHtml = `<div class="mt-4 bg-indigo-950/30 border border-indigo-800/30 rounded-xl p-4">
           <p class="text-sm font-semibold text-indigo-300 mb-1"><i class="fas fa-hand-pointer mr-1.5"></i>Are you this game's developer?</p>
-          <p class="text-xs text-gray-400 mb-3">Claim this page to manage your dev profile, post devlogs, and connect with the Casual Heroes community.</p>
+          <p class="text-xs text-gray-400 mb-3">Claim this page to manage your dev profile, post devlogs, and connect with the QuestLog community.</p>
           <button data-csp-click="openClaimModal()" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-semibold transition">
             <i class="fas fa-flag"></i> Claim This Game
           </button>

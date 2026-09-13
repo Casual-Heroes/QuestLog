@@ -1,7 +1,7 @@
 {% extends "questlog_web/base_web.html" %}
 {% block title %}Suggest a Game | QuestLog{% endblock %}
-{% block og_title %}Suggest a Game | Casual Heroes{% endblock %}
-{% block og_description %}Got a game you think Casual Heroes should support? Tell us about it.{% endblock %}
+{% block og_title %}Suggest a Game | QuestLog{% endblock %}
+{% block og_description %}Got a game you think QuestLog should support? Tell us about it.{% endblock %}
 {% block og_image %}https://casual-heroes.com/static/img/siteassets/homepage/CHLogoFinal.png{% endblock %}
 {% block og_url %}https://questlog.casual-heroes.com/gamesuggest/{% endblock %}
 {% block web_content %}
@@ -186,6 +186,10 @@ document.addEventListener('DOMContentLoaded', function() {
       const res = await fetch('/api/steam/app-details/?appid=' + encodeURIComponent(appid));
       if (!res.ok) return;
       const d = await res.json();
+      if (d.header_url) {
+        bannerEl.src = d.header_url;
+        bannerEl.classList.remove('hidden');
+      }
 
       // Genres/categories as tags
       const tags = [...(d.genres || []), ...(d.categories || [])].slice(0, 5);

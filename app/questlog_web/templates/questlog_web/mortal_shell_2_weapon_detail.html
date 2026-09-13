@@ -1,0 +1,88 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}{{ weapon.name }} - Mortal Shell II - QuestLog{% endblock %}
+{% block og_description %}See {{ weapon.name }} progression from level 0 through 20 using QuestLog's verified Mortal Shell II game data.{% endblock %}
+
+{% block web_content %}
+{% include "questlog_web/partials/database_mobile_tables.html" %}
+<main class="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+  <a href="{% url 'questlog_web_ms2_weapons' %}" class="text-xs font-bold text-gray-500 transition hover:text-white"><i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>All weapons</a>
+  <div class="mt-6">
+    <div>
+      <p class="text-[11px] font-black uppercase tracking-[.18em] text-red-400">Mortal Shell II weapon</p>
+      <h1 class="mt-1 text-4xl font-black text-white">{{ weapon.name }}</h1>
+    </div>
+  </div>
+  <div class="mt-6">{% include "questlog_web/partials/ms2_nav.html" %}</div>
+
+  {% if web_user %}<div class="mt-5"><a href="{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2&amp;weapon={{ weapon.source_id|urlencode }}" class="inline-flex rounded-xl bg-red-700 px-5 py-3 text-sm font-black text-white hover:bg-red-600"><i class="fas fa-plus mr-2"></i>Start a build with {{ weapon.name }}</a></div>{% endif %}
+
+  {% if weapon.missing_metrics %}
+  <section class="mt-5 rounded-2xl border border-amber-800/50 bg-amber-950/20 p-5">
+    <h2 class="font-black text-amber-200">Some progression is not available yet.</h2>
+    <p class="mt-2 text-sm leading-6 text-amber-100/70">{{ weapon.missing_metrics|join:', ' }} cannot be compared for this weapon yet.</p>
+  </section>
+  {% endif %}
+
+  {% if weapon.enabled_metrics %}
+  <section class="mt-8 rounded-2xl border border-red-900/50 bg-gradient-to-br from-red-950/25 to-neutral-950 p-5 sm:p-6">
+    <div class="flex flex-wrap items-end justify-between gap-5"><div><p class="text-[10px] font-black uppercase tracking-[.16em] text-red-400">Upgrade preview</p><h2 class="mt-1 text-2xl font-black text-white">What does the next level give me?</h2></div><label class="w-full min-w-0 text-xs font-black text-gray-400 sm:w-auto sm:min-w-[220px]">Selected level <strong id="ms2-level-label" class="ml-2 text-red-300">+0</strong><input id="ms2-level-slider" type="range" min="0" max="20" value="0" class="mt-3 block w-full accent-red-600"></label></div>
+    <div id="ms2-level-metrics" class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+  </section>
+  {% endif %}
+
+  <section class="mt-8 rounded-2xl border border-emerald-900/60 bg-emerald-950/10 p-5 sm:p-6">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div><p class="text-[10px] font-black uppercase tracking-[.16em] text-emerald-400">Verified combat profile</p><h2 class="mt-1 text-2xl font-black text-white">Attacks at +{{ combat_level }}</h2><p class="mt-1 text-sm leading-6 text-gray-400">Neutral damage before a target's defenses. Open any boss matchup to apply that encounter's published profile.</p></div>
+      <form method="get" class="flex items-end gap-2"><label><span class="block text-[10px] font-black uppercase tracking-wider text-gray-500">Weapon level</span><select name="level" class="mt-1 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm font-black text-white">{% for level in '012345678901234567890'|make_list %}<option value="{{ forloop.counter0 }}"{% if forloop.counter0 == combat_level %} selected{% endif %}>+{{ forloop.counter0 }}</option>{% endfor %}</select></label><button class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-black text-white hover:bg-emerald-600">Update</button></form>
+    </div>
+    {% if weapon_combat.available %}
+    <div class="mt-5 space-y-3">{% for component in weapon_combat.components %}<article class="rounded-xl border border-neutral-800 bg-black/30 p-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-black text-white">{{ component.label }}</h3><span class="mt-1 block text-xs text-gray-500">{{ component.base_damage_display }} base × {{ component.level_multiplier_display }} level multiplier</span></div><strong class="text-xl text-emerald-300">{{ component.strongest_damage_display }} <span class="text-[10px] uppercase text-gray-500">strongest ordinary action</span></strong></div>{% if component.compact_moves %}<details class="mt-4 overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950/70"><summary class="cursor-pointer px-3 py-2 text-xs font-black uppercase tracking-wider text-gray-300">All verified actions · {{ component.compact_moves|length }}</summary><div class="overflow-x-auto border-t border-neutral-800"><div class="grid min-w-[36rem] grid-cols-[minmax(15rem,1fr)_6rem_6rem_7rem] gap-3 px-3 py-2 text-[11px] font-black uppercase tracking-wider text-gray-500"><span>Action</span><span class="text-right">Ordinary damage</span><span class="text-right">Ordinary hits</span><span class="text-right">Ordinary poise</span></div>{% for move in component.compact_moves %}<div class="grid min-w-[36rem] grid-cols-[minmax(15rem,1fr)_6rem_6rem_7rem] items-center gap-3 border-t border-neutral-800/70 px-3 py-2.5 text-[13px] leading-5"><strong class="text-gray-200">{{ move.label }}{% if move.variant_count > 1 %} <span class="text-gray-500">×{{ move.variant_count }} variants</span>{% endif %}{% if move.chainsaw_window_count %}<span class="mt-1 block text-xs font-normal text-violet-300">+ up to {{ move.chainsaw_window_count }} conditional chainsaw event{{ move.chainsaw_window_count|pluralize }}</span>{% endif %}</strong><strong class="text-right text-emerald-300">{% if move.attack_total_ready %}{{ move.total_damage_display }}{% else %}{{ move.damage_display }}{% endif %}</strong><span class="text-right text-gray-400">{{ move.ordinary_hit_count }}</span><span class="text-right text-cyan-300">{{ move.poise_damage_display }}</span></div>{% endfor %}</div></details>{% else %}<p class="mt-4 text-sm text-gray-500">The weapon's base damage is verified, but no player attack selector is joined to it.</p>{% endif %}</article>{% endfor %}</div>
+    {% else %}<div class="mt-5 rounded-xl border border-amber-900/60 bg-amber-950/15 p-4 text-sm text-amber-200">No verified base-hit profile is available for this weapon.</div>{% endif %}
+    <div class="mt-5 flex flex-wrap gap-2"><a href="{% url 'questlog_web_ms2_bosses' %}" class="rounded-lg bg-violet-700 px-4 py-2.5 text-xs font-black text-white hover:bg-violet-600">Test against a boss</a><a href="{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2&amp;weapon={{ weapon.source_id|urlencode }}" class="rounded-lg border border-neutral-700 px-4 py-2.5 text-xs font-black text-gray-200 hover:border-red-600">Use in Build Planner</a></div>
+  </section>
+
+  <section class="mt-8 overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/55">
+    <div class="border-b border-neutral-800 p-5">
+      <h2 class="text-xl font-black text-white">Level progression</h2>
+      <p class="mt-1 text-sm text-gray-500">See how each available weapon stat changes as you upgrade it.</p>
+    </div>
+    {% if weapon.enabled_metrics %}
+    <div class="ql-mobile-table-wrap overflow-x-auto">
+      <table class="ql-mobile-table w-full min-w-[560px] text-left text-sm">
+        <thead class="bg-black/30 text-[10px] font-black uppercase tracking-wider text-gray-500">
+          <tr><th class="px-5 py-3">Level</th>{% for metric in weapon.enabled_metrics %}<th class="px-5 py-3">{{ metric.label }}</th>{% endfor %}</tr>
+        </thead>
+        <tbody class="divide-y divide-neutral-800/80">
+          {% for row in weapon.level_rows %}
+          <tr class="transition hover:bg-white/[.025]"><th class="px-5 py-3 font-black text-white">{{ row.level }}</th>{% for metric in row.metrics %}<td data-label="{{ metric.label }}" class="px-5 py-3 tabular-nums text-gray-300">{% if metric.display_mode == 'percent_of_base' %}{{ metric.value|floatformat:0 }}% of base cost{% else %}{{ metric.value|floatformat:4 }}×{% endif %}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="p-6 text-sm leading-6 text-gray-500">This weapon is in the verified roster, but the package does not contain a complete enabled progression curve to display.</p>
+    {% endif %}
+  </section>
+
+  <section class="mt-8 rounded-2xl border border-neutral-800 bg-neutral-900/55 p-5 sm:p-6">
+    <div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-[10px] font-black uppercase tracking-[.16em] text-cyan-400">Works with this weapon</p><h2 class="mt-1 text-2xl font-black text-white">{{ weapon.compatible_upgrades|length }} upgrade options</h2></div><a href="{% url 'questlog_web_ms2_tarstones' %}" class="text-xs font-bold text-gray-500 hover:text-white">All Tarstones <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a></div>
+    {% if weapon.compatible_upgrades %}<div class="mt-5 grid gap-3 md:grid-cols-2">{% for upgrade in weapon.compatible_upgrades %}<article class="rounded-xl border border-neutral-800 bg-black/25 p-4"><h3 class="font-black text-white">{{ upgrade.name }}</h3>{% if upgrade.description %}<p class="mt-2 text-sm leading-6 text-gray-400">{{ upgrade.description }}</p>{% endif %}</article>{% endfor %}</div>{% else %}<p class="mt-4 text-sm leading-6 text-gray-500">No weapon-specific upgrade options are available here yet.</p>{% endif %}
+  </section>
+
+</main>
+{% if weapon.enabled_metrics %}
+{{ weapon.enabled_metrics|json_script:"ms2-weapon-metrics" }}
+<script nonce="{{ request.csp_nonce }}">
+(function(){
+  const metrics=JSON.parse(document.getElementById('ms2-weapon-metrics').textContent);
+  const slider=document.getElementById('ms2-level-slider');
+  const target=document.getElementById('ms2-level-metrics');
+  function render(){
+    const level=parseInt(slider.value,10); document.getElementById('ms2-level-label').textContent='+'+level; target.replaceChildren();
+    metrics.forEach(metric=>{const values=metric.display_levels||metric.levels||[];if(!values.length)return;const current=values[level];const previous=values[Math.max(0,level-1)];const start=values[0];const nextGain=level===0?null:current-previous;const totalGain=start?((current/start-1)*100):null;const card=document.createElement('article');card.className='rounded-xl border border-neutral-800 bg-black/35 p-4';const label=document.createElement('p');label.className='text-[9px] font-black uppercase tracking-wider text-gray-600';label.textContent=metric.label;const value=document.createElement('p');value.className='mt-2 text-2xl font-black text-white';value.textContent=metric.display_mode==='percent_of_base'?Number(current).toFixed(0)+'% of base cost':Number(current).toFixed(4)+'×';const note=document.createElement('p');note.className='mt-2 text-xs text-emerald-400';note.textContent=level===0?'Starting value':(nextGain>=0?'+':'')+Number(nextGain).toFixed(metric.display_mode==='percent_of_base'?0:4)+' this level · '+(totalGain>=0?'+':'')+totalGain.toFixed(1)+'% total';card.append(label,value,note);target.append(card);});
+  }
+  slider.addEventListener('input',render);render();
+})();
+</script>
+{% endif %}
+{% endblock %}

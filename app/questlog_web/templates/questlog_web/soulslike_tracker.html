@@ -1,7 +1,7 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 {% block title %}EldenTracker - SoulsLike Desktop App{% endblock %}
-{% block og_title %}EldenTracker by Casual Heroes{% endblock %}
+{% block og_title %}EldenTracker by QuestLog{% endblock %}
 {% block og_description %}Full-featured desktop tracker for Elden Ring and ERR. Boss tracker, character builder, rage system, QuestLog sync, leaderboards, and live stream overlays.{% endblock %}
 
 {% block web_content %}
@@ -31,10 +31,6 @@
       <p class="text-gray-400 text-lg leading-relaxed">
         Desktop app for Elden Ring and ERR. Boss tracker, character builder, death tracking, rage system - optional sync to QuestLog for leaderboards, tournaments and build sharing.
       </p>
-      <div class="mt-3 inline-flex items-center gap-2 px-3 py-1.5 bg-indigo-900/30 border border-indigo-700/30 rounded-lg text-xs text-indigo-300">
-        <i class="fas fa-bolt"></i>
-        <span><strong>EldenListener - Coming Soon.</strong> Lightweight background listener supporting more games. Automatically syncs sessions, deaths, and survival time to QuestLog.</span>
-      </div>
     </div>
   </div>
 
@@ -54,7 +50,7 @@
             <i class="fab fa-windows text-2xl"></i>
             <div class="text-left">
               <p class="text-sm font-bold">Download for Windows</p>
-              <p class="text-amber-300 text-xs">Installer EXE - Windows 10/11</p>
+              <p class="text-amber-300 text-xs">Installer EXE - Windows 10/11 - Version 1.2.1d </p>
             </div>
           </button>
           <a href="https://github.com/Casual-Heroes/Questlog-EldenTracker" target="_blank" rel="noopener"
@@ -78,6 +74,46 @@
         <p class="text-gray-600 text-xs text-center mt-3"><i class="fas fa-users mr-1"></i>{{ download_count }} download{{ download_count|pluralize }}</p>
         {% endif %}
       </div>
+
+      <!-- Social payoff: establish why the website matters before the app becomes a silo. -->
+      <section class="overflow-hidden rounded-2xl border border-violet-700/35 bg-gradient-to-br from-violet-950/40 via-neutral-900 to-neutral-900 p-6">
+        <p class="text-[10px] font-black uppercase tracking-[0.2em] text-violet-400">The app tracks it. QuestLog makes it matter.</p>
+        <h2 class="mt-2 text-xl font-black text-white">Don't let a great run end as a number on your desktop.</h2>
+        <p class="mt-2 text-sm leading-relaxed text-gray-400">Your synced journey can become a live challenge other players follow, a moving rank they try to beat, and the reason you find your next co-op partner.</p>
+
+        <div class="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div class="rounded-xl border border-neutral-700/70 bg-black/20 p-3">
+            <i class="fas fa-signal text-emerald-400"></i>
+            <p class="mt-2 text-xs font-bold text-white">Be seen live</p>
+            <p class="mt-1 text-[10px] leading-relaxed text-gray-300">Put an active journey into Community Journeys while you play.</p>
+          </div>
+          <div class="rounded-xl border border-neutral-700/70 bg-black/20 p-3">
+            <i class="fas fa-ranking-star text-amber-400"></i>
+            <p class="mt-2 text-xs font-bold text-white">Watch your rank move</p>
+            <p class="mt-1 text-[10px] leading-relaxed text-gray-500">Public runs rank live as deaths, bosses, and survival change.</p>
+          </div>
+          <div class="rounded-xl border border-neutral-700/70 bg-black/20 p-3">
+            <i class="fas fa-user-group text-violet-400"></i>
+            <p class="mt-2 text-xs font-bold text-white">Find your people</p>
+            <p class="mt-1 text-[10px] leading-relaxed text-gray-500">Meet rivals, follow players, or turn a wall into co-op.</p>
+          </div>
+        </div>
+
+        <div class="mt-5 flex flex-col gap-2 sm:flex-row">
+          {% if web_user %}
+          <a href="/soulslike/runs/" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-black text-white transition hover:bg-violet-500">
+            <i class="fas fa-bolt"></i> Open my QuestLog
+          </a>
+          {% else %}
+          <a href="/register/?next=/soulslike/runs/" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-black text-white transition hover:bg-violet-500">
+            <i class="fas fa-user-plus"></i> Make my journey count
+          </a>
+          {% endif %}
+          <a href="/soulslike/community-runs/" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-800 px-4 py-3 text-sm font-bold text-gray-300 transition hover:text-white">
+            See what others are running <i class="fas fa-arrow-right text-xs"></i>
+          </a>
+        </div>
+      </section>
 
       <!-- What's included -->
       <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-6">
@@ -123,6 +159,16 @@
             <div>
               <p class="text-white text-sm font-semibold">QuestLog Sync</p>
               <p class="text-gray-500 text-xs leading-relaxed">Login with your QuestLog account. Runs, boss kills, and stats sync live to the web. Pick up on phone or web anytime.</p>
+            </div>
+          </div>
+
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-lg bg-emerald-900/40 border border-emerald-800/40 flex items-center justify-center flex-shrink-0">
+              <i class="fas fa-box-open text-emerald-400 text-sm"></i>
+            </div>
+            <div>
+              <p class="text-white text-sm font-semibold">Save File Item Tracking</p>
+              <p class="text-gray-500 text-xs leading-relaxed">Reads your Elden Ring or ERR save to detect collected build items. Weapons, armor, talismans, spells, tears, and other collection progress sync automatically with your QuestLog run.</p>
             </div>
           </div>
 
@@ -245,12 +291,12 @@
           <div class="flex items-center gap-1.5"><i class="fas fa-check text-green-500 text-[10px]"></i> Overlay URLs auto-generated per run</div>
         </div>
         {% if not web_user %}
-        <a href="/register/" class="mt-3 flex items-center justify-center gap-2 w-full py-2 bg-green-700 hover:bg-green-600 text-white font-semibold rounded-xl transition text-xs">
+        <a href="/register/?next=/soulslike/tracker/" class="mt-3 flex items-center justify-center gap-2 w-full py-2 bg-green-700 hover:bg-green-600 text-white font-semibold rounded-xl transition text-xs">
           <i class="fas fa-user-plus text-xs"></i> Create Free Account
         </a>
         {% else %}
         <a href="/soulslike/runs/" class="mt-3 flex items-center justify-center gap-2 w-full py-2 bg-green-800/50 hover:bg-green-700/50 text-green-300 font-semibold rounded-xl transition text-xs border border-green-700/40">
-          <i class="fas fa-skull text-xs"></i> View My Runs
+          <i class="fas fa-route text-xs"></i> View My Journeys
         </a>
         {% endif %}
       </div>
@@ -261,7 +307,7 @@
           <i class="fas fa-trophy text-yellow-400"></i>
           <h3 class="text-white font-bold text-sm">Leaderboards</h3>
         </div>
-        <p class="text-gray-500 text-xs leading-relaxed mb-3">Your runs automatically submit to the leaderboard when you end them. Compete on Deaths/Boss, longest life, boss count, and hollow streak.</p>
+        <p class="text-gray-500 text-xs leading-relaxed mb-3">Public runs appear on the leaderboard while you play and remain as completed records when the run ends. Compete on Deaths/Boss, longest life, boss count, and hollow streak.</p>
         <a href="/soulslike/leaderboards/" class="flex items-center justify-center gap-2 w-full py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 hover:text-white font-medium rounded-xl transition text-sm border border-neutral-700">
           <i class="fas fa-trophy text-yellow-400 text-xs"></i> View Leaderboards
         </a>
@@ -298,8 +344,8 @@
 function triggerDownload() {
   fetch('/ql/api/tracker/download/?platform=windows', {method: 'GET'}).catch(() => {});
   const link = document.createElement('a');
-  link.href = '/static/downloads/EldenTracker-latest-1.0.2.zip';
-  link.download = 'EldenTracker-latest-1.0.2.zip';
+  link.href = '/downloads/EldenTracker-1.2.1d.zip';
+  link.download = 'EldenTracker-1.2.1d.zip';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

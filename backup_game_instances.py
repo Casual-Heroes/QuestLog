@@ -31,6 +31,12 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'casualsite.settings')
 django.setup()
 
 from app.db import get_engine
+from app.questlog_web.realm_status import (
+    BACKUP_STATUS_PATH,
+    atomic_write_json,
+    read_json_file,
+    resolve_instance_root,
+)
 from sqlalchemy import text
 
 engine = get_engine()
@@ -104,7 +110,8 @@ def sync_instance(instance_name: str, source_dir: str) -> dict:
 
 
 def main():
-    started = time.strftime('%Y-%m-%d %H:%M:%S')
+    started_at = int(time.time())
+    started = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(started_at))
     print(f'=== Game instance backup sync started {started} ===')
 
     instances = load_instances()
@@ -112,7 +119,7 @@ def main():
 
     results = []
     for instance_name, amp_log_dir in instances:
-        source_dir = data_root_for(amp_log_dir)
+        source_dir = resolve_instance_root(instance_name, amp_log_dir) or data_root_for(amp_log_dir)
         print(f'-- {instance_name} --')
         print(f'   source: {source_dir}')
         r = sync_instance(instance_name, source_dir)
@@ -124,6 +131,27 @@ def main():
                 status = 'OK' if d['ok'] else f'FAILED ({d.get("error", "unknown error")})'
                 print(f'   -> {d["path"]}: {status}')
         print()
+
+    completed_at = int(time.time())
+    previous = read_json_file(BACKUP_STATUS_PATH)
+    status_instances = previous.get('instances', {}) if isinstance(previous.get('instances'), dict) else {}
+    for result in results:
+        old = status_instances.get(result['instance'], {})
+        status_instances[result['instance']] = {
+            'source': result['source'],
+            'ok': bool(result['ok']),
+            'last_attempt_at': completed_at,
+            'last_success_at': completed_at if result['ok'] else old.get('last_success_at'),
+            'destinations': result.get('destinations', []),
+            'error': result.get('error'),
+        }
+    atomic_write_json(BACKUP_STATUS_PATH, {
+        'version': 1,
+        'started_at': started_at,
+        'completed_at': completed_at,
+        'ok': all(result['ok'] for result in results),
+        'instances': status_instances,
+    })
 
     ok_count = sum(1 for r in results if r['ok'])
     print(f'=== Summary: {ok_count}/{len(results)} instance(s) fully synced to both destinations ===')

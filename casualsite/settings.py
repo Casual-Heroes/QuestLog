@@ -41,6 +41,22 @@ IS_NON_PRODUCTION = QUESTLOG_ENVIRONMENT in {
     'development', 'dev', 'test', 'testing', 'staging',
 }
 
+# CreatorOS ships in the shared application but remains a private, URL-only
+# workspace. Production access is restricted to signed-in QuestLog admins;
+# non-production environments may additionally allow named test accounts.
+# Production is the approved incubation environment. It defaults on there,
+# remains off by default in TST/dev, and can still be disabled immediately with
+# CREATOR_OS_ENABLED=0.
+_creator_os_default = '1' if not IS_NON_PRODUCTION else ''
+CREATOR_OS_ENABLED = os.getenv('CREATOR_OS_ENABLED', _creator_os_default).strip().lower() in {
+    '1', 'true', 'yes', 'on',
+}
+CREATOR_OS_ALLOWLIST = tuple(
+    value.strip().lower()
+    for value in os.getenv('CREATOR_OS_ALLOWLIST', '').split(',')
+    if value.strip()
+)
+
 # Defense in depth: later modules still contain legacy load_dotenv() calls.
 # Keeping these keys present-but-empty stops those calls from filling missing
 # values from a production .env after development settings have loaded.
@@ -49,6 +65,9 @@ if IS_NON_PRODUCTION:
         'AMP_URL',
         'AMP_USER',
         'AMP_PASSWORD',
+        'PALWORLD_REST_URL',
+        'PALWORLD_REST_USERNAME',
+        'PALWORLD_REST_PASSWORD',
         'DISCORD_BOT_TOKEN',
         'DISCORD_BOT_API_TOKEN',
         'WARDEN_BOT_API_TOKEN',
@@ -88,10 +107,26 @@ PUBLIC_ESO_ENABLED = os.getenv(
     'PUBLIC_ESO_ENABLED', 'false'
 ).strip().lower() in {'1', 'true', 'yes', 'on'}
 
+# The Matrix-backed QuestChat identity was experimental and is now archived.
+# Preserve its tables and implementation so it can be recovered deliberately,
+# but keep every public page, API, and account-link flow unavailable by default.
+PUBLIC_MATRIX_ENABLED = os.getenv(
+    'PUBLIC_MATRIX_ENABLED', 'false'
+).strip().lower() in {'1', 'true', 'yes', 'on'}
+
+# Creating a public community is a stewardship unlock, not a first-session
+# action. Keep the threshold configurable while Legacy earning is refined.
+try:
+    COMMUNITY_CREATION_MIN_LEGACY = max(
+        0, int(os.getenv('COMMUNITY_CREATION_MIN_LEGACY', '100'))
+    )
+except (TypeError, ValueError):
+    COMMUNITY_CREATION_MIN_LEGACY = 100
+
 CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
-        'LOCATION': '/srv/ch-webserver/cache/',
+        'LOCATION': os.getenv('DJANGO_CACHE_LOCATION', '/srv/ch-webserver/cache/'),
         'OPTIONS': {
             'FILE_CACHE_PERMISSIONS': 0o664,
         },
@@ -99,7 +134,7 @@ CACHES = {
 }
 
 # ---------------------------------------------------------------------------
-# Domain configuration — set BASE_DOMAIN in your secrets/env file.
+# Domain configuration  -  set BASE_DOMAIN in your secrets/env file.
 # Defaults to 'localhost' so the project works out of the box for development.
 # ---------------------------------------------------------------------------
 BASE_DOMAIN      = os.getenv('BASE_DOMAIN', 'localhost')
@@ -128,6 +163,9 @@ CSRF_TRUSTED_ORIGINS = (
      f'https://{DASHBOARD_DOMAIN}', f'https://www.{DASHBOARD_DOMAIN}']
     + [f'https://{s}.{BASE_DOMAIN}' for s in _CONTENT_SUBDOMAINS]
 )
+# Keep CSRF recovery inside the QuestLog experience instead of returning
+# Django's generic 403 page when a browser has an expired form open.
+CSRF_FAILURE_VIEW = 'app.questlog_web.views_auth.csrf_failure'
 
 INSTALLED_APPS = [
     'admin_tools',
@@ -162,8 +200,11 @@ MIDDLEWARE = [
     'django.contrib.sessions.middleware.SessionMiddleware',
     'app.middleware.DashboardDomainMiddleware',
     'django.middleware.common.CommonMiddleware',
+    'app.csrf_cookie_middleware.HostOnlyCsrfCookieMigrationMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'app.warden_observability_middleware.WardenObservabilityMiddleware',
+    'app.discord_protection_middleware.DiscordProtectionMiddleware',
     'app.security_middleware.ScrapingProtectionMiddleware',
     'app.security_middleware.MaintenanceMiddleware',
     'app.pageview_middleware.PageViewMiddleware',
@@ -245,7 +286,7 @@ if IS_NON_PRODUCTION:
             )
 
 # =============================================================================
-# MATRIX OIDC (Primary Auth — via MAS at sso.casual-heroes.com)
+# MATRIX OIDC (Primary Auth  -  via MAS at sso.casual-heroes.com)
 # =============================================================================
 MATRIX_OIDC_AUTHORITY    = os.getenv('MATRIX_OIDC_AUTHORITY', f'https://sso.{BASE_DOMAIN}')
 MATRIX_OIDC_CLIENT_ID    = os.getenv('MATRIX_OIDC_CLIENT_ID', '')
@@ -305,7 +346,7 @@ STATICFILES_STORAGE = "django.contrib.staticfiles.storage.ManifestStaticFilesSto
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# Session — cross-subdomain (leading dot covers all *.BASE_DOMAIN)
+# Session  -  cross-subdomain (leading dot covers all *.BASE_DOMAIN)
 # Set SESSION_COOKIE_DOMAIN='' in your env to disable cross-subdomain cookies (e.g. local dev)
 _cookie_domain = None if BASE_DOMAIN == 'localhost' else f'.{BASE_DOMAIN}'
 SESSION_ENGINE = 'django.contrib.sessions.backends.db'
@@ -318,7 +359,12 @@ SESSION_COOKIE_AGE = 86400 * 3  # 3 days sliding window (resets on every request
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_PATH = '/'
 
-CSRF_COOKIE_DOMAIN = os.getenv('CSRF_COOKIE_DOMAIN', _cookie_domain)
+# A domain-wide ``csrftoken`` can be overwritten by any Casual Heroes
+# subdomain while a form is open in another tab. CSRF does not need to be
+# shared across hosts, so keep Django's widely used cookie name but scope it
+# to the current host. The migration middleware clears the old domain cookie.
+CSRF_COOKIE_NAME = 'csrftoken'
+CSRF_COOKIE_DOMAIN = os.getenv('CSRF_COOKIE_DOMAIN') or None
 CSRF_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SECURE = True
 
@@ -331,7 +377,7 @@ if not DEBUG:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
 
-# Rate limiting — Cloudflare sits in front, so the real client IP is the
+# Rate limiting  -  Cloudflare sits in front, so the real client IP is the
 # first entry in X-Forwarded-For. Cloudflare's CF-Connecting-IP is also
 # available but not always present in test environments.
 def get_client_ip(group, request):
@@ -355,6 +401,7 @@ LOGGING = {
     'disable_existing_loggers': False,
     'formatters': {
         'verbose': {
+            '()': 'app.security_logging.RedactingFormatter',
             'format': '{levelname} {asctime} {module} {message}',
             'style': '{',
         },
@@ -379,41 +426,42 @@ LOGGING = {
         },
         'app': {
             'handlers': ['console'],
-            'level': 'DEBUG',
+            'level': 'DEBUG' if DEBUG else 'INFO',
             'propagate': False,
         },
     },
 }
 
-# Non-file POST field size cap (JSON bodies, form fields — NOT multipart file data)
-DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024   # 10MB — sufficient for any JSON payload
-FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024    # 5MB — spool to temp file above this
+# Non-file POST field size cap (JSON bodies, form fields  -  NOT multipart file data)
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024   # 10MB  -  sufficient for any JSON payload
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024    # 5MB  -  spool to temp file above this
 
 # ==============================================================================
 # Content Security Policy
 # ==============================================================================
-# Inline scripts, styles, and JavaScript evaluation remain temporarily allowed
-# while legacy templates and Alpine.js are migrated to CSP-compatible assets.
-# Tailwind is compiled locally, so its runtime CDN is no longer permitted.
+# Inline scripts and styles require request-scoped nonces. JavaScript
+# evaluation remains temporarily available for standard Alpine.js until its
+# CSP build replaces the current bundle. Tailwind is compiled locally.
 
 CSP_DEFAULT_SRC = ("'self'",)
 CSP_INCLUDE_NONCE_IN = ("script-src", "style-src")
 
 CSP_SCRIPT_SRC = (
     "'self'",
-    "'unsafe-inline'",
     "'unsafe-eval'",  # Temporary compatibility for standard Alpine.js.
     "https://unpkg.com",
     "https://cdn.jsdelivr.net",  # DOMPurify
     "https://cdnjs.cloudflare.com",
     "https://static.cloudflareinsights.com",  # Cloudflare analytics
 )
+CSP_SCRIPT_SRC_ATTR = ("'none'",)
+CSP_OBJECT_SRC = ("'none'",)
 
 CSP_STYLE_SRC = (
     "'self'",
-    "'unsafe-inline'",
     "https://cdnjs.cloudflare.com",
 )
+CSP_STYLE_SRC_ATTR = ("'none'",)
 
 CSP_REPORT_URI = '/csp-violations/'
 CSP_REPORT_ONLY = False
@@ -482,6 +530,9 @@ CSP_CONNECT_SRC = CSP_CONNECT_SRC + ("https://api.stripe.com",) if hasattr(CSP_C
 TURNSTILE_SITE_KEY   = os.getenv('TURNSTILE_SITE_KEY', '')
 TURNSTILE_SECRET_KEY = os.getenv('TURNSTILE_SECRET_KEY', '')
 
+# Discord identities used to create a new QuestLog account must pre-date this many days.
+DISCORD_MIN_ACCOUNT_AGE_DAYS = int(os.getenv('DISCORD_MIN_ACCOUNT_AGE_DAYS', '60'))
+
 CSP_SCRIPT_SRC  = CSP_SCRIPT_SRC  + ("https://challenges.cloudflare.com",)
 CSP_FRAME_SRC   = CSP_FRAME_SRC   + ("https://challenges.cloudflare.com",)
 CSP_STYLE_SRC   = CSP_STYLE_SRC   + ("https://challenges.cloudflare.com",)
@@ -535,7 +586,10 @@ TWITCH_REDIRECT_URI = os.getenv('TWITCH_REDIRECT_URI', f'https://{BASE_DOMAIN}/a
 TWITCH_REDIRECT_URI_QL = os.getenv('TWITCH_REDIRECT_URI_QL', f'https://{BASE_DOMAIN}/ql/auth/twitch/callback/')
 
 CSP_CONNECT_SRC = CSP_CONNECT_SRC + ("https://id.twitch.tv", "https://api.twitch.tv")
-CSP_FRAME_SRC = CSP_FRAME_SRC + ("https://player.twitch.tv", "https://www.twitch.tv")
+CSP_FRAME_SRC = CSP_FRAME_SRC + (
+    "https://player.twitch.tv", "https://www.twitch.tv", "https://clips.twitch.tv",
+)
+CSP_CHILD_SRC = CSP_CHILD_SRC + ("https://clips.twitch.tv",)
 
 KICK_CLIENT_ID = os.getenv('KICK_CLIENT_ID', '')
 KICK_CLIENT_SECRET = os.getenv('KICK_CLIENT_SECRET', '')
@@ -569,7 +623,7 @@ if not BOT_INTERNAL_SECRET:
 FLUXER_BOT_TOKEN   = os.getenv('FLUXER_BOT_TOKEN', '')
 MATRIX_ACCESS_TOKEN = os.getenv('MATRIX_ACCESS_TOKEN', '')
 
-# Early access gate — set EARLY_ACCESS_ENABLED=1 in secrets.env to require invite codes at registration
+# Early access gate  -  set EARLY_ACCESS_ENABLED=1 in secrets.env to require invite codes at registration
 EARLY_ACCESS_ENABLED = os.getenv('EARLY_ACCESS_ENABLED', '') in ('1', 'true', 'yes', 'True')
 FLUXER_API_BASE    = os.getenv('FLUXER_API_BASE', 'https://api.fluxer.app')
 FLUXER_API_VERSION = os.getenv('FLUXER_API_VERSION', '1')

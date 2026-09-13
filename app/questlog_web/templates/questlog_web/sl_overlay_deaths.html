@@ -1,8 +1,10 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="csp-nonce" content="{{ request.csp_nonce }}">
 <title>Death Counter Overlay</title>
 <style nonce="{{ request.csp_nonce }}">
 * { margin:0; padding:0; box-sizing:border-box; }
@@ -74,25 +76,37 @@ body {
   </div>
 </div>
 
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/csp_event_bindings.js' %}"></script>
 <script nonce="{{ request.csp_nonce }}">
 const TOKEN = '{{ token }}';
 const POLL_URL = '{{ poll_url|escapejs }}';
+let loadInFlight = false;
 
 function load() {
+  if (loadInFlight) return;
+  loadInFlight = true;
   fetch(POLL_URL, {cache:'no-store'})
-    .then(r => r.json()).then(d => {
+    .then(r => {
+      if (!r.ok) throw new Error('Deaths overlay status failed: HTTP ' + r.status);
+      return r.json();
+    }).then(d => {
       if (d.error) return;
       document.getElementById('death-count').textContent = d.deaths || 0;
       if (d.last_death) {
-        cspSetStyle(document.getElementById('last-death'), 'display', '');
+        cspSetStyle(document.getElementById('last-death'), 'display', 'block');
         document.getElementById('last-death-boss').textContent = d.last_death;
+      } else {
+        cspSetStyle(document.getElementById('last-death'), 'display', 'none');
       }
-    }).catch(() => {});
+    }).catch(err => {
+      console.warn(err);
+    }).finally(() => {
+      loadInFlight = false;
+    });
 }
 
-}
 load();
-setInterval(load, 1000);
+setInterval(load, 3000);
 </script>
 </body>
 </html>

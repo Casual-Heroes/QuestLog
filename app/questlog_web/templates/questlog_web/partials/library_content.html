@@ -23,7 +23,7 @@
     <div class="flex flex-wrap gap-2">
       <a href="{% url 'questlog_web_steamquest' %}"
          class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-500">
-        <i class="fas fa-dice"></i>Choose for me
+        <i class="fas fa-dice"></i>What should I play?
       </a>
       <a href="{% url 'questlog_web_games' %}"
          class="inline-flex items-center gap-2 rounded-xl border border-neutral-700 bg-neutral-800 px-4 py-2.5 text-sm font-semibold text-gray-200 transition hover:bg-neutral-700 hover:text-white">
@@ -215,6 +215,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
 let allGames = [], inCommonNames = [], activeStatus = '', selectedGame = null, selectedStatus = 'playing';
 
+function libraryCoverFallback(g) {
+  return '/api/library/cover-fallback/?name=' + encodeURIComponent(g.name || '')
+    + (g.steam_app_id ? '&sid=' + encodeURIComponent(g.steam_app_id) : '');
+}
+
 function loadLibrary(status) {
   activeStatus = status;
   document.getElementById('game-grid').innerHTML = '<div class="col-span-full text-center py-10 text-gray-600"><i class="fas fa-spinner fa-spin text-2xl mb-3 block text-indigo-500"></i>Loading...</div>';
@@ -265,9 +270,10 @@ function renderFavPanel(games) {
   }
   grid.innerHTML = favs.map(g => {
     const cover = g.cover_url || '';
+    const fallback = libraryCoverFallback(g);
     return `<div class="relative group cursor-pointer" title="${esc(g.name)}" data-fav-id="${g.id}">
       ${cover
-        ? `<img src="${esc(cover)}" class="w-full aspect-[2/3] object-cover rounded-lg border border-yellow-500/50" loading="lazy" alt="${esc(g.name)}">`
+        ? `<img src="${esc(cover)}" class="w-full aspect-[2/3] object-cover rounded-lg border border-yellow-500/50" loading="lazy" alt="${esc(g.name)}" data-steam-app-id="${esc(g.steam_app_id || '')}" data-image-fallback="${esc(fallback)}">`
         : `<div class="w-full aspect-[2/3] bg-neutral-800 rounded-lg border border-yellow-500/50 flex items-center justify-center"><i class="fas fa-gamepad text-gray-600"></i></div>`}
       <div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition rounded-lg flex items-center justify-center">
         <i class="fas fa-times text-red-400 text-sm"></i>
@@ -293,14 +299,22 @@ function renderPlayingPanel(games) {
     : `https://www.igdb.com/search?type=1&q=${encodeURIComponent(g.name)}`;
   grid.innerHTML = playing.map(g => {
     const cover = g.cover_url || '';
-    return `<a href="${gameUrl(g)}" target="_blank" rel="noopener" title="${esc(g.name)}" class="relative group block rounded-lg border border-green-600/40 bg-neutral-800 overflow-hidden aspect-[2/3] hover:border-green-500/70 transition">
-      ${cover
-        ? `<img src="${esc(cover)}" class="w-full h-full object-cover" loading="lazy" alt="${esc(g.name)}">`
-        : `<div class="w-full h-full flex flex-col items-center justify-center gap-1 p-2"><i class="fas fa-gamepad text-neutral-600 text-xl"></i><span class="text-neutral-500 text-[9px] text-center leading-tight">${esc(g.name)}</span></div>`}
-      <div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex items-end p-1.5">
-        <span class="text-white text-[9px] font-medium leading-tight line-clamp-2">${esc(g.name)}</span>
-      </div>
-    </a>`;
+    const fallback = libraryCoverFallback(g);
+    return `<div class="relative group block">
+      <a href="${gameUrl(g)}" target="_blank" rel="noopener" title="${esc(g.name)}" class="block rounded-lg border border-green-600/40 bg-neutral-800 overflow-hidden aspect-[2/3] hover:border-green-500/70 transition">
+        ${cover
+          ? `<img src="${esc(cover)}" class="w-full h-full object-cover" loading="lazy" alt="${esc(g.name)}" data-steam-app-id="${esc(g.steam_app_id || '')}" data-image-fallback="${esc(fallback)}">`
+          : `<div class="w-full h-full flex flex-col items-center justify-center gap-1 p-2"><i class="fas fa-gamepad text-neutral-600 text-xl"></i><span class="text-neutral-500 text-[9px] text-center leading-tight">${esc(g.name)}</span></div>`}
+        <div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex items-end p-1.5 rounded-lg">
+          <span class="text-white text-[9px] font-medium leading-tight line-clamp-2">${esc(g.name)}</span>
+        </div>
+      </a>
+      <button type="button" data-csp-click="removeFromCurrentlyPlaying(event, ${g.id})"
+        title="Remove from Currently Playing" aria-label="Remove ${esc(g.name)} from Currently Playing"
+        class="absolute top-1 right-1 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-white/10 bg-black/80 text-[10px] text-white opacity-0 shadow transition group-hover:opacity-100 hover:border-red-400 hover:bg-red-600 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-red-400">
+        <i class="fas fa-times" aria-hidden="true"></i>
+      </button>
+    </div>`;
   }).join('');
 }
 
@@ -318,9 +332,10 @@ function renderPlayedPanel(games) {
     : `https://www.igdb.com/search?type=1&q=${encodeURIComponent(g.name)}`;
   grid.innerHTML = played.map(g => {
     const cover = g.cover_url || '';
+    const fallback = libraryCoverFallback(g);
     return `<a href="${gameUrl(g)}" target="_blank" rel="noopener" title="${esc(g.name)}" class="relative group block rounded-lg border border-blue-600/40 bg-neutral-800 overflow-hidden aspect-[2/3] hover:border-blue-500/70 transition">
       ${cover
-        ? `<img src="${esc(cover)}" class="w-full h-full object-cover" loading="lazy" alt="${esc(g.name)}">`
+        ? `<img src="${esc(cover)}" class="w-full h-full object-cover" loading="lazy" alt="${esc(g.name)}" data-steam-app-id="${esc(g.steam_app_id || '')}" data-image-fallback="${esc(fallback)}">`
         : `<div class="w-full h-full flex flex-col items-center justify-center gap-1 p-2"><i class="fas fa-gamepad text-neutral-600 text-xl"></i><span class="text-neutral-500 text-[9px] text-center leading-tight">${esc(g.name)}</span></div>`}
       <div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex items-end p-1.5">
         <span class="text-white text-[9px] font-medium leading-tight line-clamp-2">${esc(g.name)}</span>
@@ -340,10 +355,11 @@ function renderWTPPanel(games) {
   }
   grid.innerHTML = wtp.map(g => {
     const cover = g.cover_url || '';
+    const fallback = libraryCoverFallback(g);
     return `<div class="relative group block">
       <a href="/lfg/create/?game=${encodeURIComponent(g.name)}" title="Create LFG for ${esc(g.name)}">
         ${cover
-          ? `<img src="${esc(cover)}" class="w-full aspect-[2/3] object-cover rounded-lg border border-orange-500/50" loading="lazy" alt="${esc(g.name)}">`
+          ? `<img src="${esc(cover)}" class="w-full aspect-[2/3] object-cover rounded-lg border border-orange-500/50" loading="lazy" alt="${esc(g.name)}" data-steam-app-id="${esc(g.steam_app_id || '')}" data-image-fallback="${esc(fallback)}">`
           : `<div class="w-full aspect-[2/3] bg-neutral-800 rounded-lg border border-orange-500/50 flex items-center justify-center"><i class="fas fa-gamepad text-gray-600"></i></div>`}
         <div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition rounded-lg flex flex-col items-center justify-center gap-1 p-1">
           <i class="fas fa-users text-orange-300 text-sm"></i>
@@ -403,7 +419,7 @@ function buildCard(g) {
   const statusColor = {playing:'text-green-400',played:'text-blue-400',backlog:'text-purple-400',play_together:'text-orange-400'}[g.status] || 'text-gray-400';
   const statusIcon  = {playing:'<span class="w-1.5 h-1.5 rounded-full bg-green-500 inline-block mr-1"></span>',played:'<i class="fas fa-check text-[8px] mr-1"></i>',backlog:'<i class="fas fa-clock text-[8px] mr-1"></i>',play_together:'<i class="fas fa-users text-[8px] mr-1"></i>'}[g.status] || '';
   const hrs = g.playtime_hours ? `<span class="text-cyan-400 text-[10px]">${Math.round(g.playtime_hours)} hrs</span>` : '';
-  const fbUrl = '/api/library/cover-fallback/?name=' + encodeURIComponent(g.name) + (g.steam_app_id ? '&sid=' + g.steam_app_id : '');
+  const fbUrl = libraryCoverFallback(g);
   const img = cover
     ? `<img src="${esc(cover)}" class="w-full aspect-[2/3] object-cover ${grayscaleCls}" loading="lazy" alt="${esc(g.name)}" data-steam-app-id="${esc(g.steam_app_id || '')}" data-image-fallback="${esc(fbUrl)}" data-hide-on-error data-error-show-selector=".no-cover">`
     : '';
@@ -417,7 +433,7 @@ function buildCard(g) {
       ${isCommon ? '<div class="absolute top-1.5 left-1.5 bg-indigo-600/90 rounded-md px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm z-20"><i class="fas fa-link text-[8px]"></i> Common</div>' : ''}
       <div class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${dotColor} border-2 border-neutral-900 shadow z-20"></div>
       ${isPT ? '<div class="absolute bottom-0 left-0 right-0 bg-orange-600/80 backdrop-blur-sm py-0.5 text-center z-20"><span class="text-white text-[9px] font-bold"><i class="fas fa-users text-[8px]"></i> Play Together</span></div>' : ''}
-      <a id="owner-badge-${g.id}" href="/ql/gamers/?game=${encodeURIComponent(g.name)}#by-game" data-stop-propagation class="hidden absolute ${isPT?'bottom-6':'bottom-1'} left-1 right-1 bg-black/70 backdrop-blur-sm rounded px-1 py-0.5 text-center text-[9px] text-indigo-300 font-semibold truncate hover:text-indigo-200 transition z-20"></a>
+      <a id="owner-badge-${g.id}" href="{% url 'questlog_web_gamers' %}?game=${encodeURIComponent(g.name)}#by-game" data-stop-propagation class="hidden absolute ${isPT?'bottom-6':'bottom-1'} left-1 right-1 bg-black/70 backdrop-blur-sm rounded px-1 py-0.5 text-center text-[9px] text-indigo-300 font-semibold truncate hover:text-indigo-200 transition z-20"></a>
       <div class="absolute inset-0 bg-black/70 opacity-0 group-hover:opacity-100 transition flex flex-col items-center justify-center gap-1.5 p-2 z-10">
         <span class="text-white text-[10px] font-bold text-center leading-tight line-clamp-2">${esc(g.name)}</span>
         <span class="${statusColor} text-[10px] flex items-center">${statusIcon}${statusLabel}</span>
@@ -506,6 +522,26 @@ function removeFromWantToPlay(e, gameId) {
     .then(r => r.json())
     .then(() => loadLibrary())
     .catch(() => {});
+}
+
+function removeFromCurrentlyPlaying(e, gameId) {
+  e.preventDefault();
+  e.stopPropagation();
+  csrfFetch(`/api/library/${gameId}/update/`, {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({status:'backlog'})
+  })
+    .then(r => r.json())
+    .then(data => {
+      if (!data.success) throw new Error(data.error || 'Could not update this game.');
+      const game = allGames.find(g => g.id === gameId);
+      if (game) game.status = 'backlog';
+      renderPlayingPanel(allGames);
+      renderGrid(allGames);
+      showLibraryToast('Moved to Backlog.', 'info');
+    })
+    .catch(() => showLibraryToast('Could not remove that game. Please try again.', 'error'));
 }
 
 function removeGame(gameId) {
@@ -600,8 +636,13 @@ function syncSteamLibrary() {
       btn.disabled = false;
       btn.innerHTML = '<i class="fab fa-steam"></i> Sync Steam';
       if (d.ok) {
-        showLibraryToast(d.added > 0 ? `${d.added} game${d.added===1?'':'s'} added from Steam!` : 'Library already up to date.', 'info');
-        if (d.added > 0) loadLibrary(activeStatus);
+        const changes = [];
+        if (d.added) changes.push(`${d.added} added`);
+        if (d.merged) changes.push(`${d.merged} merged with existing entries`);
+        showLibraryToast(changes.length ? `Steam sync complete: ${changes.join(', ')}.` : 'Library already up to date.', 'info');
+        // Always reload the complete library: sync may repair covers/playtime
+        // without adding a row, and every shelf/count must use one response.
+        switchTab('');
       } else {
         showLibraryToast(d.error || 'Steam sync failed.', 'error');
       }

@@ -16,6 +16,7 @@ import os
 import time
 import logging
 import requests
+from app.utils.secure_http import google_api_headers
 
 from django.core.management.base import BaseCommand
 
@@ -203,10 +204,10 @@ def _get_youtube_subscriber_count(channel_id: str, api_key: str) -> int | None:
     try:
         resp = requests.get(
             'https://www.googleapis.com/youtube/v3/channels',
+            headers=google_api_headers(api_key),
             params={
                 'part': 'statistics',
                 'id': channel_id,
-                'key': api_key,
             },
             timeout=10,
         )

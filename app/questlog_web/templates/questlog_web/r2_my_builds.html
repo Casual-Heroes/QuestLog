@@ -17,7 +17,7 @@
     <h1 class="text-xl font-black text-white flex items-center gap-2">
       <i class="fas fa-drafting-compass text-purple-400 text-base"></i> My R2 Builds
     </h1>
-    <a href="/soulslike/r2/builder/"
+    <a href="/soulslike/builder/?game=remnant_2"
        class="px-4 py-1.5 bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold rounded transition">
       <i class="fas fa-plus mr-1"></i>New Build
     </a>
@@ -37,13 +37,13 @@
         {% if b.playstyle %}<p class="text-gray-600 text-[11px]">{{ b.playstyle }}</p>{% endif %}
       </div>
       <div class="flex items-center gap-2 flex-shrink-0">
-        <a href="/soulslike/r2/builder/?load={{ b.token }}"
+        <a href="/soulslike/builder/?game=remnant_2&amp;load={{ b.token }}"
            class="text-xs text-gray-500 hover:text-gray-300 transition px-2 py-1.5 rounded-lg hover:bg-neutral-800">
           <i class="fas fa-pen"></i>
         </a>
-        <a href="/soulslike/r2/runs/"
-           class="px-3 py-1.5 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded-lg transition">
-          <i class="fas fa-play mr-1"></i>Start Run
+        <a href="/soulslike/builder/?game=remnant_2&amp;load={{ b.token }}"
+           class="px-3 py-1.5 bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold rounded-lg transition">
+          Open build
         </a>
       </div>
     </div>
@@ -54,7 +54,7 @@
     <i class="fas fa-drafting-compass text-4xl mb-4 block"></i>
     <p class="text-lg font-semibold mb-2">No builds yet</p>
     <p class="text-sm mb-6">Create your first Remnant 2 build in the builder.</p>
-    <a href="/soulslike/r2/builder/" class="px-6 py-2.5 bg-purple-700 hover:bg-purple-600 text-white text-sm font-bold rounded-lg transition">
+    <a href="/soulslike/builder/?game=remnant_2" class="px-6 py-2.5 bg-purple-700 hover:bg-purple-600 text-white text-sm font-bold rounded-lg transition">
       <i class="fas fa-drafting-compass mr-1"></i>Open Builder
     </a>
   </div>

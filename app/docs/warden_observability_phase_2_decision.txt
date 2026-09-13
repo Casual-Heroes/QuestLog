@@ -1,0 +1,46 @@
+WARDEN OBSERVABILITY PHASE 2 DECISION
+
+Status
+
+The deterministic monitoring catalog and private Operations Center are built in
+code. Collection, storage installation, AI analysis, and automated actions remain
+disabled and are not authorized by this phase.
+
+Owner access
+
+The Operations Center requires the existing site administrator controls plus an
+exact numeric WebUser ID in WARDEN_OPERATIONS_OWNER_IDS. The allowlist defaults
+to empty. Administrator status alone is not sufficient.
+
+Event catalog
+
+The catalog covers traffic, authentication and security, identity lifecycle and
+entitlements, reliability, integrations, agent behavior, AMP and game servers,
+and governance approvals. Every type belongs to exactly one lane.
+
+Access requests
+
+Contributor, Guide Writer, moderator, administrator, and future privileged role
+requests use identity.entitlement.requested. One request creates an access-review
+candidate for a human. No rule can grant or deny access.
+
+Deterministic rules
+
+Rules count approved event types inside fixed windows and group evidence only by
+approved metadata. Five failed logins for one account within fifteen minutes
+creates an authentication review. Events from different account subjects cannot
+be combined to reach that threshold.
+
+Rules create review candidates only. They cannot block, suspend, disable, grant,
+revoke, restart, deploy, or modify production state.
+
+Operations Center
+
+The private page shows capture, storage, AI, and automated-action status; catalog
+counts; lane ownership; retention; deterministic rules; and limited recent event
+metadata. It excludes event attributes and raw evidence from the overview.
+
+No AI
+
+Phase 2 contains no model provider call, model routing, prompt, token use, or AI
+recommendation. AI shadow analysis remains a later separately approved phase.

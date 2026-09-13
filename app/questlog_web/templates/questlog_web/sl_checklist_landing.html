@@ -1,7 +1,7 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 {% block title %}100% Completion Tracker - SoulsLike Hub{% endblock %}
-{% block og_title %}100% Completion Tracker - Casual Heroes{% endblock %}
+{% block og_title %}100% Completion Tracker - QuestLog{% endblock %}
 {% block og_description %}Track every item, site of grace, boss, and questline in Elden Ring. {{ item_count }} items across {{ cat_count }} categories.{% endblock %}
 
 {% block web_content %}
@@ -26,7 +26,7 @@
       100% Completion Tracker
     </h1>
     <p class="text-gray-300 text-sm max-w-lg leading-relaxed">
-      Every item, boss, site of grace, and questline - tracked per run. Data by RainingChain &amp; Fextralife.
+      Every item, boss, site of grace, and questline - tracked per run. Built from direct game data and RainingChain's checklist structure.
     </p>
   </div>
 </div>
@@ -165,6 +165,20 @@
         <span class="px-2.5 py-1 bg-orange-900/40 text-orange-300 text-[10px] font-bold uppercase tracking-wide rounded-full whitespace-nowrap">Up Next</span>
       </div>
 
+      <!-- No Rest for the Wicked -->
+      <a href="{% url 'questlog_web_soulslike_wicked' %}"
+         class="group bg-neutral-900 border border-rose-900/40 hover:border-rose-700/60 rounded-xl p-4 flex items-center gap-4 transition">
+        <div class="w-10 h-10 rounded-lg bg-rose-950/40 border border-rose-800/40 flex items-center justify-center flex-shrink-0">
+          <i class="fas fa-fire-flame-curved text-rose-400 text-lg"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="text-white group-hover:text-rose-200 font-bold text-sm transition">No Rest for the Wicked</div>
+          <div class="text-gray-500 text-xs">Active Early Access game data, builds, bosses, and world tracking</div>
+        </div>
+        <span class="px-2.5 py-1 bg-amber-950/70 text-amber-300 border border-amber-800/40 text-[10px] font-bold uppercase tracking-wide rounded-full whitespace-nowrap">Early Access</span>
+        <i class="fas fa-arrow-right text-gray-600 group-hover:text-rose-300 text-xs transition"></i>
+      </a>
+
       <!-- Remnant 2 -->
       <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center gap-4 opacity-50">
         <div class="w-10 h-10 rounded-lg bg-neutral-800 border border-neutral-700 flex items-center justify-center flex-shrink-0">
@@ -198,9 +212,9 @@
     <div>
       <div class="text-gray-400 text-xs font-bold mb-1">Data Attribution</div>
       <p class="text-gray-500 text-xs leading-relaxed">
-        Factual checklist identifiers and locations were checked against the
-        <span class="text-gray-300">RainingChain/EldenRingChecklist</span> project
-        with contributions from the Fextralife community.
+        Checklist structure was checked against the
+        <span class="text-gray-300">RainingChain/EldenRingChecklist</span> project;
+        item and combat records come from the version-pinned game extracts.
         Hosted via our <span class="text-gray-300">CasualHeroes/EldenRingChecklist</span> fork.
       </p>
     </div>

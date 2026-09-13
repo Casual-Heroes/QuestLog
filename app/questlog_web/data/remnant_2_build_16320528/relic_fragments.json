@@ -1,0 +1,4425 @@
+[
+  {
+    "id": "r2:relic_fragments:relicfragment-ammopickups:71e8f671",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_AmmoPickups",
+    "name": "Ammo Pickups",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_AmmoPickups",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_14_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "AmmoPickupMod",
+      "MinValue": 3.0,
+      "MaxValue": 25.0,
+      "CustomMaxValue": 30.0,
+      "GemName": "Ammo Pickups",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_AmmoPickups_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_AmmoPickups.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "5A3BE25E4B83E67D3852B2A7DA18738A",
+        "SourceString": "Ammo Pickups",
+        "LocalizedString": "Ammo Pickups"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_14_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_14_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_14_Active.T_UI_Icon_Fragment_Yellow_14_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_14'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_14.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_14_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_14_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "5A3BE25E4B83E67D3852B2A7DA18738A",
+        "namespace": "",
+        "en": "Ammo Pickups"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_14",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_14_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_AmmoPickups"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_AmmoPickups.json",
+      "source_sha256": "ae6862a8f29d7d86ed49b7599edf191a141dce13929f24987b427d2a3db57485"
+    },
+    "icon": "media/icons/97375a010c-T_UI_Icon_Fragment_Yellow_14_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-ammoreserves:6ea6abe6",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_AmmoReserves",
+    "name": "Ammo Reserves",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_AmmoReserves",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_13_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "MaxAmmoMod",
+      "MinValue": 3.0,
+      "MaxValue": 20.0,
+      "CustomMaxValue": 25.0,
+      "GemName": "Ammo Reserves",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_AmmoReserves_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_AmmoReserves.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "0F170FBE4237FBD2B63D4498CAF73CF7",
+        "SourceString": "Ammo Reserves",
+        "LocalizedString": "Ammo Reserves"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_13_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_13_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_13_Active.T_UI_Icon_Fragment_Yellow_13_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_13'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_13.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_13_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_13_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "0F170FBE4237FBD2B63D4498CAF73CF7",
+        "namespace": "",
+        "en": "Ammo Reserves"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_13",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_13_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_AmmoReserves"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_AmmoReserves.json",
+      "source_sha256": "4115e39d4ef84bb5045f44f1e0dc647ff88e31f6c5272ec6fdd8af8c6e6f38d1"
+    },
+    "icon": "media/icons/fef8e226c2-T_UI_Icon_Fragment_Yellow_13_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-armoreffectiveness:5c9c0e3f",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ArmorEffectiveness",
+    "name": "Armor Bonus",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ArmorEffectiveness",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_02_Active",
+    "properties": {
+      "Stat": "ArmorMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Armor Effectiveness",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ArmorEffectiveness_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ArmorEffectiveness.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "058B2CDB4069B5177E8E78884B929605",
+        "SourceString": "Armor Bonus",
+        "LocalizedString": "Armor Bonus"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_02_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_02_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_02_Active.T_UI_Icon_Fragment_Blue_02_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_02'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_02.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "9E7D897E4A0BC7DB081B56AFBC55AF89",
+        "SourceString": "Armor Bonus",
+        "LocalizedString": "Armor Bonus"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_02_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_02_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "058B2CDB4069B5177E8E78884B929605",
+        "namespace": "",
+        "en": "Armor Bonus"
+      },
+      "InteractLabel": {
+        "key": "9E7D897E4A0BC7DB081B56AFBC55AF89",
+        "namespace": "",
+        "en": "Armor Bonus"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_02",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_02_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ArmorEffectiveness"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ArmorEffectiveness.json",
+      "source_sha256": "7900649e3ae79a2de3daff11bc25ab886009bc0405ffecc638ef6adcb6c5bdeb"
+    },
+    "icon": "media/icons/6155ca9a75-T_UI_Icon_Fragment_Blue_02_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-armorflat:30ed2018",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ArmorFlat",
+    "name": "Base Armor",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ArmorFlat",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_09_Active",
+    "properties": {
+      "Stat": "Armor",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 15.0,
+      "GemName": "Health",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ArmorFlat_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ArmorFlat.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "77975F9F4DF9843B6264F3B383C5E859",
+        "SourceString": "Base Armor",
+        "LocalizedString": "Base Armor"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_09_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_09_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_09_Active.T_UI_Icon_Fragment_Blue_09_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_09'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_09.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "BD874A5849464FCFBD780B8BD30BAF05",
+        "SourceString": "Base Armor",
+        "LocalizedString": "Base Armor"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_09_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_09_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "77975F9F4DF9843B6264F3B383C5E859",
+        "namespace": "",
+        "en": "Base Armor"
+      },
+      "InteractLabel": {
+        "key": "BD874A5849464FCFBD780B8BD30BAF05",
+        "namespace": "",
+        "en": "Base Armor"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_09",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_09_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ArmorFlat"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_ArmorFlat.json",
+      "source_sha256": "3a27c249afd65e56fd1de535256626ffcaed6650d5955c0e60b9c9d0d9688e4d"
+    },
+    "icon": "media/icons/4f0d95a1c4-T_UI_Icon_Fragment_Blue_09_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-healthflat:ebdb7e1f",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_HealthFlat",
+    "name": "Base Health",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_HealthFlat",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_06_Active",
+    "properties": {
+      "Stat": "HealthMax",
+      "MaxValue": 8.0,
+      "CustomMaxValue": 10.0,
+      "GemName": "Health Base",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_HealthFlat_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_HealthFlat.3"
+      },
+      "FilterTags": [
+        "Relic",
+        "Health"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "B0F840AD4966C4376671F59D3036E0B1",
+        "SourceString": "Base Health",
+        "LocalizedString": "Base Health"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_06_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_06_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_06_Active.T_UI_Icon_Fragment_Blue_06_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_06'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_06.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "FB4A89A84F5D966F335BADB880CD8FF7",
+        "SourceString": "Base Health",
+        "LocalizedString": "Base Health"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_06_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_06_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "B0F840AD4966C4376671F59D3036E0B1",
+        "namespace": "",
+        "en": "Base Health"
+      },
+      "InteractLabel": {
+        "key": "FB4A89A84F5D966F335BADB880CD8FF7",
+        "namespace": "",
+        "en": "Base Health"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_06",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_06_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_HealthFlat"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_HealthFlat.json",
+      "source_sha256": "495f5c489b295c22e96fe69015b4961d27d3d6cea1a2e997dc07d52463756832"
+    },
+    "icon": "media/icons/16b0417f3c-T_UI_Icon_Fragment_Blue_06_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-staminaflat:0dcddda7",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_StaminaFlat",
+    "name": "Base Stamina",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_StaminaFlat",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_05_Active",
+    "properties": {
+      "Stat": "StaminaMax",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 15.0,
+      "GemName": "Stamina Base",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_StaminaFlat_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_StaminaFlat.3"
+      },
+      "FilterTags": [
+        "Relic",
+        "Stamina"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "148440DC4CACFA3E26ACA6B04AA9D0BF",
+        "SourceString": "Base Stamina",
+        "LocalizedString": "Base Stamina"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_05_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_05_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_05_Active.T_UI_Icon_Fragment_Blue_05_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_05'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_05.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "CF17F0724648D31704BDE2BFD7A8D081",
+        "SourceString": "Base Stamina",
+        "LocalizedString": "Base Stamina"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_05_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_05_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "148440DC4CACFA3E26ACA6B04AA9D0BF",
+        "namespace": "",
+        "en": "Base Stamina"
+      },
+      "InteractLabel": {
+        "key": "CF17F0724648D31704BDE2BFD7A8D081",
+        "namespace": "",
+        "en": "Base Stamina"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_05",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_05_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_StaminaFlat"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_StaminaFlat.json",
+      "source_sha256": "0ebf684005c65dc5891247a1755d609d4eec30bc3cf9bafac7467d3515ffdfeb"
+    },
+    "icon": "media/icons/8d5c17b77f-T_UI_Icon_Fragment_Blue_05_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-blightresistance:46696be9",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_BlightResistance",
+    "name": "Blight Resistance",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_BlightResistance",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_15_Active",
+    "properties": {
+      "Stat": "BlightResistance",
+      "MinValue": 3.0,
+      "MaxValue": 25.0,
+      "CustomMaxValue": 30.0,
+      "GemName": "Blight Resistance",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_BlightResistance_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_BlightResistance.3"
+      },
+      "FilterTags": [
+        "Defense",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "6AA9E42647CBFCD4D74B9BA9DBDD8346",
+        "SourceString": "Blight Resistance",
+        "LocalizedString": "Blight Resistance"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_15_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_15_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_15_Active.T_UI_Icon_Fragment_Blue_15_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_15'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_15.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_15_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_15_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "6AA9E42647CBFCD4D74B9BA9DBDD8346",
+        "namespace": "",
+        "en": "Blight Resistance"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_15",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_15_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_BlightResistance"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_BlightResistance.json",
+      "source_sha256": "c14cd1972467c6cd6a66a34f435e036103ae7e958964a61a6e405d4bc46191e0"
+    },
+    "icon": "media/icons/b2d0d1e312-T_UI_Icon_Fragment_Blue_15_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-castspeed:6bdb80b7",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_CastSpeed",
+    "name": "Cast Speed",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_CastSpeed",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_10_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "SkillCastingSpeedMod",
+      "MinValue": 2.0,
+      "MaxValue": 15.0,
+      "CustomMaxValue": 20.0,
+      "GemName": "Casting Speed",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_CastSpeed_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_CastSpeed.3"
+      },
+      "FilterTags": [
+        "Mod",
+        "Skill",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "F9E773214F9ED5F65C707CB6DEF9086F",
+        "SourceString": "Cast Speed",
+        "LocalizedString": "Cast Speed"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_10_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_10_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_10_Active.T_UI_Icon_Fragment_Yellow_10_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_10'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_10.0"
+      },
+      "UseInteractInfo": true,
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "591EB7D745E4CB03D56A2086AA2E0C63",
+        "SourceString": "Cast Speed",
+        "LocalizedString": "Cast Speed"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_10_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_10_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "F9E773214F9ED5F65C707CB6DEF9086F",
+        "namespace": "",
+        "en": "Cast Speed"
+      },
+      "InteractLabel": {
+        "key": "591EB7D745E4CB03D56A2086AA2E0C63",
+        "namespace": "",
+        "en": "Cast Speed"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_10",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_10_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_CastSpeed"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_CastSpeed.json",
+      "source_sha256": "bf879e9abf42dbfe1e477deb3669474f70cccb7afcb675d9890c5acbc555ac91"
+    },
+    "icon": "media/icons/65c7f7a89b-T_UI_Icon_Fragment_Yellow_10_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-chargemeleecost:c1625f76",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ChargeMeleeCost",
+    "name": "Charge Melee Cost",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_ChargeMeleeCost",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_13_Active",
+    "properties": {
+      "Stat": "MeleeChargeCostMod",
+      "MinValue": -3.0,
+      "MaxValue": -25.0,
+      "CustomMaxValue": -30.0,
+      "GemName": "Charge Melee Cost",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ChargeMeleeCost_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_ChargeMeleeCost.3"
+      },
+      "FilterTags": [
+        "Melee",
+        "Relic",
+        "Stamina"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "00D6CC284EB74FE570DE43A631C3CAFC",
+        "SourceString": "Charge Melee Cost",
+        "LocalizedString": "Charge Melee Cost"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_13_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_13_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_13_Active.T_UI_Icon_Fragment_Blue_13_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_13'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_13.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_13_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_13_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "00D6CC284EB74FE570DE43A631C3CAFC",
+        "namespace": "",
+        "en": "Charge Melee Cost"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_13",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_13_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_ChargeMeleeCost"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_ChargeMeleeCost.json",
+      "source_sha256": "a1c632cc85598051337376f76e42ecf121102eb8334e4f04fdf3bba95c48dc1c"
+    },
+    "icon": "media/icons/a6631444b8-T_UI_Icon_Fragment_Blue_13_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-consumableduration:ad806d5b",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ConsumableDuration",
+    "name": "Consumable Duration",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_ConsumableDuration",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_04_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "ConsumableDurationMod",
+      "MinValue": 2.0,
+      "MaxValue": 15.0,
+      "CustomMaxValue": 20.0,
+      "GemName": "Consumable Duration",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ConsumableDuration_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_ConsumableDuration.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "665E40FE4D83504C9978FEAF2247F1E8",
+        "SourceString": "Consumable Duration",
+        "LocalizedString": "Consumable Duration"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_04_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_04_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_04_Active.T_UI_Icon_Fragment_Yellow_04_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_04'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_04.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_04_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_04_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "665E40FE4D83504C9978FEAF2247F1E8",
+        "namespace": "",
+        "en": "Consumable Duration"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_04",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_04_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_ConsumableDuration"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_ConsumableDuration.json",
+      "source_sha256": "09682c6e43dc7e781ea87c2e0d7af99e48f60858e02b9f9ddbd2d10060b59c3b"
+    },
+    "icon": "media/icons/0e067af238-T_UI_Icon_Fragment_Yellow_04_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-criticaldamage:84c6678d",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_CriticalDamage",
+    "name": "Critical Damage",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_CriticalDamage",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_13_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "CritDamageMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Melee Critical Damage",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_CriticalDamage_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_CriticalDamage.3"
+      },
+      "Type": {
+        "ObjectName": "BlueprintGeneratedClass'ItemType_Gem_Base_C'",
+        "ObjectPath": "/Game/_Core/ItemTypes/ItemType_Gem_Base.0"
+      },
+      "FilterTags": [
+        "CritDamage",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "4683F92C4FC16C88A11C6D9BB7430B12",
+        "SourceString": "Critical Damage",
+        "LocalizedString": "Critical Damage"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_13_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_13_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_13_Active.T_UI_Icon_Fragment_Red_13_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_13'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_13.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "7B830A2147CDE81584101B9E33585C00",
+        "SourceString": "Critical Damage",
+        "LocalizedString": "Critical Damage"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_13_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_13_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "4683F92C4FC16C88A11C6D9BB7430B12",
+        "namespace": "",
+        "en": "Critical Damage"
+      },
+      "InteractLabel": {
+        "key": "7B830A2147CDE81584101B9E33585C00",
+        "namespace": "",
+        "en": "Critical Damage"
+      }
+    },
+    "references": [
+      "/Game/_Core/ItemTypes/ItemType_Gem_Base",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_13",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_13_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_CriticalDamage"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_CriticalDamage.json",
+      "source_sha256": "767bf1cdca9989bea3a74c07500367de844e7000ee79d4980adf7929ab9e8662"
+    },
+    "icon": "media/icons/b8c0cf2393-T_UI_Icon_Fragment_Red_13_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-damagereduction:9c9a4f0e",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_DamageReduction",
+    "name": "Damage Reduction",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_DamageReduction",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_10_Active",
+    "properties": {
+      "Stat": "DamageReductionMod",
+      "MaxValue": 4.0,
+      "CustomMaxValue": 5.0,
+      "GemName": "Damage Reduction",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_DamageReduction_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_DamageReduction.3"
+      },
+      "FilterTags": [
+        "Defense",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "71627B82419C13270F6509983B41D167",
+        "SourceString": "Damage Reduction",
+        "LocalizedString": "Damage Reduction"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_10_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_10_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_10_Active.T_UI_Icon_Fragment_Blue_10_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_10'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_10.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_10_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_10_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "71627B82419C13270F6509983B41D167",
+        "namespace": "",
+        "en": "Damage Reduction"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_10",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_10_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_DamageReduction"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_DamageReduction.json",
+      "source_sha256": "cf286344353ae1747ac5e5667d2a16ee3734f90840c3a0526d1b8501a5c4f457"
+    },
+    "icon": "media/icons/6403bfef90-T_UI_Icon_Fragment_Blue_10_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-elementaldamage:da58c577",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ElementalDamage",
+    "name": "Elemental Damage",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_ElementalDamage",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_14_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "ElementalDamageMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Elemental Damage",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ElementalDamage_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_ElementalDamage.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "EDE1E3A440946407429B908FD4A8FEE5",
+        "SourceString": "Elemental Damage",
+        "LocalizedString": "Elemental Damage"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_14_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_14_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_14_Active.T_UI_Icon_Fragment_Red_14_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_14'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_14.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_14_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_14_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "EDE1E3A440946407429B908FD4A8FEE5",
+        "namespace": "",
+        "en": "Elemental Damage"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_14",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_14_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_ElementalDamage"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Power/RelicFragment_ElementalDamage.json",
+      "source_sha256": "5dd501aaf8c0810e3f84459875c17a69fc56659da89769f02df4691408351fa8"
+    },
+    "icon": "media/icons/a7591aa2f3-T_UI_Icon_Fragment_Red_14_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-elementalresistance:4a8e682b",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ElementalResistance",
+    "name": "Elemental Resistance",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ElementalResistance",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_08_Active",
+    "properties": {
+      "Stat": "ElementalResistance",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Elemental Resistance",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ElementalResistance_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ElementalResistance.3"
+      },
+      "FilterTags": [
+        "Defense",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "7812CEDF442EF9B1C5EC26894DF909A5",
+        "SourceString": "Elemental Resistance",
+        "LocalizedString": "Elemental Resistance"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_08_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_08_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_08_Active.T_UI_Icon_Fragment_Blue_08_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_08'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_08.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_08_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_08_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "7812CEDF442EF9B1C5EC26894DF909A5",
+        "namespace": "",
+        "en": "Elemental Resistance"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_08",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_08_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ElementalResistance"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ElementalResistance.json",
+      "source_sha256": "6a736c81825c82e85e8979a39a5b5aade6d316043c6cd89bdf78ee1f69c1bf88"
+    },
+    "icon": "media/icons/f9be2d614b-T_UI_Icon_Fragment_Blue_08_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-evadedistance:04f57515",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_EvadeDistance",
+    "name": "Evade Distance",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_EvadeDistance",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_12_Active",
+    "properties": {
+      "Stat": "EvadeDistanceMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Health",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_EvadeDistance_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_EvadeDistance.3"
+      },
+      "FilterTags": [
+        "Evade",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "07319F8642573E539B90CFACE2C92291",
+        "SourceString": "Evade Distance",
+        "LocalizedString": "Evade Distance"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_12_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_12_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_12_Active.T_UI_Icon_Fragment_Blue_12_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_12'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_12.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "9F932D564E5EF50C13FE458673477FD0",
+        "SourceString": "Evade Distance",
+        "LocalizedString": "Evade Distance"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_12_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_12_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "07319F8642573E539B90CFACE2C92291",
+        "namespace": "",
+        "en": "Evade Distance"
+      },
+      "InteractLabel": {
+        "key": "9F932D564E5EF50C13FE458673477FD0",
+        "namespace": "",
+        "en": "Evade Distance"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_12",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_12_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_EvadeDistance"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_EvadeDistance.json",
+      "source_sha256": "ece5f19a56af62a2ad66a076d88159b7e45f4c6a3fbb15b66a9944b5f3558515"
+    },
+    "icon": "media/icons/b51fcfb0aa-T_UI_Icon_Fragment_Blue_12_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-evadespeed:7b797b3d",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_EvadeSpeed",
+    "name": "Evade Speed",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_EvadeSpeed",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_13_Active",
+    "properties": {
+      "Stat": "EvadeSpeedMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Health",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_EvadeSpeed_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_EvadeSpeed.3"
+      },
+      "FilterTags": [
+        "Evade",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "58D6F89245A11AEB8A58ED83A25255C0",
+        "SourceString": "Evade Speed",
+        "LocalizedString": "Evade Speed"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_13_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_13_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_13_Active.T_UI_Icon_Fragment_Blue_13_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_13'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_13.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "BD1E42834E488AB723885B960213A99A",
+        "SourceString": "Evade Speed",
+        "LocalizedString": "Evade Speed"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_13_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_13_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "58D6F89245A11AEB8A58ED83A25255C0",
+        "namespace": "",
+        "en": "Evade Speed"
+      },
+      "InteractLabel": {
+        "key": "BD1E42834E488AB723885B960213A99A",
+        "namespace": "",
+        "en": "Evade Speed"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_13",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_13_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_EvadeSpeed"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_EvadeSpeed.json",
+      "source_sha256": "1072830ccbee0729f9057b9834bc2cbecd629ec74542caea7bb92ca5d7cac8ab"
+    },
+    "icon": "media/icons/a6631444b8-T_UI_Icon_Fragment_Blue_13_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-explosivedamage:8b58120b",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ExplosiveDamage",
+    "name": "Explosive Damage",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ExplosiveDamage",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_12_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "ExplosiveDamageMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Ranged Weakspot Damage",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ExplosiveDamage_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ExplosiveDamage.4"
+      },
+      "FilterTags": [
+        "Elemental",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "3BE2AB1E4334B5EC0D5E4E83077AC0B2",
+        "SourceString": "Explosive Damage",
+        "LocalizedString": "Explosive Damage"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_12_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_12_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_12_Active.T_UI_Icon_Fragment_Red_12_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_12'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_12.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "F6D20C424326542F9A263B8011E8F25E",
+        "SourceString": "Explosive Damage",
+        "LocalizedString": "Explosive Damage"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_12_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_12_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "3BE2AB1E4334B5EC0D5E4E83077AC0B2",
+        "namespace": "",
+        "en": "Explosive Damage"
+      },
+      "InteractLabel": {
+        "key": "F6D20C424326542F9A263B8011E8F25E",
+        "namespace": "",
+        "en": "Explosive Damage"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_12",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_12_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ExplosiveDamage"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_ExplosiveDamage.json",
+      "source_sha256": "81604c8691adc8da12c71f7617dbe14b5bf6de8c11eafe2a354c9fe2d2cf64eb"
+    },
+    "icon": "media/icons/57109be07f-T_UI_Icon_Fragment_Red_12_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-rangedchargespeed:09acfdc3",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_RangedChargeSpeed",
+    "name": "Firearm Charge Time",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_RangedChargeSpeed",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_09_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "WindupTimeMod",
+      "MinValue": -1.0,
+      "MaxValue": -7.5,
+      "CustomMaxValue": -10.0,
+      "GemName": "Weapon Spread",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_RangedChargeSpeed_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_RangedChargeSpeed.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "3676E6D44A86E2F2DF86F1BB5B32CAB2",
+        "SourceString": "Firearm Charge Time",
+        "LocalizedString": "Firearm Charge Time"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_09_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_09_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_09_Active.T_UI_Icon_Fragment_Red_09_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_09'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_09.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "84A842A94C38813DD12B42A9FA093CF5",
+        "SourceString": "Firearm Charge Time",
+        "LocalizedString": "Firearm Charge Time"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_09_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_09_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "3676E6D44A86E2F2DF86F1BB5B32CAB2",
+        "namespace": "",
+        "en": "Firearm Charge Time"
+      },
+      "InteractLabel": {
+        "key": "84A842A94C38813DD12B42A9FA093CF5",
+        "namespace": "",
+        "en": "Firearm Charge Time"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_09",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_09_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_RangedChargeSpeed"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_RangedChargeSpeed.json",
+      "source_sha256": "976173beaa9080d37c2536c0be7c0acd35906a7aa48fcb45fc6e9926d5067a14"
+    },
+    "icon": "media/icons/6220fa710f-T_UI_Icon_Fragment_Red_09_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-weaponswapspeed:71835dd0",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_WeaponSwapSpeed",
+    "name": "Firearm Swap Speed",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_WeaponSwapSpeed",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_07_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "WeaponEquipSpeedMod",
+      "MinValue": 5.0,
+      "MaxValue": 15.0,
+      "CustomMaxValue": 20.0,
+      "GemName": "Weapon Swap",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_WeaponSwapSpeed_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_WeaponSwapSpeed.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "41DD91D8433A75F208D909B7B765B9A9",
+        "SourceString": "Firearm Swap Speed",
+        "LocalizedString": "Firearm Swap Speed"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_07_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_07_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_07_Active.T_UI_Icon_Fragment_Yellow_07_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_07'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_07.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "85CB68094B8001FA44B5589B65383C90",
+        "SourceString": "Firearm Swap Speed",
+        "LocalizedString": "Firearm Swap Speed"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_07_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_07_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "41DD91D8433A75F208D909B7B765B9A9",
+        "namespace": "",
+        "en": "Firearm Swap Speed"
+      },
+      "InteractLabel": {
+        "key": "85CB68094B8001FA44B5589B65383C90",
+        "namespace": "",
+        "en": "Firearm Swap Speed"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_07",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_07_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_WeaponSwapSpeed"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_WeaponSwapSpeed.json",
+      "source_sha256": "09a8d9ecd269ee7103c8237206e60824f241b946e91e0d3c842d7a5a30043f54"
+    },
+    "icon": "media/icons/3d0eef8563-T_UI_Icon_Fragment_Yellow_07_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-greyhealthrate:56eb5985",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_GreyHealthRate",
+    "name": "Grey Health Conversion",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_GreyHealthRate",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_07_Active",
+    "properties": {
+      "Stat": "GreyHealthRateMod",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 15.0,
+      "GemName": "Grey Health Rate",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_GreyHealthRate_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_GreyHealthRate.3"
+      },
+      "FilterTags": [
+        "Relic",
+        "Health",
+        "GreyHealth"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "210AEF8F4ED5B3FE5885FF86F896D3FB",
+        "SourceString": "Grey Health Conversion",
+        "LocalizedString": "Grey Health Conversion"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_07_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_07_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_07_Active.T_UI_Icon_Fragment_Blue_07_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_07'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_07.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "24B100F2454720CA6445E39FFF25E253",
+        "SourceString": "Grey Health Conversion",
+        "LocalizedString": "Grey Health Conversion"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_07_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_07_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "210AEF8F4ED5B3FE5885FF86F896D3FB",
+        "namespace": "",
+        "en": "Grey Health Conversion"
+      },
+      "InteractLabel": {
+        "key": "24B100F2454720CA6445E39FFF25E253",
+        "namespace": "",
+        "en": "Grey Health Conversion"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_07",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_07_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_GreyHealthRate"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_GreyHealthRate.json",
+      "source_sha256": "69601c777db328d772556a3c774517e42ca01b30de3893ca68eebd31f23b10e7"
+    },
+    "icon": "media/icons/30d3e20683-T_UI_Icon_Fragment_Blue_07_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-healingeffectiveness:74654ca6",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_HealingEffectiveness",
+    "name": "Healing Effectiveness",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_HealingEffectiveness",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_08_Active",
+    "properties": {
+      "Stat": "HealingMod",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 15.0,
+      "GemName": "Healing Effectiveness",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_HealingEffectiveness_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_HealingEffectiveness.3"
+      },
+      "FilterTags": [
+        "Relic",
+        "Health"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "8E245F824BFF29D07F8F629C176B203D",
+        "SourceString": "Healing Effectiveness",
+        "LocalizedString": "Healing Effectiveness"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_08_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_08_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_08_Active.T_UI_Icon_Fragment_Blue_08_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_08'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_08.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_08_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_08_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "8E245F824BFF29D07F8F629C176B203D",
+        "namespace": "",
+        "en": "Healing Effectiveness"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_08",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_08_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_HealingEffectiveness"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_HealingEffectiveness.json",
+      "source_sha256": "c962ad159dbb4e559c449e0b53c631a5ec1501626f0962f167480bf80a5d9553"
+    },
+    "icon": "media/icons/f9be2d614b-T_UI_Icon_Fragment_Blue_08_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-health:e94924b2",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_Health",
+    "name": "Health Bonus",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_Health",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_16_Active",
+    "properties": {
+      "Stat": "HealthMaxMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Health Bonus",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_Health_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_Health.3"
+      },
+      "FilterTags": [
+        "Relic",
+        "Health"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "E7B271F74B18C4CF231DC2A814BD93F7",
+        "SourceString": "Health Bonus",
+        "LocalizedString": "Health Bonus"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_16_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_16_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_16_Active.T_UI_Icon_Fragment_Blue_16_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_16'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_16.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_16_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_16_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "E7B271F74B18C4CF231DC2A814BD93F7",
+        "namespace": "",
+        "en": "Health Bonus"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_16",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_16_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_Health"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_Health.json",
+      "source_sha256": "49911cf9ac5ce6baaaea13ae142a54bc89e2c57cf268aca755435bf405fda9ac"
+    },
+    "icon": "media/icons/499ed0ac16-T_UI_Icon_Fragment_Blue_16_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-healthregen:79e434b5",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_HealthRegen",
+    "name": "Health Regeneration",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_HealthRegen",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_15_Active",
+    "properties": {
+      "Stat": "HealthRegen",
+      "MinValue": 0.1,
+      "MaxValue": 0.9,
+      "CustomMaxValue": 1.0,
+      "GemName": "Health",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_HealthRegen_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_HealthRegen.3"
+      },
+      "FilterTags": [
+        "Relic",
+        "Health"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "AF99EE244D9E5DE1BDB898BCDE13031C",
+        "SourceString": "Health Regeneration",
+        "LocalizedString": "Health Regeneration"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_15_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_15_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_15_Active.T_UI_Icon_Fragment_Blue_15_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_15'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_15.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "B033F88C46221B6F4B456CAACC0D359E",
+        "SourceString": "Health Regeneration",
+        "LocalizedString": "Health Regeneration"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_15_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_15_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "AF99EE244D9E5DE1BDB898BCDE13031C",
+        "namespace": "",
+        "en": "Health Regeneration"
+      },
+      "InteractLabel": {
+        "key": "B033F88C46221B6F4B456CAACC0D359E",
+        "namespace": "",
+        "en": "Health Regeneration"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_15",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_15_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_HealthRegen"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_HealthRegen.json",
+      "source_sha256": "8273e50b461d432d06547e875e24da4d255217a44b73b0c3c7b6c849ab73f5ac"
+    },
+    "icon": "media/icons/b2d0d1e312-T_UI_Icon_Fragment_Blue_15_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-heatgenreduction:d6cb2a0b",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_HeatGenReduction",
+    "name": "Heat Generation",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_HeatGenReduction",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_02_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "WeaponHeatBuildUpMod",
+      "MinValue": -1.0,
+      "MaxValue": -10.0,
+      "CustomMaxValue": -15.0,
+      "GemName": "Heat Gen Reduction",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_HeatGenReduction_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_HeatGenReduction.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "B8C7DB7444D1EE605AF42FB37553F372",
+        "SourceString": "Heat Generation",
+        "LocalizedString": "Heat Generation"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_02_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_02_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_02_Active.T_UI_Icon_Fragment_Yellow_02_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_02'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_02.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "4CC9FB4D4E257ACE998B5DB2D95EACE7",
+        "SourceString": "Heat Generation",
+        "LocalizedString": "Heat Generation"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_02_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_02_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "B8C7DB7444D1EE605AF42FB37553F372",
+        "namespace": "",
+        "en": "Heat Generation"
+      },
+      "InteractLabel": {
+        "key": "4CC9FB4D4E257ACE998B5DB2D95EACE7",
+        "namespace": "",
+        "en": "Heat Generation"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_02",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_02_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_HeatGenReduction"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_HeatGenReduction.json",
+      "source_sha256": "7f7faca19a32023d002d1a3c5648cab8d21664a0dad5f4f1cdfed96cfb983b90"
+    },
+    "icon": "media/icons/347a824aae-T_UI_Icon_Fragment_Yellow_02_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-meleecritchance:66551210",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_MeleeCritChance",
+    "name": "Melee Critical Chance",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Melee/Power/CritChance/RelicFragment_MeleeCritChance",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_11_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "MeleeCritChance",
+      "MaxValue": 6.0,
+      "CustomMaxValue": 7.5,
+      "GemName": "Melee Critical Chance",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_MeleeCritChance_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Melee/Power/CritChance/RelicFragment_MeleeCritChance.3"
+      },
+      "FilterTags": [
+        "Melee",
+        "CritChance",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "94EA32884558EBB57087E7838C56E450",
+        "SourceString": "Melee Critical Chance",
+        "LocalizedString": "Melee Critical Chance"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_11_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_11_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_11_Active.T_UI_Icon_Fragment_Red_11_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_11'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_11.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "6F1ADEB8476DA7031D18A9B5D7661C78",
+        "SourceString": "Melee Critical Chance",
+        "LocalizedString": "Melee Critical Chance"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_11_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_11_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "94EA32884558EBB57087E7838C56E450",
+        "namespace": "",
+        "en": "Melee Critical Chance"
+      },
+      "InteractLabel": {
+        "key": "6F1ADEB8476DA7031D18A9B5D7661C78",
+        "namespace": "",
+        "en": "Melee Critical Chance"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_11",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_11_Active",
+      "/Game/World_Base/Items/Gems/Melee/Power/CritChance/RelicFragment_MeleeCritChance"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Melee/Power/CritChance/RelicFragment_MeleeCritChance.json",
+      "source_sha256": "e3fddc168663e33de2e364ca64d5bc94d4e5552a7c0dce65b51fc510728fc502"
+    },
+    "icon": "media/icons/9419f5981b-T_UI_Icon_Fragment_Red_11_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-meleecritdamage:0432e0d5",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_MeleeCritDamage",
+    "name": "Melee Critical Damage",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Melee/Power/CritChance/RelicFragment_MeleeCritDamage",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_09_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "MeleeCritDamageMod",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 15.0,
+      "GemName": "Melee Critical Damage",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_MeleeCritDamage_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Melee/Power/CritChance/RelicFragment_MeleeCritDamage.3"
+      },
+      "FilterTags": [
+        "Melee",
+        "CritDamage",
+        "CritChance",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "AACD8CA34D8F16477FE2019946A88223",
+        "SourceString": "Melee Critical Damage",
+        "LocalizedString": "Melee Critical Damage"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_09_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_09_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_09_Active.T_UI_Icon_Fragment_Red_09_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_09'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_09.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "70469CAE4317A6D1616C7B83506A6BAA",
+        "SourceString": "Melee Critical Damage",
+        "LocalizedString": "Melee Critical Damage"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_09_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_09_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "AACD8CA34D8F16477FE2019946A88223",
+        "namespace": "",
+        "en": "Melee Critical Damage"
+      },
+      "InteractLabel": {
+        "key": "70469CAE4317A6D1616C7B83506A6BAA",
+        "namespace": "",
+        "en": "Melee Critical Damage"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_09",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_09_Active",
+      "/Game/World_Base/Items/Gems/Melee/Power/CritChance/RelicFragment_MeleeCritDamage"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Melee/Power/CritChance/RelicFragment_MeleeCritDamage.json",
+      "source_sha256": "a736bdc7d9248279e907e4bd977db098a0e06771be2cee7adb5b7020fe922c17"
+    },
+    "icon": "media/icons/6220fa710f-T_UI_Icon_Fragment_Red_09_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-meleedamage:8033df45",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_MeleeDamage",
+    "name": "Melee Damage",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Melee/Power/RelicFragment_MeleeDamage",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_03_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "MeleeDamageMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Melee Damage",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_MeleeDamage_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Melee/Power/RelicFragment_MeleeDamage.3"
+      },
+      "FilterTags": [
+        "Melee",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "B6C83A2C4C182B0F2DF5E0977F0455F2",
+        "SourceString": "Melee Damage",
+        "LocalizedString": "Melee Damage"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_03_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_03_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_03_Active.T_UI_Icon_Fragment_Red_03_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_03'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_03.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_03_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_03_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "B6C83A2C4C182B0F2DF5E0977F0455F2",
+        "namespace": "",
+        "en": "Melee Damage"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_03",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_03_Active",
+      "/Game/World_Base/Items/Gems/Melee/Power/RelicFragment_MeleeDamage"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Melee/Power/RelicFragment_MeleeDamage.json",
+      "source_sha256": "7d3a4102351177d3f0c6809354b37acb6346177f3c4b2e1d3a7d025a200f7602"
+    },
+    "icon": "media/icons/52235d7cea-T_UI_Icon_Fragment_Red_03_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-meleeattackspeed:5f237bcb",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_MeleeAttackSpeed",
+    "name": "Melee Speed",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Melee/Power/RelicFragment_MeleeAttackSpeed",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_05_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "TotalMeleeSpeedMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Melee Attack Speed",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_MeleeAttackSpeed_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Melee/Power/RelicFragment_MeleeAttackSpeed.3"
+      },
+      "FilterTags": [
+        "Melee",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "A4BC1F61469693FD7E14F7916FE43CBE",
+        "SourceString": "Melee Speed",
+        "LocalizedString": "Melee Speed"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_05_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_05_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_05_Active.T_UI_Icon_Fragment_Red_05_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_05'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_05.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "2CFB00C34E6CA8731851759F0093CFFF",
+        "SourceString": "Melee Speed",
+        "LocalizedString": "Melee Speed"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_05_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_05_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "A4BC1F61469693FD7E14F7916FE43CBE",
+        "namespace": "",
+        "en": "Melee Speed"
+      },
+      "InteractLabel": {
+        "key": "2CFB00C34E6CA8731851759F0093CFFF",
+        "namespace": "",
+        "en": "Melee Speed"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_05",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_05_Active",
+      "/Game/World_Base/Items/Gems/Melee/Power/RelicFragment_MeleeAttackSpeed"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Melee/Power/RelicFragment_MeleeAttackSpeed.json",
+      "source_sha256": "82a37d5cb3925663ba288cd5a50e2b60bfee4fc0f644e7a2e03522b4dd1104ed"
+    },
+    "icon": "media/icons/40b2a915f0-T_UI_Icon_Fragment_Red_05_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-modcost:1adac44e",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ModCost",
+    "name": "Mod Cost",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ModCost",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_12_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "ModPowerBasisMod",
+      "MinValue": -1.0,
+      "MaxValue": -7.5,
+      "CustomMaxValue": -10.0,
+      "GemName": "Mod Cost",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ModCost_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ModCost.3"
+      },
+      "FilterTags": [
+        "Mod",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "762B2F5C455217F595824B881AB42A34",
+        "SourceString": "Mod Cost",
+        "LocalizedString": "Mod Cost"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_12_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_12_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_12_Active.T_UI_Icon_Fragment_Yellow_12_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_12'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_12.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_12_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_12_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "762B2F5C455217F595824B881AB42A34",
+        "namespace": "",
+        "en": "Mod Cost"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_12",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_12_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ModCost"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ModCost.json",
+      "source_sha256": "005016c7c83525d27012f32c639759dcf508371ef0d72c73cb85cd6a07b2b5f9"
+    },
+    "icon": "media/icons/ab9bd2e1e3-T_UI_Icon_Fragment_Yellow_12_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-modcritchance:a4555461",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ModCritChance",
+    "name": "Mod Critical Chance",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ModCritChance",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_10_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "ModCritChance",
+      "MaxValue": 6.0,
+      "CustomMaxValue": 7.5,
+      "GemName": "Melee Critical Chance",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ModCritChance_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ModCritChance.3"
+      },
+      "FilterTags": [
+        "Mod",
+        "CritChance",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "BFABB66C467D322E4F1A5A8DA4A8EC4D",
+        "SourceString": "Mod Critical Chance",
+        "LocalizedString": "Mod Critical Chance"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_10_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_10_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_10_Active.T_UI_Icon_Fragment_Red_10_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_10'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_10.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "2FD91E2F4A839466808188BD319937FF",
+        "SourceString": "Mod Critical Chance",
+        "LocalizedString": "Mod Critical Chance"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_10_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_10_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "BFABB66C467D322E4F1A5A8DA4A8EC4D",
+        "namespace": "",
+        "en": "Mod Critical Chance"
+      },
+      "InteractLabel": {
+        "key": "2FD91E2F4A839466808188BD319937FF",
+        "namespace": "",
+        "en": "Mod Critical Chance"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_10",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_10_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ModCritChance"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_ModCritChance.json",
+      "source_sha256": "6ba3be2b1da74392d9d936dd92d3cdee1f846209bf6d0b7757fc1004ccd21bdb"
+    },
+    "icon": "media/icons/00f067bc34-T_UI_Icon_Fragment_Red_10_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-moddamage:420595df",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ModDamage",
+    "name": "Mod Damage",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_ModDamage",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_08_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "ModDamageMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Mod Damage",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ModDamage_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_ModDamage.3"
+      },
+      "FilterTags": [
+        "Mod",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "3EBE94F94CCE879DA2A745A9F78B0FBC",
+        "SourceString": "Mod Damage",
+        "LocalizedString": "Mod Damage"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_08_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_08_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_08_Active.T_UI_Icon_Fragment_Red_08_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_08'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_08.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_08_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_08_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "3EBE94F94CCE879DA2A745A9F78B0FBC",
+        "namespace": "",
+        "en": "Mod Damage"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_08",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_08_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_ModDamage"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Power/RelicFragment_ModDamage.json",
+      "source_sha256": "3ee6166097600ae9b9f81cc6748533c9e47f9ba23fcceed8db041e8eddf925f7"
+    },
+    "icon": "media/icons/a3d2ac84bf-T_UI_Icon_Fragment_Red_08_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-modduration:66f3edeb",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ModDuration",
+    "name": "Mod Duration",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ModDuration",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_16_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "ModDurationMod",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 15.0,
+      "GemName": "Mod Duration",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ModDuration_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ModDuration.3"
+      },
+      "FilterTags": [
+        "Mod",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "5DFECB3D48E9E10BA8CD54984796B640",
+        "SourceString": "Mod Duration",
+        "LocalizedString": "Mod Duration"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_16_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_16_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_16_Active.T_UI_Icon_Fragment_Yellow_16_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_16'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_16.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_16_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_16_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "5DFECB3D48E9E10BA8CD54984796B640",
+        "namespace": "",
+        "en": "Mod Duration"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_16",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_16_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ModDuration"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ModDuration.json",
+      "source_sha256": "10d0f74135325a005b6472131bce491e2cbb3e6a30f2d2f13e35f7dc8bbb4c12"
+    },
+    "icon": "media/icons/fab549e4fe-T_UI_Icon_Fragment_Yellow_16_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-modgeneration:ea5c18e6",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ModGeneration",
+    "name": "Mod Generation",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ModGeneration",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_12_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "WeaponPowerBuildUpMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Weapon Spread",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ModGeneration_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ModGeneration.3"
+      },
+      "FilterTags": [
+        "Mod",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "AE31E1444636295D77764C8784330549",
+        "SourceString": "Mod Generation",
+        "LocalizedString": "Mod Generation"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_12_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_12_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_12_Active.T_UI_Icon_Fragment_Yellow_12_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_12'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_12.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "61E520374CD7C19895393398033B4B79",
+        "SourceString": "Mod Generation",
+        "LocalizedString": "Mod Generation"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_12_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_12_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "AE31E1444636295D77764C8784330549",
+        "namespace": "",
+        "en": "Mod Generation"
+      },
+      "InteractLabel": {
+        "key": "61E520374CD7C19895393398033B4B79",
+        "namespace": "",
+        "en": "Mod Generation"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_12",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_12_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ModGeneration"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_ModGeneration.json",
+      "source_sha256": "16f6ffc0c068e9f2dcee6c7d77e7767b1f3c56f658d4e848f82e626ced698b25"
+    },
+    "icon": "media/icons/ab9bd2e1e3-T_UI_Icon_Fragment_Yellow_12_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-movementspeed:f106b6ec",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_MovementSpeed",
+    "name": "Movement Speed",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_MovementSpeed",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_14_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "TotalMoveSpeedScalarMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Weapon Spread",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_MovementSpeed_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_MovementSpeed.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "CDF1179B46C1A2783320ECAA8EF663BE",
+        "SourceString": "Movement Speed",
+        "LocalizedString": "Movement Speed"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_14_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_14_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_14_Active.T_UI_Icon_Fragment_Yellow_14_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_14'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_14.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "73B24C574F6B290915D41F8B8DE80C42",
+        "SourceString": "Movement Speed",
+        "LocalizedString": "Movement Speed"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_14_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_14_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "CDF1179B46C1A2783320ECAA8EF663BE",
+        "namespace": "",
+        "en": "Movement Speed"
+      },
+      "InteractLabel": {
+        "key": "73B24C574F6B290915D41F8B8DE80C42",
+        "namespace": "",
+        "en": "Movement Speed"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_14",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_14_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_MovementSpeed"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_MovementSpeed.json",
+      "source_sha256": "e25ac12f348c16b49871fb6af43626ebd18b9cb2578f4dc7d996295c5767433d"
+    },
+    "icon": "media/icons/97375a010c-T_UI_Icon_Fragment_Yellow_14_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-projectilespeed:f06071c5",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ProjectileSpeed",
+    "name": "Projectile Speed",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ProjectileSpeed",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_11_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "ProjectileSpeedMod",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 15.0,
+      "GemName": "Heat Gen Reduction",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ProjectileSpeed_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ProjectileSpeed.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "2E97220C4202F6494764FF8BFF9B4C42",
+        "SourceString": "Projectile Speed",
+        "LocalizedString": "Projectile Speed"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_11_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_11_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_11_Active.T_UI_Icon_Fragment_Yellow_11_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_11'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_11.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "D6AA6391442FBF24D9A0428907EBE282",
+        "SourceString": "Projectile Speed",
+        "LocalizedString": "Projectile Speed"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_11_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_11_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "2E97220C4202F6494764FF8BFF9B4C42",
+        "namespace": "",
+        "en": "Projectile Speed"
+      },
+      "InteractLabel": {
+        "key": "D6AA6391442FBF24D9A0428907EBE282",
+        "namespace": "",
+        "en": "Projectile Speed"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_11",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_11_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ProjectileSpeed"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_ProjectileSpeed.json",
+      "source_sha256": "c5ed894f43fe53b68d897a2039bda0aeff427ccd5f769332b20769b60cd7727e"
+    },
+    "icon": "media/icons/6b79147c55-T_UI_Icon_Fragment_Yellow_11_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-rangedcritchance:10590161",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_RangedCritChance",
+    "name": "Ranged Critical Chance",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Power/CritChance/RelicFragment_RangedCritChance",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_15_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "RangedCritChance",
+      "MaxValue": 6.0,
+      "CustomMaxValue": 7.5,
+      "GemName": "Ranged Critical Chance",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_RangedCritChance_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Power/CritChance/RelicFragment_RangedCritChance.3"
+      },
+      "FilterTags": [
+        "Ranged",
+        "CritChance",
+        "Relic"
+      ],
+      "Stats": {
+        "RowName": "Gem"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "BD8E1B6A4570D7294712A28900969003",
+        "SourceString": "Ranged Critical Chance",
+        "LocalizedString": "Ranged Critical Chance"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_15_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_15_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_15_Active.T_UI_Icon_Fragment_Red_15_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_15'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_15.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "C11B348D46133AD72C8AEE82FDFB4828",
+        "SourceString": "Ranged Critical Chance",
+        "LocalizedString": "Ranged Critical Chance"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_15_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_15_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "BD8E1B6A4570D7294712A28900969003",
+        "namespace": "",
+        "en": "Ranged Critical Chance"
+      },
+      "InteractLabel": {
+        "key": "C11B348D46133AD72C8AEE82FDFB4828",
+        "namespace": "",
+        "en": "Ranged Critical Chance"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_15",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_15_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Power/CritChance/RelicFragment_RangedCritChance"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Power/CritChance/RelicFragment_RangedCritChance.json",
+      "source_sha256": "bae7dfd5dce68af7b275d1b22f186c95da1745e8bc72449f094d354b9ec6aa72"
+    },
+    "icon": "media/icons/1d3c930cf3-T_UI_Icon_Fragment_Red_15_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-rangedcritdamage:0897b9c1",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_RangedCritDamage",
+    "name": "Ranged Critical Damage",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Power/CritChance/RelicFragment_RangedCritDamage",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_13_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "RangedCritDamageMod",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 15.0,
+      "GemName": "Ranged Critical Damage",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_RangedCritDamage_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Power/CritChance/RelicFragment_RangedCritDamage.3"
+      },
+      "FilterTags": [
+        "Ranged",
+        "CritDamage",
+        "CritChance",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "BB5163BA434B56567A067D892236CAD7",
+        "SourceString": "Ranged Critical Damage",
+        "LocalizedString": "Ranged Critical Damage"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_13_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_13_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_13_Active.T_UI_Icon_Fragment_Red_13_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_13'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_13.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "52518BD540A46871B7677BBBA24585F0",
+        "SourceString": "Ranged Critical Damage",
+        "LocalizedString": "Ranged Critical Damage"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_13_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_13_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "BB5163BA434B56567A067D892236CAD7",
+        "namespace": "",
+        "en": "Ranged Critical Damage"
+      },
+      "InteractLabel": {
+        "key": "52518BD540A46871B7677BBBA24585F0",
+        "namespace": "",
+        "en": "Ranged Critical Damage"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_13",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_13_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Power/CritChance/RelicFragment_RangedCritDamage"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Power/CritChance/RelicFragment_RangedCritDamage.json",
+      "source_sha256": "148a74fe42f35e6b8241afdd41cfcbfa0e5f9a977f876ee70fbdac7b78b9ec4a"
+    },
+    "icon": "media/icons/b8c0cf2393-T_UI_Icon_Fragment_Red_13_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-rangeddamage:2f4100fe",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_RangedDamage",
+    "name": "Ranged Damage",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_RangedDamage",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_02_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "RangedDamageMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Ranged Damage",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_RangedDamage_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_RangedDamage.3"
+      },
+      "FilterTags": [
+        "Ranged",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "E8A1509A4EDEEDEDD6351682247734E3",
+        "SourceString": "Ranged Damage",
+        "LocalizedString": "Ranged Damage"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_02_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_02_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_02_Active.T_UI_Icon_Fragment_Red_02_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_02'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_02.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_02_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_02_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "E8A1509A4EDEEDEDD6351682247734E3",
+        "namespace": "",
+        "en": "Ranged Damage"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_02",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_02_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_RangedDamage"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Power/RelicFragment_RangedDamage.json",
+      "source_sha256": "7e63d48cf604f2ac6ed5ef994678dc6e066eb1c75e16f831c1f8de70e42371fe"
+    },
+    "icon": "media/icons/8b9fd3bfcb-T_UI_Icon_Fragment_Red_02_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-rangedfirerate:ed358875",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_RangedFireRate",
+    "name": "Ranged Fire Rate",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_RangedFireRate",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_06_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "FireSpeedMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Ranged Fire Rate",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_RangedFireRate_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_RangedFireRate.3"
+      },
+      "FilterTags": [
+        "Ranged",
+        "FireRate",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "3353CC10432B6149C2A604A031D567DD",
+        "SourceString": "Ranged Fire Rate",
+        "LocalizedString": "Ranged Fire Rate"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_06_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_06_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_06_Active.T_UI_Icon_Fragment_Red_06_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_06'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_06.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_06_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_06_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "3353CC10432B6149C2A604A031D567DD",
+        "namespace": "",
+        "en": "Ranged Fire Rate"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_06",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_06_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_RangedFireRate"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Power/RelicFragment_RangedFireRate.json",
+      "source_sha256": "123bec1e97807dc5e7351107fc1b1d2feb3039a8eab4d64e8ce0973d73497489"
+    },
+    "icon": "media/icons/2e0e662356-T_UI_Icon_Fragment_Red_06_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-recoil:d6786a5a",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_Recoil",
+    "name": "Recoil",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_Recoil",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_15_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "WeaponRecoilMod",
+      "MinValue": -3.0,
+      "MaxValue": -25.0,
+      "CustomMaxValue": -30.0,
+      "GemName": "Recoil",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_Recoil_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_Recoil.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "C89A8CF3464BC34BE86D50B741789F30",
+        "SourceString": "Recoil",
+        "LocalizedString": "Recoil"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_15_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_15_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_15_Active.T_UI_Icon_Fragment_Yellow_15_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_15'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_15.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_15_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_15_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "C89A8CF3464BC34BE86D50B741789F30",
+        "namespace": "",
+        "en": "Recoil"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_15",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_15_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_Recoil"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_Recoil.json",
+      "source_sha256": "9025a415a8b2cf96b73934c539c5b8fbd9904d5bd9bc60e762b48498f059fdb9"
+    },
+    "icon": "media/icons/bacc99777e-T_UI_Icon_Fragment_Yellow_15_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-reloadspeed:6c3f5146",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ReloadSpeed",
+    "name": "Reload Speed",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ReloadSpeed",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_09_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "ReloadSpeedMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Weapon Spread",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ReloadSpeed_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ReloadSpeed.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "456185704B516DA2DF5B929126753D4C",
+        "SourceString": "Reload Speed",
+        "LocalizedString": "Reload Speed"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_09_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_09_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_09_Active.T_UI_Icon_Fragment_Yellow_09_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_09'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_09.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "9B4DE78B4A2EC760A3EA5691C9502EC3",
+        "SourceString": "Reload Speed",
+        "LocalizedString": "Reload Speed"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_09_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_09_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "456185704B516DA2DF5B929126753D4C",
+        "namespace": "",
+        "en": "Reload Speed"
+      },
+      "InteractLabel": {
+        "key": "9B4DE78B4A2EC760A3EA5691C9502EC3",
+        "namespace": "",
+        "en": "Reload Speed"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_09",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_09_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ReloadSpeed"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_ReloadSpeed.json",
+      "source_sha256": "20e830091a5fd41f7cd40fc41a51d7262dc85ea9dbe34c82522a1b3afbe701ee"
+    },
+    "icon": "media/icons/fc2656926d-T_UI_Icon_Fragment_Yellow_09_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-revivespeed:d904ee47",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ReviveSpeed",
+    "name": "Revive Speed",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ReviveSpeed",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_14_Active",
+    "properties": {
+      "Stat": "WoundedReviveSpeedMod",
+      "MinValue": 2.0,
+      "MaxValue": 15.0,
+      "CustomMaxValue": 20.0,
+      "GemName": "Revive Speed",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ReviveSpeed_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ReviveSpeed.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "6553E04A4532ECB3CCA5CFA8839BA6C3",
+        "SourceString": "Revive Speed",
+        "LocalizedString": "Revive Speed"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_14_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_14_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_14_Active.T_UI_Icon_Fragment_Blue_14_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_14'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_14.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_14_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_14_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "6553E04A4532ECB3CCA5CFA8839BA6C3",
+        "namespace": "",
+        "en": "Revive Speed"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_14",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_14_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ReviveSpeed"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ReviveSpeed.json",
+      "source_sha256": "696bc834301911c036097ed4cbd434eaf7c65307ef796ffd25c5ff7c82333df8"
+    },
+    "icon": "media/icons/30b821e05e-T_UI_Icon_Fragment_Blue_14_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-shieldeffectiveness:1fb0b4d9",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ShieldEffectiveness",
+    "name": "Shield Amount",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ShieldEffectiveness",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_03_Active",
+    "properties": {
+      "Stat": "ShieldMod",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 10.0,
+      "GemName": "Shield Effectiveness",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ShieldEffectiveness_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ShieldEffectiveness.3"
+      },
+      "FilterTags": [
+        "Shield",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "0CA23E7745C41272386C4397454EC721",
+        "SourceString": "Shield Amount",
+        "LocalizedString": "Shield Amount"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_03_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_03_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_03_Active.T_UI_Icon_Fragment_Blue_03_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_03'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_03.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_03_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_03_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "0CA23E7745C41272386C4397454EC721",
+        "namespace": "",
+        "en": "Shield Amount"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_03",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_03_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ShieldEffectiveness"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_ShieldEffectiveness.json",
+      "source_sha256": "e1f16b9bf47347392a7073d4e33689e9d6e2d002ad659005491e893c86213e07"
+    },
+    "icon": "media/icons/b84b41a330-T_UI_Icon_Fragment_Blue_03_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-shieldduration:a3a64a38",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ShieldDuration",
+    "name": "Shield Duration",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ShieldDuration",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_04_Active",
+    "properties": {
+      "Stat": "ShieldDurationReceivedMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Shield Effectiveness",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ShieldDuration_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ShieldDuration.3"
+      },
+      "FilterTags": [
+        "Shield",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "13F4DEA2473185DBA81D2B85588200AA",
+        "SourceString": "Shield Duration",
+        "LocalizedString": "Shield Duration"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_04_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_04_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_04_Active.T_UI_Icon_Fragment_Blue_04_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_04'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_04.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "0868BCCC4605C0EB7D79998ED05D13FC",
+        "SourceString": "Shield Duration Received",
+        "LocalizedString": "Shield Duration Received"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_04_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_04_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "13F4DEA2473185DBA81D2B85588200AA",
+        "namespace": "",
+        "en": "Shield Duration"
+      },
+      "InteractLabel": {
+        "key": "0868BCCC4605C0EB7D79998ED05D13FC",
+        "namespace": "",
+        "en": "Shield Duration Received"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_04",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_04_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_ShieldDuration"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_ShieldDuration.json",
+      "source_sha256": "cd330fd0ea34703ae512b95c6f7c49323be852714934147b8e0e23aef5aba6e0"
+    },
+    "icon": "media/icons/5b6df5711c-T_UI_Icon_Fragment_Blue_04_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-skillcooldown:445a05f3",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_SkillCooldown",
+    "name": "Skill Cooldown",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_SkillCooldown",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_08_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "SkillCooldownMod",
+      "MinValue": -1.0,
+      "MaxValue": -7.5,
+      "CustomMaxValue": -10.0,
+      "GemName": "Skill Cooldown",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_SkillCooldown_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_SkillCooldown.3"
+      },
+      "FilterTags": [
+        "Skill",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "F6FE44F342F8E60AA014609A5071E144",
+        "SourceString": "Skill Cooldown",
+        "LocalizedString": "Skill Cooldown"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_08_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_08_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_08_Active.T_UI_Icon_Fragment_Yellow_08_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_08'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_08.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_08_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_08_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "F6FE44F342F8E60AA014609A5071E144",
+        "namespace": "",
+        "en": "Skill Cooldown"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_08",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_08_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_SkillCooldown"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_SkillCooldown.json",
+      "source_sha256": "438916e163b7e3456b864fbc3087da74f1011365b2fecf3719e706d8b3e1e1de"
+    },
+    "icon": "media/icons/de53984701-T_UI_Icon_Fragment_Yellow_08_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-skillcritchance:c04ce99d",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_SkillCritChance",
+    "name": "Skill Critical Chance",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_SkillCritChance",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_14_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "SkillCritChance",
+      "MaxValue": 6.0,
+      "CustomMaxValue": 7.5,
+      "GemName": "Melee Critical Chance",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_SkillCritChance_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_SkillCritChance.3"
+      },
+      "FilterTags": [
+        "Skill",
+        "CritChance",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "D816A2254FB45DECD09EB6A16E7664B0",
+        "SourceString": "Skill Critical Chance",
+        "LocalizedString": "Skill Critical Chance"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_14_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_14_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_14_Active.T_UI_Icon_Fragment_Red_14_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_14'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_14.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "15DCFCA2416D9A5B3C9BC887FF4730E5",
+        "SourceString": "Skill Critical Chance",
+        "LocalizedString": "Skill Critical Chance"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_14_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_14_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "D816A2254FB45DECD09EB6A16E7664B0",
+        "namespace": "",
+        "en": "Skill Critical Chance"
+      },
+      "InteractLabel": {
+        "key": "15DCFCA2416D9A5B3C9BC887FF4730E5",
+        "namespace": "",
+        "en": "Skill Critical Chance"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_14",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_14_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_SkillCritChance"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_SkillCritChance.json",
+      "source_sha256": "9df345baab0faaa69851d1e0ace585e26158707a6dd7cabbb3db7b257dc00757"
+    },
+    "icon": "media/icons/a7591aa2f3-T_UI_Icon_Fragment_Red_14_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-skilldamage:0beb9e1e",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_SkillDamage",
+    "name": "Skill Damage",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_SkillDamage",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_16_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "SkillDamageMod",
+      "MaxValue": 7.5,
+      "CustomMaxValue": 10.0,
+      "GemName": "Skill Damage",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_SkillDamage_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_SkillDamage.3"
+      },
+      "FilterTags": [
+        "Skill",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "BDF7F8C64CD7F9E29F0702B88B4E39A0",
+        "SourceString": "Skill Damage",
+        "LocalizedString": "Skill Damage"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_16_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_16_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_16_Active.T_UI_Icon_Fragment_Red_16_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_16'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_16.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_16_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_16_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "BDF7F8C64CD7F9E29F0702B88B4E39A0",
+        "namespace": "",
+        "en": "Skill Damage"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_16",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_16_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_SkillDamage"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Power/RelicFragment_SkillDamage.json",
+      "source_sha256": "1a2ea84112c6adef386adc8ed78ea5498e42c7db25c13ba1d671d9da3f5526a5"
+    },
+    "icon": "media/icons/b56f1ab381-T_UI_Icon_Fragment_Red_16_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-skillduration:0937edd3",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_SkillDuration",
+    "name": "Skill Duration",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_SkillDuration",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_05_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "SkillDurationMod",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 15.0,
+      "GemName": "Skill Duration",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_SkillDuration_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_SkillDuration.3"
+      },
+      "FilterTags": [
+        "Skill",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "F45D4C3049A6FF6182E57EBD22628742",
+        "SourceString": "Skill Duration",
+        "LocalizedString": "Skill Duration"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_05_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_05_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_05_Active.T_UI_Icon_Fragment_Yellow_05_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_05'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_05.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_05_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_05_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "F45D4C3049A6FF6182E57EBD22628742",
+        "namespace": "",
+        "en": "Skill Duration"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_05",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_05_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_SkillDuration"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_SkillDuration.json",
+      "source_sha256": "c640ec7d879854d81763b168ee3557ef0bfce8ce7e97977f52e24b6d81e5a7b3"
+    },
+    "icon": "media/icons/716d3bff49-T_UI_Icon_Fragment_Yellow_05_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-spreadrecovery:edafc203",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_SpreadRecovery",
+    "name": "Spread Recovery",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_SpreadRecovery",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_09_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "WeaponSpreadDecayMod",
+      "MinValue": 3.0,
+      "MaxValue": 25.0,
+      "CustomMaxValue": 30.0,
+      "GemName": "Spread Recovery",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_SpreadRecovery_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_SpreadRecovery.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "0C5FE0C94A916E5522C0A0A303017292",
+        "SourceString": "Spread Recovery",
+        "LocalizedString": "Spread Recovery"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_09_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_09_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_09_Active.T_UI_Icon_Fragment_Yellow_09_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_09'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_09.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "56D481B7450C4C5E83C5A381669BB73F",
+        "SourceString": "Spread Recovery",
+        "LocalizedString": "Spread Recovery"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_09_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_09_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "0C5FE0C94A916E5522C0A0A303017292",
+        "namespace": "",
+        "en": "Spread Recovery"
+      },
+      "InteractLabel": {
+        "key": "56D481B7450C4C5E83C5A381669BB73F",
+        "namespace": "",
+        "en": "Spread Recovery"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_09",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_09_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_SpreadRecovery"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_SpreadRecovery.json",
+      "source_sha256": "605be06e400f54705b788500618f7b59147068b0b22107b94e2859a354ff9d71"
+    },
+    "icon": "media/icons/fc2656926d-T_UI_Icon_Fragment_Yellow_09_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-staggerdamage:a47b2090",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_StaggerDamage",
+    "name": "Stagger Damage",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_StaggerDamage",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_10_Active",
+    "properties": {
+      "UberGraphFrame": {},
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "ImpactScalar",
+      "MinValue": 1.02,
+      "MaxValue": 1.15,
+      "CustomMaxValue": 1.2,
+      "GemName": "Stagger Damage",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_StaggerDamage_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_StaggerDamage.6"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "75E75B1A4B17B91FA01044BC766BE74C",
+        "SourceString": "Stagger Damage",
+        "LocalizedString": "Stagger Damage"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_10_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_10_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_10_Active.T_UI_Icon_Fragment_Red_10_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_10'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_10.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_10_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_10_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "75E75B1A4B17B91FA01044BC766BE74C",
+        "namespace": "",
+        "en": "Stagger Damage"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_10",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_10_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_StaggerDamage"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Power/RelicFragment_StaggerDamage.json",
+      "source_sha256": "42a88399112da12abff04116deff98ed5f127105f3b8e207088c1431fc02f0a0"
+    },
+    "icon": "media/icons/00f067bc34-T_UI_Icon_Fragment_Red_10_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-stamina:063b4f85",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_Stamina",
+    "name": "Stamina Bonus",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_Stamina",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_11_Active",
+    "properties": {
+      "Stat": "StaminaMaxMod",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 15.0,
+      "GemName": "Stamina Bonus",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_Stamina_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_Stamina.3"
+      },
+      "FilterTags": [
+        "Relic",
+        "Stamina"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "247865F3407A6745DA1E369C2D36DD67",
+        "SourceString": "Stamina Bonus",
+        "LocalizedString": "Stamina Bonus"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_11_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_11_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_11_Active.T_UI_Icon_Fragment_Blue_11_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_11'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_11.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_11_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_11_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "247865F3407A6745DA1E369C2D36DD67",
+        "namespace": "",
+        "en": "Stamina Bonus"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_11",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_11_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_Stamina"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Intellect/RelicFragment_Stamina.json",
+      "source_sha256": "18f00729d711f3d091c8ba70b581b42c388b9b1aacf14cefc22c794bd211d3f8"
+    },
+    "icon": "media/icons/f454345043-T_UI_Icon_Fragment_Blue_11_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-staminacosts:7c1421af",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_StaminaCosts",
+    "name": "Stamina Cost",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_StaminaCosts",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_10_Active",
+    "properties": {
+      "Stat": "StaminaDeltaMod",
+      "MinValue": -2.0,
+      "MaxValue": -15.0,
+      "CustomMaxValue": -20.0,
+      "GemName": "Stamina Cost",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_StaminaCosts_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_StaminaCosts.3"
+      },
+      "FilterTags": [
+        "Relic",
+        "Stamina"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "1DFC840741B345E84AC2EC99873522B9",
+        "SourceString": "Stamina Cost",
+        "LocalizedString": "Stamina Cost"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_10_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_10_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_10_Active.T_UI_Icon_Fragment_Blue_10_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_10'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_10.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_10_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_10_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "1DFC840741B345E84AC2EC99873522B9",
+        "namespace": "",
+        "en": "Stamina Cost"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_10",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_10_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_StaminaCosts"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_StaminaCosts.json",
+      "source_sha256": "d48e93fb73fe4abc023eaf48214f009cb1c8e451b2962e0037f95a5f904bdcfe"
+    },
+    "icon": "media/icons/6403bfef90-T_UI_Icon_Fragment_Blue_10_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-staminarecoverydelay:b8b43f60",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_StaminaRecoveryDelay",
+    "name": "Stamina Recovery Delay",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_StaminaRecoveryDelay",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_11_Active",
+    "properties": {
+      "Stat": "StaminaRegenDelay",
+      "MinValue": -3.0,
+      "MaxValue": -25.0,
+      "CustomMaxValue": -30.0,
+      "GemName": "Stamina Recovery Delay",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_StaminaRecoveryDelay_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_StaminaRecoveryDelay.3"
+      },
+      "FilterTags": [
+        "Relic",
+        "Stamina"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "45A63FC84DA859D56B91DB9A9D505044",
+        "SourceString": "Stamina Recovery Delay",
+        "LocalizedString": "Stamina Recovery Delay"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_11_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_11_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_11_Active.T_UI_Icon_Fragment_Blue_11_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_11'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_11.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Blue_11_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_11_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "45A63FC84DA859D56B91DB9A9D505044",
+        "namespace": "",
+        "en": "Stamina Recovery Delay"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_11",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Blue_11_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_StaminaRecoveryDelay"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_StaminaRecoveryDelay.json",
+      "source_sha256": "3c2672c76f1f731cef04c6ca08a668d0a7ada8f2dc69262fffd3ce9658c97064"
+    },
+    "icon": "media/icons/f454345043-T_UI_Icon_Fragment_Blue_11_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-statusdamage:7f354deb",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_StatusDamage",
+    "name": "Status Damage",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_StatusDamage",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_04_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "TempStatusDamageMod",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 15.0,
+      "GemName": "Ranged Weakspot Damage",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_StatusDamage_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_StatusDamage.4"
+      },
+      "FilterTags": [
+        "Status",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "05993F4F404AEF41148D4583694087CD",
+        "SourceString": "Status Damage",
+        "LocalizedString": "Status Damage"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_04_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_04_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_04_Active.T_UI_Icon_Fragment_Red_04_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_04'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_04.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "A02BA52F4846FCD3D884F78298153635",
+        "SourceString": "Status Damage",
+        "LocalizedString": "Status Damage"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_04_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_04_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "05993F4F404AEF41148D4583694087CD",
+        "namespace": "",
+        "en": "Status Damage"
+      },
+      "InteractLabel": {
+        "key": "A02BA52F4846FCD3D884F78298153635",
+        "namespace": "",
+        "en": "Status Damage"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_04",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_04_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_StatusDamage"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_StatusDamage.json",
+      "source_sha256": "bbb9fce51a8745b21bc8dc482ac2e639e0aafd24555afa4fbc4e554a98aa0236"
+    },
+    "icon": "media/icons/947a7702c3-T_UI_Icon_Fragment_Red_04_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-consumablespeed:728c0bac",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_ConsumableSpeed",
+    "name": "Use Speed",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_ConsumableSpeed",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_06_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "ConsumableUseSpeedMod",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 15.0,
+      "GemName": "Consumable Speed",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_ConsumableSpeed_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_ConsumableSpeed.3"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "CC4BE3CF4444E28F3443C7A8023F3ED3",
+        "SourceString": "Use Speed",
+        "LocalizedString": "Use Speed"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_06_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_06_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_06_Active.T_UI_Icon_Fragment_Yellow_06_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_06'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_06.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "C060D94E48948ED157C8799A71562024",
+        "SourceString": "Use Speed",
+        "LocalizedString": "Use Speed"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_06_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_06_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "CC4BE3CF4444E28F3443C7A8023F3ED3",
+        "namespace": "",
+        "en": "Use Speed"
+      },
+      "InteractLabel": {
+        "key": "C060D94E48948ED157C8799A71562024",
+        "namespace": "",
+        "en": "Use Speed"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_06",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_06_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_ConsumableSpeed"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_ConsumableSpeed.json",
+      "source_sha256": "9fcfae2b873996ae11e9c425f104c093cb10de5a1b104a5cdd0c07762bec9ab3"
+    },
+    "icon": "media/icons/136e8fdf29-T_UI_Icon_Fragment_Yellow_06_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-weakspotdamage:70a468dc",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_WeakspotDamage",
+    "name": "Weakspot Damage",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_WeakspotDamage",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_07_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "WeakSpotDamageMod",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 15.0,
+      "GemName": "Ranged Weakspot Damage",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_WeakspotDamage_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_WeakspotDamage.4"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "21BF12054612A97804BE30A632643E8B",
+        "SourceString": "Weakspot Damage",
+        "LocalizedString": "Weakspot Damage"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_07_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_07_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_07_Active.T_UI_Icon_Fragment_Red_07_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_07'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_07.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "0811F6564B377985A7A07F842B440E2C",
+        "SourceString": "Weakspot Damage",
+        "LocalizedString": "Weakspot Damage"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_07_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_07_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "21BF12054612A97804BE30A632643E8B",
+        "namespace": "",
+        "en": "Weakspot Damage"
+      },
+      "InteractLabel": {
+        "key": "0811F6564B377985A7A07F842B440E2C",
+        "namespace": "",
+        "en": "Weakspot Damage"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_07",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_07_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_WeakspotDamage"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_WeakspotDamage.json",
+      "source_sha256": "d0d0c1b27331cefe3c6dbfb3915813718ec8c6fa2f2ab932d5978b6d9766acbc"
+    },
+    "icon": "media/icons/35afa0c538-T_UI_Icon_Fragment_Red_07_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-rangedweakspotdamage:b7c5763e",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_RangedWeakspotDamage",
+    "name": "Weakspot Damage",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_RangedWeakspotDamage",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_07_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator0",
+      "Stat": "WeakSpotDamageMod",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 15.0,
+      "GemName": "Ranged Weakspot Damage",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_RangedWeakspotDamage_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_RangedWeakspotDamage.4"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "E693E9A3483F0B1CE64BD78EB486D2EC",
+        "SourceString": "Weakspot Damage",
+        "LocalizedString": "Weakspot Damage"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_07_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_07_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_07_Active.T_UI_Icon_Fragment_Red_07_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_07'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_07.0"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Red_07_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_07_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "E693E9A3483F0B1CE64BD78EB486D2EC",
+        "namespace": "",
+        "en": "Weakspot Damage"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_07",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Red_07_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Power/RelicFragment_RangedWeakspotDamage"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Power/RelicFragment_RangedWeakspotDamage.json",
+      "source_sha256": "6db188157ea1f16f20f0b938b0321e5c0cb5fea65ffa1d8b8b4445249f8d0d33"
+    },
+    "icon": "media/icons/35afa0c538-T_UI_Icon_Fragment_Red_07_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-idealrange:17a96a6f",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_IdealRange",
+    "name": "Weapon Ideal Range",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_IdealRange",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_15_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "WeaponEffectiveRangeBonus",
+      "MinValue": 10.0,
+      "MaxValue": 150.0,
+      "CustomMaxValue": 200.0,
+      "GemName": "Weapon Spread",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_IdealRange_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_IdealRange.3"
+      },
+      "FilterTags": [
+        "Ranged",
+        "Relic"
+      ],
+      "Label": {
+        "Namespace": "",
+        "Key": "B5FE35CD46A5B21FDA36C9804A5DF040",
+        "SourceString": "Weapon Ideal Range",
+        "LocalizedString": "Weapon Ideal Range"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_15_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_15_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_15_Active.T_UI_Icon_Fragment_Yellow_15_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_15'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_15.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "5C3B18B24FC48780284E6E888DAF5783",
+        "SourceString": "Weapon Ideal Range",
+        "LocalizedString": "Weapon Ideal Range"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_15_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_15_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "B5FE35CD46A5B21FDA36C9804A5DF040",
+        "namespace": "",
+        "en": "Weapon Ideal Range"
+      },
+      "InteractLabel": {
+        "key": "5C3B18B24FC48780284E6E888DAF5783",
+        "namespace": "",
+        "en": "Weapon Ideal Range"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_15",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_15_Active",
+      "/Game/World_Base/Items/Gems/_Core/Shared/RelicFragment_IdealRange"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/_Core/Shared/RelicFragment_IdealRange.json",
+      "source_sha256": "73b9e774140bab88615b481f186ef3c481efbc980b403ade55224f12d873967d"
+    },
+    "icon": "media/icons/bacc99777e-T_UI_Icon_Fragment_Yellow_15_Active.png"
+  },
+  {
+    "id": "r2:relic_fragments:relicfragment-weaponspread:64244df7",
+    "game_id": "remnant-2",
+    "build_id": "16320528",
+    "category": "relic_fragments",
+    "internal_name": "RelicFragment_WeaponSpread",
+    "name": "Weapon Spread",
+    "description": null,
+    "flavor_text": null,
+    "dlc": "base",
+    "package": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_WeaponSpread",
+    "decode": "class_default",
+    "icon_object_path": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_03_Active",
+    "properties": {
+      "GemType": "E_GemType::NewEnumerator2",
+      "Stat": "WeaponAccuracyMod",
+      "MaxValue": 10.0,
+      "CustomMaxValue": 15.0,
+      "GemName": "Weapon Spread",
+      "PersistenceComp": {
+        "ObjectName": "PersistenceComponent'Default__RelicFragment_WeaponSpread_C:Persistence'",
+        "ObjectPath": "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_WeaponSpread.4"
+      },
+      "Label": {
+        "Namespace": "",
+        "Key": "92DE87B2489FB8FDA7CDBEA94C842F08",
+        "SourceString": "Weapon Spread",
+        "LocalizedString": "Weapon Spread"
+      },
+      "Icon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_03_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_03_Active.0"
+      },
+      "LargeIcon": {
+        "AssetPathName": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_03_Active.T_UI_Icon_Fragment_Yellow_03_Active",
+        "SubPathString": ""
+      },
+      "HUDIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_03'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_03.0"
+      },
+      "InteractLabel": {
+        "Namespace": "",
+        "Key": "30FE737749C2018F0A29D99552C66951",
+        "SourceString": "Weapon Spread",
+        "LocalizedString": "Weapon Spread"
+      },
+      "InteractIcon": {
+        "ObjectName": "Texture2D'T_UI_Icon_Fragment_Yellow_03_Active'",
+        "ObjectPath": "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_03_Active.0"
+      }
+    },
+    "calculation_fields": {},
+    "localization": {
+      "Label": {
+        "key": "92DE87B2489FB8FDA7CDBEA94C842F08",
+        "namespace": "",
+        "en": "Weapon Spread"
+      },
+      "InteractLabel": {
+        "key": "30FE737749C2018F0A29D99552C66951",
+        "namespace": "",
+        "en": "Weapon Spread"
+      }
+    },
+    "references": [
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_03",
+      "/Game/UI2/UI_Icons/UI_Icons_Gear/UI_Icons_Gear_Fragments/New/T_UI_Icon_Fragment_Yellow_03_Active",
+      "/Game/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_WeaponSpread"
+    ],
+    "provenance": {
+      "source": "installed_game",
+      "source_file": "Remnant2/Content/World_Base/Items/Gems/Ranged/Discipline/RelicFragment_WeaponSpread.json",
+      "source_sha256": "5d2cfbfe2b9b0137db532ef0c1c9e4ddc86e5c316c596d40bed187ba877496c3"
+    },
+    "icon": "media/icons/0e8b9a99fd-T_UI_Icon_Fragment_Yellow_03_Active.png"
+  }
+]

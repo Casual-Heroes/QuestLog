@@ -1,6 +1,4 @@
 {% extends "questlog_web/base_web.html" %}
-{% load static %}
-
 {% block title %}Welcome Back | QuestLog{% endblock %}
 {% block og_title %}Welcome Back | QuestLog{% endblock %}
 {% block og_description %}Sign in to continue your games, people, and progress on QuestLog.{% endblock %}
@@ -10,6 +8,7 @@
 {% block extra_css %}
 <style nonce="{{ request.csp_nonce }}">
 #web-sidebar, #sidebar-expand-tab, #sidebar-overlay { display: none !important; }
+#ql-desktop-header { margin-left: 0 !important; }
 #ql-main-content { margin-left: 0 !important; width: 100% !important; }
 .auth-shell {
   position: relative;
@@ -125,7 +124,6 @@
 }
 .auth-sso a:hover { filter: brightness(1.1); transform: translateY(-1px); }
 .auth-discord { background: #5865f2; }
-.auth-fluxer { background: #7c3aed; }
 .auth-divider { display: flex; align-items: center; gap: .7rem; margin: 1.35rem 0; }
 .auth-divider span:first-child, .auth-divider span:last-child { height: 1px; flex: 1; background: #27272a; }
 .auth-divider small { color: #4b5563; font-size: .62rem; font-weight: 800; letter-spacing: .12em; white-space: nowrap; }
@@ -161,6 +159,11 @@
   margin-top: .7rem; padding: .45rem .7rem; border: 1px solid rgba(99,102,241,.3);
   border-radius: .5rem; background: rgba(99,102,241,.15); color: #c4b5fd; cursor: pointer; font-size: .7rem; font-weight: 800;
 }
+.auth-spam-warning {
+  margin-top: .8rem; padding: .75rem; border: 1px solid rgba(245,158,11,.35);
+  border-radius: .65rem; background: rgba(120,53,15,.18); color: #fde68a;
+}
+.auth-spam-warning > strong { display: block; margin-bottom: .2rem; color: #fbbf24; }
 .auth-secondary-action { margin-top: 1.3rem; padding-top: 1.2rem; border-top: 1px solid #27272a; text-align: center; }
 .auth-secondary-action p { margin: 0 0 .7rem; color: #6b7280; font-size: .78rem; }
 .auth-secondary-action a {
@@ -205,11 +208,8 @@
 
       {% if not logins_disabled %}
       <div class="auth-sso">
-        <a class="auth-discord" href="{% url 'questlog_web_discord_sso' %}{% if next %}?next={{ next }}{% endif %}">
+        <a class="auth-discord" href="{% url 'questlog_web_discord_sso' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
           <i class="fab fa-discord text-lg"></i>Continue with Discord
-        </a>
-        <a class="auth-fluxer" href="{% url 'questlog_web_fluxer_sso' %}{% if next %}?next={{ next }}{% endif %}">
-          <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="" class="h-[18px] w-[18px] rounded">Continue with Fluxer
         </a>
       </div>
       <div class="auth-divider"><span></span><small>OR SIGN IN WITH EMAIL</small><span></span></div>
@@ -226,7 +226,6 @@
         <p class="mb-2 font-bold text-white">QuestLog access is currently limited.</p>
         <p>Have an early access invite? Use the private access link provided with your code.</p>
         <div class="mt-4 flex flex-wrap gap-2">
-          <a href="/bot/fluxer/" class="rounded-lg border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs font-bold text-violet-300"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="" class="mr-1 inline h-3 w-3">Join Fluxer</a>
           <a href="/bot/discord/" class="rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-xs font-bold text-indigo-300"><i class="fab fa-discord mr-1"></i>Join Discord</a>
         </div>
       </div>
@@ -234,7 +233,11 @@
 
       {% if pending_verification %}
       <div class="auth-verification">
-        <p>We sent a verification link to <strong>{{ pending_verification }}</strong>. Check your inbox and spam folder.</p>
+        <p>We sent a verification link to <strong>{{ pending_verification }}</strong>.</p>
+        <div class="auth-spam-warning">
+          <strong><i class="fas fa-triangle-exclamation mr-1"></i>Check Spam or Junk now</strong>
+          Gmail may place the message there. Open it and choose <strong>Not spam</strong> so future QuestLog emails reach your inbox.
+        </div>
         <form method="post" action="{% url 'site_resend_verification' %}">
           {% csrf_token %}
           <button type="submit">Resend Verification Email</button>
@@ -266,12 +269,16 @@
 
       <div class="auth-secondary-action">
         <p>New to QuestLog?</p>
-        <a href="{% url 'questlog_web_register' %}{% if next %}?next={{ next }}{% endif %}">
+        <a href="{% url 'questlog_web_register' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
           <i class="fas fa-user-plus"></i>Build My Free QuestLog
         </a>
       </div>
       {% endif %}
 
+      <p class="auth-footer">
+        Having trouble signing in? Email
+        <a href="mailto:support@casual-heroes.com">support@casual-heroes.com</a>.
+      </p>
       <p class="auth-footer">By signing in you agree to our <a href="/privacy/">Privacy Policy</a> and <a href="/terms/">Terms of Service</a>.</p>
     </section>
   </div>

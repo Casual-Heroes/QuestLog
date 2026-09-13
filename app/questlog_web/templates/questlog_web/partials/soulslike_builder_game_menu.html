@@ -1,0 +1,20 @@
+{# Canonical builder navigation. Every supported game belongs here and every link uses /soulslike/builder/?game=. #}
+{% url 'questlog_web_soulslike_builder' as canonical_builder_url %}
+<a href="{{ canonical_builder_url }}?game=elden_ring" class="w-full px-3 py-2 text-left text-xs transition flex items-center justify-between {% if builder_game == 'elden_ring' %}bg-amber-950/30 font-bold text-amber-200{% else %}text-gray-200 hover:bg-amber-900/30 hover:text-amber-300{% endif %}">
+  Elden Ring <i id="check-elden_ring" class="fas fa-check text-amber-500 text-[10px]{% if builder_game != 'elden_ring' %} hidden{% endif %}" aria-hidden="true"></i>
+</a>
+<a href="{{ canonical_builder_url }}?game=err" class="w-full border-t border-neutral-800 px-3 py-2 text-left text-xs transition flex items-center justify-between {% if builder_game == 'err' %}bg-amber-950/30 font-bold text-amber-200{% else %}text-gray-200 hover:bg-amber-900/30 hover:text-amber-300{% endif %}">
+  Elden Ring Reforged <i id="check-err" class="fas fa-check text-amber-500 text-[10px]{% if builder_game != 'err' %} hidden{% endif %}" aria-hidden="true"></i>
+</a>
+<a href="{{ canonical_builder_url }}?game=nrftw" class="w-full border-t border-neutral-800 px-3 py-2 text-left text-xs transition flex items-center justify-between {% if builder_game == 'nrftw' %}bg-rose-950/30 font-bold text-rose-200{% else %}text-gray-200 hover:bg-rose-900/30 hover:text-rose-300{% endif %}">
+  No Rest for the Wicked <i id="check-nrftw" class="fas fa-check text-rose-500 text-[10px]{% if builder_game != 'nrftw' %} hidden{% endif %}" aria-hidden="true"></i>
+</a>
+<a href="{{ canonical_builder_url }}?game=mortal_shell_2" class="w-full border-t border-neutral-800 px-3 py-2 text-left text-xs transition flex items-center justify-between {% if builder_game == 'mortal_shell_2' %}bg-red-950/30 font-bold text-red-200{% else %}text-gray-200 hover:bg-red-900/30 hover:text-red-300{% endif %}">
+  Mortal Shell II <i id="check-mortal_shell_2" class="fas fa-check text-red-500 text-[10px]{% if builder_game != 'mortal_shell_2' %} hidden{% endif %}" aria-hidden="true"></i>
+</a>
+<a href="{{ canonical_builder_url }}?game=remnant_2" class="w-full border-t border-neutral-800 px-3 py-2 text-left text-xs transition flex items-center justify-between {% if builder_game == 'remnant_2' %}bg-purple-950/30 font-bold text-purple-200{% else %}text-gray-200 hover:bg-purple-900/30 hover:text-purple-300{% endif %}">
+  Remnant 2 <i id="check-remnant_2" class="fas fa-check text-purple-400 text-[10px]{% if builder_game != 'remnant_2' %} hidden{% endif %}" aria-hidden="true"></i>
+</a>
+<a href="{{ canonical_builder_url }}?game=crimson_desert" class="w-full border-t border-neutral-800 px-3 py-2 text-left text-xs transition flex items-center justify-between {% if builder_game == 'crimson_desert' %}bg-yellow-950/30 font-bold text-yellow-100{% else %}text-gray-200 hover:bg-yellow-900/30 hover:text-yellow-200{% endif %}">
+  Crimson Desert <i id="check-crimson_desert" class="fas fa-check text-yellow-300 text-[10px]{% if builder_game != 'crimson_desert' %} hidden{% endif %}" aria-hidden="true"></i>
+</a>

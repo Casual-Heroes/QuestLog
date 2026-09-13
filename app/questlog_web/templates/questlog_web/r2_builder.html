@@ -3,6 +3,7 @@
 {% block title %}Remnant 2 Builder | QuestLog{% endblock %}
 {% block og_title %}Remnant 2 Build Planner | QuestLog{% endblock %}
 {% block og_description %}Plan your Remnant 2 build. Pick archetypes, gear, traits, weapons and mods. Share with the community.{% endblock %}
+{% block combobox_assets %}<link href="{% static 'questlog_web/css/combobox.css' %}?v=20260906-1" rel="stylesheet"><script src="{% static 'questlog_web/questlog_combobox.js' %}?v=20260906-1" defer></script>{% endblock %}
 
 {% block extra_css %}
 <style nonce="{{ request.csp_nonce }}">
@@ -78,24 +79,32 @@
   transition: border-color 0.15s, background 0.15s;
   display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 3px;
-  padding: 8px 6px; min-height: 78px;
+  padding: 10px 8px; min-height: 108px;
   text-align: center;
 }
 .r2-slot:hover { border-color: rgba(124,58,237,0.5); background: rgba(124,58,237,0.06); }
 .r2-slot.filled { border-color: rgba(124,58,237,0.5); background: rgba(124,58,237,0.08); }
-.r2-slot img { width: 52px; height: 52px; object-fit: contain; border-radius: 4px; }
+.r2-slot img { width: min(100%, 104px); height: 76px; object-fit: contain; border-radius: 5px; }
 .r2-slot-label { font-size: 12px; color: #6b7280; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
 .r2-slot-name  { font-size: 12px; color: #d1d5db; font-weight: 700; line-height: 1.2; max-width: 84px; }
+.r2-slot-name { max-width:100%;overflow-wrap:anywhere; }
+.r2-slot:focus-visible { outline:2px solid #a78bfa;outline-offset:2px; }
 
 /* Item picker */
 .r2-picker { display: none; position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.85); overflow-y: auto; }
 .r2-picker.open { display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; }
 .r2-picker-inner { background: #0d0b14; border: 1px solid rgba(124,58,237,0.3); border-radius: 9px; width: 100%; max-width: 900px; padding: 24px; }
-.r2-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; max-height: 520px; overflow-y: auto; }
-.r2-picker-item { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 14px 10px 11px; cursor: pointer; text-align: center; transition: border-color 0.1s; position: relative; }
+.r2-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; max-height: 520px; overflow-y: auto; }
+.r2-picker-item { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px; cursor: pointer; text-align: left; transition: border-color 0.1s; position: relative; }
 .r2-picker-item:hover { border-color: rgba(124,58,237,0.5); }
-.r2-picker-item img { width: 68px; height: 68px; object-fit: contain; display: block; margin: 0 auto 6px; border-radius: 5px; }
+.r2-picker-item img { width: 100%; height: 108px; object-fit: contain; object-position:left center; display: block; margin: 0 0 12px; border-radius: 6px; }
+.r2-picker-item.r2-picker-detail { cursor:default;grid-column:1/-1;display:grid;grid-template-columns:128px minmax(0,1fr);gap:18px;align-items:start;padding:18px; }
+.r2-picker-item.r2-picker-detail:hover { border-color:rgba(255,255,255,0.08); }
+.r2-picker-item.r2-picker-detail img { width:120px;height:120px;margin:0;object-position:center; }
+.r2-picker-detail-copy { min-width:0; }
 .r2-picker-item-name { font-size: 12px; color: #d1d5db; font-weight: 600; line-height: 1.3; }
+.r2-picker-item-description { margin-top:6px;font-size:11px;line-height:1.5;color:#a3a3a3;overflow-wrap:anywhere; }
+.r2-picker-item-stats { margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.07);font-size:10px;line-height:1.55;color:#67e8f9;overflow-wrap:anywhere; }
 /* Global floating tooltip */
 #r2-tooltip {
   display: none; position: fixed; z-index: 500;
@@ -107,13 +116,103 @@
 .r2-picker-item.clear-btn:hover { background: rgba(220,38,38,0.08); }
 .r2-weapon-block { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 10px; margin-bottom: 7px; }
 .r2-weapon-label { font-size: 10px; color: #9d71f0; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 7px; }
+.r2-primary-weapons { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px; }
+.r2-primary-weapons .r2-weapon-block { margin:0;min-width:0; }
+.r2-weapon-calculation { margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.07); }
+.r2-weapon-calc-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px; }
+.r2-weapon-calc-value { font-size:16px;font-weight:800;color:#67e8f9;line-height:1.15; }
+.r2-weapon-calc-label { margin-top:2px;font-size:9px;color:#737373;text-transform:uppercase;letter-spacing:.06em; }
+.r2-weapon-calc-meta { margin-top:7px;font-size:10px;line-height:1.55;color:#a3a3a3;overflow-wrap:anywhere; }
+.r2-build-metrics { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0 12px 12px; }
+.r2-build-metric { border:1px solid rgba(255,255,255,.08);border-radius:6px;background:rgba(255,255,255,.025);padding:10px 12px;min-width:0; }
+.r2-build-metric strong { display:block;color:#fff;font-size:18px;line-height:1.15; }
+.r2-build-metric span { display:block;margin-top:3px;color:#737373;font-size:9px;text-transform:uppercase;letter-spacing:.08em; }
+.r2-compare-controls { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px; }
+.r2-compare-results { border-top:1px solid rgba(255,255,255,.07); }
+.r2-compare-row { display:grid;grid-template-columns:minmax(180px,1.4fr) minmax(110px,.65fr) minmax(110px,.65fr) minmax(180px,1fr);gap:12px;align-items:center;padding:12px;border-bottom:1px solid rgba(255,255,255,.06); }
+.r2-compare-row:last-child { border-bottom:0; }
+.r2-compare-rank { color:#a78bfa;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em; }
+.r2-compare-name { color:#fff;font-size:13px;font-weight:800;overflow-wrap:anywhere; }
+.r2-compare-sub { margin-top:3px;color:#737373;font-size:10px;line-height:1.45; }
+.r2-compare-value { color:#67e8f9;font-size:17px;font-weight:900; }
+.r2-linked-effects { margin-top:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px; }
+.r2-linked-effect { border-left:2px solid #7c3aed;background:rgba(124,58,237,.06);padding:6px 8px;font-size:10px;line-height:1.45;color:#a3a3a3;overflow-wrap:anywhere; }
+.r2-linked-effect strong { color:#ddd6fe; }
+.r2-damage-summary { display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px;padding:0 12px 12px; }
+.r2-effect-list { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 12px 12px; }
+.r2-effect-toggle { display:flex;align-items:flex-start;gap:8px;border:1px solid rgba(255,255,255,.07);border-radius:5px;background:rgba(255,255,255,.02);padding:8px;color:#a3a3a3;font-size:10px;line-height:1.4; }
+.r2-effect-toggle input { margin-top:2px;accent-color:#8b5cf6; }
+.r2-effect-toggle strong { color:#fff; }
+.r2-connected-workspace { margin-top:12px;border:1px solid rgba(124,58,237,.32);border-radius:8px;background:rgba(8,6,14,.72);overflow:visible; }
+.r2-workspace-intro { padding:13px 16px 10px; }
+.r2-workspace-intro strong { display:block;color:#fff;font-size:15px; }
+.r2-workspace-intro span { display:block;margin-top:2px;color:#737373;font-size:11px; }
+.r2-workspace-tabs { display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 12px;border-bottom:1px solid rgba(255,255,255,.07); }
+.r2-workspace-tab { min-height:38px;border:1px solid rgba(255,255,255,.1);border-radius:5px;background:#0e0d12;padding:8px 13px;color:#a3a3a3;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer; }
+.r2-workspace-tab:hover,.r2-workspace-tab:focus-visible { border-color:#7c3aed;color:#ddd6fe;outline:none; }
+.r2-workspace-tab.active { border-color:#8b5cf6;background:rgba(124,58,237,.16);color:#fff; }
+#r2-builder-workspace { display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;padding:10px; }
+#r2-builder-workspace > div { display:contents; }
+#r2-builder-workspace .r2-workspace-panel { display:none;grid-column:1/-1;margin:0;min-width:0; }
+#r2-builder-workspace .r2-workspace-panel.active { display:block; }
+.r2-workspace-panel[data-r2-workspace-panel="weapons"] { display:none; }
+#r2-builder-workspace .r2-workspace-panel[data-r2-workspace-panel="weapons"].active { display:block; }
+#r2-builder-workspace .r2-workspace-panel[data-r2-workspace-panel="accessories"] { grid-column:span 6; }
+#r2-builder-workspace [data-csp-style-2f4c7bdded8a] { grid-template-columns:repeat(4,minmax(0,1fr));padding:14px; }
+#r2-builder-workspace [data-r2-workspace-panel="accessories"] [data-csp-style-2f4c7bdded8a] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#r2-builder-workspace [data-csp-style-57498efc5760] { grid-column:span 1; }
+#r2-builder-workspace [data-csp-style-dfc36ef5482f] { max-height:none;overflow:visible;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px;padding:10px 16px 16px; }
+#r2-builder-workspace #prism-segments { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px; }
+#r2-builder-workspace [data-r2-workspace-panel="prism"] > .p-3 { padding:16px; }
+
+/* Readability floor: raise the builder's compact UI copy by exactly 2.5px. */
+.r2-builder-readable .sl-panel-title,
+.r2-builder-readable .sl-stat-label { font-size:15.3px; }
+.r2-builder-readable .sl-search-input { font-size:16.26px; }
+.r2-builder-readable .sl-tag-btn { font-size:14.66px; }
+.r2-builder-readable .r2-slot-label,
+.r2-builder-readable .r2-slot-name,
+.r2-builder-readable .r2-picker-item-name,
+.r2-builder-readable #r2-tooltip,
+.r2-builder-readable .r2-workspace-tab,
+.r2-picker .r2-picker-item-name { font-size:14.5px; }
+.r2-builder-readable .r2-picker-item-description,
+.r2-builder-readable .r2-workspace-intro span,
+.r2-picker .r2-picker-item-description { font-size:13.5px; }
+.r2-builder-readable .r2-picker-item-stats,
+.r2-builder-readable .r2-weapon-label,
+.r2-builder-readable .r2-weapon-calc-meta,
+.r2-builder-readable .r2-compare-rank,
+.r2-builder-readable .r2-compare-sub,
+.r2-builder-readable .r2-linked-effect,
+.r2-builder-readable .r2-effect-toggle,
+.r2-picker .r2-picker-item-stats { font-size:12.5px; }
+.r2-builder-readable .r2-weapon-calc-label,
+.r2-builder-readable .r2-build-metric span { font-size:11.5px; }
+.r2-builder-readable .r2-compare-name { font-size:15.5px; }
+.r2-builder-readable .text-\[8px\]:not(i),.r2-picker .text-\[8px\]:not(i) { font-size:10.5px; }
+.r2-builder-readable .text-\[9px\]:not(i),.r2-picker .text-\[9px\]:not(i) { font-size:11.5px; }
+.r2-builder-readable .text-\[10px\]:not(i),.r2-picker .text-\[10px\]:not(i) { font-size:12.5px; }
+.r2-builder-readable .text-\[11px\]:not(i),.r2-picker .text-\[11px\]:not(i) { font-size:13.5px; }
+.r2-builder-readable .text-xs:not(i),.r2-picker .text-xs:not(i) { font-size:14.5px; }
+[data-csp-style-ba3985359ad7],[data-csp-style-d94f0fa9c009] { font-size:10.5px; }
+[data-csp-style-4c290dc779e7],[data-csp-style-687e6fb23359],[data-csp-style-a9a7041c001b],[data-csp-style-6e5de5d8ca91] { font-size:11.5px; }
+[data-csp-style-5f7ccc461304] { font-size:12px; }
+[data-csp-style-5037a4ec740c],[data-csp-style-bd07e864948e],[data-csp-style-2cd190d19126],[data-csp-style-2dacbaeaa621],[data-csp-style-0ab81c9fbba5] { font-size:12.5px; }
+[data-csp-style-35cfb4c0e4bf] { font-size:13px; }
+[data-csp-style-4ded5b954b20],[data-csp-style-997f4dcd2956],[data-csp-style-614c6c1d2efb],[data-csp-style-6ef02519293d] { font-size:13.5px; }
+[data-csp-style-683a3b465f60] { font-size:14px; }
+[data-csp-style-a0894fc7e1a2],[data-csp-style-6a15d91a5c3b],[data-csp-style-ddf51dcf65cc] { font-size:14.5px; }
+[data-csp-style-7db827b24132],[data-csp-style-845a3df9884e] { font-size:15px; }
+[data-csp-style-c23acb78ecad],[data-csp-style-b259eed8c7ba],[data-csp-style-ee83dc22e0e5] { font-size:15.5px; }
 
 [data-csp-style-86eacf4bf6e8] { max-width:1400px;margin:0 auto;padding:12px 16px }
 [data-csp-style-801f3a472bb4] { background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:12px;color:#fcd34d }
 [data-csp-style-867764b6d2a2] { flex-shrink:0 }
 [data-csp-style-699898b5aac1] { color:#fbbf24;text-decoration:underline }
 [data-csp-style-0a461ed2274d] { max-width:300px }
-[data-csp-style-b0503ab2fecd] { display:grid;grid-template-columns:236px 1fr 420px;gap:10px;align-items:start }
+[data-csp-style-b0503ab2fecd] { display:grid;grid-template-columns:minmax(220px,236px) minmax(360px,1fr) minmax(300px,420px);gap:10px;align-items:start }
+[data-csp-style-b0503ab2fecd]>* { min-width:0 }
 [data-csp-style-0fbf9e859f82] { display:flex;flex-direction:column;gap:8px }
 [data-csp-style-2f4c7bdded8a] { padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px }
 [data-csp-style-5f72c82dcb8f] { padding:8px;display:flex;flex-direction:column;gap:6px }
@@ -178,8 +277,8 @@
 [data-csp-style-95fe2b313543] { color:#6b7280;font-size:18px;line-height:1;background:none;border:none;cursor:pointer }
 [data-csp-style-b922c89f16f9] { margin-bottom:10px }
 [data-csp-style-286372957b99] { flex:1;min-width:0 }
-[data-csp-style-7db827b24132] { font-size:12.5px;color:#e5e7eb;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600 }
-[data-csp-style-bd07e864948e] { font-size:10px;color:#6b7280;display:block;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+[data-csp-style-7db827b24132] { font-size:12.5px;color:#e5e7eb;display:block;overflow-wrap:anywhere;font-weight:600 }
+[data-csp-style-bd07e864948e] { font-size:10px;color:#9ca3af;display:block;margin-top:2px;line-height:1.4;overflow-wrap:anywhere; }
 [data-csp-style-b80c4d4e038b] { display:flex;align-items:center;gap:3px;flex-shrink:0 }
 [data-csp-style-22a8ea49fe13] { width:24px;text-align:center;color:#374151;font-size:14px }
 [data-csp-style-ca1f48c1391f] { width:24px;height:24px;border-radius:3px;background:rgba(255,255,255,0.06);color:#9ca3af;font-size:15px;border:none;cursor:pointer;line-height:1 }
@@ -199,22 +298,54 @@
 [data-csp-style-ba3985359ad7] { font-size:8px;color:#9d71f0;margin-top:1px }
 [data-csp-style-d94f0fa9c009] { font-size:8px;color:#7c3aed;margin-top:1px }
 [data-csp-style-aea1fa44e5be] { display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.05) }
-[data-csp-style-2cd190d19126] { font-size:10px;color:' + color + ';font-weight:800;width:38px;flex-shrink:0 }
+[data-csp-style-2cd190d19126] { font-size:13px;color:#a3a3a3;font-weight:800;width:52px;flex-shrink:0 }
 [data-csp-style-04498b5c67be] { flex:1;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline }
-[data-csp-style-6a15d91a5c3b] { font-size:12px;color:#e5e7eb;font-weight:600 }
-[data-csp-style-2dacbaeaa621] { color:#6b7280;font-size:10px;font-weight:400 }
+[data-csp-style-6a15d91a5c3b] { font-size:15px;color:#e5e7eb;font-weight:600 }
+[data-csp-style-2dacbaeaa621] { color:#9ca3af;font-size:13px;font-weight:400 }
 [data-csp-style-ddf51dcf65cc] { font-size:12px;color:#93c5fd;font-weight:600 }
-[data-csp-style-0ab81c9fbba5] { font-size:10px;color:#4b5563;font-style:italic }
+[data-csp-style-0ab81c9fbba5] { font-size:13px;color:#6b7280;font-style:italic }
+@media(max-width:1180px){
+  .r2-primary-weapons{grid-template-columns:repeat(2,minmax(0,1fr))}
+  [data-csp-style-b0503ab2fecd]{grid-template-columns:minmax(220px,280px) minmax(0,1fr)}
+  [data-csp-style-9a34248e8cda]{grid-column:1/-1;position:static;max-height:none;overflow:visible}
+  [data-csp-style-dfc36ef5482f]{max-height:none;overflow:visible;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+}
+@media(max-width:720px){
+  .r2-primary-weapons{grid-template-columns:minmax(0,1fr)}
+  [data-csp-style-86eacf4bf6e8]{padding:8px}
+  [data-csp-style-b0503ab2fecd]{grid-template-columns:minmax(0,1fr)}
+  [data-csp-style-dfc36ef5482f]{grid-template-columns:minmax(0,1fr)}
+  .r2-picker.open{padding:10px 6px}
+  .r2-picker-inner{padding:14px}
+  .r2-picker-grid{grid-template-columns:minmax(0,1fr);max-height:70vh}
+  .r2-picker-item img{width:100%;height:92px}
+  .r2-picker-item.r2-picker-detail{grid-template-columns:92px minmax(0,1fr);gap:12px;padding:14px}
+  .r2-picker-item.r2-picker-detail img{width:88px;height:88px}
+  [data-csp-style-2c1f0e52171e]{grid-template-columns:minmax(0,1fr)}
+  .r2-workspace-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 8px 8px}
+  .r2-workspace-tab{white-space:normal;text-align:left;padding:8px 10px}
+  #r2-builder-workspace{grid-template-columns:minmax(0,1fr);padding:8px}
+  #r2-builder-workspace .r2-workspace-panel[data-r2-workspace-panel="accessories"]{grid-column:1}
+  #r2-builder-workspace [data-csp-style-2f4c7bdded8a],
+  #r2-builder-workspace [data-r2-workspace-panel="accessories"] [data-csp-style-2f4c7bdded8a]{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #r2-builder-workspace [data-csp-style-57498efc5760]{grid-column:span 2}
+  #r2-builder-workspace [data-csp-style-dfc36ef5482f],
+  #r2-builder-workspace #prism-segments{grid-template-columns:minmax(0,1fr)}
+  .r2-build-metrics,.r2-compare-controls,.r2-damage-summary,.r2-effect-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .r2-compare-row{grid-template-columns:minmax(0,1fr) minmax(90px,.45fr);gap:8px}
+  .r2-compare-row .r2-compare-context{grid-column:1/-1}
+  .r2-linked-effects{grid-template-columns:minmax(0,1fr)}
+}
 </style>
 {% endblock %}
 
 {% block web_content %}
-<div data-csp-style-86eacf4bf6e8>
+<div class="r2-builder-readable" data-csp-style-86eacf4bf6e8>
 
-  <!-- WIP Banner -->
+  <!-- Version boundary -->
   <div data-csp-style-801f3a472bb4>
-    <i class="fas fa-hard-hat" data-csp-style-867764b6d2a2></i>
-    <span><strong>Work in Progress</strong> - The Remnant 2 builder is actively being developed. Item data, stats, and descriptions may be incomplete or inaccurate. <a href="/soulslike/" data-csp-style-699898b5aac1>Back to SoulsLike Hub</a></span>
+    <i class="fas fa-circle-check" data-csp-style-867764b6d2a2></i>
+    <span><strong>Remnant 2 build planner</strong>  -  Choose your world settings, Archetypes, gear, traits, Prism, and Boss Rush upgrades. <a href="/soulslike/database/remnant-2/" data-csp-style-699898b5aac1>Browse the database</a></span>
   </div>
 
   <!-- Header row - matches ER builder exactly -->
@@ -235,15 +366,7 @@
         <i class="fas fa-chevron-down text-gray-500 text-[10px]"></i>
       </button>
       <div id="r2-game-menu" class="hidden absolute top-full left-0 mt-1 bg-neutral-900 border border-neutral-700 rounded shadow-xl z-50 min-w-[200px]">
-        <a href="/soulslike/builder/?game=elden_ring" class="block px-3 py-2 text-xs text-gray-200 hover:bg-neutral-800 hover:text-white transition">
-          Elden Ring
-        </a>
-        <a href="/soulslike/builder/?game=err" class="block px-3 py-2 text-xs text-gray-200 hover:bg-neutral-800 hover:text-white transition border-t border-neutral-800">
-          Elden Ring Reforged
-        </a>
-        <div class="flex items-center justify-between px-3 py-2 text-xs text-white border-t border-neutral-800 bg-neutral-800/50">
-          Remnant 2 <i class="fas fa-check text-purple-400 text-[10px]"></i>
-        </div>
+        {% include "questlog_web/partials/soulslike_builder_game_menu.html" %}
       </div>
     </div>
 
@@ -261,9 +384,6 @@
               class="px-3 py-1.5 bg-purple-700 hover:bg-purple-600 border border-purple-600 text-white text-xs font-bold rounded transition">
         <i class="fas fa-save mr-1"></i>Save Build
       </button>
-      <a href="/soulslike/my-builds/" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-400 hover:text-white text-xs font-bold rounded transition">
-        My Builds
-      </a>
       {% else %}
       <a href="/ql/login/?next={{ request.path|urlencode }}"
          class="px-3 py-1.5 bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold rounded transition">
@@ -275,13 +395,135 @@
 
   {% include "questlog_web/partials/guest_gate.html" with gate_context="builds" %}
 
-  <!-- Main 3-column layout matching ER builder -->
-  <div data-csp-style-b0503ab2fecd>
+  <div class="sl-panel mb-3">
+    <div class="sl-panel-title">World &amp; Encounter</div>
+    <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-2 p-3">
+      <label class="text-[10px] uppercase tracking-wide text-gray-500">Mode
+        <select id="context-mode" data-combobox class="sl-search-input mt-1" data-csp-change="updateEncounterContext()">
+          <option value="campaign">Campaign / Adventure</option>
+          <option value="boss_rush">Boss Rush</option>
+        </select>
+      </label>
+      <label class="text-[10px] uppercase tracking-wide text-gray-500">Difficulty
+        <select id="context-difficulty" data-combobox class="sl-search-input mt-1" data-csp-change="updateEncounterContext()"></select>
+      </label>
+      <label class="text-[10px] uppercase tracking-wide text-gray-500">World level
+        <input id="context-world-level" type="number" min="1" value="1" class="sl-search-input mt-1" data-csp-change="updateEncounterContext()">
+      </label>
+      <label class="text-[10px] uppercase tracking-wide text-gray-500">Power level
+        <input id="context-power-level" type="number" min="0" max="20" value="0" class="sl-search-input mt-1" data-csp-change="updateEncounterContext()">
+      </label>
+      <label class="text-[10px] uppercase tracking-wide text-gray-500">Players
+        <select id="context-players" data-combobox class="sl-search-input mt-1" data-csp-change="updateEncounterContext()"></select>
+      </label>
+      <label id="context-boss-wrap" class="text-[10px] uppercase tracking-wide text-gray-500">Boss
+        <select id="context-boss" data-combobox class="sl-search-input mt-1" data-csp-change="updateEncounterContext()"><option value="">No boss selected</option></select>
+      </label>
+      <label id="boss-rush-mode-wrap" class="hidden text-[10px] uppercase tracking-wide text-gray-500">Boss Rush
+        <select id="context-boss-rush-mode" data-combobox class="sl-search-input mt-1" data-csp-change="updateEncounterContext()"></select>
+      </label>
+      <label id="boss-rush-stage-wrap" class="hidden text-[10px] uppercase tracking-wide text-gray-500">Stage
+        <select id="context-boss-rush-stage" data-combobox class="sl-search-input mt-1" data-csp-change="updateEncounterContext()"></select>
+      </label>
+    </div>
+    <div id="context-summary" class="px-3 pb-1 text-xs text-neutral-400">Loading encounter settings…</div>
+    <div class="px-3 pb-3 text-[10px] text-neutral-600">Enter the Power Level shown on your in-game character screen. The native formula is verified, but it uses your complete qualifying item inventory, not only the weapons currently equipped in this build.</div>
+    <div class="r2-build-metrics" aria-label="Build and world levels">
+      <div class="r2-build-metric"><strong id="metric-power-level">0</strong><span>Power level</span></div>
+      <div class="r2-build-metric"><strong id="metric-world-level">1</strong><span>World level</span></div>
+      <div class="r2-build-metric"><strong id="metric-archetype-level">0</strong><span>Archetype total</span></div>
+      <div class="r2-build-metric"><strong id="metric-weapon-level">0</strong><span>Highest equipped upgrade</span></div>
+    </div>
+    <div id="boss-summary" class="hidden mx-3 mb-3 rounded border border-purple-900/60 bg-purple-950/20 p-3 text-xs leading-5 text-neutral-300"></div>
+    <details id="boss-rush-upgrades-wrap" class="hidden mx-3 mb-3 border border-neutral-800 rounded p-2">
+      <summary class="cursor-pointer text-xs font-bold text-purple-300">Boss Rush upgrades</summary>
+      <div id="boss-rush-upgrades" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-2"></div>
+    </details>
+  </div>
+
+  <div class="sl-panel mb-3 r2-workspace-panel" id="weapons-panel" data-r2-workspace-panel="weapons" role="tabpanel" aria-labelledby="r2-tab-weapons">
+    <div class="sl-panel-title">Weapons &amp; Damage</div>
+    <div class="r2-primary-weapons">
+      {% for slot, icon, label in weapon_slots %}
+      <div class="r2-weapon-block">
+        <div class="r2-weapon-label"><i class="{{ icon }} mr-1"></i>{{ label }}</div>
+        <div data-csp-style-4c3fea965466>
+          <div class="r2-slot" id="slot-weapon-{{ slot }}" data-csp-click="openPicker('weapon','{{ slot }}')" data-csp-style-07bdff4587dc>
+            <i class="fas fa-gun text-gray-600 text-xs"></i>
+            <div class="r2-slot-label">Weapon</div>
+          </div>
+          <div class="r2-slot" id="slot-mod-{{ slot }}" data-csp-click="openPicker('mod','{{ slot }}')" data-csp-style-07bdff4587dc>
+            <i class="fas fa-magic text-gray-600 text-xs"></i>
+            <div class="r2-slot-label">Mod</div>
+          </div>
+          <div class="r2-slot" id="slot-mutator-{{ slot }}" data-csp-click="openPicker('mutator','{{ slot }}')" data-csp-style-07bdff4587dc>
+            <i class="fas fa-dna text-gray-600 text-xs"></i>
+            <div class="r2-slot-label">Mutator</div>
+          </div>
+        </div>
+        <div id="weapon-calculation-{{ slot }}" class="r2-weapon-calculation">
+          <div class="text-[10px] text-neutral-600">Choose a weapon to calculate its damage.</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="px-3 pb-3 text-[10px] leading-4 text-neutral-500">Damage and firing output use the selected weapon level from the active Remnant 2 data release. Conditional gear effects remain listed under Build Effects.</div>
+  </div>
+
+  <div class="sl-panel mb-3" id="weapon-compare-panel">
+    <div class="sl-panel-title">Compare Weapons</div>
+    <div class="r2-compare-controls">
+      <label class="text-[10px] uppercase tracking-wide text-gray-500">Weapon slot
+        <select id="compare-slot" data-combobox class="sl-search-input mt-1" data-csp-change="renderWeaponComparison()">
+          <option value="main">Long guns</option><option value="secondary">Hand guns</option><option value="melee">Melee</option>
+        </select>
+      </label>
+      <label class="text-[10px] uppercase tracking-wide text-gray-500">Upgrade comparison
+        <select id="compare-upgrade" data-combobox class="sl-search-input mt-1" data-csp-change="renderWeaponComparison()">
+          <option value="equal">Equal investment</option><option value="maximum">Maximum level</option><option value="base">Base level</option>
+        </select>
+      </label>
+      <label class="text-[10px] uppercase tracking-wide text-gray-500">Rank by
+        <select id="compare-metric" data-combobox class="sl-search-input mt-1" data-csp-change="renderWeaponComparison()">
+          <option value="damage">Damage per shot / strike</option><option value="after_defense">Estimated hit after boss defenses</option><option value="output">Ideal burst output</option><option value="output_after_defense">Ideal burst output after defenses</option><option value="weakspot">Weakspot hit before defenses</option>
+        </select>
+      </label>
+      <label class="text-[10px] uppercase tracking-wide text-gray-500">Find weapon
+        <input id="compare-search" class="sl-search-input mt-1" type="search" placeholder="Search weapons…" data-csp-input="renderWeaponComparison()">
+      </label>
+    </div>
+    <div id="damage-calculation-summary" class="r2-damage-summary"></div>
+    <details class="mx-3 mb-3 rounded border border-neutral-800 bg-black/20">
+      <summary class="cursor-pointer px-3 py-2 text-xs font-bold text-purple-200">Damage scenario and conditional effects</summary>
+      <div class="px-3 pb-2 text-[10px] leading-4 text-neutral-500">Permanent equipped bonuses are included automatically. Turn on a conditional effect only when its trigger is active in the matchup you want to compare.</div>
+      <div id="damage-effect-toggles" class="r2-effect-list"></div>
+    </details>
+    <div id="weapon-compare-note" class="px-3 pb-3 text-[10px] leading-4 text-neutral-500"></div>
+    <div id="weapon-compare-results" class="r2-compare-results"></div>
+  </div>
+
+  <section class="r2-connected-workspace" aria-labelledby="r2-workspace-title">
+    <div class="r2-workspace-intro">
+      <strong id="r2-workspace-title">Complete the loadout</strong>
+      <span>Move between full-width sections without losing your weapon and encounter results.</span>
+    </div>
+    <div class="r2-workspace-tabs" role="tablist" aria-label="Build sections">
+      <button type="button" id="r2-tab-archetypes" class="r2-workspace-tab active" role="tab" aria-selected="true" data-r2-workspace-tab="archetypes" data-csp-click="setR2WorkspaceTab('archetypes')">Archetypes &amp; Skills</button>
+      <button type="button" id="r2-tab-weapons" class="r2-workspace-tab" role="tab" aria-selected="false" data-r2-workspace-tab="weapons" data-csp-click="setR2WorkspaceTab('weapons')">Weapons, Mods &amp; Mutators</button>
+      <button type="button" id="r2-tab-armor" class="r2-workspace-tab" role="tab" aria-selected="false" data-r2-workspace-tab="armor" data-csp-click="setR2WorkspaceTab('armor')">Armor</button>
+      <button type="button" id="r2-tab-accessories" class="r2-workspace-tab" role="tab" aria-selected="false" data-r2-workspace-tab="accessories" data-csp-click="setR2WorkspaceTab('accessories')">Accessories &amp; Relic</button>
+      <button type="button" id="r2-tab-prism" class="r2-workspace-tab" role="tab" aria-selected="false" data-r2-workspace-tab="prism" data-csp-click="setR2WorkspaceTab('prism')">Prism</button>
+      <button type="button" id="r2-tab-traits" class="r2-workspace-tab" role="tab" aria-selected="false" data-r2-workspace-tab="traits" data-csp-click="setR2WorkspaceTab('traits')">Traits</button>
+      <button type="button" id="r2-tab-effects" class="r2-workspace-tab" role="tab" aria-selected="false" data-r2-workspace-tab="effects" data-csp-click="setR2WorkspaceTab('effects')">Build Effects</button>
+      <button type="button" id="r2-tab-info" class="r2-workspace-tab" role="tab" aria-selected="false" data-r2-workspace-tab="info" data-csp-click="setR2WorkspaceTab('info')">Build &amp; Saves</button>
+    </div>
+
+  <div id="r2-builder-workspace" data-csp-style-b0503ab2fecd>
 
     <!-- LEFT column: Armor + Relic + Rings/Amulet -->
     <div data-csp-style-0fbf9e859f82>
 
-      <div class="sl-panel">
+      <div class="sl-panel r2-workspace-panel" data-r2-workspace-panel="armor" role="tabpanel" aria-labelledby="r2-tab-armor">
         <div class="sl-panel-title">Armor</div>
         <div data-csp-style-2f4c7bdded8a>
           <div class="r2-slot" id="slot-helm"   data-csp-click="openPicker('armor','helm')">
@@ -303,17 +545,13 @@
         </div>
       </div>
 
-      <div class="sl-panel">
-        <div class="sl-panel-title">Relic + Prism</div>
+      <div class="sl-panel r2-workspace-panel" data-r2-workspace-panel="accessories" role="tabpanel" aria-labelledby="r2-tab-accessories">
+        <div class="sl-panel-title">Relic + Fragments</div>
         <div data-csp-style-5f72c82dcb8f>
           <div data-csp-style-b1dc1235c70b>
             <div class="r2-slot" id="slot-relic" data-csp-click="openPicker('relic',null)" data-csp-style-07bdff4587dc>
               <i class="fas fa-gem text-purple-700"></i>
               <div class="r2-slot-label">Relic</div>
-            </div>
-            <div class="r2-slot" id="slot-prism" data-csp-click="openPicker('prism',null)" data-csp-style-07bdff4587dc>
-              <i class="fas fa-prism text-cyan-700" data-csp-style-f613f806e47a></i>
-              <div class="r2-slot-label">Prism</div>
             </div>
           </div>
           <div data-csp-style-4c290dc779e7>Relic Fragments</div>
@@ -334,7 +572,26 @@
         </div>
       </div>
 
-      <div class="sl-panel">
+      <div class="sl-panel r2-workspace-panel" data-r2-workspace-panel="prism" role="tabpanel" aria-labelledby="r2-tab-prism">
+        <div class="sl-panel-title">Prism</div>
+        <div class="p-3 space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <label class="text-[9px] uppercase text-gray-600">Prism
+              <select id="prism-kind" data-combobox class="sl-search-input mt-1" data-csp-change="updatePrism()"></select>
+            </label>
+            <label class="text-[9px] uppercase text-gray-600">Level
+              <input id="prism-level" type="number" min="0" max="51" value="0" class="sl-search-input mt-1" data-csp-change="updatePrism()">
+            </label>
+          </div>
+          <div id="prism-segments" class="space-y-1"></div>
+          <label class="block text-[9px] uppercase text-gray-600">Legendary bonus
+            <select id="prism-legendary" data-combobox class="sl-search-input mt-1" data-csp-change="updatePrism()"></select>
+          </label>
+          <div id="prism-summary" class="text-[10px] leading-4 text-neutral-500"></div>
+        </div>
+      </div>
+
+      <div class="sl-panel r2-workspace-panel" data-r2-workspace-panel="accessories" role="tabpanel" aria-labelledby="r2-tab-accessories">
         <div class="sl-panel-title">Rings + Amulet</div>
         <div data-csp-style-2f4c7bdded8a>
           <div class="r2-slot" id="slot-ring-1" data-csp-click="openPicker('ring',1)" data-csp-style-96cf76ca409f>
@@ -362,11 +619,11 @@
 
     </div>
 
-    <!-- CENTER: Archetypes + Stats + Weapons -->
+    <!-- CENTER: Archetypes + build effects -->
     <div data-csp-style-0fbf9e859f82>
 
       <!-- Archetypes -->
-      <div class="sl-panel">
+      <div class="sl-panel r2-workspace-panel active" data-r2-workspace-panel="archetypes" role="tabpanel" aria-labelledby="r2-tab-archetypes">
         <div class="sl-panel-title">Archetypes</div>
         <div data-csp-style-2c1f0e52171e>
           <div>
@@ -375,6 +632,9 @@
               <i class="fas fa-user-circle text-purple-800 text-2xl"></i>
               <div class="r2-slot-label">Primary</div>
             </div>
+            <label class="block mt-1 text-[9px] uppercase text-gray-600">Level
+              <select id="arch-level-primary" data-combobox class="sl-search-input mt-1" data-csp-change="setArchetypeLevel('primary',this.value)"></select>
+            </label>
             <div class="r2-slot mt-1" id="slot-skill-primary" data-csp-click="openPicker('skill','primary')" data-csp-style-393a64965728>
               <i class="fas fa-bolt text-yellow-700 text-xs"></i>
               <div class="r2-slot-label">Skill</div>
@@ -386,6 +646,9 @@
               <i class="fas fa-user-circle text-blue-800 text-2xl"></i>
               <div class="r2-slot-label">Secondary</div>
             </div>
+            <label class="block mt-1 text-[9px] uppercase text-gray-600">Level
+              <select id="arch-level-secondary" data-combobox class="sl-search-input mt-1" data-csp-change="setArchetypeLevel('secondary',this.value)"></select>
+            </label>
             <div class="r2-slot mt-1" id="slot-skill-secondary" data-csp-click="openPicker('skill','secondary')" data-csp-style-393a64965728>
               <i class="fas fa-bolt text-blue-700 text-xs"></i>
               <div class="r2-slot-label">Skill</div>
@@ -399,73 +662,35 @@
         </div>
       </div>
 
-      <!-- Stats -->
-      <div class="sl-panel">
-        <div class="sl-panel-title">Stats</div>
-        <div class="sl-stat-row"><span class="sl-stat-label"><i class="fas fa-heart" data-csp-style-87ec137ceed9></i>Health</span><span class="sl-stat-val" id="stat-health" data-csp-style-94c76e9c8583>100</span></div>
-        <div class="sl-stat-row"><span class="sl-stat-label"><i class="fas fa-running" data-csp-style-d7aee03b01a2></i>Stamina</span><span class="sl-stat-val" id="stat-stamina" data-csp-style-383cae387b10>100</span></div>
-        <div class="sl-stat-row"><span class="sl-stat-label"><i class="fas fa-shield-alt" data-csp-style-39b7ebb93c48></i>Armor</span><span class="sl-stat-val" id="stat-armor" data-csp-style-1ec466ed7d0b>0</span></div>
-        <div class="sl-stat-row"><span class="sl-stat-label"><i class="fas fa-weight-hanging" data-csp-style-625f9b09b503></i>Weight</span><span class="sl-stat-val" id="stat-weight" data-csp-style-c06aefce2095>0</span></div>
-        <div data-csp-style-e81f52f4a8d6>
-          <div data-csp-style-997f4dcd2956>Resistances</div>
-          <div data-csp-style-c1853a2bde4a>
-            <div><div data-csp-style-5037a4ec740c>Bleed</div><div data-csp-style-76ec3e61c264 id="res-bleed">0</div></div>
-            <div><div data-csp-style-5037a4ec740c>Fire</div><div data-csp-style-de82c7228a07 id="res-fire">0</div></div>
-            <div><div data-csp-style-5037a4ec740c>Shock</div><div data-csp-style-f8f6879fc434 id="res-shock">0</div></div>
-            <div><div data-csp-style-5037a4ec740c>Blight</div><div data-csp-style-97978ee28079 id="res-blight">0</div></div>
-            <div><div data-csp-style-5037a4ec740c>Toxin</div><div data-csp-style-5d242d44dbf1 id="res-toxin">0</div></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Weapons -->
-      <div class="sl-panel">
-        <div class="sl-panel-title">Weapons</div>
-        <div data-csp-style-7c805d051227>
-          {% for slot, icon, label in weapon_slots %}
-          <div class="r2-weapon-block">
-            <div class="r2-weapon-label"><i class="{{ icon }} mr-1"></i>{{ label }}</div>
-            <div data-csp-style-4c3fea965466>
-              <div class="r2-slot" id="slot-weapon-{{ slot }}" data-csp-click="openPicker('weapon','{{ slot }}')" data-csp-style-07bdff4587dc>
-                <i class="fas fa-gun text-gray-600 text-xs"></i>
-                <div class="r2-slot-label">Weapon</div>
-              </div>
-              <div class="r2-slot" id="slot-mod-{{ slot }}" data-csp-click="openPicker('mod','{{ slot }}')" data-csp-style-07bdff4587dc>
-                <i class="fas fa-magic text-gray-600 text-xs"></i>
-                <div class="r2-slot-label">Mod</div>
-              </div>
-              <div class="r2-slot" id="slot-mutator-{{ slot }}" data-csp-click="openPicker('mutator','{{ slot }}')" data-csp-style-07bdff4587dc>
-                <i class="fas fa-dna text-gray-600 text-xs"></i>
-                <div class="r2-slot-label">Mutator</div>
-              </div>
-            </div>
-          </div>
-          {% endfor %}
-        </div>
+      <!-- Extracted constants -->
+      <div class="sl-panel r2-workspace-panel" data-r2-workspace-panel="effects" role="tabpanel" aria-labelledby="r2-tab-effects">
+        <div class="sl-panel-title">Build Effects</div>
+        <div id="build-constants" class="p-3 text-xs leading-5 text-neutral-400">Choose gear to see its extracted static values here.</div>
       </div>
 
     </div>
 
     <!-- RIGHT column: Trait allocator -->
     <div data-csp-style-9a34248e8cda>
-      <div class="sl-panel" data-csp-style-83725d2c6e00>
+      <div class="sl-panel r2-workspace-panel" data-r2-workspace-panel="traits" role="tabpanel" aria-labelledby="r2-tab-traits" data-csp-style-83725d2c6e00>
         <div class="sl-panel-title" data-csp-style-99ebfe3d8735>
           <span>Trait Points</span>
-          <span data-csp-style-683a3b465f60><span id="trait-used">0</span><span data-csp-style-7a509f29e4b3>/85 free</span></span>
+          <span data-csp-style-683a3b465f60><span id="trait-used">0</span><span data-csp-style-7a509f29e4b3> / <span id="trait-cap">85</span> allocated</span></span>
         </div>
         <div data-csp-style-f92d3e394aab>
           <div data-csp-style-0e1e1c32dcd8>
             <div id="trait-bar" data-csp-style-08bd6cafda58></div>
           </div>
-          <div data-csp-style-5f7ccc461304>5 core + 20 archetype auto-assigned. 85 free to allocate.</div>
+          <div data-csp-style-5f7ccc461304>Up to 85 manually allocated points. Free starting ranks and ranks from equipped Archetypes are applied automatically and do not consume this pool.</div>
         </div>
         <div id="trait-list" data-csp-style-dfc36ef5482f></div>
       </div>
 
-      <!-- Build Info - below trait panel -->
-      <div class="sl-panel">
-        <div class="sl-panel-title">Build Info</div>
+      <!-- Build and saved-build management -->
+      <div class="sl-panel r2-workspace-panel" data-r2-workspace-panel="info" role="tabpanel" aria-labelledby="r2-tab-info">
+        <div class="sl-panel-title">Build &amp; Saves</div>
         <div data-csp-style-6a19089609b3>
+          {% if web_user %}{% include "questlog_web/partials/builder_saved_builds.html" %}{% endif %}
           <div>
             <div data-csp-style-997f4dcd2956>Playstyle</div>
             <div data-csp-style-f26d0e34f5f5 id="playstyle-tags">
@@ -483,11 +708,11 @@
             {% if web_user %}
             <div data-csp-style-a4e017b7b0ef>
               <input type="checkbox" id="build-public" class="rounded border-neutral-600">
-              <label for="build-public" data-csp-style-b259eed8c7ba>Share publicly</label>
+              <label for="build-public" data-csp-style-b259eed8c7ba>Share With QuestLog</label>
             </div>
             <p data-csp-style-6ef02519293d>
               <i class="fas fa-trophy" data-csp-style-e242dd02d309></i>
-              Public builds appear on community leaderboards when you end a run. Private builds track stats for you only.
+              Let other players discover your build and include it in community leaderboards. Private builds are visible only to you.
             </p>
             {% else %}
             <a href="/login/?next={{ request.path|urlencode }}" data-csp-style-a0894fc7e1a2>
@@ -502,51 +727,11 @@
     </div>
 
   </div>
+  </section>
 
   <!-- Save confirmation banner - matches ER builder -->
   <div id="save-banner" class="hidden fixed bottom-4 right-4 bg-purple-900/90 border border-purple-700 text-purple-200 text-sm px-4 py-2 rounded-lg shadow-xl z-50">
-    <i class="fas fa-check mr-2"></i>Build saved! <a href="/soulslike/my-builds/" class="text-purple-300 underline ml-1">My Builds</a>
-  </div>
-
-  <!-- Data Sources - matches ER builder layout exactly -->
-  <div class="mt-10 pt-6 border-t border-neutral-800">
-    <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">Data Sources &amp; Credits</p>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-[11px]">
-      <div class="bg-neutral-900/50 rounded-lg p-3 border border-neutral-800">
-        <div data-csp-style-652b62a31671>Remnant 2 Toolkit</div>
-        <p class="text-gray-300 leading-relaxed mb-2">
-          Weapon stats, archetype data, mods, rings, armor, and traits sourced from the community toolkit maintained by
-          <span class="text-white font-medium">joshpayette</span> and contributors.
-        </p>
-        <div class="flex gap-2 flex-wrap">
-          <a href="https://github.com/joshpayette/remnant2-toolkit" target="_blank" rel="noopener"
-             data-csp-style-9b3e52bf8ff1 class="hover:text-purple-300 transition">Original repo ↗</a>
-          <span class="text-neutral-600">·</span>
-          <a href="https://github.com/CasualHeroes/remnant2-data" target="_blank" rel="noopener"
-             data-csp-style-9b3e52bf8ff1 class="hover:text-purple-300 transition">Our fork ↗</a>
-          <span class="text-neutral-600">·</span>
-          <span class="text-gray-500">GPLv3</span>
-        </div>
-      </div>
-      <div class="bg-neutral-900/50 rounded-lg p-3 border border-neutral-800">
-        <div data-csp-style-652b62a31671>Remnant 2 Wiki</div>
-        <p class="text-gray-300 leading-relaxed mb-2">
-          Factual boss, mutator, relic, and trait data checked against community-maintained references.
-          All credit to the wiki contributors and editors.
-        </p>
-        <a href="https://remnant2.wiki.gg" target="_blank" rel="noopener"
-           data-csp-style-9b3e52bf8ff1 class="hover:text-purple-300 transition text-xs">remnant2.wiki.gg ↗</a>
-      </div>
-      <div class="bg-neutral-900/50 rounded-lg p-3 border border-neutral-800">
-        <div data-csp-style-652b62a31671>Contributors</div>
-        <p class="text-gray-300 leading-relaxed mb-2">
-          See the full list of community contributors to the remnant2-toolkit project.
-        </p>
-        <a href="https://github.com/joshpayette/remnant2-toolkit/blob/main/CONTRIBUTORS.md" target="_blank" rel="noopener"
-           data-csp-style-9b3e52bf8ff1 class="hover:text-purple-300 transition text-xs">Full contributors list ↗</a>
-        <p class="text-gray-600 text-[10px] mt-2">Fan-made tool. Not affiliated with Gunfire Games or Perfect World Entertainment. Remnant 2 &copy; Gunfire Games.</p>
-      </div>
-    </div>
+    <i class="fas fa-check mr-2"></i>Build saved! <a href="/soulslike/r2/my-builds/" class="text-purple-300 underline ml-1">My Builds</a>
   </div>
 
 </div>
@@ -555,8 +740,8 @@
 <div id="r2-tooltip"></div>
 
 <!-- Item Picker Modal - matches ER builder style -->
-<div id="r2-picker" class="r2-picker" data-csp-click="closePicker(event)">
-  <div class="r2-picker-inner" data-stop-propagation>
+<div id="r2-picker" class="r2-picker" role="dialog" aria-modal="true" aria-labelledby="picker-title" data-csp-click="closePicker(event)">
+  <div class="r2-picker-inner">
     <div data-csp-style-f658f99e81c5>
       <div>
         <h3 id="picker-title" data-csp-style-c23acb78ecad>Select Item</h3>
@@ -564,38 +749,99 @@
       </div>
       <button data-csp-click="closePicker()" data-csp-style-95fe2b313543>&times;</button>
     </div>
-    <input type="text" id="picker-search" class="sl-search-input" placeholder="Search..." data-csp-input="filterPicker(this.value)" data-csp-style-b922c89f16f9>
-    <div id="picker-grid" class="r2-picker-grid"></div>
+    <input type="search" id="picker-search" class="sl-search-input" role="combobox" aria-label="Search choices" aria-controls="picker-grid" aria-autocomplete="list" placeholder="Search choices..." data-csp-input="filterPicker(this.value)" data-csp-style-b922c89f16f9>
+    <div id="picker-grid" class="r2-picker-grid" role="listbox"></div>
   </div>
 </div>
 
+{{ load_build|json_script:"r2-load-build-data" }}
 <script nonce="{{ request.csp_nonce }}">
 var BUILD = {
   id: null, share_token: '{{ share_token|escapejs }}',
   archetypes: { primary: null, secondary: null },
+  archetype_levels: { primary: 10, secondary: 10 },
   skills: { primary: null, secondary: null },
   weapons: {
-    main:      { weapon: null, mod: null, mutator: null },
-    secondary: { weapon: null, mod: null, mutator: null },
-    melee:     { weapon: null, mod: null, mutator: null },
+    main:      { weapon: null, mod: null, mutator: null, level: 0 },
+    secondary: { weapon: null, mod: null, mutator: null, level: 0 },
+    melee:     { weapon: null, mod: null, mutator: null, level: 0 },
   },
   rings: [null, null, null, null],
   armor: { helm: null, torso: null, legs: null, gloves: null },
   relic: null,
-  prism: null,
   fragments: [null, null, null],
   amulet: null,
   traits: {},
+  prism: { prism_id:null, level:0, segments:[], segment_levels:{}, legendary:null },
+  damage_effects: {},
+  context: { mode:'campaign', difficulty:'survivor', world_level:1, power_level:0, players:1, boss_source_id:null, boss_rush_mode:'threepack', boss_rush_stage:1, boss_rush_upgrades:{} },
   playstyle_tag: 'pve',
 };
 
-var LOAD_BUILD = {{ load_build|safe }};
-var ALL = { archetypes:[], weapons:[], mods:[], mutators:[], armor:[], rings:[], amulets:[], relics:[], fragments:[], traits:[], prisms:[] };
+var LOAD_BUILD = JSON.parse(document.getElementById('r2-load-build-data').textContent);
+var ALL = { archetypes:[], weapons:[], mods:[], mutators:[], armor:[], rings:[], amulets:[], relics:[], fragments:[], traits:[], bosses:[], systems:null, prisms:null };
 var _pickerCtx = null;
 var _typeFilter = '';
 var _dataReady = false;
 
+function formatDisplayNumber(value, maxPlaces) {
+  var number = Number(value);
+  if (!Number.isFinite(number)) return String(value == null ? '' : value);
+  if (Number.isInteger(number)) return String(number);
+  return number.toFixed(maxPlaces == null ? 3 : maxPlaces).replace(/\.?0+$/, '');
+}
+
+function setR2WorkspaceTab(tab, moveFocus) {
+  var tabs = Array.from(document.querySelectorAll('[data-r2-workspace-tab]'));
+  var panels = Array.from(document.querySelectorAll('[data-r2-workspace-panel]'));
+  if (!tabs.some(function(button) { return button.dataset.r2WorkspaceTab === tab; })) tab = 'archetypes';
+  tabs.forEach(function(button) {
+    var active = button.dataset.r2WorkspaceTab === tab;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-selected', active ? 'true' : 'false');
+    button.tabIndex = active ? 0 : -1;
+    if (active && moveFocus) button.focus();
+  });
+  panels.forEach(function(panel) {
+    var active = panel.dataset.r2WorkspacePanel === tab;
+    panel.classList.toggle('active', active);
+    panel.setAttribute('aria-hidden', active ? 'false' : 'true');
+  });
+}
+
 document.addEventListener('DOMContentLoaded', function() {
+  var workspace = document.getElementById('r2-builder-workspace');
+  var archetypesPanel = document.querySelector('[data-r2-workspace-panel="archetypes"]');
+  var weaponsPanel = document.getElementById('weapons-panel');
+  var connectedWorkspace = document.querySelector('.r2-connected-workspace');
+  var comparePanel = document.getElementById('weapon-compare-panel');
+  if (workspace && archetypesPanel && weaponsPanel) archetypesPanel.insertAdjacentElement('afterend', weaponsPanel);
+  if (connectedWorkspace && comparePanel) connectedWorkspace.insertAdjacentElement('afterend', comparePanel);
+  setR2WorkspaceTab('archetypes', false);
+  document.querySelectorAll('[data-r2-workspace-tab]').forEach(function(button) {
+    button.addEventListener('keydown', function(event) {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      var tabs = Array.from(document.querySelectorAll('[data-r2-workspace-tab]'));
+      var offset = event.key === 'ArrowRight' ? 1 : -1;
+      var next = tabs[(tabs.indexOf(button) + offset + tabs.length) % tabs.length];
+      setR2WorkspaceTab(next.dataset.r2WorkspaceTab, true);
+    });
+  });
+  document.querySelectorAll('.r2-slot').forEach(function(slot) {
+    slot.setAttribute('role', 'combobox');
+    slot.setAttribute('aria-haspopup', 'dialog');
+    slot.setAttribute('aria-controls', 'picker-grid');
+    slot.setAttribute('aria-expanded', 'false');
+    slot.setAttribute('tabindex', '0');
+    slot.setAttribute('aria-label', 'Choose ' + ((slot.textContent || 'item').trim().replace(/\s+/g, ' ')));
+    slot.addEventListener('keydown', function(event) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        slot.click();
+      }
+    });
+  });
   function safeFetch(url) {
     return fetch(url).then(function(r) { return r.json(); }).catch(function() { return {}; });
   }
@@ -611,7 +857,9 @@ document.addEventListener('DOMContentLoaded', function() {
     safeFetch('/api/r2/relics/'),
     safeFetch('/api/r2/relic-fragments/'),
     safeFetch('/api/r2/traits/'),
+    safeFetch('/api/r2/systems/'),
     safeFetch('/api/r2/prisms/'),
+    safeFetch('/api/r2/bosses/'),
   ]).then(function(res) {
     ALL.archetypes = res[0].archetypes || [];
     ALL.weapons    = res[1].weapons    || [];
@@ -623,10 +871,16 @@ document.addEventListener('DOMContentLoaded', function() {
     ALL.relics     = res[7].relics     || [];
     ALL.fragments  = res[8].fragments  || [];
     ALL.traits     = res[9].traits     || [];
-    ALL.prisms     = res[10].prisms    || [];
+    ALL.systems    = res[10] || null;
+    ALL.prisms     = res[11] || null;
+    ALL.bosses     = res[12].bosses || [];
     _dataReady = true;
+    buildEncounterControls();
+    buildArchetypeLevelControls();
+    buildPrismControls();
     buildTraitList();
     if (LOAD_BUILD) loadBuild(LOAD_BUILD);
+    else applyDatabasePreset();
   });
 
   // Close game menu on outside click
@@ -637,11 +891,334 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 });
 
+function applyDatabasePreset() {
+  var params = new URLSearchParams(window.location.search);
+  var archetypeId = params.get('archetype');
+  var bossId = params.get('boss');
+  if (archetypeId) {
+    var archetype = ALL.archetypes.find(function(row){ return row.source_id === archetypeId; });
+    if (archetype) {
+      BUILD.archetypes.primary = archetype;
+      renderArchSlot('slot-arch-primary', archetype, 'primary');
+      var skills = (archetype.skills || []).filter(function(skill){
+        return getSkillUnlockLevel(archetype, skill) <= BUILD.archetype_levels.primary;
+      });
+      BUILD.skills.primary = skills[0] || null;
+      renderSlot('slot-skill-primary', BUILD.skills.primary);
+    }
+  }
+  if (bossId && (ALL.bosses || []).some(function(row){ return row.source_id === bossId; })) {
+    document.getElementById('context-boss').value = bossId;
+    BUILD.context.boss_source_id = bossId;
+    updateEncounterContext();
+  }
+  syncAutomaticTraits();
+  updatePerksDisplay();
+  updateStats();
+}
+
+function buildArchetypeLevelControls() {
+  ['primary','secondary'].forEach(function(slot) {
+    var select = document.getElementById('arch-level-' + slot);
+    if (!select) return;
+    select.innerHTML = '';
+    for (var level = 0; level <= 10; level++) {
+      var option = document.createElement('option');
+      option.value = level; option.textContent = 'Level ' + level;
+      option.selected = level === BUILD.archetype_levels[slot];
+      select.appendChild(option);
+    }
+  });
+}
+
+function setArchetypeLevel(slot, value) {
+  BUILD.archetype_levels[slot] = Math.max(0, Math.min(10, parseInt(value) || 0));
+  syncAutomaticTraits();
+  var arch = BUILD.archetypes[slot];
+  if (arch && BUILD.skills[slot] && getSkillUnlockLevel(arch, BUILD.skills[slot]) > BUILD.archetype_levels[slot]) {
+    BUILD.skills[slot] = null;
+    renderSlot('slot-skill-' + slot, null);
+  }
+  updatePerksDisplay();
+  updateStats();
+}
+
+function buildEncounterControls() {
+  var systems = ALL.systems || {};
+  var difficulties = ((systems.difficulty || {}).difficulties || []);
+  var partyRows = ((systems.world_and_party || {}).party_rows || []);
+  var bossRush = systems.boss_rush || {};
+  function fill(id, rows, value, label) {
+    var select = document.getElementById(id); if (!select) return;
+    select.innerHTML = '';
+    rows.forEach(function(row) {
+      var option = document.createElement('option');
+      option.value = value(row); option.textContent = label(row); select.appendChild(option);
+    });
+  }
+  fill('context-difficulty', difficulties, function(x){return x.id;}, function(x){return x.name;});
+  fill('context-players', partyRows, function(x){return x.players;}, function(x){return x.players + (x.players === 1 ? ' player' : ' players');});
+  fill('context-boss-rush-mode', bossRush.modes || [], function(x){return x.id;}, function(x){return x.name;});
+  fill('context-boss-rush-stage', bossRush.stages || [], function(x){return x.stage;}, function(x){return 'Stage ' + x.stage;});
+  var bossSelect = document.getElementById('context-boss');
+  bossSelect.innerHTML = '<option value="">No boss selected</option>';
+  (ALL.bosses || []).forEach(function(boss) {
+    var option = document.createElement('option');
+    option.value = boss.source_id;
+    option.textContent = boss.name + (boss.world ? ' · ' + boss.world : '');
+    bossSelect.appendChild(option);
+  });
+  var upgrades = document.getElementById('boss-rush-upgrades');
+  upgrades.innerHTML = '';
+  (bossRush.upgrades || []).forEach(function(upgrade) {
+    var label = document.createElement('label');
+    label.className = 'flex items-center justify-between gap-2 rounded border border-neutral-800 px-2 py-1 text-[10px] text-neutral-300';
+    label.innerHTML = '<span><strong class="text-white">' + escapeHtml(upgrade.name) + '</strong><br>' + escapeHtml(upgrade.description || upgrade.kind || '') + '</span>' +
+      '<input type="number" min="0" value="0" class="w-16 bg-neutral-950 border border-neutral-700 rounded px-2 py-1 text-white" data-boss-rush-upgrade="' + escapeHtml(upgrade.id) + '" data-csp-change="updateBossRushUpgrades()">';
+    upgrades.appendChild(label);
+  });
+  applyEncounterControls();
+  updateEncounterContext();
+}
+
+function applyEncounterControls() {
+  var c = BUILD.context;
+  [['context-mode',c.mode],['context-difficulty',c.difficulty],['context-world-level',c.world_level],['context-power-level',c.power_level || 0],
+   ['context-players',c.players],['context-boss',c.boss_source_id || ''],['context-boss-rush-mode',c.boss_rush_mode],['context-boss-rush-stage',c.boss_rush_stage]
+  ].forEach(function(pair){ var el=document.getElementById(pair[0]); if(el) el.value=pair[1]; });
+}
+
+function updateEncounterContext() {
+  var mode = document.getElementById('context-mode'); if (!mode || !ALL.systems) return;
+  BUILD.context = {
+    mode: mode.value === 'boss_rush' ? 'boss_rush' : 'campaign',
+    difficulty: document.getElementById('context-difficulty').value || 'survivor',
+    world_level: Math.max(1, parseInt(document.getElementById('context-world-level').value) || 1),
+    power_level: Math.max(0, Math.min(20, parseInt(document.getElementById('context-power-level').value) || 0)),
+    players: Math.max(1, Math.min(4, parseInt(document.getElementById('context-players').value) || 1)),
+    boss_source_id: document.getElementById('context-boss').value || null,
+    boss_rush_mode: document.getElementById('context-boss-rush-mode').value || 'threepack',
+    boss_rush_stage: Math.max(1, Math.min(20, parseInt(document.getElementById('context-boss-rush-stage').value) || 1)),
+    boss_rush_upgrades: (BUILD.context && BUILD.context.boss_rush_upgrades) || {}
+  };
+  var rush = BUILD.context.mode === 'boss_rush';
+  document.getElementById('boss-rush-mode-wrap').classList.toggle('hidden', !rush);
+  document.getElementById('boss-rush-stage-wrap').classList.toggle('hidden', !rush);
+  document.getElementById('boss-rush-upgrades-wrap').classList.toggle('hidden', !rush);
+  document.getElementById('context-boss-wrap').classList.toggle('hidden', rush);
+  var summary = document.getElementById('context-summary');
+  var source, title;
+  if (rush) {
+    source = (ALL.systems.boss_rush.stages || []).find(function(x){return x.stage === BUILD.context.boss_rush_stage;});
+    var modeRow = (ALL.systems.boss_rush.modes || []).find(function(x){return x.id === BUILD.context.boss_rush_mode;});
+    title = (modeRow ? modeRow.name : 'Boss Rush') + ' · stage ' + BUILD.context.boss_rush_stage;
+  } else {
+    source = (ALL.systems.difficulty.difficulties || []).find(function(x){return x.id === BUILD.context.difficulty;});
+    title = source ? source.name : 'Campaign';
+  }
+  var m = (source || {}).multipliers || {};
+  var difficultyHealth = Math.fround(
+    Math.fround(Number(m.enemy_health_scalar) || 1)
+    * Math.fround(Number(m.world_boss_health_scalar) || 1)
+  );
+  var difficultyDamage = Math.fround(
+    Math.fround(Number(m.enemy_damage_scalar) || 1)
+    * Math.fround(Number(m.world_boss_damage_scalar) || 1)
+  );
+  summary.innerHTML = '<strong class="text-white">' + escapeHtml(title) + '</strong> · World boss health ×' +
+    formatDisplayNumber(difficultyHealth, 2) + ' · damage ×' + formatDisplayNumber(difficultyDamage, 2) +
+    ' · power level ' + BUILD.context.power_level + ' · world level ' + BUILD.context.world_level + ' · ' + BUILD.context.players + ' player' + (BUILD.context.players === 1 ? '' : 's') +
+    '.';
+  renderBuildLevelMetrics();
+  renderBossSummary();
+  renderWeaponComparison();
+}
+
+function renderBuildLevelMetrics() {
+  var archetypeTotal = (Number(BUILD.archetype_levels.primary) || 0) + (Number(BUILD.archetype_levels.secondary) || 0);
+  var highestWeapon = Math.max.apply(null, ['main','secondary','melee'].map(function(slot){ return Number(BUILD.weapons[slot].level) || 0; }));
+  var values = {'metric-power-level':BUILD.context.power_level || 0,'metric-world-level':BUILD.context.world_level || 1,'metric-archetype-level':archetypeTotal,'metric-weapon-level':highestWeapon};
+  Object.keys(values).forEach(function(id){ var el=document.getElementById(id); if(el) el.textContent=values[id]; });
+}
+
+function encounterScalingPreview(boss) {
+  var difficulty=((ALL.systems.difficulty||{}).difficulties||[]).find(function(row){return row.id===BUILD.context.difficulty;})||{};
+  var scaling=ALL.systems.world_and_party||{}, multipliers=difficulty.multipliers||{};
+  var kind=String((boss||{}).type||(boss||{}).boss_type||'').toLowerCase();
+  var prefix=kind.indexOf('aberration')>=0?'aberration':kind.indexOf('mini')>=0?'mini_boss':'world_boss';
+  var profiles=scaling.computed_stat_profiles||[];
+  var profileId=String((boss||{}).scaling_profile||'base');
+  var profile=profiles.find(function(row){return row.id===profileId;})||profiles.find(function(row){return row.id==='base';})||{};
+  var coefficients=profile.resolved_coefficients||scaling.shared_character_coefficients||{};
+  var level=Math.max(1,Number(BUILD.context.world_level)||1), players=Math.max(1,Number(BUILD.context.players)||1);
+  function f32(value){return Math.fround(Number(value)||0);}
+  function scaleValueByLevel(count,value,increment,exponent){
+    var result=f32(value), step=f32(increment), exp=f32(exponent);
+    for(var index=1;index<count;index+=1){result=f32(result+step);step=f32(step*exp);}
+    return result;
+  }
+  function statScaling(type,baseStat){
+    var linear=scaleValueByLevel(level,1,coefficients[type+'_scalar_per_level'],1);
+    var curve=scaleValueByLevel(level,1,coefficients[type+'_scalar_per_level_inc'],coefficients[type+'_scalar_per_level_exp']);
+    var world=f32(linear*curve);
+    var party=scaleValueByLevel(players,1,coefficients[type+'_scalar_per_player'],1);
+    var difficultyBase=f32(multipliers['enemy_'+type+'_scalar']||1);
+    var difficultyCategory=f32(multipliers[prefix+'_'+type+'_scalar']||1);
+    var difficultyScalar=f32(difficultyBase*difficultyCategory);
+    var total=f32(f32(world*party)*difficultyScalar);
+    var value=f32(baseStat);
+    value=f32(value*world);value=f32(value*party);value=f32(value*difficultyScalar);
+    return {linear:linear,curve:curve,world:world,party:party,difficulty:difficultyScalar,total:total,value:value};
+  }
+  var defenses=((boss||{}).base_defenses)||{};
+  var health=statScaling('health',Number(defenses.HealthMax)||0);
+  var entity=((boss||{}).boss_entities||[]).find(function(row){return row.is_boss_body;})||((boss||{}).boss_entities||[])[0]||{};
+  var damage=statScaling('damage',Number((entity.stats||{}).Damage)||0);
+  return {health:health.total,damage:damage.total,scaledHealth:health.value,scaledDamage:damage.value,healthParts:health,damageParts:damage,profile:profileId,category:prefix};
+}
+
+function renderBossSummary() {
+  var target = document.getElementById('boss-summary');
+  var boss = (ALL.bosses || []).find(function(row){ return row.source_id === BUILD.context.boss_source_id; });
+  if (!target || !boss || BUILD.context.mode === 'boss_rush') {
+    if (target) target.classList.add('hidden');
+    return;
+  }
+  var d = boss.base_defenses || {};
+  var scaling = encounterScalingPreview(boss);
+  var lanes = [
+    ['Physical', d.PhysicalResistance], ['Fire', d.FireResistance],
+    ['Shock', d.ShockResistance], ['Acid', d.AcidResistance],
+    ['All damage', d.AllResistance]
+  ].filter(function(row){ return typeof row[1] === 'number'; });
+  lanes.sort(function(a,b){ return a[1] - b[1]; });
+  var best = lanes.length ? lanes[0] : null;
+  var defenses = lanes.map(function(row){ return escapeHtml(row[0]) + ' ' + formatDisplayNumber(row[1], 1) + '%'; }).join(' · ');
+  var affixPool = ((boss.affixes_by_difficulty || {})[BUILD.context.difficulty] || boss.affixes || {});
+  var affixes = affixPool.modifiers || [];
+  var affixText = affixes.map(function(row) {
+    return '<span class="text-purple-200" title="' + escapeHtml(row.description || '') + '">' + escapeHtml(row.name || row.display_name || '') + '</span>';
+  }).join(' · ');
+  var matchupUrl = null;
+  if (boss.detail_url) {
+    matchupUrl = new URL(boss.detail_url, window.location.origin);
+    if (BUILD.share_token) matchupUrl.searchParams.set('build', BUILD.share_token);
+    matchupUrl.searchParams.set('difficulty', BUILD.context.difficulty);
+    matchupUrl.searchParams.set('world_level', BUILD.context.world_level);
+    matchupUrl.searchParams.set('power_level', BUILD.context.power_level);
+    matchupUrl.searchParams.set('players', BUILD.context.players);
+  }
+  target.classList.remove('hidden');
+  target.innerHTML = '<strong class="text-white">' + escapeHtml(boss.name) + '</strong>' +
+    (boss.world ? ' · ' + escapeHtml(boss.world) : '') + (boss.zone ? ' · ' + escapeHtml(boss.zone) : '') +
+    (typeof d.HealthMax === 'number' ? '<br>Base health <strong class="text-cyan-200">' + Number(d.HealthMax).toLocaleString() + '</strong> · current encounter <strong class="text-cyan-200">≈' + Math.round(scaling.scaledHealth).toLocaleString() + '</strong>' : '') +
+    '<br><span class="text-neutral-400">Native encounter scaling: health ×' + formatDisplayNumber(scaling.health,2) + ' · enemy damage ×' + formatDisplayNumber(scaling.damage,2) + ' · World ' + BUILD.context.world_level + ' · Power ' + BUILD.context.power_level + ' · ' + BUILD.context.players + ' player' + (BUILD.context.players===1?'':'s') + '</span>' +
+    (best ? '<br>Lowest listed resistance: <strong class="text-emerald-300">' + escapeHtml(best[0]) + ' (' + formatDisplayNumber(best[1], 1) + '%)</strong>' : '') +
+    (defenses ? '<br><span class="text-neutral-400">' + defenses + '</span>' : '') +
+    (affixText ? '<br><span class="text-neutral-500">Possible ' + escapeHtml(BUILD.context.difficulty) + ' modifiers:</span> ' + affixText : '') +
+    (matchupUrl ? '<br><a class="text-cyan-300 hover:text-cyan-200 font-bold" href="' + escapeHtml(matchupUrl.pathname + matchupUrl.search) + '">Open full matchup →</a>' : '') +
+    '<br><span class="text-cyan-200">World, party, encounter category, and difficulty use the native-validated build 16320528 formula and binary32 rounding. Enter the character-screen Power Level when the full qualifying inventory is unavailable.</span>';
+}
+
+function updateBossRushUpgrades() {
+  var selected = {};
+  document.querySelectorAll('[data-boss-rush-upgrade]').forEach(function(input) {
+    var level = Math.max(0, parseInt(input.value) || 0);
+    input.value = level;
+    if (level) selected[input.getAttribute('data-boss-rush-upgrade')] = level;
+  });
+  BUILD.context.boss_rush_upgrades = selected;
+  updateStats();
+}
+
+function applyBossRushUpgrades() {
+  var selected = BUILD.context.boss_rush_upgrades || {};
+  document.querySelectorAll('[data-boss-rush-upgrade]').forEach(function(input) {
+    input.value = selected[input.getAttribute('data-boss-rush-upgrade')] || 0;
+  });
+}
+
+function buildPrismControls() {
+  var data = ALL.prisms || {};
+  function fill(select, rows, placeholder, label) {
+    if (!select) return;
+    select.innerHTML = '<option value="">' + escapeHtml(placeholder) + '</option>';
+    rows.forEach(function(row) {
+      var option = document.createElement('option'); option.value = row.id;
+      option.textContent = label(row); select.appendChild(option);
+    });
+  }
+  fill(document.getElementById('prism-kind'), data.prisms || [], 'Choose Prism', function(x){return x.name;});
+  fill(document.getElementById('prism-legendary'), (data.legendaries || []), 'No legendary selected', function(x){return x.display_name;});
+  var target = document.getElementById('prism-segments'); target.innerHTML = '';
+  for (var i=0; i<5; i++) {
+    var label = document.createElement('label');
+    label.className = 'block text-[9px] uppercase text-gray-600';
+    label.textContent = 'Bonus ' + (i + 1);
+    var row = document.createElement('div'); row.className = 'grid grid-cols-[1fr_64px] gap-1';
+    var select = document.createElement('select'); select.id = 'prism-segment-' + i;
+    select.setAttribute('data-combobox', '');
+    select.className = 'sl-search-input mt-1'; select.setAttribute('data-csp-change','updatePrism()');
+    fill(select, data.segments || [], 'Choose bonus', function(x){return x.display_name + (x.combo_segment ? ' (Fusion)' : '');});
+    var level = document.createElement('input'); level.id = 'prism-segment-level-' + i; level.type = 'number'; level.min = '1'; level.max = '10'; level.value = '1';
+    level.className = 'sl-search-input mt-1'; level.setAttribute('aria-label','Bonus level'); level.setAttribute('data-csp-change','updatePrism()');
+    row.appendChild(select); row.appendChild(level); label.appendChild(row); target.appendChild(label);
+  }
+  applyPrismControls();
+  updatePrism();
+}
+
+function applyPrismControls() {
+  var prism = BUILD.prism || {};
+  var kind = document.getElementById('prism-kind'); if (kind) kind.value = prism.prism_id || '';
+  var level = document.getElementById('prism-level'); if (level) level.value = prism.level || 0;
+  var legendary = document.getElementById('prism-legendary'); if (legendary) legendary.value = prism.legendary || '';
+  for (var i=0; i<5; i++) {
+    var el = document.getElementById('prism-segment-' + i);
+    var segmentId = (prism.segments || [])[i] || '';
+    if (el) el.value = segmentId;
+    var levelEl = document.getElementById('prism-segment-level-' + i);
+    if (levelEl) levelEl.value = (prism.segment_levels || {})[segmentId] || 1;
+  }
+}
+
+function updatePrism() {
+  if (!ALL.prisms) return;
+  var segments = [];
+  var segmentLevels = {};
+  for (var i=0; i<5; i++) {
+    var el = document.getElementById('prism-segment-' + i);
+    if (!el || !el.value) continue;
+    if (segments.indexOf(el.value) >= 0) { el.value = ''; continue; }
+    segments.push(el.value);
+    var levelEl = document.getElementById('prism-segment-level-' + i);
+    segmentLevels[el.value] = Math.max(1, Math.min(10, parseInt(levelEl && levelEl.value) || 1));
+  }
+  var prismLevel = Math.max(0, Math.min(51, parseInt(document.getElementById('prism-level').value) || 0));
+  var legendaryEl = document.getElementById('prism-legendary');
+  legendaryEl.disabled = prismLevel < 51;
+  if (prismLevel < 51) legendaryEl.value = '';
+  BUILD.prism = {
+    prism_id: document.getElementById('prism-kind').value || null,
+    level: prismLevel,
+    segments: segments,
+    segment_levels: segmentLevels,
+    legendary: legendaryEl.value || null
+  };
+  var chosen = (ALL.prisms.segments || []).filter(function(x){return segments.indexOf(x.id) >= 0;});
+  var legendary = (ALL.prisms.legendaries || []).find(function(x){return x.id === BUILD.prism.legendary;});
+  document.getElementById('prism-summary').innerHTML = chosen.map(function(x){return '<strong class="text-purple-300">' + escapeHtml(x.display_name) + ' Lv ' + (segmentLevels[x.id] || 1) + '</strong>: ' + escapeHtml(x.description || '');}).join('<br>') +
+    (legendary ? '<br><strong class="text-amber-300">' + escapeHtml(legendary.display_name) + '</strong>: ' + escapeHtml(legendary.description || '') : '') +
+    '<br><span class="text-amber-300">Available bonuses and fusions are authoritative; native offer RNG is not simulated.</span>';
+  updatePerksDisplay();
+  updateStats();
+}
+
 // ── Trait list ───────────────────────────────────────────────────────────────
 function buildTraitList() {
   var container = document.getElementById('trait-list');
   container.innerHTML = '';
-  var cats = { core: 'Core (5 auto)', archetype: 'Archetype (20 auto)', unlockable: 'Unlockable (85 free)' };
+  var cats = { core: 'Core', archetype: 'Archetype', unlockable: 'Unlockable' };
   Object.entries(cats).forEach(function(e) {
     var cat = e[0], label = e[1];
     var traits = ALL.traits.filter(function(t) { return t.category === cat; });
@@ -674,24 +1251,21 @@ function buildTraitList() {
       container.appendChild(row);
     });
   });
+  syncAutomaticTraits();
 }
 
 function adjTrait(id, delta) {
   var t = ALL.traits.find(function(x) { return x.id === id; });
   if (!t) return;
-  if (isTraitLocked(t)) return; // locked = core or currently equipped archetype trait
+  if (isTraitLocked(t)) return;
 
+  var automatic = getAutoArchetypeVal(id);
   var cur = BUILD.traits[id] || 0;
-  var next = Math.max(0, Math.min(t.max_points, cur + delta));
-
-  // Cap free points at 85 across archetype (when not auto) + unlockable
-  if (delta > 0) {
-    var freeUsed = countFreePoints();
-    if (freeUsed + (next - cur) > 85) return;
-  }
+  var next = Math.max(0, Math.min(t.max_points - automatic, cur + delta));
+  if (delta > 0) next = Math.min(next, cur + Math.max(0, traitPointCap() - countFreePoints()));
 
   BUILD.traits[id] = next;
-  updateTraitEl(id, next, t.max_points);
+  updateTraitEl(id, next + automatic, t.max_points);
   updateTraitBar();
   updateStats();
 }
@@ -699,27 +1273,61 @@ function adjTrait(id, delta) {
 function countFreePoints() {
   return Object.entries(BUILD.traits).reduce(function(acc, e) {
     var tr = ALL.traits.find(function(x){return x.id===parseInt(e[0]);});
-    // Archetype traits auto-assigned by selected archetype don't count as free
-    if (!tr || tr.category === 'core') return acc;
-    if (tr.category === 'archetype') {
-      // Only count if user manually added beyond auto-assigned
-      var autoVal = getAutoArchetypeVal(tr.id);
-      var manual = Math.max(0, (BUILD.traits[tr.id] || 0) - autoVal);
-      return acc + manual;
-    }
-    return acc + (parseInt(e[1]) || 0);
+    return tr ? acc + Math.max(0, parseInt(e[1]) || 0) : acc;
   }, 0);
 }
 
+function traitPointCap() {
+  return Number((((ALL.systems || {}).traits || {}).spendable_point_cap)) || 85;
+}
+
+function normalizeTraitBudget() {
+  var remaining = traitPointCap();
+  Object.keys(BUILD.traits).forEach(function(id) {
+    var value = Math.max(0, parseInt(BUILD.traits[id]) || 0);
+    BUILD.traits[id] = Math.min(value, remaining);
+    remaining -= BUILD.traits[id];
+  });
+}
+
 function getAutoArchetypeVal(traitId) {
-  // Returns 10 if this trait belongs to an equipped archetype, else 0
   var t = ALL.traits.find(function(x){return x.id===traitId;});
   if (!t) return 0;
-  var pa = BUILD.archetypes.primary;
-  var sa = BUILD.archetypes.secondary;
-  if (pa && t.archetype_id === pa.id) return 10;
-  if (sa && t.archetype_id === sa.id) return 10;
-  return 0;
+  var value = 0;
+  ['primary','secondary'].forEach(function(slot) {
+    var arch = BUILD.archetypes[slot]; if (!arch || arch.trait_source_id !== t.source_id) return;
+    var level = BUILD.archetype_levels[slot];
+    (arch.progression || []).forEach(function(row) {
+      if (row.unlock_type === 'archetype_trait' && row.archetype_level <= level)
+        value = Math.max(value, parseInt(row.granted_level) || 0);
+    });
+  });
+  var primary = BUILD.archetypes.primary;
+  if (primary) (primary.starting_trait_grants || []).forEach(function(grant) {
+    if (grant.trait_source_id === t.source_id) value = Math.max(value, parseInt(grant.level) || 0);
+  });
+  return Math.min(t.max_points, value);
+}
+
+function syncAutomaticTraits() {
+  ALL.traits.forEach(function(t) {
+    updateTraitEl(t.id, Math.min(t.max_points, (BUILD.traits[t.id] || 0) + getAutoArchetypeVal(t.id)), t.max_points);
+  });
+  updateTraitBar();
+}
+
+function getSkillUnlockLevel(arch, skill) {
+  if (!arch || !skill) return 0;
+  if (typeof skill.unlock_level === 'number') return skill.unlock_level;
+  var packageName = (skill.package || '').toLowerCase();
+  var found = 0;
+  (arch.progression || []).forEach(function(row) {
+    if (row.unlock_type !== 'skill') return;
+    var modifier = String(row.modifier || '').toLowerCase();
+    var folder = modifier.substring(0, modifier.lastIndexOf('/'));
+    if (folder && packageName.indexOf(folder) === 0) found = Math.max(found, parseInt(row.archetype_level) || 0);
+  });
+  return found;
 }
 
 function updateTraitEl(id, val, maxPts) {
@@ -731,32 +1339,666 @@ function updateTraitEl(id, val, maxPts) {
 
 function updateTraitBar() {
   var free = countFreePoints();
+  var cap = traitPointCap();
   document.getElementById('trait-used').textContent = free;
-  cspSetStyle(document.getElementById('trait-bar'), 'width', Math.min(100,(free/85)*100) + '%');
-  cspSetStyle(document.getElementById('trait-bar'), 'background', free >= 85 ? '#a78bfa' : '#7c3aed');
+  document.getElementById('trait-cap').textContent = cap;
+  cspSetStyle(document.getElementById('trait-bar'), 'width', Math.min(100, free / cap * 100) + '%');
+  cspSetStyle(document.getElementById('trait-bar'), 'background', '#7c3aed');
 }
 
 // ── Stats ────────────────────────────────────────────────────────────────────
+function primeTimeActive() {
+  return !!(BUILD.prism && BUILD.prism.legendary === 'PrimeTime');
+}
+
+function perkActiveInSlot(perk, slot, level) {
+  if (!perk || (Number(perk.unlock_level) || 0) > (Number(level) || 0)) return false;
+  return perk.perk_type !== 'prime' || slot === 'primary' || primeTimeActive();
+}
+
+function standardPrismValue(fragment, level) {
+  var endpoint = Number((fragment || {}).effect_value);
+  if (!Number.isFinite(endpoint)) return null;
+  var rank = Math.max(1, Math.min(10, Number(level) || 1));
+  var rawMinimum = (fragment || {}).min_value;
+  var minimum = Number(rawMinimum);
+  if (rawMinimum !== null && rawMinimum !== '' && Number.isFinite(minimum)) return minimum + (endpoint - minimum) * ((rank - 1) / 9);
+  return endpoint * rank / 10;
+}
+
+function fragmentValueText(fragment, value) {
+  var key=String((fragment||{}).stat_key||'');
+  if (key==='ImpactScalar') return formatDisplayNumber(value,2)+'×';
+  if (key==='HealthRegen') return formatDisplayNumber(value,2)+' / sec';
+  if (key==='WeaponEffectiveRangeBonus') return formatDisplayNumber(value/100,2)+' m';
+  if (/^(HealthMax|Armor|StaminaMax|BleedResistance|FireResistance|ShockResistance|AcidResistance|BlightResistance)$/.test(key)) return formatDisplayNumber(value,2);
+  return formatDisplayNumber(value,2)+'%';
+}
+
+function fusionPrismValueText(key, value) {
+  var label=key.replace(/_/g,' ');
+  if (key==='health_regen') return label+' '+formatDisplayNumber(value,2)+' / sec';
+  if (key==='ideal_range') return label+' '+formatDisplayNumber(value/100,2)+' m';
+  if (/^(health_base|stamina_base|armor_flat|stamina_flat)$/.test(key)) return label+' '+formatDisplayNumber(value,2);
+  return label+' '+formatDisplayNumber(value,2)+'%';
+}
+
+function prismSegmentCalculatedText(segment, level) {
+  if (!segment || !ALL.prisms) return '';
+  var recipe=(ALL.prisms.fusions||[]).find(function(row){return row.id===segment.id || row.id===segment.display_name;});
+  if (recipe) return Object.keys(recipe.level_values||{}).filter(function(key){return key.slice(-4)!=='_inc';}).map(function(key){
+    var base=Number(recipe.level_values[key]), inc=Number(recipe.level_values[key+'_inc'])||0;
+    return fusionPrismValueText(key,base+inc*(level-1));
+  }).join(' · ');
+  var fragment=(ALL.fragments||[]).find(function(row){return row.package===((segment.class_object||{}).object_path) || row.name===segment.display_name;});
+  var value=standardPrismValue(fragment,level);
+  if (!fragment || value===null) return '';
+  return fragment.name+' '+fragmentValueText(fragment,value);
+}
+
 function updateStats() {
-  var armor=0, weight=0;
-  ['helm','torso','legs','gloves'].forEach(function(s) {
-    var item = BUILD.armor[s]; if (!item) return;
-    armor  += parseFloat(item.armor  || 0);
-    weight += parseFloat(item.weight || 0);
+  var sources = [];
+  var extras = [];
+  function add(item) {
+    if (item && ((item.stats && item.stats.length) || item.description)) sources.push(item);
+  }
+  ['helm','torso','legs','gloves'].forEach(function(slot){ add(BUILD.armor[slot]); });
+  add(BUILD.amulet); add(BUILD.relic);
+  BUILD.rings.forEach(add); BUILD.fragments.forEach(add);
+  ['main','secondary','melee'].forEach(function(slot) {
+    var row = BUILD.weapons[slot];
+    add(row.weapon); add(row.mod); add(row.mutator);
   });
+  ['primary','secondary'].forEach(function(slot) {
+    add(BUILD.skills[slot]);
+    var arch = BUILD.archetypes[slot];
+    var level = BUILD.archetype_levels[slot] || 0;
+    if (!arch) return;
+    (arch.perks || []).filter(function(perk) {
+      return perkActiveInSlot(perk, slot, level);
+    }).forEach(add);
+  });
+  if (ALL.prisms && BUILD.prism) {
+    var segments = (ALL.prisms.segments || []).filter(function(row){ return BUILD.prism.segments.indexOf(row.id) >= 0; });
+    segments.forEach(function(row){
+      var level=(BUILD.prism.segment_levels||{})[row.id]||1;
+      var calculated=prismSegmentCalculatedText(row,level);
+      extras.push('<div class="border-b border-white/5 py-2"><strong class="text-purple-300">Prism · ' + escapeHtml(row.display_name) + ' Lv ' + level + '</strong><div class="mt-1">' + escapeHtml(calculated || row.description || '') + '</div></div>');
+    });
+    var legendary = (ALL.prisms.legendaries || []).find(function(row){ return row.id === BUILD.prism.legendary; });
+    if (legendary) extras.push('<div class="border-b border-white/5 py-2"><strong class="text-amber-300">Legendary · ' + escapeHtml(legendary.display_name) + '</strong><div class="mt-1">' + escapeHtml(legendary.description || '') + '</div></div>');
+  }
+  if (BUILD.context.mode === 'boss_rush' && ALL.systems) {
+    var upgrades = (ALL.systems.boss_rush || {}).upgrades || [];
+    Object.entries(BUILD.context.boss_rush_upgrades || {}).forEach(function(entry) {
+      var row = upgrades.find(function(x){return x.id === entry[0];}); if (!row) return;
+      var level = parseInt(entry[1]) || 0, inputs = row.inputs || {}, effect = '';
+      if (row.kind === 'stat' && typeof inputs.stat_mod === 'number') {
+        var amount = inputs.stat_mod + Math.max(0, level - 1) * (Number(inputs.stat_inc_per_level) || 0);
+        effect = escapeHtml(String(inputs.stat || 'Stat')) + ' +' + amount;
+      } else effect = escapeHtml(row.description || row.kind || 'Conditional effect');
+      extras.push('<div class="border-b border-white/5 py-2"><strong class="text-cyan-300">Boss Rush · ' + escapeHtml(row.name) + ' Lv ' + level + '</strong><div class="mt-1">' + effect + '</div></div>');
+    });
+  }
+  var target = document.getElementById('build-constants');
+  renderWeaponCalculations();
+  if (!target) return;
+  if (!sources.length && !extras.length) {
+    target.innerHTML = 'Choose gear to see its extracted static values here.';
+    return;
+  }
+  target.innerHTML = sources.map(function(item) {
+    var stats = (item.stats || []).map(function(stat) {
+      return '<span class="text-neutral-300">' + escapeHtml(stat.label) + '</span> <strong class="text-cyan-200">' + escapeHtml(formatDisplayNumber(stat.value) + (stat.suffix || '')) + '</strong>';
+    }).join(' · ');
+    return '<div class="border-b border-white/5 py-2 last:border-0"><strong class="text-white">' + escapeHtml(item.name) + '</strong>' +
+      (item.description ? '<div class="mt-1 text-neutral-400">' + escapeHtml(item.description) + '</div>' : '') +
+      (stats ? '<div class="mt-1">' + stats + '</div>' : '') + '</div>';
+  }).join('') + extras.join('');
+}
 
-  // Core traits affect base stats
-  var vigorTrait    = ALL.traits.find(function(t){ return t.name==='Vigor'; });
-  var endurTrait    = ALL.traits.find(function(t){ return t.name==='Endurance'; });
-  var vigorPts      = vigorTrait    ? (BUILD.traits[vigorTrait.id]    || 0) : 0;
-  var endurPts      = endurTrait    ? (BUILD.traits[endurTrait.id]    || 0) : 0;
-  var health        = 100 + (vigorPts * 3);
-  var stamina       = 100 + (endurPts * 3);
+function weaponLevelRow(item, level) {
+  var rows = ((item || {}).upgrade_model || {}).levels || [];
+  return rows.find(function(row) { return Number(row.level) === Number(level); }) || null;
+}
 
-  document.getElementById('stat-health').textContent  = health;
-  document.getElementById('stat-stamina').textContent = stamina;
-  document.getElementById('stat-armor').textContent   = armor > 0 ? armor.toFixed(1) : '0';
-  document.getElementById('stat-weight').textContent  = weight > 0 ? weight.toFixed(1) : '0';
+function setWeaponLevel(slot, value) {
+  var selected = BUILD.weapons[slot];
+  if (!selected || !selected.weapon) return;
+  var maximum = Number(selected.weapon.max_upgrade_level) || 0;
+  selected.level = Math.max(0, Math.min(maximum, parseInt(value) || 0));
+  renderWeaponCalculation(slot);
+  renderBuildLevelMetrics();
+  renderWeaponComparison();
+}
+
+function renderWeaponCalculations() {
+  ['main', 'secondary', 'melee'].forEach(renderWeaponCalculation);
+  renderBuildLevelMetrics();
+  renderWeaponComparison();
+}
+
+function itemStatValue(item, key) {
+  var stat = ((item || {}).stats || []).find(function(row){ return row.key === key; });
+  if (stat && Number.isFinite(Number(stat.value))) return Number(stat.value);
+  var raw=((item||{}).calculation_fields||{})[key];
+  return Number.isFinite(Number(raw)) ? Number(raw) : null;
+}
+
+function levelScaledEffectText(item, weaponLevel, profile) {
+  if (!item) return '';
+  var powerLevel = Number(BUILD.context.power_level) || 0;
+  var previews = [], directDamageInput = null;
+  [['Damage','damage'],['ProjectileDamage','projectile damage'],['MaxHealth','health']].forEach(function(pair) {
+    var base = itemStatValue(item, pair[0]);
+    if (base === null) return;
+    var perPower = itemStatValue(item, pair[0] + 'ModPerPowerLevel');
+    if (perPower === null && pair[0] === 'Damage') perPower = itemStatValue(item, 'DamageModPerPowerLevel');
+    var perWeapon = itemStatValue(item, pair[0] + 'ModPerWeaponLevel');
+    if (perWeapon === null && pair[0] === 'Damage') perWeapon = itemStatValue(item, 'DamageModPerWeaponLevel');
+    var value = base + (perPower || 0) * powerLevel + (perWeapon || 0) * (Number(weaponLevel) || 0);
+    if (pair[0] === 'Damage' || pair[0] === 'ProjectileDamage') directDamageInput = value;
+    if (perPower !== null || perWeapon !== null) previews.push(formatDisplayNumber(value,2) + ' ' + pair[1] + ' input at current levels');
+  });
+  if (directDamageInput !== null && profile) {
+    var keys=((item.stats||[]).map(function(row){return String(row.key||'').toLowerCase();})).join(' '), bonus=profile.modDamage || 0;
+    if (keys.indexOf('explosion')>=0 || keys.indexOf('blast')>=0) bonus += profile.explosiveDamage || 0;
+    var statusEffect=keys.indexOf('bleed')>=0 || keys.indexOf('burn')>=0 || keys.indexOf('status')>=0 || keys.indexOf('acid')>=0 || keys.indexOf('shock')>=0;
+    if (statusEffect) bonus += profile.statusDamage || 0;
+    if (keys.indexOf('fire')>=0 || keys.indexOf('acid')>=0 || keys.indexOf('shock')>=0) bonus += profile.elementalDamage || 0;
+    if (bonus) previews.push(formatDisplayNumber(directDamageInput*(1+bonus/100),2)+' damage input with active matching bonuses');
+  }
+  return previews.length ? '<br><span class="text-cyan-200">' + previews.map(escapeHtml).join(' · ') + '</span>' : '';
+}
+
+function itemStatText(item, weaponLevel, profile) {
+  if (!item) return '';
+  var stats = (item.stats || []).slice(0, 5).map(function(stat) { return escapeHtml(stat.label) + ' <strong>' + escapeHtml(formatDisplayNumber(stat.value, 2) + (stat.suffix || '')) + '</strong>'; }).join(' · ');
+  return '<div class="r2-linked-effect"><strong>' + escapeHtml(item.name) + '</strong>' + (stats ? '<br>' + stats : (item.description ? '<br>' + escapeHtml(item.description) : '')) + levelScaledEffectText(item, weaponLevel, profile) + '</div>';
+}
+
+function renderWeaponCalculation(slot) {
+  var target = document.getElementById('weapon-calculation-' + slot);
+  var selected = BUILD.weapons[slot];
+  var item = selected && selected.weapon;
+  if (!target) return;
+  if (!item) {
+    target.innerHTML = '<div class="text-[10px] text-neutral-600">Choose a weapon to calculate its damage.</div>';
+    return;
+  }
+  var maximum = Number(item.max_upgrade_level) || 0;
+  var level = Math.max(0, Math.min(maximum, parseInt(selected.level) || 0));
+  selected.level = level;
+  var levelRow = weaponLevelRow(item, level);
+  var display = item.display_stats || {};
+  var damage = levelRow && Number.isFinite(Number(levelRow.damage)) ? Number(levelRow.damage) : Number(display.damage);
+  // The weapon-table Damage value is already the complete trigger-pull
+  // damage. SprayCount distributes shotgun damage across pellets; multiplying
+  // it again inflated shotgun output by 7–13x in the imported compatibility
+  // field. Use direct damage × displayed rounds/second for the burst index.
+  var firingOutput = Number.isFinite(damage) && Number.isFinite(Number(display.rounds_per_second))
+    ? damage * Number(display.rounds_per_second) : null;
+  var profile = damageProfile(slot);
+  var applicableDamageBonus=applicableWeaponDamageBonus(profile,item);
+  var applicableCritBonus=applicableWeaponCritBonus(profile,item);
+  var adjustedDamage = Number.isFinite(damage) ? damage * (1 + applicableDamageBonus / 100) : null;
+  var totalCritChance=Math.min(100,Math.max(0,(Number(display.critical_hit_chance_percent)||0)+applicableCritBonus));
+  var critMultiplier=1.5+(profile.critDamage||0)/100;
+  var expectedDamage=adjustedDamage===null ? null : adjustedDamage*(1+totalCritChance/100*(critMultiplier-1));
+  if (firingOutput !== null) firingOutput *= (1 + (profile.fireRate || 0) / 100) * (1 + applicableDamageBonus / 100);
+  var options = '';
+  for (var index = 0; index <= maximum; index++) {
+    options += '<option value="' + index + '"' + (index === level ? ' selected' : '') + '>+' + index + '</option>';
+  }
+  var cards = '<div><div class="r2-weapon-calc-value">' + (Number.isFinite(damage) ? formatDisplayNumber(damage, 2) : 'N/A') + '</div><div class="r2-weapon-calc-label">Weapon damage</div></div>' +
+    '<div><div class="r2-weapon-calc-value">' + (adjustedDamage !== null ? formatDisplayNumber(adjustedDamage, 2) : 'N/A') + '</div><div class="r2-weapon-calc-label">Build-adjusted hit</div></div>' +
+    '<div><div class="r2-weapon-calc-value">' + (expectedDamage !== null ? formatDisplayNumber(expectedDamage, 2) : 'N/A') + '</div><div class="r2-weapon-calc-label">Average hit including criticals</div></div>';
+  if (firingOutput !== null && firingOutput > 0 && item.type !== 'melee') {
+    cards += '<div><div class="r2-weapon-calc-value">' + formatDisplayNumber(firingOutput, 2) + '</div><div class="r2-weapon-calc-label">Ideal burst output</div></div>';
+  }
+  var details = [];
+  if (Number.isFinite(Number(display.rounds_per_second))) details.push(formatDisplayNumber(display.rounds_per_second, 2) + ' rounds/sec');
+  details.push(activeWeaponLane(profile,item) + ' damage · +' + formatDisplayNumber(applicableDamageBonus,1) + '% applicable build damage');
+  if (Number.isFinite(Number(display.critical_hit_chance_percent))) details.push(formatDisplayNumber(totalCritChance, 1) + '% critical chance · ' + formatDisplayNumber(critMultiplier,2) + '× critical damage');
+  if (Number.isFinite(Number(display.weak_spot_damage_bonus_percent))) details.push('+' + formatDisplayNumber(display.weak_spot_damage_bonus_percent, 1) + '% weakspot');
+  if (Number.isFinite(Number(display.magazine))) details.push(formatDisplayNumber(display.magazine) + ' magazine');
+  target.innerHTML = '<label class="block text-[9px] uppercase tracking-wide text-neutral-500">Upgrade level' +
+    '<select data-combobox class="sl-search-input mt-1" data-csp-change="setWeaponLevel(\'' + slot + '\',this.value)">' + options + '</select></label>' +
+    '<div class="r2-weapon-calc-grid mt-2">' + cards + '</div>' +
+    (details.length ? '<div class="r2-weapon-calc-meta">' + details.map(escapeHtml).join(' · ') + '</div>' : '') +
+    ((selected.mod || selected.mutator) ? '<div class="r2-linked-effects">' + itemStatText(selected.mod, level, profile) + itemStatText(selected.mutator, level, profile) + '</div>' : '');
+}
+
+function weaponComparisonLevel(item, equipped, mode) {
+  var maximum = Number(item.max_upgrade_level) || 0;
+  if (mode === 'maximum') return maximum;
+  if (mode === 'base' || !equipped || !equipped.weapon) return 0;
+  var sourceMax = Number(equipped.weapon.max_upgrade_level) || 1;
+  return Math.max(0, Math.min(maximum, Math.round((Number(equipped.level) || 0) / sourceMax * maximum)));
+}
+
+function damageStatKind(key, slot) {
+  var compact = String(key || '').replace(/[^a-z]/gi, '').toLowerCase();
+  if (compact.indexOf('incoming') >= 0 || compact.indexOf('reduction') >= 0 || compact.indexOf('taken') >= 0 || compact.indexOf('friendlyfire') >= 0) return '';
+  var meleeOnly = compact.indexOf('melee') >= 0;
+  var rangedOnly = compact.indexOf('ranged') >= 0;
+  if ((meleeOnly && slot !== 'melee') || (rangedOnly && slot === 'melee')) return '';
+  if (compact.indexOf('mod') >= 0 && compact.indexOf('crit') >= 0 && compact.indexOf('chance') >= 0) return 'mod_crit_chance';
+  if (compact.indexOf('skill') >= 0 && compact.indexOf('crit') >= 0 && compact.indexOf('chance') >= 0) return 'skill_crit_chance';
+  if (compact.indexOf('elemental') >= 0 && compact.indexOf('crit') >= 0 && compact.indexOf('chance') >= 0) return 'elemental_crit_chance';
+  if (meleeOnly && compact.indexOf('crit') >= 0 && compact.indexOf('chance') >= 0) return 'crit_chance';
+  if (rangedOnly && compact.indexOf('crit') >= 0 && compact.indexOf('chance') >= 0) return 'crit_chance';
+  if (meleeOnly && compact.indexOf('crit') >= 0 && compact.indexOf('damage') >= 0) return 'crit_damage';
+  if (rangedOnly && compact.indexOf('crit') >= 0 && compact.indexOf('damage') >= 0) return 'crit_damage';
+  if (compact.indexOf('fireratemod') >= 0 || compact.indexOf('firespeedmod') >= 0 || compact === 'rangedfirerate') return slot === 'melee' ? '' : 'fire_rate';
+  if (compact.indexOf('weakspot') >= 0 && compact.indexOf('damage') >= 0) return 'weakspot';
+  if (compact.indexOf('crit') >= 0 && compact.indexOf('chance') >= 0) return 'crit_chance';
+  if (compact.indexOf('crit') >= 0 && compact.indexOf('damage') >= 0) return 'crit_damage';
+  if (compact.indexOf('moddamage') >= 0 || compact === 'skillmoddamagebonus') return 'mod_damage';
+  if (compact.indexOf('skilldamage') >= 0) return 'skill_damage';
+  if (compact.indexOf('statuseffectdamage') >= 0 || compact.indexOf('statusdamage') >= 0) return 'status_damage';
+  if (compact.indexOf('explosivedamage') >= 0 || compact === 'exlosiondamagepercent') return 'explosive_damage';
+  if (compact.indexOf('elementaldamage') >= 0) return 'elemental_damage';
+  if (compact.indexOf('firedamage') >= 0 && compact !== 'firedamage') return 'fire_damage';
+  if (compact.indexOf('shockdamage') >= 0 && compact !== 'shockdamage') return 'shock_damage';
+  if (compact.indexOf('aciddamage') >= 0 && compact !== 'aciddamage') return 'acid_damage';
+  var generic = ['damagemod','damagebuff','damagebuffpercentage','damageincreasepercentage','damageincreasemod','weapondamage','weapondamagemod','alldamagemod'];
+  if (generic.indexOf(compact) >= 0) return 'damage';
+  if (slot === 'melee' && ['meleedamage','meleedamagemod','meleedamagebuff'].indexOf(compact) >= 0) return 'damage';
+  if (slot !== 'melee' && ['rangeddamage','rangeddamagemod','rangeddamagebuff','rangeddamagebonus'].indexOf(compact) >= 0) return 'damage';
+  return '';
+}
+
+function collectDamageEffects(slot, candidateWeapon) {
+  var effects = [];
+  function add(label, sourceId, kind, value, conditional, detail) {
+    value = Number(value);
+    if (!kind || !Number.isFinite(value) || value === 0) return;
+    effects.push({id:String(sourceId)+'|'+kind,label:label,kind:kind,value:value,conditional:!!conditional,detail:detail || ''});
+  }
+  function addItem(item, sourceLabel, conditional, scale, progressionLevel) {
+    if (!item) return;
+    ((item.stats || [])).forEach(function(stat) {
+      if (String(stat.key || '').replace(/[^a-z]/gi,'').toLowerCase().indexOf('perlevel') >= 0) return;
+      var kind = damageStatKind(stat.key, slot);
+      if (!kind) return;
+      var statConditional = conditional;
+      var statKey = String(stat.key || '').replace(/[^a-z]/gi,'').toLowerCase();
+      if (sourceLabel === 'Amulet' && statKey === 'damagemod') statConditional = false;
+      if (/inc$|perstatus|relicuse|onhit|onkill|below|above/.test(statKey)) statConditional = true;
+      add(sourceLabel + ' · ' + item.name, item.source_id + '|' + stat.key, kind, Number(stat.value) * (scale == null ? 1 : scale), statConditional, stat.label);
+    });
+    if (progressionLevel) ((item.stats || [])).forEach(function(stat) {
+      var compact=String(stat.key||'').replace(/[^a-z]/gi,'').toLowerCase(), kind='';
+      if (compact==='damagemodperlevel' || compact==='maxdamagebonusperlevel') kind='damage';
+      if (slot!=='melee' && compact==='rangeddamagemodperlevel') kind='damage';
+      if (slot==='melee' && compact==='meleedamagemodperlevel') kind='damage';
+      if (compact==='critchanceperlevel') kind='crit_chance';
+      if (kind) add(sourceLabel+' · '+item.name,item.source_id+'|'+stat.key,kind,Number(stat.value)*progressionLevel,true,stat.label+' × level '+progressionLevel);
+    });
+  }
+  BUILD.rings.forEach(function(item){
+    if (item && item.internal_name === 'Ring_PanMageSigil') {
+      for (var statusIndex=1; statusIndex<=5; statusIndex++) add('Ring · '+item.name+' · status '+statusIndex,item.source_id+'|status_'+statusIndex,'damage',itemStatValue(item,'DamageBonusPerStatusEffect'),true,'One unique negative status on target');
+      return;
+    }
+    addItem(item, 'Ring', itemStatValue(item,'Duration') !== -1);
+  });
+  addItem(BUILD.amulet, 'Amulet', itemStatValue(BUILD.amulet,'Duration') !== -1);
+  addItem(BUILD.relic, 'Relic', true);
+  Object.keys(BUILD.armor || {}).forEach(function(slotName){ addItem(BUILD.armor[slotName], 'Armor', false); });
+  addItem(BUILD.skills.primary, 'Primary skill', true);
+  addItem(BUILD.skills.secondary, 'Secondary skill', true);
+  var weapon = BUILD.weapons[slot] || {};
+  var candidateMod = weapon.mod;
+  if (candidateWeapon) {
+    var candidateFixedMod = fixedModForWeapon(candidateWeapon);
+    candidateMod = candidateFixedMod || (weapon.mod && !weapon.mod.is_fixed ? weapon.mod : null);
+  }
+  addItem(candidateMod, 'Weapon mod', true);
+  addItem(weapon.mutator, 'Mutator', true);
+  BUILD.fragments.forEach(function(item) {
+    if (!item) return;
+    var kind = damageStatKind(item.stat_key || item.name, slot);
+    add('Relic Fragment · ' + item.name, item.source_id, kind, item.effect_value, false, 'Mythic value from installed data');
+  });
+  Object.keys(BUILD.traits || {}).forEach(function(id) {
+    var item = ALL.traits.find(function(row){return String(row.id)===String(id);});
+    if (!item) return;
+    var rank=Number(BUILD.traits[id])||0, maximum=Number(item.max_points)||10;
+    addItem(item, 'Trait rank '+rank, false, maximum ? rank/maximum : 0);
+  });
+  ['primary','secondary'].forEach(function(archSlot) {
+    var arch=BUILD.archetypes[archSlot], level=Number(BUILD.archetype_levels[archSlot])||0;
+    if (!arch) return;
+    (arch.perks || []).filter(function(perk){return perkActiveInSlot(perk, archSlot, level);}).forEach(function(perk){
+      var label=arch.name+' perk · '+perk.name;
+      if (perk.perk_type === 'prime') {
+        if (perk.internal_name === 'PrimePerk_Vile') {
+          add(label,perk.source_id+'|StatusEffectDamageTaken','status_target_multiplier',1+(itemStatValue(perk,'StatusEffectDamageTaken')||0)/100,false,'Applies to Status Effect damage against infected targets');
+        }
+        if (perk.internal_name === 'Perk_ShadowNEW') {
+          var shadowIndex=level>=10 ? 2 : (level>=5 ? 1 : 0);
+          add(label,perk.source_id+'|DamageMod0-5-10['+shadowIndex+']','damage',itemStatValue(perk,'DamageMod0-5-10['+shadowIndex+']'),true,'After an Invader Skill leaves a decoy');
+        }
+        return;
+      }
+      if (perk.internal_name==='Perk_LiquidCourage') {
+        add(label,perk.source_id+'|DamageMod','damage',(itemStatValue(perk,'DamageMod')||0)*level,false,'All damage × Alchemist level '+level);
+        if (level>=6) add(label,perk.source_id+'|CritChanceMod','crit_chance',itemStatValue(perk,'CritChanceMod'),false,'Unlocked at Alchemist level 6');
+        return;
+      }
+      if (perk.internal_name==='Perk_Amplify') {
+        add(label,perk.source_id+'|DamageModPerLevel','mod_damage',(itemStatValue(perk,'DamageModPerLevel')||0)*level,false,'Mod damage × Archon level '+level);
+        if (level>=6) add(label,perk.source_id+'|CritChanceMod','mod_crit_chance',itemStatValue(perk,'CritChanceMod'),false,'Mod Critical Chance at Archon level 6');
+        return;
+      }
+      if (perk.internal_name==='Perk_CloseQuarters') {
+        add(label,perk.source_id+'|MaxDamageBonusPerLevel','damage',(itemStatValue(perk,'MaxDamageBonusPerLevel')||0)*level,true,'Maximum close-range bonus × Challenger level '+level);
+        if (level>=6) add(label,perk.source_id+'|CritChanceBonus','crit_chance',itemStatValue(perk,'CritChanceBonus'),true,'Target must be in Close Quarters range');
+        return;
+      }
+      if (perk.internal_name==='Perk_Metalworker') {
+        add(label,perk.source_id+'|DamageModInc','skill_damage',(itemStatValue(perk,'DamageModInc')||0)*level,false,'Engineer Skill damage × level '+level);
+        if (level>=6) add(label,perk.source_id+'|SkillCritChance','skill_crit_chance',itemStatValue(perk,'SkillCritChance'),false,'Engineer Skill Critical Chance');
+        return;
+      }
+      if (perk.internal_name==='Perk_Scavenger') {
+        for (var scavengerStack=1;scavengerStack<=5;scavengerStack++) add(label+' · stack '+scavengerStack,perk.source_id+'|stack_'+scavengerStack,'damage',(itemStatValue(perk,'DamageBonusPerStack')||0)*level,true,'One active Scavenger stack');
+        if (level>=6) add(label,perk.source_id+'|CritChance','crit_chance',itemStatValue(perk,'CritChance'),true,'Active Scavenger buff');
+        return;
+      }
+      if (perk.internal_name==='Perk_SwiftShot') {
+        if (slot!=='melee') add(label,perk.source_id+'|DamageMod','damage',(itemStatValue(perk,'DamageMod')||0)*level,false,'Ranged damage × Gunslinger level '+level);
+        if (slot!=='melee') add(label,perk.source_id+'|FireSpeedMod','fire_rate',(itemStatValue(perk,'FireSpeedMod')||0)*level,false,'Fire rate × Gunslinger level '+level);
+        if (slot!=='melee' && level>=6) add(label,perk.source_id+'|CritChanceMod','crit_chance',itemStatValue(perk,'CritChanceMod'),false,'Unlocked at Gunslinger level 6');
+        return;
+      }
+      if (perk.internal_name==='Perk_PackHunter') {
+        add(label,perk.source_id+'|DamageMod','damage',(itemStatValue(perk,'DamageMod')||0)*level,true,'Companion must be within range');
+        if (level>=6) add(label,perk.source_id+'|CritChanceMod','crit_chance',itemStatValue(perk,'CritChanceMod'),true,'Companion must be within range');
+        return;
+      }
+      if (perk.internal_name==='Perk_Deadeye') {
+        if (slot!=='melee') add(label,perk.source_id+'|DamageMod','damage',(itemStatValue(perk,'DamageMod')||0)*level,false,'Ranged damage × Hunter level '+level);
+        if (slot!=='melee') add(label,perk.source_id+'|WeakspotDamageMod','weakspot',(itemStatValue(perk,'WeakspotDamageMod')||0)*level,false,'Weakspot damage × Hunter level '+level);
+        if (slot!=='melee' && level>=6) add(label,perk.source_id+'|CritChanceMod','crit_chance',itemStatValue(perk,'CritChanceMod'),false,'Unlocked at Hunter level 6');
+        return;
+      }
+      if (perk.internal_name==='Perk_SHARK') {
+        for (var sharkStack=1;sharkStack<=5;sharkStack++) add(label+' · Momentum '+sharkStack,perk.source_id+'|momentum_'+sharkStack,'damage',(itemStatValue(perk,'DamageModPerLevel')||0)*level,true,'One active S.H.A.R.K. Momentum stack');
+        if (level>=6) for (var sharkCrit=1;sharkCrit<=5;sharkCrit++) add(label+' · Momentum '+sharkCrit,perk.source_id+'|momentum_crit_'+sharkCrit,'crit_chance',itemStatValue(perk,'CritChanceMod'),true,'Critical Chance from one Momentum stack');
+        return;
+      }
+      if (perk.internal_name==='Perk_Invigorated') {
+        add(label,perk.source_id+'|DamageModPerLevel','damage',(itemStatValue(perk,'DamageModPerLevel')||0)*level,false,'All damage × Medic level '+level);
+        if (level>=6) add(label,perk.source_id+'|CritMod','crit_chance',itemStatValue(perk,'CritMod'),false,'Unlocked at Medic level 6');
+        return;
+      }
+      if (perk.internal_name==='Perk_Dominator') {
+        add(label,perk.source_id+'|DamageModPerLevel|mod','mod_damage',(itemStatValue(perk,'DamageModPerLevel')||0)*level,true,'Minion must be active');
+        add(label,perk.source_id+'|DamageModPerLevel|skill','skill_damage',(itemStatValue(perk,'DamageModPerLevel')||0)*level,true,'Minion must be active');
+        return;
+      }
+      if (perk.internal_name==='Perk_Galvanize') {
+        add(label,perk.source_id+'|DamageModPerLevel','damage',(itemStatValue(perk,'DamageModPerLevel')||0)*level,false,'All damage × Warden level '+level);
+        if (level>=6) add(label,perk.source_id+'|CritChanceMod','crit_chance',itemStatValue(perk,'CritChanceMod'),false,'Unlocked at Warden level 6');
+        return;
+      }
+      if (perk.internal_name==='Perk_Entranced') {
+        add(label,perk.source_id+'|ElementalDamageBuff','elemental_damage',(itemStatValue(perk,'ElementalDamageBuff')||0)*level,false,'Elemental damage × Invoker level '+level);
+        add(label,perk.source_id+'|SkillDamageBuff','skill_damage',(itemStatValue(perk,'SkillDamageBuff')||0)*level,false,'Skill damage × Invoker level '+level);
+        if (level>=6) add(label,perk.source_id+'|Skill/ElementalCritChanceBuff','elemental_crit_chance',itemStatValue(perk,'Skill/ElementalCritChanceBuff'),false,'Unlocked at Invoker level 6; elemental weapons and Skills only');
+        return;
+      }
+      if (perk.internal_name==='Perk_Wrath') {
+        add(label,perk.source_id+'|DamageModPerLevel','damage',(itemStatValue(perk,'DamageModPerLevel')||0)*level,true,'Target must have a Negative Status Effect · Ritualist level '+level);
+        if (level>=6) add(label,perk.source_id+'|BaseCritChanceMod','crit_chance',itemStatValue(perk,'BaseCritChanceMod'),true,'Target must have a Negative Status Effect · unlocked at Ritualist level 6');
+        return;
+      }
+      if (perk.internal_name==='Perk_Terrify') return;
+      addItem(perk, arch.name+' perk', true, 1, level);
+    });
+  });
+  if (ALL.prisms && BUILD.prism) {
+    (BUILD.prism.segments || []).forEach(function(id) {
+      var segment=(ALL.prisms.segments||[]).find(function(row){return row.id===id;});
+      if (!segment) return;
+      var level=Number((BUILD.prism.segment_levels||{})[id])||1;
+      var recipe=(ALL.prisms.fusions||[]).find(function(row){return row.id===id || row.id===segment.display_name;});
+      if (recipe) Object.keys(recipe.level_values||{}).filter(function(key){return key.slice(-4)!=='_inc';}).forEach(function(key){
+        var kind=damageStatKind(key,slot), base=Number(recipe.level_values[key]), inc=Number(recipe.level_values[key+'_inc'])||0;
+        add('Prism · '+segment.display_name, 'prism|'+id+'|'+key, kind, base+inc*(level-1), false, 'Level '+level);
+      });
+      else {
+        var fragment=(ALL.fragments||[]).find(function(row){return row.package === ((segment.class_object||{}).object_path) || row.name===segment.display_name;});
+        var standardValue=standardPrismValue(fragment,level);
+        if (fragment && standardValue!==null) add('Prism · '+segment.display_name, 'prism|'+id, damageStatKind(fragment.stat_key||fragment.name,slot), standardValue, false, 'Level '+level+' installed-data value');
+      }
+    });
+    var legendary=BUILD.prism.legendary;
+    if (legendary==='MasterKiller') add('Prism Legendary · Master Killer','legendary|MasterKiller','weakspot_multiplier',1.35,false,'1.35× weakspot damage');
+    if (legendary==='Brutality') add('Prism Legendary · Brutality','legendary|Brutality','damage',100,false,'All damage dealt +100%');
+    if (legendary==='SharpShooter' && slot!=='melee') add('Prism Legendary · Sharpshooter','legendary|SharpShooter','damage',60,false,'Ranged damage +60%');
+    if (legendary==='JackOfAllTrades') add('Prism Legendary · Jack of all Trades','legendary|JackOfAllTrades','damage',40,false,'All damage +40%');
+    if (legendary==='CriticalSituation') add('Prism Legendary · Critical Situation','legendary|CriticalSituation','crit_chance',35,true,'Only while LIGHT weight');
+    if (legendary==='WreckingBall') add('Prism Legendary · Wrecking Ball','legendary|WreckingBall','explosive_crit_chance',100,false,'Explosive Critical Chance +100%');
+    if (legendary==='PowerFantasy') {
+      add('Prism Legendary · Power Fantasy','legendary|PowerFantasy|chance','explosive_crit_chance',30,false,'Explosive Critical Chance +30%');
+      add('Prism Legendary · Power Fantasy','legendary|PowerFantasy|damage','explosive_crit_damage',30,false,'Explosive Critical Damage +30%');
+    }
+    if (legendary==='Sadistic') add('Prism Legendary · Sadistic','legendary|Sadistic','status_expected_multiplier',1.5,false,'50% chance for each Status tick to deal 2× damage');
+  }
+  if (BUILD.context.mode==='boss_rush' && ALL.systems) Object.keys(BUILD.context.boss_rush_upgrades||{}).forEach(function(id){
+    var row=((ALL.systems.boss_rush||{}).upgrades||[]).find(function(x){return x.id===id;});
+    if (!row || row.kind!=='stat') return;
+    var level=Number(BUILD.context.boss_rush_upgrades[id])||0, inputs=row.inputs||{}, value=Number(inputs.stat_mod)||0;
+    value += Math.max(0,level-1)*(Number(inputs.stat_inc_per_level)||0);
+    add('Boss Rush · '+row.name,'bossrush|'+id,damageStatKind(inputs.stat,slot),value,false,'Level '+level);
+  });
+  return effects;
+}
+
+function damageProfile(slot, candidateWeapon) {
+  var effects=collectDamageEffects(slot, candidateWeapon), active=effects.filter(function(effect){
+    return !effect.conditional || effects.some(function(peer){return peer.conditional&&peer.label===effect.label&&BUILD.damage_effects[peer.id];});
+  });
+  function sum(kind){return active.filter(function(effect){return effect.kind===kind;}).reduce(function(total,effect){return total+effect.value;},0);}
+  var multipliers=active.filter(function(effect){return effect.kind==='weakspot_multiplier';}).reduce(function(total,effect){return total*effect.value;},1);
+  var statusExpectedMultiplier=active.filter(function(effect){return effect.kind==='status_expected_multiplier';}).reduce(function(total,effect){return total*effect.value;},1);
+  var statusTargetMultiplier=active.filter(function(effect){return effect.kind==='status_target_multiplier';}).reduce(function(total,effect){return total*effect.value;},1);
+  return {slot:slot,effects:effects,active:active,damage:sum('damage'),weakspot:sum('weakspot'),critChance:sum('crit_chance'),elementalCritChance:sum('elemental_crit_chance'),critDamage:sum('crit_damage'),modCritChance:sum('mod_crit_chance'),skillCritChance:sum('skill_crit_chance'),modDamage:sum('mod_damage'),skillDamage:sum('skill_damage'),statusDamage:sum('status_damage'),statusTargetMultiplier:statusTargetMultiplier,statusExpectedMultiplier:statusExpectedMultiplier,explosiveDamage:sum('explosive_damage'),explosiveCritChance:sum('explosive_crit_chance'),explosiveCritDamage:sum('explosive_crit_damage'),elementalDamage:sum('elemental_damage'),fireDamage:sum('fire_damage'),shockDamage:sum('shock_damage'),acidDamage:sum('acid_damage'),fireRate:sum('fire_rate'),weakspotMultiplier:multipliers};
+}
+
+function activeWeaponLane(profile, item) {
+  var lane=inferredResistanceLane(item), slot=(profile||{}).slot;
+  if (!slot || !item || item.fixed_mod_source_id || slot==='melee') return lane;
+  var mod=((BUILD.weapons||{})[slot]||{}).mod;
+  var active=mod && Object.keys(BUILD.damage_effects||{}).some(function(id){return id.indexOf(mod.source_id+'|')===0 && BUILD.damage_effects[id];});
+  if (!active) return lane;
+  var internal=String(mod.internal_name||'').replace(/[^a-z0-9]/gi,'').toLowerCase();
+  if (internal==='modoverflow') return 'Shock';
+  if (internal.indexOf('hotshot')>=0) return 'Fire';
+  if (internal.indexOf('corrosiverounds')>=0 || internal.indexOf('abrasiverounds')>=0) return 'Acid';
+  return lane;
+}
+
+function activeAmmoInfusionForProfile(profile, item) {
+  var slot=(profile||{}).slot;
+  if (!slot || !item || item.fixed_mod_source_id || slot==='melee') return false;
+  var mod=((BUILD.weapons||{})[slot]||{}).mod;
+  var active=mod && Object.keys(BUILD.damage_effects||{}).some(function(id){return id.indexOf(mod.source_id+'|')===0 && BUILD.damage_effects[id];});
+  var internal=active ? String(mod.internal_name||'').replace(/[^a-z0-9]/gi,'').toLowerCase() : '';
+  return /^(modoverflow|modhotshot|modcorrosiverounds|modabrasiverounds)$/.test(internal);
+}
+
+function applicableWeaponDamageBonus(profile, item) {
+  var lane=activeWeaponLane(profile,item), value=profile.damage || 0;
+  if (lane!=='Physical') value += profile.elementalDamage || 0;
+  if (activeAmmoInfusionForProfile(profile,item)) value += profile.modDamage || 0;
+  if (lane==='Fire') value += profile.fireDamage || 0;
+  if (lane==='Shock') value += profile.shockDamage || 0;
+  if (lane==='Acid') value += profile.acidDamage || 0;
+  return value;
+}
+
+function applicableWeaponCritBonus(profile, item) {
+  return (profile.critChance || 0) + (activeWeaponLane(profile,item)!=='Physical' ? (profile.elementalCritChance || 0) : 0);
+}
+
+function weaponDamageBonusBreakdown(profile, item) {
+  var lane=activeWeaponLane(profile,item), rows=[];
+  if (profile.damage) rows.push('all/ranged +'+formatDisplayNumber(profile.damage,1)+'%');
+  if (lane!=='Physical' && profile.elementalDamage) rows.push('elemental +'+formatDisplayNumber(profile.elementalDamage,1)+'%');
+  if (activeAmmoInfusionForProfile(profile,item) && profile.modDamage) rows.push('mod +'+formatDisplayNumber(profile.modDamage,1)+'%');
+  if (lane==='Fire' && profile.fireDamage) rows.push('fire +'+formatDisplayNumber(profile.fireDamage,1)+'%');
+  if (lane==='Shock' && profile.shockDamage) rows.push('shock +'+formatDisplayNumber(profile.shockDamage,1)+'%');
+  if (lane==='Acid' && profile.acidDamage) rows.push('acid +'+formatDisplayNumber(profile.acidDamage,1)+'%');
+  return rows.length ? rows.join(' · ') : 'no applicable build damage bonus';
+}
+
+function combinedBossResistance(defenses, item, profile) {
+  var lane=activeWeaponLane(profile,item);
+  return (Number(defenses.AllResistance)||0)+(Number(defenses[lane+'Resistance'])||0);
+}
+
+function weaponComparisonValue(item, row, metric, profile, defenses) {
+  var damage = row && Number.isFinite(Number(row.damage)) ? Number(row.damage) : Number((item.display_stats || {}).damage) || 0;
+  var damageBonus=applicableWeaponDamageBonus(profile,item), adjusted=damage*(1+damageBonus/100);
+  var mitigation=Math.max(0,1-combinedBossResistance(defenses||{},item,profile)/100);
+  if (metric === 'after_defense') return adjusted*mitigation;
+  if (metric === 'output' || metric === 'output_after_defense') {
+    var rate=Number((item.display_stats||{}).rounds_per_second)||0;
+    var output=damage*rate*(1+(profile.fireRate||0)/100)*(1+damageBonus/100);
+    return metric === 'output_after_defense' ? output*mitigation : output;
+  }
+  if (metric === 'weakspot') return adjusted * (1 + ((Number((item.display_stats || {}).weak_spot_damage_bonus_percent) || 0)+(profile.weakspot||0)) / 100) * (profile.weakspotMultiplier || 1);
+  return adjusted;
+}
+
+function inferredResistanceLane(item) {
+  var published=String(item.damage_lane || '').toLowerCase();
+  if (published==='fire') return 'Fire';
+  if (published==='shock') return 'Shock';
+  if (published==='acid') return 'Acid';
+  if (published==='physical') return 'Physical';
+  var text = String(item.damage_type || '').toLowerCase().replace(/friendly[\s_-]*fire(?:[\s_-]*enabled)?/g,' ');
+  if (/(^|[^a-z0-9])(acid|corroded|corrosive)($|[^a-z0-9])/.test(text)) return 'Acid';
+  if (/(^|[^a-z0-9])(shock|overload)($|[^a-z0-9])/.test(text)) return 'Shock';
+  if (/(^|[^a-z0-9])(fire|burn)($|[^a-z0-9])/.test(text)) return 'Fire';
+  return 'Physical';
+}
+
+function normalizedUnrealPackage(value) {
+  return String(value || '').replace(/\.\d+$/, '');
+}
+
+function fixedModForWeapon(weapon) {
+  if (!weapon) return null;
+  return (ALL.mods || []).find(function(mod) {
+    return (weapon.fixed_mod_source_id && mod.source_id === weapon.fixed_mod_source_id)
+      || (weapon.mod_id && String(mod.id) === String(weapon.mod_id))
+      || (weapon.mod_path && normalizedUnrealPackage(mod.package) === normalizedUnrealPackage(weapon.mod_path));
+  }) || null;
+}
+
+function applyWeaponModRules(slot, weapon, requestedMod) {
+  var fixedMod = fixedModForWeapon(weapon);
+  if (fixedMod) {
+    BUILD.weapons[slot].mod = fixedMod;
+    renderModSlot(slot, fixedMod, true, false);
+    return;
+  }
+  if (!weapon || weapon.type === 'melee') {
+    BUILD.weapons[slot].mod = null;
+    renderModSlot(slot, null, !!weapon, weapon && weapon.type === 'melee');
+    return;
+  }
+  var equippable = requestedMod && !requestedMod.is_fixed && requestedMod.is_equippable !== false ? requestedMod : null;
+  BUILD.weapons[slot].mod = equippable;
+  renderModSlot(slot, equippable, false, false);
+}
+
+function equipComparedWeapon(slot, sourceId, level) {
+  var item = (ALL.weapons || []).find(function(row){ return row.source_id === sourceId; });
+  if (!item || !BUILD.weapons[slot]) return;
+  BUILD.weapons[slot].weapon = item;
+  BUILD.weapons[slot].level = Math.max(0, Math.min(Number(item.max_upgrade_level) || 0, Number(level) || 0));
+  renderSlot('slot-weapon-' + slot, item);
+  applyWeaponModRules(slot, item, null);
+  updateStats();
+}
+
+function renderWeaponComparison() {
+  var target = document.getElementById('weapon-compare-results');
+  if (!target || !_dataReady) return;
+  var slot = (document.getElementById('compare-slot') || {}).value || 'main';
+  var type = {main:'long gun',secondary:'hand gun',melee:'melee'}[slot];
+  var mode = (document.getElementById('compare-upgrade') || {}).value || 'equal';
+  var metric = (document.getElementById('compare-metric') || {}).value || 'damage';
+  var query = String((document.getElementById('compare-search') || {}).value || '').trim().toLowerCase();
+  var equipped = BUILD.weapons[slot];
+  var profile = damageProfile(slot);
+  var boss = (ALL.bosses || []).find(function(row){ return row.source_id === BUILD.context.boss_source_id; });
+  var defenses = (boss || {}).base_defenses || {};
+  var rows = (ALL.weapons || []).filter(function(item){ return item.type === type && (!query || item.name.toLowerCase().indexOf(query) >= 0); }).map(function(item) {
+    var level = weaponComparisonLevel(item, equipped, mode), levelRow = weaponLevelRow(item, level), candidateProfile=damageProfile(slot,item);
+    return {item:item, level:level, row:levelRow, profile:candidateProfile, value:weaponComparisonValue(item, levelRow, metric, candidateProfile, defenses)};
+  }).filter(function(row){ return Number.isFinite(row.value) && row.value > 0; });
+  rows.sort(function(a,b){ return b.value-a.value || a.item.name.localeCompare(b.item.name); });
+  var equippedRow=rows.find(function(row){return equipped&&equipped.weapon&&row.item.source_id===equipped.weapon.source_id;});
+  if (equippedRow) rows=[equippedRow].concat(rows.filter(function(row){return row!==equippedRow;}));
+  renderDamageScenario(profile);
+  var note = document.getElementById('weapon-compare-note');
+  if (note) note.innerHTML = 'The equipped weapon is pinned first as the baseline. Alternatives use equivalent upgrade progress and each weapon\'s extracted damage lane, so elemental and type-specific bonuses apply only where valid.' + (boss ? ' Choose an <strong class="text-purple-200">after boss defenses</strong> metric to include ' + escapeHtml(boss.name) + '\'s listed resistance; this remains an estimate until native mitigation order and rounding are validated.' : ' Select a boss to add resistance-aware metrics.');
+  var alternativeRank=0;
+  target.innerHTML = rows.slice(0, 21).map(function(result) {
+    var item=result.item, display=item.display_stats || {}, lane=inferredResistanceLane(item), resistance=defenses[lane+'Resistance'];
+    var selected = equipped && equipped.weapon && equipped.weapon.source_id === item.source_id;
+    if (!selected) alternativeRank++;
+    var applicableBonus=applicableWeaponDamageBonus(result.profile,item), combinedResistance=combinedBossResistance(defenses,item);
+    var context = [formatDisplayNumber((display.critical_hit_chance_percent || 0)+applicableWeaponCritBonus(result.profile,item),1)+'% crit', '+'+formatDisplayNumber((display.weak_spot_damage_bonus_percent || 0)+result.profile.weakspot,1)+'% weakspot', weaponDamageBonusBreakdown(result.profile,item)+' = +'+formatDisplayNumber(applicableBonus,1)+'% applicable'];
+    var metricCopy=metric==='output'?'ideal burst output':metric==='output_after_defense'?'ideal burst output after defenses':metric==='after_defense'?'estimated hit after defenses':metric==='weakspot'?'weakspot hit before defenses':'damage before defenses';
+    return '<div class="r2-compare-row' + (selected ? ' bg-purple-950/20' : '') + '"><div><div class="r2-compare-rank">' + (selected ? 'Equipped baseline' : '#'+alternativeRank) + '</div><div class="r2-compare-name">' + escapeHtml(item.name) + '</div><div class="r2-compare-sub">' + escapeHtml(item.type) + ' · +' + result.level + '</div></div><div><div class="r2-compare-value">' + formatDisplayNumber(result.value,2) + '</div><div class="r2-compare-sub">' + metricCopy + '</div></div><div><div class="text-white text-xs font-bold">' + escapeHtml(lane) + '</div><div class="r2-compare-sub">' + (boss ? formatDisplayNumber(combinedResistance,1)+'% combined boss resistance' : 'damage lane') + '</div></div><div class="r2-compare-context"><div class="r2-compare-sub">' + context.map(escapeHtml).join(' · ') + '</div>' + (selected ? '<div class="r2-linked-effects">' + itemStatText(equipped.mod, result.level, result.profile) + itemStatText(equipped.mutator, result.level, result.profile) + '</div>' : '<button type="button" class="mt-2 rounded border border-purple-700 px-2 py-1 text-[10px] font-bold text-purple-200 hover:bg-purple-950/50" data-csp-click="equipComparedWeapon(\'' + slot + '\',\'' + escapeHtml(item.source_id) + '\',' + result.level + ')">Equip at +' + result.level + '</button>') + '</div></div>';
+  }).join('') || '<div class="p-4 text-sm text-neutral-500">No matching weapons with validated values.</div>';
+}
+
+function renderDamageScenario(profile) {
+  var summary=document.getElementById('damage-calculation-summary');
+  if (summary) summary.innerHTML = [
+    [formatDisplayNumber(profile.damage,2)+'%','Active damage bonus'],
+    ['+'+formatDisplayNumber(profile.weakspot,2)+'% · '+formatDisplayNumber(profile.weakspotMultiplier,2)+'×','Weakspot modifiers'],
+    [formatDisplayNumber(profile.critChance,2)+'%','Critical chance bonus'],
+    [formatDisplayNumber(profile.critDamage,2)+'%','Critical damage bonus'],
+    [formatDisplayNumber(profile.fireRate,2)+'%','Ranged fire-rate bonus'],
+    [formatDisplayNumber(profile.elementalDamage,2)+'%','Elemental damage bonus'],
+    [formatDisplayNumber(profile.elementalCritChance,2)+'%','Elemental critical chance'],
+    [formatDisplayNumber(profile.modDamage,2)+'%','Mod damage bonus'],
+    [formatDisplayNumber(profile.skillDamage,2)+'%','Skill damage bonus'],
+    [formatDisplayNumber(profile.statusDamage,2)+'%','Status damage bonus'],
+    [formatDisplayNumber(profile.statusTargetMultiplier,2)+'×','Status target multiplier'],
+    [formatDisplayNumber(profile.statusExpectedMultiplier,2)+'×','Expected Status tick multiplier'],
+    [formatDisplayNumber(profile.explosiveDamage,2)+'%','Explosive damage bonus'],
+    [String(profile.active.length),'Active damage inputs']
+  ].map(function(row){return '<div class="r2-build-metric"><strong>'+escapeHtml(row[0])+'</strong><span>'+escapeHtml(row[1])+'</span></div>';}).join('');
+  var target=document.getElementById('damage-effect-toggles');
+  if (!target) return;
+  function grouped(rows) {
+    var groups=[];
+    rows.forEach(function(effect){var group=groups.find(function(row){return row.label===effect.label;});if(group)group.effects.push(effect);else groups.push({label:effect.label,effects:[effect]});});
+    return groups;
+  }
+  function effectSummary(group) {
+    var labels={damage:'damage',crit_chance:'critical chance',elemental_damage:'elemental damage',elemental_crit_chance:'elemental critical chance',skill_damage:'skill damage',skill_crit_chance:'skill critical chance',mod_damage:'mod damage',mod_crit_chance:'mod critical chance',status_damage:'status damage',status_target_multiplier:'Status target damage',status_expected_multiplier:'expected Status tick damage',explosive_damage:'explosive damage',explosive_crit_chance:'explosive critical chance',explosive_crit_damage:'explosive critical damage',weakspot:'weakspot damage'};
+    return group.effects.map(function(effect){var multiplier=effect.kind==='weakspot_multiplier'||effect.kind==='status_target_multiplier'||effect.kind==='status_expected_multiplier';return formatDisplayNumber(effect.value,2)+(multiplier?'×':'%')+' '+(labels[effect.kind]||effect.detail||effect.kind);}).join(' · ');
+  }
+  var conditional=grouped(profile.effects.filter(function(effect){return effect.conditional;}));
+  var permanent=grouped(profile.effects.filter(function(effect){return !effect.conditional;}));
+  var html='';
+  permanent.forEach(function(group){html += '<div class="r2-effect-toggle"><span class="text-emerald-400">✓</span><span><strong>'+escapeHtml(group.label)+'</strong><br>'+escapeHtml(effectSummary(group))+' · always active'+(group.effects[0].detail?' · '+escapeHtml(group.effects[0].detail):'')+'</span></div>';});
+  conditional.forEach(function(group,index){var checked=group.effects.some(function(effect){return BUILD.damage_effects[effect.id];});html += '<label class="r2-effect-toggle"><input type="checkbox" data-damage-effect-index="'+index+'"'+(checked?' checked':'')+'><span><strong>'+escapeHtml(group.label)+'</strong><br>'+escapeHtml(effectSummary(group))+' · conditional'+(group.effects[0].detail?' · '+escapeHtml(group.effects[0].detail):'')+'</span></label>';});
+  target.innerHTML=html || '<div class="text-[10px] text-neutral-600">Equip damage-changing gear to populate this scenario.</div>';
+  target.querySelectorAll('[data-damage-effect-index]').forEach(function(input){input.addEventListener('change',function(){var group=conditional[Number(input.dataset.damageEffectIndex)];if(!group)return;group.effects.forEach(function(effect){BUILD.damage_effects[effect.id]=input.checked;});renderWeaponCalculations();});});
 }
 
 // ── Picker ───────────────────────────────────────────────────────────────────
@@ -769,7 +2011,16 @@ function openPicker(type, subtype) {
     _pickerCtx = { type: type, subtype: subtype };
     return;
   }
+  if (type === 'mod') {
+    var modWeapon = BUILD.weapons[subtype] ? BUILD.weapons[subtype].weapon : null;
+    if (!modWeapon || modWeapon.type === 'melee' || fixedModForWeapon(modWeapon)) return;
+  }
   _pickerCtx = { type: type, subtype: subtype };
+  document.querySelectorAll('.r2-slot').forEach(function(slot){ slot.setAttribute('aria-expanded', 'false'); });
+  if (document.activeElement && document.activeElement.classList.contains('r2-slot')) {
+    document.activeElement.setAttribute('aria-expanded', 'true');
+    _pickerCtx.trigger = document.activeElement;
+  }
   _typeFilter = '';
   var slotTypeLabels = { main: 'Long Gun', secondary: 'Hand Gun', melee: 'Melee' };
   var weaponLabel = type === 'weapon' ? ' - ' + (slotTypeLabels[subtype] || '') : '';
@@ -782,17 +2033,52 @@ function openPicker(type, subtype) {
     relic: 'Select Relic', fragment: 'Select Fragment',
   };
   document.getElementById('picker-title').textContent = titles[type] || 'Select';
+  document.getElementById('picker-search').hidden = false;
   document.getElementById('picker-search').value = '';
   // No type tabs needed - slots are locked to their type
   var tabs = document.getElementById('picker-tabs');
   tabs.innerHTML = '';
   populatePicker('');
   document.getElementById('r2-picker').classList.add('open');
+  document.getElementById('picker-search').focus();
+}
+
+function openFixedModDetails(weaponSlot) {
+  var selected = BUILD.weapons[weaponSlot] || {};
+  var weapon = selected.weapon;
+  var mod = fixedModForWeapon(weapon);
+  if (!weapon || !mod) return;
+  _pickerCtx = {type:'fixed-mod-detail', subtype:weaponSlot, trigger:document.getElementById('slot-mod-' + weaponSlot)};
+  document.querySelectorAll('.r2-slot').forEach(function(slot){ slot.setAttribute('aria-expanded', 'false'); });
+  if (_pickerCtx.trigger) _pickerCtx.trigger.setAttribute('aria-expanded', 'true');
+  document.getElementById('picker-title').textContent = mod.name + ' · Built-in Mod';
+  document.getElementById('picker-tabs').innerHTML = '';
+  var search = document.getElementById('picker-search');
+  search.value = '';
+  search.hidden = true;
+  var stats = (mod.stats || []).map(function(stat) {
+    return escapeHtml(stat.label) + ' <strong>' + escapeHtml(formatDisplayNumber(stat.value) + (stat.suffix || '')) + '</strong>';
+  }).join(' · ');
+  var image = mod.image_path
+    ? '<img src="' + escapeHtml(mod.image_path) + '" alt="" loading="lazy" data-hide-on-error>'
+    : '<div data-csp-style-68321158899f>&#9632;</div>';
+  document.getElementById('picker-grid').innerHTML = '<article class="r2-picker-item r2-picker-detail">' + image
+    + '<div class="r2-picker-detail-copy"><div class="r2-picker-item-name">' + escapeHtml(mod.name) + '</div>'
+    + '<div class="mt-1 text-xs font-bold text-amber-300">Fixed to ' + escapeHtml(weapon.name) + '</div>'
+    + '<div class="r2-picker-item-description">' + escapeHtml(mod.description || 'No description is available in the installed game data.') + '</div>'
+    + (stats ? '<div class="r2-picker-item-stats">' + stats + '</div>' : '')
+    + '<div class="mt-3 text-xs leading-5 text-neutral-500">This mod is shown for reference and cannot be equipped separately.</div></div></article>';
+  document.getElementById('r2-picker').classList.add('open');
 }
 
 function closePicker(e) {
-  if (!e || e.target === document.getElementById('r2-picker'))
+  if (!e || e.target === document.getElementById('r2-picker')) {
     document.getElementById('r2-picker').classList.remove('open');
+    if (_pickerCtx && _pickerCtx.trigger) {
+      _pickerCtx.trigger.setAttribute('aria-expanded', 'false');
+      _pickerCtx.trigger.focus();
+    }
+  }
 }
 
 function filterPicker(q) { populatePicker(q); }
@@ -802,7 +2088,8 @@ function getPickerItems() {
   if (t === 'archetype') return ALL.archetypes;
   if (t === 'skill') {
     var arch = BUILD.archetypes[_pickerCtx.subtype];
-    return arch ? (arch.skills || []) : [];
+    var level = BUILD.archetype_levels[_pickerCtx.subtype] || 0;
+    return arch ? (arch.skills || []).filter(function(skill){ return getSkillUnlockLevel(arch, skill) <= level; }) : [];
   }
   if (t === 'weapon') {
     var slotTypeMap = { main: 'long gun', secondary: 'hand gun', melee: 'melee' };
@@ -811,10 +2098,10 @@ function getPickerItems() {
   }
   if (t === 'mod') {
     var wep = BUILD.weapons[_pickerCtx.subtype] ? BUILD.weapons[_pickerCtx.subtype].weapon : null;
-    if (!wep) return ALL.mods; // no weapon yet - show all mods
+    if (!wep) return []; // mods cannot exist in a loadout without a weapon
     if (wep.type === 'melee') return []; // melee weapons never accept external mods
-    if (wep.mod_id) return []; // special ranged - locked mod
-    return ALL.mods;
+    if (fixedModForWeapon(wep)) return []; // special ranged - built-in mod
+    return ALL.mods.filter(function(mod) { return !mod.is_fixed && mod.is_equippable !== false; });
   }
   if (t === 'mutator') {
     var isMeleeSlot = (_pickerCtx.subtype === 'melee');
@@ -826,7 +2113,6 @@ function getPickerItems() {
   if (t === 'ring') return ALL.rings;
   if (t === 'amulet') return ALL.amulets;
   if (t === 'relic') return ALL.relics;
-  if (t === 'prism') return ALL.prisms;
   if (t === 'fragment') return ALL.fragments;
   return [];
 }
@@ -841,19 +2127,28 @@ function populatePicker(q) {
   var grid = document.getElementById('picker-grid');
   grid.innerHTML = '';
 
-  var clear = document.createElement('div');
+  var clear = document.createElement('button');
+  clear.type = 'button';
   clear.className = 'r2-picker-item clear-btn';
+  clear.setAttribute('role', 'option');
   clear.innerHTML = '<div data-csp-style-dffa9d4e3570>&#10005;</div><div class="r2-picker-item-name">Clear</div>';
   clear.onclick = function() { selectItem(null); };
   grid.appendChild(clear);
 
   items.forEach(function(item) {
-    var el = document.createElement('div');
+    var el = document.createElement('button');
+    el.type = 'button';
     el.className = 'r2-picker-item';
+    el.setAttribute('role', 'option');
     var img = item.image_path
       ? '<img src="' + escapeHtml(item.image_path) + '" alt="" loading="lazy" data-hide-on-error>'
       : '<div data-csp-style-68321158899f>&#9632;</div>';
-    el.innerHTML = img + '<div class="r2-picker-item-name">' + escapeHtml(item.name) + '</div>';
+    var stats = (item.stats || []).map(function(stat) {
+      return escapeHtml(stat.label) + ' ' + escapeHtml(formatDisplayNumber(stat.value)) + escapeHtml(stat.suffix || '');
+    }).join(' · ');
+    el.innerHTML = img + '<div class="r2-picker-item-name">' + escapeHtml(item.name) + '</div>' +
+      (item.description ? '<div class="r2-picker-item-description">' + escapeHtml(item.description) + '</div>' : '') +
+      (stats ? '<div class="r2-picker-item-stats">' + stats + '</div>' : '');
     el.onclick = function() { selectItem(item); };
     if (item.description) {
       (function(desc) {
@@ -869,57 +2164,41 @@ function populatePicker(q) {
 function selectItem(item) {
   var ctx = _pickerCtx;
   document.getElementById('r2-picker').classList.remove('open');
+  if (ctx && ctx.trigger) ctx.trigger.setAttribute('aria-expanded', 'false');
   if (!ctx) return;
   var t = ctx.type;
 
   if (t === 'archetype') {
-    // Clear old archetype trait if one was set
-    var oldArch = BUILD.archetypes[ctx.subtype];
-    if (oldArch) autoSetArchetypeTrait(oldArch, 0);
-
     BUILD.archetypes[ctx.subtype] = item;
     renderArchSlot('slot-arch-' + ctx.subtype, item, ctx.subtype);
 
-    // Auto-set this archetype's trait to 10 (game auto-assigns at max level)
     if (item) {
-      autoSetArchetypeTrait(item, 10);
-      if (item.skills && item.skills.length) {
-        BUILD.skills[ctx.subtype] = item.skills[0];
-        renderSlot('slot-skill-' + ctx.subtype, item.skills[0]);
+      syncAutomaticTraits();
+      var availableSkills = (item.skills || []).filter(function(skill) {
+        return getSkillUnlockLevel(item, skill) <= BUILD.archetype_levels[ctx.subtype];
+      });
+      if (availableSkills.length) {
+        BUILD.skills[ctx.subtype] = availableSkills[0];
+        renderSlot('slot-skill-' + ctx.subtype, availableSkills[0]);
       }
+    } else {
+      BUILD.skills[ctx.subtype] = null;
+      renderSlot('slot-skill-' + ctx.subtype, null);
+      syncAutomaticTraits();
     }
   } else if (t === 'skill') {
     BUILD.skills[ctx.subtype] = item;
     renderSlot('slot-skill-' + ctx.subtype, item);
   } else if (t === 'weapon') {
     BUILD.weapons[ctx.subtype].weapon = item;
+    BUILD.weapons[ctx.subtype].level = item ? (Number(item.max_upgrade_level) || 0) : 0;
     renderSlot('slot-weapon-' + ctx.subtype, item);
-    if (!item) {
-      // Cleared weapon - reset mod slot
-      BUILD.weapons[ctx.subtype].mod = null;
-      renderModSlot(ctx.subtype, null, false, false);
-    } else if (item.type === 'melee' && item.mod_id) {
-      // Melee with built-in mod - lock it
-      var mod = ALL.mods.find(function(m){ return m.id === item.mod_id; });
-      BUILD.weapons[ctx.subtype].mod = mod || null;
-      renderModSlot(ctx.subtype, mod || null, true, false);
-    } else if (item.type === 'melee' && !item.mod_id) {
-      // Melee with no mod - slot unavailable entirely
-      BUILD.weapons[ctx.subtype].mod = null;
-      renderModSlot(ctx.subtype, null, true, true); // locked=true, empty=true
-    } else if (item.mod_id) {
-      // Ranged special weapon - locked built-in mod
-      var mod = ALL.mods.find(function(m){ return m.id === item.mod_id; });
-      BUILD.weapons[ctx.subtype].mod = mod || null;
-      renderModSlot(ctx.subtype, mod || null, true, false);
-    } else {
-      // Ranged regular weapon - free mod slot, clear previous
-      BUILD.weapons[ctx.subtype].mod = null;
-      renderModSlot(ctx.subtype, null, false, false);
-    }
+    applyWeaponModRules(ctx.subtype, item, null);
   } else if (t === 'mod') {
-    BUILD.weapons[ctx.subtype].mod = item;
-    renderModSlot(ctx.subtype, item, false);
+    var selectedWeapon = BUILD.weapons[ctx.subtype].weapon;
+    if (selectedWeapon && selectedWeapon.type !== 'melee' && !fixedModForWeapon(selectedWeapon)) {
+      applyWeaponModRules(ctx.subtype, selectedWeapon, item);
+    }
   } else if (t === 'mutator') {
     BUILD.weapons[ctx.subtype].mutator = item;
     renderSlot('slot-mutator-' + ctx.subtype, item);
@@ -936,13 +2215,11 @@ function selectItem(item) {
   } else if (t === 'relic') {
     BUILD.relic = item;
     renderSlot('slot-relic', item);
-  } else if (t === 'prism') {
-    BUILD.prism = item;
-    renderSlot('slot-prism', item);
   } else if (t === 'fragment') {
     BUILD.fragments[ctx.subtype - 1] = item;
     renderSlot('slot-frag-' + ctx.subtype, item);
   }
+  updateStats();
 }
 
 function renderModSlot(weaponSlot, mod, locked, noMod) {
@@ -952,26 +2229,33 @@ function renderModSlot(weaponSlot, mod, locked, noMod) {
   if (noMod) {
     // Melee weapon with no mod capability - slot greyed out, unavailable
     el.onclick = null;
+    el.removeAttribute('data-csp-click');
+    el.setAttribute('aria-disabled', 'true');
     cspSetStyle(el, 'cursor', 'not-allowed');
     cspSetStyle(el, 'opacity', '0.35');
     el.classList.remove('filled');
     el.innerHTML = '<i class="fas fa-ban" data-csp-style-790d2ea05ac2></i>'
                  + '<div class="r2-slot-label" data-csp-style-036a8dab7c30>No Mod</div>';
   } else if (locked) {
-    // Built-in locked mod - visible but not clickable
-    el.onclick = null;
-    cspSetStyle(el, 'cursor', 'default');
-    cspSetStyle(el, 'opacity', '0.75');
+    // Built-in locked mod - opens read-only details, never an equip picker.
+    el.onclick = function() { openFixedModDetails(weaponSlot); };
+    el.setAttribute('data-csp-click', "openFixedModDetails('" + weaponSlot + "')");
+    el.setAttribute('aria-disabled', 'false');
+    el.setAttribute('aria-label', 'View built-in mod ' + (mod ? mod.name : '') + ' details');
+    cspSetStyle(el, 'cursor', 'pointer');
+    cspSetStyle(el, 'opacity', '1');
     el.classList.add('filled');
     var img = mod && mod.image_path
       ? '<img src="' + escapeHtml(mod.image_path) + '" alt="" loading="lazy" data-hide-on-error>'
       : '<i class="fas fa-lock" data-csp-style-c4670ba05965></i>';
     el.innerHTML = img
       + '<div class="r2-slot-name">' + (mod ? escapeHtml(mod.name) : '') + '</div>'
-      + '<div data-csp-style-6e5de5d8ca91>Built-in</div>';
+      + '<div data-csp-style-6e5de5d8ca91>Built-in · View details</div>';
   } else {
     // Free mod slot - clickable
     el.onclick = function() { openPicker('mod', weaponSlot); };
+    el.setAttribute('data-csp-click', "openPicker('mod','" + weaponSlot + "')");
+    el.setAttribute('aria-disabled', 'false');
     cspSetStyle(el, 'cursor', 'pointer');
     cspSetStyle(el, 'opacity', '1');
     if (mod) {
@@ -1023,19 +2307,7 @@ function isTraitLocked(t) {
 }
 
 function autoSetArchetypeTrait(arch, value) {
-  if (!arch) return;
-  var trait = ALL.traits.find(function(t) {
-    return t.category === 'archetype' && t.archetype_id === arch.id;
-  });
-  if (!trait && arch.trait_name) {
-    trait = ALL.traits.find(function(t) {
-      return t.category === 'archetype' && t.name === arch.trait_name;
-    });
-  }
-  if (!trait) return;
-  BUILD.traits[trait.id] = value;
-  updateTraitEl(trait.id, value, trait.max_points);
-  updateTraitBar();
+  syncAutomaticTraits();
 }
 
 function updatePerksDisplay() {
@@ -1048,23 +2320,25 @@ function updatePerksDisplay() {
   if (!pa && !sa) { cspSetStyle(display, 'display', 'none'); return; }
   cspSetStyle(display, 'display', 'block');
 
-  var PTYPE_COLORS = { prime:'#c4b5fd', damage:'#f87171', team:'#6ee7b7', utility:'#fbbf24', relic:'#60a5fa' };
-  var PTYPE_LABELS = { prime:'Prime', damage:'DMG', team:'Team', utility:'Util', relic:'Relic' };
-
   var html = '';
-  ['prime','damage','team','utility','relic'].forEach(function(ptype) {
-    var pA = pa ? (pa.perks||[]).find(function(p){ return p.perk_type===ptype; }) : null;
-    var pS = sa ? (sa.perks||[]).find(function(p){ return p.perk_type===ptype; }) : null;
-    var color = PTYPE_COLORS[ptype] || '#9ca3af';
-    var label = PTYPE_LABELS[ptype] || ptype;
+  function addPerks(arch, slotLabel, isSecondary) {
+    if (!arch) return;
+    var selectedLevel = BUILD.archetype_levels[isSecondary ? 'secondary' : 'primary'];
+    (arch.perks||[]).filter(function(perk){ return (perk.unlock_level || 0) <= selectedLevel; }).forEach(function(perk) {
+      var locked = isSecondary && perk.perk_type === 'prime' && !primeTimeActive();
+      var primeTimeCopy = isSecondary && perk.perk_type === 'prime' && primeTimeActive()
+        ? ' · active through Prime Time' : '';
     html += '<div data-csp-style-aea1fa44e5be>';
-    html += '<span data-csp-style-2cd190d19126>' + label + '</span>';
+      html += '<span data-csp-style-2cd190d19126>' + escapeHtml(perk.perk_label || perk.perk_type || 'Perk') + '</span>';
     html += '<div data-csp-style-04498b5c67be>';
-    if (pA) html += '<span data-csp-style-6a15d91a5c3b>' + escapeHtml(pA.name) + ' <span data-csp-style-2dacbaeaa621>(P)</span></span>';
-    if (pS && ptype !== 'prime') html += '<span data-csp-style-ddf51dcf65cc>' + escapeHtml(pS.name) + ' <span data-csp-style-2dacbaeaa621>(S)</span></span>';
-    if (pS && ptype === 'prime') html += '<span data-csp-style-0ab81c9fbba5>Prime locked on secondary</span>';
+      if (locked) html += '<span data-csp-style-0ab81c9fbba5>' + escapeHtml(perk.name) + ' · inactive on secondary</span>';
+      else html += '<span data-csp-style-6a15d91a5c3b>' + escapeHtml(perk.name) + ' <span data-csp-style-2dacbaeaa621>(' + slotLabel + ' · level ' + selectedLevel + escapeHtml(primeTimeCopy) + ')</span></span>';
+      if (perk.description) html += '<span class="basis-full text-[13px] leading-5 text-neutral-400">' + escapeHtml(perk.description) + '</span>';
     html += '</div></div>';
-  });
+    });
+  }
+  addPerks(pa, 'Primary', false);
+  addPerks(sa, 'Secondary', true);
   list.innerHTML = html;
 }
 
@@ -1075,7 +2349,6 @@ var SLOT_DEFAULTS = {
   'slot-legs':           '<i class="fas fa-socks text-gray-600"></i><div class="r2-slot-label">Legs</div>',
   'slot-gloves':         '<i class="fas fa-hand-paper text-gray-600"></i><div class="r2-slot-label">Gloves</div>',
   'slot-relic':          '<i class="fas fa-gem text-purple-700"></i><div class="r2-slot-label">Relic</div>',
-  'slot-prism':          '<i class="fas fa-prism text-cyan-700" data-csp-style-f613f806e47a></i><div class="r2-slot-label">Prism</div>',
   'slot-amulet':         '<i class="fas fa-medal text-amber-700 text-xs"></i><div class="r2-slot-label">Amulet</div>',
   'slot-ring-1':         '<i class="fas fa-ring text-yellow-700 text-xs"></i><div class="r2-slot-label">Ring 1</div>',
   'slot-ring-2':         '<i class="fas fa-ring text-yellow-700 text-xs"></i><div class="r2-slot-label">Ring 2</div>',
@@ -1122,26 +2395,8 @@ function setTag(tag) {
 }
 
 function resetBuild() {
-  if (!confirm('Reset this build?')) return;
-  BUILD = { id:null, share_token:BUILD.share_token, archetypes:{primary:null,secondary:null}, skills:{primary:null,secondary:null}, weapons:{main:{weapon:null,mod:null,mutator:null},secondary:{weapon:null,mod:null,mutator:null},melee:{weapon:null,mod:null,mutator:null}}, rings:[null,null,null,null], armor:{helm:null,torso:null,legs:null,gloves:null}, relic:null, fragments:[null,null,null], amulet:null, traits:{}, playstyle_tag:'pve' };
-  document.getElementById('build-name').value = 'My Build';
-  document.getElementById('build-description').value = '';
-  document.getElementById('build-public').checked = false;
-  buildTraitList();
-  updateTraitBar();
-  updateStats();
-  ['slot-arch-primary','slot-arch-secondary','slot-skill-primary','slot-skill-secondary',
-   'slot-helm','slot-torso','slot-legs','slot-gloves','slot-relic','slot-prism',
-   'slot-frag-1','slot-frag-2','slot-frag-3','slot-amulet',
-   'slot-ring-1','slot-ring-2','slot-ring-3','slot-ring-4',
-   'slot-weapon-main','slot-mod-main','slot-mutator-main',
-   'slot-weapon-secondary','slot-mod-secondary','slot-mutator-secondary',
-   'slot-weapon-melee','slot-mod-melee','slot-mutator-melee',
-  ].forEach(function(id) { renderSlot(id, null); });
-  // Reset mod slots to correct unlocked state
-  ['main','secondary','melee'].forEach(function(slot) { renderModSlot(slot, null, false, slot==='melee'); });
-  // Reset perks display
-  var pd = document.getElementById('perks-display'); if(pd) cspSetStyle(pd, 'display', 'none');
+  if (!confirm('Start a blank Remnant 2 build? The saved build will not be deleted, but unsaved changes will be lost.')) return;
+  window.location.assign('/soulslike/builder/?game=remnant_2');
 }
 
 function saveBuild() {
@@ -1149,10 +2404,36 @@ function saveBuild() {
   if (!btn) return;
   btn.disabled = true; btn.textContent = 'Saving...';
 
-  var weapons = ['main','secondary','melee'].map(function(s) {
-    var w = BUILD.weapons[s];
-    return { slot:s, weapon_id: w.weapon?w.weapon.id:null, mod_id: w.mod?w.mod.id:null, mutator_id: w.mutator?w.mutator.id:null };
-  }).filter(function(w){ return w.weapon_id; });
+  function sid(item) { return item ? item.source_id : null; }
+  var traitState = {};
+  Object.keys(BUILD.traits).forEach(function(id) {
+    var trait = ALL.traits.find(function(item) { return String(item.id) === String(id); });
+    if (trait) traitState[trait.source_id] = BUILD.traits[id];
+  });
+  var releaseState = {
+    archetypes: { primary:sid(BUILD.archetypes.primary), secondary:sid(BUILD.archetypes.secondary) },
+    archetype_levels: BUILD.archetype_levels,
+    skills: { primary:sid(BUILD.skills.primary), secondary:sid(BUILD.skills.secondary) },
+    armor: {
+      helm:sid(BUILD.armor.helm), torso:sid(BUILD.armor.torso),
+      legs:sid(BUILD.armor.legs), gloves:sid(BUILD.armor.gloves)
+    },
+    weapons: {},
+    rings: BUILD.rings.map(sid),
+    amulet: sid(BUILD.amulet),
+    relic: sid(BUILD.relic),
+    fragments: BUILD.fragments.map(sid),
+    traits: traitState,
+    context: BUILD.context,
+    prism: BUILD.prism,
+    damage_effects: BUILD.damage_effects
+  };
+  ['main','secondary','melee'].forEach(function(slot) {
+    var selected = BUILD.weapons[slot];
+    releaseState.weapons[slot] = {
+      weapon:sid(selected.weapon), mod:sid(selected.mod), mutator:sid(selected.mutator), level:selected.level || 0
+    };
+  });
 
   csrfFetch('/api/r2/builds/', {
     method: 'POST',
@@ -1163,17 +2444,7 @@ function saveBuild() {
       description:            document.getElementById('build-description').value,
       is_public:              document.getElementById('build-public').checked ? 1 : 0,
       playstyle:              BUILD.playstyle_tag,
-      primary_archetype_id:   BUILD.archetypes.primary   ? BUILD.archetypes.primary.id   : null,
-      secondary_archetype_id: BUILD.archetypes.secondary ? BUILD.archetypes.secondary.id : null,
-      primary_skill_id:       BUILD.skills.primary   ? BUILD.skills.primary.id   : null,
-      secondary_skill_id:     BUILD.skills.secondary ? BUILD.skills.secondary.id : null,
-      amulet_id:              BUILD.amulet ? BUILD.amulet.id : null,
-      trait_points:           BUILD.traits,
-      weapons: weapons,
-      rings:   BUILD.rings.map(function(r){ return r ? r.id : null; }),
-      armor:   ['helm','torso','legs','gloves'].map(function(s){
-        return { slot:s, armor_id: BUILD.armor[s] ? BUILD.armor[s].id : null };
-      }).filter(function(a){ return a.armor_id; }),
+      state: releaseState,
     }),
   }).then(function(r){return r.json();}).then(function(d) {
     btn.disabled = false;
@@ -1181,15 +2452,16 @@ function saveBuild() {
     if (d.ok) {
       BUILD.id = d.build_id;
       BUILD.share_token = d.share_token;
-      history.replaceState(null,'','/soulslike/r2/builder/?load=' + d.share_token);
+      history.replaceState(null,'','/soulslike/builder/?game=remnant_2&load=' + d.share_token);
       var banner = document.getElementById('save-banner');
       if (banner) { banner.classList.remove('hidden'); setTimeout(function(){ banner.classList.add('hidden'); }, 3000); }
     } else if (d.error === 'verify_email') {
       alert('Please verify your email before saving builds. Check your inbox for a verification link from trocco@casual-heroes.com');
     } else { alert(d.error || 'Save failed'); }
-  }).catch(function() {
+  }).catch(function(error) {
     btn.disabled = false;
     btn.innerHTML = '<i class="fas fa-save mr-1"></i>Save Build';
+    window.alert(error && error.message ? error.message : 'Save failed - please try again');
   });
 }
 
@@ -1197,44 +2469,73 @@ function loadBuild(b) {
   if (!b) return;
   BUILD.id = b.id; BUILD.share_token = b.share_token;
   document.getElementById('build-name').value = b.name || '';
-  if (b.description) document.getElementById('build-description').value = b.description;
+  document.getElementById('build-description').value = b.description || '';
   document.getElementById('build-public').checked = !!b.is_public;
   if (b.playstyle) setTag(b.playstyle);
-  if (b.trait_points) {
-    Object.entries(b.trait_points).forEach(function(e) {
-      var id = parseInt(e[0]); var val = parseInt(e[1]);
-      var t = ALL.traits.find(function(x){return x.id===id;});
+  var state = b.state || null;
+  function byRef(arr, value) {
+    return arr.find(function(x){return x.source_id===value || String(x.id)===String(value);})||null;
+  }
+  if (state && state.context) {
+    BUILD.context = state.context;
+    applyEncounterControls();
+    updateEncounterContext();
+    applyBossRushUpgrades();
+  }
+  if (state && state.damage_effects && typeof state.damage_effects === 'object') BUILD.damage_effects = state.damage_effects;
+  if (state && state.archetype_levels) {
+    BUILD.archetype_levels.primary = parseInt(state.archetype_levels.primary) || 0;
+    BUILD.archetype_levels.secondary = parseInt(state.archetype_levels.secondary) || 0;
+    buildArchetypeLevelControls();
+  }
+  if (state && state.prism) {
+    BUILD.prism = state.prism;
+    applyPrismControls();
+    updatePrism();
+  }
+  var savedTraits = state ? state.traits : b.trait_points;
+  if (savedTraits) {
+    Object.entries(savedTraits).forEach(function(e) {
+      var val = parseInt(e[1]);
+      var t = byRef(ALL.traits, e[0]);
       if (!t) return;
-      BUILD.traits[id] = val;
-      updateTraitEl(id, val, t.max_points);
+      BUILD.traits[t.id] = val;
+    });
+    normalizeTraitBudget();
+    ALL.traits.forEach(function(t) {
+      updateTraitEl(t.id, (BUILD.traits[t.id] || 0) + getAutoArchetypeVal(t.id), t.max_points);
     });
     updateTraitBar();
   }
-  function byId(arr, id) { return arr.find(function(x){return x.id===id;})||null; }
-  if (b.primary_archetype_id)   { var pa=byId(ALL.archetypes,b.primary_archetype_id);   BUILD.archetypes.primary=pa;   renderSlot('slot-arch-primary',pa); }
-  if (b.secondary_archetype_id) { var sa=byId(ALL.archetypes,b.secondary_archetype_id); BUILD.archetypes.secondary=sa; renderSlot('slot-arch-secondary',sa); }
-  if (b.amulet_id) { var am=byId(ALL.amulets,b.amulet_id); BUILD.amulet=am; renderSlot('slot-amulet',am); }
-  if (b.weapons) b.weapons.forEach(function(w){
-    var wep = byId(ALL.weapons, w.weapon_id);
-    var mod = byId(ALL.mods, w.mod_id);
-    var mut = byId(ALL.mutators, w.mutator_id);
-    BUILD.weapons[w.slot] = { weapon: wep, mod: mod, mutator: mut };
+  var archState = state ? state.archetypes : {primary:b.primary_archetype_id, secondary:b.secondary_archetype_id};
+  var skillState = state ? state.skills : {primary:b.primary_skill_id, secondary:b.secondary_skill_id};
+  ['primary','secondary'].forEach(function(slot) {
+    var arch = byRef(ALL.archetypes, archState && archState[slot]);
+    var skill = byRef(ALL.archetypes.reduce(function(out, item){ return out.concat(item.skills||[]); }, []), skillState && skillState[slot]);
+    BUILD.archetypes[slot] = arch; BUILD.skills[slot] = skill;
+    renderArchSlot('slot-arch-' + slot, arch, slot); renderSlot('slot-skill-' + slot, skill);
+  });
+  syncAutomaticTraits();
+  var am=byRef(ALL.amulets, state ? state.amulet : b.amulet_id); BUILD.amulet=am; renderSlot('slot-amulet',am);
+  var relic=byRef(ALL.relics, state && state.relic); BUILD.relic=relic; renderSlot('slot-relic',relic);
+  var weaponState = state ? Object.keys(state.weapons||{}).map(function(slot) {
+    var w = state.weapons[slot] || {};
+    return {slot:slot, weapon_id:w.weapon, mod_id:w.mod, mutator_id:w.mutator, level:w.level};
+  }) : (b.weapons || []);
+  weaponState.forEach(function(w){
+    var wep = byRef(ALL.weapons, w.weapon_id);
+    var mod = byRef(ALL.mods, w.mod_id);
+    var mut = byRef(ALL.mutators, w.mutator_id);
+    BUILD.weapons[w.slot] = { weapon: wep, mod: mod, mutator: mut, level:Math.max(0, parseInt(w.level) || 0) };
     renderSlot('slot-weapon-' + w.slot, wep);
-    if (!wep) {
-      renderModSlot(w.slot, null, false, false);
-    } else if (wep.type === 'melee' && wep.mod_id) {
-      renderModSlot(w.slot, mod, true, false);   // melee built-in
-    } else if (wep.type === 'melee' && !wep.mod_id) {
-      renderModSlot(w.slot, null, true, true);    // melee no mod
-    } else if (wep.mod_id) {
-      renderModSlot(w.slot, mod, true, false);    // ranged locked
-    } else {
-      renderModSlot(w.slot, mod, false, false);   // ranged free
-    }
+    applyWeaponModRules(w.slot, wep, mod);
     renderSlot('slot-mutator-' + w.slot, mut);
   });
-  if (b.rings) b.rings.forEach(function(r){ var ri=byId(ALL.rings,r.ring_id); BUILD.rings[r.slot-1]=ri; renderSlot('slot-ring-'+r.slot,ri); });
-  if (b.armor) b.armor.forEach(function(a){ var ar=byId(ALL.armor,a.armor_id); BUILD.armor[a.slot]=ar; renderSlot('slot-'+a.slot,ar); });
+  var ringState = state ? (state.rings||[]).map(function(id,i){return {slot:i+1,ring_id:id};}) : (b.rings||[]);
+  ringState.forEach(function(r){ var ri=byRef(ALL.rings,r.ring_id); BUILD.rings[r.slot-1]=ri; renderSlot('slot-ring-'+r.slot,ri); });
+  var armorState = state ? Object.keys(state.armor||{}).map(function(slot){return {slot:slot,armor_id:state.armor[slot]};}) : (b.armor||[]);
+  armorState.forEach(function(a){ var ar=byRef(ALL.armor,a.armor_id); BUILD.armor[a.slot]=ar; renderSlot('slot-'+a.slot,ar); });
+  if (state) (state.fragments||[]).forEach(function(id,i){ var f=byRef(ALL.fragments,id); BUILD.fragments[i]=f; renderSlot('slot-frag-'+(i+1),f); });
   updateStats();
 }
 

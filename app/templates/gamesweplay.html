@@ -41,7 +41,7 @@
         <img src="{{ game.steam_header_url }}" alt="{{ game.name }}"
              class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
         {% elif game.steam_appid %}
-        <img src="https://cdn.cloudflare.steamstatic.com/steam/apps/{{ game.steam_appid }}/header.jpg"
+        <img src="https://shared.steamstatic.com/store_item_assets/steam/apps/{{ game.steam_appid }}/header.jpg"
              alt="{{ game.name }}"
              class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
         {% else %}

@@ -1,9 +1,9 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}What's New | Casual Heroes{% endblock %}
-{% block og_title %}What's New | Casual Heroes{% endblock %}
-{% block og_description %}Platform updates, feature releases, and announcements from the Casual Heroes team.{% endblock %}
+{% block title %}What's New | QuestLog{% endblock %}
+{% block og_title %}What's New | QuestLog{% endblock %}
+{% block og_description %}Platform updates, feature releases, and announcements from the QuestLog team.{% endblock %}
 
 {% block web_content %}
 <style nonce="{{ request.csp_nonce }}">
@@ -35,7 +35,7 @@
         <h1 class="text-3xl font-bold bg-gradient-to-r from-yellow-400 to-orange-400 bg-clip-text text-transparent">
           What's New
         </h1>
-        <p class="text-gray-400 mt-1 text-sm">Platform updates, features, and announcements from the Casual Heroes team.</p>
+        <p class="text-gray-400 mt-1 text-sm">Platform updates, features, and announcements from the QuestLog team.</p>
       </div>
       {% if web_user and web_user.is_admin %}
       <button data-csp-click="openNewAnnouncement()"
@@ -108,7 +108,7 @@
         {% endif %}
         {% if ann.game_tag_name %}
         <div class="mt-2">
-          <a href="{% if ann.game_tag_steam_id %}https://store.steampowered.com/app/{{ ann.game_tag_steam_id }}/{% else %}/ql/lfg/browse/?game={{ ann.game_tag_name|urlencode }}{% endif %}"
+          <a href="{% if ann.game_tag_steam_id %}https://store.steampowered.com/app/{{ ann.game_tag_steam_id }}/{% else %}/lfg/?game={{ ann.game_tag_name|urlencode }}{% endif %}"
              {% if ann.game_tag_steam_id %}target="_blank" rel="noopener noreferrer"{% endif %}
              class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 rounded-full text-xs font-medium transition">
             <i class="fas fa-gamepad text-xs"></i> {{ ann.game_tag_name }}
@@ -295,6 +295,14 @@ function openNewAnnouncement() {
   attachMention(document.getElementById('annBody'));
   annLoadCustomEmoji();
 }
+
+document.addEventListener('DOMContentLoaded', function() {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('compose') !== '1') return;
+  url.searchParams.delete('compose');
+  window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+  window.requestAnimationFrame(openNewAnnouncement);
+});
 
 function editAnnouncement(id) {
   csrfFetch('/api/admin/announcements/' + id + '/').then(r => r.json()).then(function(d) {

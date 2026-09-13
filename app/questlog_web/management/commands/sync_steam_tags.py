@@ -9,8 +9,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from django.core.management.base import BaseCommand
 import requests
 from app.db import get_db_session
-from app.questlog_web.models import WebUser, WebSteamAppTag
-from sqlalchemy.dialects.mysql import insert as mysql_insert
+from app.questlog_web.models import WebUser
 from sqlalchemy import text
 
 logger = logging.getLogger(__name__)
@@ -46,8 +45,6 @@ class Command(BaseCommand):
                             help='Re-fetch even if already synced')
 
     def handle(self, *args, **options):
-        import json as _json
-
         single_app_id = options['app_id']
         limit = options['limit']
         workers = options['workers']
@@ -56,22 +53,25 @@ class Command(BaseCommand):
         if single_app_id:
             app_ids_to_process = [single_app_id]
         else:
-            # Collect all unique app_ids from user libraries
-            self.stdout.write('Collecting app_ids from user libraries...')
+            # Steam libraries are fetched on demand and cached; they are not a
+            # column on web_users. Fetch only libraries users chose to share.
+            self.stdout.write('Collecting app_ids from shared Steam libraries...')
+            from app.questlog_web.helpers import STEAM_API_KEY
+            from app.questlog_web.steam_auth import get_steam_owned_games
             all_ids = set()
             with get_db_session() as db:
                 users = db.query(WebUser).filter(
-                    WebUser.steam_library.isnot(None),
-                    WebUser.share_steam_library == True
+                    WebUser.steam_id.isnot(None),
+                    WebUser.share_steam_library == True,
                 ).all()
-                for u in users:
-                    try:
-                        lib = _json.loads(u.steam_library) if isinstance(u.steam_library, str) else (u.steam_library or [])
-                        for g in lib:
-                            if isinstance(g, dict) and g.get('appid'):
-                                all_ids.add(int(g['appid']))
-                    except Exception:
-                        pass
+                steam_ids = [str(u.steam_id) for u in users if u.steam_id]
+            for steam_id in steam_ids:
+                library = get_steam_owned_games(
+                    steam_id, STEAM_API_KEY, include_free=True
+                ) or []
+                for game in library:
+                    if game.get('app_id'):
+                        all_ids.add(int(game['app_id']))
             self.stdout.write(f'Found {len(all_ids)} unique app_ids across all libraries.')
 
             if not force:

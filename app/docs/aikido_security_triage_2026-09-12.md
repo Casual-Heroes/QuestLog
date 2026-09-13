@@ -1,0 +1,91 @@
+# Aikido security triage, 2026-09-12
+
+## Scope
+
+This review covers the private QuestLog repository and the live
+`https://questlog.casual-heroes.com` response headers. Findings assigned to
+QuestLog-Bot, QuestLogBot-Fluxer, QuestLog-EldenTracker, or the GitHub
+organization require separate repository or organization-owner work.
+
+No change in this review activates AI agents, deploys code, merges the feature
+branch into `main`, or changes production services.
+
+## Confirmed and addressed on the feature branch
+
+| Finding | Resolution |
+| --- | --- |
+| Python dependency advisories | `pip-audit --disable-pip --no-deps -r requirements.txt` reports no known vulnerabilities. `pip check` reports no broken requirements. |
+| Unsanitized dynamic HTML in `member_home.html` | Dynamic server, action, signal, and same-origin fragment markup now passes through DOMPurify. Plain text escaping no longer reads back `innerHTML`. |
+| Unsanitized dynamic HTML in `fluxer_guild_flair.html` | Flair identifiers and numeric fields are normalized, emoji and names are escaped, and generated row markup passes through DOMPurify. |
+| Dynamic SQL in reviewed discovery and LFG paths | Expanding SQLAlchemy bind parameters replace generated `IN` placeholders. Editable LFG fields use fixed SQL statements rather than a generated `SET` clause. |
+| Navigation from `data-*` attributes | Only HTTP or HTTPS destinations are accepted. In-page navigation is restricted to the current origin. New windows use `noopener,noreferrer`. |
+| Unsafe XML parsing in QuestLog | The reviewed YouTube feed and regulation-data parsers now use `defusedxml`. |
+| `document.write` | No occurrence exists. A regression test now prevents its introduction. |
+
+## Confirmed production configuration drift
+
+The live application currently sends:
+
+- `unsafe-inline` in `script-src` and `style-src`
+- `unsafe-eval` in `script-src`
+- duplicate HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy,
+  and Permissions-Policy headers
+- conflicting X-Frame-Options values of `DENY` and `SAMEORIGIN`
+
+The duplicate headers come from both Django and the enabled Nginx QuestLog
+site configuration. The feature branch already removes `unsafe-inline` and
+uses request-specific nonces. Production will not inherit that improvement
+until the reviewed branch is released.
+
+Do not remove `unsafe-eval` by itself. The standard Alpine.js build requires
+dynamic function evaluation. The safe migration is to test the Alpine CSP
+build against the existing complex LFG expressions, then remove `unsafe-eval`.
+
+Before production activation, remove the duplicate security headers from the
+QuestLog Nginx virtual host and keep Django as the single owner. Validate with
+`nginx -t`, reload Nginx, and inspect the public response headers again.
+
+## Reviewed findings that are not exposed secrets
+
+- The Discord client ID is a public OAuth application identifier. The client
+  secret must remain environment-managed and must never be rendered.
+- `Authorization: Bearer YOUR_ADMIN_TOKEN` in `selfhost.md` is placeholder
+  documentation, not a credential.
+- `purge_matrix_history.py` does not exist in this branch.
+- The cookie without `HttpOnly` is the CSRF cookie. The authenticated session
+  cookie is configured with `HttpOnly`, `Secure`, and `SameSite=Lax`. Current
+  browser code reads the CSRF cookie to send the `X-CSRFToken` header, so it
+  cannot become `HttpOnly` until that client-token flow is migrated.
+
+## Separate work queues
+
+### QuestLog-Bot and QuestLogBot-Fluxer
+
+- upgrade and audit aiohttp, mysql-connector-python, requests, captcha, and
+  greenlet in their own manifests
+- replace unsafe XML parsers with `defusedxml`
+- verify URL allowlists, redirect handling, DNS rebinding protection, response
+  limits, and timeouts for all outbound requests
+
+### QuestLog-EldenTracker
+
+- constrain every file read to a canonical approved root
+- reject absolute paths, traversal, and symlink escapes
+- run its own dependency audit and file-boundary tests
+
+### GitHub organization
+
+- evaluate an organization IP allow list against developer access and CI
+- require MFA, protected branches, secret scanning, push protection, and
+  least-privilege GitHub App permissions
+
+## Verification performed
+
+- Python dependency audit: passed with no known vulnerabilities
+- Python dependency consistency: passed
+- JavaScript syntax check for CSP event bindings: passed
+- focused Django security and regression suite: 103 tests passed
+- source diff whitespace validation: passed
+
+The existing `django-admin-tools` template-loader warning remains unrelated to
+this security change.

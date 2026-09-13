@@ -1,7 +1,7 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Messages | Casual Heroes{% endblock %}
+{% block title %}Messages | QuestLog{% endblock %}
 
 {% block web_content %}
 <div class="max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-8">
@@ -10,17 +10,17 @@
     <span id="dm-key-status" class="text-xs text-gray-500"></span>
   </div>
 
-  <!-- No key configured warning -->
-  <div id="no-key-banner" class="hidden mb-5 p-4 rounded-xl border border-yellow-500/30 bg-yellow-500/10">
+  <!-- Encryption setup (optional after the mixed-mode API capability is live) -->
+  <div id="no-key-banner" class="hidden mb-5 p-4 rounded-xl border {% if dm_optional_e2ee %}border-neutral-700 bg-neutral-800/50{% else %}border-yellow-500/30 bg-yellow-500/10{% endif %}">
     <div class="flex items-start gap-3">
-      <svg class="w-5 h-5 text-yellow-400 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <svg class="w-5 h-5 {% if dm_optional_e2ee %}text-indigo-400{% else %}text-yellow-400{% endif %} mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
       </svg>
       <div>
-        <p class="text-yellow-200 text-sm font-medium">Set up encrypted messaging</p>
-        <p class="text-yellow-300/70 text-xs mt-1">Your messages are end-to-end encrypted. Generate your key to start messaging.</p>
-        <button data-csp-click="openKeySetupModal()" class="mt-2 px-3 py-1.5 rounded-lg bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-200 text-xs font-medium transition">
-          Set Up Keys
+        <p class="{% if dm_optional_e2ee %}text-gray-200{% else %}text-yellow-200{% endif %} text-sm font-medium">{% if dm_optional_e2ee %}End-to-end encryption is optional{% else %}Set up encrypted messaging{% endif %}</p>
+        <p class="{% if dm_optional_e2ee %}text-gray-500{% else %}text-yellow-300/70{% endif %} text-xs mt-1">{% if dm_optional_e2ee %}You can message friends now, or generate keys to enable E2EE in individual conversations.{% else %}Your messages are end-to-end encrypted. Generate your key to start messaging.{% endif %}</p>
+        <button data-csp-click="openKeySetupModal()" class="mt-2 px-3 py-1.5 rounded-lg {% if dm_optional_e2ee %}bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300{% else %}bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-200{% endif %} text-xs font-medium transition">
+          {% if dm_optional_e2ee %}Set Up E2EE{% else %}Set Up Keys{% endif %}
         </button>
       </div>
     </div>
@@ -58,6 +58,7 @@
 
 <script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
+  const OPTIONAL_E2EE = {% if dm_optional_e2ee %}true{% else %}false{% endif %};
   function timeAgo(ts) {
     const diff = Math.floor(Date.now() / 1000) - ts;
     if (diff < 60) return 'just now';
@@ -178,9 +179,10 @@ document.addEventListener('DOMContentLoaded', function() {
     } catch(e) {}
     const status = document.getElementById('dm-key-status');
     if (hasKey) {
-      status.textContent = 'Encrypted';
+      status.textContent = OPTIONAL_E2EE ? 'E2EE available' : 'Encrypted';
       status.className = 'text-xs text-green-500';
     } else {
+      if (OPTIONAL_E2EE) status.textContent = 'Friend-only messages';
       document.getElementById('no-key-banner').classList.remove('hidden');
     }
   }

@@ -18,8 +18,12 @@ from sqlalchemy import text
 
 from app.db import get_db_session
 from app.questlog_web.models import WebUser
+from app.questlog_web.discord_protection import is_discord_restricted
+from app.utils.secure_http import require_secure_transport
 
-_GATEWAY_URL = 'http://127.0.0.1:9500'
+_GATEWAY_URL = require_secure_transport(
+    'http://127.0.0.1:9500', allow_loopback_http=True,
+)
 
 def _gateway_push(event: str, user_ids: list, data: dict):
     """Push a real-time event to connected users via the gateway internal endpoint."""
@@ -91,6 +95,11 @@ def _verify_token_verified(request):
         user = db.query(WebUser).filter_by(id=user_id).first()
         if not user:
             return None, JsonResponse({'error': 'Unauthorized'}, status=401)
+        if is_discord_restricted(user):
+            return None, JsonResponse({
+                'error': 'discord_account_restricted',
+                'message': 'Re-authorize Discord or submit an appeal to continue.',
+            }, status=403)
         if not user.email_verified:
             return None, JsonResponse({
                 'error': 'verify_email',
@@ -119,7 +128,12 @@ def _user_dict(user: WebUser) -> dict:
 
 
 def _check_user(user: WebUser | None) -> bool:
-    return bool(user and not user.is_banned and not user.is_disabled)
+    return bool(
+        user
+        and not user.is_banned
+        and not user.is_disabled
+        and not is_discord_restricted(user)
+    )
 
 
 def _server_dict(row) -> dict:
@@ -1541,7 +1555,7 @@ def _award_chat_xp(user_id: int):
         now = int(time.time())
         with get_db_session() as db:
             row = db.execute(text(
-                "SELECT qc_chat_xp_at FROM web_users WHERE id = :uid"
+                "SELECT qc_chat_xp_at FROM web_users WHERE id = :uid FOR UPDATE"
             ), {'uid': user_id}).fetchone()
             last = row.qc_chat_xp_at if row and row.qc_chat_xp_at else 0
             if now - last < _QC_CHAT_XP_COOLDOWN:
@@ -1550,7 +1564,9 @@ def _award_chat_xp(user_id: int):
                 "UPDATE web_users SET qc_chat_xp_at = :now WHERE id = :uid"
             ), {'now': now, 'uid': user_id})
             db.commit()
-        award_xp(user_id, 'qc_chat')
+        # The cooldown bucket is stable evidence for delivery retries from the
+        # gateway while keeping message content out of the progression ledger.
+        award_xp(user_id, 'qc_chat', ref_id=f'minute:{now // _QC_CHAT_XP_COOLDOWN}')
     except Exception as e:
         logger.warning('_award_chat_xp failed user=%s: %s', user_id, e)
 

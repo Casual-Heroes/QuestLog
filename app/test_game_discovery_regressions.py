@@ -28,15 +28,15 @@ class GameDiscoveryRegressionTests(SimpleTestCase):
 
     def test_platform_rows_are_deduplicated_as_one_community(self):
         self.assertIn(
-            "f'group:{community.community_group_id}'",
+            'logical_community_key,',
             self.discovery_views,
         )
         self.assertIn(
-            "else f'name:{normalized_name(community.name)}'",
+            'community_key = logical_community_key(community)',
             self.discovery_views,
         )
         self.assertIn(
-            'bool(community.is_primary) and not bool(existing.is_primary)',
+            'communities = dedupe_community_rows(communities)[:50]',
             self.discovery_views,
         )
 

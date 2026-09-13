@@ -1,0 +1,122 @@
+{% if warden_user_agents_available %}
+{% include "questlog_web/_agent_access_bootstrap.html" %}
+<section class="mt-6 rounded-2xl border border-cyan-500/30 bg-cyan-950/10 p-5 sm:p-6" aria-labelledby="creator-agent-heading">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-300">Creator copilot</p>
+      <h2 id="creator-agent-heading" class="mt-1 text-2xl font-black text-white">Ask about your CreatorOS work</h2>
+      <p class="mt-2 max-w-3xl text-sm leading-6 text-gray-400">Ask for quick posts, stronger hooks, audience angles, or the next useful step. The agent can read only your CreatorOS rhythm, calendar plans, active projects, and available ideas. It returns drafts and cannot change your work.</p>
+    </div>
+    <span class="rounded-full border border-amber-500/30 px-3 py-1 text-[10px] font-black uppercase text-amber-300">Advice only</span>
+  </div>
+  <form data-warden-creator-form data-ask-url="{% url 'questlog_web_api_creator_agent_ask' %}" data-job-url-template="{% url 'questlog_web_api_creator_agent_job' 'WARDEN_JOB_ID' %}" class="mt-5 space-y-4">
+    {% csrf_token %}
+    <label class="block text-xs font-black uppercase text-cyan-200">What do you want help with?
+      <textarea name="message" required minlength="2" maxlength="8000" rows="3" placeholder="What are some quick posts I could create from these ideas that might start a real discussion?" class="mt-2 w-full rounded-xl border border-cyan-500/30 bg-neutral-950 p-4 text-sm leading-6 text-white placeholder:text-gray-600"></textarea>
+    </label>
+    <details class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4">
+      <summary class="cursor-pointer text-xs font-black text-gray-300">Choose specific ideas</summary>
+      <p class="mt-2 text-xs text-gray-500">Leave everything unchecked to use your current CreatorOS context. Select ideas to limit the request to only those ideas.</p>
+      <div class="mt-3 grid max-h-56 gap-2 overflow-y-auto sm:grid-cols-2">
+        {% for item in creator_os.captures %}
+        <label class="flex cursor-pointer gap-3 rounded-lg border border-neutral-800 p-3 text-xs text-gray-300 hover:border-cyan-500/40">
+          <input type="checkbox" name="idea_ids" value="{{ item.public_id }}" class="mt-0.5 accent-cyan-400">
+          <span><strong class="block text-white">{{ item.title }}</strong><span class="mt-1 block text-[10px] uppercase text-gray-500">{{ item.type_label }}</span></span>
+        </label>
+        {% empty %}
+        <p class="text-xs text-gray-500">Save an idea first so the agent has evidence to review.</p>
+        {% endfor %}
+      </div>
+    </details>
+    <button class="rounded-xl bg-cyan-500 px-5 py-3 text-sm font-black text-neutral-950 disabled:cursor-wait disabled:opacity-50">Ask Creator Copilot</button>
+  </form>
+  <div data-warden-agent-status class="mt-4 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+  <article data-warden-agent-result class="mt-5 hidden rounded-xl border border-cyan-500/20 bg-neutral-950/80 p-5">
+    <h3 class="font-black text-white">Copilot response</h3>
+    <div data-warden-answer class="mt-3 whitespace-pre-wrap text-sm leading-6 text-gray-200"></div>
+    <div data-warden-suggestions class="mt-5 hidden"><h4 class="text-xs font-black uppercase text-fuchsia-300">Draft next steps for you to review</h4><div class="mt-2 grid gap-2 sm:grid-cols-2"></div></div>
+    <div data-warden-citations class="mt-5"><h4 class="text-xs font-black uppercase text-gray-500">Ideas used</h4><ul class="mt-2 space-y-1 text-xs text-gray-400"></ul></div>
+  </article>
+</section>
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  const form = document.querySelector('[data-warden-creator-form]');
+  if (!form) return;
+  const statusBox = document.querySelector('[data-warden-agent-status]');
+  const resultBox = document.querySelector('[data-warden-agent-result]');
+  const button = form.querySelector('button');
+  const wait = function (milliseconds) { return new Promise(function (resolve) { window.setTimeout(resolve, milliseconds); }); };
+  function showStatus(message, isError) {
+    statusBox.className = 'mt-4 rounded-xl border px-4 py-3 text-sm ' + (isError ? 'border-red-500/30 bg-red-500/10 text-red-200' : 'border-cyan-500/30 bg-cyan-500/10 text-cyan-100');
+    statusBox.textContent = message;
+  }
+  async function readJson(response) {
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'The agent could not complete that request.');
+    return data;
+  }
+  async function poll(jobId) {
+    const endpoint = form.dataset.jobUrlTemplate.replace('WARDEN_JOB_ID', encodeURIComponent(jobId));
+    for (let attempt = 0; attempt < 45; attempt += 1) {
+      const accessToken = await window.questlogAgentAccess();
+      const data = await fetch(endpoint, {headers: {'Accept': 'application/json', 'Authorization': 'Bearer ' + accessToken}}).then(readJson);
+      if (data.status === 'completed') return data.result;
+      if (data.status === 'failed') throw new Error(data.error || 'The agent could not complete that request.');
+      showStatus(data.status === 'running' ? 'Creator Copilot is reviewing the selected ideas.' : 'Your request is safely queued.');
+      await wait(1500);
+    }
+    throw new Error('The request is still processing. You can try again shortly.');
+  }
+  function render(result) {
+    resultBox.classList.remove('hidden');
+    resultBox.querySelector('[data-warden-answer]').textContent = result.answer;
+    const suggestions = resultBox.querySelector('[data-warden-suggestions]');
+    const suggestionGrid = suggestions.querySelector('div');
+    suggestionGrid.replaceChildren();
+    (result.suggested_changes || []).forEach(function (item) {
+      const card = document.createElement('section');
+      card.className = 'rounded-lg border border-fuchsia-500/20 p-3';
+      const title = document.createElement('strong');
+      title.className = 'block text-sm text-white';
+      title.textContent = item.title;
+      const description = document.createElement('p');
+      description.className = 'mt-1 text-xs leading-5 text-gray-400';
+      description.textContent = item.description;
+      card.append(title, description);
+      suggestionGrid.appendChild(card);
+    });
+    suggestions.classList.toggle('hidden', !(result.suggested_changes || []).length);
+    const citations = resultBox.querySelector('[data-warden-citations] ul');
+    citations.replaceChildren();
+    (result.citations || []).forEach(function (item) {
+      const row = document.createElement('li');
+      row.textContent = item.title;
+      citations.appendChild(row);
+    });
+  }
+  form.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
+    resultBox.classList.add('hidden');
+    showStatus('Submitting your isolated CreatorOS request.');
+    const selected = Array.from(form.querySelectorAll('[name=idea_ids]:checked')).map(function (input) { return input.value; });
+    try {
+      const accessToken = await window.questlogAgentAccess();
+      const response = await fetch(form.dataset.askUrl, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': form.querySelector('[name=csrfmiddlewaretoken]').value, 'Authorization': 'Bearer ' + accessToken},
+        body: JSON.stringify({message: form.elements.message.value, idea_ids: selected, client_request_id: window.crypto.randomUUID()})
+      }).then(readJson);
+      const result = await poll(response.job_id);
+      render(result);
+      showStatus('Creator Copilot finished. Nothing was changed without your approval.');
+    } catch (error) {
+      showStatus(error.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+})();
+</script>
+{% endif %}

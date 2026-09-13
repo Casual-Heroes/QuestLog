@@ -1,0 +1,123 @@
+{% extends "questlog_web/base_web.html" %}
+{% load humanize %}
+{% block title %}{% if active_domain_info %}{{ active_domain_info.title }}{% else %}World Guide{% endif %} - No Rest for the Wicked - QuestLog{% endblock %}
+{% block web_content %}
+{% include "questlog_web/partials/nrftw_database_chrome.html" %}
+<main class="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+  <header class="flex flex-wrap items-end justify-between gap-5">
+    <div>
+      <p class="text-[11px] font-bold uppercase tracking-widest text-emerald-400">Early Access build {{ release_summary.steam_build_id }}</p>
+      <h1 class="mt-1 text-4xl font-black text-white">{% if active_domain_info %}{{ active_domain_info.title }}{% else %}World Guide{% endif %}</h1>
+      <p class="mt-2 max-w-3xl text-sm leading-6 text-gray-400">{% if active_domain_info %}{{ active_domain_info.description }}{% else %}Choose a goal, then see the places, encounters, materials, and progression that help you complete it.{% endif %}</p>
+    </div>
+  </header>
+
+  {% if not active_domain %}
+    <section class="mt-8 grid gap-4 lg:grid-cols-3">
+      {% for action in world_quick_actions %}
+        <a href="{{ action.url }}" class="group rounded-2xl border border-emerald-900/70 bg-gradient-to-br from-emerald-950/30 to-neutral-950 p-5 transition hover:border-emerald-500">
+          <div class="flex items-start gap-4">
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-950 text-emerald-300"><i class="fas {{ action.icon }}" aria-hidden="true"></i></span>
+            <div><p class="text-[10px] font-bold uppercase tracking-widest text-emerald-400">{{ action.count_label }}</p><h2 class="mt-1 text-xl font-black text-white group-hover:text-emerald-200">{{ action.title }}</h2><p class="mt-2 text-xs leading-5 text-gray-400">{{ action.description }}</p></div>
+          </div>
+        </a>
+      {% endfor %}
+    </section>
+
+    {% for section in world_sections %}{% if section.domains %}
+      <section class="mt-10">
+        <h2 class="text-2xl font-black text-white">{{ section.title }}</h2>
+        <p class="mt-1 max-w-3xl text-sm leading-6 text-gray-500">{{ section.description }}</p>
+        <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {% for domain in section.domains %}
+            <a href="{{ domain.url }}" class="group flex items-start gap-4 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5 transition hover:border-emerald-700 hover:bg-neutral-900">
+              <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-neutral-800 text-emerald-300"><i class="fas {{ domain.icon }}" aria-hidden="true"></i></span>
+              <span class="min-w-0 flex-1"><span class="flex flex-wrap items-center justify-between gap-2"><strong class="text-base text-white group-hover:text-emerald-200">{{ domain.title }}</strong><small class="text-[10px] font-bold uppercase tracking-wider text-gray-500">{{ domain.count_label }}</small></span><span class="mt-2 block text-xs leading-5 text-gray-400">{{ domain.description }}</span></span>
+            </a>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}{% endfor %}
+    <aside class="mt-10 rounded-xl border border-neutral-800 bg-neutral-950 px-4 py-3 text-xs leading-5 text-gray-500"><i class="fas fa-circle-info mr-2 text-emerald-500" aria-hidden="true"></i>Loot-selection tables, event-state containers, and unnamed engine objects now power joined pages instead of appearing here as standalone records.</aside>
+  {% else %}
+    <nav aria-label="World guide sections" class="mt-7 flex gap-2 overflow-x-auto pb-2">
+      <a href="{% url 'questlog_web_soulslike_database' %}?game=nrftw&amp;category=world" class="shrink-0 rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-400 hover:text-white">Guide</a>
+      {% for domain in domains %}{% if domain.key == 'regions' or domain.key == 'gathering' or domain.key == 'town_projects' or domain.key == 'challenges' or domain.key == 'activities' or domain.key == 'world_events' or domain.key == 'upgrades' or domain.key == 'boons' %}<a href="{{ domain.url }}" class="shrink-0 rounded-lg border px-3 py-2 text-xs font-bold {% if domain.key == active_domain %}border-emerald-500 bg-emerald-950/40 text-emerald-200{% else %}border-neutral-700 text-gray-500 hover:text-white{% endif %}">{{ domain.title }}</a>{% endif %}{% endfor %}
+    </nav>
+
+    <form method="get" action="{% url 'questlog_web_soulslike_database' %}" class="mt-5 grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem_auto]">
+      <input type="hidden" name="game" value="nrftw"><input type="hidden" name="category" value="world"><input type="hidden" name="domain" value="{{ active_domain_info.slug }}">
+      <label for="world-search" class="sr-only">Search {{ active_domain_info.title }}</label>
+      <input id="world-search" name="q" value="{{ query }}" maxlength="100" placeholder="Search {{ active_domain_info.title|lower }}..." class="rounded-xl border border-neutral-700 bg-neutral-900 px-4 py-3 text-sm text-white outline-none focus:border-emerald-500">
+      {% if filter_options %}<label class="sr-only" for="world-filter">{{ filter_label }}</label><select id="world-filter" name="filter" class="rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-3 text-sm text-gray-200 outline-none focus:border-emerald-500"><option value="">All methods</option>{% for option in filter_options %}<option value="{{ option }}" {% if option == selected_filter %}selected{% endif %}>{{ option }}</option>{% endfor %}</select>{% endif %}
+      <button class="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-black text-white hover:bg-emerald-500">Find</button>
+    </form>
+    <p class="mt-3 text-xs text-gray-500">{% if active_domain == 'gathering' %}{{ result_count }} materials across {{ gathering_node_count|intcomma }} placed nodes{% elif active_domain == 'town_projects' %}{{ result_count }} project tracks · stage progress is saved on this device{% elif active_domain == 'challenges' %}{{ result_count }} player-facing challenge types{% elif active_domain == 'activities' %}{{ result_count }} named bounties{% elif active_domain == 'world_events' %}{{ result_count }} player-facing Realm events{% else %}{{ result_count }} results{% endif %}</p>
+
+    {% if active_domain == 'regions' %}
+      <section class="mt-5 grid gap-4 lg:grid-cols-2">
+        {% for row in page_obj %}<article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><div class="flex flex-wrap items-start justify-between gap-3"><h2 class="text-xl font-black text-white">{{ row.name }}</h2><div class="flex flex-wrap gap-1">{% for value in row.meta %}<span class="rounded bg-neutral-800 px-2 py-1 text-[10px] text-gray-400">{{ value }}</span>{% endfor %}</div></div>
+          {% if row.subregions %}<div class="mt-4"><h3 class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Locations</h3><div class="mt-2 flex flex-wrap gap-1">{% for name in row.subregions %}<span class="rounded bg-neutral-800 px-2 py-1 text-[10px] text-gray-300">{{ name }}</span>{% endfor %}</div></div>{% endif %}
+          <div class="mt-5 grid gap-4 sm:grid-cols-2">
+            <section><h3 class="text-[10px] font-bold uppercase tracking-wider text-rose-400">Boss encounters</h3><div class="mt-2 space-y-1">{% for boss in row.bosses %}<a href="{{ boss.url }}" class="flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-950 p-2 hover:border-rose-800">{% if boss.map_icon_url %}<img src="{{ boss.map_icon_url }}" alt="" class="h-8 w-8 object-contain" loading="lazy">{% endif %}<strong class="text-xs text-gray-200">{{ boss.name }}</strong></a>{% empty %}<p class="text-xs text-gray-600">No boss encounter is joined to this region.</p>{% endfor %}</div></section>
+            <section><h3 class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Gather here</h3><div class="mt-2 space-y-1">{% for material in row.materials|slice:':8' %}<a href="{{ material.url|default:'#' }}" class="flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-950 p-2 hover:border-emerald-800">{% if material.image_url %}<img src="{{ material.image_url }}" alt="" class="h-8 w-8 object-contain" loading="lazy">{% endif %}<span class="min-w-0"><strong class="block truncate text-xs text-gray-200">{{ material.name }}</strong><small class="text-[9px] text-gray-500">{{ material.node_count }} nodes · {{ material.methods|join:', ' }}</small></span></a>{% empty %}<p class="text-xs text-gray-600">No placed gathering nodes are joined to this region.</p>{% endfor %}</div></section>
+          </div>
+          {% if row.enemies %}<details class="mt-4 rounded-xl border border-neutral-800 bg-neutral-950 p-3"><summary class="cursor-pointer text-xs font-bold text-amber-300">Show {{ row.enemies|length }} enemies</summary><div class="mt-3 flex flex-wrap gap-1">{% for enemy in row.enemies %}<span class="rounded bg-neutral-800 px-2 py-1 text-[10px] text-gray-300">{{ enemy.name }}</span>{% endfor %}</div></details>{% endif %}
+        </article>{% empty %}<p class="col-span-full rounded-2xl border border-neutral-800 p-8 text-center text-gray-500">No regions matched.</p>{% endfor %}
+      </section>
+    {% elif active_domain == 'gathering' %}
+      <section class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {% for row in page_obj %}<article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-4"><div class="flex items-center gap-3">{% if row.image_url %}<img src="{{ row.image_url }}" alt="" class="h-12 w-12 object-contain" loading="lazy">{% endif %}<div><h2 class="font-black text-white">{% if row.url %}<a href="{{ row.url }}" class="hover:text-emerald-300">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}</h2><p class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">{{ row.node_count }} placed nodes</p></div></div><div class="mt-3 flex flex-wrap gap-1">{% for method in row.methods %}<span class="rounded bg-emerald-950 px-2 py-1 text-[10px] text-emerald-200">{{ method }}</span>{% endfor %}{% if row.durability_label %}<span class="rounded bg-neutral-800 px-2 py-1 text-[10px] text-gray-400">{{ row.durability_label }}</span>{% endif %}</div>
+          <div class="mt-4"><h3 class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Best known regions</h3><div class="mt-2 space-y-1">{% for region in row.region_rows|slice:':5' %}<div class="flex items-center justify-between rounded bg-neutral-950 px-2 py-1.5 text-xs"><span class="text-gray-300">{{ region.name }}</span><strong class="text-white">{{ region.node_count }}</strong></div>{% empty %}<p class="text-xs text-gray-600">Only quest or activity scene placements are known.</p>{% endfor %}</div></div>
+        </article>{% empty %}<p class="col-span-full rounded-2xl border border-neutral-800 p-8 text-center text-gray-500">No materials matched.</p>{% endfor %}
+      </section>
+    {% elif active_domain == 'town_projects' %}
+      <section class="mt-5 grid gap-4 lg:grid-cols-2">
+        {% for row in page_obj %}<article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5" data-realm-project="{{ row.id }}"><div class="flex items-center justify-between gap-3"><h2 class="text-lg font-black text-white">{{ row.name }}</h2><span class="text-[10px] font-bold uppercase tracking-wider text-gray-500" data-project-progress>0 / {{ row.projects|length }} stages</span></div><div class="mt-4 space-y-3">{% for project in row.projects %}<section class="rounded-xl border border-neutral-800 bg-neutral-950 p-3"><div class="flex items-start gap-3"><input type="checkbox" class="mt-1 h-4 w-4 accent-emerald-500" data-project-check="{{ row.id }}:{{ project.id }}" aria-label="Mark {{ project.name }} complete"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-black text-white">{{ project.name }}</h3><span class="text-[10px] font-bold text-amber-400">{{ project.timer_label }}</span></div><div class="mt-2 grid gap-1 sm:grid-cols-2">{% for item in project.required_items %}<a href="{{ item.url|default:'#' }}" class="flex items-center gap-2 rounded bg-neutral-900 p-1.5 text-[10px] text-gray-300 hover:text-white">{% if item.image_url %}<img src="{{ item.image_url }}" alt="" class="h-7 w-7 object-contain" loading="lazy">{% endif %}<span class="flex-1">{{ item.name }}</span><strong>×{{ item.count }}</strong></a>{% empty %}<span class="text-[10px] text-gray-600">No materials required</span>{% endfor %}</div></div></div></section>{% endfor %}</div></article>{% empty %}<p class="col-span-full rounded-2xl border border-neutral-800 p-8 text-center text-gray-500">No projects matched.</p>{% endfor %}
+      </section>
+    {% elif active_domain == 'challenges' %}
+      <section class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {% for row in page_obj %}<article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-4"><div class="flex items-start gap-3">{% if row.image_url %}<img src="{{ row.image_url }}" alt="" class="h-12 w-12 rounded-lg object-contain" loading="lazy">{% endif %}<div><h2 class="text-base font-black text-white">{{ row.name }}</h2><div class="mt-1 flex flex-wrap gap-1">{% for value in row.meta %}<span class="rounded bg-neutral-800 px-2 py-1 text-[9px] text-gray-400">{{ value }}</span>{% endfor %}</div></div></div>{% if row.description %}<p class="mt-3 line-clamp-4 text-xs leading-5 text-gray-400">{{ row.description }}</p>{% endif %}<div class="mt-4"><h3 class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Possible objectives</h3><ul class="mt-2 space-y-1">{% for objective in row.objectives %}<li class="flex gap-2 rounded bg-neutral-950 px-2 py-2 text-xs text-gray-200"><i class="fas fa-circle-check mt-0.5 text-emerald-500" aria-hidden="true"></i>{{ objective }}</li>{% empty %}<li class="text-xs text-gray-600">The exact target is selected when the challenge appears.</li>{% endfor %}</ul></div></article>{% empty %}<p class="col-span-full rounded-2xl border border-neutral-800 p-8 text-center text-gray-500">No challenges matched.</p>{% endfor %}
+      </section>
+    {% elif active_domain == 'upgrades' %}
+      <section class="mt-5 grid gap-4 lg:grid-cols-2">
+        {% for row in page_obj %}<details class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><summary class="cursor-pointer list-none"><span class="flex items-center justify-between gap-3"><span><strong class="block text-lg text-white">{{ row.name }}</strong><small class="text-gray-500">{{ row.upgrade_levels|length }} upgrade levels</small></span><i class="fas fa-chevron-down text-gray-500" aria-hidden="true"></i></span></summary><div class="mt-4 space-y-2">{% for level in row.upgrade_levels %}<div class="rounded-xl border border-neutral-800 bg-neutral-950 p-3"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-emerald-300">Upgrade {{ level.level }}</strong><span class="text-[10px] text-gray-400">{{ level.gold|intcomma }} gold{% if level.timer_label %} · {{ level.timer_label }}{% endif %}</span></div><div class="mt-2 flex flex-wrap gap-2">{% for item in level.required_items %}<a href="{{ item.url|default:'#' }}" class="flex items-center gap-2 rounded bg-neutral-900 px-2 py-1 text-[10px] text-gray-300 hover:text-white">{% if item.image_url %}<img src="{{ item.image_url }}" alt="" class="h-6 w-6 object-contain" loading="lazy">{% endif %}{{ item.name }} <strong>×{{ item.count }}</strong></a>{% empty %}<span class="text-[10px] text-gray-600">No material cost</span>{% endfor %}</div></div>{% endfor %}</div></details>{% empty %}<p class="col-span-full rounded-2xl border border-neutral-800 p-8 text-center text-gray-500">No upgrade paths matched.</p>{% endfor %}
+      </section>
+    {% else %}
+      <section class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {% for row in page_obj %}<article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-4"><div class="flex items-start gap-3">{% if row.image_url %}<img src="{{ row.image_url }}" alt="" class="h-14 w-14 shrink-0 rounded-xl object-contain" loading="lazy">{% else %}<span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-neutral-800 text-gray-600"><i class="fas {{ active_domain_info.icon }}" aria-hidden="true"></i></span>{% endif %}<div><h2 class="text-base font-black text-white">{% if row.url %}<a href="{{ row.url }}" class="hover:text-emerald-300">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}</h2>{% if row.type_label %}<p class="mt-1 text-[10px] font-bold uppercase tracking-wider text-emerald-400">{{ row.type_label }}</p>{% endif %}</div></div>{% if row.description %}<p class="mt-3 line-clamp-6 whitespace-pre-line text-xs leading-5 text-gray-400">{{ row.description }}</p>{% endif %}{% if row.meta %}<div class="mt-3 flex flex-wrap gap-1">{% for value in row.meta %}<span class="rounded bg-neutral-800 px-2 py-1 text-[10px] text-gray-400">{{ value }}</span>{% endfor %}</div>{% endif %}{% if row.related_items %}<div class="mt-4 grid grid-cols-2 gap-2">{% for item in row.related_items %}<a href="{{ item.url|default:'#' }}" class="flex min-w-0 items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-950 p-2 hover:border-emerald-800">{% if item.image_url %}<img src="{{ item.image_url }}" alt="" class="h-9 w-9 object-contain" loading="lazy">{% endif %}<span class="truncate text-[11px] text-gray-200">{{ item.name }}</span></a>{% endfor %}</div>{% endif %}</article>{% empty %}<p class="col-span-full rounded-2xl border border-neutral-800 p-8 text-center text-gray-500">No records matched.</p>{% endfor %}
+      </section>
+    {% endif %}
+
+    {% if page_obj.paginator.num_pages > 1 %}<nav class="mt-7 flex items-center justify-center gap-3 text-xs">{% if page_obj.has_previous %}<a href="{% url 'questlog_web_soulslike_database' %}?game=nrftw&amp;category=world&amp;domain={{ active_domain_info.slug }}&amp;q={{ query|urlencode }}&amp;filter={{ selected_filter|urlencode }}&amp;page={{ page_obj.previous_page_number }}" class="rounded-lg border border-neutral-700 px-3 py-2 text-gray-300 hover:text-white">Previous</a>{% endif %}<span class="text-gray-600">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="{% url 'questlog_web_soulslike_database' %}?game=nrftw&amp;category=world&amp;domain={{ active_domain_info.slug }}&amp;q={{ query|urlencode }}&amp;filter={{ selected_filter|urlencode }}&amp;page={{ page_obj.next_page_number }}" class="rounded-lg border border-neutral-700 px-3 py-2 text-gray-300 hover:text-white">Next</a>{% endif %}</nav>{% endif %}
+  {% endif %}
+</main>
+{% endblock %}
+{% block extra_js %}
+{{ block.super }}
+{% if active_domain == 'town_projects' %}<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const key = 'ql_nrftw_realm_projects_{{ release_summary.steam_build_id|escapejs }}';
+  let completed = {};
+  try { completed = JSON.parse(localStorage.getItem(key) || '{}'); } catch (error) { completed = {}; }
+  const update = () => {
+    document.querySelectorAll('[data-realm-project]').forEach(card => {
+      const boxes = [...card.querySelectorAll('[data-project-check]')];
+      const done = boxes.filter(box => box.checked).length;
+      const label = card.querySelector('[data-project-progress]');
+      if (label) label.textContent = `${done} / ${boxes.length} stages`;
+    });
+  };
+  document.querySelectorAll('[data-project-check]').forEach(box => {
+    box.checked = completed[box.dataset.projectCheck] === true;
+    box.addEventListener('change', () => {
+      if (box.checked) completed[box.dataset.projectCheck] = true;
+      else delete completed[box.dataset.projectCheck];
+      try { localStorage.setItem(key, JSON.stringify(completed)); } catch (error) {}
+      update();
+    });
+  });
+  update();
+})();
+</script>{% endif %}
+{% endblock %}

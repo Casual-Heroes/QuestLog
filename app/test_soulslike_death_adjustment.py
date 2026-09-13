@@ -4,6 +4,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth.models import AnonymousUser
+from django.conf import settings
+from django.middleware.csrf import _get_new_csrf_string
 from django.test import RequestFactory, SimpleTestCase
 from django.urls import resolve
 
@@ -29,6 +31,14 @@ COMBINED_OVERLAY = (
     Path(__file__).parent
     / 'questlog_web/templates/questlog_web/sl_overlay_combined.html'
 )
+
+
+def _add_valid_csrf(request):
+    token = _get_new_csrf_string()
+    request.COOKIES[settings.CSRF_COOKIE_NAME] = token
+    request.META['HTTP_X_CSRFTOKEN'] = token
+
+
 COLLECTION_OVERLAY = (
     Path(__file__).parent
     / 'questlog_web/templates/questlog_web/sl_overlay_collection.html'
@@ -172,6 +182,7 @@ class SoulslikeDeathAdjustmentTests(SimpleTestCase):
             content_type='application/json',
         )
         request.session = {'web_user_id': 7}
+        _add_valid_csrf(request)
         request.user = AnonymousUser()
         db = _CorrectionDb()
         with patch(
@@ -199,6 +210,7 @@ class SoulslikeDeathAdjustmentTests(SimpleTestCase):
             '/api/soulslike/session/test/subtract-death/'
         )
         request.session = {'web_user_id': 7}
+        _add_valid_csrf(request)
         db = _UndoDb()
         with patch(
             'app.questlog_web.views_soulslike.get_db_session',
@@ -231,6 +243,7 @@ class SoulslikeDeathAdjustmentTests(SimpleTestCase):
             content_type='application/json',
         )
         request.session = {'web_user_id': 7}
+        _add_valid_csrf(request)
         request.user = AnonymousUser()
         db = _SessionCorrectionDb()
         with patch(

@@ -1,8 +1,8 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Find Groups | Casual Heroes{% endblock %}
-{% block og_title %}Looking for Group | Casual Heroes{% endblock %}
+{% block title %}Find Groups | QuestLog{% endblock %}
+{% block og_title %}Looking for Group | QuestLog{% endblock %}
 {% block og_description %}A community for working adults, parents, and gamers who grew up but never quite left Neverland.{% endblock %}
 
 {% block web_content %}
@@ -68,7 +68,8 @@
       </div>
       <!-- Selected game chip -->
       <div id="gameFilterSelected" class="hidden mt-2 flex items-center gap-2 bg-green-900/30 border border-green-700/50 rounded-lg px-3 py-2">
-        <img id="gameFilterCover" src="" alt="" class="w-8 h-8 rounded object-cover hidden flex-shrink-0">
+        <img id="gameFilterCover" src="" alt="" class="w-8 h-8 rounded object-cover hidden flex-shrink-0"
+             data-hide-on-error data-error-show-selector="#gameFilterNoCover">
         <div id="gameFilterNoCover" class="w-8 h-8 bg-neutral-700 rounded flex items-center justify-center flex-shrink-0 hidden">
           <i class="fas fa-gamepad text-gray-500 text-xs"></i>
         </div>
@@ -254,6 +255,104 @@ let gameFilterDebounce;
 let joinTemplates = [];
 const joinSelects = {}; // registry: field name → custom_select API
 
+function normalizedGameName(name) {
+  return String(name || '').trim().toLowerCase();
+}
+
+function gameNamesShareCatalog(selectedName, groupName) {
+  const selected = normalizedGameName(selectedName).replace(/\s+/g, ' ');
+  const candidate = normalizedGameName(groupName).replace(/\s+/g, ' ');
+  if (!selected || !candidate) return false;
+  if (selected === candidate) return true;
+  if (!candidate.startsWith(selected)) return false;
+  const suffix = candidate.slice(selected.length);
+  return [':', ' - ', ' – ', '  -  ', ' ('].some(separator => suffix.startsWith(separator));
+}
+
+function showSelectedGameFilter(game) {
+  gameFilterSelected.classList.remove('hidden');
+  gameFilterName.textContent = game.name;
+  if (game.cover_url) {
+    delete gameFilterCover.dataset.imageFallbackAttempted;
+    delete gameFilterCover.dataset.artworkFallbackExhausted;
+    gameFilterCover.dataset.imageFallback =
+      `/api/library/cover-fallback/?name=${encodeURIComponent(game.name)}`
+      + (game.steam_id ? `&sid=${encodeURIComponent(game.steam_id)}` : '');
+    gameFilterCover.src = game.cover_url;
+    gameFilterCover.classList.remove('hidden');
+    gameFilterNoCover.classList.add('hidden');
+  } else {
+    gameFilterCover.removeAttribute('src');
+    gameFilterCover.classList.add('hidden');
+    gameFilterNoCover.classList.remove('hidden');
+  }
+
+  document.getElementById('filterSummary').classList.remove('hidden');
+  document.getElementById('filterSummaryGame').textContent = game.name;
+}
+
+async function resolveExternalGameFilter(name) {
+  const normalized = normalizedGameName(name);
+  const local = allGroups.find(group =>
+    normalizedGameName(group.game_name) === normalized && group.game_image_url
+  );
+  if (local) {
+    return {
+      name: local.game_name,
+      game_id: local.game_id || null,
+      steam_id: local.steam_app_id || '',
+      cover_url: local.game_image_url,
+    };
+  }
+
+  try {
+    const response = await fetch(`/api/igdb/search/?q=${encodeURIComponent(name)}&limit=8`);
+    if (response.ok) {
+      const data = await response.json();
+      const exact = (data.games || []).find(game =>
+        normalizedGameName(game.name) === normalized
+      );
+      if (exact && exact.cover_url) {
+        return {
+          name: exact.name || name,
+          game_id: String(exact.id || ''),
+          steam_id: String(exact.steam_id || ''),
+          cover_url: exact.cover_url,
+        };
+      }
+    }
+  } catch (error) {
+    console.warn('QuestLog game artwork lookup failed:', error);
+  }
+
+  try {
+    const response = await fetch(`/api/steam/game-search/?q=${encodeURIComponent(name)}`);
+    if (response.ok) {
+      const data = await response.json();
+      const exact = (data.results || []).find(game =>
+        normalizedGameName(game.name) === normalized
+      );
+      if (exact) {
+        return {
+          name: exact.name || name,
+          game_id: null,
+          steam_id: String(exact.appid || ''),
+          cover_url: exact.header_url || exact.tiny_image || '',
+        };
+      }
+    }
+  } catch (error) {
+    console.warn('Steam game artwork lookup failed:', error);
+  }
+
+  return {
+    name,
+    game_id: null,
+    steam_id: '',
+    cover_url: `/api/library/cover-fallback/?name=${encodeURIComponent(name)}`,
+  };
+}
+
 // ─── Toast ─────────────────────────────────────────────────────────────────
 
 function showToast(message, type = 'success') {
@@ -320,7 +419,12 @@ async function searchGameFilter(q) {
     }
 
     const combined = [
-      ...igdbGames.map(g => ({ name: g.name, game_id: String(g.id || ''), cover_url: g.cover_url || null })),
+      ...igdbGames.map(g => ({
+        name: g.name,
+        game_id: String(g.id || ''),
+        steam_id: String(g.steam_id || ''),
+        cover_url: g.cover_url || null,
+      })),
       ...localOnly
     ].slice(0, 10);
 
@@ -542,14 +646,24 @@ async function loadGroups() {
     buildGameChips();
 
     if (initialGameFilter && !selectedGameFilter) {
-      selectedGameFilter = {name: initialGameFilter, game_id: null, cover_url: null};
+      selectedGameFilter = {
+        name: initialGameFilter,
+        game_id: null,
+        steam_id: '',
+        cover_url: `/api/library/cover-fallback/?name=${encodeURIComponent(initialGameFilter)}`,
+      };
       gameFilterInput.placeholder = 'Game selected (click × to clear)';
-      gameFilterSelected.classList.remove('hidden');
-      gameFilterName.textContent = initialGameFilter;
-      gameFilterCover.classList.add('hidden');
-      gameFilterNoCover.classList.remove('hidden');
-      document.getElementById('filterSummary').classList.remove('hidden');
-      document.getElementById('filterSummaryGame').textContent = initialGameFilter;
+      showSelectedGameFilter(selectedGameFilter);
+
+      resolveExternalGameFilter(initialGameFilter).then(resolved => {
+        if (!selectedGameFilter ||
+            normalizedGameName(selectedGameFilter.name) !== normalizedGameName(initialGameFilter)) {
+          return;
+        }
+        selectedGameFilter = resolved;
+        showSelectedGameFilter(resolved);
+        filterGroups();
+      });
     }
 
     filterGroups();
@@ -611,9 +725,9 @@ function filterGroups() {
   if (selectedGameFilter) {
     filtered = filtered.filter(g => {
       if (selectedGameFilter.game_id && g.game_id) {
-        return g.game_id === selectedGameFilter.game_id;
+        if (String(g.game_id) === String(selectedGameFilter.game_id)) return true;
       }
-      return g.game_name.toLowerCase() === selectedGameFilter.name.toLowerCase();
+      return gameNamesShareCatalog(selectedGameFilter.name, g.game_name);
     });
   }
 
@@ -1364,8 +1478,6 @@ function renderGroup(group) {
                     return '<span class="px-2 py-0.5 text-xs rounded bg-purple-700 text-purple-200"><i class="fas fa-satellite-dish mr-1"></i>Fluxer</span>';
                   } else if (group.platform === 'guild_lfg' || p === 'discord') {
                     return '<span class="px-2 py-0.5 text-xs rounded bg-indigo-700 text-indigo-200"><i class="fab fa-discord mr-1"></i>Discord</span>';
-                  } else if (p === 'matrix') {
-                    return '<span class="px-2 py-0.5 text-xs rounded bg-blue-700 text-blue-200"><i class="fas fa-comments mr-1"></i>Matrix</span>';
                   }
                   return '<span class="px-2 py-0.5 text-xs rounded bg-green-800 text-green-200"><i class="fas fa-globe mr-1"></i>QuestLog</span>';
                 })()}
@@ -1527,11 +1639,6 @@ function renderGroup(group) {
                 <i class="fas fa-satellite-dish text-purple-400 mr-2"></i>
                 Posted by <span class="text-white font-medium">${escapeHtml(group.creator_name)}</span> via <span class="text-purple-400 font-medium">Fluxer</span>${guildPart}
               </div>`;
-            } else if (cp === 'matrix') {
-              return `<div class="bg-neutral-800/60 border border-neutral-700/60 rounded-lg px-3 py-2 text-sm text-gray-300 mb-3">
-                <i class="fas fa-comments text-blue-400 mr-2"></i>
-                Posted by <span class="text-white font-medium">${escapeHtml(group.creator_name)}</span> via <span class="text-blue-400 font-medium">Matrix</span>${guildPart}
-              </div>`;
             }
             // Web-native: just show the creator name, no platform label
             return `<div class="bg-neutral-800/60 border border-neutral-700/60 rounded-lg px-3 py-2 text-sm text-gray-300 mb-3">
@@ -1616,45 +1723,6 @@ const GAME_TEMPLATES = {
     { name: 'Alliance', choices: ['Aldmeri Dominion','Daggerfall Covenant','Ebonheart Pact','Any'] },
     { name: 'Min CP', freetext: true, placeholder: 'e.g. 160 (optional)' },
     { name: 'Build Notes', freetext: true, placeholder: 'e.g. Farm run, no carries, vHRC prog...' },
-  ],
-  // Survival games - sub-choices map to tank/healer/dps/support parent sections
-  palworld: [
-    { name: 'Role', choices: [
-      {value:'Tank/Defender',   role:'tank'},
-      {value:'Support/Healer',  role:'healer'},
-      {value:'Combat (Melee)',  role:'dps'},
-      {value:'Combat (Ranged)', role:'dps'},
-      {value:'Scout/Explorer',  role:'dps'},
-      {value:'Builder',         role:'support'},
-      {value:'Gatherer',        role:'support'},
-      {value:'Tamer/Breeder',   role:'support'},
-      {value:'Crafter',         role:'support'},
-    ]},
-  ],
-  enshrouded: [
-    { name: 'Role', choices: [
-      {value:'Tank',    role:'tank'},
-      {value:'Healer',  role:'healer'},
-      {value:'DPS',     role:'dps'},
-      {value:'Support', role:'support'},
-    ]},
-  ],
-  valheim: [
-    { name: 'Role', choices: [
-      {value:'Tank',    role:'tank'},
-      {value:'Healer',  role:'healer'},
-      {value:'DPS',     role:'dps'},
-      {value:'Support', role:'support'},
-    ]},
-  ],
-  rust: [
-    { name: 'Role', choices: [
-      {value:'Raider',  role:'tank'},
-      {value:'Medic',   role:'healer'},
-      {value:'Fighter', role:'dps'},
-      {value:'Farmer',  role:'support'},
-      {value:'Builder', role:'support'},
-    ]},
   ],
   // Survival games - sub-choices map to tank/healer/dps/support parent sections
   palworld: [

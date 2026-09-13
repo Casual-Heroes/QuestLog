@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "principle": "Only installed-build constants are authoritative; derived totals require an explicit formula and validation status.",
+  "numeric_semantics": {
+    "percent_points": "Values such as 15.0 are stored exactly as authored; consumers must not divide by 100 unless the named formula says so.",
+    "negative_values": "Negative modifiers remain signed.",
+    "rounding": "No implicit rounding. UI formatting is a presentation concern."
+  },
+  "formula_status": {
+    "extracted_constants": "ready",
+    "static_additive_and_multiplicative_effects": "ready_when_rule_encoded_from_action_or_item_properties",
+    "weapon_upgrade_scaling": "ready_from_build_matched_base_rows_and_computed-stat scale constants",
+    "weapon_raw_damage_rate_product": "ready_from_damage_times_rate_of_fire_times_spray_count",
+    "weapon_burst_dps": "legacy compatibility field only; not exact sustained DPS for special, heat, charge, projectile, or conditional weapons",
+    "boss_base_defenses": "ready_for_resolved_character rows",
+    "boss_post_mitigation_damage": "requires_runtime validation of mitigation ordering",
+    "conditional_effects_and_proc_order": "requires_runtime_validation"
+  },
+  "recommended_pipeline": [
+    "load base stats",
+    "apply additive modifiers by stat",
+    "apply multiplicative buckets by effect order",
+    "evaluate conditionals",
+    "apply target defenses/resistances",
+    "round only for display"
+  ]
+}

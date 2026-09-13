@@ -68,16 +68,17 @@ class Command(BaseCommand):
                 self.stdout.write(f'  Cache hit for {steam_id}')
 
         # Now rebuild the widget aggregate cache using recent (2-week) playtime
-        import requests as _req
+        from app.utils.secure_http import steam_api_get
         owned_counts = Counter()
         hours_totals = Counter()  # minutes of recent playtime per app
         game_names = {}
 
         for (steam_id,) in steam_users:
             try:
-                resp = _req.get(
+                resp = steam_api_get(
                     'https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v1/',
-                    params={'key': STEAM_API_KEY, 'steamid': steam_id, 'count': 0},
+                    STEAM_API_KEY,
+                    params={'steamid': steam_id, 'count': 0},
                     timeout=5,
                 )
                 for g in resp.json().get('response', {}).get('games', []):

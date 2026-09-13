@@ -1,0 +1,35 @@
+WARDEN OBSERVABILITY PHASE 3 SHADOW CAPTURE
+
+Status
+
+The first application collector is wired in code for password authentication
+success and failure. Capture remains disabled. No schema installation, key,
+environment, worker, AI model, or scheduled evaluator is configured.
+
+OWASP alignment
+
+The collector records authentication decisions while excluding passwords,
+cookies, tokens, raw session IDs, request bodies, and raw network addresses.
+Account, session, and network identifiers are pseudonymized before persistence.
+Untrusted event values pass through the central sanitizer and catalog validator.
+
+Failure behavior
+
+Passive telemetry failure does not alter login success or failure. Governance
+approval recording will use a separate required path that fails closed when an
+approval receipt cannot be persisted.
+
+Activation requirements
+
+Capture requires all of the following explicit configuration:
+
+1. Installed observability schema.
+2. WARDEN_OBSERVABILITY_CAPTURE_ENABLED set to true.
+3. WARDEN_OBSERVABILITY_ENVIRONMENT set to an approved environment.
+4. A protected WARDEN_OBSERVABILITY_HMAC_KEY_B64 containing at least 32 bytes.
+5. Owner review of retention, event fields, and database privileges.
+
+No AI or action authority
+
+The collector makes no model call and triggers no block, cooldown, account
+change, notification, or other platform action.

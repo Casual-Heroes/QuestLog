@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+STAGING_CODE_ROOT=/srv/ch-webserver-staging
+export QUESTLOG_ENV_FILE=/etc/casual-heroes/questlog-staging.env
+export QUESTLOG_STAGING_CODE_ROOT="$STAGING_CODE_ROOT"
+export DJANGO_SETTINGS_MODULE=casualsite.settings_staging
+
+if [ ! -x "$STAGING_CODE_ROOT/chwebsiteprj/bin/python" ]; then
+    echo "Staging Python environment is missing." >&2
+    exit 1
+fi
+
+exec "$STAGING_CODE_ROOT/chwebsiteprj/bin/python" \
+    "$STAGING_CODE_ROOT/manage.py" "$@"

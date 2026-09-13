@@ -1,0 +1,114 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Mortal Shell II Game Data - QuestLog{% endblock %}
+{% block og_description %}See what Mortal Shell II data QuestLog has checked and what is ready to use.{% endblock %}
+
+{% block web_content %}
+<main class="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+  <a href="{% url 'questlog_web_soulslike_mortal_shell_2' %}" class="text-xs font-bold text-gray-500 transition hover:text-white"><i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>Mortal Shell II</a>
+  <div class="mt-6">
+    <div>
+      <p class="text-[11px] font-black uppercase tracking-[.18em] text-red-400">Current retail build {{ integration.steam_build_id }}</p>
+      <h1 class="mt-1 text-4xl font-black text-white">What QuestLog knows</h1>
+      <p class="mt-3 max-w-2xl text-sm leading-6 text-gray-400">This is the honest status of the Mortal Shell II data behind the tools. A green check means that part is ready to use - not merely found in the game files.</p>
+    </div>
+  </div>
+  <div class="mt-6">{% include "questlog_web/partials/ms2_nav.html" %}</div>
+
+  <section class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <article class="rounded-2xl border {% if integration.release_active %}border-emerald-800/60 bg-emerald-950/20{% else %}border-amber-800/50 bg-amber-950/15{% endif %} p-5">
+      <i class="fas {% if integration.release_active %}fa-circle-check text-emerald-400{% else %}fa-box-open text-amber-400{% endif %}" aria-hidden="true"></i>
+      <h2 class="mt-3 font-black text-white">Game package</h2>
+      <p class="mt-2 text-xs leading-5 text-gray-500">{% if integration.release_active %}Installed and every declared file passed its integrity check.{% else %}The handoff is complete, but the normalized package still needs to be copied to this server.{% endif %}</p>
+    </article>
+    <article class="rounded-2xl border {% if integration.any_reference_ready %}border-emerald-800/60 bg-emerald-950/20{% else %}border-neutral-800 bg-neutral-900/50{% endif %} p-5">
+      <i class="fas {% if integration.any_reference_ready %}fa-circle-check text-emerald-400{% else %}fa-table-list text-gray-600{% endif %}" aria-hidden="true"></i>
+      <h2 class="mt-3 font-black text-white">Reference pages</h2>
+      <p class="mt-2 text-xs leading-5 text-gray-500">{% if integration.any_reference_ready %}Weapons and {{ integration.boss_count }} boss encounters are live. The remaining domains are being turned into player-facing pages.{% else %}Waiting for the verified package to be joined into player-facing pages.{% endif %}</p>
+    </article>
+    <article class="rounded-2xl border {% if integration.calculator_ready %}border-emerald-800/60 bg-emerald-950/20{% else %}border-neutral-800 bg-neutral-900/50{% endif %} p-5">
+      <i class="fas {% if integration.calculator_ready %}fa-circle-check text-emerald-400{% else %}fa-calculator text-gray-600{% endif %}" aria-hidden="true"></i>
+      <h2 class="mt-3 font-black text-white">Build math</h2>
+      <p class="mt-2 text-xs leading-5 text-gray-500">{% if integration.damage_boss_recommendations_ready %}Static weapon damage, full-connect attacks, target health, status resistance, poise progress, sidearm activations, and Shell actions passed the release audit.{% else %}Damage and matchup advice stays unavailable until the player-facing calculation contract passes every release check.{% endif %}</p>
+    </article>
+    <article class="rounded-2xl border {% if integration.media_ready %}border-emerald-800/60 bg-emerald-950/20{% else %}border-neutral-800 bg-neutral-900/50{% endif %} p-5">
+      <i class="fas {% if integration.media_ready %}fa-circle-check text-emerald-400{% else %}fa-image text-gray-600{% endif %}" aria-hidden="true"></i>
+      <h2 class="mt-3 font-black text-white">Game art</h2>
+      <p class="mt-2 text-xs leading-5 text-gray-500">{% if integration.media_ready %}Approved web images are matched to their records.{% else %}357 source images were found. None will be shown until converted and matched correctly.{% endif %}</p>
+    </article>
+  </section>
+
+  <section class="mt-8 rounded-3xl border border-neutral-800 bg-neutral-900/50 p-6 sm:p-8">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div><p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-400">Verified handoff</p><h2 class="mt-1 text-2xl font-black text-white">The current data covers a lot.</h2></div>
+      <span class="rounded-full border border-neutral-700 bg-black/30 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-gray-400">Steam app {{ integration.steam_app_id }}</span>
+    </div>
+    <dl class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div class="rounded-xl border border-white/5 bg-black/25 p-4"><dt class="text-[9px] font-black uppercase tracking-widest text-gray-600">Weapons</dt><dd class="mt-1 text-2xl font-black text-white">{{ integration.weapon_count }}</dd></div>
+      <div class="rounded-xl border border-white/5 bg-black/25 p-4"><dt class="text-[9px] font-black uppercase tracking-widest text-gray-600">Verified attacks</dt><dd class="mt-1 text-2xl font-black text-white">{{ integration.site_action_count }}</dd></div>
+      <div class="rounded-xl border border-white/5 bg-black/25 p-4"><dt class="text-[9px] font-black uppercase tracking-widest text-gray-600">Attack contacts</dt><dd class="mt-1 text-2xl font-black text-white">{{ integration.site_contact_count }}</dd></div>
+      <div class="rounded-xl border border-white/5 bg-black/25 p-4"><dt class="text-[9px] font-black uppercase tracking-widest text-gray-600">Encounters</dt><dd class="mt-1 text-2xl font-black text-white">{{ integration.boss_count }}</dd></div>
+      <div class="rounded-xl border border-white/5 bg-black/25 p-4"><dt class="text-[9px] font-black uppercase tracking-widest text-gray-600">Weapon matchups</dt><dd class="mt-1 text-2xl font-black text-white">{{ integration.matchup_row_count }}</dd></div>
+      <div class="rounded-xl border border-white/5 bg-black/25 p-4"><dt class="text-[9px] font-black uppercase tracking-widest text-gray-600">Shell matchups</dt><dd class="mt-1 text-2xl font-black text-white">{{ integration.shell_target_row_count }}</dd></div>
+    </dl>
+    <p class="mt-5 text-xs leading-5 text-gray-600">The open beta and day-one data remain comparison history. QuestLog will not mix them into the current retail build.</p>
+  </section>
+
+  {% if active_release %}
+  <section class="mt-8 rounded-2xl border border-emerald-900/50 bg-emerald-950/15 p-6">
+    <p class="text-[10px] font-black uppercase tracking-[.16em] text-emerald-400">Active import</p>
+    <h2 class="mt-2 text-xl font-black text-white">{{ active_release.release_id }}</h2>
+    <dl class="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <div><dt class="text-gray-600">Imported</dt><dd class="mt-1 text-gray-300">{{ active_release.imported_at|default:'Unknown' }}</dd></div>
+      <div><dt class="text-gray-600">Verified artifacts</dt><dd class="mt-1 text-gray-300">{{ active_release.artifact_count }}</dd></div>
+      <div><dt class="text-gray-600">Dataset files</dt><dd class="mt-1 text-gray-300">{{ active_release.dataset_files }}</dd></div>
+      <div><dt class="text-gray-600">Normalized rows</dt><dd class="mt-1 text-gray-300">{{ active_release.dataset_rows }}</dd></div>
+    </dl>
+  </section>
+  {% else %}
+  <section class="mt-8 rounded-2xl border border-amber-800/40 bg-amber-950/15 p-6">
+    <h2 class="font-black text-white">The site foundation is ready for the package.</h2>
+    <p class="mt-2 max-w-3xl text-sm leading-6 text-gray-400">Run tracking works today. Weapon, shell, boss, quest, shop, item, lore, and achievement pages stay closed until the normalized release is installed and checked. That keeps another game's data - and guessed MS2 data - out of these tools.</p>
+  </section>
+  {% endif %}
+
+  {% if web_user.is_staff and integration.reference_index_ready %}
+  <section class="mt-8">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div><p class="text-[10px] font-black uppercase tracking-[.16em] text-cyan-400">Normalized reference index</p><h2 class="mt-1 text-2xl font-black text-white">{{ catalog_result_count }} matching datasets</h2></div>
+      <form method="get" class="flex w-full max-w-sm gap-2">
+        <label class="sr-only" for="ms2-dataset-search">Search datasets</label>
+        <input id="ms2-dataset-search" name="q" value="{{ catalog_query }}" maxlength="100" placeholder="Weapons, shells, bosses..." class="min-w-0 flex-1 rounded-xl border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-sm text-white outline-none focus:border-red-600">
+        <button class="rounded-xl bg-red-700 px-4 py-2.5 text-xs font-black text-white hover:bg-red-600">Search</button>
+      </form>
+    </div>
+    <div class="mt-5 divide-y divide-neutral-800 overflow-hidden rounded-2xl border border-neutral-800">
+      {% for dataset in catalog_page %}
+      <article class="flex flex-wrap items-center justify-between gap-4 bg-neutral-900/45 p-4">
+        <div class="min-w-0"><h3 class="break-words font-black text-white">{{ dataset.dataset }}</h3><p class="mt-1 break-words text-xs text-gray-600">{{ dataset.source_table|default:'Normalized source table' }}</p></div>
+        <div class="flex gap-2"><span class="rounded-full border border-neutral-700 bg-black/30 px-2.5 py-1 text-[10px] font-bold text-gray-400">Schema {{ dataset.schema_version }}</span><span class="rounded-full border border-cyan-900/60 bg-cyan-950/20 px-2.5 py-1 text-[10px] font-bold text-cyan-300">{{ dataset.row_count }} rows</span></div>
+      </article>
+      {% empty %}
+      <p class="p-6 text-sm text-gray-500">No normalized datasets match that search.</p>
+      {% endfor %}
+    </div>
+    {% if catalog_page.paginator.num_pages > 1 %}
+    <nav class="mt-4 flex items-center justify-between gap-4 text-xs" aria-label="Dataset pages">
+      {% if catalog_page.has_previous %}<a class="rounded-lg border border-neutral-700 px-3 py-2 font-bold text-gray-300 hover:text-white" href="?q={{ catalog_query|urlencode }}&page={{ catalog_page.previous_page_number }}">Previous</a>{% else %}<span></span>{% endif %}
+      <span class="text-gray-600">Page {{ catalog_page.number }} of {{ catalog_page.paginator.num_pages }}</span>
+      {% if catalog_page.has_next %}<a class="rounded-lg border border-neutral-700 px-3 py-2 font-bold text-gray-300 hover:text-white" href="?q={{ catalog_query|urlencode }}&page={{ catalog_page.next_page_number }}">Next</a>{% else %}<span></span>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="mt-8">
+    <p class="text-[10px] font-black uppercase tracking-[.16em] text-violet-400">Build order</p>
+    <h2 class="mt-1 text-2xl font-black text-white">How the rest opens up</h2>
+    <ol class="mt-5 grid gap-3 md:grid-cols-2">
+      {% for phase in phases %}
+      <li class="rounded-2xl border border-neutral-800 bg-neutral-900/45 p-5"><div class="flex items-start gap-3"><span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-950 text-xs font-black text-red-300">{{ forloop.counter }}</span><div><h3 class="font-black text-white">{{ phase.title }}</h3><p class="mt-1 text-xs leading-5 text-gray-500">{{ phase.description }}</p></div></div></li>
+      {% endfor %}
+    </ol>
+  </section>
+</main>
+{% endblock %}

@@ -17,6 +17,9 @@ from django.conf import settings
 from urllib.parse import urlencode
 import logging
 
+from app.security_logging import safe_exception_summary
+from app.utils.secure_http import google_api_headers
+
 logger = logging.getLogger(__name__)
 
 
@@ -94,14 +97,14 @@ class YouTubeService:
                 'client_secret': self.client_secret,
                 'redirect_uri': self.redirect_uri,
                 'grant_type': 'authorization_code',
-            })
+            }, timeout=10)
 
             response.raise_for_status()
             return response.json()
 
         except requests.RequestException as e:
-            logger.error(f"YouTube token exchange failed: {e}")
-            raise YouTubeAPIError(f"Failed to exchange code for tokens: {e}")
+            logger.error("YouTube token exchange failed: %s", safe_exception_summary(e))
+            raise YouTubeAPIError("Failed to exchange code for tokens") from e
 
     def refresh_access_token(self, refresh_token: str) -> Dict[str, Any]:
         """
@@ -125,14 +128,14 @@ class YouTubeService:
                 'client_secret': self.client_secret,
                 'refresh_token': refresh_token,
                 'grant_type': 'refresh_token',
-            })
+            }, timeout=10)
 
             response.raise_for_status()
             return response.json()
 
         except requests.RequestException as e:
-            logger.error(f"YouTube token refresh failed: {e}")
-            raise YouTubeAPIError(f"Failed to refresh access token: {e}")
+            logger.error("YouTube token refresh failed: %s", safe_exception_summary(e))
+            raise YouTubeAPIError("Failed to refresh access token") from e
 
     # =========================================================================
     # Channel Information
@@ -166,7 +169,8 @@ class YouTubeService:
                 params={
                     'part': 'snippet,statistics',
                     'mine': 'true',
-                }
+                },
+                timeout=10,
             )
 
             response.raise_for_status()
@@ -234,7 +238,8 @@ class YouTubeService:
                     'part': 'snippet,status,contentDetails',
                     'mine': 'true',
                     'maxResults': 5,
-                }
+                },
+                timeout=10,
             )
 
             response.raise_for_status()
@@ -298,14 +303,15 @@ class YouTubeService:
         try:
             search_resp = requests.get(
                 f"{self.API_BASE_URL}/search",
+                headers=google_api_headers(self.api_key),
                 params={
                     'part': 'snippet',
                     'channelId': channel_id,
                     'eventType': 'live',
                     'type': 'video',
                     'maxResults': 1,
-                    'key': self.api_key,
-                }
+                },
+                timeout=10,
             )
             search_resp.raise_for_status()
             search_data = search_resp.json()
@@ -319,11 +325,12 @@ class YouTubeService:
 
             video_resp = requests.get(
                 f"{self.API_BASE_URL}/videos",
+                headers=google_api_headers(self.api_key),
                 params={
                     'part': 'snippet,liveStreamingDetails,statistics',
                     'id': video_id,
-                    'key': self.api_key,
-                }
+                },
+                timeout=10,
             )
             video_resp.raise_for_status()
             video_data = video_resp.json()
@@ -376,11 +383,12 @@ class YouTubeService:
         try:
             response = requests.get(
                 f"{self.API_BASE_URL}/videoCategories",
+                headers=google_api_headers(self.api_key),
                 params={
                     'part': 'snippet',
                     'id': category_id,
-                    'key': self.api_key,  # Use API key for public data
-                }
+                },
+                timeout=10,
             )
 
             response.raise_for_status()
@@ -439,7 +447,8 @@ class YouTubeService:
                 params={
                     'part': 'contentDetails',
                     'id': channel_id,
-                }
+                },
+                timeout=10,
             )
 
             response.raise_for_status()
@@ -455,7 +464,8 @@ class YouTubeService:
                     'part': 'snippet,contentDetails',
                     'playlistId': uploads_playlist_id,
                     'maxResults': max_results,
-                }
+                },
+                timeout=10,
             )
 
             playlist_response.raise_for_status()
@@ -475,9 +485,10 @@ class YouTubeService:
                 f"{self.API_BASE_URL}/videos",
                 headers={'Authorization': f'Bearer {access_token}'},
                 params={
-                    'part': 'snippet,contentDetails,statistics',
+                    'part': 'snippet,contentDetails,statistics,liveStreamingDetails,fileDetails,status',
                     'id': ','.join(video_ids),
-                }
+                },
+                timeout=10,
             )
 
             videos_response.raise_for_status()
@@ -488,6 +499,29 @@ class YouTubeService:
                 snippet = video.get('snippet', {})
                 statistics = video.get('statistics', {})
                 content_details = video.get('contentDetails', {})
+                live_details = video.get('liveStreamingDetails', {})
+                file_details = video.get('fileDetails', {})
+                video_streams = file_details.get('videoStreams') or []
+                aspect_ratio = video_streams[0].get('aspectRatio') if video_streams else None
+                duration = self._parse_duration(content_details.get('duration'))
+                published_at = snippet.get('publishedAt')
+
+                if live_details.get('actualStartTime') or snippet.get('liveBroadcastContent') in ('live', 'upcoming'):
+                    content_kind = 'live'
+                    classification = 'youtube_live_details'
+                elif (
+                    duration and duration <= 180 and aspect_ratio is not None
+                    and float(aspect_ratio) <= 1.0 and published_at
+                    and published_at >= '2024-10-15T00:00:00Z'
+                ):
+                    content_kind = 'short'
+                    classification = 'youtube_duration_date_aspect_ratio'
+                elif duration and duration <= 180:
+                    content_kind = 'short_candidate'
+                    classification = 'duration_only_needs_aspect_ratio'
+                else:
+                    content_kind = 'video'
+                    classification = 'standard_video'
 
                 # Skip live streams if not wanted
                 if not include_live and snippet.get('liveBroadcastContent') == 'live':
@@ -498,11 +532,17 @@ class YouTubeService:
                     'title': snippet.get('title'),
                     'description': snippet.get('description'),
                     'thumbnail_url': snippet.get('thumbnails', {}).get('high', {}).get('url'),
-                    'published_at': snippet.get('publishedAt'),
-                    'duration': self._parse_duration(content_details.get('duration')),
+                    'published_at': published_at,
+                    'duration': duration,
                     'view_count': int(statistics.get('viewCount', 0)),
                     'like_count': int(statistics.get('likeCount', 0)),
                     'comment_count': int(statistics.get('commentCount', 0)),
+                    'content_kind': content_kind,
+                    'classification': classification,
+                    'aspect_ratio': float(aspect_ratio) if aspect_ratio is not None else None,
+                    'actual_start_time': live_details.get('actualStartTime'),
+                    'actual_end_time': live_details.get('actualEndTime'),
+                    'privacy_status': video.get('status', {}).get('privacyStatus'),
                 })
 
             return videos

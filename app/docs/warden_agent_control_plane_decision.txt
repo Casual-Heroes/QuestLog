@@ -1,0 +1,390 @@
+# QuestLog Warden agent control plane
+
+Status: accepted design decision
+Date: September 11, 2026
+Owner: QuestLog security administration
+
+## Decision
+
+QuestLog will operate AI agents through a central Warden control plane. Agents
+are analysts and proposal authors. They are not production authorities.
+
+No agent may approve, execute, or expand its own authority. Every production
+state change requires a fresh, explicit, transaction-bound human approval. A
+separate deterministic executor performs the exact approved operation.
+
+This decision applies to all current and future agents, including gaming, LFG,
+CreatorOS, traffic, security, identity, reliability, trust and safety,
+integration health, data quality, and training agents.
+
+## Agent fleet
+
+### Product agents
+
+1. Game Intelligence Agent
+   - Boss matchups
+   - Build and loadout guidance
+   - Session and death-pattern interpretation
+   - Progression and challenge planning
+2. LFG Concierge Agent
+   - Group discovery and compatibility explanation
+   - Scheduling and join-request drafts
+   - No automatic joins, messages, rejections, or removals
+3. Creator Copilot
+   - CreatorOS setup and operating rhythm
+   - Calendar, ideas, workbench, media, and project workflows
+   - No automatic publishing, deletion, or external scheduling
+
+### Platform agents
+
+1. Traffic Intelligence Agent
+2. Security Investigator
+3. Identity and Access Governor
+4. Reliability Agent
+5. Trust and Safety Agent
+6. Integration Health Agent
+7. Data Quality Agent
+8. Training and Evaluation Agent
+
+## Trust boundaries
+
+1. External traffic, logs, content, files, and API responses are untrusted data.
+2. Event collectors validate and redact data before it enters agent context.
+3. Agents retrieve data only through a policy enforcement broker.
+4. Each agent has a unique identity, manifest, data scope, memory namespace,
+   credential, tool allowlist, connector allowlist, and resource budget.
+5. Agents cannot communicate directly or share memory.
+6. Agent output is untrusted until it passes schema and policy validation.
+7. Proposals pause for human review.
+8. Verified approval creates one short-lived, single-use execution permit.
+9. Only a deterministic executor can consume a permit.
+10. The action result and approval evidence enter a tamper-evident audit chain.
+
+## Control-plane components
+
+```text
+Event sources
+    -> collector and durable outbox
+    -> validation, classification, and redaction
+    -> append-only Warden event store
+    -> policy-controlled retrieval broker
+    -> isolated agent runtime
+    -> proposal registry
+    -> WebAuthn approval verifier
+    -> single-use permit issuer
+    -> deterministic executor
+    -> result verifier and signed receipt
+```
+
+The agent runtime, approval verifier, and executor use different service
+identities and credentials. The agent runtime has no route to the executor or
+approval administration endpoints.
+
+## Agent manifest
+
+Every deployed version has an immutable manifest containing:
+
+- Stable agent ID and semantic version
+- Human owner and narrow purpose
+- Approved read and proposal capabilities
+- Explicit allowlist of actions the agent may propose
+- Data scopes and maximum classification
+- Tool and connector allowlists
+- Runtime, token, event, output, and cost limits
+- Deny-by-default network policy
+- No production write access
+- No direct agent-to-agent access
+- Mandatory human approval
+- Model, prompt, policy, and artifact digests
+
+Changing the model, prompt, tools, connectors, scopes, limits, or dependencies
+creates a new version that requires deployment approval.
+
+## Prompt injection and hostile content
+
+Content found in telemetry never becomes an instruction. The system preserves
+possible malicious instructions as encoded evidence, labels the content, and
+keeps it outside trusted instruction fields. Detection by an AI classifier is
+not a security boundary. Capability isolation and deny-by-default policy remain
+effective if malicious content reaches the model.
+
+Agents cannot call arbitrary URLs. Connectors are registered with fixed base
+URLs, methods, request schemas, response schemas, authentication methods,
+timeouts, response limits, redirect policy, and data classifications. Outbound
+network access is denied unless the tool broker permits a registered call.
+
+## Proposal contract
+
+A proposal contains:
+
+- Proposal, agent, and agent-version identifiers
+- Exact action and target
+- Canonical JSON parameters
+- Current-state preconditions
+- Reason and rollback statement
+- Evidence references
+- Creation and expiration timestamps
+- SHA-256 digest over the complete canonical proposal
+
+Any proposal modification changes the digest and invalidates prior approval.
+
+## Human approval and non-repudiation
+
+State-changing approval requires fresh WebAuthn verification. Critical control
+plane changes require a hardware-bound security key, a second factor, and a
+written reason.
+
+The WebAuthn challenge is bound to the proposal digest, a one-time nonce, the
+relying-party identity, and a short expiration. The approval verifier records
+the verified credential, origin, proposal digest, human actor, timestamp, and
+verification receipt.
+
+The approval produces one execution permit containing the exact action,
+target, parameters, preconditions, human actor, and expiration. It cannot be
+used for a modified action or consumed more than once.
+
+## Proposed API surface
+
+### Agents and versions
+
+```text
+GET    /warden/v1/agents
+POST   /warden/v1/agents/{agent_id}/versions
+GET    /warden/v1/agents/{agent_id}/versions/{version}
+POST   /warden/v1/agents/{agent_id}/versions/{version}/request-deployment
+POST   /warden/v1/agents/{agent_id}/pause
+POST   /warden/v1/agents/{agent_id}/quarantine
+POST   /warden/v1/agents/{agent_id}/revoke
+```
+
+### Runs and proposals
+
+```text
+POST   /warden/v1/runs
+GET    /warden/v1/runs
+GET    /warden/v1/runs/{run_id}
+POST   /warden/v1/runs/{run_id}/terminate
+POST   /warden/v1/proposals
+GET    /warden/v1/proposals
+GET    /warden/v1/proposals/{proposal_id}
+```
+
+### Approval ceremony
+
+```text
+POST   /warden/v1/proposals/{proposal_id}/approval-options
+POST   /warden/v1/proposals/{proposal_id}/approve
+POST   /warden/v1/proposals/{proposal_id}/reject
+POST   /warden/v1/proposals/{proposal_id}/request-revision
+```
+
+The options endpoint creates a fresh WebAuthn challenge. The approval endpoint
+accepts only the signed assertion and proposal digest that the server issued.
+
+### Execution and audit
+
+```text
+POST   /warden/internal/v1/permits/{permit_id}/consume
+POST   /warden/internal/v1/executions/{execution_id}/verify
+GET    /warden/v1/audit
+GET    /warden/v1/receipts/{receipt_id}
+POST   /warden/v1/emergency-stop
+```
+
+Internal executor endpoints require a separate mutually authenticated service
+identity and are not reachable by agent identities.
+
+## Proposed persistence
+
+- `warden_agent_versions`
+- `warden_agent_state`
+- `warden_events`
+- `warden_event_outbox`
+- `warden_runs`
+- `warden_run_access_log`
+- `warden_proposals`
+- `warden_approval_challenges`
+- `warden_approvals`
+- `warden_execution_permits`
+- `warden_executions`
+- `warden_receipts`
+- `warden_receipt_checkpoints`
+- `warden_incidents`
+- `warden_feedback_labels`
+- `warden_connectors`
+- `warden_tool_decisions`
+
+Events, proposals, approvals, executions, and receipts are append-only. A
+correction adds a superseding record and never rewrites evidence.
+
+## Authentication protection baseline
+
+Within a rolling ten-minute window:
+
+- One or two password failures are recorded.
+- Three failures add delay and Turnstile. Administrator targeting also alerts.
+- Five failures trigger a preapproved fifteen-minute password cooldown.
+- Continued blocked attempts create a high-risk case and notify the owner.
+- A success followed by recovery, identity, OAuth, or privilege changes creates
+  a critical case.
+
+The fixed cooldown is a deterministic policy previously approved by a human.
+The Security Investigator may recommend a longer lock, session revocation,
+credential recovery, source block, or account suspension, but cannot execute it.
+
+## Quarantine and emergency stop
+
+The runtime automatically quarantines an agent process when deterministic
+controls detect unauthorized tool access, cross-agent access, unapproved
+network activity, manifest deviation, resource-limit violations, or malformed
+action attempts. The agent does not decide to quarantine itself.
+
+Emergency stop is independent from agents and can stop workers, freeze queues,
+revoke credentials, disable tool execution, block outbound agent traffic, and
+preserve evidence. Re-enabling a quarantined or revoked agent requires a new
+human approval.
+
+## Delivery sequence
+
+1. Guardrail contracts and negative tests
+2. Append-only persistence and durable event outbox
+3. Agent and executor service identities
+4. Read-only event and evidence broker
+5. Proposal APIs and lifecycle
+6. WebAuthn transaction approval
+7. Permit issuer and deterministic executor
+8. Audit hash chain, server signatures, and external checkpoints
+9. Emergency controls and `wardenctl`
+10. Shadow deployment of Traffic, Security, and Reliability agents
+11. Product agent adapters for gaming, LFG, and CreatorOS
+12. IGA, trust and safety, data quality, and training workflows
+
+No production agent deployment occurs before the approval, permit, audit, and
+emergency-stop paths have passed adversarial tests.
+
+## Implementation checkpoint
+
+The first two code foundations now exist but are not installed or activated:
+
+- Fail-closed contracts for manifests, proposals, approvals, permits, and execution attempts
+- Eleven disabled-by-default agent definitions with namespaced workflows
+- Normalized events with canonical digests and nested secret-field rejection
+- Additive append-oriented schema definitions and a durable event outbox
+- Separate state records for agents, runs, proposals, challenges, permits, and executions
+- An explicit human-run schema installer that enables no agents
+
+No model provider, model credential, agent worker, connector, public endpoint,
+executor route, or production database change is part of this checkpoint.
+
+## Human-request-only activation
+
+An enabled agent is available, not autonomous. Enabling an agent must never
+start polling, scanning, scheduled analysis, event-triggered runs, or broad
+background work. Every run requires a fresh authenticated human invocation.
+
+Each invocation binds the following before the agent receives context:
+
+- One registered agent and immutable definition digest
+- One registered workflow inside that agent's lane
+- The workflow's reviewed intent, included in the agent definition digest
+- The human's written intent
+- Exact data scopes and tools selected from that agent's allowlists
+- Bounded resource references selected for the task
+- A verified human authentication context
+- A maximum lifetime of fifteen minutes
+
+An invocation cannot use wildcards, cross into another agent's scopes, call
+another agent's tools, survive a definition change, or be replayed after it
+expires. One invocation can create no more than one run.
+
+Deterministic platform services may continue collecting ordinary telemetry,
+calculating thresholds, and showing alerts without AI. A Traffic, Security,
+Reliability, IGA, Trust and Safety, Integration, or Data Quality agent only
+analyzes that information after a person explicitly requests its registered
+workflow. An alert never invokes an AI agent by itself.
+
+## Page awareness and isolation
+
+Page awareness is server-owned routing, not model inference. Each approved UI
+surface exposes named actions that resolve to exactly one registered agent and
+workflow. The user selects an action, reviews the bounded context, writes or
+confirms the intent, and starts the invocation. Merely opening a page does not
+start or preload an agent.
+
+Each invocation receives a cryptographically identified context boundary with:
+
+- Authenticated human principal
+- Tenant or personal account partition
+- Workspace partition
+- Product area
+- Exact subject namespace, including the game and variant
+- Exact data scopes
+- Exact selected resource references
+
+Elden Ring and Elden Ring Reforged use different subject namespaces and
+therefore different isolation partitions. The same is true for different
+players, creators, communities, guilds, and platform administration areas.
+Retrieval, temporary context, tool results, caches, and future embeddings must
+all include the exact isolation partition. There is no shared agent memory and
+no cross-invocation conversation history.
+
+## Separation of duties
+
+Every data scope, tool, workflow, and proposal action has one owning agent.
+Generic capabilities such as reading an approved evidence envelope do not grant
+access to the evidence itself. The evidence broker still requires the owning
+agent, workflow, context boundary, and resource authorization to match.
+
+Security containment and community moderation use different actions and
+executors. Reliability control and integration control also use different
+actions and executors. Catalog validation fails at application import if two
+agents claim the same data scope, tool, or proposal action.
+
+## Game-data release boundary
+
+Game Intelligence cannot reason from general model memory when site data is
+available. Before analysis, a deterministic preflight must bind the invocation
+to the latest human-approved data release for the exact game key.
+
+Canonical game keys are distinct. Elden Ring, Elden Ring Reforged, Mortal
+Shell II, Remnant 2, and No Rest for the Wicked never alias to one another.
+The preflight requires exact agreement between the page context, build, boss,
+boss catalog, calculation adapter, and approved data snapshot. A mismatch
+stops the run. Missing game data also stops the run, with no fallback to a
+similar game or an older release.
+
+An uploaded release moves through staged, validated, and human-approved states.
+The newest upload does not become active merely because it is newer. Payloads
+and manifests are checksum-bound, releases are immutable, and promotion or
+retirement creates a new state event. The agent reads only the approved release
+through the evidence broker and cannot access the upload location directly.
+
+## Natural-language conversations
+
+Users may speak naturally after the page has fixed the agent, workflow, and
+context boundary. Natural language does not widen authority. The agent can
+explain, compare, calculate, draft, and recommend inside that boundary.
+
+Every answer must identify its grounding records. Game answers also carry the
+canonical game key and approved game-data payload digest used to produce them.
+An answer from a different request, user, workspace, game, or release is
+rejected before delivery.
+
+Answers cannot update product data. A requested build edit, calendar entry,
+journey update, content save, schedule change, suspension, or other mutation
+becomes a separate proposal showing the exact change. Execution remains
+impossible until the appropriate human completes the approval ceremony.
+
+## Concurrent use
+
+Agent workers are stateless and consume isolated jobs from a bounded queue.
+Every job carries its invocation ID, request ID, isolation partition, expiry,
+and idempotency key. Conversation content is encrypted with a tenant-bound key
+and is never stored in a shared process memory.
+
+Capacity for fifty or more simultaneous users comes from a worker pool, queue
+backpressure, per-user and per-tenant rate limits, provider concurrency limits,
+timeouts, cancellation, and fair scheduling. Scale never permits one worker to
+reuse another job's context. Immutable public game releases may be cached, but
+the cache key must include the exact game key and payload digest. Private user
+context is assembled independently for every invocation.

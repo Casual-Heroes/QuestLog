@@ -9,6 +9,8 @@ from datetime import datetime, timedelta
 from typing import List, Optional
 import logging
 
+from app.security_logging import redact_text, safe_exception_summary
+
 logger = logging.getLogger(__name__)
 
 
@@ -82,17 +84,22 @@ class IGDBClient:
             return self.access_token
 
         # Request new token
-        params = {
+        token_form = {
             'client_id': self.client_id,
             'client_secret': self.client_secret,
             'grant_type': 'client_credentials'
         }
 
-        async with aiohttp.ClientSession() as session:
-            async with session.post(self.TOKEN_URL, params=params) as resp:
+        timeout = aiohttp.ClientTimeout(total=10)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.post(
+                self.TOKEN_URL,
+                data=token_form,
+                allow_redirects=False,
+            ) as resp:
                 if resp.status != 200:
-                    error_text = await resp.text()
-                    raise Exception(f"Failed to get IGDB token: {resp.status} - {error_text}")
+                    error_text = redact_text((await resp.text())[:500])
+                    raise RuntimeError(f"Failed to get IGDB token: HTTP {resp.status}: {error_text}")
 
                 data = await resp.json()
                 self.access_token = data['access_token']
@@ -158,7 +165,7 @@ class IGDBClient:
                     return [IGDBGame(game) for game in data]
 
         except Exception as e:
-            logger.error(f"IGDB search error: {e}")
+            logger.error("IGDB search error: %s", safe_exception_summary(e))
             return []
 
 
@@ -219,5 +226,5 @@ async def get_trending_games(limit: int = 5) -> list:
             })
         return results
     except Exception as e:
-        logger.error(f'IGDB trending error: {e}')
+        logger.error('IGDB trending error: %s', safe_exception_summary(e))
         return []

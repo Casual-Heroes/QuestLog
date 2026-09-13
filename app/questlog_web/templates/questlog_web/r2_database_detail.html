@@ -1,0 +1,131 @@
+{% extends "questlog_web/base_web.html" %}
+{% load static %}
+{% block title %}{{ record.name }} | Remnant 2 | QuestLog{% endblock %}
+{% block combobox_assets %}<link href="{% static 'questlog_web/css/combobox.css' %}?v=20260906-1" rel="stylesheet"><script src="{% static 'questlog_web/questlog_combobox.js' %}?v=20260906-1" defer></script>{% endblock %}
+{% block extra_css %}
+<style nonce="{{ request.csp_nonce }}">
+.r2m-panel{border:1px solid rgba(124,58,237,.42);border-radius:1rem;background:linear-gradient(145deg,rgba(16,10,25,.97),rgba(5,5,5,.98));font-family:var(--ql-font-ui);font-size:1rem;line-height:1.5}
+.r2m-panel .text-xs{font-size:.875rem!important;line-height:1.35rem!important}
+.r2m-panel .text-sm{font-size:1rem!important;line-height:1.55rem!important}
+.r2m-panel .text-lg{font-size:1.25rem!important;line-height:1.75rem!important}
+.r2m-panel .text-xl{font-size:1.375rem!important;line-height:1.9rem!important}
+.r2m-panel .text-2xl{font-size:1.625rem!important;line-height:2.05rem!important}
+.r2m-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem}
+.r2m-label{display:block;font-size:.8rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ql-text-metadata)}
+.r2m-label[hidden]{display:none!important}
+.r2m-input{width:100%;min-height:2.75rem;margin-top:.35rem;border:1px solid #3f3f46;border-radius:.55rem;background:#09090b;padding:.65rem .75rem;color:#fff;font-size:1rem}
+.r2m-tabs{display:flex;flex-wrap:wrap;gap:.45rem}
+.r2m-tab{border:1px solid #3f3f46;border-radius:.5rem;background:#111;padding:.65rem .85rem;color:#d4d4d8;font-size:1rem;font-weight:800}
+.r2m-tab[aria-selected="true"]{border-color:#8b5cf6;background:rgba(124,58,237,.22);color:#fff}
+.r2m-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.65rem}
+.r2m-overview{margin-top:1rem;border:1px solid #292929;border-radius:.85rem;background:rgba(9,9,11,.72);padding:1rem}
+.r2m-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;margin-top:.75rem}
+.r2m-overview-group{min-width:0;border:1px solid #27272a;border-radius:.65rem;background:#09090b;padding:.75rem}
+.r2m-overview-group h4{color:#c4b5fd;font-size:.8rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+.r2m-overview-item{display:flex;align-items:center;gap:.55rem;margin-top:.55rem;color:#e5e7eb;font-size:.9rem;line-height:1.3}
+.r2m-overview-item img{width:2.5rem;height:2.5rem;flex:none;object-fit:contain;border-radius:.35rem;background:#111}
+.r2m-formula{margin-top:.65rem;border-left:2px solid #8b5cf6;padding-left:.7rem;color:#a3a3a3;font-size:.82rem;line-height:1.5}
+.r2m-card{min-width:0;border:1px solid #292929;border-radius:.75rem;background:rgba(9,9,11,.86);padding:1rem}
+.r2m-equipped{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.65rem;margin-top:1rem}
+.r2m-equipped-card{min-width:0;border:1px solid rgba(16,185,129,.42);border-radius:.7rem;background:rgba(6,78,59,.12);padding:.8rem}
+.r2m-equipped-card span{display:block;color:#6ee7b7;font-size:.75rem;font-weight:900;text-transform:uppercase;letter-spacing:.06em}
+.r2m-equipped-card strong{display:block;margin-top:.3rem;color:#fff;font-size:1rem;overflow-wrap:anywhere}
+.r2m-equipped-card small{display:block;margin-top:.25rem;color:#a3a3a3;font-size:.8rem;line-height:1.4}
+.r2m-result{border-top:1px solid #292929;padding:1rem}
+.r2m-result:first-child{border-top:0}
+.r2m-result-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+.r2m-result-body{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(15rem,.8fr);gap:1rem;margin-top:.6rem}
+.r2m-pill{display:inline-flex;margin:.2rem .25rem .2rem 0;border:1px solid #3f3f46;border-radius:999px;padding:.25rem .6rem;color:#d4d4d8;font-size:.875rem;line-height:1.25rem}
+.r2m-fit{color:#67e8f9;font-size:1.125rem;line-height:1.55rem;font-weight:800}
+.r2m-copy{font-size:1rem;line-height:1.6;color:var(--ql-text-secondary)}
+.r2m-weapon-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.35rem;margin-top:.75rem}
+.r2m-weapon-stat{min-width:0;border:1px solid #292929;border-radius:.45rem;background:#111;padding:.45rem .55rem}
+.r2m-weapon-stat strong{display:block;color:#e5e7eb;font-size:1rem;line-height:1.4rem}
+.r2m-weapon-stat span{display:block;margin-top:.15rem;color:var(--ql-text-metadata);font-size:.75rem;line-height:1.1rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+@media(max-width:900px){.r2m-controls,.r2m-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.r2m-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.r2m-result-body{grid-template-columns:minmax(0,1fr)}.r2m-weapon-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.r2m-controls,.r2m-summary,.r2m-overview-grid{grid-template-columns:minmax(0,1fr)}.r2m-panel{border-radius:.75rem}.r2m-result-head{display:block}.r2m-result-head-score{margin-top:.55rem;text-align:left}.r2m-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.r2m-tab{width:100%}}
+</style>
+{% endblock %}
+{% block web_content %}
+<main class="mx-auto min-w-0 max-w-6xl px-4 py-8">
+  <a href="/soulslike/database/remnant-2/?category={{ record_category }}" class="text-xs font-black text-purple-300 hover:text-purple-200">← Back to {{ record_category|title }}</a>
+
+  <header class="mt-5 rounded-2xl border border-purple-900/70 bg-neutral-950 p-5 sm:p-7">
+    <div class="flex flex-col gap-5 sm:flex-row sm:items-start">
+      <div class="flex h-28 w-28 shrink-0 items-center justify-center rounded-xl border border-neutral-800 bg-black/40">
+        {% if record.image_path %}<img src="{{ record.image_path }}" alt="" class="h-24 w-24 object-contain" data-hide-on-error>{% elif record_category == 'aberrations' %}<i class="fas fa-virus text-4xl text-red-400"></i>{% else %}<i class="fas fa-skull text-4xl text-purple-400"></i>{% endif %}
+      </div>
+      <div class="min-w-0 flex-1">
+        <p class="text-[10px] font-black uppercase tracking-[.18em] text-purple-300">Remnant 2 · {{ record.type|default:record_category }}</p>
+        <h1 class="mt-2 break-words text-3xl font-black text-white sm:text-4xl">{{ record.name }}</h1>
+        {% if record.dlc_label %}<p class="mt-1 text-sm font-bold text-cyan-200">{{ record.dlc_label }}</p>{% endif %}
+        {% if record.description %}<p class="mt-4 max-w-3xl text-sm leading-6 text-neutral-300">{{ record.description }}</p>{% endif %}
+        <a href="{{ builder_url }}" class="mt-5 inline-flex rounded-lg bg-purple-600 px-4 py-2.5 text-xs font-black text-white hover:bg-purple-500">{% if record_category == 'archetypes' %}Start a {{ record.name }} build{% else %}Plan against {{ record.name }}{% endif %}</a>
+      </div>
+    </div>
+  </header>
+
+  {% if record.stats %}
+  <section class="mt-5 rounded-2xl border border-neutral-800 bg-neutral-950 p-5">
+    <h2 class="text-xl font-black text-white">{% if record_category == 'archetypes' %}Class overview{% else %}Combat profile{% endif %}</h2>
+    <dl class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {% for stat in record.stats %}<div class="min-w-0 rounded-lg bg-neutral-900 p-3"><dt class="break-words text-[9px] font-black uppercase tracking-wider text-neutral-500">{{ stat.label }}</dt><dd class="mt-1 break-words text-lg font-black text-cyan-200">{{ stat.display_value|default:stat.value }}{{ stat.suffix }}</dd></div>{% endfor %}
+    </dl>
+  </section>
+  {% endif %}
+
+  {% if record_category == 'bosses' or record_category == 'aberrations' %}
+  <section id="r2-matchup-workspace" class="r2m-panel mt-5 overflow-hidden" data-boss-source-id="{{ record.source_id }}" data-encounter-type="{{ record_category }}" data-build-token="{{ build_token }}" data-builder-url="{{ builder_url }}">
+    <div class="border-b border-purple-900/50 p-5 sm:p-6">
+      <p class="text-xs font-black uppercase tracking-[.18em] text-purple-300">Build matchup workspace</p>
+      <div class="mt-2 flex flex-col justify-between gap-3 lg:flex-row lg:items-end">
+        <div><h2 class="text-2xl font-black text-white">What changes against this boss?</h2><p class="mt-2 max-w-3xl text-sm leading-6 text-neutral-300">Preview base weapon behavior, or choose a saved build to compare supported loadout changes against this encounter.</p></div>
+        <a id="r2m-open-builder" href="{{ builder_url }}" class="inline-flex justify-center rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-black text-white hover:bg-purple-500">Open matchup in Builder</a>
+      </div>
+    </div>
+    <div class="p-5 sm:p-6">
+      <div class="r2m-controls">
+        <label class="r2m-label">Matchup build<select id="r2m-build" data-combobox class="r2m-input"><option value="">Manual Mode (No Build)</option></select></label>
+        <label id="r2m-manual-weapon-wrap" class="r2m-label">Manual +0 weapon<select id="r2m-manual-weapon" data-combobox class="r2m-input"><option value="">No weapon selected</option></select></label>
+        <label class="r2m-label">Comparison focus<select id="r2m-focus" data-combobox class="r2m-input"><option value="overall">Direct weapon output</option><option value="corrosive">Corrosive / Acid</option><option value="fire">Burning / Fire</option><option value="shock">Overload / Shock</option><option value="bleed">Bleed</option><option value="status">Status effects</option><option value="mod">Mod damage</option><option value="ranged">Ranged damage</option><option value="melee">Melee damage</option><option value="weakspot">Weakspot damage</option><option value="critical">Critical hits</option></select></label>
+        <label class="r2m-label">Weapon slot<select id="r2m-slot" data-combobox class="r2m-input"><option value="main">Long gun</option><option value="secondary">Hand gun</option><option value="melee">Melee</option></select></label>
+        <label class="r2m-label">Rank weapons by<select id="r2m-metric" data-combobox class="r2m-input"><option value="hit">Direct body hit</option><option value="expected">Expected body shot (crit)</option><option value="output">Ideal burst output</option><option value="weakspot">Weakspot hit</option></select></label>
+        <label class="r2m-label">Scenario<select id="r2m-scenario" data-combobox class="r2m-input"><option value="static">Always-active effects only</option><option value="triggered">Include conditional effects</option></select></label>
+        <label id="r2m-status-count-wrap" class="r2m-label">Statuses on target<select id="r2m-status-count" data-combobox class="r2m-input"><option value="auto">Auto from full build</option><option value="0">0 statuses</option><option value="1">1 status</option><option value="2">2 statuses</option><option value="3">3 statuses</option><option value="4">4 statuses</option><option value="5">5 statuses</option></select></label>
+      </div>
+      <p class="mt-3 text-xs leading-5 text-neutral-400"><strong class="text-neutral-200">Base matchup preview</strong> compares compatible weapons at +0 after this enemy's listed resistance. It does not assume an Archetype, equipment synergy, triggers, or unverified fight mechanics. Choose a saved build for replacement comparisons using its supported loadout inputs.</p>
+      <div id="r2m-notice" class="mt-4 rounded-lg border border-cyan-900/60 bg-cyan-950/15 p-3 text-sm leading-6 text-neutral-300">Loading build-matched Remnant 2 data…</div>
+      <div id="r2m-build-summary" class="r2m-summary mt-4"></div>
+      <div id="r2m-full-build" class="r2m-overview" aria-live="polite"></div>
+      <div class="mt-6 flex flex-col justify-between gap-3 lg:flex-row lg:items-center"><div><h3 class="text-xl font-black text-white">Matchup recommendations</h3><p id="r2m-heading-copy" class="mt-1 text-sm text-neutral-400"></p></div><div id="r2m-tabs" class="r2m-tabs" role="tablist" aria-label="Recommendation category"></div></div>
+      <div id="r2m-equipped-baseline" class="r2m-equipped" aria-live="polite"></div>
+      <div id="r2m-results" class="mt-4 overflow-hidden rounded-xl border border-neutral-800 bg-black/30" aria-live="polite"></div>
+      <div class="mt-4 grid gap-3 md:grid-cols-2">
+        <div class="rounded-xl border border-emerald-900/60 bg-emerald-950/15 p-4"><strong class="text-white">What the numbers mean</strong><p class="r2m-copy mt-2">Manual weapon rows are +0 resistance-adjusted projections. With a saved build, candidates use equivalent upgrade investment and replace the matching slot before supported damage bonuses are recalculated.</p></div>
+        <div class="rounded-xl border border-amber-900/60 bg-amber-950/15 p-4"><strong class="text-white">Calculation boundary</strong><p class="r2m-copy mt-2">Difficulty, World Level, Power Level, and party size carry over from the builder. Power Level applies only to effects with an explicit per-Power-Level input. Ideal burst output is direct shot damage × rounds/second; pellet count is not multiplied into the weapon-card damage. It is not sustained DPS: reloads, heat, charge behavior, accuracy, falloff, status uptime, and encounter mechanics remain visible assumptions instead of fabricated totals.</p></div>
+      </div>
+    </div>
+  </section>
+  {{ record|json_script:"r2-matchup-boss-data" }}
+  {% endif %}
+
+  {% if record_category == 'archetypes' %}
+  <div class="mt-5 grid gap-5 lg:grid-cols-2">
+    <section class="rounded-2xl border border-neutral-800 bg-neutral-950 p-5">
+      <h2 class="text-xl font-black text-white">Skills</h2>
+      <div class="mt-3 space-y-3">{% for row in record.skills %}<article class="rounded-lg bg-neutral-900 p-3"><h3 class="font-black text-cyan-200">{{ row.name }}</h3><p class="mt-1 text-xs leading-5 text-neutral-300">{{ row.description }}</p>{% if row.stats %}<p class="mt-2 text-[11px] text-neutral-400">{% for stat in row.stats %}{{ stat.label }} {{ stat.display_value|default:stat.value }}{{ stat.suffix }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}</article>{% empty %}<p class="text-sm text-neutral-500">No skills found.</p>{% endfor %}</div>
+    </section>
+    <section class="rounded-2xl border border-neutral-800 bg-neutral-950 p-5">
+      <h2 class="text-xl font-black text-white">Perks</h2>
+      <div class="mt-3 space-y-3">{% for row in record.perks %}<article class="rounded-lg bg-neutral-900 p-3"><p class="text-[9px] font-black uppercase tracking-wider text-purple-300">{{ row.perk_label }}</p><h3 class="mt-1 font-black text-white">{{ row.name }}</h3><p class="mt-1 text-xs leading-5 text-neutral-300">{{ row.description }}</p></article>{% empty %}<p class="text-sm text-neutral-500">No perks found.</p>{% endfor %}</div>
+    </section>
+  </div>
+  {% if record.trait_name or record.starting_gear %}<section class="mt-5 rounded-2xl border border-neutral-800 bg-neutral-950 p-5"><h2 class="text-xl font-black text-white">Class loadout</h2>{% if record.trait_name %}<p class="mt-3 text-sm text-neutral-300"><strong class="text-white">Archetype trait:</strong> {{ record.trait_name }}</p>{% endif %}{% if record.starting_gear %}<p class="mt-2 text-sm leading-6 text-neutral-300"><strong class="text-white">Starting gear:</strong> {% for name in record.starting_gear %}{{ name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}</section>{% endif %}
+  {% else %}
+    {% if record.rewards or record.drop_note %}<section class="mt-5 rounded-2xl border border-neutral-800 bg-neutral-950 p-5"><h2 class="text-xl font-black text-white">Rewards</h2>{% if record.rewards %}<p class="mt-3 text-sm text-neutral-300">{% for reward in record.rewards %}{{ reward }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}{% if record.drop_note %}<p class="mt-3 text-sm text-neutral-300">{{ record.drop_note }}</p>{% endif %}</section>{% endif %}
+    {% if record.affixes_by_difficulty %}<section class="mt-5 rounded-2xl border border-neutral-800 bg-neutral-950 p-5"><h2 class="text-xl font-black text-white">Possible affixes by difficulty</h2><div class="mt-4 grid gap-3 md:grid-cols-2">{% for difficulty,pool in record.affixes_by_difficulty.items %}<article class="rounded-lg bg-neutral-900 p-3"><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-black capitalize text-purple-200">{{ difficulty }}</h3><span class="rounded-full border border-purple-800/70 bg-purple-950/40 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-purple-100">{% if pool.roll_min == pool.roll_max %}{{ pool.roll_min|default:0 }} simple {% if pool.roll_min == 1 %}affix{% else %}affixes{% endif %}{% else %}{{ pool.roll_min|default:0 }}–{{ pool.roll_max|default:0 }} simple affixes{% endif %}</span></div><p class="mt-2 text-xs leading-5 text-neutral-300">{% for modifier in pool.modifiers %}<strong class="text-white">{{ modifier.name }}</strong>  -  {{ modifier.description }}{% if not forloop.last %}<br>{% endif %}{% empty %}No affix roll at this difficulty.{% endfor %}</p></article>{% endfor %}</div></section>{% endif %}
+    {% if record.affix_pool %}<section class="mt-5 rounded-2xl border border-neutral-800 bg-neutral-950 p-5"><h2 class="text-xl font-black text-white">Possible Aberration affixes</h2><p class="mt-3 text-sm leading-6 text-neutral-300">{% for modifier in record.affix_pool.modifiers %}<strong class="text-white">{{ modifier.name }}</strong>  -  {{ modifier.description }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</p></section>{% endif %}
+  {% endif %}
+</main>
+{% if record_category == 'bosses' or record_category == 'aberrations' %}<script src="{% static 'questlog_web/r2_matchup.js' %}?v=20260905-18" defer></script>{% endif %}
+{% endblock %}

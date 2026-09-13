@@ -7,20 +7,86 @@
 <!-- csp-static-style-migration -->
 <style nonce="{{ request.csp_nonce }}">
 [data-csp-style-90d7574eb51a] { grid-template-columns:repeat(auto-fill,minmax(120px,1fr)) }
+.qc-bot-nav, .qc-tab-bar { scrollbar-width:thin; scrollbar-color:#525252 transparent }
+@media (max-width: 767px) {
+  .qc-page { padding:1rem .75rem; overflow-x:hidden }
+  .qc-page-header { align-items:stretch }
+  .qc-page-header > div, .qc-page-header > a { width:100% }
+  .qc-page-header > a { justify-content:center; min-height:2.75rem }
+  .qc-shell { display:block; min-height:0 }
+  .qc-sidebar { width:100%; margin-bottom:1rem }
+  .qc-sidebar-card { position:static }
+  .qc-bot-nav { flex-direction:row; overflow-x:auto; overscroll-behavior-x:contain; padding:.5rem }
+  .qc-bot-nav .bot-selector-btn { flex:0 0 11rem; min-height:3.25rem }
+  .qc-bot-header { align-items:flex-start; flex-direction:column; padding:1rem; gap:.75rem }
+  .qc-bot-header > div:first-child { min-width:0; width:100% }
+  .qc-bot-header h2, .qc-bot-header p { overflow-wrap:anywhere }
+  .qc-tab-bar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; gap:.25rem }
+  .qc-tab-bar .bot-tab { min-width:0; width:100%; min-height:3rem; padding:.55rem .4rem; white-space:normal; line-height:1.15; font-size:.75rem }
+  .bot-tab-content > div { padding:1rem }
+  .bot-tab-content button { min-height:2.65rem }
+  .bot-tab-content input:not([type="checkbox"]):not([type="color"]),
+  .bot-tab-content select, .bot-tab-content textarea { font-size:16px }
+  .qc-mod-header { display:block }
+  .qc-mod-header-actions { display:grid; grid-template-columns:1fr 1fr; width:100%; margin-top:1rem }
+  .qc-mod-header-actions > * { justify-content:center; text-align:center; min-height:2.65rem }
+  .qc-mod-header-actions .qc-restart-pending { grid-column:1 / -1 }
+  .qc-mod-search { align-items:stretch }
+  .qc-mod-card { padding:.85rem; gap:.65rem }
+  .qc-mod-card > div:first-child { width:3.25rem; height:3.25rem }
+  .qc-mod-card-footer { align-items:stretch; flex-direction:column }
+  .qc-mod-card-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100% }
+  .qc-mod-card-actions > * { width:100%; text-align:center }
+  .qc-pagination { align-items:stretch; flex-direction:column; text-align:center }
+  .qc-pagination > div { display:grid; grid-template-columns:1fr 1fr; width:100% }
+  .qc-pagination button { min-height:2.65rem }
+  .qc-bb-header-actions { display:grid; grid-template-columns:1fr 1fr; width:100% }
+  .qc-bb-header-actions > * { min-height:2.65rem; justify-content:center; text-align:center }
+  .qc-bb-header-actions > span { grid-column:1 / -1; display:flex; align-items:center }
+  .qc-bb-layout { display:block }
+  .qc-bb-layout > aside { margin-bottom:1rem }
+  .qc-bb-layout > aside > div:last-child { max-height:18rem }
+  .qc-bb-editor-header { align-items:stretch; flex-direction:column }
+  .qc-bb-editor-actions { display:grid; grid-template-columns:1fr 1fr; width:100% }
+  .qc-bb-editor-actions button:last-child { grid-column:1 / -1 }
+  .qc-bb-editor-actions button { min-height:2.65rem }
+  .qc-bb-reward-row, .qc-bb-mechanic-row { grid-template-columns:1fr !important }
+  .qc-server-actions { grid-template-columns:1fr; }
+  .qc-server-actions button { min-height:2.75rem }
+  .qc-mobile-stack { align-items:flex-start; flex-direction:column }
+  .qc-mobile-stack > .qc-mobile-label { width:auto }
+  .qc-mobile-stack > .qc-mobile-help { width:100% }
+  .qc-mobile-form-row { align-items:stretch; flex-direction:column }
+  .qc-mobile-form-row > input, .qc-mobile-form-row > button { width:100% }
+  .qc-action-row { align-items:stretch; flex-direction:column }
+  .qc-action-row > button { width:100%; justify-content:center }
+  .embed-field-row { display:flex; flex-wrap:wrap }
+  .embed-field-row > div:nth-child(1), .embed-field-row > div:nth-child(2) { flex:1 1 100% }
+  .embed-field-row > div:nth-child(3), .embed-field-row > div:nth-child(4) { flex:1 1 auto }
+}
+@media (min-width: 480px) and (max-width: 767px) {
+  .qc-tab-bar { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .qc-server-actions { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
+@media (max-width: 479px) {
+  .qc-server-metrics { grid-template-columns:1fr; }
+  .qc-server-metrics > div { border-left-width:0; border-top:1px solid #262626 }
+  .qc-server-metrics > div:first-child { border-top-width:0 }
+}
 </style>
 
 {% include "questlog/partials/custom_select.html" %}
 
-<div class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+<div class="qc-page max-w-7xl mx-auto px-4 sm:px-6 py-6">
 
   <!-- Header -->
-  <div class="mb-6 flex items-center justify-between flex-wrap gap-3">
+  <div class="qc-page-header mb-6 flex items-center justify-between flex-wrap gap-3">
     <div>
       <h1 class="text-2xl font-bold text-white flex items-center gap-3">
         <i class="fas fa-server text-cyan-400"></i>
         Quest Control
       </h1>
-      <p class="text-neutral-400 text-sm mt-1">Game server management - channels, schedules, god mode.
+      <p class="text-neutral-400 text-sm mt-1">Game server management - channels, schedules, mods, and live administration.
         {% if is_site_admin %}Site admin - all Discord and Fluxer guilds.{% else %}Showing only servers where you hold the Manager role.{% endif %}</p>
     </div>
     <a href="{% url 'questlog_web_admin' %}" class="px-3 py-1.5 rounded-md text-sm font-medium bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border border-neutral-700 transition inline-flex items-center gap-2">
@@ -66,15 +132,15 @@
   </div>
   {% else %}
 
-  <div class="flex gap-4 min-h-[calc(100vh-12rem)]">
+  <div class="qc-shell flex gap-4 min-h-[calc(100vh-12rem)]">
 
     <!-- Game Module Sidebar -->
-    <div class="w-52 shrink-0">
-      <div class="bg-gradient-to-b from-neutral-800 to-neutral-900 border border-neutral-700 ring-1 ring-white/5 rounded-xl overflow-hidden sticky top-4">
+    <div class="qc-sidebar w-52 shrink-0">
+      <div class="qc-sidebar-card bg-gradient-to-b from-neutral-800 to-neutral-900 border border-neutral-700 ring-1 ring-white/5 rounded-xl overflow-hidden sticky top-4">
         <div class="px-4 py-3 border-b border-neutral-700">
           <p class="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Game Modules</p>
         </div>
-        <nav class="p-2 flex flex-col gap-1">
+        <nav class="qc-bot-nav p-2 flex flex-col gap-1">
           {% for bot in bots %}
           <button
             data-csp-click="selectBot('{{ bot.slug }}')"
@@ -102,7 +168,7 @@
       <div id="panel-{{ bot.slug }}" class="bot-panel {% if bot.slug != active_bot %}hidden{% endif %}">
 
         <!-- Bot Header -->
-        <div class="bg-gradient-to-br from-neutral-800 to-neutral-900 border border-neutral-700 ring-1 ring-white/5 rounded-xl px-5 py-4 mb-4 flex items-center justify-between">
+        <div class="qc-bot-header bg-gradient-to-br from-neutral-800 to-neutral-900 border border-neutral-700 ring-1 ring-white/5 rounded-xl px-5 py-4 mb-4 flex items-center justify-between">
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-lg bg-neutral-700/80 border border-neutral-600 shadow-inner flex items-center justify-center">
               <i class="fas {{ bot.icon }} text-lg
@@ -163,7 +229,7 @@
         {% endif %}
 
         <!-- Tab Bar -->
-        <div class="flex gap-1 mb-4 bg-gradient-to-br from-neutral-800 to-neutral-900 border border-neutral-700 ring-1 ring-white/5 rounded-xl p-1">
+        <div class="qc-tab-bar flex gap-1 mb-4 bg-gradient-to-br from-neutral-800 to-neutral-900 border border-neutral-700 ring-1 ring-white/5 rounded-xl p-1 overflow-x-auto">
           <button data-csp-click="switchTab('{{ bot.slug }}', 'channels')"
             id="tab-{{ bot.slug }}-channels"
             class="bot-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all bg-cyan-500/20 text-cyan-300">
@@ -189,6 +255,13 @@
             class="bot-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
             <i class="fas fa-sliders mr-1.5"></i>Toggles
           </button>
+          {% if bot.game == 'V Rising' %}
+          <button data-csp-click="switchTab('{{ bot.slug }}', 'mods')"
+            id="tab-{{ bot.slug }}-mods"
+            class="bot-tab flex-1 shrink-0 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
+            <i class="fas fa-puzzle-piece mr-1.5"></i>Mods
+          </button>
+          {% endif %}
           <button data-csp-click="switchTab('{{ bot.slug }}', 'server')"
             id="tab-{{ bot.slug }}-server"
             class="bot-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
@@ -197,7 +270,7 @@
           <button data-csp-click="switchTab('{{ bot.slug }}', 'godmode')"
             id="tab-{{ bot.slug }}-godmode"
             class="bot-tab flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all text-neutral-400 hover:text-white hover:bg-neutral-700">
-            <i class="fas fa-bolt mr-1.5 text-yellow-400"></i><span class="text-yellow-300">God Mode</span>
+            <i class="fas fa-user-shield mr-1.5 text-yellow-400"></i><span class="text-yellow-300">Game Admin</span>
           </button>
         </div>
 
@@ -299,7 +372,7 @@
                   <label class="block text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-2">Target Channel</label>
                   <div id="{{ bot.slug }}-embed-channel-select" class="text-sm"></div>
                 </div>
-                <div class="flex gap-3 items-end">
+                <div class="qc-mobile-form-row flex gap-3 items-end">
                   <div>
                     <label class="block text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-2">Color</label>
                     <input type="color" id="{{ bot.slug }}-embed-color" value="#5865F2"
@@ -333,7 +406,7 @@
                     class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-purple-500/60 focus:border-purple-500"
                     data-csp-input="previewEmbed('{{ bot.slug }}')">
                 </div>
-                <div class="flex items-center gap-3 pt-1">
+                <div class="qc-action-row flex items-center gap-3 pt-1">
                   <button data-csp-click="sendQuestEmbed('{{ bot.slug }}')" id="{{ bot.slug }}-embed-send-btn"
                     class="px-5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-sm font-semibold transition-all shadow-lg shadow-purple-900/40 flex items-center gap-2">
                     <i class="fas fa-paper-plane text-xs"></i> Send Embed
@@ -370,7 +443,7 @@
         <!-- Tab: Schedule -->
         <div id="tab-content-{{ bot.slug }}-schedule" class="bot-tab-content hidden">
           <div class="bg-gradient-to-br from-neutral-800 to-neutral-900 border border-neutral-700 ring-1 ring-white/5 rounded-xl p-5 border-l-4 border-l-cyan-500/50">
-            <div class="flex items-start justify-between mb-5">
+            <div class="flex items-start justify-between flex-wrap gap-3 mb-5">
               <div>
                 <h3 class="text-white font-semibold flex items-center gap-2"><i class="fas fa-calendar-days text-cyan-400 text-sm"></i>Daily Schedule</h3>
                 <p class="text-neutral-400 text-sm mt-0.5">Per-day server settings applied automatically by the bot scheduler.</p>
@@ -385,9 +458,9 @@
               </div>
             </div>
             <div class="p-4 bg-neutral-900/60 rounded-xl border border-neutral-700 ring-1 ring-white/5 mb-5 space-y-4">
-              <div class="flex items-center gap-4">
+              <div class="qc-mobile-stack flex items-center gap-4">
                 <i class="fas fa-sliders text-cyan-400"></i>
-                <span class="text-sm text-neutral-300 font-medium w-32 shrink-0">Settings time</span>
+                <span class="qc-mobile-label text-sm text-neutral-300 font-medium w-32 shrink-0">Settings time</span>
                 <div class="flex items-center gap-2">
                   <input type="number" id="{{ bot.slug }}-scheduler-hour"
                     value="{{ bot.config.scheduler_hour|default:3 }}"
@@ -399,7 +472,7 @@
                     min="0" max="59" placeholder="Min"
                     class="w-16 bg-neutral-700 border border-neutral-600 rounded-lg px-2 py-1.5 text-white text-sm text-center focus:outline-none focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500">
                 </div>
-                <span class="text-xs text-neutral-500">Server local time (24h). Bot swaps per-day server settings at this time.</span>
+                <span class="qc-mobile-help text-xs text-neutral-500">Server local time (24h). Bot swaps per-day server settings at this time.</span>
               </div>
             </div>
             {% if bot.scheduler_ready %}
@@ -417,7 +490,7 @@
                 <i class="fas fa-circle-notch fa-spin mr-2"></i>Loading schedule...
               </div>
             </div>
-            <div class="mt-5 flex items-center gap-3">
+            <div class="qc-action-row mt-5 flex items-center gap-3">
               <button data-csp-click="saveSchedule('{{ bot.slug }}')"
                 class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-sm font-medium transition-all shadow-lg shadow-cyan-900/40">
                 <i class="fas fa-save mr-1.5"></i>Save
@@ -456,9 +529,9 @@
             </div>
 
             <div class="p-4 bg-neutral-900/60 rounded-xl border border-neutral-700 ring-1 ring-white/5 mb-5 space-y-4">
-              <div class="flex items-center gap-4">
+              <div class="qc-mobile-stack flex items-center gap-4">
                 <i class="fas fa-database text-amber-400"></i>
-                <span class="text-sm text-neutral-300 font-medium w-32 shrink-0">Backup time</span>
+                <span class="qc-mobile-label text-sm text-neutral-300 font-medium w-32 shrink-0">Backup time</span>
                 <div class="flex items-center gap-2">
                   <input type="number" id="{{ bot.slug }}-backup-hour"
                     value="{{ bot.config.backup_hour|default:23 }}"
@@ -470,7 +543,7 @@
                     min="0" max="59" placeholder="Min"
                     class="w-16 bg-neutral-700 border border-neutral-600 rounded-lg px-2 py-1.5 text-white text-sm text-center focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500">
                 </div>
-                <span class="text-xs text-neutral-500">Server local time (24h). With Nightly Backups off, the bot takes a live AMP backup at this time. With it on, this is when the server actually goes down (see below).</span>
+                <span class="qc-mobile-help text-xs text-neutral-500">Server local time (24h). With Nightly Backups off, the bot takes a live AMP backup at this time. With it on, this is when the server actually goes down (see below).</span>
               </div>
               <div class="border-t border-neutral-700/60 pt-4">
                 <div class="flex items-center gap-3 mb-3">
@@ -694,6 +767,63 @@
           </div>
         </div>
 
+        {% if bot.game == 'V Rising' %}
+        <!-- Tab: Mods (provider: Thunderstore / community: v-rising) -->
+        <div id="tab-content-{{ bot.slug }}-mods" class="bot-tab-content hidden">
+          <div class="bg-gradient-to-br from-neutral-800 to-neutral-900 border border-neutral-700 ring-1 ring-white/5 rounded-xl p-5 border-l-4 border-l-violet-500/60">
+            <div class="qc-mod-header flex items-start justify-between gap-4 flex-wrap mb-5">
+              <div>
+                <h3 class="text-white font-semibold flex items-center gap-2">
+                  <i class="fas fa-puzzle-piece text-violet-400"></i>V Rising Mods
+                </h3>
+                <p class="text-neutral-400 text-sm mt-1">Browse the complete V Rising catalog from Thunderstore. Server-compatible packages can be managed here.</p>
+              </div>
+              <div class="qc-mod-header-actions flex items-center gap-2 flex-wrap justify-end">
+                <span id="{{ bot.slug }}-mods-restart-pending"
+                  class="qc-restart-pending hidden px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                  <i class="fas fa-triangle-exclamation mr-1.5"></i>Restart required
+                </span>
+                <button id="{{ bot.slug }}-mods-restart" data-csp-click="restartModsServer('{{ bot.slug }}', event)"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white border border-amber-500 transition-colors">
+                  <i class="fas fa-rotate-right mr-1.5"></i>Restart Server
+                </button>
+                <a href="https://thunderstore.io/c/v-rising/" target="_blank" rel="noopener noreferrer"
+                  class="px-3 py-1.5 rounded-lg text-xs font-medium bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 border border-violet-500/30 transition-colors">
+                  <i class="fas fa-arrow-up-right-from-square mr-1.5"></i>Thunderstore
+                </a>
+              </div>
+            </div>
+
+            <div class="bg-amber-500/10 border border-amber-500/25 rounded-lg px-4 py-3 mb-4 flex items-start gap-3">
+              <i class="fas fa-triangle-exclamation text-amber-400 mt-0.5"></i>
+              <p class="text-amber-200/80 text-xs leading-relaxed">Install, update, and remove as many mods as you want without restarting between changes. Updates remove the previous package files before installing the new version, while configuration files are preserved. Dependency versions are treated as minimums, so a compatible newer installed version is kept. When finished, use Restart Server here once to load everything.</p>
+            </div>
+
+            <div class="qc-mod-search flex items-center gap-2 mb-4">
+              <div class="relative flex-1">
+                <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500 text-xs"></i>
+                <input type="search" id="{{ bot.slug }}-mod-search"
+                  data-csp-input="queueModSearch('{{ bot.slug }}')"
+                  placeholder="Search all V Rising Thunderstore packages..."
+                  class="w-full bg-neutral-900 border border-neutral-700 rounded-lg pl-9 pr-3 py-2.5 text-white text-sm focus:outline-none focus:ring-1 focus:ring-violet-500/60 focus:border-violet-500">
+              </div>
+              <button data-csp-click="loadMods('{{ bot.slug }}', 1, true)"
+                class="px-3 py-2.5 bg-neutral-700 hover:bg-neutral-600 text-neutral-200 border border-neutral-600 rounded-lg text-sm transition-colors" title="Refresh catalog">
+                <i class="fas fa-rotate"></i>
+              </button>
+            </div>
+
+            <div id="{{ bot.slug }}-mods-message" class="hidden mb-4 rounded-lg px-4 py-3 text-sm"></div>
+            <div id="{{ bot.slug }}-mods-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-3 min-h-[12rem]">
+              <div class="col-span-full flex items-center justify-center py-12 text-neutral-500">
+                <i class="fas fa-circle-notch fa-spin mr-2"></i>Loading Thunderstore mods...
+              </div>
+            </div>
+            <div id="{{ bot.slug }}-mods-pagination" class="qc-pagination mt-5 flex items-center justify-between gap-3"></div>
+          </div>
+        </div>
+        {% endif %}
+
         <!-- Tab: Server Control -->
         <div id="tab-content-{{ bot.slug }}-server" class="bot-tab-content hidden">
           <div class="flex items-center justify-between mb-4 px-1">
@@ -711,7 +841,7 @@
           <div id="server-status-{{ bot.slug }}" class="rounded-xl mb-4 min-h-[160px] flex items-center justify-center bg-neutral-900/80 border border-neutral-800 ring-1 ring-white/5">
             <i class="fas fa-circle-notch fa-spin text-neutral-600 text-xl"></i>
           </div>
-          <div class="grid grid-cols-3 gap-2 mb-4">
+          <div class="qc-server-actions grid grid-cols-3 gap-2 mb-4">
             <button id="{{ bot.slug }}-btn-start" data-csp-click="serverAction('{{ bot.slug }}', 'start', event)"
               class="py-2.5 bg-green-700 hover:bg-green-600 active:bg-green-800 text-white rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2 shadow-lg shadow-green-900/30">
               <i class="fas fa-play text-xs"></i>Start
@@ -754,25 +884,25 @@
           </div>
         </div>
 
-        <!-- Tab: God Mode -->
+        <!-- Tab: Game Administration -->
         <div id="tab-content-{{ bot.slug }}-godmode" class="bot-tab-content hidden">
           <div class="bg-gradient-to-br from-neutral-800 to-neutral-900 border border-yellow-500/30 ring-1 ring-yellow-400/10 rounded-xl p-5 border-l-4 border-l-yellow-500/60">
             <div class="flex items-center gap-3 mb-5">
-              <i class="fas fa-bolt text-yellow-400 text-xl"></i>
+              <i class="fas fa-user-shield text-yellow-400 text-xl"></i>
               <div>
-                <h3 class="text-white font-semibold">God Mode - {{ bot.name }}</h3>
-                <p class="text-neutral-400 text-sm">Full server control. Actions are immediate and irreversible.</p>
+                <h3 class="text-white font-semibold">Game Administration - {{ bot.name }}</h3>
+                <p class="text-neutral-400 text-sm">Live player, world, messaging, and encounter controls for this server.</p>
               </div>
             </div>
 
-            {% if bot.slug == 'vquest' %}
+            {% if bot.game == 'V Rising' %}
             <div class="space-y-4">
               <div class="bg-neutral-900/60 rounded-xl p-4 border border-neutral-700 ring-1 ring-white/5">
                 <h4 class="text-neutral-200 font-medium text-sm mb-3 flex items-center gap-2"><i class="fas fa-bullhorn text-yellow-400"></i>Broadcast Message</h4>
                 <div class="flex gap-2">
-                  <input type="text" id="vquest-broadcast-msg" placeholder="Message to all players..."
+                  <input type="text" id="{{ bot.slug }}-broadcast-msg" placeholder="Message to all players..."
                     class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-yellow-500/60 focus:border-yellow-500">
-                  <button data-csp-click="godAction('vquest', 'broadcast')" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded-lg text-sm font-medium transition-colors whitespace-nowrap">Send</button>
+                  <button data-csp-click="godAction('{{ bot.slug }}', 'broadcast')" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded-lg text-sm font-medium transition-colors whitespace-nowrap">Send</button>
                 </div>
               </div>
               <div class="bg-neutral-900/60 rounded-xl p-4 border border-neutral-700 ring-1 ring-white/5">
@@ -780,25 +910,31 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label class="block text-xs text-neutral-400 mb-1">Player (Steam ID or Name)</label>
-                    <input type="text" id="vquest-target-player" placeholder="Steam ID or name"
+                    <input type="text" id="{{ bot.slug }}-target-player" placeholder="Steam ID or name"
                       class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-yellow-500/60 focus:border-yellow-500">
                   </div>
                   <div class="flex flex-col gap-2 justify-end">
-                    <button data-csp-click="godAction('vquest', 'kick')" class="px-3 py-2 bg-orange-700 hover:bg-orange-600 text-white rounded-lg text-sm transition-colors"><i class="fas fa-boot mr-1.5"></i>Kick</button>
-                    <button data-csp-click="godAction('vquest', 'ban')" class="px-3 py-2 bg-red-800 hover:bg-red-700 text-white rounded-lg text-sm transition-colors"><i class="fas fa-ban mr-1.5"></i>Ban</button>
+                    <button data-csp-click="godAction('{{ bot.slug }}', 'kick')" class="px-3 py-2 bg-orange-700 hover:bg-orange-600 text-white rounded-lg text-sm transition-colors"><i class="fas fa-boot mr-1.5"></i>Kick</button>
+                    <button data-csp-click="godAction('{{ bot.slug }}', 'ban')" class="px-3 py-2 bg-red-800 hover:bg-red-700 text-white rounded-lg text-sm transition-colors"><i class="fas fa-ban mr-1.5"></i>Ban</button>
                   </div>
-                  <div class="flex flex-col gap-2 justify-end">
-                    <button data-csp-click="godAction('vquest', 'teleport')" class="px-3 py-2 bg-purple-700 hover:bg-purple-600 text-white rounded-lg text-sm transition-colors"><i class="fas fa-location-dot mr-1.5"></i>Teleport to Me</button>
+                  <div class="flex items-end">
+                    <p class="text-xs text-neutral-500 rounded-lg border border-neutral-700 bg-neutral-950/50 px-3 py-2">Coordinate and player-to-player teleport controls will be added with explicit destinations.</p>
                   </div>
                 </div>
               </div>
-              <div class="bg-neutral-900/40 rounded-xl p-4 border-2 border-dashed border-neutral-600/60 ring-1 ring-white/3">
-                <h4 class="text-neutral-400 font-medium text-sm mb-1 flex items-center gap-2"><i class="fas fa-skull text-neutral-500"></i>BloodyBoss Panel</h4>
-                <p class="text-neutral-500 text-xs">Available after ScarletRCON + BloodyBoss mods are installed.</p>
-              </div>
-              <div class="bg-neutral-900/40 rounded-xl p-4 border-2 border-dashed border-neutral-600/60 ring-1 ring-white/3">
-                <h4 class="text-neutral-400 font-medium text-sm mb-1 flex items-center gap-2"><i class="fas fa-wand-sparkles text-neutral-500"></i>VAMP Actions</h4>
-                <p class="text-neutral-500 text-xs">Entity manipulation, world control - available after VAMP mod is installed.</p>
+              {% include "questlog_web/partials/quest_control_bloodyboss.html" with bloodyboss_embedded=True %}
+              <div id="{{ bot.slug }}-bb-vamp-panel" class="bg-neutral-900/60 rounded-xl p-4 border border-violet-500/30 ring-1 ring-violet-400/10">
+                <div class="flex items-start justify-between gap-3 flex-wrap">
+                  <div>
+                    <h4 class="text-neutral-200 font-medium text-sm mb-1 flex items-center gap-2"><i class="fas fa-wand-sparkles text-violet-400"></i>VAMP Framework</h4>
+                    <p class="text-neutral-400 text-xs leading-relaxed">VAMP is the server-side API used by compatible mods for entity, player, prefab, and world access. It is a framework - not a standalone collection of admin commands. Quest Control exposes only explicitly implemented and validated actions.</p>
+                  </div>
+                  <span id="{{ bot.slug }}-bb-vamp-status" class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-300"><i class="fas fa-circle-notch fa-spin"></i>Checking runtime…</span>
+                </div>
+                <div class="mt-3 flex items-center gap-3 flex-wrap text-xs">
+                  <span class="text-neutral-500">Runtime detection is provided by the secured <code>ql</code> bridge.</span>
+                  <a href="https://thunderstore.io/c/v-rising/p/skytech6/VAMP/" target="_blank" rel="noopener noreferrer" class="text-violet-300 hover:text-violet-200 font-medium">VAMP details<i class="fas fa-arrow-up-right-from-square ml-1"></i></a>
+                </div>
               </div>
             </div>
 
@@ -882,7 +1018,7 @@
               </div>
               <div class="bg-neutral-900/40 rounded-xl p-4 border-2 border-dashed border-neutral-600/60 ring-1 ring-white/3">
                 <h4 class="text-neutral-400 font-medium text-sm mb-1 flex items-center gap-2"><i class="fas fa-bolt text-neutral-500"></i>More Actions</h4>
-                <p class="text-neutral-500 text-xs">Additional god mode actions for {{ bot.game }} coming soon.</p>
+                <p class="text-neutral-500 text-xs">Additional live administration actions for {{ bot.game }} coming soon.</p>
               </div>
             </div>
             {% endif %}
@@ -893,6 +1029,11 @@
                 <span class="inline-flex w-2 h-2 rounded-full bg-yellow-500/70"></span>
                 <span class="inline-flex w-2 h-2 rounded-full bg-green-500/70"></span>
                 <span class="text-neutral-500 text-xs font-mono ml-1 uppercase tracking-widest">Action Log</span>
+                {% if bot.game == 'V Rising' %}
+                <button type="button" data-csp-click="loadBepInExLog('{{ bot.slug }}', event)" class="ml-auto px-2.5 py-1 rounded-md border border-neutral-700 bg-neutral-800 hover:bg-neutral-700 text-[11px] text-neutral-300">
+                  <i class="fas fa-file-lines mr-1"></i>Load BepInEx Log
+                </button>
+                {% endif %}
               </div>
               <div id="{{ bot.slug }}-action-log" class="bg-black/80 border border-neutral-800 rounded-lg p-3 font-mono text-xs text-green-400 h-28 overflow-y-auto space-y-1 shadow-inner">
                 <p class="text-neutral-600">-- No actions yet --</p>
@@ -1101,6 +1242,258 @@ function switchTab(botSlug, tab) {
   }
   if (tab === 'server') loadServerStatus(botSlug);
   if (tab === 'embeds') _initEmbedTabIfNeeded(botSlug);
+  if (tab === 'mods') loadMods(botSlug, _modPages[botSlug] || 1);
+  if (tab === 'godmode' && document.getElementById(botSlug + '-bb-loading') && window.QuestControlBloodyBoss) {
+    window.QuestControlBloodyBoss.load(botSlug);
+  }
+}
+
+const _loadedMods = {};
+const _modPages = {};
+const _modSearchTimers = {};
+
+function _showModsMessage(slug, message, isError) {
+  const box = document.getElementById(slug + '-mods-message');
+  if (!box) return;
+  if (!message) { box.classList.add('hidden'); box.textContent = ''; return; }
+  box.className = 'mb-4 rounded-lg px-4 py-3 text-sm border ' + (isError
+    ? 'bg-red-500/10 border-red-500/30 text-red-300'
+    : 'bg-green-500/10 border-green-500/30 text-green-300');
+  box.textContent = message;
+  if (isError) setTimeout(() => box.scrollIntoView({behavior: 'smooth', block: 'center'}), 0);
+}
+
+function queueModSearch(slug) {
+  if (_modSearchTimers[slug]) clearTimeout(_modSearchTimers[slug]);
+  _modSearchTimers[slug] = setTimeout(() => loadMods(slug, 1, true), 350);
+}
+
+function loadMods(slug, page, force) {
+  const grid = document.getElementById(slug + '-mods-grid');
+  if (!grid) return;
+  page = page || 1;
+  const search = document.getElementById(slug + '-mod-search');
+  const query = search ? search.value.trim() : '';
+  const cacheKey = page + ':' + query;
+  if (!force && _loadedMods[slug] && _loadedMods[slug].key === cacheKey) {
+    renderMods(slug, _loadedMods[slug].data);
+    return;
+  }
+  _modPages[slug] = page;
+  grid.innerHTML = '<div class="col-span-full flex items-center justify-center py-12 text-neutral-500"><i class="fas fa-circle-notch fa-spin mr-2"></i>Loading Thunderstore mods...</div>';
+  _showModsMessage(slug, '', false);
+  const url = '/api/admin/quest-control/mods/?bot=' + encodeURIComponent(_instanceName(slug)) + '&page=' + page + '&q=' + encodeURIComponent(query);
+  csrfFetch(url).then(async response => {
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || 'Could not load mods.');
+    return data;
+  }).then(data => {
+    _loadedMods[slug] = {key: cacheKey, data};
+    renderMods(slug, data);
+  }).catch(error => {
+    grid.innerHTML = '<div class="col-span-full rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-8 text-center text-red-300 text-sm"><i class="fas fa-triangle-exclamation mr-2"></i>' + escapeHtml(error.message || 'Could not load mods.') + '</div>';
+  });
+}
+
+function _modActionButtons(item) {
+  const base = 'mod-action-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed';
+  if (item.managed_by_amp) {
+    return `<button class="${base} bg-sky-500/10 border border-sky-500/30 text-sky-300" disabled title="BepInEx installation, version, updates, and removal are controlled in AMP Runtime Configuration"><i class="fas fa-wrench mr-1.5"></i>Managed in AMP</button>`;
+  }
+  if (!item.installed_version) {
+    if (!item.server_compatible) {
+      return `<button class="${base} bg-neutral-800 border border-neutral-700 text-neutral-500" disabled title="This package is not marked for dedicated servers"><i class="fas fa-display mr-1.5"></i>Client / Tool</button>`;
+    }
+    if (item.install_blocked_reason) {
+      return `<button class="${base} bg-red-500/10 border border-red-500/30 text-red-300" disabled title="${escapeHtml(item.install_blocked_reason)}"><i class="fas fa-triangle-exclamation mr-1.5"></i>Dependency issue</button>`;
+    }
+    return `<button class="${base} bg-violet-600 hover:bg-violet-500 text-white" data-mod-action="install" data-namespace="${escapeHtml(item.namespace)}" data-package="${escapeHtml(item.name)}"><i class="fas fa-download mr-1.5"></i>Install</button>`;
+  }
+  if (item.update_blocked_by && item.update_blocked_by.length) {
+    const blockers = item.update_blocked_by.join(', ');
+    return `<button class="${base} bg-amber-500/10 border border-amber-500/30 text-amber-300" disabled title="Required version is pinned by: ${escapeHtml(blockers)}"><i class="fas fa-link mr-1.5"></i>Dependency pinned</button>
+      <button class="${base} bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300" data-mod-action="remove" data-namespace="${escapeHtml(item.namespace)}" data-package="${escapeHtml(item.name)}"><i class="fas fa-trash mr-1.5"></i>Remove</button>`;
+  }
+  const updateClass = item.update_available
+    ? 'bg-cyan-600 hover:bg-cyan-500 text-white'
+    : 'bg-neutral-700 text-neutral-400';
+  return `<button class="${base} ${updateClass}" data-mod-action="update" data-namespace="${escapeHtml(item.namespace)}" data-package="${escapeHtml(item.name)}" ${item.update_available ? '' : 'disabled'}><i class="fas fa-rotate mr-1.5"></i>${item.update_available ? 'Update' : 'Up to date'}</button>
+    <button class="${base} bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300" data-mod-action="remove" data-namespace="${escapeHtml(item.namespace)}" data-package="${escapeHtml(item.name)}"><i class="fas fa-trash mr-1.5"></i>Remove</button>`;
+}
+
+function renderMods(slug, data) {
+  const grid = document.getElementById(slug + '-mods-grid');
+  const pagination = document.getElementById(slug + '-mods-pagination');
+  if (!grid || !pagination) return;
+  _setModsRestartRequired(slug, Boolean(data.restart_required));
+  if (!data.items || !data.items.length) {
+    grid.innerHTML = '<div class="col-span-full py-12 text-center text-neutral-500"><i class="fas fa-search text-2xl mb-3 block text-neutral-600"></i>No matching Thunderstore packages found.</div>';
+  } else {
+    grid.innerHTML = data.items.map(item => {
+      const installed = item.managed_by_amp
+        ? '<span class="inline-flex items-center gap-1 rounded-full bg-green-500/10 border border-green-500/25 px-2 py-0.5 text-[11px] text-green-300"><i class="fas fa-check"></i>Installed · AMP controlled</span>'
+        : (item.installed_version
+          ? `<span class="inline-flex items-center gap-1 rounded-full bg-green-500/10 border border-green-500/25 px-2 py-0.5 text-[11px] text-green-300"><i class="fas fa-check"></i>Installed ${escapeHtml(item.installed_version)}</span>`
+          : '');
+      const update = item.update_available
+        ? `<span class="inline-flex rounded-full bg-cyan-500/10 border border-cyan-500/25 px-2 py-0.5 text-[11px] text-cyan-300">${escapeHtml(item.latest_version)} available</span>`
+        : '';
+      const updateBlocked = item.update_blocked_by && item.update_blocked_by.length
+        ? `<span title="Pinned by ${escapeHtml(item.update_blocked_by.join(', '))}" class="inline-flex rounded-full bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 text-[11px] text-amber-300">Latest ${escapeHtml(item.latest_version)} · pinned by ${item.update_blocked_by.length} mod${item.update_blocked_by.length === 1 ? '' : 's'}</span>`
+        : '';
+      const installBlocked = item.install_blocked_reason
+        ? `<span title="${escapeHtml(item.install_blocked_reason)}" class="inline-flex rounded-full bg-red-500/10 border border-red-500/25 px-2 py-0.5 text-[11px] text-red-300">Install blocked · dependency issue</span>`
+        : '';
+      const dependencyNotice = item.install_blocked_reason
+        ? `<p class="mt-2 rounded-lg border border-red-500/20 bg-red-500/5 px-2.5 py-2 text-[11px] leading-relaxed text-red-200">${escapeHtml(item.install_blocked_reason)}</p>`
+        : (item.update_blocked_by && item.update_blocked_by.length
+          ? `<p class="mt-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-2.5 py-2 text-[11px] leading-relaxed text-amber-200">The newer version cannot be installed because it would break: ${escapeHtml(item.update_blocked_by.join(', '))}.</p>`
+          : '');
+      const managedNotice = item.managed_by_amp
+        ? '<p class="mt-2 rounded-lg border border-sky-500/20 bg-sky-500/5 px-2.5 py-2 text-[11px] leading-relaxed text-sky-200">BepInEx is supplied and versioned by AMP Runtime Configuration. Quest Control will never install, update, or remove it.</p>'
+        : '';
+      const dependency = item.is_dependency
+        ? '<span class="inline-flex rounded-full bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 text-[11px] text-amber-300">Dependency</span>'
+        : '';
+      const compatibility = item.server_compatible
+        ? '<span class="inline-flex rounded-full bg-violet-500/10 border border-violet-500/25 px-2 py-0.5 text-[11px] text-violet-300">Server compatible</span>'
+        : '<span class="inline-flex rounded-full bg-neutral-700/50 border border-neutral-600 px-2 py-0.5 text-[11px] text-neutral-400">Client / Tool</span>';
+      const deprecated = item.is_deprecated
+        ? '<span class="inline-flex rounded-full bg-red-500/10 border border-red-500/25 px-2 py-0.5 text-[11px] text-red-300">Deprecated</span>'
+        : '';
+      const nsfw = item.is_nsfw
+        ? '<span class="inline-flex rounded-full bg-red-500/10 border border-red-500/25 px-2 py-0.5 text-[11px] text-red-300">NSFW</span>'
+        : '';
+      const tags = (item.categories || []).slice(0, 4).map(tag => `<span class="rounded bg-neutral-800 border border-neutral-700 px-1.5 py-0.5 text-[10px] text-neutral-400">${escapeHtml(tag)}</span>`).join('');
+      const icon = /^https:\/\/gcdn\.thunderstore\.io\//.test(item.icon || '')
+        ? `<img src="${escapeHtml(item.icon)}" alt="" loading="lazy" class="mod-package-icon w-full h-full object-cover rounded-lg relative z-10">`
+        : '';
+      return `<article class="qc-mod-card bg-neutral-900/70 border ${(item.installed_version || item.managed_by_amp) ? 'border-green-500/25' : 'border-neutral-700'} hover:border-violet-500/50 hover:bg-neutral-800/80 focus:outline-none focus:ring-2 focus:ring-violet-500/60 rounded-xl p-4 flex gap-3 min-w-0 cursor-pointer transition-all" data-package-url="${escapeHtml(item.package_url)}" role="link" tabindex="0" aria-label="Open ${escapeHtml(item.full_name)} on Thunderstore">
+        <div class="w-16 h-16 shrink-0 rounded-lg bg-neutral-800 border border-neutral-700 flex items-center justify-center overflow-hidden relative">
+          <i class="fas fa-puzzle-piece text-neutral-600 text-xl absolute"></i>${icon}
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0"><h4 class="text-white font-semibold truncate"><a href="${escapeHtml(item.package_url)}" target="_blank" rel="noopener noreferrer" class="hover:text-violet-300 transition-colors">${escapeHtml(item.name)}<i class="fas fa-arrow-up-right-from-square ml-1.5 text-[10px] text-neutral-500"></i></a></h4><p class="text-xs text-violet-300 truncate">by ${escapeHtml(item.namespace)}</p></div>
+            ${item.is_pinned ? '<span title="Pinned on Thunderstore" class="text-cyan-400 text-xs"><i class="fas fa-thumbtack"></i></span>' : ''}
+          </div>
+          <div class="mt-2 min-h-[2rem]"><p class="text-[10px] uppercase tracking-wider font-semibold text-neutral-500 mb-1">What it does</p><p class="text-neutral-300 text-xs leading-relaxed">${escapeHtml(item.description)}</p></div>
+          <div class="flex flex-wrap gap-1 mt-2">${tags}</div>
+          <div class="flex flex-wrap items-center gap-1.5 mt-3">${installed}${update}${updateBlocked}${installBlocked}${dependency}${compatibility}${deprecated}${nsfw}</div>
+          ${dependencyNotice}
+          ${managedNotice}
+          <div class="qc-mod-card-footer flex items-center justify-between gap-3 mt-3 pt-3 border-t border-neutral-800">
+            <span class="text-[11px] text-neutral-500"><i class="fas ${item.managed_by_amp ? 'fa-wrench' : 'fa-download'} mr-1"></i>${item.managed_by_amp ? 'Runtime version set in AMP' : Number(item.downloads || 0).toLocaleString() + ' · v' + escapeHtml(item.latest_version)} <a href="${escapeHtml(item.package_url)}" target="_blank" rel="noopener noreferrer" class="ml-2 text-violet-300 hover:text-violet-200 font-semibold">Full details<i class="fas fa-arrow-up-right-from-square ml-1"></i></a></span>
+            <div class="qc-mod-card-actions flex items-center gap-2">${_modActionButtons(item)}</div>
+          </div>
+        </div>
+      </article>`;
+    }).join('');
+  }
+  grid.querySelectorAll('.mod-package-icon').forEach(image => image.addEventListener('error', () => image.classList.add('hidden')));
+  grid.querySelectorAll('.qc-mod-card').forEach(card => {
+    const openPackage = () => window.open(card.dataset.packageUrl, '_blank', 'noopener,noreferrer');
+    card.addEventListener('click', event => {
+      if (event.target.closest('button, a, input, select, textarea')) return;
+      openPackage();
+    });
+    card.addEventListener('keydown', event => {
+      if (event.target.closest('button, a, input, select, textarea')) return;
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        openPackage();
+      }
+    });
+  });
+  grid.querySelectorAll('.mod-action-btn').forEach(button => button.addEventListener('click', () => {
+    runModAction(slug, button.dataset.modAction, button.dataset.namespace, button.dataset.package, button);
+  }));
+
+  pagination.innerHTML = `<span class="text-xs text-neutral-500">${data.total} Thunderstore package${data.total === 1 ? '' : 's'} &middot; Page ${data.page} of ${data.pages}</span><div class="flex gap-2"><button id="${slug}-mods-prev" class="px-3 py-1.5 rounded-lg bg-neutral-800 border border-neutral-700 text-xs text-neutral-300 disabled:opacity-40" ${data.page <= 1 ? 'disabled' : ''}><i class="fas fa-chevron-left mr-1"></i>Previous</button><button id="${slug}-mods-next" class="px-3 py-1.5 rounded-lg bg-neutral-800 border border-neutral-700 text-xs text-neutral-300 disabled:opacity-40" ${data.page >= data.pages ? 'disabled' : ''}>Next<i class="fas fa-chevron-right ml-1"></i></button></div>`;
+  const previous = document.getElementById(slug + '-mods-prev');
+  const next = document.getElementById(slug + '-mods-next');
+  if (previous) previous.addEventListener('click', () => loadMods(slug, data.page - 1, true));
+  if (next) next.addEventListener('click', () => loadMods(slug, data.page + 1, true));
+}
+
+function runModAction(slug, action, namespace, packageName, button) {
+  const verb = action === 'remove' ? 'remove' : (action === 'update' ? 'update' : 'install');
+  const warning = action === 'remove'
+    ? `Remove ${namespace}-${packageName}? The server will not restart yet. Saved mod configuration will be kept.`
+    : `${verb.charAt(0).toUpperCase() + verb.slice(1)} ${namespace}-${packageName}? The server will not restart yet.`;
+  if (!confirm(warning)) return;
+  const original = button ? button.innerHTML : '';
+  document.querySelectorAll('#' + slug + '-mods-grid .mod-action-btn').forEach(item => { item.disabled = true; });
+  if (button) button.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1.5"></i>Working...';
+  _showModsMessage(slug, 'Preparing package and dependencies. This can take a minute...', false);
+  csrfFetch('/api/admin/quest-control/mods/action/', {
+    method: 'POST',
+    body: JSON.stringify({
+      bot: _instanceName(slug), action, namespace, package_name: packageName,
+    }),
+  }).then(async response => {
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || 'Mod operation failed.');
+    return data;
+  }).then(data => {
+    _loadedMods[slug] = null;
+    loadMods(slug, _modPages[slug] || 1, true);
+    _setModsRestartRequired(slug, Boolean(data.restart_required));
+    _showModsMessage(slug, `${namespace}-${packageName}: ${data.action} completed successfully.${data.restart_required ? ' Install any other mods you want, then restart once.' : ' It will load the next time the server starts.'}`, false);
+    setTimeout(() => loadServerStatus(slug), 2500);
+  }).catch(error => {
+    _showModsMessage(slug, error.message || 'Mod operation failed.', true);
+    document.querySelectorAll('#' + slug + '-mods-grid .mod-action-btn').forEach(item => { item.disabled = false; });
+    if (button) button.innerHTML = original;
+  });
+}
+
+function _setModsRestartRequired(slug, required) {
+  const badge = document.getElementById(slug + '-mods-restart-pending');
+  const button = document.getElementById(slug + '-mods-restart');
+  const encounterButton = document.querySelector('[data-bb-action="restart"][data-bb-slug="' + CSS.escape(slug) + '"]');
+  if (badge) badge.classList.toggle('hidden', !required);
+  if (button) button.title = required
+    ? 'Restart now to load pending mod changes'
+    : 'Restart the V Rising server';
+  if (encounterButton) {
+    encounterButton.title = required
+      ? 'Restart now to load pending BloodyBoss settings'
+      : 'Optional server restart; no pending changes';
+    encounterButton.innerHTML = required
+      ? '<i class="fas fa-rotate-right mr-1.5"></i>Restart Required'
+      : '<i class="fas fa-rotate-right mr-1.5"></i>Restart Server (optional)';
+  }
+}
+
+function restartModsServer(slug, evt) {
+  if (!confirm('Restart the server now to load all pending mod changes?')) return;
+  const button = evt && evt.target ? evt.target.closest('button') : document.getElementById(slug + '-mods-restart');
+  const original = button ? button.innerHTML : '';
+  if (button) {
+    button.disabled = true;
+    button.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1.5"></i>Restarting...';
+  }
+  _showModsMessage(slug, 'Applying all pending mod changes with one server restart...', false);
+  csrfFetch('/api/admin/quest-control/mods/action/', {
+    method: 'POST',
+    body: JSON.stringify({bot: _instanceName(slug), action: 'restart'}),
+  }).then(async response => {
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || 'Server restart failed.');
+    return data;
+  }).then(data => {
+    _setModsRestartRequired(slug, false);
+    _loadedMods[slug] = null;
+    if (button) { button.disabled = false; button.innerHTML = original; }
+    _showModsMessage(slug, data.server_restarted
+      ? 'Server restart requested. All pending mod changes will load now.'
+      : 'The server is stopped, so all mod changes will load on its next start.', false);
+    setTimeout(() => loadServerStatus(slug), 2000);
+  }).catch(error => {
+    _showModsMessage(slug, error.message || 'Server restart failed.', true);
+    if (button) { button.disabled = false; button.innerHTML = original; }
+  });
 }
 
 function renderChannelFields(slug, channels, roles) {
@@ -1513,20 +1906,20 @@ function _renderField(slug, day, field, preset) {
     const hVal = preset[field.hour_key] !== undefined ? preset[field.hour_key] : '';
     const mVal = preset[field.minute_key] !== undefined ? preset[field.minute_key] : '';
     const hId = _fieldInputId(slug, day, field.hour_key), mId = _fieldInputId(slug, day, field.minute_key);
-    return `<div class="flex items-center justify-between gap-3 py-2.5 border-b border-neutral-800/60 last:border-0"><span class="text-sm text-neutral-400 shrink-0 w-40">${escapeHtml(field.label)}</span><div class="flex items-center gap-1.5"><input type="number" id="${escapeHtml(hId)}" data-key="${escapeHtml(field.hour_key)}" data-day="${escapeHtml(day)}" value="${escapeHtml(String(hVal))}" min="0" max="23" step="1" class="${INPUT_CLS} w-16 px-2 py-1.5 text-center"><span class="text-neutral-500 font-bold">:</span><input type="number" id="${escapeHtml(mId)}" data-key="${escapeHtml(field.minute_key)}" data-day="${escapeHtml(day)}" value="${escapeHtml(String(mVal))}" min="0" max="59" step="1" class="${INPUT_CLS} w-16 px-2 py-1.5 text-center"></div></div>`;
+    return `<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 py-2.5 border-b border-neutral-800/60 last:border-0"><span class="text-sm text-neutral-400 sm:shrink-0 sm:w-40">${escapeHtml(field.label)}</span><div class="flex items-center gap-1.5"><input type="number" id="${escapeHtml(hId)}" data-key="${escapeHtml(field.hour_key)}" data-day="${escapeHtml(day)}" value="${escapeHtml(String(hVal))}" min="0" max="23" step="1" class="${INPUT_CLS} w-16 px-2 py-1.5 text-center"><span class="text-neutral-500 font-bold">:</span><input type="number" id="${escapeHtml(mId)}" data-key="${escapeHtml(field.minute_key)}" data-day="${escapeHtml(day)}" value="${escapeHtml(String(mVal))}" min="0" max="59" step="1" class="${INPUT_CLS} w-16 px-2 py-1.5 text-center"></div></div>`;
   }
   if (field.type === 'select') {
     const val = preset[field.key] !== undefined ? preset[field.key] : '';
     const id = _fieldInputId(slug, day, field.key);
     const opts = (field.options || []).map(o => `<option value="${escapeHtml(String(o.value))}" ${String(o.value) === String(val) ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
-    return `<div class="flex items-center justify-between gap-3 py-2.5 border-b border-neutral-800/60 last:border-0"><span class="text-sm text-neutral-400 shrink-0 w-40">${escapeHtml(field.label)}</span><select id="${escapeHtml(id)}" data-key="${escapeHtml(field.key)}" data-day="${escapeHtml(day)}" class="${INPUT_CLS} px-3 py-1.5 w-44">${opts}</select></div>`;
+    return `<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 py-2.5 border-b border-neutral-800/60 last:border-0"><span class="text-sm text-neutral-400 sm:shrink-0 sm:w-40">${escapeHtml(field.label)}</span><select id="${escapeHtml(id)}" data-key="${escapeHtml(field.key)}" data-day="${escapeHtml(day)}" class="${INPUT_CLS} px-3 py-1.5 w-full sm:w-44">${opts}</select></div>`;
   }
   const val = preset[field.key] !== undefined ? preset[field.key] : '';
   const id = _fieldInputId(slug, day, field.key);
   const step = field.step !== undefined ? ' step="' + field.step + '"' : '';
   const mn = field.min !== undefined ? ' min="' + field.min + '"' : '';
   const mx = field.max !== undefined ? ' max="' + field.max + '"' : '';
-  return `<div class="flex items-center justify-between gap-3 py-2.5 border-b border-neutral-800/60 last:border-0"><span class="text-sm text-neutral-400 shrink-0 w-40">${escapeHtml(field.label)}</span><input type="number" id="${escapeHtml(id)}" data-key="${escapeHtml(field.key)}" data-day="${escapeHtml(day)}" value="${escapeHtml(String(val))}"${step}${mn}${mx} class="${INPUT_CLS} w-28 px-3 py-1.5 text-right"></div>`;
+  return `<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 py-2.5 border-b border-neutral-800/60 last:border-0"><span class="text-sm text-neutral-400 sm:shrink-0 sm:w-40">${escapeHtml(field.label)}</span><input type="number" id="${escapeHtml(id)}" data-key="${escapeHtml(field.key)}" data-day="${escapeHtml(day)}" value="${escapeHtml(String(val))}"${step}${mn}${mx} class="${INPUT_CLS} w-full sm:w-28 px-3 py-1.5 text-right"></div>`;
 }
 function _renderGroupedPanel(slug, day, preset, schema) {
   if (!schema || !schema.length) {
@@ -1681,7 +2074,7 @@ function loadServerStatus(slug) {
       const plyrPct = d.players_max > 0 ? Math.round(d.players/d.players_max*100) : 0;
       const plyrColor = plyrPct > 80 ? 'bg-red-500' : plyrPct > 50 ? 'bg-amber-500' : 'bg-purple-500';
       box.className = 'rounded-xl mb-4 min-h-[160px] bg-neutral-900 border border-neutral-800 overflow-hidden';
-      box.innerHTML = `<div class="w-full"><div class="px-5 pt-4 pb-3 flex items-center justify-between border-b border-neutral-800"><div class="flex items-center gap-3"><span class="text-xl font-bold tracking-tight ${stateTextColor}">${escapeHtml(state)}</span>${_TRANSITIONAL_STATES.has(state)?'<i class="fas fa-circle-notch fa-spin text-xs '+stateTextColor+'"></i>':''}</div><span class="text-xs text-neutral-500 font-mono tabular-nums"><i class="fas fa-clock mr-1 opacity-50"></i>${escapeHtml(String(d.uptime||'--'))}</span></div><div class="grid grid-cols-3 divide-x divide-neutral-800"><div class="p-4 text-center"><p class="text-xs text-neutral-500 uppercase tracking-widest mb-2">CPU</p><p class="text-2xl font-bold text-white tabular-nums">${d.cpu_pct}<span class="text-sm text-neutral-400 ml-0.5">%</span></p><div class="mt-2 h-1.5 bg-neutral-800 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-700 ${cpuColor} csp-width-${Math.round(Math.min(d.cpu_pct,100))}"></div></div></div><div class="p-4 text-center"><p class="text-xs text-neutral-500 uppercase tracking-widest mb-2">Memory</p><p class="text-lg font-bold text-white">${memStr}</p><div class="mt-2 h-1.5 bg-neutral-800 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-700 ${memColor} csp-width-${Math.round(Math.min(d.mem_pct,100))}"></div></div></div><div class="p-4 text-center"><p class="text-xs text-neutral-500 uppercase tracking-widest mb-2">Players</p><p class="text-2xl font-bold text-white tabular-nums">${d.players}<span class="text-sm text-neutral-400 ml-0.5">/ ${d.players_max}</span></p><div class="mt-2 h-1.5 bg-neutral-800 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-700 ${plyrColor} csp-width-${plyrPct}"></div></div></div></div></div>`;
+      box.innerHTML = `<div class="w-full"><div class="px-4 sm:px-5 pt-4 pb-3 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800"><div class="flex items-center gap-3"><span class="text-xl font-bold tracking-tight ${stateTextColor}">${escapeHtml(state)}</span>${_TRANSITIONAL_STATES.has(state)?'<i class="fas fa-circle-notch fa-spin text-xs '+stateTextColor+'"></i>':''}</div><span class="text-xs text-neutral-500 font-mono tabular-nums"><i class="fas fa-clock mr-1 opacity-50"></i>${escapeHtml(String(d.uptime||'--'))}</span></div><div class="qc-server-metrics grid grid-cols-3 divide-x divide-neutral-800"><div class="p-4 text-center"><p class="text-xs text-neutral-500 uppercase tracking-widest mb-2">CPU</p><p class="text-2xl font-bold text-white tabular-nums">${d.cpu_pct}<span class="text-sm text-neutral-400 ml-0.5">%</span></p><div class="mt-2 h-1.5 bg-neutral-800 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-700 ${cpuColor} csp-width-${Math.round(Math.min(d.cpu_pct,100))}"></div></div></div><div class="p-4 text-center"><p class="text-xs text-neutral-500 uppercase tracking-widest mb-2">Memory</p><p class="text-lg font-bold text-white">${memStr}</p><div class="mt-2 h-1.5 bg-neutral-800 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-700 ${memColor} csp-width-${Math.round(Math.min(d.mem_pct,100))}"></div></div></div><div class="p-4 text-center"><p class="text-xs text-neutral-500 uppercase tracking-widest mb-2">Players</p><p class="text-2xl font-bold text-white tabular-nums">${d.players}<span class="text-sm text-neutral-400 ml-0.5">/ ${d.players_max}</span></p><div class="mt-2 h-1.5 bg-neutral-800 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-700 ${plyrColor} csp-width-${plyrPct}"></div></div></div></div></div>`;
     }
     if (_TRANSITIONAL_STATES.has(state)) { _startPoll(slug); } else { _stopPoll(slug); _restoreActionButtons(slug); _startIdlePoll(slug); }
   }).catch(() => { const badge = document.getElementById('status-badge-' + slug); if (badge) { badge.innerHTML = '<i class="fas fa-circle-xmark mr-1"></i> Offline'; badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-red-900/50 text-red-400'; } _startIdlePoll(slug); });
@@ -1699,9 +2092,9 @@ function serverAction(slug, action, evt) {
   const btn = evt && evt.target ? evt.target.closest('button') : null;
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1.5"></i>' + action.charAt(0).toUpperCase() + action.slice(1) + 'ing...'; }
   csrfFetch('/api/admin/quest-control/server/action/', {method: 'POST', body: JSON.stringify({bot: _instanceName(slug), action})}).then(r => r.json()).then(d => {
-    logAction(slug, 'Server ' + action + ': ' + (d.ok ? 'OK' : (d.error || 'Failed')));
+    logAction(slug, 'Server ' + action + ': ' + (d.ok ? 'OK' : (d.error || 'Failed')), !d.ok);
     if (d.ok) { setTimeout(() => { loadServerStatus(slug); _startPoll(slug); }, 2000); } else { if (btn) { btn.disabled = false; btn.innerHTML = _btnLabels[action] || action; } }
-  }).catch(() => { if (btn) { btn.disabled = false; btn.innerHTML = _btnLabels[action] || action; } logAction(slug, 'Server ' + action + ': request failed'); });
+  }).catch(() => { if (btn) { btn.disabled = false; btn.innerHTML = _btnLabels[action] || action; } logAction(slug, 'Server ' + action + ': request failed', true); });
 }
 function godAction(slug, action) {
   const data = {bot: _instanceName(slug), action};
@@ -1710,17 +2103,55 @@ function godAction(slug, action) {
   else if (action === 'spawn') { const qty = document.getElementById(slug+'-spawn-qty'); data.quantity = qty ? parseInt(qty.value) : 1; const selWrap = document.getElementById('cs-'+slug+'-spawn-type'); data.entity = selWrap ? selWrap.dataset.value || '' : ''; if (!data.entity) return; }
   else if (action === 'set_time') { const inp = document.getElementById(slug+'-set-time'); data.hour = inp ? parseInt(inp.value) : 0; }
   if (action === 'ban' && !confirm('Ban ' + (data.player||'?') + '?')) return;
-  csrfFetch('/api/admin/quest-control/god-action/', {method: 'POST', body: JSON.stringify(data)}).then(r => r.json()).then(d => {
+  csrfFetch('/api/admin/quest-control/god-action/', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(data),
+  }).then(r => r.json()).then(d => {
     logAction(slug, action + ': ' + (d.ok ? (d.result||'OK') : (d.error||'Failed')));
-    if (d.ok && d.console && d.console.length) { d.console.forEach(line => logAction(slug, '> ' + line)); }
   }).catch(() => logAction(slug, action + ': request failed'));
 }
-function logAction(slug, msg) {
+function logAction(slug, msg, isError) {
   const log = document.getElementById(slug + '-action-log'); if (!log) return;
   const time = new Date().toLocaleTimeString(), line = document.createElement('p');
-  line.className = 'text-green-400'; line.textContent = '[' + time + '] ' + msg;
+  line.className = isError ? 'text-red-400' : 'text-green-400'; line.textContent = '[' + time + '] ' + msg;
   if (log.querySelector('.text-neutral-600')) log.innerHTML = '';
   log.prepend(line);
+}
+async function loadBepInExLog(slug, evt) {
+  const button = evt && evt.target ? evt.target.closest('button') : null;
+  const original = button ? button.innerHTML : '';
+  if (button) { button.disabled = true; button.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i>Loading…'; }
+  try {
+    const response = await csrfFetch('/api/admin/quest-control/bloodyboss/log/?bot=' + encodeURIComponent(_instanceName(slug)));
+    let data;
+    try { data = await response.json(); } catch (_error) { throw new Error('AMP did not return a readable BepInEx log response.'); }
+    if (!response.ok || !data.ok) throw new Error(data.error || 'Could not load the BepInEx log.');
+    const log = document.getElementById(slug + '-action-log');
+    if (!log) return;
+    log.innerHTML = '';
+    const lines = Array.isArray(data.lines) ? data.lines : [];
+    if (!lines.length) {
+      const empty = document.createElement('p'); empty.className = 'text-neutral-500'; empty.textContent = data.message || '-- BepInEx log is empty --'; log.appendChild(empty);
+    } else {
+      lines.slice().reverse().forEach(text => {
+        const line = document.createElement('p');
+        const isError = /\b(error|fatal|exception)\b/i.test(String(text));
+        const isWarning = /\bwarn(?:ing)?\b/i.test(String(text));
+        line.className = isError ? 'text-red-400' : (isWarning ? 'text-amber-300' : 'text-neutral-300');
+        line.textContent = String(text);
+        log.appendChild(line);
+      });
+      if (data.truncated) {
+        const note = document.createElement('p'); note.className = 'text-neutral-500'; note.textContent = '-- Showing the most recent BepInEx log lines --'; log.appendChild(note);
+      }
+    }
+    logAction(slug, data.message || 'BepInEx log loaded.', false);
+  } catch (error) {
+    logAction(slug, 'BepInEx log: ' + error.message, true);
+  } finally {
+    if (button) { button.disabled = false; button.innerHTML = original; }
+  }
 }
 
 const _loadedChannels = {};
@@ -1974,5 +2405,6 @@ function activateInstance(instanceName) {
   }).catch(() => alert('Request failed.'));
 }
 </script>
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/quest_control_bloodyboss.js' %}?v=20260830-2"></script>
 
 {% endblock %}

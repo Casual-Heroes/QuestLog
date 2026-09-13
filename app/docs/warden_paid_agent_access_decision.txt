@@ -1,0 +1,73 @@
+QuestLog Warden paid agent access decision
+Status: approved for implementation design, disabled for production launch
+
+1. Launch state
+
+WARDEN_USER_AGENTS_AVAILABLE defaults to false. Creator Copilot and Game
+Intelligence remain in shadow lifecycle state. No worker service is installed,
+enabled, or started. No user entitlement or plan is created automatically.
+
+2. Paid entitlement
+
+Agent access is separate from the existing Champion membership. A user receives
+an entitlement only from a verified Stripe subscription event whose Stripe price
+maps to a human-approved active agent plan. Administrators do not receive a free
+production bypass. Cancellation, payment failure, expiration, or revocation
+blocks new token issuance and revokes every token family for that entitlement.
+
+Each plan defines exact agent lanes, request allowance, input-token allowance,
+output-token allowance, and a microdollar spend ceiling for its billing period.
+No plan values or Stripe price mapping are active until separately approved.
+
+3. Access key
+
+The browser receives an opaque, random access key after the logged-in session,
+verified email, and paid entitlement are checked. The key lasts no more than
+five minutes and is bound to the user, Django session, entitlement, and allowed
+agent lanes. Only its SHA-256 digest is stored. The browser keeps the plaintext
+key in memory and sends it in the Authorization header. It is never placed in a
+URL or localStorage.
+
+4. Refresh key
+
+The random refresh key lasts no more than 30 days or the remaining paid period,
+whichever is shorter. It is stored only in a Secure, HttpOnly, SameSite=Strict
+cookie limited to the refresh endpoint. Refresh keys rotate on every use. An old
+refresh key can be used only as replay evidence. Reuse revokes the entire token
+family, including every access key issued from it.
+
+5. Cost gate before queueing
+
+Every new request reserves its worst-case input tokens, output tokens, and cost
+inside the same database transaction that creates the encrypted job. The gate
+checks the user plan, exact agent lane, request allowance, token allowances,
+per-user spend ceiling, global spend ceiling, approved model price, concurrency,
+and idempotency before a provider call can happen.
+
+The same client request cannot reserve or charge twice. At most two jobs may be
+queued or running for one user. Provider usage is reconciled against the prepaid
+reservation. Usage over the reservation is treated as a billing and provider
+integrity failure. Failed provider requests retain their conservative reservation
+until reviewed because the upstream provider may still have charged for them.
+
+6. Agent isolation
+
+An access key for Creator Copilot cannot invoke Game Intelligence. A key for one
+user or browser session cannot read another user's jobs or results. The server
+rechecks entitlement and agent state on token creation, request acceptance, and
+worker execution. Disabling an agent or revoking an entitlement blocks continued
+use even when an unexpired access key exists.
+
+7. Human authority
+
+Agent answers remain advice and drafts. Paid access does not grant write access.
+Saving a proposed change remains a separate human decision and will require the
+non-repudiation approval flow before any agent-supported mutation is launched.
+
+8. Remaining launch decisions
+
+The owner must approve the agent plan names and prices, included agent lanes,
+monthly request and token allowances, per-plan spend ceilings, global monthly
+spend ceiling, model and reviewed model rates, refund behavior, and whether any
+paid plan receives priority queue capacity. Until those decisions and the secure
+provider credential are present, the production launch flag stays false.

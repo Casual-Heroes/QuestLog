@@ -1,0 +1,51 @@
+[Unit]
+Description=QuestLog private staging web service
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/ch-webserver-staging
+Environment="PATH=/srv/ch-webserver-staging/chwebsiteprj/bin"
+Environment="DJANGO_SETTINGS_MODULE=casualsite.settings_staging"
+Environment="QUESTLOG_ENV_FILE=/etc/casual-heroes/questlog-staging.env"
+EnvironmentFile=/etc/casual-heroes/questlog-staging.env
+ExecStart=/srv/ch-webserver-staging/chwebsiteprj/bin/gunicorn \
+    --workers 2 \
+    --timeout 120 \
+    --bind unix:/run/casualheroes-staging/casualheroes-staging.sock \
+    --access-logfile /var/log/casualheroes-staging/gunicorn-access.log \
+    --error-logfile - \
+    --log-level warning \
+    --capture-output \
+    --preload casualsite.wsgi:application
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=on-failure
+RestartSec=3
+RuntimeDirectory=casualheroes-staging
+RuntimeDirectoryMode=0750
+StateDirectory=casualheroes-staging
+StateDirectoryMode=0750
+LogsDirectory=casualheroes-staging
+LogsDirectoryMode=0750
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/lib/casualheroes-staging /var/log/casualheroes-staging /run/casualheroes-staging
+
+[Install]
+WantedBy=multi-user.target

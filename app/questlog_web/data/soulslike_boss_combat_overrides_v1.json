@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "games": {
+    "elden_ring": {
+      "bosses": {
+        "Aging Untethered Ancient Dragon (Shadow of the Erdtree)": {
+          "base_defense": {"fire": 100, "holy": 100, "lightning": 100, "magic": 100, "physical": 100},
+          "damage_negation": {"fire": 40.0, "holy": 40.0, "lightning": 80.0, "magic": 40.0, "physical": 35.0, "pierce": 10.0, "slash": 35.0, "strike": 35.0},
+          "hp": 3128,
+          "hp_kind": "npc_base",
+          "join": {"equivalent_candidate_count": 1, "method": "Corrected catalog identity to stable NpcParam ID", "score": 120, "source_name": "Ancient Dragon Senessax (Boss)"},
+          "name": "Ancient Dragon Senessax",
+          "npc_param_id": 53701185,
+          "scope": "npc_base_profile",
+          "source_table": "NpcParam",
+          "stance": 120.0,
+          "status_resistance": {
+            "bleed": {"base_threshold": 252, "correction_param_id": 3004, "immune": false},
+            "death_blight": {"base_threshold": 999, "correction_param_id": -1, "immune": true},
+            "frost": {"base_threshold": 252, "correction_param_id": 5004, "immune": false},
+            "madness": {"base_threshold": 999, "correction_param_id": -1, "immune": true},
+            "poison": {"base_threshold": 252, "correction_param_id": 1004, "immune": false},
+            "scarlet_rot": {"base_threshold": 252, "correction_param_id": 2004, "immune": false},
+            "sleep": {"base_threshold": 999, "correction_param_id": -1, "immune": true}
+          }
+        }
+      }
+    },
+    "err": {
+      "bosses": {
+        "Aging Untethered Ancient Dragon (Shadow of the Erdtree)": {
+          "base_defense": {"fire": 15, "holy": 15, "lightning": 15, "magic": 15, "physical": 15},
+          "damage_negation": {"fire": 10.0, "holy": 0.0, "lightning": 50.0, "magic": 0.0, "physical": 0.0, "pierce": -15.0, "slash": 10.0, "strike": 5.0},
+          "hp": 6552,
+          "hp_kind": "npc_base",
+          "join": {"equivalent_candidate_count": 1, "method": "Corrected catalog identity to stable NpcParam ID", "score": 120, "source_name": "Ancient Dragon Senessax (Boss)"},
+          "name": "Ancient Dragon Senessax",
+          "npc_param_id": 53701185,
+          "scope": "npc_base_profile",
+          "source_table": "NpcParam",
+          "stance": 110.0,
+          "status_resistance": {
+            "bleed": {"base_threshold": 540, "correction_param_id": 15, "immune": false},
+            "death_blight": {"base_threshold": 999, "correction_param_id": 110, "immune": false},
+            "frost": {"base_threshold": 540, "correction_param_id": 10, "immune": false},
+            "madness": {"base_threshold": 999, "correction_param_id": 14, "immune": false},
+            "poison": {"base_threshold": 540, "correction_param_id": 11, "immune": false},
+            "scarlet_rot": {"base_threshold": 540, "correction_param_id": 12, "immune": false},
+            "sleep": {"base_threshold": 999, "correction_param_id": 13, "immune": false}
+          }
+        }
+      }
+    }
+  }
+}

@@ -274,16 +274,16 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
         </div>
         <div>
-          <label class="text-sm text-gray-300 mb-2 block"><i class="fas fa-cube text-teal-400 mr-1"></i>Matrix Room</label>
-          <input type="url" id="matrixUrl" name="matrix_url" value="{{ profile.matrix_url|default:'' }}"
-                 placeholder="https://matrix.to/#/#room:server.com"
-                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-teal-500 focus:outline-none">
-        </div>
-        <div>
           <label class="text-sm text-gray-300 mb-2 block"><i class="fas fa-comment-dots text-amber-400 mr-1"></i>Stoat</label>
           <input type="url" id="revoltUrl" name="revolt_url" value="{{ profile.revolt_url|default:'' }}"
                  placeholder="https://stoat.chat/yourinvite"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-amber-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block"><i class="fas fa-leaf text-rose-400 mr-1"></i>Root</label>
+          <input type="url" id="rootUrl" name="root_url" value="{{ profile.root_url|default:'' }}"
+                 placeholder="https://rootapp.gg/invite/..."
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-rose-400 focus:outline-none">
         </div>
         <div>
           <label class="text-sm text-gray-300 mb-2 block"><i class="fas fa-mask text-violet-400 mr-1"></i>Kloak</label>
@@ -457,12 +457,12 @@ document.getElementById('creatorForm').addEventListener('submit', async (e) => {
     facebook_url: val('facebookUrl'),
     website_url: val('websiteUrl'),
     discord_url: val('discordUrl'),
-    matrix_url: val('matrixUrl'),
     valour_url: val('valourUrl'),
     fluxer_url: val('fluxerUrl'),
     kloak_url: val('kloakUrl'),
     teamspeak_url: val('teamspeakUrl'),
     revolt_url: val('revoltUrl'),
+    root_url: val('rootUrl'),
     allow_discovery: document.getElementById('allowDiscovery').checked,
     show_steam_on_profile: document.getElementById('showSteamOnProfile').checked,
   };

@@ -7,65 +7,76 @@ import json
 import secrets
 import time
 
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import render, redirect
 from django_ratelimit.decorators import ratelimit
 
 from app.db import get_db_session
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from .helpers import sanitize_text, award_xp, web_login_required, add_web_user_context, require_verified
 from .views_pages import safe_int
+from .remnant_2_release import (
+    BUILD_ID, TRAIT_POINT_CAP, builder_payloads, release_status, system_dataset,
+    affix_options, catalog as release_catalog, static_icon_url,
+    validate_build_state,
+)
+
+
+def _decode_release_build(raw):
+    try:
+        state = json.loads(raw or "{}")
+    except (TypeError, ValueError):
+        return None
+    if (isinstance(state, dict)
+            and state.get("schema") == "questlog.r2.build.v2"
+            and str(state.get("game_build_id")) == BUILD_ID):
+        return state
+    return None
+
+
+def _release_archetype_names(state):
+    if not state:
+        return "", "", None
+    by_source = {row["source_id"]: row for row in builder_payloads()["archetypes"]}
+    selected = state.get("archetypes") or {}
+    primary = by_source.get(selected.get("primary")) or {}
+    secondary = by_source.get(selected.get("secondary")) or {}
+    return primary.get("name", ""), secondary.get("name", ""), primary.get("image_path")
 
 
 # ── Hub ──────────────────────────────────────────────────────────────────────
 
 @add_web_user_context
 def r2_hub(request):
-    with get_db_session() as db:
-        try:
-            total_runs   = db.execute(text('SELECT COUNT(*) FROM r2_runs')).scalar() or 0
-            active_runs  = db.execute(text('SELECT COUNT(*) FROM r2_runs WHERE is_active=1')).scalar() or 0
-            total_deaths = db.execute(text('SELECT COALESCE(SUM(death_count),0) FROM r2_runs')).scalar() or 0
-            total_bosses = db.execute(text('SELECT COALESCE(SUM(bosses_killed),0) FROM r2_runs')).scalar() or 0
-            total_items  = db.execute(text('SELECT COALESCE(SUM(items_found),0) FROM r2_runs')).scalar() or 0
-        except Exception:
-            total_runs = active_runs = total_deaths = total_bosses = total_items = 0
-
-        # Recent public runs
-        recent_runs = []
-        try:
-            rows = db.execute(text("""
-                SELECT r.token, r.name, r.run_type, r.is_hardcore, r.death_count,
-                       r.bosses_killed, r.items_found, r.created_at, r.is_active,
-                       u.username, u.avatar_url
-                FROM r2_runs r
-                JOIN web_users u ON r.user_id = u.id
-                WHERE r.is_public = 1
-                ORDER BY r.created_at DESC LIMIT 6
-            """)).fetchall()
-            for row in rows:
-                recent_runs.append({
-                    'token': row[0], 'name': row[1], 'run_type': row[2],
-                    'is_hardcore': row[3], 'deaths': row[4],
-                    'bosses_killed': row[5], 'items_found': row[6],
-                    'created_at': row[7], 'is_active': row[8],
-                    'username': row[9], 'avatar': row[10],
-                })
-        except Exception:
-            pass
+    legacy_counts = {'builds': 0, 'journeys': 0}
+    try:
+        with get_db_session() as db:
+            table_names = {
+                row[0] for row in db.execute(text("""
+                    SELECT TABLE_NAME FROM information_schema.TABLES
+                    WHERE TABLE_SCHEMA=DATABASE()
+                      AND TABLE_NAME IN ('r2_builds', 'r2_runs')
+                """)).fetchall()
+            }
+            if 'r2_builds' in table_names:
+                legacy_counts['builds'] = int(db.execute(text(
+                    'SELECT COUNT(*) FROM r2_builds WHERE is_public=1'
+                )).scalar() or 0)
+            if 'r2_runs' in table_names:
+                legacy_counts['journeys'] = int(db.execute(text(
+                    'SELECT COUNT(*) FROM r2_runs WHERE is_public=1'
+                )).scalar() or 0)
+    except Exception:
+        # The return-status page stays useful before the refreshed schema is
+        # imported into a new environment.
+        pass
 
     return render(request, 'questlog_web/r2_hub.html', {
         'web_user': request.web_user,
         'active_page': 'questlog_web_r2_hub',
-        'stats_list': [
-            ('Runs',    total_runs,    'text-purple-400'),
-            ('Active',  active_runs,   'text-green-400'),
-            ('Deaths',  total_deaths,  'text-red-400'),
-            ('Bosses',  total_bosses,  'text-amber-400'),
-            ('Items',   total_items,   'text-cyan-400'),
-        ],
-        'recent_runs': recent_runs,
+        'legacy_counts': legacy_counts,
     })
 
 
@@ -85,23 +96,114 @@ def r2_builder(request):
                 'FROM r2_builds WHERE share_token=:tok'
             ), {'tok': share_token}).fetchone()
             if row:
+                is_owner = bool(request.web_user and request.web_user.id == row[12])
+                if not row[3] and not is_owner:
+                    row = None
+            if row:
                 load_build = dict(zip([
                     'id', 'name', 'description', 'is_public',
                     'primary_archetype_id', 'secondary_archetype_id',
                     'primary_skill_id', 'secondary_skill_id',
                     'amulet_id', 'trait_points_json', 'playstyle', 'notes', 'user_id'
                 ], row))
+                release_state = _decode_release_build(load_build.pop('trait_points_json', None))
+                if release_state:
+                    load_build['state'] = release_state
+                    load_build['share_token'] = share_token
+
+    builder_saved_builds = []
+    if request.web_user:
+        try:
+            with get_db_session() as db:
+                rows = db.execute(text("""
+                    SELECT name, share_token, trait_points_json, is_public,
+                           playstyle
+                    FROM r2_builds WHERE user_id=:uid
+                    ORDER BY updated_at DESC LIMIT 100
+                """), {'uid': request.web_user.id}).fetchall()
+            for row in rows:
+                primary, secondary, _ = _release_archetype_names(
+                    _decode_release_build(row[2]),
+                )
+                archetypes = ' / '.join(
+                    name for name in (primary, secondary) if name
+                ) or 'No Archetypes'
+                playstyle = str(row[4] or '').strip()
+                builder_saved_builds.append({
+                    'name': row[0],
+                    'load_param': 'load',
+                    'load_value': row[1],
+                    'meta': (
+                        f'{archetypes} · {playstyle}'
+                        if playstyle else archetypes
+                    ),
+                    'is_public': bool(row[3]),
+                })
+        except SQLAlchemyError:
+            pass
 
     return render(request, 'questlog_web/r2_builder.html', {
         'web_user': request.web_user,
-        'load_build': json.dumps(load_build) if load_build else 'null',
+        'load_build': load_build,
         'share_token': share_token,
-        'active_page': 'questlog_web_r2_builder',
+        'active_page': 'soulslike_builder',
+        'builder_game': 'remnant_2',
+        'r2_release': release_status(),
+        'builder_saved_builds': builder_saved_builds,
+        'builder_saved_build_game': 'remnant_2',
+        'builder_my_builds_url': '/soulslike/r2/my-builds/',
+        'builder_public_builds_url': '/soulslike/builds/?game=remnant_2',
         'weapon_slots': [
             ('main',      'fas fa-crosshairs', 'Long Gun'),
             ('secondary', 'fas fa-gun',         'Hand Gun'),
             ('melee',     'fas fa-khanda',       'Melee'),
         ],
+        'playstyle_tags': (
+            ('pve', 'General PvE'), ('bossing', 'Bossing'),
+            ('hardcore', 'Hardcore'), ('support', 'Co-op Support'),
+            ('mod', 'Mod Power'), ('skill', 'Skill Damage'),
+            ('melee', 'Melee'), ('ranged', 'Ranged'),
+        ),
+    })
+
+
+@add_web_user_context
+def r2_database_detail(request, category, item_id):
+    """Player-facing class and encounter detail for build 16320528."""
+    build_token = ''.join(
+        char for char in request.GET.get('build', '')[:32]
+        if char.isalnum() or char in {'-', '_'}
+    )
+    if category not in {'archetypes', 'bosses', 'aberrations'}:
+        raise Http404('This Remnant 2 detail page does not exist')
+    rows = builder_payloads()[category] if category in {'archetypes', 'bosses'} else release_catalog(category)
+    row = next((item for item in rows if int(item.get('id') or 0) == int(item_id)), None)
+    if not row:
+        raise Http404('Remnant 2 record not found')
+    item = dict(row)
+    if category == 'archetypes':
+        package_names = {
+            value.get('package'): value.get('name')
+            for catalog_name in ('weapons', 'armor', 'engrams')
+            for value in release_catalog(catalog_name)
+        }
+        item['starting_gear'] = [
+            package_names.get(path) or path.rsplit('/', 1)[-1].replace('_', ' ')
+            for path in item.get('starting_gear_paths') or []
+        ]
+        builder_url = '/soulslike/builder/?game=remnant_2&archetype=' + item['source_id']
+    else:
+        builder_url = '/soulslike/builder/?game=remnant_2&boss=' + item['source_id']
+        if build_token:
+            builder_url += '&load=' + build_token
+    return render(request, 'questlog_web/r2_database_detail.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_database',
+        'record': item,
+        'record_category': category,
+        'builder_url': builder_url,
+        'build_token': build_token,
+        'r2_release': release_status(),
     })
 
 
@@ -115,6 +217,7 @@ def r2_my_builds(request):
         rows = db.execute(text("""
             SELECT b.id, b.name, b.share_token, b.is_public, b.playstyle,
                    b.created_at, b.updated_at,
+                   b.trait_points_json,
                    a1.name as primary_arch, a2.name as secondary_arch
             FROM r2_builds b
             LEFT JOIN r2_archetypes a1 ON b.primary_archetype_id = a1.id
@@ -125,10 +228,12 @@ def r2_my_builds(request):
 
         builds = []
         for r in rows:
+            primary_arch, secondary_arch, _ = _release_archetype_names(_decode_release_build(r[7]))
             builds.append({
                 'id': r[0], 'name': r[1], 'token': r[2], 'is_public': r[3],
                 'playstyle': r[4], 'created_at': r[5], 'updated_at': r[6],
-                'primary_arch': r[7] or '', 'secondary_arch': r[8] or '',
+                'primary_arch': primary_arch or r[8] or '',
+                'secondary_arch': secondary_arch or r[9] or '',
             })
 
     return render(request, 'questlog_web/r2_my_builds.html', {
@@ -314,200 +419,170 @@ def r2_run_detail(request, token):
 # ── API: Reference data ───────────────────────────────────────────────────────
 
 def api_r2_archetypes(request):
-    with get_db_session() as db:
-        rows = db.execute(text(
-            'SELECT id, name, description, dlc, image_path FROM r2_archetypes ORDER BY name'
-        )).fetchall()
-        skills = db.execute(text(
-            'SELECT id, name, archetype_id, dlc FROM r2_skills ORDER BY archetype_id, id'
-        )).fetchall()
-        perks = db.execute(text(
-            'SELECT id, name, archetype_id, perk_type, dlc FROM r2_perks ORDER BY archetype_id, id'
-        )).fetchall()
-        # Get linked trait name per archetype
-        traits = db.execute(text(
-            'SELECT linked_archetype_id, name FROM r2_traits WHERE linked_archetype_id IS NOT NULL'
-        )).fetchall()
-
-    skill_map = {}
-    for s in skills:
-        skill_map.setdefault(s[2], []).append({'id': s[0], 'name': s[1], 'dlc': s[3]})
-    perk_map = {}
-    for p in perks:
-        perk_map.setdefault(p[2], []).append({'id': p[0], 'name': p[1], 'perk_type': p[3], 'dlc': p[4]})
-    trait_map = {t[0]: t[1] for t in traits}
-
-    return JsonResponse({'archetypes': [
-        {'id': r[0], 'name': r[1], 'description': r[2], 'dlc': r[3],
-         'image_path': r[4],
-         'trait_name': trait_map.get(r[0], ''),
-         'skills': skill_map.get(r[0], []),
-         'perks': perk_map.get(r[0], [])}
-        for r in rows
-    ]})
+    return JsonResponse({'build_id': release_status()['build_id'],
+                         'archetypes': list(builder_payloads()['archetypes'])})
 
 
 def api_r2_weapons(request):
     wtype = request.GET.get('type', '')[:20]
-    with get_db_session() as db:
-        q = 'SELECT id, name, weapon_type, damage, crit_chance, weakspot_bonus, stagger, dlc, image_path, linked_mod_id FROM r2_weapons'
-        params = {}
-        if wtype in ('melee', 'long gun', 'hand gun'):
-            q += ' WHERE weapon_type=:t'
-            params['t'] = wtype
-        q += ' ORDER BY name'
-        rows = db.execute(text(q), params).fetchall()
-    return JsonResponse({'weapons': [
-        {'id': r[0], 'name': r[1], 'type': r[2], 'damage': r[3],
-         'crit': r[4], 'weakspot': r[5], 'stagger': r[6],
-         'dlc': r[7], 'image_path': r[8], 'mod_id': r[9]}
-        for r in rows
-    ]})
+    # The builder uses the installed-build per-level rows directly. Keeping the
+    # supplied level model avoids reimplementing upgrade rounding in JavaScript.
+    rows = []
+    for source in builder_payloads()['weapons']:
+        row = dict(source)
+        row.pop('base_stats', None)
+        rows.append(row)
+    if wtype in ('melee', 'long gun', 'hand gun'):
+        rows = [row for row in rows if row.get('type') == wtype]
+    return JsonResponse({'build_id': release_status()['build_id'], 'weapons': rows})
 
 
 def api_r2_mods(request):
-    with get_db_session() as db:
-        rows = db.execute(text(
-            'SELECT id, name, description, dlc, image_path FROM r2_mods ORDER BY name'
-        )).fetchall()
-    return JsonResponse({'mods': [
-        {'id': r[0], 'name': r[1], 'description': r[2], 'dlc': r[3], 'image_path': r[4]}
-        for r in rows
-    ]})
+    rows = [row for row in builder_payloads()['mods_mutators'] if row.get('kind') == 'mod']
+    return JsonResponse({'build_id': release_status()['build_id'], 'mods': rows})
 
 
 def api_r2_mutators(request):
     mtype = request.GET.get('type', '')[:10]
-    with get_db_session() as db:
-        q = 'SELECT id, name, mutator_type, description, dlc, image_path FROM r2_mutators'
-        params = {}
-        if mtype in ('ranged', 'melee'):
-            q += ' WHERE mutator_type=:t'
-            params['t'] = mtype
-        q += ' ORDER BY name'
-        rows = db.execute(text(q), params).fetchall()
-    return JsonResponse({'mutators': [
-        {'id': r[0], 'name': r[1], 'type': r[2], 'description': r[3], 'dlc': r[4], 'image_path': r[5]}
-        for r in rows
-    ]})
+    rows = [row for row in builder_payloads()['mods_mutators'] if row.get('kind') == 'mutator']
+    if mtype in ('ranged', 'melee'):
+        rows = [row for row in rows if row.get('type') == mtype]
+    return JsonResponse({'build_id': release_status()['build_id'], 'mutators': rows})
 
 
 def api_r2_armor(request):
     slot = request.GET.get('slot', '')[:10]
-    with get_db_session() as db:
-        q = 'SELECT id, name, slot, armor_value, weight, set_name, dlc, image_path FROM r2_armor'
-        params = {}
-        if slot in ('helm', 'torso', 'legs', 'gloves'):
-            q += ' WHERE slot=:s'
-            params['s'] = slot
-        q += ' ORDER BY set_name, name'
-        rows = db.execute(text(q), params).fetchall()
-    return JsonResponse({'armor': [
-        {'id': r[0], 'name': r[1], 'slot': r[2], 'armor': r[3],
-         'weight': float(r[4]) if r[4] else 0, 'set_name': r[5],
-         'dlc': r[6], 'image_path': r[7],
-         'description': f"Armor: {r[3]}  |  Weight: {float(r[4]) if r[4] else 0}" + (f"  |  Set: {r[5]}" if r[5] else '')}
-        for r in rows
-    ]})
+    rows = list(builder_payloads()['armor'])
+    if slot in ('helm', 'torso', 'legs', 'gloves'):
+        rows = [row for row in rows if row.get('slot') == slot]
+    return JsonResponse({'build_id': release_status()['build_id'], 'armor': rows})
 
 
 def api_r2_rings(request):
-    with get_db_session() as db:
-        rows = db.execute(text(
-            'SELECT id, name, description, tags, dlc, image_path FROM r2_rings ORDER BY name'
-        )).fetchall()
-    return JsonResponse({'rings': [
-        {'id': r[0], 'name': r[1], 'description': r[2], 'tags': r[3], 'dlc': r[4], 'image_path': r[5]}
-        for r in rows
-    ]})
+    return JsonResponse({'build_id': release_status()['build_id'],
+                         'rings': list(builder_payloads()['rings'])})
 
 
 def api_r2_amulets(request):
-    with get_db_session() as db:
-        rows = db.execute(text(
-            'SELECT id, name, description, tags, dlc, image_path FROM r2_amulets ORDER BY name'
-        )).fetchall()
-    return JsonResponse({'amulets': [
-        {'id': r[0], 'name': r[1], 'description': r[2], 'tags': r[3], 'dlc': r[4], 'image_path': r[5]}
-        for r in rows
-    ]})
+    return JsonResponse({'build_id': release_status()['build_id'],
+                         'amulets': list(builder_payloads()['amulets'])})
 
 
 def api_r2_relics(request):
-    with get_db_session() as db:
-        rows = db.execute(text(
-            'SELECT id, name, description, dlc, image_path FROM r2_relics ORDER BY name'
-        )).fetchall()
-    return JsonResponse({'relics': [
-        {'id': r[0], 'name': r[1], 'description': r[2], 'dlc': r[3], 'image_path': r[4]}
-        for r in rows
-    ]})
+    return JsonResponse({'build_id': release_status()['build_id'],
+                         'relics': list(builder_payloads()['relics'])})
 
 
 def api_r2_relic_fragments(request):
-    with get_db_session() as db:
-        rows = db.execute(text(
-            'SELECT id, name, fragment_type, effect_value, description, dlc, image_path '
-            'FROM r2_relic_fragments ORDER BY fragment_type, name'
-        )).fetchall()
-        fusions = db.execute(text(
-            'SELECT id, name, fragment1, fragment2, stat1, stat2, val1, val2 '
-            'FROM r2_fusion_fragments ORDER BY name'
-        )).fetchall()
-    return JsonResponse({
-        'fragments': [
-            {'id': r[0], 'name': r[1], 'type': r[2], 'value': r[3],
-             'description': r[4], 'dlc': r[5], 'image_path': r[6]}
-            for r in rows
-        ],
-        'fusions': [
-            {'id': r[0], 'name': r[1], 'fragment1': r[2], 'fragment2': r[3],
-             'stat1': r[4], 'stat2': r[5], 'val1': r[6], 'val2': r[7]}
-            for r in fusions
-        ],
-    })
+    rows = []
+    for row in builder_payloads()['relic_fragments']:
+        item = dict(row)
+        item['type'] = item.get('fragment_type')
+        item['value'] = item.get('effect_value')
+        rows.append(item)
+    return JsonResponse({'build_id': release_status()['build_id'],
+                         'fragments': rows, 'fusions': []})
 
 
 def api_r2_traits(request):
-    with get_db_session() as db:
-        rows = db.execute(text(
-            'SELECT id, name, category, max_points, dlc, source, linked_archetype_id, image_path, description '
-            'FROM r2_traits ORDER BY category, name'
-        )).fetchall()
-    return JsonResponse({'traits': [
-        {'id': r[0], 'name': r[1], 'category': r[2], 'max_points': r[3],
-         'dlc': r[4], 'source': r[5], 'archetype_id': r[6], 'image_path': r[7],
-         'description': r[8]}
-        for r in rows
-    ]})
+    archetype_by_trait = {
+        row.get('trait_source_id'): row.get('id')
+        for row in builder_payloads()['archetypes']
+        if row.get('trait_source_id')
+    }
+    rows = []
+    for row in builder_payloads()['traits']:
+        item = dict(row)
+        item['category'] = item.get('trait_type', 'unlockable')
+        item['archetype_id'] = archetype_by_trait.get(item.get('source_id'))
+        rows.append(item)
+    return JsonResponse({'build_id': release_status()['build_id'], 'traits': rows})
 
 
 def api_r2_bosses(request):
     world = request.GET.get('world', '')[:64]
     btype = request.GET.get('type', '')[:20]
-    with get_db_session() as db:
-        q = 'SELECT id, name, boss_type, world, zone, is_optional, dlc, drop_notes FROM r2_bosses WHERE 1=1'
-        params = {}
-        if world:
-            q += ' AND world=:w'
-            params['w'] = world
-        if btype in ('boss', 'world_boss', 'aberration'):
-            q += ' AND boss_type=:t'
-            params['t'] = btype
-        q += ' ORDER BY world, boss_type, name'
-        rows = db.execute(text(q), params).fetchall()
-    return JsonResponse({'bosses': [
-        {'id': r[0], 'name': r[1], 'type': r[2], 'world': r[3], 'zone': r[4],
-         'is_optional': r[5], 'dlc': r[6], 'drops': r[7]}
-        for r in rows
+    difficulty = request.GET.get('difficulty', 'survivor')[:20]
+    rows = list(builder_payloads()['bosses'])
+    if world:
+        rows = [row for row in rows if row.get('world') == world]
+    if btype in ('campaign_boss', 'world_boss', 'miniboss'):
+        rows = [row for row in rows if row.get('type', '').replace(' ', '_') == btype]
+    return JsonResponse({'build_id': BUILD_ID, 'bosses': [
+        {
+            'id': row['id'], 'source_id': row['source_id'], 'name': row['name'],
+            'type': row.get('type'), 'world': row.get('world'),
+            'zone': row.get('zone'), 'dlc': row.get('dlc'),
+            'image_path': row.get('image_path'),
+            'base_defenses': row.get('base_defenses'), 'rewards': row.get('rewards'),
+            'detail_url': row.get('detail_url'),
+            'affixes': affix_options(row.get('type'), difficulty),
+            'affixes_by_difficulty': row.get('affixes_by_difficulty') or {},
+        }
+        for row in rows
     ]})
+
+
+def api_r2_aberrations(request):
+    difficulty = request.GET.get('difficulty', 'survivor')[:20]
+    world = request.GET.get('world', '')[:40]
+    dlc = request.GET.get('dlc', '')[:16]
+    query = request.GET.get('q', '')[:100].strip().casefold()
+    profiles = system_dataset('aberration_profiles').get('variants') or []
+    enemies = list(release_catalog('aberrations'))
+    if world:
+        enemies = [row for row in enemies if row.get('world') == world]
+    if dlc:
+        enemies = [row for row in enemies if row.get('dlc') == dlc]
+    if query:
+        enemies = [row for row in enemies if query in (
+            f"{row.get('name', '')} {row.get('enemy_base', '')} "
+            f"{row.get('world', '')}"
+        ).casefold()]
+    return JsonResponse({
+        'build_id': BUILD_ID,
+        'difficulty': difficulty,
+        'aberrations': [{
+            'id': row['id'], 'source_id': row['source_id'],
+            'name': row['name'], 'description': row.get('description'),
+            'enemy_base': row.get('enemy_base'), 'world': row.get('world'),
+            'dlc': row.get('dlc'), 'dlc_label': row.get('dlc_label'),
+            'image_path': row.get('image_path'),
+            'stats': row.get('stats'), 'base_defenses': row.get('base_defenses'),
+            'drop_note': row.get('drop_note'), 'detail_url': row.get('detail_url'),
+            'affixes': affix_options('aberration', difficulty, include_complex=True),
+        } for row in enemies],
+        'profiles': [
+            {**row, 'affixes': affix_options(row.get('id'), difficulty, include_complex=True)}
+            for row in profiles
+        ],
+    })
 
 
 # ── API: Build save/load ──────────────────────────────────────────────────────
 
 @web_login_required
 def api_r2_build_save(request):
-    """POST - save or update a build."""
+    """GET owned builds; POST to save or update a build."""
+    if request.method == 'GET':
+        with get_db_session() as db:
+            rows = db.execute(text("""
+                SELECT id, name, share_token, trait_points_json, updated_at
+                FROM r2_builds WHERE user_id=:uid
+                ORDER BY updated_at DESC LIMIT 100
+            """), {'uid': request.web_user.id}).fetchall()
+        builds = []
+        for row in rows:
+            state = _decode_release_build(row[3])
+            if not state:
+                continue
+            primary, secondary, _ = _release_archetype_names(state)
+            builds.append({
+                'id': row[0], 'name': row[1], 'share_token': row[2],
+                'primary_arch': primary, 'secondary_arch': secondary,
+                'updated_at': row[4],
+            })
+        return JsonResponse({'build_id': BUILD_ID, 'builds': builds})
     gate = require_verified(request);
     if gate: return gate
     if request.method != 'POST':
@@ -525,20 +600,11 @@ def api_r2_build_save(request):
     playstyle = sanitize_text(str(data.get('playstyle', ''))[:100])
     notes = sanitize_text(str(data.get('notes', ''))[:2000])
 
-    primary_arch    = safe_int(data.get('primary_archetype_id'), None)
-    secondary_arch  = safe_int(data.get('secondary_archetype_id'), None)
-    primary_skill   = safe_int(data.get('primary_skill_id'), None)
-    secondary_skill = safe_int(data.get('secondary_skill_id'), None)
-    amulet_id       = safe_int(data.get('amulet_id'), None)
-
-    trait_points = data.get('trait_points', {})
-    if not isinstance(trait_points, dict):
-        trait_points = {}
-    trait_json = json.dumps(trait_points)
-
-    weapons = data.get('weapons', [])
-    rings   = data.get('rings', [])
-    armor   = data.get('armor', [])
+    try:
+        release_state = validate_build_state(data.get('state'))
+    except ValueError as exc:
+        return JsonResponse({'error': str(exc)}, status=400)
+    trait_json = json.dumps(release_state, separators=(',', ':'))
 
     build_id    = safe_int(data.get('build_id'), None)
     share_token = data.get('share_token', '')[:32]
@@ -560,9 +626,8 @@ def api_r2_build_save(request):
                 WHERE id=:id AND user_id=:uid
             """), {
                 'name': name, 'desc': desc, 'pub': is_public,
-                'pa': primary_arch, 'sa': secondary_arch,
-                'ps': primary_skill, 'ss': secondary_skill,
-                'am': amulet_id, 'tp': trait_json, 'pl': playstyle,
+                'pa': None, 'sa': None, 'ps': None, 'ss': None,
+                'am': None, 'tp': trait_json, 'pl': playstyle,
                 'notes': notes, 'now': now, 'id': existing, 'uid': uid,
             })
             bid = existing
@@ -579,45 +644,21 @@ def api_r2_build_save(request):
                         :pa, :sa, :ps, :ss, :am, :tp, :pl, :notes, :now, :now)
             """), {
                 'uid': uid, 'name': name, 'desc': desc, 'tok': token,
-                'pub': is_public, 'pa': primary_arch, 'sa': secondary_arch,
-                'ps': primary_skill, 'ss': secondary_skill,
-                'am': amulet_id, 'tp': trait_json, 'pl': playstyle,
+                'pub': is_public, 'pa': None, 'sa': None,
+                'ps': None, 'ss': None,
+                'am': None, 'tp': trait_json, 'pl': playstyle,
                 'notes': notes, 'now': now,
             })
             bid = db.execute(text('SELECT LAST_INSERT_ID()')).scalar()
             share_token = token
             award_xp(uid, 'sl_build_create', ref_id=bid)
 
-        # Weapons
+        # Build 16320528 uses canonical r2:* ids stored in the versioned JSON
+        # envelope above.  Clear legacy numeric joins instead of mixing it with
+        # the previous unversioned reference tables.
         db.execute(text('DELETE FROM r2_build_weapons WHERE build_id=:bid'), {'bid': bid})
-        for w in weapons[:3]:
-            slot      = str(w.get('slot', ''))[:16]
-            weapon_id = safe_int(w.get('weapon_id'), None)
-            mod_id    = safe_int(w.get('mod_id'), None)
-            mutator_id= safe_int(w.get('mutator_id'), None)
-            if slot in ('main', 'secondary', 'melee') and weapon_id:
-                db.execute(text("""
-                    INSERT INTO r2_build_weapons (build_id, slot, weapon_id, mod_id, mutator_id)
-                    VALUES (:bid, :slot, :wid, :mid, :mut)
-                """), {'bid': bid, 'slot': slot, 'wid': weapon_id, 'mid': mod_id, 'mut': mutator_id})
-
-        # Rings
         db.execute(text('DELETE FROM r2_build_rings WHERE build_id=:bid'), {'bid': bid})
-        for i, ring_id in enumerate(rings[:4]):
-            if ring_id:
-                db.execute(text(
-                    'INSERT INTO r2_build_rings (build_id, slot, ring_id) VALUES (:bid, :slot, :rid)'
-                ), {'bid': bid, 'slot': i + 1, 'rid': safe_int(ring_id, None)})
-
-        # Armor
         db.execute(text('DELETE FROM r2_build_armor WHERE build_id=:bid'), {'bid': bid})
-        for ar in armor[:4]:
-            slot    = str(ar.get('slot', ''))[:16]
-            armor_id= safe_int(ar.get('armor_id'), None)
-            if slot in ('helm', 'torso', 'legs', 'gloves') and armor_id:
-                db.execute(text(
-                    'INSERT INTO r2_build_armor (build_id, slot, armor_id) VALUES (:bid, :slot, :aid)'
-                ), {'bid': bid, 'slot': slot, 'aid': armor_id})
 
         db.commit()
 
@@ -677,6 +718,7 @@ def api_r2_build_detail(request, share_token):
             'SELECT slot, armor_id FROM r2_build_armor WHERE build_id=:bid'
         ), {'bid': bid}).fetchall()
 
+    release_state = _decode_release_build(row[10])
     return JsonResponse({
         'ok': True,
         'build': {
@@ -685,7 +727,9 @@ def api_r2_build_detail(request, share_token):
             'primary_archetype_id': row[5], 'secondary_archetype_id': row[6],
             'primary_skill_id': row[7], 'secondary_skill_id': row[8],
             'amulet_id': row[9],
-            'trait_points': json.loads(row[10]) if row[10] else {},
+            'state': release_state,
+            'game_build_id': BUILD_ID if release_state else None,
+            'trait_points': {} if release_state else (json.loads(row[10]) if row[10] else {}),
             'playstyle': row[11], 'notes': row[12],
             'user_id': row[13], 'username': row[16],
             'weapons': [{'slot': w[0], 'weapon_id': w[1], 'mod_id': w[2], 'mutator_id': w[3]} for w in weapons],
@@ -1053,25 +1097,96 @@ def api_r2_run_status(request, token):
 
 
 def api_r2_prisms(request):
-    with get_db_session() as db:
-        rows = db.execute(text(
-            'SELECT id, name, how_to_get, dlc FROM r2_prisms ORDER BY name'
-        )).fetchall()
-    return JsonResponse({'prisms': [
-        {'id': r[0], 'name': r[1], 'how_to_get': r[2], 'dlc': r[3]}
-        for r in rows
-    ]})
+    data = system_dataset('prism_planner')
+    generic_icon = static_icon_url((data.get('progression') or {}).get('icon'))
+    prisms = [
+        {**row, 'image_path': static_icon_url(row.get('icon')) or generic_icon}
+        for row in data.get('unique_prisms') or []
+    ]
+    return JsonResponse({
+        'build_id': BUILD_ID,
+        'equipment_model': data.get('equipment_model'),
+        'progression': data.get('progression'),
+        'feed_experience_curve': data.get('feed_experience_curve'),
+        'feed_weight_curve': data.get('feed_weight_curve'),
+        'prisms': prisms,
+        'segments': data.get('standard_and_fusion_segments') or [],
+        'fusions': data.get('fusion_recipes') or [],
+        'legendaries': data.get('legendary_segments') or [],
+        'implementation_status': data.get('implementation_status') or {},
+    })
 
 
 def api_r2_legendary_bonuses(request):
-    with get_db_session() as db:
-        rows = db.execute(text(
-            'SELECT id, name, description FROM r2_legendary_bonuses ORDER BY name'
-        )).fetchall()
-    return JsonResponse({'legendaries': [
-        {'id': r[0], 'name': r[1], 'description': r[2]}
-        for r in rows
-    ]})
+    data = system_dataset('prism_planner')
+    return JsonResponse({
+        'build_id': BUILD_ID,
+        'legendaries': data.get('legendary_segments') or [],
+        'selection_order_status': (data.get('implementation_status') or {}).get(
+            'offer_generation_rng_and_native_selection_order'
+        ),
+    })
+
+
+def api_r2_systems(request):
+    """Version-pinned inputs for campaign, aberration, affix, and Boss Rush tools."""
+    affixes = system_dataset('affix_pools')
+    affix_copy = {row['internal_name']: row for row in release_catalog('affixes')}
+    readable_modifiers = [
+        {
+            **row,
+            'description': (affix_copy.get(str(row.get('id'))) or {}).get(
+                'description', row.get('description') or ''
+            ),
+        }
+        for row in affixes.get('modifiers') or []
+    ]
+    if request.GET.get('include') == 'affix-pools':
+        affix_payload = {**affixes, 'modifiers': readable_modifiers}
+    else:
+        affix_payload = {
+            'normalized_entry_count': affixes.get('normalized_entry_count'),
+            'modifiers': readable_modifiers,
+            'exposure_status': affixes.get('exposure_status'),
+            'runtime_gate': affixes.get('runtime_gate'),
+        }
+    boss_rush = dict(system_dataset('boss_rush'))
+    boss_rush_copy = {
+        row['internal_name']: row for row in release_catalog('boss_rush')
+    }
+    boss_rush['upgrades'] = [
+        {
+            **row,
+            'description': (boss_rush_copy.get('upgrade-' + str(row.get('id'))) or {}).get(
+                'description', row.get('description') or ''
+            ),
+            'image_path': static_icon_url(row.get('icon')),
+        }
+        for row in boss_rush.get('upgrades') or []
+    ]
+    boss_rush['modes'] = [
+        {
+            **row,
+            'description': (boss_rush_copy.get(str(row.get('id'))) or {}).get(
+                'description', row.get('description') or ''
+            ),
+            'image_path': static_icon_url(row.get('icon')),
+        }
+        for row in boss_rush.get('modes') or []
+    ]
+    return JsonResponse({
+        'build_id': BUILD_ID,
+        'traits': {
+            'spendable_point_cap': TRAIT_POINT_CAP,
+            'automatic_archetype_points_count_toward_cap': False,
+        },
+        'readiness': system_dataset('readiness'),
+        'difficulty': system_dataset('difficulty_scaling'),
+        'world_and_party': system_dataset('world_and_player_scaling'),
+        'aberrations': system_dataset('aberration_profiles'),
+        'boss_rush': boss_rush,
+        'affixes': affix_payload,
+    })
 
 
 def api_r2_builds_browse(request):
@@ -1092,7 +1207,7 @@ def api_r2_builds_browse(request):
                    b.created_at, b.updated_at,
                    u.username, u.avatar_url,
                    a1.name as primary_arch, a2.name as secondary_arch,
-                   a1.image_path as arch_img
+                   a1.image_path as arch_img, b.trait_points_json
             FROM r2_builds b
             JOIN web_users u ON b.user_id = u.id
             LEFT JOIN r2_archetypes a1 ON b.primary_archetype_id = a1.id
@@ -1101,13 +1216,18 @@ def api_r2_builds_browse(request):
             ORDER BY {order} LIMIT :lim
         """), params).fetchall()
 
-    return JsonResponse({'builds': [{
-        'id': r[0], 'name': r[1], 'description': r[2], 'share_token': r[3],
-        'playstyle': r[4], 'created_at': r[5], 'updated_at': r[6],
-        'username': r[7], 'avatar': r[8],
-        'primary_arch': r[9] or '', 'secondary_arch': r[10] or '',
-        'arch_img': r[11],
-    } for r in rows]})
+    builds = []
+    for row in rows:
+        primary, secondary, image = _release_archetype_names(_decode_release_build(row[12]))
+        builds.append({
+            'id': row[0], 'name': row[1], 'description': row[2], 'share_token': row[3],
+            'playstyle': row[4], 'created_at': row[5], 'updated_at': row[6],
+            'username': row[7], 'avatar': row[8],
+            'primary_arch': primary or row[9] or '',
+            'secondary_arch': secondary or row[10] or '',
+            'arch_img': image or row[11],
+        })
+    return JsonResponse({'build_id': BUILD_ID, 'builds': builds})
 
 
 @web_login_required

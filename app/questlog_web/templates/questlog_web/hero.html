@@ -476,6 +476,7 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ block.super }}
 <script nonce="{{ request.csp_nonce }}">
 function showToast(msg, color) {
   var t = document.getElementById('toast');

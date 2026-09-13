@@ -6,15 +6,20 @@ import json
 import time
 import secrets
 import logging
+import re
 from pathlib import Path
+from urllib.parse import urlparse
 
 from django.http import JsonResponse, HttpResponse
+from django.middleware.csrf import CsrfViewMiddleware
 from django.shortcuts import render, get_object_or_404
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
 
 from app.db import get_db_session
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from django_ratelimit.decorators import ratelimit
 from .helpers import (
@@ -25,7 +30,33 @@ from .helpers import (
     safe_int,
     sanitize_text,
 )
-from .soulslike_boss_catalog import find_supplemental_boss, supplemental_bosses
+from .soulslike_boss_catalog import (
+    boss_is_superseded,
+    boss_was_defeated,
+    find_supplemental_boss,
+    supplemental_bosses,
+)
+from .soulslike_intelligence import (
+    SCHEMA_VERSION as INTELLIGENCE_SCHEMA_VERSION,
+    comparable_owned_runs,
+    compare_owned_runs,
+    load_owned_boss_wall_analysis,
+    owned_run_trends,
+)
+from .soulslike_run_snapshots import (
+    capture_run_build_snapshot,
+    close_active_run_build_segment,
+)
+from .soulslike_play_sessions import (
+    DEBRIEF_SCHEMA_VERSION,
+    SCHEMA_VERSION as PLAY_SESSION_SCHEMA_VERSION,
+    close_play_session,
+    compare_owned_play_sessions,
+    latest_owned_play_session_debrief,
+    load_owned_play_sessions,
+    open_play_session,
+)
+from .soulslike_games import get_soulslike_community_games
 
 logger = logging.getLogger(__name__)
 SL_USER_PREFERENCES_TABLE = 'sl_user_preferences'
@@ -226,13 +257,23 @@ def _authoritative_death_breakdown(
             'boss_key': boss_key,
         }).scalar() or 0)
     elif boss_name:
-        current_boss_deaths = int(db.execute(text("""
-            SELECT COUNT(*) FROM sl_death_events
+        # A display name is only a safe identity when it maps to one encounter
+        # in this run. Several Elden Ring bosses share a name across locations.
+        matching_keys = db.execute(text("""
+            SELECT boss_key FROM sl_session_bosses
             WHERE session_id=:sid AND boss_name=:boss_name
         """), {
             'sid': session_id,
             'boss_name': boss_name,
-        }).scalar() or 0)
+        }).fetchall()
+        if len(matching_keys) == 1:
+            current_boss_deaths = int(db.execute(text("""
+                SELECT COUNT(*) FROM sl_death_events
+                WHERE session_id=:sid AND boss_name=:boss_name
+            """), {
+                'sid': session_id,
+                'boss_name': boss_name,
+            }).scalar() or 0)
 
     return {
         'boss_deaths_total': boss_deaths,
@@ -261,6 +302,28 @@ def _merge_linked_err_fortunes(db, items, build_id, user_id, game_mode):
     if not row:
         return merged
 
+    # ERR does not allow the same Fortune to occupy both the main and minor
+    # slots. Older/imported builds could nevertheless contain that invalid
+    # pairing, which produced two identically named checklist rows that the
+    # name-based save scanner could not distinguish.
+    main_fortune_name = next((
+        sanitize_text(str(item.get('item_name') or '')[:200])
+        for item in merged
+        if str(item.get('item_type') or '').casefold() == 'fortune'
+        and item.get('item_name')
+    ), sanitize_text(str(row[0] or '')[:200]))
+    main_fortune_key = main_fortune_name.casefold()
+    if main_fortune_key:
+        merged = [
+            item for item in merged
+            if not (
+                str(item.get('item_type') or '').casefold() == 'minor_fortune'
+                and sanitize_text(
+                    str(item.get('item_name') or '')[:200]
+                ).casefold() == main_fortune_key
+            )
+        ]
+
     existing_types = {
         str(item.get('item_type') or '').casefold()
         for item in merged
@@ -270,6 +333,8 @@ def _merge_linked_err_fortunes(db, items, build_id, user_id, game_mode):
         ('minor_fortune', row[1], 'Minor Fortune'),
     ):
         clean_name = sanitize_text(str(item_name or '')[:200])
+        if item_type == 'minor_fortune' and clean_name.casefold() == main_fortune_key:
+            continue
         if clean_name and item_type not in existing_types:
             merged.append({
                 'item_type': item_type,
@@ -282,6 +347,54 @@ def _merge_linked_err_fortunes(db, items, build_id, user_id, game_mode):
 
 
 # ── Session creation ──────────────────────────────────────────────────────────
+
+def _normalize_session_game(raw_game, game_mode):
+    """Map public game choices to the stable run-storage identity."""
+    if raw_game == 'err':
+        return 'elden_ring', 'err'
+    if raw_game == 'nrftw':
+        return 'nrftw', 'early_access'
+    if raw_game in {'mortal_shell_2', 'mortal_shell_ii'}:
+        return 'mortal_shell_2', 'retail'
+    return (
+        'elden_ring',
+        game_mode if game_mode in {'vanilla', 'err'} else 'vanilla',
+    )
+
+def _session_boss_rows(db, game, game_mode):
+    if game == 'nrftw':
+        from .nrftw_releases import nrftw_boss_registry
+        return [
+            (row['key'], row['name'], row['location'], row['region'], row['tier'])
+            for row in nrftw_boss_registry()
+        ]
+    if game == 'mortal_shell_2':
+        from .mortal_shell_2_releases import mortal_shell_2_boss_registry
+        return [
+            (row['key'], row['name'], row['location'], row['region'], row['tier'])
+            for row in mortal_shell_2_boss_registry()
+        ]
+    return db.execute(text(
+        "SELECT boss_key, boss_name, location, region, tier FROM sl_boss_registry "
+        "WHERE game=:g AND game_mode=:gm ORDER BY sort_order"
+    ), {'g': game, 'gm': game_mode}).fetchall()
+
+
+_JOURNEY_CYCLE_COLUMN_AVAILABLE = None
+
+
+def _journey_cycle_column_available(db):
+    global _JOURNEY_CYCLE_COLUMN_AVAILABLE
+    if _JOURNEY_CYCLE_COLUMN_AVAILABLE is not None:
+        return _JOURNEY_CYCLE_COLUMN_AVAILABLE
+    _JOURNEY_CYCLE_COLUMN_AVAILABLE = bool(db.execute(text("""
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema=DATABASE()
+          AND table_name='sl_collection_sessions'
+          AND column_name='journey_cycle'
+        LIMIT 1
+    """)).scalar())
+    return _JOURNEY_CYCLE_COLUMN_AVAILABLE
 
 @web_login_required
 @require_http_methods(['POST'])
@@ -307,31 +420,88 @@ def api_sl_session_create(request):
         spoiler_mode = 'region'
     # Normalize: boss registry uses game='elden_ring' with game_mode='err' for ERR.
     # If the builder sends game='err', translate to game='elden_ring', game_mode='err'.
-    if raw_game == 'err':
-        game = 'elden_ring'
-        game_mode = 'err'
-    else:
-        game = raw_game
-        if game_mode not in ('vanilla', 'err'):
-            game_mode = 'vanilla'
+    game, game_mode = _normalize_session_game(raw_game, game_mode)
     # All runs are unified - one type with bosses + items + deaths
     session_type = 'run'
     timing_mode  = str(data.get('timing_mode', 'listener'))[:10]
     if timing_mode not in ('listener', 'manual'):
         timing_mode = 'listener'
+    if game == 'mortal_shell_2':
+        # There is no Mortal Shell II desktop listener yet. Persist honest
+        # manual session boundaries instead of implying automatic detection.
+        timing_mode = 'manual'
     is_hardcore  = 1 if data.get('is_hardcore') else 0
     items = data.get('items', [])
     now   = int(time.time())
     token = secrets.token_urlsafe(16)
     build_id = safe_int(data.get('build_id'), None)
+    journey_cycle = safe_int(data.get('journey_cycle'), 0, 0, 7)
+    if game != 'elden_ring':
+        journey_cycle = 0
 
     with get_db_session() as db:
+        cycle_column_available = _journey_cycle_column_available(db)
+        if journey_cycle and not cycle_column_available:
+            return JsonResponse({
+                'ok': False,
+                'error': 'Journey cycle storage is not installed yet.',
+            }, status=503)
+        ms2_build = None
+        er_build = None
+        if game == 'mortal_shell_2':
+            if not build_id:
+                return JsonResponse({
+                    'ok': False,
+                    'error': 'Save a Mortal Shell II build before starting its run.',
+                }, status=400)
+            ms2_build = db.execute(text("""
+                SELECT id, name, snapshot_json, is_public
+                FROM ms2_builds
+                WHERE id=:bid AND user_id=:uid
+                LIMIT 1
+            """), {'bid': build_id, 'uid': user_id}).mappings().first()
+            if not ms2_build:
+                return JsonResponse({
+                    'ok': False,
+                    'error': 'That Mortal Shell II build is not available.',
+                }, status=404)
+            # The saved build is the run identity. Do not trust a client-supplied
+            # name that can drift away from the revision pinned below.
+            build_name = sanitize_text(str(ms2_build['name'] or '')[:200]) \
+                or 'Mortal Shell II Build'
+        elif game == 'elden_ring':
+            if not build_id:
+                return JsonResponse({
+                    'ok': False,
+                    'error': 'Save this build before starting its run.',
+                }, status=400)
+            build_table = (
+                'sl_err_builds' if game_mode == 'err' else 'sl_er_builds'
+            )
+            er_build = db.execute(text(f"""
+                SELECT id, name, is_public
+                FROM {build_table}
+                WHERE id=:bid AND user_id=:uid
+                LIMIT 1
+            """), {'bid': build_id, 'uid': user_id}).mappings().first()
+            if not er_build:
+                return JsonResponse({
+                    'ok': False,
+                    'error': 'That saved build is not available.',
+                }, status=404)
+            build_name = sanitize_text(str(er_build['name'] or '')[:200]) \
+                or ('Reforged Build' if game_mode == 'err' else 'Elden Ring Build')
+
         # Inherit is_public from the build if one was linked
         is_public = 0
-        if build_id:
+        if ms2_build:
+            is_public = 1 if ms2_build['is_public'] else 0
+        elif er_build:
+            is_public = 1 if er_build['is_public'] else 0
+        elif build_id and game == 'nrftw':
             pub_row = db.execute(text(
-                "SELECT is_public FROM sl_er_builds WHERE id=:bid AND user_id=:uid "
-                "UNION SELECT is_public FROM sl_err_builds WHERE id=:bid AND user_id=:uid LIMIT 1"
+                "SELECT is_public FROM sl_builds_v2 "
+                "WHERE id=:bid AND user_id=:uid AND game_key='no_rest_for_the_wicked' LIMIT 1"
             ), {'bid': build_id, 'uid': user_id}).fetchone()
             if pub_row:
                 is_public = 1 if pub_row[0] else 0
@@ -340,15 +510,17 @@ def api_sl_session_create(request):
             db, items, build_id, user_id, game_mode
         )
 
-        db.execute(text("""
+        cycle_column = ', journey_cycle' if cycle_column_available else ''
+        cycle_value = ', :journey_cycle' if cycle_column_available else ''
+        db.execute(text(f"""
             INSERT INTO sl_collection_sessions
                 (build_id, game, user_id, spoiler_mode, build_name, started_at,
-                 session_type, game_mode, timing_mode, is_hardcore, is_public,
+                 session_type, game_mode{cycle_column}, timing_mode, is_hardcore, is_public,
                  session_start_ts, current_life_start,
                  total_survival_sec, longest_life_sec, rage_pct, rage_name,
                  hollow_streak, time_in_hollow_sec)
             VALUES (:bid, :game, :uid, :sm, :bn, :ts,
-                    :stype, :gmode, :tmode, :hc, :pub, :ts, :ts,
+                    :stype, :gmode{cycle_value}, :tmode, :hc, :pub, :ts, :ts,
                     0, 0, 0, 'Maiden''s Grace',
                     0, 0)
         """), {
@@ -357,18 +529,26 @@ def api_sl_session_create(request):
             'sm': spoiler_mode, 'bn': build_name, 'ts': now,
             'stype': session_type, 'gmode': game_mode, 'tmode': timing_mode,
             'hc': is_hardcore, 'pub': is_public,
+            'journey_cycle': journey_cycle,
         })
         session_id = db.execute(text("SELECT LAST_INSERT_ID()")).scalar()
+
+        capture_run_build_snapshot(
+            db,
+            session_id=session_id,
+            user_id=user_id,
+            game=game,
+            game_mode=game_mode,
+            build_id=build_id,
+            captured_at=now,
+        )
 
         db.execute(text(
             "UPDATE sl_collection_sessions SET session_token=:tok WHERE id=:sid"
         ), {'tok': token, 'sid': session_id})
 
         # Always seed boss list from registry for this game/mode
-        boss_rows = db.execute(text(
-            "SELECT boss_key, boss_name, location, region, tier FROM sl_boss_registry "
-            "WHERE game=:g AND game_mode=:gm ORDER BY sort_order"
-        ), {'g': game, 'gm': game_mode}).fetchall()
+        boss_rows = _session_boss_rows(db, game, game_mode)
         for b in boss_rows:
             db.execute(text("""
                 INSERT IGNORE INTO sl_session_bosses
@@ -408,6 +588,7 @@ def api_sl_session_create(request):
         'ok': True,
         'session_id':   session_id,
         'session_type': session_type,
+        'journey_cycle': journey_cycle,
         'token':        token,
         'overlay_combined':   _url(f'/soulslike/overlay/{token}/combined/'),
         'overlay_collection': _url(f'/soulslike/overlay/{token}/collection/'),
@@ -452,28 +633,39 @@ def api_sl_collect(request, token):
             return JsonResponse({'error': 'Session not found or ended'}, status=404)
         sid = session[0]
 
-        # Match by name (case-insensitive) or by id+type
+        # Match by name (case-insensitive) or by id+type. A legacy/imported
+        # build can contain duplicate names across item types, so a name scan
+        # must satisfy every matching row rather than repeatedly selecting the
+        # first already-collected row forever.
         if item_name:
-            row = db.execute(text(
+            rows = db.execute(text(
                 "SELECT id FROM sl_collection_item_status "
-                "WHERE session_id=:sid AND LOWER(item_name)=LOWER(:name) LIMIT 1"
-            ), {'sid': sid, 'name': item_name}).fetchone()
+                "WHERE session_id=:sid AND LOWER(item_name)=LOWER(:name)"
+            ), {'sid': sid, 'name': item_name}).fetchall()
         elif item_id and item_type:
             row = db.execute(text(
                 "SELECT id FROM sl_collection_item_status "
                 "WHERE session_id=:sid AND item_id=:iid AND item_type=:itype LIMIT 1"
             ), {'sid': sid, 'iid': item_id, 'itype': item_type}).fetchone()
+            rows = [row] if row else []
         else:
             return JsonResponse({'error': 'item_name or item_id+item_type required'}, status=400)
 
-        if not row:
+        if not rows:
             return JsonResponse({'error': 'Item not in this session'}, status=404)
 
         db.execute(text("""
             UPDATE sl_collection_item_status
-            SET is_collected=1, collected_at=:ts, collection_method=:method
-            WHERE id=:iid
-        """), {'ts': now, 'method': method, 'iid': row[0]})
+            SET collected_at=CASE WHEN is_collected=0 THEN :ts ELSE collected_at END,
+                collection_method=CASE WHEN is_collected=0 THEN :method ELSE collection_method END,
+                is_collected=1
+            WHERE session_id=:sid AND id IN :item_ids
+        """).bindparams(bindparam('item_ids', expanding=True)), {
+            'ts': now,
+            'method': method,
+            'sid': sid,
+            'item_ids': [row[0] for row in rows],
+        })
         db.commit()
 
         # Return progress
@@ -530,6 +722,63 @@ def api_sl_uncollect(request, token):
     return JsonResponse({'ok': True})
 
 
+@csrf_exempt
+@ratelimit(key='ip', rate='120/m', block=True)
+@require_http_methods(['POST'])
+def api_sl_remove_item(request, token):
+    """
+    Permanently remove a mistaken checklist item from an active run.
+
+    This is intentionally separate from ``uncollect``: uncollecting keeps the
+    item in the run, while removing deletes only that run's checklist row. The
+    linked build itself is never modified.
+    """
+    uid = _owner_uid_from_request(request)
+    if not uid:
+        return JsonResponse({'error': 'Authentication required'}, status=401)
+
+    try:
+        data = json.loads(request.body)
+    except Exception:
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+    status_id = safe_int(data.get('status_id'), None)
+    if not status_id:
+        return JsonResponse({'error': 'status_id is required'}, status=400)
+
+    with get_db_session() as db:
+        session = db.execute(text(
+            "SELECT id FROM sl_collection_sessions "
+            "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
+        ), {'tok': token, 'uid': uid}).fetchone()
+        if not session:
+            return JsonResponse({'error': 'Session not found or ended'}, status=404)
+        sid = session[0]
+
+        result = db.execute(text(
+            "DELETE FROM sl_collection_item_status "
+            "WHERE id=:iid AND session_id=:sid"
+        ), {'iid': status_id, 'sid': sid})
+        if result.rowcount != 1:
+            return JsonResponse({'error': 'Item not found in this run'}, status=404)
+
+        counts = db.execute(text(
+            "SELECT COUNT(*), COALESCE(SUM(is_collected), 0) "
+            "FROM sl_collection_item_status WHERE session_id=:sid"
+        ), {'sid': sid}).fetchone()
+        db.commit()
+
+    total = int(counts[0] or 0)
+    collected = int(counts[1] or 0)
+    return JsonResponse({
+        'ok': True,
+        'status_id': status_id,
+        'progress': f'{collected}/{total}',
+        'collected': collected,
+        'total': total,
+    })
+
+
 # ── Death tracking ────────────────────────────────────────────────────────────
 
 @csrf_exempt
@@ -570,7 +819,7 @@ def api_sl_death(request, token):
                    longest_life_sec, rage_pct, hollow_streak,
                    time_in_hollow_sec, hollow_entered_at, session_start_ts,
                    last_attempted_boss, is_hardcore, hc_score, session_death_count,
-                   last_attempted_boss_key
+                   last_attempted_boss_key, is_paused
             FROM sl_collection_sessions
             WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL
             FOR UPDATE
@@ -581,7 +830,14 @@ def api_sl_death(request, token):
         (sid, death_count, life_start, total_survival, longest_life,
          rage_pct, hollow_streak, time_in_hollow, hollow_entered, session_start,
          last_attempted_boss, is_hardcore, hc_score, session_death_count,
-         last_attempted_boss_key) = session
+         last_attempted_boss_key, is_paused) = session
+
+        if is_paused:
+            return JsonResponse({
+                'error': 'Session is paused. Resume before logging a death.',
+                'code': 'session_paused',
+                'is_paused': True,
+            }, status=409)
 
         # Only use last_attempted_boss fallback for Listener deaths (source='listener')
         source = sanitize_text(str(data.get('source', 'listener'))[:20])
@@ -593,6 +849,31 @@ def api_sl_death(request, token):
             # same-named encounters never bleed into one another.
             if not boss_key and boss == last_attempted_boss:
                 boss_key = last_attempted_boss_key
+
+        # Resolve the canonical encounter before writing the death. Never let a
+        # shared display name merge bosses from different locations.
+        if boss_key:
+            canonical_boss = db.execute(text("""
+                SELECT boss_name FROM sl_session_bosses
+                WHERE session_id=:sid AND boss_key=:boss_key
+            """), {'sid': sid, 'boss_key': boss_key}).fetchone()
+            if not canonical_boss:
+                return JsonResponse({'error': 'Boss encounter not found'}, status=404)
+            boss = canonical_boss[0]
+        elif boss:
+            matching_bosses = db.execute(text("""
+                SELECT boss_key FROM sl_session_bosses
+                WHERE session_id=:sid AND boss_name=:boss_name
+            """), {'sid': sid, 'boss_name': boss}).fetchall()
+            if len(matching_bosses) > 1:
+                return JsonResponse({
+                    'error': 'Choose the boss location before logging this death.',
+                    'code': 'ambiguous_boss_name',
+                }, status=409)
+            if len(matching_bosses) == 1:
+                boss_key = matching_bosses[0][0]
+            else:
+                return JsonResponse({'error': 'Boss encounter not found'}, status=404)
 
         # Older EldenTracker builds can emit the same F9 press several times in
         # the cooldown window. The session row lock serializes those requests; this check
@@ -816,7 +1097,8 @@ def api_sl_session_status(request, token):
                    listener_game_running, game_stopped_at,
                    app_session_sec, app_streak_sec, app_longest_sec,
                    is_hardcore, hc_score, hc_completed,
-                   session_death_count, lifetime_playtime_sec
+                   session_death_count, lifetime_playtime_sec,
+                   is_paused, session_paused_at
             FROM sl_collection_sessions WHERE session_token=:tok
         """), {'tok': token}).fetchone()
         if not session:
@@ -832,7 +1114,14 @@ def api_sl_session_status(request, token):
          listener_game_running, game_stopped_at,
          app_session_sec, app_streak_sec, app_longest_sec,
          is_hardcore, hc_score, hc_completed,
-         session_death_count, lifetime_playtime_sec) = session
+         session_death_count, lifetime_playtime_sec,
+         is_paused, session_paused_at) = session
+
+        journey_cycle = 0
+        if _journey_cycle_column_available(db):
+            journey_cycle = safe_int(db.execute(text(
+                'SELECT journey_cycle FROM sl_collection_sessions WHERE id=:sid'
+            ), {'sid': sid}).scalar(), 0, 0, 7)
 
         is_active   = ended_at is None
         rage_pct    = rage_pct or 0
@@ -843,7 +1132,10 @@ def api_sl_session_status(request, token):
         # Listener connection: connected if pinged within last 10s
         listener_connected = bool(listener_last_ping and (now - listener_last_ping) <= 10)
         # Game running: only true if connected AND game process detected
-        game_active = listener_connected and bool(listener_game_running)
+        is_paused = bool(is_paused)
+        game_active = (
+            listener_connected and bool(listener_game_running) and not is_paused
+        )
         # Grace period
         grace_remaining = 0
         in_grace = False
@@ -856,15 +1148,23 @@ def api_sl_session_status(request, token):
         # makes the browser's three-second status reconciliation reset its local
         # timer on every poll.
         manual_active = bool(
-            is_active and timing_mode == 'manual' and session_start and
+            is_active and not is_paused and timing_mode == 'manual' and session_start and
             not listener_connected
         )
-        manual_session_sec = max(0, now - session_start) if manual_active else 0
+        manual_active_elapsed = (
+            max(0, now - session_start) if manual_active else 0
+        )
+        manual_session_sec = (
+            (listener_session_sec or 0) + manual_active_elapsed
+            if manual_active else 0
+        )
 
         # Session time - app is authoritative when connected; timestamps are
         # authoritative for an active web-only manual session.
         has_app_timers = game_active and (app_session_sec or 0) > 0
-        if has_app_timers:
+        if is_paused:
+            listener_sec = max(app_session_sec or 0, listener_session_sec or 0)
+        elif has_app_timers:
             listener_sec = app_session_sec or 0
         elif listener_connected and game_active:
             listener_sec = listener_session_sec or 0
@@ -889,7 +1189,9 @@ def api_sl_session_status(request, token):
         elif game_active and life_start:
             current_life_sec = server_life_sec
         elif manual_active and life_start:
-            current_life_sec = server_life_sec
+            current_life_sec = (app_streak or 0) + server_life_sec
+        elif is_paused:
+            current_life_sec = app_streak or 0
         else:
             current_life_sec = 0
 
@@ -897,7 +1199,7 @@ def api_sl_session_status(request, token):
         # Until then, include the active interval in status without writing on
         # every poll so Run Duration and its death rate stay live and stable.
         effective_lifetime_playtime_sec = (
-            (lifetime_playtime_sec or 0) + manual_session_sec
+            (lifetime_playtime_sec or 0) + manual_active_elapsed
         )
 
         # Deaths per Boss = total deaths / bosses defeated (calculated after boss_rows query below)
@@ -913,14 +1215,15 @@ def api_sl_session_status(request, token):
         # Always fetch items (if any exist for this session)
         items = db.execute(text("""
             SELECT item_name, item_type, is_collected, collected_at,
-                   collection_method, location_hint
+                   collection_method, location_hint, id
             FROM sl_collection_item_status
             WHERE session_id=:sid ORDER BY is_collected ASC, item_type, item_name
         """), {'sid': sid}).fetchall()
 
         # Always fetch boss progress
         boss_rows = db.execute(text("""
-            SELECT boss_name, location, region, tier, is_defeated, defeated_at, boss_key
+            SELECT boss_name, location, region, tier, is_defeated, defeated_at, boss_key,
+                   display_order
             FROM sl_session_bosses WHERE session_id=:sid
             ORDER BY region, location, boss_name
         """), {'sid': sid}).fetchall()
@@ -932,9 +1235,18 @@ def api_sl_session_status(request, token):
             if extra['key'] not in existing_boss_keys:
                 boss_rows.append((
                     extra['name'], extra['location'], extra['region'],
-                    extra['tier'], 0, None, extra['key'],
+                    extra['tier'], 0, None, extra['key'], None,
                 ))
-        bosses_defeated = sum(1 for b in boss_rows if b[4])
+        defeated_boss_keys = {
+            b[6] for b in boss_rows if boss_was_defeated(b[4], b[5])
+        }
+        boss_rows = [
+            b for b in boss_rows
+            if not boss_is_superseded(b[6], defeated_boss_keys)
+        ]
+        bosses_defeated = sum(
+            1 for b in boss_rows if boss_was_defeated(b[4], b[5])
+        )
         bosses_total    = len(boss_rows)
 
         # Deaths per Boss: only deaths that happened while a boss was focused count -
@@ -966,10 +1278,36 @@ def api_sl_session_status(request, token):
 
         bosses = [
             {'name': b[0], 'location': b[1], 'region': b[2], 'tier': b[3],
-             'defeated': bool(b[4]), 'defeated_at': b[5], 'key': b[6],
+             'defeated': boss_was_defeated(b[4], b[5]),
+             'defeated_at': b[5], 'key': b[6],
+             'display_order': b[7],
              'deaths': deaths_by_boss_key.get(b[6], 0)}
             for b in boss_rows
         ]
+
+        # Normalize legacy focus state to one exact, undefeated encounter. A
+        # display name may occur at several locations and cannot select them all.
+        if last_attempted_boss_key:
+            focused_boss = next(
+                (boss for boss in bosses if boss['key'] == last_attempted_boss_key),
+                None,
+            )
+            if focused_boss and not focused_boss['defeated']:
+                last_attempted_boss = focused_boss['name']
+            else:
+                last_attempted_boss = None
+                last_attempted_boss_key = None
+        elif last_attempted_boss:
+            focus_matches = [
+                boss for boss in bosses
+                if boss['name'] == last_attempted_boss and not boss['defeated']
+            ]
+            if len(focus_matches) == 1:
+                last_attempted_boss_key = focus_matches[0]['key']
+                last_attempted_boss = focus_matches[0]['name']
+            else:
+                last_attempted_boss = None
+                last_attempted_boss_key = None
 
         deaths_log = db.execute(text("""
             SELECT boss_name, area_name, died_at, life_duration_sec, boss_key
@@ -991,7 +1329,16 @@ def api_sl_session_status(request, token):
         'build_name':       build_name,
         'game':             game,
         'game_mode':        game_mode,
+        'journey_cycle':    journey_cycle,
         'timing_mode':      timing_mode or 'listener',
+        'session_state':    (
+            'ended' if not is_active else
+            ('paused' if is_paused else ('running' if game_active or manual_active else 'idle'))
+        ),
+        'is_paused':        is_paused,
+        'paused_at':        session_paused_at,
+        'can_pause':        bool(is_active and not is_paused and (game_active or manual_active)),
+        'can_resume':       bool(is_active and is_paused),
         'session_type':     session_type,
         'spoiler_mode':     spoiler_mode_val,
         'started_at':       started_at,
@@ -1014,7 +1361,7 @@ def api_sl_session_status(request, token):
         'grace_remaining_sec':   grace_remaining,
         'listener_session_sec':  listener_sec,
         'session_time_fmt':      _fmt_time(listener_sec),
-        'session_started':       bool(session_start),
+        'session_started':       bool(session_start or is_paused),
         # Survival & timing
         # survival_time = current life streak (resets on death, like "days without accident")
         'survival_time_sec':    current_life_sec,
@@ -1048,7 +1395,8 @@ def api_sl_session_status(request, token):
         'total':        total_items,
         'items': [
             {'name': i[0], 'type': i[1], 'collected': bool(i[2]),
-             'collected_at': i[3], 'method': i[4] or '', 'hint': item_hint(i)}
+             'collected_at': i[3], 'method': i[4] or '', 'hint': item_hint(i),
+             'status_id': i[6]}
             for i in items
         ],
         'recent_deaths': [
@@ -1117,7 +1465,7 @@ def api_sl_heartbeat(request, token):
         row = db.execute(text(
             "SELECT id, listener_last_ping, listener_game_running, game_stopped_at, "
             "       death_count, session_death_count, app_session_sec, "
-            "       rage_pct, rage_name, hollow_streak "
+            "       rage_pct, rage_name, hollow_streak, is_paused, game_mode "
             "FROM sl_collection_sessions "
             "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
         ), {'tok': token, 'uid': uid}).fetchone()
@@ -1126,10 +1474,35 @@ def api_sl_heartbeat(request, token):
         (
             sid, last_ping, was_game_running, game_stopped_at,
             total_deaths, session_deaths, app_session_sec_prev,
-            rage_pct, rage_name, hollow_streak,
+            rage_pct, rage_name, hollow_streak, is_paused, game_mode,
         ) = row
         total_deaths   = total_deaths or 0
         session_deaths = session_deaths or 0
+
+        # Pausing is canonical server state. A connected desktop client may keep
+        # polling, but its local clocks and game-process state cannot advance the
+        # QuestLog session until Resume is called.
+        if is_paused:
+            db.execute(text(
+                "UPDATE sl_collection_sessions SET listener_last_ping=:now, "
+                "listener_game_running=0 WHERE id=:sid"
+            ), {'now': now, 'sid': sid})
+            db.commit()
+            response = JsonResponse({
+                'ok': True,
+                'session_state': 'paused',
+                'is_paused': True,
+                'timer_command': 'hold',
+                'session_sec': app_session_sec_prev or 0,
+                'session_deaths': session_deaths,
+                'total_deaths': total_deaths,
+                'rage_pct': rage_pct or 0,
+                'rage_name': rage_name or _rage_name(rage_pct or 0),
+                'is_hollow': (rage_pct or 0) >= 100,
+                'hollow_streak': hollow_streak or 0,
+            })
+            response['Access-Control-Allow-Origin'] = '*'
+            return response
 
         # Only accumulate time if last ping was recent (within 10s)
         delta = 0
@@ -1144,7 +1517,28 @@ def api_sl_heartbeat(request, token):
         # Also reset if this is the very first time game_running goes true (no prior stop)
         game_first_start = game_running and not was_game_running and not game_stopped_at and last_ping is None
 
+        play_session_id = None
         if game_running:
+            # A sitting is durable evidence inside the longer run. If the app
+            # returns after the stop grace period, freeze the prior sitting
+            # before any resettable counters are cleared.
+            if game_relaunched:
+                close_play_session(
+                    db,
+                    run_id=sid,
+                    user_id=uid,
+                    ended_at=game_stopped_at or now,
+                    status='recovered',
+                    tracking_health='recovered',
+                )
+            play_session_id, _ = open_play_session(
+                db,
+                run_id=sid,
+                user_id=uid,
+                game_mode=game_mode or 'vanilla',
+                source='listener',
+                started_at=now,
+            )
             if app_session_sec >= 0:
                 # App is the source of truth - use its timer values directly
                 surv = app_survival_sec if app_survival_sec >= 0 else max(0, app_streak_sec)
@@ -1211,6 +1605,14 @@ def api_sl_heartbeat(request, token):
                 ), {'now': now, 'stopped': now, 'sid': sid})
             elif game_stopped_at and (now - game_stopped_at) > GRACE_PERIOD_SEC:
                 # Grace period expired - reset session timers, keep run-level stats
+                play_session_id, _ = close_play_session(
+                    db,
+                    run_id=sid,
+                    user_id=uid,
+                    ended_at=game_stopped_at,
+                    status='completed',
+                    tracking_health='complete',
+                )
                 db.execute(text(
                     "UPDATE sl_collection_sessions "
                     "SET timing_mode='listener', listener_last_ping=:now, listener_game_running=0, "
@@ -1244,12 +1646,16 @@ def api_sl_heartbeat(request, token):
 
     response = JsonResponse({
         'ok': True,
+        'session_state': 'running' if game_running else 'idle',
+        'is_paused': False,
+        'timer_command': 'run' if game_running else 'hold',
         'session_deaths': session_deaths,
         'total_deaths':   total_deaths,
         'rage_pct':       rage_pct or 0,
         'rage_name':      rage_name or _rage_name(rage_pct or 0),
         'is_hollow':      (rage_pct or 0) >= 100,
         'hollow_streak':  hollow_streak or 0,
+        'play_session_id': play_session_id,
     })
     response['Access-Control-Allow-Origin'] = '*'
     return response
@@ -1266,20 +1672,10 @@ def api_sl_reset_deaths(request, token):
     Resets all death + timing stats to zero.
     """
     now = int(time.time())
+    uid = _owner_uid_from_request(request)
+    if not uid:
+        return JsonResponse({'error': 'Authentication required'}, status=401)
     with get_db_session() as db:
-        # Resolve session owner - web session OR API key (desktop app)
-        uid = request.session.get('web_user_id') if hasattr(request, 'session') else None
-        if not uid:
-            api_key = request.headers.get('X-Listener-Key', '').strip()
-            if api_key and api_key.startswith('ql_'):
-                key_row = db.execute(text(
-                    "SELECT id FROM web_users WHERE listener_api_key=:k AND is_banned=0"
-                ), {'k': api_key}).fetchone()
-                if key_row:
-                    uid = key_row[0]
-        if not uid:
-            return JsonResponse({'error': 'Authentication required'}, status=401)
-
         where = "session_token=:tok AND user_id=:uid AND ended_at IS NULL"
         params = {'tok': token, 'uid': uid, 'now': now}
 
@@ -1532,8 +1928,7 @@ def api_sl_set_session_deaths(request, token):
         effective_session_sec = max(
             int(listener_session_sec or 0),
             int(app_session_sec or 0),
-            manual_elapsed,
-        )
+        ) + manual_elapsed
         effective_run_sec = int(lifetime_playtime_sec or 0) + manual_elapsed
         result = {
             'ok': True,
@@ -1721,8 +2116,7 @@ def api_sl_subtract_death(request, token):
         effective_session_sec = max(
             int(listener_session_sec or 0),
             int(app_session_sec or 0),
-            manual_elapsed,
-        )
+        ) + manual_elapsed
         effective_run_sec = int(lifetime_playtime_sec or 0) + manual_elapsed
 
         result = {
@@ -1789,10 +2183,19 @@ def api_sl_active_runs(request):
             SELECT session_token, build_name, game, game_mode, started_at,
                    death_count, rage_pct, rage_name, hollow_streak,
                    total_survival_sec, longest_life_sec, listener_session_sec,
-                   last_attempted_boss
+                   last_attempted_boss, is_paused, session_paused_at,
+                   timing_mode, app_session_sec, app_streak_sec
             FROM sl_collection_sessions
             WHERE user_id=:uid AND ended_at IS NULL
+              AND COALESCE(is_archived, 0) != 2
             ORDER BY started_at DESC LIMIT 10
+        """), {'uid': uid}).fetchall()
+
+        deleted_rows = db.execute(text("""
+            SELECT session_token, COALESCE(game_stopped_at, ended_at, 0)
+            FROM sl_collection_sessions
+            WHERE user_id=:uid AND COALESCE(is_archived, 0)=2
+            ORDER BY COALESCE(game_stopped_at, ended_at, started_at) DESC
         """), {'uid': uid}).fetchall()
 
         run_list = []
@@ -1818,8 +2221,14 @@ def api_sl_active_runs(request):
                 'hollow_streak':  r[8] or 0,
                 'survival_sec':   r[9] or 0,
                 'longest_life':   r[10] or 0,
-                'session_sec':    r[11] or 0,
+                'session_sec':    max(r[11] or 0, r[16] or 0),
                 'last_boss':      r[12] or '',
+                'is_paused':      bool(r[13]),
+                'paused_at':      r[14],
+                'session_state':  'paused' if r[13] else 'active',
+                'timing_mode':    r[15] or 'listener',
+                'app_session_sec': r[16] or 0,
+                'app_streak_sec': r[17] or 0,
                 'defeated_bosses': defeated_keys,
                 # Web tracker + all overlay URLs ready to paste into OBS/Meld
                 'web_tracker':        f'{BASE}/soulslike/runs/{tok}/',
@@ -1830,10 +2239,19 @@ def api_sl_active_runs(request):
                 'overlay_collection': f'{BASE}/soulslike/overlay/{tok}/collection/',
             })
 
-    return JsonResponse({'ok': True, 'username': username, 'runs': run_list})
+    return JsonResponse({
+        'ok': True,
+        'username': username,
+        'runs': run_list,
+        'deleted_runs': [
+            {'token': row[0], 'deleted_at': int(row[1] or 0)}
+            for row in deleted_rows
+        ],
+    })
 
 
 @csrf_exempt
+@ratelimit(key='ip', rate='30/m', block=True)
 @require_http_methods(['POST'])
 def api_sl_stop_session(request, token):
     """
@@ -1861,6 +2279,16 @@ def api_sl_stop_session(request, token):
             if timing_mode == 'manual' and session_start else 0
         )
 
+        play_session_id, _ = close_play_session(
+            db,
+            run_id=sid,
+            user_id=uid,
+            ended_at=now,
+            status='completed',
+            extra_tracked_seconds=manual_elapsed,
+            tracking_health='complete',
+        )
+
         db.execute(text("""
             UPDATE sl_collection_sessions SET
                 session_death_count    = 0,
@@ -1877,7 +2305,9 @@ def api_sl_stop_session(request, token):
                 app_longest_sec        = 0,
                 last_attempted_boss    = NULL,
                 last_attempted_boss_key = NULL,
-                timing_mode            = 'listener'
+                timing_mode            = 'listener',
+                is_paused              = 0,
+                session_paused_at      = NULL
             WHERE id=:sid
         """), {
             'now': now, 'tdeath': total_deaths or 0, 'sid': sid,
@@ -1888,11 +2318,19 @@ def api_sl_stop_session(request, token):
     sse_publish(token, {
         'event': 'session_stopped',
         'session_deaths': 0,
+        'play_session_id': play_session_id,
         'total_survival': 0,
         'session_sec': 0,
         'message': 'Session stopped - timers reset. Total deaths and boss progress kept.',
     })
-    return JsonResponse({'ok': True, 'message': 'Session stopped'})
+    return JsonResponse({
+        'ok': True,
+        'message': 'Session stopped',
+        'timing_mode': 'listener',
+        'session_started': False,
+        'session_deaths': 0,
+        'play_session_id': play_session_id,
+    })
 
 
 # ── Set boss focus (for Listener death attribution) ──────────────────────────
@@ -1910,13 +2348,29 @@ def api_sl_manual_start(request, token):
     with get_db_session() as db:
         # Get current death_count to set as baseline for this session
         row = db.execute(text(
-            "SELECT death_count, timing_mode, session_start_ts, session_death_count "
+            "SELECT id, death_count, timing_mode, session_start_ts, session_death_count, "
+            "       is_paused, game_mode "
             "FROM sl_collection_sessions "
             "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
         ), {'tok': token, 'uid': uid}).fetchone()
         if not row:
             return JsonResponse({'error': 'Session not found'}, status=404)
-        baseline, current_mode, current_start, current_session_deaths = row
+        (sid, baseline, current_mode, current_start, current_session_deaths,
+         is_paused, game_mode) = row
+        if is_paused:
+            return JsonResponse({
+                'error': 'Session is paused. Resume it instead of starting a new session.',
+                'code': 'session_paused',
+                'is_paused': True,
+            }, status=409)
+        play_session_id, _ = open_play_session(
+            db,
+            run_id=sid,
+            user_id=uid,
+            game_mode=game_mode or 'vanilla',
+            source='manual',
+            started_at=current_start or now,
+        )
         # A reload or double-click must not restart an already-running manual
         # clock or silently reset its session death count.
         if current_mode == 'manual' and current_start:
@@ -1925,6 +2379,9 @@ def api_sl_manual_start(request, token):
                 'already_started': True,
                 'session_start_ts': current_start,
                 'session_deaths': current_session_deaths or 0,
+                'timing_mode': 'manual',
+                'session_started': True,
+                'play_session_id': play_session_id,
             })
         db.execute(text(
             "UPDATE sl_collection_sessions SET timing_mode='manual', "
@@ -1933,7 +2390,8 @@ def api_sl_manual_start(request, token):
             "session_death_count=0, session_death_baseline=:baseline, "
             "listener_last_ping=NULL, listener_session_sec=0, "
             "listener_game_running=0, game_stopped_at=NULL, "
-            "app_session_sec=0, app_streak_sec=0, app_longest_sec=0 "
+            "app_session_sec=0, app_streak_sec=0, app_longest_sec=0, "
+            "is_paused=0, session_paused_at=NULL "
             "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
         ), {'tok': token, 'uid': uid, 'now': now, 'baseline': baseline})
         db.commit()
@@ -1942,7 +2400,146 @@ def api_sl_manual_start(request, token):
         'already_started': False,
         'session_start_ts': now,
         'session_deaths': 0,
+        'timing_mode': 'manual',
+        'session_started': True,
+        'play_session_id': play_session_id,
     })
+
+
+@csrf_exempt
+@ratelimit(key='ip', rate='60/m', block=True)
+@require_http_methods(['POST'])
+def api_sl_pause_session(request, token):
+    """Pause one sitting without resetting its deaths, clocks, or run progress."""
+    uid = _owner_uid_from_request(request)
+    if not uid:
+        return JsonResponse({'error': 'Authentication required'}, status=401)
+    now = int(time.time())
+    with get_db_session() as db:
+        row = db.execute(text("""
+            SELECT id, timing_mode, session_start_ts, current_life_start,
+                   listener_game_running, listener_session_sec,
+                   app_session_sec, app_streak_sec, longest_life_sec, is_paused
+            FROM sl_collection_sessions
+            WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL
+            FOR UPDATE
+        """), {'tok': token, 'uid': uid}).fetchone()
+        if not row:
+            return JsonResponse({'error': 'Session not found'}, status=404)
+        (sid, timing_mode, session_start, life_start, game_running,
+         listener_sec, app_session_sec, app_streak_sec, longest_life,
+         is_paused) = row
+        if is_paused:
+            return JsonResponse({
+                'ok': True, 'already_paused': True,
+                'session_state': 'paused', 'is_paused': True,
+                'session_sec': max(listener_sec or 0, app_session_sec or 0),
+                'streak_sec': app_streak_sec or 0,
+            })
+
+        manual_running = timing_mode == 'manual' and bool(session_start)
+        listener_running = bool(game_running)
+        if not manual_running and not listener_running:
+            return JsonResponse({
+                'error': 'Session is not currently running',
+                'code': 'session_not_running',
+            }, status=409)
+
+        manual_elapsed = max(0, now - session_start) if manual_running else 0
+        life_elapsed = max(0, now - life_start) if manual_running and life_start else 0
+        session_sec = max(listener_sec or 0, app_session_sec or 0) + manual_elapsed
+        streak_sec = (app_streak_sec or 0) + life_elapsed
+        db.execute(text("""
+            UPDATE sl_collection_sessions SET
+                is_paused=1, session_paused_at=:now,
+                listener_game_running=0, game_stopped_at=NULL,
+                listener_session_sec=:session_sec,
+                app_session_sec=:session_sec,
+                app_streak_sec=:streak_sec,
+                longest_life_sec=GREATEST(COALESCE(longest_life_sec,0), :streak_sec),
+                lifetime_playtime_sec=COALESCE(lifetime_playtime_sec,0)+:manual_elapsed,
+                total_survival_sec=COALESCE(total_survival_sec,0)+:life_elapsed,
+                session_start_ts=NULL, current_life_start=NULL
+            WHERE id=:sid
+        """), {
+            'now': now, 'session_sec': session_sec, 'streak_sec': streak_sec,
+            'manual_elapsed': manual_elapsed, 'life_elapsed': life_elapsed,
+            'sid': sid,
+        })
+        db.commit()
+
+    result = {
+        'ok': True, 'already_paused': False,
+        'session_state': 'paused', 'is_paused': True,
+        'timing_mode': timing_mode or 'listener',
+        'paused_at': now, 'session_sec': session_sec,
+        'streak_sec': streak_sec, 'timer_command': 'hold',
+    }
+    sse_publish(token, {'event': 'session_paused', **result})
+    return JsonResponse(result)
+
+
+@csrf_exempt
+@ratelimit(key='ip', rate='60/m', block=True)
+@require_http_methods(['POST'])
+def api_sl_resume_session(request, token):
+    """Resume a paused sitting from its preserved canonical timer values."""
+    uid = _owner_uid_from_request(request)
+    if not uid:
+        return JsonResponse({'error': 'Authentication required'}, status=401)
+    now = int(time.time())
+    with get_db_session() as db:
+        row = db.execute(text("""
+            SELECT id, timing_mode, is_paused, listener_session_sec,
+                   app_session_sec, app_streak_sec
+            FROM sl_collection_sessions
+            WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL
+            FOR UPDATE
+        """), {'tok': token, 'uid': uid}).fetchone()
+        if not row:
+            return JsonResponse({'error': 'Session not found'}, status=404)
+        sid, timing_mode, is_paused, listener_sec, app_session_sec, app_streak_sec = row
+        if not is_paused:
+            return JsonResponse({
+                'ok': True, 'already_running': True,
+                'session_state': 'running', 'is_paused': False,
+                'timing_mode': timing_mode or 'listener',
+            })
+
+        manual = timing_mode == 'manual'
+        db.execute(text("""
+            UPDATE sl_collection_sessions SET
+                is_paused=0, session_paused_at=NULL,
+                session_start_ts=:start_ts, current_life_start=:life_ts,
+                listener_game_running=0, game_stopped_at=NULL,
+                listener_last_ping=:listener_ping
+            WHERE id=:sid
+        """), {
+            'start_ts': now if manual else None,
+            'life_ts': now if manual else None,
+            'listener_ping': None if manual else now,
+            'sid': sid,
+        })
+        db.commit()
+
+    session_sec = max(listener_sec or 0, app_session_sec or 0)
+    result = {
+        'ok': True, 'already_running': False,
+        'session_state': 'running' if manual else 'waiting_for_app',
+        'is_paused': False, 'timing_mode': timing_mode or 'listener',
+        'session_start_ts': now if manual else None,
+        'session_sec': session_sec,
+        'streak_sec': app_streak_sec or 0,
+        # Desktop must rebase its local absolute timers to these values before
+        # sending its next heartbeat so paused wall-clock time is never counted.
+        'timer_command': 'resume',
+        'timer_rebase': {
+            'session_sec': session_sec,
+            'streak_sec': app_streak_sec or 0,
+        },
+    }
+    sse_publish(token, {'event': 'session_resumed', **result})
+    return JsonResponse(result)
 
 
 @csrf_exempt
@@ -2006,7 +2603,7 @@ def api_sl_set_focus(request, token):
     Body: { "boss_name": "Malenia", "boss_key": "Malenia (Haligtree)" }  (empty to clear)
     Sets last_attempted_boss[_key] so Listener deaths get the right label AND the right
     per-location attribution (boss_key disambiguates same-named bosses at different locations).
-    boss_key is optional for backwards compatibility with older app/web callers.
+    A name-only request is accepted only when it identifies one encounter.
     """
     try:
         data = json.loads(request.body)
@@ -2019,13 +2616,41 @@ def api_sl_set_focus(request, token):
         return JsonResponse({'error': 'Authentication required'}, status=401)
 
     with get_db_session() as db:
+        session = db.execute(text(
+            "SELECT id FROM sl_collection_sessions "
+            "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
+        ), {'tok': token, 'uid': uid}).fetchone()
+        if not session:
+            return JsonResponse({'error': 'Session not found'}, status=404)
+        sid = session[0]
+
+        if boss_key:
+            canonical_boss = db.execute(text(
+                "SELECT boss_name FROM sl_session_bosses "
+                "WHERE session_id=:sid AND boss_key=:key"
+            ), {'sid': sid, 'key': boss_key}).fetchone()
+            if not canonical_boss:
+                return JsonResponse({'error': 'Boss encounter not found'}, status=404)
+            boss_name = canonical_boss[0]
+        elif boss_name:
+            matches = db.execute(text(
+                "SELECT boss_key FROM sl_session_bosses "
+                "WHERE session_id=:sid AND boss_name=:name"
+            ), {'sid': sid, 'name': boss_name}).fetchall()
+            if len(matches) > 1:
+                return JsonResponse({
+                    'error': 'Choose the boss location before tracking this encounter.',
+                    'code': 'ambiguous_boss_name',
+                }, status=409)
+            if not matches:
+                return JsonResponse({'error': 'Boss encounter not found'}, status=404)
+            boss_key = matches[0][0]
+
         result = db.execute(text(
             "UPDATE sl_collection_sessions SET last_attempted_boss=:name, "
             "last_attempted_boss_key=:key "
-            "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
-        ), {'name': boss_name, 'key': boss_key, 'tok': token, 'uid': uid})
-        if not result.rowcount:
-            return JsonResponse({'error': 'Session not found'}, status=404)
+            "WHERE id=:sid"
+        ), {'name': boss_name, 'key': boss_key, 'sid': sid})
         db.commit()
     # Push to web tracker immediately so Fighting banner appears instantly
     sse_publish(token, {
@@ -2069,13 +2694,10 @@ def api_sl_seed_bosses(request, token):
         ), {'sid': sid}).scalar() or 0
         if existing > 0:
             return JsonResponse({'ok': True, 'seeded': 0, 'already': existing})
-        # Normalize game/mode for old sessions
-        g  = 'elden_ring'
-        gm = 'err' if (game == 'err') else (game_mode or 'vanilla')
-        boss_rows = db.execute(text(
-            "SELECT boss_key, boss_name, location, region, tier FROM sl_boss_registry "
-            "WHERE game=:g AND game_mode=:gm ORDER BY sort_order"
-        ), {'g': g, 'gm': gm}).fetchall()
+        # Normalize game/mode for old sessions while preserving NRFTW runs.
+        g = 'nrftw' if game == 'nrftw' else 'elden_ring'
+        gm = 'early_access' if g == 'nrftw' else ('err' if game == 'err' else (game_mode or 'vanilla'))
+        boss_rows = _session_boss_rows(db, g, gm)
         for b in boss_rows:
             db.execute(text("""
                 INSERT IGNORE INTO sl_session_bosses
@@ -2110,6 +2732,9 @@ def api_sl_boss_mark(request, token):
         return JsonResponse({'error': 'boss_key required'}, status=400)
 
     now = int(time.time())
+    is_listener_request = bool(
+        request.headers.get('X-Listener-Key', '').strip()
+    )
 
     with get_db_session() as db:
         session = db.execute(text("""
@@ -2197,14 +2822,33 @@ def api_sl_boss_mark(request, token):
 
         # Track last attempted boss so Listener deaths get labelled correctly
         db.execute(text(
-            "UPDATE sl_collection_sessions SET last_attempted_boss=:name WHERE id=:sid"
-        ), {'name': boss_name, 'sid': sid})
+            "UPDATE sl_collection_sessions "
+            "SET last_attempted_boss=:name, last_attempted_boss_key=:key "
+            "WHERE id=:sid"
+        ), {'name': boss_name, 'key': boss_key, 'sid': sid})
+
+        # The session row is locked above, so this sequence is safe from two
+        # simultaneous marks. Keep it separate from defeated_at: imported or
+        # late-detected save flags may have an observation time that does not
+        # reflect the player's actual boss order.
+        next_display_order = db.execute(text(
+            "SELECT COALESCE(MAX(display_order), 0) + 1 "
+            "FROM sl_session_bosses WHERE session_id=:sid"
+        ), {'sid': sid}).scalar() or 1
 
         # Mark defeated - only if not already defeated (prevents race-condition double-count)
         mark_result = db.execute(text(
-            "UPDATE sl_session_bosses SET is_defeated=1, defeated_at=:ts "
+            "UPDATE sl_session_bosses SET is_defeated=1, "
+            "defeated_at=CASE WHEN :preserve_order=1 "
+            "THEN COALESCE(defeated_at, :ts) ELSE :ts END, "
+            "display_order=CASE WHEN :preserve_order=1 "
+            "THEN COALESCE(display_order, :display_order) ELSE :display_order END "
             "WHERE session_id=:sid AND boss_key=:key AND is_defeated=0"
-        ), {'ts': now, 'sid': sid, 'key': boss_key})
+        ), {
+            'ts': now, 'display_order': next_display_order,
+            'preserve_order': 1 if is_listener_request else 0,
+            'sid': sid, 'key': boss_key,
+        })
         boss_newly_defeated = mark_result.rowcount > 0
         if not boss_newly_defeated:
             current_rage = rage_pct or 0
@@ -2271,7 +2915,8 @@ def api_sl_boss_mark(request, token):
                 hollow_streak        = :hollow_streak,
                 time_in_hollow_sec   = :time_hollow,
                 hollow_entered_at    = :hollow_entered,
-                last_attempted_boss  = NULL
+                last_attempted_boss  = NULL,
+                last_attempted_boss_key = NULL
             WHERE id = :sid
         """), {
             'rage': new_rage, 'rage_name': rage_name,
@@ -2337,6 +2982,10 @@ def api_sl_boss_unmark(request, token):
     if not boss_key:
         return JsonResponse({'error': 'boss_key required'}, status=400)
 
+    is_listener_request = bool(
+        request.headers.get('X-Listener-Key', '').strip()
+    )
+
     with get_db_session() as db:
         session = db.execute(text(
             "SELECT id FROM sl_collection_sessions WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
@@ -2351,12 +3000,26 @@ def api_sl_boss_unmark(request, token):
         ), {'sid': sid, 'key': boss_key}).fetchone()
         if brow:
             db.execute(text(
-                "UPDATE sl_collection_sessions SET last_attempted_boss=:name WHERE id=:sid"
-            ), {'name': brow[0], 'sid': sid})
-        db.execute(text(
-            "UPDATE sl_session_bosses SET is_defeated=0, defeated_at=NULL "
-            "WHERE session_id=:sid AND boss_key=:key"
-        ), {'sid': sid, 'key': boss_key})
+                "UPDATE sl_collection_sessions "
+                "SET last_attempted_boss=:name, last_attempted_boss_key=:key "
+                "WHERE id=:sid"
+            ), {'name': brow[0], 'key': boss_key, 'sid': sid})
+        if is_listener_request:
+            # The save scanner may briefly unmark then re-mark a previously
+            # defeated flag while reconciling aliases. Preserve its original
+            # chronology so a rescan cannot make an old boss look newly killed.
+            db.execute(text(
+                "UPDATE sl_session_bosses SET is_defeated=0 "
+                "WHERE session_id=:sid AND boss_key=:key"
+            ), {'sid': sid, 'key': boss_key})
+        else:
+            # A browser undo is an intentional correction. A later manual mark
+            # should therefore become a new event at the end of the sequence.
+            db.execute(text(
+                "UPDATE sl_session_bosses SET is_defeated=0, defeated_at=NULL, "
+                "display_order=NULL "
+                "WHERE session_id=:sid AND boss_key=:key"
+            ), {'sid': sid, 'key': boss_key})
         db.commit()
 
     return JsonResponse({'ok': True, 'boss_key': boss_key})
@@ -2486,7 +3149,8 @@ def api_sl_session_end(request, token):
     uid = request.web_user.id
     with get_db_session() as db:
         session = db.execute(text("""
-            SELECT id, game, game_mode, death_count, total_survival_sec, longest_life_sec,
+            SELECT id, game, game_mode, death_count, session_death_count,
+                   total_survival_sec, longest_life_sec,
                    hollow_streak, time_in_hollow_sec, hollow_entered_at,
                    session_start_ts, session_type, rage_pct,
                    hollow_boss_kills, reset_count, listener_session_sec, undo_count,
@@ -2497,7 +3161,7 @@ def api_sl_session_end(request, token):
         if not session:
             return JsonResponse({'error': 'Session not found or already ended'}, status=404)
 
-        (sid, game, game_mode, deaths, total_surv, longest_life,
+        (sid, game, game_mode, deaths, session_deaths, total_surv, longest_life,
          hollow_streak, time_in_hollow, hollow_entered, session_start,
          session_type, rage_pct, hollow_boss_kills, reset_count, session_sec, undo_count,
          timing_mode, lifetime_playtime_sec) = session
@@ -2510,7 +3174,10 @@ def api_sl_session_end(request, token):
         # Session wall clock duration
         session_dur = max(0, now - (session_start or now))
         manual_elapsed = session_dur if timing_mode == 'manual' and session_start else 0
-        final_session_sec = manual_elapsed if manual_elapsed else (session_sec or session_dur)
+        final_session_sec = (
+            (session_sec or 0) + manual_elapsed
+            if timing_mode == 'manual' else (session_sec or session_dur)
+        )
         final_lifetime_playtime = (lifetime_playtime_sec or 0) + manual_elapsed
 
         # Final survival = accumulated + current life if never tracked
@@ -2526,6 +3193,38 @@ def api_sl_session_end(request, token):
             "SELECT COUNT(*) FROM sl_death_events WHERE session_id=:sid AND boss_name IS NOT NULL"
         ), {'sid': sid}).scalar() or 0
         death_rate = round(boss_deaths / bosses_def, 1) if bosses_def >= 1 else 0.0
+
+        hardest_boss = db.execute(text("""
+            SELECT
+                sb.boss_name,
+                sb.boss_key,
+                COUNT(*) AS death_count
+            FROM sl_death_events de
+            JOIN sl_session_bosses sb
+              ON sb.session_id=de.session_id
+             AND sb.is_defeated=1
+             AND (
+                  (
+                      NULLIF(de.boss_key, '') IS NOT NULL
+                      AND BINARY de.boss_key=BINARY sb.boss_key
+                  )
+                  OR (
+                      NULLIF(de.boss_key, '') IS NULL
+                      AND BINARY de.boss_name=BINARY sb.boss_name
+                      AND (
+                          SELECT COUNT(*)
+                          FROM sl_session_bosses unique_boss
+                          WHERE unique_boss.session_id=sb.session_id
+                            AND unique_boss.is_defeated=1
+                            AND BINARY unique_boss.boss_name=BINARY sb.boss_name
+                      )=1
+                  )
+             )
+            WHERE de.session_id=:sid
+            GROUP BY sb.boss_key, sb.boss_name
+            ORDER BY death_count DESC, MAX(sb.defeated_at) DESC
+            LIMIT 1
+        """), {'sid': sid}).mappings().first()
 
         # HC: check if completed (all bosses, 0 deaths) and calculate final score
         is_hc = db.execute(text(
@@ -2553,15 +3252,66 @@ def api_sl_session_end(request, token):
                     "UPDATE sl_collection_sessions SET hc_completed=1, hc_score=:s WHERE id=:sid"
                 ), {'s': hc_score_val, 'sid': sid})
 
+        play_session_id, _ = close_play_session(
+            db,
+            run_id=sid,
+            user_id=uid,
+            ended_at=now,
+            status='run_ended',
+            extra_tracked_seconds=manual_elapsed,
+            survival_seconds=final_surv,
+            longest_life_seconds=longest_life or 0,
+            tracking_health='complete',
+        )
+
         db.execute(text(
             "UPDATE sl_collection_sessions SET ended_at=:ts, time_in_hollow_sec=:tih, "
-            "listener_session_sec=:session_sec, lifetime_playtime_sec=:lifetime_sec "
+            "listener_session_sec=:session_sec, lifetime_playtime_sec=:lifetime_sec, "
+            "is_paused=0, session_paused_at=NULL "
             "WHERE id=:sid"
         ), {
             'ts': now, 'tih': final_hollow, 'sid': sid,
             'session_sec': final_session_sec,
             'lifetime_sec': final_lifetime_playtime,
         })
+
+        close_active_run_build_segment(
+            db,
+            session_id=sid,
+            ended_at=now,
+            death_count=deaths,
+            listener_seconds=final_lifetime_playtime,
+            bosses_defeated=bosses_def,
+        )
+
+        completed_run = db.execute(text("""
+            SELECT session_token, user_id, build_name, game, game_mode,
+                   death_count, is_public, ended_at
+            FROM sl_collection_sessions WHERE id=:sid
+        """), {'sid': sid}).mappings().first()
+        if completed_run:
+            from .legacy_history import record_legacy_history
+            run_game_name = (
+                'Elden Ring Reforged'
+                if completed_run['game_mode'] == 'err'
+                else (completed_run['game'] or 'SoulsLike')
+            )
+            record_legacy_history(
+                db,
+                user_id=completed_run['user_id'],
+                record_type='run',
+                source_type='soulslike_run',
+                source_id=str(completed_run['session_token']),
+                title=completed_run['build_name'] or 'Completed run',
+                summary=(
+                    f"Finished with {int(completed_run['death_count'] or 0):,} deaths."
+                ),
+                game_name=run_game_name,
+                record_url=f"/soulslike/runs/{completed_run['session_token']}/",
+                occurred_at=completed_run['ended_at'],
+                is_public=bool(completed_run['is_public']),
+                metadata={'deaths': int(completed_run['death_count'] or 0)},
+            )
 
         # Auto-enter into tournaments user registered for
         username = getattr(request.web_user, 'username', '') or ''
@@ -2579,6 +3329,12 @@ def api_sl_session_end(request, token):
             'is_hardcore':       is_hardcore_run,
             'hc_score':          hc_score_val,
             'hc_completed':      hc_completed_val,
+            'hardest_boss_deaths': int(
+                hardest_boss['death_count'] if hardest_boss else 0
+            ),
+            'hardest_boss_name': (
+                hardest_boss['boss_name'] if hardest_boss else ''
+            ),
         }
         _auto_enter_tournaments(
             db, sid, uid, username,
@@ -2590,7 +3346,7 @@ def api_sl_session_end(request, token):
         logger.info("sl_session_end uid=%s sid=%s deaths=%s surv=%ss rate=%.1f",
                     uid, sid, deaths, final_surv, death_rate)
 
-    return JsonResponse({'ok': True})
+    return JsonResponse({'ok': True, 'play_session_id': play_session_id})
 
 
 @csrf_exempt
@@ -2619,6 +3375,7 @@ def api_sl_submit_to_leaderboard(request, token):
             FROM sl_collection_sessions s
             JOIN web_users u ON u.id = s.user_id
             WHERE s.session_token=:tok AND s.user_id=:uid
+              AND COALESCE(s.is_archived, 0) != 2
         """), {'tok': token, 'uid': uid}).fetchone()
         if not session:
             return JsonResponse({'error': 'Run not found'}, status=404)
@@ -2683,6 +3440,54 @@ def api_sl_submit_to_leaderboard(request, token):
 
 
 @csrf_exempt
+@ratelimit(key='ip', rate='20/m', block=True)
+@require_http_methods(['POST'])
+def api_sl_publish_run(request, token):
+    """Make an owned run public so the live leaderboard can rank it."""
+    uid = _owner_uid_from_request(request)
+    if not uid:
+        return JsonResponse({'error': 'Authentication required'}, status=401)
+
+    with get_db_session() as db:
+        session = db.execute(text("""
+            SELECT id, is_public
+            FROM sl_collection_sessions
+            WHERE session_token=:token
+              AND user_id=:uid
+              AND COALESCE(is_archived, 0) != 2
+            LIMIT 1
+        """), {'token': token, 'uid': uid}).fetchone()
+        if not session:
+            return JsonResponse({'error': 'Run not found'}, status=404)
+
+        run_id, was_public = session
+        if not was_public:
+            db.execute(text("""
+                UPDATE sl_collection_sessions
+                SET is_public=1
+                WHERE id=:run_id AND user_id=:uid
+            """), {'run_id': run_id, 'uid': uid})
+            db.commit()
+
+    if not was_public:
+        from app.pageview_middleware import record_product_interaction
+        record_product_interaction(
+            'tracker_run_published',
+            user_id=uid,
+            context='live_leaderboard',
+            source='eldentracker_activation',
+        )
+
+    return JsonResponse({
+        'ok': True,
+        'is_public': True,
+        'already_public': bool(was_public),
+        'live_leaderboard': True,
+    })
+
+
+@csrf_exempt
+@ratelimit(key='ip', rate='20/m', block=True)
 @require_http_methods(['POST'])
 @add_web_user_context
 def api_sl_hc_complete(request, token):
@@ -2690,12 +3495,7 @@ def api_sl_hc_complete(request, token):
     Called by desktop app when player has defeated the final boss deathless.
     Applies the 2x multiplier and marks the run as completed.
     """
-    # Auth: web session OR X-Listener-Key (desktop app)
-    uid = getattr(request.web_user, 'id', None) if hasattr(request, 'web_user') and request.web_user else None
-    if not uid:
-        api_key = request.headers.get('X-Listener-Key', '').strip()
-        if api_key:
-            uid = _resolve_listener_key(request, api_key)
+    uid = _owner_uid_from_request(request)
     if not uid:
         return JsonResponse({'error': 'Authentication required'}, status=401)
 
@@ -2747,10 +3547,30 @@ def _owner_uid_from_request(request):
     """
     uid = request.session.get('web_user_id') if hasattr(request, 'session') else None
     if uid:
+        # These views are csrf_exempt only because the desktop app authenticates
+        # with X-Listener-Key. Cookie-authenticated browser writes must still
+        # pass Django's normal CSRF token validation.
+        if request.method not in {'GET', 'HEAD', 'OPTIONS', 'TRACE'}:
+            csrf_middleware = CsrfViewMiddleware(lambda _request: None)
+            rejection = csrf_middleware.process_view(
+                request, _soulslike_csrf_check_target, (), {}
+            )
+            if rejection is not None:
+                logger.warning(
+                    'sl_write_csrf_rejected uid=%s path=%s',
+                    uid,
+                    request.path,
+                )
+                return None
         return uid
     api_key = request.headers.get('X-Listener-Key', '').strip()
     if api_key:
         return _resolve_listener_key(request, api_key)
+    return None
+
+
+def _soulslike_csrf_check_target(_request):
+    """Non-exempt target used for manual CSRF validation of dual-auth writes."""
     return None
 
 
@@ -2839,10 +3659,11 @@ def sl_runs(request):
                    longest_life_sec, listener_session_sec,
                    (SELECT COUNT(*) FROM sl_session_bosses WHERE session_id=s.id AND is_defeated=1) as bosses_killed,
                    (SELECT COUNT(*) FROM sl_session_bosses WHERE session_id=s.id) as bosses_total,
-                   game_mode,
-                   {featured_expression} AS is_featured
+                   game_mode, is_public,
+                   {featured_expression} AS is_featured,
+                   build_id
             FROM sl_collection_sessions s
-            WHERE user_id=:uid AND (is_archived = 0 OR is_archived IS NULL)
+            WHERE user_id=:uid AND COALESCE(is_archived, 0) != 2
             ORDER BY started_at DESC LIMIT 30
         """), {'uid': uid}).fetchall()
 
@@ -2892,7 +3713,9 @@ def sl_runs(request):
             'bosses_killed': r[11] or 0,
             'bosses_total':  r[12] or 0,
             'game_mode':    r[13] or 'vanilla',
-            'is_featured':   bool(r[14]),
+            'is_public':    bool(r[14]),
+            'is_featured':  bool(r[15]),
+            'build_id':     r[16],
         }
         for r in rows
     ]
@@ -2914,6 +3737,61 @@ def sl_runs(request):
 
     active_runs = [run for run in runs if run['is_active']]
     completed_runs = [run for run in runs if not run['is_active']]
+
+    # A Journey Card should answer what happened and what the player should do
+    # next. Enrich the active journeys with the same canonical boss-wall and
+    # play-session evidence used by Intelligence instead of re-deriving those
+    # facts in the template.
+    for run in runs:
+        run['build_action'] = None
+        run['current_fight'] = None
+        run['latest_clear'] = None
+        run['latest_session'] = None
+        try:
+            with get_db_session() as db:
+                run['build_action'] = _linked_run_build_action(
+                    db,
+                    build_id=run.get('build_id'),
+                    build_name=run.get('build_name'),
+                    owner_user_id=uid,
+                    game=run.get('game'),
+                    game_mode=run.get('game_mode') or 'vanilla',
+                    is_owner=True,
+                )
+                if run['is_active']:
+                    analysis = load_owned_boss_wall_analysis(
+                        db, uid, run['token'],
+                    ) or {}
+                    current_fight = analysis.get('primary_wall')
+                    if current_fight:
+                        run['current_fight'] = {
+                            'name': current_fight.get('name'),
+                            'severity': current_fight.get('severity'),
+                            'severity_label': current_fight.get('severity_label'),
+                            'attempts': current_fight.get('observed_attempts') or 0,
+                            'deaths': current_fight.get('recorded_deaths') or 0,
+                            'sessions': current_fight.get('session_count') or 0,
+                            'confidence': current_fight.get('confidence'),
+                            'confidence_label': current_fight.get('confidence_label'),
+                            'has_revision_evidence': bool(
+                                current_fight.get('has_revision_evidence')
+                            ),
+                        }
+                    conquered = analysis.get('conquered') or []
+                    if conquered:
+                        run['latest_clear'] = conquered[0]
+                    play_sessions = load_owned_play_sessions(
+                        db, uid, run['token'],
+                    )
+                    if play_sessions:
+                        run['latest_session'] = play_sessions[0]
+        except SQLAlchemyError as exc:
+            # The run remains fully usable if optional Intelligence tables are
+            # still being installed in an isolated preview environment.
+            logger.warning(
+                'Journey card evidence unavailable for %s: %s',
+                run.get('token'), exc,
+            )
 
     return render(request, 'questlog_web/sl_runs.html', {
         'web_user':    request.web_user,
@@ -2954,6 +3832,7 @@ def api_sl_feature_run(request):
                 WHERE session_token=:token
                   AND user_id=:uid
                   AND ended_at IS NULL
+                  AND COALESCE(is_archived, 0) != 2
                 LIMIT 1
             """), {'token': token, 'uid': uid}).scalar()
             if not owned_active_run:
@@ -2980,37 +3859,128 @@ def api_sl_feature_run(request):
     })
 
 
+@csrf_exempt
+@ratelimit(key='ip', rate='20/m', block=True)
+@require_http_methods(['DELETE', 'POST'])
+def api_sl_delete_run(request, token):
+    """Delete an owned run and publish a tombstone for desktop sync.
+
+    A deleted public run may be retained as a frozen leaderboard record. The
+    session row remains as a tombstone so another signed-in client cannot
+    silently recreate it during a later synchronization.
+    """
+    uid = _owner_uid_from_request(request)
+    if not uid:
+        return JsonResponse({'error': 'Authentication required'}, status=401)
+    try:
+        data = json.loads(request.body or '{}')
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+    remove_from_leaderboard = data.get('remove_from_leaderboard', True)
+    if not isinstance(remove_from_leaderboard, bool):
+        return JsonResponse(
+            {'error': 'remove_from_leaderboard must be true or false'},
+            status=400,
+        )
+
+    now = int(time.time())
+    with get_db_session() as db:
+        run = db.execute(text("""
+            SELECT id, is_public, COALESCE(is_archived, 0),
+                   leaderboard_submitted_at
+            FROM sl_collection_sessions
+            WHERE session_token=:token AND user_id=:uid
+            LIMIT 1
+        """), {'token': token, 'uid': uid}).fetchone()
+        if not run:
+            return JsonResponse({'error': 'Run not found'}, status=404)
+
+        run_id, is_public, archived_state, submitted_at = run
+        retained = bool(not remove_from_leaderboard and is_public)
+        leaderboard_timestamp = (submitted_at or now) if retained else None
+        db.execute(text("""
+            UPDATE sl_collection_sessions
+            SET is_archived=2,
+                ended_at=COALESCE(ended_at, :now),
+                listener_game_running=0,
+                session_start_ts=NULL,
+                game_stopped_at=:now,
+                leaderboard_submitted_at=:leaderboard_timestamp
+            WHERE id=:run_id AND user_id=:uid
+        """), {
+            'run_id': run_id,
+            'uid': uid,
+            'now': now,
+            'leaderboard_timestamp': leaderboard_timestamp,
+        })
+
+        if remove_from_leaderboard:
+            db.execute(text("""
+                DELETE FROM sl_leaderboard_entries
+                WHERE session_id=:run_id AND user_id=:uid
+            """), {'run_id': run_id, 'uid': uid})
+
+        if _sl_user_preferences_available(db):
+            db.execute(text("""
+                UPDATE sl_user_preferences
+                SET featured_run_token=NULL, updated_at=:now
+                WHERE user_id=:uid
+                  AND featured_run_token COLLATE utf8mb4_general_ci=:token
+            """), {'uid': uid, 'token': token, 'now': now})
+        db.commit()
+
+    logger.info(
+        'sl_run_deleted uid=%s token=%s leaderboard_retained=%s prior_state=%s',
+        uid,
+        token,
+        retained,
+        archived_state,
+    )
+    return JsonResponse({
+        'ok': True,
+        'token': token,
+        'deleted': True,
+        'leaderboard_retained': retained,
+        'deleted_at': now,
+    })
+
+
 @add_web_user_context
 def sl_community_runs(request):
-    """Public community runs - live and recently completed public runs."""
-    game     = request.GET.get('game', '')[:32]
+    """Public journeys backed by active or completed play records."""
+    game = request.GET.get('game', 'all')[:32] or 'all'
+    valid_games = {item['key'] for item in get_soulslike_community_games()}
     if game == 'remnant2':
-        return HttpResponse(status=404)
-    now      = int(time.time())
-    cutoff   = now - (7 * 24 * 3600)  # last 7 days for completed runs
+        game = 'remnant_2'
+    if game not in {'all', *valid_games}:
+        game = 'all'
+    now = int(time.time())
+    cutoff = now - (30 * 24 * 3600)
 
     rows = []
-    ready_build_rows = []
+    remnant_rows = []
     try:
-      with get_db_session() as db:
-        filters = "WHERE s.is_public=1 AND u.is_banned=0 AND (s.is_archived=0 OR s.is_archived IS NULL)"
-        params  = {}
-        ALLOWED_GAME_FILTERS = {'elden_ring', 'err'}
-        if game == 'err':
-            filters += " AND s.game_mode='err'"
-        elif game == 'elden_ring':
-            filters += " AND s.game='elden_ring' AND (s.game_mode IS NULL OR s.game_mode != 'err')"
-        elif game and game in ALLOWED_GAME_FILTERS:
-            filters += " AND s.game=:game"
-            params['game'] = game
-        elif game:
-            return render(request, 'questlog_web/sl_community_runs.html', {
-                'web_user': request.web_user, 'active_page': 'sl_community_runs',
-                'runs': [], 'active_runs': [], 'completed_runs': [],
-                'ready_builds': [], 'active_count': 0, 'game_filter': game,
-            })
+        with get_db_session() as db:
+            filters = (
+                "WHERE s.is_public=1 AND u.is_banned=0 "
+                "AND (s.is_archived=0 OR s.is_archived IS NULL)"
+            )
+            params = {}
+            if game == 'err':
+                filters += " AND s.game_mode='err'"
+            elif game == 'elden_ring':
+                filters += (
+                    " AND s.game='elden_ring' "
+                    "AND (s.game_mode IS NULL OR s.game_mode!='err')"
+                )
+            elif game in {'nrftw', 'mortal_shell_2'}:
+                filters += " AND s.game=:game"
+                params['game'] = game
+            elif game == 'remnant_2':
+                filters += " AND 1=0"
 
-        rows = db.execute(text(f"""
+            rows = db.execute(text(f"""
             SELECT s.session_token, s.build_name, s.game, s.game_mode,
                    s.death_count, s.ended_at, s.started_at,
                    s.is_hardcore, s.hc_score,
@@ -3026,68 +3996,82 @@ def sl_community_runs(request):
             {filters}
               AND (s.ended_at IS NULL OR s.ended_at > :cutoff)
             ORDER BY
-                (s.ended_at IS NULL) DESC,  -- active first
+                (s.ended_at IS NULL) DESC,
                 s.started_at DESC
             LIMIT 50
-        """), {**params, 'cutoff': cutoff}).fetchall()
+            """), {**params, 'cutoff': cutoff}).fetchall()
 
-        # Public builds without a currently active run are available for the
-        # community to inspect before their owner starts the next journey.
-        if game in ('', 'elden_ring'):
-            ready_build_rows.extend(db.execute(text("""
-                SELECT b.id, b.name, b.playstyle_tag, b.total_level,
-                       b.share_token, b.updated_at,
-                       u.username, u.avatar_url,
-                       'elden_ring' as game, 'vanilla' as game_mode
-                FROM sl_er_builds b
-                JOIN web_users u ON u.id=b.user_id
-                WHERE b.is_public=1 AND u.is_banned=0
-                  AND NOT EXISTS (
-                    SELECT 1 FROM sl_collection_sessions s
-                    WHERE s.user_id=b.user_id AND s.ended_at IS NULL
-                      AND (s.game_mode IS NULL OR s.game_mode!='err')
-                      AND (s.build_id=b.id OR s.build_name=b.name)
-                  )
-                ORDER BY b.updated_at DESC
-                LIMIT 25
-            """)).fetchall())
-        if game in ('', 'err'):
-            ready_build_rows.extend(db.execute(text("""
-                SELECT b.id, b.name, b.playstyle_tag, b.total_level,
-                       b.share_token, b.updated_at,
-                       u.username, u.avatar_url,
-                       'elden_ring' as game, 'err' as game_mode
-                FROM sl_err_builds b
-                JOIN web_users u ON u.id=b.user_id
-                WHERE b.is_public=1 AND u.is_banned=0
-                  AND NOT EXISTS (
-                    SELECT 1 FROM sl_collection_sessions s
-                    WHERE s.user_id=b.user_id AND s.ended_at IS NULL
-                      AND s.game_mode='err'
-                      AND (s.build_id=b.id OR s.build_name=b.name)
-                  )
-                ORDER BY b.updated_at DESC
-                LIMIT 25
-            """)).fetchall())
+            table_names = {
+                result[0] for result in db.execute(text("""
+                    SELECT TABLE_NAME FROM information_schema.TABLES
+                    WHERE TABLE_SCHEMA=DATABASE()
+                      AND TABLE_NAME IN ('r2_runs', 'r2_builds')
+                """)).fetchall()
+            }
+            if game in {'all', 'remnant_2'} and 'r2_runs' in table_names:
+                build_join = (
+                    'LEFT JOIN r2_builds b ON b.id=r.build_id'
+                    if 'r2_builds' in table_names else ''
+                )
+                build_column = "COALESCE(b.name, r.name)" if build_join else 'r.name'
+                remnant_rows = db.execute(text(f"""
+                    SELECT r.token, {build_column}, r.death_count,
+                           r.is_active, r.created_at, r.is_hardcore,
+                           r.bosses_killed, r.items_found,
+                           u.username, u.avatar_url
+                    FROM r2_runs r
+                    JOIN web_users u ON u.id=r.user_id
+                    {build_join}
+                    WHERE r.is_public=1 AND u.is_banned=0
+                      AND (r.is_active=1 OR COALESCE(r.completed_at, r.created_at)>:cutoff)
+                    ORDER BY r.is_active DESC, r.created_at DESC
+                    LIMIT 30
+                """), {'cutoff': cutoff}).fetchall()
     except Exception:
-        # Optional SoulsLike tracking tables can be absent while a fresh TEST
-        # database is being provisioned. Keep this public page available with
-        # its normal empty state instead of returning a debug 500 response.
-        logger.exception("Community run directory data is unavailable")
+        logger.exception("Community journey directory data is unavailable")
 
     def stream_url(row):
-        if not row[17]: return None  # not live
-        if row[18] == 'twitch' and row[19]: return f'https://twitch.tv/{row[19]}'
-        if row[20]: return row[20]  # live_url
+        if not row[17]:
+            return None
+        if row[18] == 'twitch' and row[19]:
+            username = str(row[19]).strip()
+            if re.fullmatch(r'[A-Za-z0-9_]{1,25}', username):
+                return f'https://twitch.tv/{username}'
+        if row[20]:
+            candidate = str(row[20]).strip()
+            parsed = urlparse(candidate)
+            allowed_hosts = {
+                'twitch.tv', 'www.twitch.tv',
+                'youtube.com', 'www.youtube.com', 'youtu.be',
+                'kick.com', 'www.kick.com',
+            }
+            if parsed.scheme == 'https' and parsed.hostname in allowed_hosts:
+                return candidate
         return None
 
-    runs = [
-        {
+    game_labels = {
+        'elden_ring': 'Elden Ring',
+        'err': 'Elden Ring Reforged',
+        'nrftw': 'No Rest for the Wicked',
+        'mortal_shell_2': 'Mortal Shell II',
+        'remnant_2': 'Remnant 2',
+    }
+
+    runs = []
+    for r in rows:
+        game_key = (
+            'nrftw' if r[2] == 'nrftw'
+            else 'mortal_shell_2' if r[2] == 'mortal_shell_2'
+            else 'err' if r[3] == 'err'
+            else 'elden_ring'
+        )
+        runs.append({
             'token':       r[0],
             'build_name':  r[1],
             'game':        r[2],
             'game_mode':   r[3] or 'vanilla',
-            'game_label':  'ERR' if r[3] == 'err' else 'Elden Ring',
+            'game_key':    game_key,
+            'game_label':  game_labels[game_key],
             'deaths':      r[4] or 0,
             'is_active':   r[5] is None,
             'started_at':  r[6],
@@ -3104,30 +4088,29 @@ def sl_community_runs(request):
             'avatar':      r[16] or '',
             'is_live':     bool(r[17]),
             'stream_url':  stream_url(r),
-        }
-        for r in rows
-    ]
+            'detail_url':  f'/soulslike/runs/{r[0]}/',
+            'evidence_label': 'Currently Playing' if r[5] is None else 'Journey Completed',
+        })
+
+    for r in remnant_rows:
+        runs.append({
+            'token': r[0], 'build_name': r[1], 'game': 'remnant_2',
+            'game_mode': 'remnant_2', 'game_key': 'remnant_2',
+            'game_label': game_labels['remnant_2'], 'deaths': r[2] or 0,
+            'is_active': bool(r[3]), 'started_at': r[4],
+            'is_hardcore': bool(r[5]), 'hc_score': 0,
+            'session_sec': 0, 'session_fmt': '',
+            'bosses_killed': r[6] or 0, 'bosses_total': 0, 'boss_pct': 0,
+            'items_collected': r[7] or 0, 'items_total': 0,
+            'username': r[8], 'avatar': r[9] or '',
+            'is_live': False, 'stream_url': None,
+            'detail_url': '/soulslike/r2/',
+            'evidence_label': 'Currently Playing' if r[3] else 'Journey Completed',
+            'is_returning': True,
+        })
 
     active_runs = [run for run in runs if run['is_active']]
     completed_runs = [run for run in runs if not run['is_active']]
-    ready_builds = [
-        {
-            'id':           r[0],
-            'name':         r[1],
-            'playstyle':    r[2] or '',
-            'level':        r[3] or 1,
-            'share_token':  r[4] or '',
-            'updated_at':   r[5] or 0,
-            'username':     r[6],
-            'avatar':       r[7] or '',
-            'game':         r[8],
-            'game_mode':    r[9] or 'vanilla',
-            'game_label':   'ERR' if r[9] == 'err' else 'Elden Ring',
-            'builder_game': 'err' if r[9] == 'err' else 'elden_ring',
-        }
-        for r in sorted(ready_build_rows, key=lambda row: row[5] or 0, reverse=True)[:30]
-    ]
-
     active_count = sum(1 for r in runs if r['is_active'])
 
     return render(request, 'questlog_web/sl_community_runs.html', {
@@ -3136,27 +4119,332 @@ def sl_community_runs(request):
         'runs':         runs,
         'active_runs':   active_runs,
         'completed_runs': completed_runs,
-        'ready_builds':  ready_builds,
         'active_count': active_count,
         'game_filter':  game,
+        'selected_game': game,
+        'community_games': get_soulslike_community_games(),
+        'community_filter_url': '/soulslike/community-runs/',
     })
 
 
 @add_web_user_context
 def sl_leaderboards(request):
-    """Public leaderboards - personal + community tabs."""
+    """Public community SoulsLike leaderboards with account-only records."""
     return render(request, 'questlog_web/sl_leaderboards.html', {
         'web_user': request.web_user,
         'active_page': 'soulslike_leaderboards',
     })
 
 
+def _sl_leaderboard_game_filter(game):
+    """Return the session filter for All, Elden Ring, or ERR records."""
+    if game == 'err':
+        return "(s.game='err' OR s.game_mode='err')"
+    if game == 'elden_ring':
+        return "s.game='elden_ring' AND (s.game_mode IS NULL OR s.game_mode!='err')"
+    return '1=1'
+
+
+def _sl_leaderboard_session_rows(
+    db, game, scope, uid, now=None, include_boss_records=False
+):
+    """Return authoritative run rows used by the live leaderboards.
+
+    Personal leaderboards include every run owned by the signed-in user.
+    Community leaderboards include public runs only. Active runs are read
+    directly from the tracking tables so deaths, bosses, timers, Fury, and
+    Hardcore scores can move while the run is still in progress.
+    """
+    now = int(now or time.time())
+    is_personal = scope == 'personal' and uid
+    visibility = "s.user_id=:uid" if is_personal else "s.is_public=1"
+    build_visibility = "1=1" if is_personal else "b.is_public=1"
+    game_filter = _sl_leaderboard_game_filter(game)
+
+    rows = db.execute(text(f"""
+        SELECT
+            s.id AS session_id,
+            s.user_id,
+            u.username,
+            s.session_token,
+            s.build_name,
+            CASE
+                WHEN s.game='err' OR s.game_mode='err' THEN (
+                    SELECT b.share_token
+                    FROM sl_err_builds b
+                    WHERE b.user_id=s.user_id
+                      AND {build_visibility}
+                      AND (b.id=s.build_id OR BINARY b.name=BINARY s.build_name)
+                    ORDER BY (b.id=s.build_id) DESC, b.updated_at DESC
+                    LIMIT 1
+                )
+                ELSE (
+                    SELECT b.share_token
+                    FROM sl_er_builds b
+                    WHERE b.user_id=s.user_id
+                      AND {build_visibility}
+                      AND (b.id=s.build_id OR BINARY b.name=BINARY s.build_name)
+                    ORDER BY (b.id=s.build_id) DESC, b.updated_at DESC
+                    LIMIT 1
+                )
+            END AS build_share_token,
+            COALESCE(s.death_count, 0) AS session_deaths,
+            COALESCE(s.total_survival_sec, 0) AS total_survival_sec,
+            GREATEST(
+                COALESCE(s.longest_life_sec, 0),
+                COALESCE(s.app_longest_sec, 0),
+                COALESCE(s.app_streak_sec, 0),
+                CASE
+                    WHEN s.ended_at IS NULL
+                     AND s.current_life_start IS NOT NULL
+                     AND (
+                         (s.timing_mode='manual' AND s.session_start_ts IS NOT NULL)
+                         OR (
+                             s.listener_game_running=1
+                             AND s.listener_last_ping >= :recent_ping
+                         )
+                     )
+                    THEN GREATEST(0, :now - s.current_life_start)
+                    ELSE 0
+                END
+            ) AS longest_life_sec,
+            COALESCE(s.hollow_streak, 0) AS hollow_streak,
+            COALESCE(s.time_in_hollow_sec, 0) +
+                CASE
+                    WHEN s.ended_at IS NULL
+                     AND COALESCE(s.rage_pct, 0) >= 100
+                     AND s.hollow_entered_at IS NOT NULL
+                    THEN GREATEST(0, :now - s.hollow_entered_at)
+                    ELSE 0
+                END AS time_in_hollow_sec,
+            (
+                SELECT COUNT(*)
+                FROM sl_session_bosses sb
+                WHERE sb.session_id=s.id AND sb.is_defeated=1
+            ) AS bosses_defeated,
+            (
+                SELECT COUNT(*)
+                FROM sl_death_events de
+                WHERE de.session_id=s.id AND de.boss_name IS NOT NULL
+            ) AS boss_deaths,
+            COALESCE(s.lifetime_playtime_sec, 0) +
+                CASE
+                    WHEN s.ended_at IS NULL
+                     AND s.timing_mode='manual'
+                     AND s.session_start_ts IS NOT NULL
+                    THEN GREATEST(0, :now - s.session_start_ts)
+                    ELSE 0
+                END AS session_duration_sec,
+            s.game,
+            COALESCE(s.game_mode, '') AS game_mode,
+            s.started_at AS created_at,
+            COALESCE(s.hc_score, 0) AS hc_score,
+            COALESCE(s.is_hardcore, 0) AS is_hardcore,
+            COALESCE(s.hc_completed, 0) AS hc_completed,
+            COALESCE(s.hollow_boss_kills, 0) AS hollow_boss_kills,
+            COALESCE(s.reset_count, 0) AS reset_count,
+            CASE
+                WHEN s.ended_at IS NULL AND COALESCE(s.is_archived, 0) != 2
+                THEN 1 ELSE 0
+            END AS is_live
+        FROM sl_collection_sessions s
+        JOIN web_users u ON u.id=s.user_id
+        WHERE {visibility}
+          AND {game_filter}
+          AND u.is_banned=0
+          AND (
+              COALESCE(s.is_archived, 0) != 2
+              OR s.leaderboard_submitted_at IS NOT NULL
+          )
+    """), {
+        'uid': uid,
+        'game': game,
+        'now': now,
+        'recent_ping': now - 10,
+    }).mappings().all()
+
+    # Sisyphus measures the hardest-earned victory in a run: deaths recorded
+    # while a boss was focused, provided that exact boss was later defeated.
+    # Older death events without a boss key are only matched by name when that
+    # name identifies one defeated boss in the run, avoiding duplicate-name
+    # encounters being credited to the wrong location.
+    hardest_bosses = {}
+    cleanest_bosses = {}
+    if include_boss_records:
+        boss_rows = db.execute(text(f"""
+        SELECT
+            sb.session_id,
+            sb.boss_key,
+            sb.boss_name,
+            COUNT(de.session_id) AS death_count,
+            MAX(sb.defeated_at) AS defeated_at
+        FROM sl_session_bosses sb
+        LEFT JOIN sl_death_events de
+          ON de.session_id=sb.session_id
+         AND (
+              (
+                  NULLIF(de.boss_key, '') IS NOT NULL
+                  AND BINARY de.boss_key=BINARY sb.boss_key
+              )
+              OR (
+                  NULLIF(de.boss_key, '') IS NULL
+                  AND BINARY de.boss_name=BINARY sb.boss_name
+                  AND (
+                      SELECT COUNT(*)
+                      FROM sl_session_bosses unique_boss
+                      WHERE unique_boss.session_id=sb.session_id
+                        AND unique_boss.is_defeated=1
+                        AND BINARY unique_boss.boss_name=BINARY sb.boss_name
+                  )=1
+              )
+         )
+        JOIN sl_collection_sessions s ON s.id=sb.session_id
+        JOIN web_users u ON u.id=s.user_id
+        WHERE sb.is_defeated=1
+          AND {visibility}
+          AND {game_filter}
+          AND u.is_banned=0
+          AND (
+              COALESCE(s.is_archived, 0) != 2
+              OR s.leaderboard_submitted_at IS NOT NULL
+          )
+        GROUP BY sb.session_id, sb.boss_key, sb.boss_name
+        """), {
+            'uid': uid,
+            'game': game,
+        }).mappings().all()
+        for boss_row in boss_rows:
+            candidate = dict(boss_row)
+            session_id = candidate['session_id']
+            current = hardest_bosses.get(session_id)
+            if current is None or int(candidate['death_count'] or 0) > int(
+                current['death_count'] or 0
+            ):
+                hardest_bosses[session_id] = candidate
+            cleanest = cleanest_bosses.get(session_id)
+            if cleanest is None or int(candidate['death_count'] or 0) < int(
+                cleanest['death_count'] or 0
+            ):
+                cleanest_bosses[session_id] = candidate
+
+    entries = []
+    for raw in rows:
+        row = dict(raw)
+        row['game_mode'] = (
+            'err'
+            if row.get('game') == 'err' or row.get('game_mode') == 'err'
+            else (row.get('game_mode') or 'vanilla')
+        )
+        bosses = int(row.get('bosses_defeated') or 0)
+        boss_deaths = int(row.get('boss_deaths') or 0)
+        deaths_for_rate = boss_deaths
+        if deaths_for_rate <= 0:
+            deaths_for_rate = int(row.get('session_deaths') or 0)
+        row['true_death_rate'] = (
+            round(deaths_for_rate / bosses, 1) if bosses > 0 else None
+        )
+        row['is_live'] = bool(row.get('is_live'))
+        row['is_hardcore'] = bool(row.get('is_hardcore'))
+        row['hc_completed'] = bool(row.get('hc_completed'))
+        hardest = hardest_bosses.get(row['session_id']) or {}
+        row['hardest_boss_deaths'] = int(hardest.get('death_count') or 0)
+        row['hardest_boss_name'] = hardest.get('boss_name') or ''
+        row['hardest_boss_key'] = hardest.get('boss_key') or ''
+        cleanest = cleanest_bosses.get(row['session_id']) or {}
+        row['cleanest_boss_deaths'] = int(cleanest.get('death_count') or 0)
+        row['cleanest_boss_name'] = cleanest.get('boss_name') or ''
+        row['cleanest_boss_key'] = cleanest.get('boss_key') or ''
+        entries.append(row)
+    return entries
+
+
+def _sl_rank_session_rows(rows, category, scope):
+    """Filter, rank, and de-duplicate run-level leaderboard rows."""
+    specs = {
+        'longest_life': ('longest_life_sec', True),
+        'true_grit': ('true_death_rate', False),
+        'death_machine': ('session_deaths', True),
+        'hollow_lord': ('time_in_hollow_sec', True),
+        'hollow_depth': ('hollow_streak', True),
+        'boss_slayer': ('bosses_defeated', True),
+        'glass_cannon': ('true_death_rate', True),
+        'from_hollow_rising': ('hollow_boss_kills', True),
+        'sisyphus': ('hardest_boss_deaths', True),
+        'clean_victory': ('cleanest_boss_deaths', False),
+        'hc_score': ('hc_score', True),
+    }
+    key, descending = specs.get(category, specs['longest_life'])
+
+    def qualifies(row):
+        if category == 'true_grit':
+            return (
+                row['session_deaths'] >= 5
+                and row['bosses_defeated'] > 0
+                and row['true_death_rate'] is not None
+            )
+        if category == 'death_machine':
+            return row['session_deaths'] >= 1
+        if category in {'hollow_lord', 'hollow_depth'}:
+            return row['session_deaths'] >= 1 and row[key] > 0
+        if category == 'boss_slayer':
+            return row['bosses_defeated'] >= 1
+        if category == 'glass_cannon':
+            return (
+                row['session_deaths'] >= 5
+                and row['bosses_defeated'] >= 5
+                and row['true_death_rate'] is not None
+            )
+        if category == 'from_hollow_rising':
+            return row['hollow_boss_kills'] > 0
+        if category == 'sisyphus':
+            return (
+                row['hardest_boss_deaths'] > 0
+                and bool(row['hardest_boss_name'])
+            )
+        if category == 'clean_victory':
+            return bool(row['cleanest_boss_name'])
+        if category == 'hc_score':
+            return row['is_hardcore']
+        return True
+
+    ranked = [row for row in rows if qualifies(row)]
+    if category == 'clean_victory':
+        ranked.sort(key=lambda row: (
+            int(row['cleanest_boss_deaths'] or 0),
+            -int(row['bosses_defeated'] or 0),
+            -(row['created_at'] or 0),
+        ))
+    else:
+        ranked.sort(
+            key=lambda row: (
+                row[key] is not None,
+                row[key] if row[key] is not None else 0,
+                row['bosses_defeated'],
+                row['created_at'] or 0,
+            ),
+            reverse=descending,
+        )
+
+    # Community rankings show each player's best current or completed run.
+    if scope != 'personal':
+        seen = set()
+        best = []
+        for row in ranked:
+            if row['user_id'] in seen:
+                continue
+            seen.add(row['user_id'])
+            best.append(row)
+        ranked = best
+    return ranked[:50 if scope == 'personal' else 100]
+
+
 @require_http_methods(['GET'])
-def api_sl_leaderboards(request):
+def _api_sl_leaderboards_snapshot(request):
     """
     GET /api/soulslike/leaderboards/
     ?category=longest_life&game=elden_ring&scope=community|personal
-    ?api_key=ql_xxx  (desktop app auth)
+    Desktop authentication uses the X-Listener-Key header. Credentials in URL
+    query strings are intentionally rejected because URLs are commonly logged.
 
     Per-session categories (from sl_leaderboard_entries):
       longest_life, true_grit, death_machine, hollow_lord, hollow_depth, boss_slayer
@@ -3173,7 +4461,7 @@ def api_sl_leaderboards(request):
     # Resolve uid from web session OR API key (desktop app)
     uid = request.session.get('web_user_id') if hasattr(request, 'session') else None
     if not uid:
-        ak = request.headers.get('X-Listener-Key', '') or request.GET.get('api_key', '')
+        ak = request.headers.get('X-Listener-Key', '').strip()
         if ak.startswith('ql_'):
             with get_db_session() as _db:
                 _u = _db.execute(text(
@@ -3521,6 +4809,376 @@ def api_sl_leaderboards(request):
     ], 'category': category, 'game': game, 'scope': scope})
 
 
+@require_http_methods(['GET'])
+def api_sl_leaderboards(request):
+    """Return live personal or public SoulsLike run rankings.
+
+    Active runs are ranked from their authoritative tracking rows. Completed
+    runs remain in the same result, so ending a run freezes its final values
+    instead of creating a separate leaderboard-only copy.
+    """
+    category = request.GET.get('category', 'longest_life')[:30]
+    game = request.GET.get('game', 'all')[:32]
+    scope = request.GET.get('scope', 'community')[:20]
+    if game not in {'all', 'elden_ring', 'err'}:
+        game = 'all'
+    if scope not in {'personal', 'community'}:
+        scope = 'community'
+
+    uid = _owner_uid_from_request(request)
+    if scope == 'personal' and not uid:
+        return JsonResponse({'error': 'QuestLog account required'}, status=401)
+
+    def fmt(seconds):
+        seconds = int(seconds or 0)
+        hours = seconds // 3600
+        minutes = (seconds % 3600) // 60
+        remainder = seconds % 60
+        return f'{hours:02d}:{minutes:02d}:{remainder:02d}'
+
+    categories = [
+        {'id': 'longest_life', 'name': 'Iron Tarnished', 'desc': 'Longest single life before dying', 'type': 'session', 'min_deaths': 0},
+        {'id': 'true_grit', 'name': 'True Grit', 'desc': 'Lowest Deaths/Boss (min 5 deaths)', 'type': 'session', 'min_deaths': 5},
+        {'id': 'death_machine', 'name': 'Death Machine', 'desc': 'Most deaths in a single run', 'type': 'session', 'min_deaths': 1},
+        {'id': 'hollow_lord', 'name': 'Hollow Lord', 'desc': 'Most time spent in HOLLOW state', 'type': 'session', 'min_deaths': 1},
+        {'id': 'hollow_depth', 'name': 'Hollow Depth', 'desc': 'Most times gone hollow in a single run', 'type': 'session', 'min_deaths': 1},
+        {'id': 'boss_slayer', 'name': 'Boss Slayer', 'desc': 'Most bosses defeated in a single run', 'type': 'session', 'min_deaths': 1},
+        {'id': 'glass_cannon', 'name': 'Glass Cannon', 'desc': 'Highest Deaths/Boss with 5+ bosses killed', 'type': 'session', 'min_deaths': 5},
+        {'id': 'from_hollow_rising', 'name': 'From Hollow, Rising', 'desc': 'Most boss kills while in HOLLOW state', 'type': 'session', 'min_deaths': 1},
+        {'id': 'clean_victory', 'name': 'Clean Victory', 'desc': 'Fewest deaths to one boss before defeating it', 'type': 'session', 'min_deaths': 0},
+        {'id': 'tarnished_legend', 'name': 'Tarnished Legend', 'desc': 'Most bosses killed across all runs', 'type': 'lifetime', 'min_deaths': 0},
+        {'id': 'undying', 'name': 'Undying', 'desc': 'Most completed runs with 0 deaths', 'type': 'lifetime', 'min_deaths': 0},
+        {'id': 'veteran', 'name': 'Veteran', 'desc': 'Most completed runs total', 'type': 'lifetime', 'min_deaths': 0},
+        {'id': 'the_grind', 'name': 'The Grind', 'desc': 'Most total hours played across all runs', 'type': 'lifetime', 'min_deaths': 0},
+        {'id': 'sisyphus', 'name': 'Sisyphus', 'desc': 'Most deaths to one boss before defeating it', 'type': 'session', 'min_deaths': 1},
+        {'id': 'hc_score', 'name': 'HC Score', 'desc': 'Highest point score in Hardcore mode', 'type': 'hardcore', 'min_deaths': 0},
+        {'id': 'hc_completions', 'name': 'HC Completions', 'desc': 'Fastest full clear with 0 deaths in Hardcore mode', 'type': 'hardcore', 'min_deaths': 0},
+        {'id': 'hc_perma', 'name': 'Perma Deaths', 'desc': 'Most Hardcore permadeaths', 'type': 'hardcore', 'min_deaths': 1},
+    ]
+    if request.GET.get('list') == '1':
+        return JsonResponse({'categories': categories})
+    valid_categories = {item['id'] for item in categories}
+    if category not in valid_categories:
+        category = 'longest_life'
+
+    with get_db_session() as db:
+        run_rows = _sl_leaderboard_session_rows(
+            db,
+            game,
+            scope,
+            uid,
+            include_boss_records=category in {'sisyphus', 'clean_victory'},
+        )
+
+    active_count = sum(1 for row in run_rows if row['is_live'])
+
+    def response(entries):
+        for index, entry in enumerate(entries):
+            entry['rank'] = index + 1
+        return JsonResponse({
+            'entries': entries,
+            'category': category,
+            'game': game,
+            'scope': scope,
+            'active_count': active_count,
+            'live': True,
+            'refresh_after': 10,
+        })
+
+    def session_payload(row):
+        return {
+            'username': row['username'],
+            'profile_url': f"/u/{row['username']}/",
+            'run_url': f"/soulslike/runs/{row['session_token']}/",
+            'build_name': row.get('build_name') or '',
+            'build_url': (
+                '/soulslike/builder/?view='
+                f"{row['build_share_token']}&game="
+                f"{'err' if row['game_mode'] == 'err' else 'elden_ring'}"
+                if row.get('build_share_token') else ''
+            ),
+            'session_deaths': int(row['session_deaths'] or 0),
+            'survival_fmt': fmt(row['total_survival_sec']),
+            'longest_life_fmt': fmt(row['longest_life_sec']),
+            'true_death_rate': row['true_death_rate'],
+            'hollow_streak': int(row['hollow_streak'] or 0),
+            'hollow_time_fmt': fmt(row['time_in_hollow_sec']),
+            'bosses_defeated': int(row['bosses_defeated'] or 0),
+            'session_dur_fmt': fmt(row['session_duration_sec']),
+            'game': row['game'],
+            'game_mode': row['game_mode'],
+            'created_at': row['created_at'],
+            'hc_score': int(row['hc_score'] or 0),
+            'is_hardcore': bool(row['is_hardcore']),
+            'hc_completed': bool(row['hc_completed']),
+            'is_live': bool(row['is_live']),
+        }
+
+    if category in {
+        'glass_cannon', 'from_hollow_rising', 'sisyphus', 'clean_victory'
+    }:
+        ranked = _sl_rank_session_rows(run_rows, category, scope)
+        entries = []
+        for row in ranked:
+            entry = session_payload(row)
+            if category == 'glass_cannon':
+                entry.update({
+                    'value': row['true_death_rate'],
+                    'value_fmt': f"{row['true_death_rate']}/boss",
+                    'label': 'Deaths/Boss',
+                })
+            elif category == 'from_hollow_rising':
+                value = int(row['hollow_boss_kills'] or 0)
+                entry.update({
+                    'value': value,
+                    'value_fmt': str(value),
+                    'bosses_total': int(row['bosses_defeated'] or 0),
+                    'label': 'Bosses Killed While Hollow',
+                })
+            elif category == 'sisyphus':
+                value = int(row['hardest_boss_deaths'] or 0)
+                entry.update({
+                    'value': value,
+                    'value_fmt': str(value),
+                    'boss_name': row['hardest_boss_name'],
+                    'boss_key': row['hardest_boss_key'],
+                    'label': 'Deaths Before Victory',
+                })
+            else:
+                value = int(row['cleanest_boss_deaths'] or 0)
+                entry.update({
+                    'value': value,
+                    'value_fmt': str(value),
+                    'boss_name': row['cleanest_boss_name'],
+                    'boss_key': row['cleanest_boss_key'],
+                    'label': 'Deaths Before Victory',
+                })
+            entries.append(entry)
+        return response(entries)
+
+    lifetime_categories = {
+        'tarnished_legend', 'undying', 'veteran', 'the_grind',
+        'hc_perma', 'hc_completions',
+    }
+    if category in lifetime_categories:
+        grouped = {}
+        for row in run_rows:
+            player = grouped.setdefault(row['user_id'], {
+                'username': row['username'],
+                'rows': [],
+                'is_live': False,
+            })
+            player['rows'].append(row)
+            player['is_live'] = player['is_live'] or row['is_live']
+
+        entries = []
+        for player in grouped.values():
+            rows = player['rows']
+            completed = [row for row in rows if not row['is_live']]
+            representative = next(
+                (row for row in rows if row['is_live']),
+                rows[0],
+            )
+            base = {
+                'username': player['username'],
+                'profile_url': f"/u/{player['username']}/",
+                'run_url': (
+                    f"/soulslike/runs/{representative['session_token']}/"
+                ),
+                'build_name': representative.get('build_name') or '',
+                'build_url': (
+                    '/soulslike/builder/?view='
+                    f"{representative['build_share_token']}&game="
+                    f"{'err' if representative['game_mode'] == 'err' else 'elden_ring'}"
+                    if representative.get('build_share_token') else ''
+                ),
+                'is_live': bool(player['is_live']),
+                'game_modes': sorted({
+                    'err' if row['game_mode'] == 'err' else 'elden_ring'
+                    for row in rows
+                }),
+            }
+            if category == 'tarnished_legend':
+                value = sum(int(row['bosses_defeated'] or 0) for row in rows)
+                if value:
+                    entries.append({
+                        **base,
+                        'value': value,
+                        'value_fmt': str(value),
+                        'run_count': len(rows),
+                        'label': 'Total Bosses Killed',
+                    })
+            elif category == 'undying':
+                value = sum(
+                    1 for row in completed if row['session_deaths'] == 0
+                )
+                if value:
+                    entries.append({
+                        **base,
+                        'is_live': False,
+                        'value': value,
+                        'value_fmt': str(value),
+                        'label': 'Deathless Runs',
+                    })
+            elif category == 'veteran':
+                value = len(completed)
+                if value:
+                    entries.append({
+                        **base,
+                        'is_live': False,
+                        'value': value,
+                        'value_fmt': str(value),
+                        'total_deaths': sum(
+                            int(row['session_deaths'] or 0)
+                            for row in completed
+                        ),
+                        'label': 'Completed Runs',
+                    })
+            elif category == 'the_grind':
+                value = sum(
+                    int(row['session_duration_sec'] or 0) for row in rows
+                )
+                if value:
+                    entries.append({
+                        **base,
+                        'value': value,
+                        'value_fmt': fmt(value),
+                        'run_count': len(rows),
+                        'label': 'Total Time Played',
+                    })
+            elif category == 'hc_perma':
+                eligible = [
+                    row for row in completed
+                    if row['is_hardcore'] and row['session_deaths'] >= 1
+                ]
+                value = len(eligible)
+                if value:
+                    entries.append({
+                        **base,
+                        'is_live': False,
+                        'value': value,
+                        'value_fmt': str(value),
+                        'total_hc_score': sum(
+                            int(row['hc_score'] or 0) for row in eligible
+                        ),
+                        'label': 'Perma-Deaths',
+                    })
+            elif category == 'hc_completions':
+                eligible = [
+                    row for row in completed
+                    if row['is_hardcore']
+                    and row['hc_completed']
+                    and row['session_deaths'] == 0
+                ]
+                if eligible:
+                    best = min(
+                        eligible,
+                        key=lambda row: int(row['session_duration_sec'] or 0),
+                    )
+                    value = int(best['session_duration_sec'] or 0)
+                    entries.append({
+                        **base,
+                        'is_live': False,
+                        'value': value,
+                        'value_fmt': fmt(value),
+                        'session_dur_fmt': fmt(value),
+                        'total_clears': len(eligible),
+                        'hc_score': max(
+                            int(row['hc_score'] or 0) for row in eligible
+                        ),
+                        'label': 'Best Clear Time',
+                    })
+
+        entries.sort(
+            key=lambda entry: entry['value'],
+            reverse=category != 'hc_completions',
+        )
+        limit = 50 if scope == 'personal' else 100
+        return response(entries[:limit])
+
+    ranked = _sl_rank_session_rows(run_rows, category, scope)
+    return response([session_payload(row) for row in ranked])
+
+
+def _linked_run_build_action(
+    db, *, build_id, owner_user_id, game, game_mode, is_owner, build_name='',
+):
+    """Resolve an editable owner link or public read-only build link."""
+    build_id = safe_int(build_id, None, 1)
+    build_name = sanitize_text(str(build_name or '')[:200])
+    if not build_id and not build_name:
+        return None
+
+    if game == 'nrftw':
+        row = db.execute(text("""
+            SELECT share_token, is_public, NULL AS total_level, playstyle_tag
+            FROM sl_builds_v2
+            WHERE user_id=:owner_user_id
+              AND game_key='no_rest_for_the_wicked'
+              AND (id=:build_id OR name=:build_name)
+            ORDER BY (id=:build_id) DESC, updated_at DESC
+            LIMIT 1
+        """), {
+            'build_id': build_id,
+            'build_name': build_name,
+            'owner_user_id': owner_user_id,
+        }).mappings().first()
+        builder_path = '/soulslike/builder/'
+        builder_game = 'nrftw'
+    elif game == 'mortal_shell_2':
+        row = db.execute(text("""
+            SELECT share_token, is_public, NULL AS total_level,
+                   NULL AS playstyle_tag
+            FROM ms2_builds
+            WHERE user_id=:owner_user_id
+              AND (id=:build_id OR name=:build_name)
+            ORDER BY (id=:build_id) DESC, updated_at DESC
+            LIMIT 1
+        """), {
+            'build_id': build_id,
+            'build_name': build_name,
+            'owner_user_id': owner_user_id,
+        }).mappings().first()
+        builder_path = '/soulslike/builder/'
+        builder_game = 'mortal_shell_2'
+    else:
+        table_name = 'sl_err_builds' if game_mode == 'err' else 'sl_er_builds'
+        row = db.execute(text(f"""
+            SELECT share_token, is_public, total_level, playstyle_tag
+            FROM {table_name}
+            WHERE user_id=:owner_user_id
+              AND (id=:build_id OR BINARY name=BINARY :build_name)
+            ORDER BY (id=:build_id) DESC, updated_at DESC
+            LIMIT 1
+        """), {
+            'build_id': build_id,
+            'build_name': build_name,
+            'owner_user_id': owner_user_id,
+        }).mappings().first()
+        builder_path = '/soulslike/builder/'
+        builder_game = 'err' if game_mode == 'err' else 'elden_ring'
+
+    if not row or not row.get('share_token'):
+        return None
+    if not is_owner and not bool(row.get('is_public')):
+        return None
+
+    mode = 'load' if is_owner else 'view'
+    suffix = '' if is_owner else '#build-community'
+    return {
+        'url': (
+            f"{builder_path}?{mode}={row['share_token']}"
+            f"&game={builder_game}{suffix}"
+        ),
+        'label': 'Open Build' if is_owner else 'View Community Build',
+        'is_owner_path': bool(is_owner),
+        'level': row.get('total_level'),
+        'playstyle': row.get('playstyle_tag') or '',
+        'share_token': row['share_token'],
+        'builder_game': builder_game,
+    }
+
+
 @add_web_user_context
 def sl_run_detail(request, token):
     """Run detail - owner sees full controls; public runs visible to anyone; private = 404 for non-owners."""
@@ -3534,10 +5192,10 @@ def sl_run_detail(request, token):
                    s.is_hardcore, s.hc_score, s.hc_completed, s.is_public,
                    u.username, u.avatar_url, u.is_live, u.live_platform,
                    u.twitch_username, u.youtube_channel_id, u.is_banned, u.live_url,
-                   s.session_start_ts, s.leaderboard_submitted_at
+                   s.session_start_ts, s.leaderboard_submitted_at, s.build_id
             FROM sl_collection_sessions s
             JOIN web_users u ON u.id = s.user_id
-            WHERE s.session_token=:tok
+            WHERE s.session_token=:tok AND COALESCE(s.is_archived, 0) != 2
         """), {'tok': token}).fetchone()
         if not session:
             raise Http404
@@ -3554,6 +5212,34 @@ def sl_run_detail(request, token):
         sid       = session[0]
         is_active = session[5] is None
         summary   = None
+        linked_build_action = _linked_run_build_action(
+            db,
+            build_id=session[32],
+            build_name=session[1],
+            owner_user_id=session[8],
+            game=session[2],
+            game_mode=session[10] or 'vanilla',
+            is_owner=is_owner,
+        )
+
+        pulse = db.execute(text("""
+            SELECT COUNT(DISTINCT user_id),
+                   SUM(CASE WHEN is_public=1 THEN 1 ELSE 0 END)
+            FROM sl_collection_sessions
+            WHERE COALESCE(is_archived, 0) != 2
+        """)).fetchone()
+        social_pulse = {
+            'tracker_count': int((pulse[0] if pulse else 0) or 0),
+            'public_run_count': int((pulse[1] if pulse else 0) or 0),
+        }
+        session_debrief = (
+            latest_owned_play_session_debrief(db, uid, token)
+            if is_owner else None
+        )
+        ms2_reference_ready = True
+        if session[2] == 'mortal_shell_2':
+            from .mortal_shell_2_releases import integration_status
+            ms2_reference_ready = integration_status()['reference_ready']
 
         # Owner streaming info
         owner_is_live     = bool(session[24])
@@ -3645,6 +5331,530 @@ def sl_run_detail(request, token):
         'stream_url':      stream_url,
         'summary':         summary,
         'leaderboard_submitted': bool(session[31]),
+        'social_pulse':    social_pulse,
+        'session_debrief': session_debrief,
+        'linked_build_action': linked_build_action,
+        'ms2_reference_ready': ms2_reference_ready,
+    })
+
+
+@api_login_required
+@require_http_methods(['GET'])
+def api_sl_boss_walls(request):
+    """Owner-only boss pressure, session, and build-revision evidence."""
+    run_token = (request.GET.get('run') or '').strip()[:64]
+    if not run_token:
+        return JsonResponse({
+            'error': 'run is required',
+            'schema_version': 'soulslike.boss-wall.v1',
+        }, status=400)
+    with get_db_session() as db:
+        result = load_owned_boss_wall_analysis(
+            db, request.web_user.id, run_token,
+        )
+    if not result:
+        return JsonResponse({
+            'error': 'run_not_found',
+            'message': 'That owned supported SoulsLike run was not found.',
+            'schema_version': 'soulslike.boss-wall.v1',
+        }, status=404)
+    return JsonResponse(result)
+
+
+@web_login_required
+@add_web_user_context
+def sl_boss_wall_intelligence(request, token):
+    """Member-facing boss-wall analysis for one supported journey."""
+    from django.http import Http404
+
+    with get_db_session() as db:
+        analysis = load_owned_boss_wall_analysis(
+            db, request.web_user.id, token,
+        )
+        linked_build = None
+        if analysis:
+            linked_build = _linked_run_build_action(
+                db,
+                build_id=analysis.get('build_id'),
+                owner_user_id=request.web_user.id,
+                game=analysis.get('game'),
+                game_mode=analysis.get('game_mode'),
+                is_owner=True,
+                build_name=analysis.get('build_name'),
+            )
+    if not analysis:
+        raise Http404
+
+    if linked_build and linked_build.get('builder_game') in {'elden_ring', 'err'}:
+        for boss in (analysis.get('walls') or []) + (analysis.get('conquered') or []):
+            boss_key = str(boss.get('boss_key') or '').strip()
+            if not boss_key:
+                continue
+            boss['matchup_url'] = (
+                reverse(
+                    'questlog_web_soulslike_boss_detail',
+                    kwargs={'boss_key': boss_key},
+                )
+                + f"?game={linked_build['builder_game']}"
+                + f"&build={linked_build['share_token']}"
+                + '#against-build'
+            )
+            boss['matchup_build_name'] = (
+                analysis.get('build_name')
+                or (analysis.get('build') or {}).get('name')
+                or 'run build'
+            )
+
+    seen = set()
+    for boss in (analysis.get('walls') or []) + (analysis.get('conquered') or []):
+        if boss['identity'] in seen:
+            continue
+        seen.add(boss['identity'])
+        defeated_at = int(boss.get('defeated_at') or 0)
+        boss['defeated_label'] = (
+            time.strftime('%b %d, %Y at %I:%M %p', time.localtime(defeated_at))
+            if defeated_at else None
+        )
+        for session in boss.get('sessions') or []:
+            started_at = int(session.get('started_at') or 0)
+            session['started_label'] = (
+                time.strftime('%b %d at %I:%M %p', time.localtime(started_at))
+                if started_at else 'Unknown session'
+            )
+
+    return render(request, 'questlog_web/sl_boss_wall_intelligence.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_intelligence',
+        'run_token': token,
+        'intelligence_active': 'boss-walls',
+        'intelligence_game_scope': (
+            'nrftw' if analysis.get('game') == 'nrftw'
+            else 'mortal_shell_2' if analysis.get('game') == 'mortal_shell_2'
+            else 'err' if analysis.get('game_mode') == 'err'
+            else 'elden_ring'
+        ),
+        'analysis': analysis,
+    })
+
+
+@api_login_required
+@require_http_methods(['GET'])
+def api_sl_run_comparison(request):
+    """Owner-only ended/current or ended/ended deterministic comparison."""
+    left_token = (request.GET.get('left') or '').strip()[:64]
+    right_token = (request.GET.get('right') or '').strip()[:64]
+    if not left_token or not right_token:
+        return JsonResponse({
+            'error': 'left and right run tokens are required',
+            'schema_version': INTELLIGENCE_SCHEMA_VERSION,
+        }, status=400)
+    with get_db_session() as db:
+        comparison, error = compare_owned_runs(
+            db, request.web_user.id, left_token, right_token,
+        )
+    if error:
+        statuses = {
+            'run_not_found': 404,
+            'same_run': 400,
+            'both_runs_active': 400,
+            'game_mode_mismatch': 400,
+        }
+        messages = {
+            'run_not_found': 'One or both runs were not found.',
+            'same_run': 'Choose two different runs.',
+            'both_runs_active': (
+                'Compare a current run with an ended run, not another current run.'
+            ),
+            'game_mode_mismatch': (
+                'Compare Elden Ring with Elden Ring, or Reforged with Reforged.'
+            ),
+        }
+        return JsonResponse({
+            'error': error,
+            'message': messages.get(error, 'Comparison is unavailable.'),
+            'schema_version': INTELLIGENCE_SCHEMA_VERSION,
+        }, status=statuses.get(error, 400))
+    return JsonResponse(comparison)
+
+
+@api_login_required
+@require_http_methods(['GET'])
+def api_sl_play_sessions(request):
+    """Owner-only durable sitting history for one SoulsLike run."""
+    run_token = (request.GET.get('run') or '').strip()[:64]
+    if not run_token:
+        return JsonResponse({
+            'error': 'run is required',
+            'schema_version': 'soulslike.play-session-history.v1',
+        }, status=400)
+    with get_db_session() as db:
+        sessions = load_owned_play_sessions(
+            db, request.web_user.id, run_token,
+        )
+        debrief = latest_owned_play_session_debrief(
+            db, request.web_user.id, run_token,
+        )
+    return JsonResponse({
+        'schema_version': 'soulslike.play-session-history.v1',
+        'run_token': run_token,
+        'sessions': sessions,
+        'latest_debrief_schema_version': DEBRIEF_SCHEMA_VERSION,
+        'latest_debrief': debrief,
+    })
+
+
+@api_login_required
+@require_http_methods(['GET'])
+def api_sl_play_session_comparison(request):
+    """Owner-only comparison of two sittings inside the same run."""
+    left_id = (request.GET.get('left') or '').strip()[:32]
+    right_id = (request.GET.get('right') or '').strip()[:32]
+    with get_db_session() as db:
+        comparison, error = compare_owned_play_sessions(
+            db, request.web_user.id, left_id, right_id,
+        )
+    if error:
+        statuses = {
+            'session_not_found': 404,
+            'same_session': 400,
+            'run_mismatch': 400,
+            'sessions_required': 400,
+        }
+        messages = {
+            'session_not_found': 'One or both play sessions were not found.',
+            'same_session': 'Choose two different play sessions.',
+            'run_mismatch': 'Compare play sessions from the same run.',
+            'sessions_required': 'left and right play-session IDs are required.',
+        }
+        return JsonResponse({
+            'error': error,
+            'message': messages.get(error, 'Session comparison is unavailable.'),
+            'schema_version': PLAY_SESSION_SCHEMA_VERSION,
+        }, status=statuses.get(error, 400))
+    return JsonResponse(comparison)
+
+
+@web_login_required
+@add_web_user_context
+def sl_play_session_comparison(request, token):
+    """Compare the latest sitting with the previous one by default."""
+    from django.http import Http404
+
+    with get_db_session() as db:
+        sessions = load_owned_play_sessions(db, request.web_user.id, token)
+        run_row = db.execute(text("""
+            SELECT build_name, game, game_mode FROM sl_collection_sessions
+            WHERE session_token=:token AND user_id=:user_id
+              AND COALESCE(is_archived,0) != 2 LIMIT 1
+        """), {
+            'token': token, 'user_id': request.web_user.id,
+        }).mappings().first()
+        if not run_row:
+            raise Http404
+        run_name = (
+            sessions[0]['run_name'] if sessions
+            else run_row.get('build_name') or 'Untitled run'
+        )
+
+        left_id = (request.GET.get('left') or '').strip()[:32]
+        right_id = (request.GET.get('right') or '').strip()[:32]
+        if not left_id and len(sessions) >= 2:
+            left_id = sessions[1]['id']
+        if not right_id and sessions:
+            right_id = sessions[0]['id']
+
+        comparison = None
+        comparison_error = None
+        if left_id and right_id:
+            comparison, comparison_error = compare_owned_play_sessions(
+                db, request.web_user.id, left_id, right_id,
+            )
+
+    for item in sessions:
+        item['started_label'] = time.strftime(
+            '%b %d, %Y at %I:%M %p', time.localtime(item['started_at']),
+        )
+    if comparison:
+        comparison['sessions'] = [comparison['left'], comparison['right']]
+        for item in comparison['sessions']:
+            item['started_label'] = time.strftime(
+                '%b %d, %Y at %I:%M %p', time.localtime(item['started_at']),
+            )
+        duration_metrics = {
+            'average_recorded_survival_seconds', 'longest_life_seconds',
+        }
+        for delta in comparison['deltas']:
+            if not delta.get('available'):
+                continue
+            if delta['metric'] in duration_metrics:
+                delta['left_label'] = _fmt_time(delta['left'])
+                delta['right_label'] = _fmt_time(delta['right'])
+            else:
+                delta['left_label'] = f"{delta['left']:g}"
+                delta['right_label'] = f"{delta['right']:g}"
+            percent = delta.get('percent_change')
+            delta['percent_label'] = (
+                f"{abs(percent):g}% {'lower' if percent < 0 else 'higher'}"
+                if percent else 'No change'
+            )
+
+    return render(request, 'questlog_web/sl_play_session_comparison.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_intelligence',
+        'run_token': token,
+        'intelligence_active': 'sessions',
+        'intelligence_game_scope': (
+            'nrftw' if run_row.get('game') == 'nrftw'
+            else 'mortal_shell_2' if run_row.get('game') == 'mortal_shell_2'
+            else 'err' if run_row.get('game_mode') == 'err'
+            else 'elden_ring'
+        ),
+        'run_name': run_name,
+        'sessions': sessions,
+        'left_id': left_id,
+        'right_id': right_id,
+        'comparison': comparison,
+        'comparison_error': comparison_error,
+        'schema_version': PLAY_SESSION_SCHEMA_VERSION,
+    })
+
+
+@web_login_required
+@add_web_user_context
+def sl_run_comparison(request, token):
+    """Member-facing first slice of the QuestLog Intelligence layer."""
+    from django.http import Http404
+
+    uid = request.web_user.id
+    right_token = (request.GET.get('against') or '').strip()[:64]
+    with get_db_session() as db:
+        anchor, candidates = comparable_owned_runs(db, uid, token)
+        if not anchor:
+            raise Http404
+        comparison = None
+        comparison_error = None
+        if right_token:
+            comparison, comparison_error = compare_owned_runs(
+                db, uid, token, right_token,
+            )
+
+    if comparison:
+        comparison['runs'] = [comparison['left'], comparison['right']]
+        for side in ('left', 'right'):
+            run = comparison[side]
+            started = int(run.get('started_at') or 0)
+            run['started_label'] = time.strftime(
+                '%b %d, %Y', time.localtime(started),
+            ) if started else 'Date unavailable'
+        for delta in comparison['deltas']:
+            if not delta.get('available'):
+                continue
+            if delta.get('unit') == 'seconds':
+                delta['left_label'] = _fmt_time(delta['left'])
+                delta['right_label'] = _fmt_time(delta['right'])
+                delta['change_label'] = _fmt_time(abs(delta['change']))
+            else:
+                delta['left_label'] = str(delta['left'])
+                delta['right_label'] = str(delta['right'])
+                delta['change_label'] = str(abs(delta['change']))
+            percent = delta.get('percent_change')
+            delta['has_percent'] = percent is not None
+            if percent is not None:
+                if percent < 0:
+                    delta['percent_label'] = f'{abs(percent):g}% lower'
+                elif percent > 0:
+                    delta['percent_label'] = f'{percent:g}% higher'
+                else:
+                    delta['percent_label'] = '0%'
+
+    for candidate in candidates:
+        try:
+            started = int(candidate.get('started_at') or 0)
+        except (TypeError, ValueError):
+            started = 0
+        candidate['started_label'] = time.strftime(
+            '%b %d, %Y', time.localtime(started),
+        ) if started else 'Date unavailable'
+        candidate['deaths'] = int(candidate.get('deaths') or 0)
+
+    anchor_game_scope = (
+        'nrftw' if anchor.get('game') == 'nrftw'
+        else 'mortal_shell_2' if anchor.get('game') == 'mortal_shell_2'
+        else 'err' if anchor.get('game_mode') == 'err'
+        else 'elden_ring'
+    )
+    return render(request, 'questlog_web/sl_run_comparison.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_intelligence',
+        'anchor_token': token,
+        'intelligence_run_token': token,
+        'intelligence_active': 'journey',
+        'intelligence_game_scope': anchor_game_scope,
+        'anchor_name': anchor.get('build_name') or 'Completed run',
+        'anchor_game_scope': anchor_game_scope,
+        'candidates': candidates,
+        'selected_token': right_token,
+        'comparison': comparison,
+        'comparison_error': comparison_error,
+        'schema_version': INTELLIGENCE_SCHEMA_VERSION,
+    })
+
+
+@api_login_required
+@require_http_methods(['GET'])
+def api_sl_run_trends(request):
+    """Versioned owner-only longitudinal SoulsLike journey metrics."""
+    requested_game = (request.GET.get('game') or '').strip().lower()
+    requested_mode = (request.GET.get('game_mode') or '').strip().lower()
+    if requested_game == 'nrftw':
+        game, game_mode = 'nrftw', 'early_access'
+    elif requested_game == 'mortal_shell_2':
+        game, game_mode = 'mortal_shell_2', 'retail'
+    else:
+        game = 'elden_ring'
+        game_mode = (
+            'err' if requested_game == 'err' or requested_mode == 'err'
+            else 'vanilla'
+        )
+    window = safe_int(request.GET.get('window'), 10, 2, 20)
+    with get_db_session() as db:
+        result = owned_run_trends(
+            db, request.web_user.id, game=game, game_mode=game_mode,
+            window=window,
+        )
+    return JsonResponse(result)
+
+
+@web_login_required
+@add_web_user_context
+def sl_intelligence(request):
+    """Longitudinal QuestLog Intelligence dashboard for SoulsLike owners."""
+    requested_game = (request.GET.get('game') or '').strip().lower()
+    requested_mode = (request.GET.get('game_mode') or '').strip().lower()
+    intelligence_view = (
+        'revisions' if request.GET.get('view') == 'revisions' else 'journey'
+    )
+    window = safe_int(request.GET.get('window'), 10, 2, 20)
+    with get_db_session() as db:
+        if requested_game == 'nrftw':
+            game, game_mode = 'nrftw', 'early_access'
+        elif requested_game == 'mortal_shell_2':
+            game, game_mode = 'mortal_shell_2', 'retail'
+        elif requested_game in {'elden_ring', 'err'}:
+            game = 'elden_ring'
+            game_mode = 'err' if requested_game == 'err' else 'vanilla'
+        elif requested_mode in {'vanilla', 'err'}:
+            game, game_mode = 'elden_ring', requested_mode
+        else:
+            # Open on the member's active journey when possible, regardless of
+            # which supported SoulsLike tracker created it.
+            preferred = db.execute(text("""
+                SELECT game,
+                       CASE
+                           WHEN game='nrftw' THEN 'early_access'
+                           WHEN game='mortal_shell_2' THEN 'retail'
+                           WHEN game_mode='err' THEN 'err'
+                           ELSE 'vanilla'
+                       END AS resolved_mode
+                FROM sl_collection_sessions
+                WHERE user_id=:user_id
+                  AND game IN ('elden_ring', 'nrftw', 'mortal_shell_2')
+                  AND COALESCE(is_archived, 0) != 2
+                ORDER BY CASE WHEN ended_at IS NULL THEN 0 ELSE 1 END,
+                         started_at DESC
+                LIMIT 1
+            """), {'user_id': request.web_user.id}).mappings().first()
+            game = preferred.get('game') if preferred else 'elden_ring'
+            game_mode = preferred.get('resolved_mode') if preferred else 'vanilla'
+        trends = owned_run_trends(
+            db, request.web_user.id, game=game, game_mode=game_mode,
+            window=window,
+            include_revision_detail=intelligence_view == 'revisions',
+        )
+        trends['session_run_token'] = (
+            trends['runs'][-1]['token'] if trends.get('runs') else None
+        )
+
+    trends['totals']['tracked_play_label'] = _fmt_time(
+        trends['totals']['tracked_play_seconds']
+    )
+    tracked = trends['trends']['tracked_play_seconds']
+    if tracked.get('available'):
+        tracked['average_label'] = _fmt_time(tracked['average'])
+
+    for boss in trends['repeat_bosses']:
+        boss['best_time_to_defeat_label'] = _fmt_time(
+            boss.get('best_time_to_defeat_seconds')
+        ) if boss.get('best_time_to_defeat_seconds') is not None else None
+        boss['average_time_to_defeat_label'] = _fmt_time(
+            boss.get('average_time_to_defeat_seconds')
+        ) if boss.get('average_time_to_defeat_seconds') is not None else None
+
+    for cohort in trends['build_cohorts']:
+        cohort['average_tracked_play_label'] = _fmt_time(
+            cohort.get('average_tracked_play_seconds')
+        ) if cohort.get('average_tracked_play_seconds') is not None else None
+
+    for version in trends['build_version_performance'].get('versions', []):
+        version['tracked_play_label'] = _fmt_time(
+            version.get('tracked_play_seconds')
+        ) if version.get('tracked_play_seconds') else 'Not recorded'
+    for transition in trends['build_version_performance'].get('transitions', []):
+        evidence = transition.get('evidence') or {}
+        evidence['before_tracked_play_label'] = _fmt_time(
+            evidence.get('before_tracked_play_seconds')
+        ) if evidence.get('before_tracked_play_seconds') else 'Not recorded'
+        evidence['after_tracked_play_label'] = _fmt_time(
+            evidence.get('after_tracked_play_seconds')
+        ) if evidence.get('after_tracked_play_seconds') else 'Not recorded'
+        for boss in transition.get('boss_outcomes') or []:
+            boss['after_time_to_clear_label'] = _fmt_time(
+                boss.get('after_time_to_clear_seconds')
+            ) if boss.get('after_time_to_clear_seconds') is not None else None
+
+    width, height, padding = 640, 180, 20
+    deaths = [run['metrics']['deaths'] for run in trends['runs']]
+    maximum = max(deaths or [1]) or 1
+    chart_points = []
+    for index, run in enumerate(trends['runs']):
+        x = (
+            width / 2 if len(trends['runs']) == 1
+            else padding + index * (width - padding * 2) / (len(trends['runs']) - 1)
+        )
+        y = height - padding - (run['metrics']['deaths'] / maximum) * (
+            height - padding * 2
+        )
+        run['chart_x'] = round(x, 1)
+        run['chart_y'] = round(y, 1)
+        started = int(run.get('started_at') or 0)
+        run['started_label'] = time.strftime(
+            '%b %d', time.localtime(started),
+        ) if started else 'Unknown'
+        chart_points.append(f"{run['chart_x']},{run['chart_y']}")
+    trends['death_chart_points'] = ' '.join(chart_points)
+    trends['chart_width'] = width
+    trends['chart_height'] = height
+    ms2_reference_ready = True
+    if game == 'mortal_shell_2':
+        from .mortal_shell_2_releases import integration_status
+        ms2_reference_ready = integration_status()['reference_ready']
+        if not ms2_reference_ready:
+            intelligence_view = 'journey'
+
+    return render(request, 'questlog_web/sl_intelligence.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_intelligence',
+        'trends': trends,
+        'selected_game_mode': game_mode,
+        'selected_game_scope': (
+            'nrftw' if game == 'nrftw'
+            else 'mortal_shell_2' if game == 'mortal_shell_2'
+            else 'err' if game_mode == 'err'
+            else 'elden_ring'
+        ),
+        'selected_window': window,
+        'selected_intelligence_view': intelligence_view,
+        'ms2_reference_ready': ms2_reference_ready,
     })
 
 
@@ -3790,17 +6000,13 @@ def _sl_session_create_inner(request):
     game_mode    = str(data.get('game_mode', 'vanilla'))[:32]
     if spoiler_mode not in ('blind', 'region', 'full'):
         spoiler_mode = 'region'
-    if raw_game == 'err':
-        game = 'elden_ring'
-        game_mode = 'err'
-    else:
-        game = raw_game
-        if game_mode not in ('vanilla', 'err'):
-            game_mode = 'vanilla'
+    game, game_mode = _normalize_session_game(raw_game, game_mode)
     session_type = 'run'
     timing_mode  = str(data.get('timing_mode', 'listener'))[:10]
     if timing_mode not in ('listener', 'manual'):
         timing_mode = 'listener'
+    if game == 'mortal_shell_2':
+        timing_mode = 'manual'
     is_hardcore  = 1 if data.get('is_hardcore') else 0
     items = data.get('items', [])
     now   = int(time.time())
@@ -3808,11 +6014,50 @@ def _sl_session_create_inner(request):
     build_id = safe_int(data.get('build_id'), None)
 
     with get_db_session() as db:
+        owned_build = None
+        if game == 'mortal_shell_2':
+            if not build_id:
+                return JsonResponse({
+                    'ok': False,
+                    'error': 'Save a Mortal Shell II build before starting its run.',
+                }, status=400)
+            owned_build = db.execute(text("""
+                SELECT id, name, is_public
+                FROM ms2_builds
+                WHERE id=:bid AND user_id=:uid
+                LIMIT 1
+            """), {'bid': build_id, 'uid': user_id}).mappings().first()
+        elif game == 'elden_ring':
+            if not build_id:
+                return JsonResponse({
+                    'ok': False,
+                    'error': 'Save this build before starting its run.',
+                }, status=400)
+            build_table = (
+                'sl_err_builds' if game_mode == 'err' else 'sl_er_builds'
+            )
+            owned_build = db.execute(text(f"""
+                SELECT id, name, is_public
+                FROM {build_table}
+                WHERE id=:bid AND user_id=:uid
+                LIMIT 1
+            """), {'bid': build_id, 'uid': user_id}).mappings().first()
+        if game in {'elden_ring', 'mortal_shell_2'} and not owned_build:
+            return JsonResponse({
+                'ok': False,
+                'error': 'That saved build is not available.',
+            }, status=404)
+        if owned_build:
+            build_name = sanitize_text(str(owned_build['name'] or '')[:200]) \
+                or 'Saved build'
+
         is_public = 0
-        if build_id:
+        if owned_build:
+            is_public = 1 if owned_build['is_public'] else 0
+        elif build_id and game == 'nrftw':
             pub_row = db.execute(text(
-                "SELECT is_public FROM sl_er_builds WHERE id=:bid AND user_id=:uid "
-                "UNION SELECT is_public FROM sl_err_builds WHERE id=:bid AND user_id=:uid LIMIT 1"
+                "SELECT is_public FROM sl_builds_v2 "
+                "WHERE id=:bid AND user_id=:uid AND game_key='no_rest_for_the_wicked' LIMIT 1"
             ), {'bid': build_id, 'uid': user_id}).fetchone()
             if pub_row:
                 is_public = 1 if pub_row[0] else 0
@@ -3839,14 +6084,20 @@ def _sl_session_create_inner(request):
             'hc': is_hardcore, 'pub': is_public,
         })
         session_id = db.execute(text("SELECT LAST_INSERT_ID()")).scalar()
+        capture_run_build_snapshot(
+            db,
+            session_id=session_id,
+            user_id=user_id,
+            game=game,
+            game_mode=game_mode,
+            build_id=build_id,
+            captured_at=now,
+        )
         db.execute(text(
             "UPDATE sl_collection_sessions SET session_token=:tok WHERE id=:sid"
         ), {'tok': token, 'sid': session_id})
 
-        boss_rows = db.execute(text(
-            "SELECT boss_key, boss_name, location, region, tier FROM sl_boss_registry "
-            "WHERE game=:g AND game_mode=:gm ORDER BY sort_order"
-        ), {'g': game, 'gm': game_mode}).fetchall()
+        boss_rows = _session_boss_rows(db, game, game_mode)
         for b in boss_rows:
             db.execute(text("""
                 INSERT IGNORE INTO sl_session_bosses
@@ -4014,8 +6265,9 @@ def _get_score_for_category(category: str, session_data: dict):
         v = session_data.get('session_sec', 0) or 0
         return (v, _fmt_time(v)) if v > 0 else (None, None)
     elif c == 'sisyphus':
-        v = session_data.get('reset_count', 0) or 0
-        return (v, str(v)) if v > 0 else (None, None)
+        v = session_data.get('hardest_boss_deaths', 0) or 0
+        boss_name = session_data.get('hardest_boss_name', '') or ''
+        return (v, f'{v} vs {boss_name}') if v > 0 and boss_name else (None, None)
     elif c == 'hc_score':
         if not session_data.get('is_hardcore'): return (None, None)
         v = session_data.get('hc_score', 0) or 0
@@ -4095,28 +6347,18 @@ def api_sl_tournament_join(request, tournament_id):
     Opt in or out of a tournament. Web session OR X-Listener-Key.
     """
     leaving = request.path.endswith('/leave/')
-    uid = None
-    session_uid = request.session.get('web_user_id') if hasattr(request, 'session') else None
-    if session_uid:
-        # Verify session user is not banned
-        with get_db_session() as _db:
-            _u = _db.execute(text(
-                "SELECT id FROM web_users WHERE id=:uid AND is_banned=0"
-            ), {'uid': session_uid}).fetchone()
-            if _u: uid = _u[0]
-    if not uid:
-        ak = request.headers.get('X-Listener-Key', '').strip()
-        if ak.startswith('ql_'):
-            with get_db_session() as _db:
-                _u = _db.execute(text(
-                    "SELECT id FROM web_users WHERE listener_api_key=:k AND is_banned=0"
-                ), {'k': ak}).fetchone()
-                if _u: uid = _u[0]
+    uid = _owner_uid_from_request(request)
     if not uid:
         return JsonResponse({'error': 'Authentication required'}, status=401)
 
     now = int(time.time())
     with get_db_session() as db:
+        active_user = db.execute(text(
+            "SELECT 1 FROM web_users "
+            "WHERE id=:uid AND is_banned=0 AND COALESCE(is_disabled, 0)=0"
+        ), {'uid': uid}).scalar()
+        if not active_user:
+            return JsonResponse({'error': 'Authentication required'}, status=401)
         t = db.execute(text(
             "SELECT id, ends_at, is_finalized FROM sl_tournaments WHERE id=:id"
         ), {'id': tournament_id}).fetchone()
@@ -4153,13 +6395,15 @@ def api_sl_tournaments(request):
     ?game=elden_ring&status=active|upcoming|past|all
     Returns tournaments with participant counts and user's join status.
     """
-    game   = request.GET.get('game', 'elden_ring')[:32]
+    game   = request.GET.get('game', 'all')[:32]
     status = request.GET.get('status', 'active')[:10]
     now    = int(time.time())
+    if game not in {'all', 'elden_ring', 'err'}:
+        game = 'all'
 
     uid = request.session.get('web_user_id') if hasattr(request, 'session') else None
     if not uid:
-        ak = request.headers.get('X-Listener-Key', '') or request.GET.get('api_key', '')
+        ak = request.headers.get('X-Listener-Key', '').strip()
         if ak.startswith('ql_'):
             with get_db_session() as _db:
                 _u = _db.execute(text(
@@ -4181,6 +6425,7 @@ def api_sl_tournaments(request):
     having = locals().get('having', '')
 
     with get_db_session() as db:
+        game_filter = '1=1' if game == 'all' else 't.game=:g'
         rows = db.execute(text(f"""
             SELECT t.id, t.name, t.season_type, t.game, t.game_mode,
                    t.category, t.starts_at, t.ends_at,
@@ -4189,7 +6434,7 @@ def api_sl_tournaments(request):
                    MAX(CASE WHEN r.user_id=:uid THEN 1 ELSE 0 END) as is_joined
             FROM sl_tournaments t
             LEFT JOIN sl_tournament_registrations r ON r.tournament_id=t.id
-            WHERE t.game=:g AND {where}
+            WHERE {game_filter} AND {where}
             GROUP BY t.id
             {having}
             ORDER BY t.starts_at DESC LIMIT 100
@@ -4238,7 +6483,7 @@ def api_sl_tournament_detail(request, tournament_id):
     now = int(time.time())
     uid = request.session.get('web_user_id') if hasattr(request, 'session') else None
     if not uid:
-        ak = request.headers.get('X-Listener-Key', '') or request.GET.get('api_key', '')
+        ak = request.headers.get('X-Listener-Key', '').strip()
         if ak.startswith('ql_'):
             with get_db_session() as _db:
                 _u = _db.execute(text(

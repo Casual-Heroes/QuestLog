@@ -1,0 +1,170 @@
+{% extends "questlog_web/base_web.html" %}
+
+{% block title %}Operations Center | QuestLog{% endblock %}
+
+{% block web_content %}
+<main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+  <div class="hidden" aria-hidden="true">{% csrf_token %}</div>
+  <header class="mb-8 flex flex-col gap-5 border-b border-neutral-800 pb-6 lg:flex-row lg:items-end lg:justify-between">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Private owner control plane</p>
+      <h1 class="mt-2 text-3xl font-bold text-white">QuestLog Operations Center</h1>
+      <p class="mt-2 max-w-3xl text-sm text-neutral-400">Review deterministic platform evidence before any AI observer or automated response is allowed.</p>
+    </div>
+    <a href="{% url 'questlog_web_admin' %}" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-neutral-700 px-4 text-sm font-semibold text-neutral-200 hover:border-neutral-500">Back to admin</a>
+  </header>
+
+  <section aria-label="Control status" class="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <article class="rounded-xl border {% if capture_enabled %}border-amber-500/60{% else %}border-emerald-500/40{% endif %} bg-neutral-900 p-5">
+      <p class="text-xs uppercase tracking-wide text-neutral-500">Capture</p>
+      <p class="mt-2 text-xl font-bold {% if capture_enabled %}text-amber-300{% else %}text-emerald-300{% endif %}">{% if capture_enabled %}Enabled{% else %}Disabled{% endif %}</p>
+    </article>
+    <article class="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
+      <p class="text-xs uppercase tracking-wide text-neutral-500">Storage</p>
+      <p class="mt-2 text-xl font-bold text-white">{% if storage.installed %}Ready{% else %}Not installed{% endif %}</p>
+    </article>
+    <article class="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
+      <p class="text-xs uppercase tracking-wide text-neutral-500">AI analysis</p>
+      <p class="mt-2 text-xl font-bold text-emerald-300">Disabled</p>
+    </article>
+    <article class="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
+      <p class="text-xs uppercase tracking-wide text-neutral-500">Automated actions</p>
+      <p class="mt-2 text-xl font-bold text-emerald-300">Prohibited</p>
+    </article>
+  </section>
+
+  {% if storage.storage_error %}
+  <div class="mb-8 rounded-xl border border-red-500/40 bg-red-950/20 p-4 text-sm text-red-200">{{ storage.storage_error }}</div>
+  {% elif not storage.installed %}
+  <div class="mb-8 rounded-xl border border-cyan-500/30 bg-cyan-950/20 p-4 text-sm text-cyan-100">The catalog is ready for review. No observability database installation or collection has been authorized.</div>
+  {% endif %}
+
+  <section class="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <article class="rounded-xl border border-neutral-800 bg-neutral-950 p-5"><p class="text-xs uppercase tracking-wide text-neutral-500">Approved event types</p><p class="mt-2 text-2xl font-bold text-white">{{ catalog_event_count }}</p></article>
+    <article class="rounded-xl border border-neutral-800 bg-neutral-950 p-5"><p class="text-xs uppercase tracking-wide text-neutral-500">Deterministic rules</p><p class="mt-2 text-2xl font-bold text-white">{{ catalog_rule_count }}</p></article>
+    <article class="rounded-xl border border-neutral-800 bg-neutral-950 p-5"><p class="text-xs uppercase tracking-wide text-neutral-500">Events in 24 hours</p><p class="mt-2 text-2xl font-bold text-white">{{ storage.events_24h }}</p></article>
+    <article class="rounded-xl border border-neutral-800 bg-neutral-950 p-5"><p class="text-xs uppercase tracking-wide text-neutral-500">High severity in 24 hours</p><p class="mt-2 text-2xl font-bold text-white">{{ storage.high_severity_24h }}</p></article>
+  </section>
+
+  <section class="mb-8 rounded-xl border border-cyan-500/30 bg-neutral-900 p-5" aria-labelledby="passkey-heading">
+    <p class="text-xs font-semibold uppercase tracking-wider text-cyan-300">Owner identity</p>
+    <h2 id="passkey-heading" class="mt-1 text-xl font-bold text-white">Approval passkeys</h2>
+    <p class="mt-1 text-sm text-neutral-400">Passkeys prove which owner approved an exact proposal. Passwords and TOTP cannot approve role changes.</p>
+    {% if not passkeys.installed %}
+    <p class="mt-4 rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-neutral-400">Passkey storage is not installed on this environment.</p>
+    {% elif passkeys.active_count %}
+    <p class="mt-2 text-xs text-neutral-500">{{ passkeys.active_count }} active. Keep at least two active passkeys for safe recovery.</p>
+    <div class="mt-4 grid gap-3 sm:grid-cols-2">{% for credential in passkeys.credentials %}<div class="rounded-lg border border-neutral-800 bg-neutral-950 p-4"><p class="font-semibold text-white">{{ credential.label }}</p><p class="mt-1 text-xs text-neutral-500">{{ credential.device_type }} · {{ credential.status }} · {{ credential.credential_id_hash|slice:":12" }}...</p>{% if credential.status == "active" and passkeys.active_count > 1 %}<button type="button" data-credential-hash="{{ credential.credential_id_hash }}" class="warden-revoke-passkey mt-3 min-h-10 rounded border border-red-500/40 px-3 text-xs font-bold text-red-200">Verify and revoke</button>{% endif %}</div>{% endfor %}</div>
+    {% if webauthn_approvals_enabled %}<form id="warden-passkey-add" class="mt-4 flex max-w-xl flex-col gap-3 sm:flex-row">{% csrf_token %}<label class="sr-only" for="warden-add-passkey-label">New passkey label</label><input id="warden-add-passkey-label" value="Backup owner passkey" maxlength="80" class="min-h-11 flex-1 rounded-lg border border-neutral-700 bg-neutral-950 px-3 text-white"><button type="submit" class="min-h-11 rounded-lg border border-cyan-500/50 px-4 font-bold text-cyan-200">Verify and add passkey</button></form>{% endif %}
+    {% if passkeys.active_count == 1 %}<p class="mt-3 text-xs text-amber-200">Revocation is locked until a second passkey is registered. There is no online recovery bypass.</p>{% endif %}
+    {% elif webauthn_approvals_enabled %}
+    <form id="warden-passkey-bootstrap" class="mt-4 max-w-xl space-y-3">{% csrf_token %}<label class="block text-sm font-semibold text-neutral-200" for="warden-bootstrap-code">One-time bootstrap code</label><input id="warden-bootstrap-code" type="password" autocomplete="one-time-code" class="min-h-11 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 text-white" required><label class="block text-sm font-semibold text-neutral-200" for="warden-passkey-label">Passkey label</label><input id="warden-passkey-label" value="Primary owner passkey" maxlength="80" class="min-h-11 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 text-white"><button type="submit" class="min-h-11 rounded-lg bg-cyan-500 px-4 font-bold text-black">Register approval passkey</button></form>
+    {% else %}
+    <p class="mt-4 rounded-lg border border-amber-500/30 bg-amber-950/10 p-3 text-sm text-amber-100">Configure the exact RP ID, HTTPS origin, protected signing key, and one-time bootstrap-code hash before registration becomes available.</p>
+    {% endif %}
+    <p id="warden-passkey-status" class="mt-3 text-sm text-neutral-400" role="status"></p>
+  </section>
+
+  <section class="mb-8 rounded-xl border border-violet-500/30 bg-neutral-900 p-5" aria-labelledby="access-review-heading">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wider text-violet-300">Identity governance</p>
+        <h2 id="access-review-heading" class="mt-1 text-xl font-bold text-white">Access request queue</h2>
+        <p class="mt-1 text-sm text-neutral-400">Contributor and Guide Writer requests appear here for owner review. This screen cannot grant access.</p>
+      </div>
+      {% if webauthn_approvals_enabled %}<span class="rounded-full border border-emerald-500/30 bg-emerald-950/20 px-3 py-1 text-xs font-semibold text-emerald-200">WebAuthn approval configured</span>{% else %}<span class="rounded-full border border-amber-500/30 bg-amber-950/20 px-3 py-1 text-xs font-semibold text-amber-200">WebAuthn approval not connected</span>{% endif %}
+    </div>
+    {% if access_requests.storage_error %}
+    <p class="mt-4 rounded-lg border border-red-500/30 bg-red-950/20 p-3 text-sm text-red-200">{{ access_requests.storage_error }}</p>
+    {% elif not access_requests.installed %}
+    <p class="mt-4 rounded-lg border border-cyan-500/20 bg-cyan-950/10 p-3 text-sm text-cyan-100">The encrypted request schema is code-ready but has not been installed.</p>
+    {% elif access_requests.pending %}
+    <div class="mt-4 overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-xs uppercase text-neutral-500"><tr><th class="py-2 pr-4">Request</th><th class="py-2 pr-4">Entitlement</th><th class="py-2 pr-4">State</th><th class="py-2">Review</th></tr></thead>
+        <tbody>{% for item in access_requests.pending %}<tr class="border-t border-neutral-800"><td class="py-3 pr-4 text-neutral-300"><span class="font-semibold">{{ item.subject_id }}</span><p class="mt-1 max-w-xl text-xs text-neutral-400">{{ item.reason }}</p><p class="mt-1 font-mono text-[10px] text-neutral-600">{{ item.request_digest|slice:":12" }}...</p></td><td class="py-3 pr-4 font-semibold text-white">{{ item.entitlement }}</td><td class="py-3 pr-4 text-amber-200">{{ item.state }}</td><td class="py-3">{% if webauthn_approvals_enabled and passkeys.active_count %}<input class="warden-approval-reason mb-2 min-h-10 w-full min-w-64 rounded border border-neutral-700 bg-neutral-950 px-2 text-xs text-white" placeholder="Why are you approving this access?" minlength="10" maxlength="1000"><button type="button" data-request-id="{{ item.request_id }}" {% if item.proposal_id %}data-proposal-id="{{ item.proposal_id }}"{% endif %} class="warden-review-access min-h-10 rounded border border-violet-500/50 px-3 text-xs font-bold text-violet-200">{% if item.proposal_id %}Verify and approve{% else %}Prepare and approve{% endif %}</button><p class="warden-review-status mt-2 text-xs text-neutral-400" role="status"></p>{% else %}<span class="text-xs text-neutral-500">Approval unavailable</span>{% endif %}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="mt-4 text-sm text-neutral-500">No open access requests.</p>
+    {% endif %}
+    <div class="mt-4 rounded-lg border border-neutral-800 bg-neutral-950 p-3 text-xs text-neutral-400">Required before action: exact proposal, owner identity check, user-verifying WebAuthn assertion, signed receipt, and single-use execution permit.</div>
+  </section>
+
+  <section aria-labelledby="lane-heading">
+    <div class="mb-4">
+      <p class="text-xs font-semibold uppercase tracking-wider text-fuchsia-400">Separation of duties</p>
+      <h2 id="lane-heading" class="mt-1 text-2xl font-bold text-white">Monitoring lanes</h2>
+    </div>
+    <div class="grid gap-4 lg:grid-cols-2">
+      {% for lane in lanes %}
+      <details class="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
+        <summary class="cursor-pointer list-none">
+          <div class="flex items-start justify-between gap-4">
+            <div><h3 class="font-bold text-white">{{ lane.title }}</h3><p class="mt-1 text-xs text-neutral-500">{{ lane.event_count }} event types, {{ lane.rule_count }} review rules, {{ lane.retention_days }} day retention</p></div>
+            <span class="rounded-full bg-neutral-800 px-3 py-1 text-xs text-cyan-300">{{ lane.observed_count }} observed</span>
+          </div>
+        </summary>
+        <div class="mt-5 border-t border-neutral-800 pt-4">
+          <h4 class="text-xs font-semibold uppercase tracking-wide text-neutral-500">Event catalog</h4>
+          <div class="mt-3 space-y-3">
+            {% for item in lane.definitions %}
+            <div class="rounded-lg border border-neutral-800 bg-neutral-950 p-3"><div class="flex justify-between gap-3"><p class="text-sm font-semibold text-neutral-200">{{ item.title }}</p><span class="text-xs text-neutral-500">S{{ item.default_severity }}</span></div><p class="mt-1 font-mono text-[11px] text-cyan-400">{{ item.event_type }}</p><p class="mt-1 text-xs text-neutral-500">{{ item.purpose }}</p></div>
+            {% endfor %}
+          </div>
+          <h4 class="mt-5 text-xs font-semibold uppercase tracking-wide text-neutral-500">Review rules</h4>
+          <div class="mt-3 space-y-3">
+            {% for rule in lane.rules %}
+            <div class="rounded-lg border border-amber-500/20 bg-amber-950/10 p-3"><p class="text-sm font-semibold text-amber-100">{{ rule.title }}</p><p class="mt-1 text-xs text-neutral-400">{{ rule.threshold }} event{{ rule.threshold|pluralize }} in {{ rule.window_seconds }} seconds creates a {{ rule.case_type }} case.</p><p class="mt-1 text-xs font-semibold text-emerald-300">Human review required. No action executed.</p></div>
+            {% empty %}<p class="text-xs text-neutral-500">No deterministic review rule is approved for this lane yet.</p>{% endfor %}
+          </div>
+        </div>
+      </details>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if storage.recent_events %}
+  <section class="mt-8 rounded-xl border border-neutral-800 bg-neutral-900 p-5">
+    <h2 class="text-xl font-bold text-white">Recent evidence metadata</h2>
+    <p class="mt-1 text-xs text-neutral-500">Attributes and raw evidence are deliberately excluded from this overview.</p>
+    <div class="mt-4 overflow-x-auto"><table class="w-full text-left text-sm"><thead class="text-xs uppercase text-neutral-500"><tr><th class="py-2 pr-4">Lane</th><th class="py-2 pr-4">Event</th><th class="py-2 pr-4">Severity</th><th class="py-2">Outcome</th></tr></thead><tbody>{% for event in storage.recent_events %}<tr class="border-t border-neutral-800"><td class="py-3 pr-4 text-neutral-300">{{ event.lane }}</td><td class="py-3 pr-4 font-mono text-xs text-cyan-300">{{ event.event_type }}</td><td class="py-3 pr-4 text-neutral-300">{{ event.severity }}</td><td class="py-3 text-neutral-400">{{ event.outcome }}</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+  {% endif %}
+</main>
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const csrf = () => document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+  const decode = value => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((value.length + 3) % 4)), c => c.charCodeAt(0));
+  const encode = value => btoa(String.fromCharCode(...new Uint8Array(value))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const post = async (url, body) => {
+    const response = await fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf(), 'Accept': 'application/json'}, body: JSON.stringify(body)});
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Request failed');
+    return result;
+  };
+  const creationOptions = value => { value.challenge = decode(value.challenge); value.user.id = decode(value.user.id); (value.excludeCredentials || []).forEach(item => item.id = decode(item.id)); return value; };
+  const requestOptions = value => { value.challenge = decode(value.challenge); (value.allowCredentials || []).forEach(item => item.id = decode(item.id)); return value; };
+  const registrationJSON = credential => ({id: credential.id, rawId: encode(credential.rawId), type: credential.type, authenticatorAttachment: credential.authenticatorAttachment, clientExtensionResults: credential.getClientExtensionResults(), response: {clientDataJSON: encode(credential.response.clientDataJSON), attestationObject: encode(credential.response.attestationObject), transports: credential.response.getTransports ? credential.response.getTransports() : []}});
+  const authenticationJSON = credential => ({id: credential.id, rawId: encode(credential.rawId), type: credential.type, authenticatorAttachment: credential.authenticatorAttachment, clientExtensionResults: credential.getClientExtensionResults(), response: {clientDataJSON: encode(credential.response.clientDataJSON), authenticatorData: encode(credential.response.authenticatorData), signature: encode(credential.response.signature), userHandle: credential.response.userHandle ? encode(credential.response.userHandle) : null}});
+  document.getElementById('warden-passkey-bootstrap')?.addEventListener('submit', async event => {
+    event.preventDefault(); const status = document.getElementById('warden-passkey-status'); status.textContent = 'Waiting for your passkey...';
+    try { const begin = await post('{% url "questlog_web_api_passkey_registration_begin" %}', {bootstrap_code: document.getElementById('warden-bootstrap-code').value}); const credential = await navigator.credentials.create({publicKey: creationOptions(begin.public_key)}); await post('{% url "questlog_web_api_passkey_registration_finish" %}', {challenge_id: begin.challenge_id, label: document.getElementById('warden-passkey-label').value, credential: registrationJSON(credential)}); status.textContent = 'Passkey registered. Reloading...'; location.reload(); } catch (error) { status.textContent = error.message; }
+  });
+  document.getElementById('warden-passkey-add')?.addEventListener('submit', async event => {
+    event.preventDefault(); const status = document.getElementById('warden-passkey-status'); status.textContent = 'Verify with an active passkey to authorize registration...';
+    try { const management = await post('{% url "questlog_web_api_passkey_management_begin" %}', {action: 'passkey.add'}); const assertion = await navigator.credentials.get({publicKey: requestOptions(management.public_key)}); const authorized = await post('{% url "questlog_web_api_passkey_management_finish" %}', {challenge_id: management.challenge_id, credential: authenticationJSON(assertion)}); status.textContent = 'Now register the new passkey...'; const begin = await post('{% url "questlog_web_api_passkey_registration_begin" %}', {management_authorization_id: authorized.authorization_id}); const newCredential = await navigator.credentials.create({publicKey: creationOptions(begin.public_key)}); await post('{% url "questlog_web_api_passkey_registration_finish" %}', {challenge_id: begin.challenge_id, label: document.getElementById('warden-add-passkey-label').value, credential: registrationJSON(newCredential)}); status.textContent = 'New passkey registered. Reloading...'; location.reload(); } catch (error) { status.textContent = error.message; }
+  });
+  document.querySelectorAll('.warden-revoke-passkey').forEach(button => button.addEventListener('click', async () => {
+    const status = document.getElementById('warden-passkey-status'); button.disabled = true; status.textContent = 'Verify with an active passkey to revoke this credential...';
+    try { const begin = await post('{% url "questlog_web_api_passkey_management_begin" %}', {action: 'passkey.revoke', target_credential_hash: button.dataset.credentialHash}); const assertion = await navigator.credentials.get({publicKey: requestOptions(begin.public_key)}); await post('{% url "questlog_web_api_passkey_management_finish" %}', {challenge_id: begin.challenge_id, credential: authenticationJSON(assertion)}); status.textContent = 'Passkey revoked. Reloading...'; location.reload(); } catch (error) { button.disabled = false; status.textContent = error.message; }
+  }));
+  document.querySelectorAll('.warden-review-access').forEach(button => button.addEventListener('click', async () => {
+    const status = button.parentElement.querySelector('.warden-review-status'); const reason = button.parentElement.querySelector('.warden-approval-reason').value.trim(); if (reason.length < 10) { status.textContent = 'Enter a clear approval reason with at least 10 characters.'; button.parentElement.querySelector('.warden-approval-reason').focus(); return; }
+    button.disabled = true;
+    status.textContent = 'Waiting for passkey verification...';
+    try { let proposalId = button.dataset.proposalId; if (!proposalId) { const prepared = await post('{% url "questlog_web_api_access_request_proposal" %}', {request_id: button.dataset.requestId}); proposalId = prepared.proposal_id; } const begin = await post('{% url "questlog_web_api_proposal_approval_begin" %}', {proposal_id: proposalId}); const credential = await navigator.credentials.get({publicKey: requestOptions(begin.public_key)}); const finished = await post('{% url "questlog_web_api_proposal_approval_finish" %}', {challenge_id: begin.challenge_id, reason, credential: authenticationJSON(credential)}); status.textContent = finished.message; setTimeout(() => location.reload(), 1200); } catch (error) { button.disabled = false; status.textContent = error.message; }
+  }));
+})();
+</script>
+{% endblock %}

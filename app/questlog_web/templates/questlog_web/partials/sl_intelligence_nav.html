@@ -1,0 +1,21 @@
+{% firstof intelligence_run_token run_token anchor_token as intelligence_nav_run %}
+<nav class="sticky top-14 z-30 -mx-2 mb-5 flex gap-2 overflow-x-auto rounded-xl border border-neutral-800 bg-neutral-950/95 p-2 shadow-2xl backdrop-blur" aria-label="QuestLog Intelligence views">
+  {% if intelligence_nav_run %}
+  <a href="/soulslike/intelligence/boss-walls/{{ intelligence_nav_run }}/" class="min-w-[11rem] flex-1 rounded-lg border px-3 py-2.5 transition {% if intelligence_active == 'boss-walls' %}border-red-400/60 bg-red-950/30{% else %}border-red-500/20 bg-red-950/10 hover:border-red-400/45{% endif %}"{% if intelligence_active == 'boss-walls' %} aria-current="page"{% endif %}>
+    <span class="block text-[10px] font-black uppercase tracking-wider text-red-300">Boss walls</span>
+    <strong class="mt-0.5 block text-xs text-white">What is stopping this run?</strong>
+  </a>
+  <a href="/soulslike/intelligence/sessions/{{ intelligence_nav_run }}/" class="min-w-[11rem] flex-1 rounded-lg border px-3 py-2.5 transition {% if intelligence_active == 'sessions' %}border-emerald-400/60 bg-emerald-950/30{% else %}border-emerald-500/20 bg-emerald-950/10 hover:border-emerald-400/45{% endif %}"{% if intelligence_active == 'sessions' %} aria-current="page"{% endif %}>
+    <span class="block text-[10px] font-black uppercase tracking-wider text-emerald-300">Play sessions</span>
+    <strong class="mt-0.5 block text-xs text-white">Tonight against last time</strong>
+  </a>
+  {% endif %}
+  <a href="/soulslike/intelligence/?game={{ intelligence_game_scope|default:'elden_ring' }}&amp;view=journey#run-progress" class="min-w-[11rem] flex-1 rounded-lg border px-3 py-2.5 transition {% if intelligence_active == 'journey' %}border-cyan-400/60 bg-cyan-950/30{% else %}border-cyan-500/20 bg-cyan-950/10 hover:border-cyan-400/45{% endif %}"{% if intelligence_active == 'journey' %} aria-current="page"{% endif %}>
+    <span class="block text-[10px] font-black uppercase tracking-wider text-cyan-300">Run progress</span>
+    <strong class="mt-0.5 block text-xs text-white">Journey against journey</strong>
+  </a>
+  <a href="/soulslike/intelligence/?game={{ intelligence_game_scope|default:'elden_ring' }}&amp;view=revisions#build-revisions" class="min-w-[11rem] flex-1 rounded-lg border px-3 py-2.5 transition {% if intelligence_active == 'revisions' %}border-violet-400/60 bg-violet-950/30{% else %}border-violet-500/20 bg-violet-950/10 hover:border-violet-400/45{% endif %}"{% if intelligence_active == 'revisions' %} aria-current="page"{% endif %}>
+    <span class="block text-[10px] font-black uppercase tracking-wider text-violet-300">Build revisions</span>
+    <strong class="mt-0.5 block text-xs text-white">Revision against revision</strong>
+  </a>
+</nav>

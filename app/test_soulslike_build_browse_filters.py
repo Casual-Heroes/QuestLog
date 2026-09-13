@@ -1,0 +1,37 @@
+import inspect
+from pathlib import Path
+
+from django.test import SimpleTestCase
+
+from app.questlog_web.views_pages import api_sl_builds_browse
+
+
+class SoulsLikeBuildBrowseFilterTests(SimpleTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.view_source = inspect.getsource(api_sl_builds_browse)
+        cls.template = (
+            Path(__file__).resolve().parent
+            / 'questlog_web'
+            / 'templates'
+            / 'questlog_web'
+            / 'soulslike_builds_browse.html'
+        ).read_text(encoding='utf-8')
+
+    def test_all_games_is_the_api_default(self):
+        self.assertIn("request.GET.get('game', 'all')", self.view_source)
+        self.assertIn('_GAME_TABLES = _SL_BUILD_TABLES', self.view_source)
+        self.assertIn("if game == 'all'", self.view_source)
+        self.assertIn("UNION ALL", self.view_source)
+
+    def test_all_games_is_the_page_default(self):
+        self.assertIn('data-game="all">All</button>', self.template)
+        self.assertIn("let currentGame = 'all';", self.template)
+
+    def test_build_links_use_the_builds_actual_game(self):
+        self.assertIn('game=${encodeURIComponent(b.game)}', self.template)
+
+    def test_game_filters_use_plain_text_labels(self):
+        self.assertIn('data-game="elden_ring">Elden Ring</button>', self.template)
+        self.assertIn('data-game="err">ERR</button>', self.template)

@@ -57,6 +57,11 @@ class SoulslikeDesktopRouteTests(SimpleTestCase):
         self.assertEqual(match.url_name, 'api_sl_build_delete_desktop')
         self.assertEqual(match.kwargs['build_id'], 11)
 
+    def test_run_delete_route_is_shared_with_desktop_sync(self):
+        match = resolve('/api/soulslike/session/example-run/delete/')
+        self.assertEqual(match.url_name, 'api_sl_delete_run')
+        self.assertEqual(match.kwargs['token'], 'example-run')
+
     def test_err_enkindling_routes_are_registered(self):
         self.assertEqual(
             resolve('/api/soulslike/err/enkindling/').url_name,

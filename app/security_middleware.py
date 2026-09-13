@@ -381,6 +381,19 @@ class SecurityMiddleware:
             response['X-Robots-Tag'] = 'noindex, nofollow, nosnippet'
             return response
 
+        # Matrix / QuestChat is archived rather than erased. Keep admin data
+        # recovery routes available, but hide all public linking, dashboards,
+        # and bridge APIs before Django resolves them.
+        if not settings.PUBLIC_MATRIX_ENABLED and (
+            path.startswith('/auth/matrix/')
+            or path.startswith('/dashboard/matrix/')
+            or path.startswith('/api/dashboard/matrix/')
+            or path.startswith('/qc/')
+        ):
+            response = HttpResponseNotFound()
+            response['X-Robots-Tag'] = 'noindex, nofollow, nosnippet'
+            return response
+
         for pattern in BLOCKED_PATTERNS:
             if pattern in path:
                 logger.warning(f"Blocked probe from {self._client_ip(request)}: {request.path}")

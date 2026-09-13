@@ -1,0 +1,66 @@
+WARDEN ACCESS GOVERNANCE PHASE
+
+Status
+
+Code-ready and disabled. No schema installation, WebAuthn verifier, signing key,
+role executor, worker, or public interface has been activated.
+
+Implemented boundary
+
+1. A verified user may request only their own Contributor or Guide Writer role.
+2. The written reason is encrypted at rest. Queue metadata contains only its
+   SHA-256 digest.
+3. Request states are append-only and the requester cannot review or approve
+   their own access.
+4. A deterministic builder binds any future role.grant proposal to the exact
+   user, entitlement, request digest, current entitlements, and request state.
+5. Existing role controls can be blocked with
+   WARDEN_ACCESS_GOVERNANCE_ENFORCED=true after the replacement workflow is
+   operational.
+6. Approval and execution are intentionally unavailable. A normal button,
+   password, or TOTP cannot substitute for WebAuthn.
+
+Completed controls
+
+1. Owner passkeys use exact-origin WebAuthn with required user verification.
+2. Approval assertions bind to an exact proposal and are consumed once.
+3. Approval receipts are chained and signed by a protected Ed25519 key.
+4. Execution permits are short-lived, deterministic, and single-use.
+5. Guide Writer remains a distinct persisted entitlement.
+6. Adding a passkey requires a fresh assertion from an active passkey.
+7. Revocation requires a fresh assertion and cannot remove the last active
+   passkey.
+8. Offline recovery revokes credentials, records an incident, and requires a
+   separately configured one-time bootstrap hash. There is no web bypass.
+
+Activation order
+
+1. Install and review the additive Warden schema.
+2. Configure the Warden encryption master key.
+3. Integrate and test the WebAuthn verifier and protected receipt signer.
+4. Integrate and test the deterministic role executor.
+5. Enable access requests for a private test group.
+6. Enable governance enforcement only after legacy role controls have a tested
+   replacement.
+
+WebAuthn approval code phase
+
+The approval service now includes pinned py_webauthn verification, owner
+passkey registration, proposal-bound authentication challenges, mandatory user
+verification, RP ID and exact origin checks, signature-counter enforcement,
+single-use challenge consumption, short-lived execution permits,
+Ed25519-signed receipt chains, and stored public verification keys.
+
+A deterministic role executor now revalidates the WebAuthn approval, signed
+receipt, proposal state, current roles, request digest, target user, and exact
+entitlement before consuming a permit. Contributor is mirrored to the existing
+site role. Guide Writer is stored as its own entitlement. The executor is
+separately disabled by WARDEN_ROLE_EXECUTION_AVAILABLE=false and has no web
+endpoint.
+
+This implementation remains disabled. No production passkey, signing key,
+database schema, approval, permit consumer, or role executor was activated.
+
+The next deployment phase is a human-run private staging exercise. Follow
+deploy/warden-private-staging-checklist.md. Do not install the schema, provision
+keys, register credentials, or validate the executor against production.
