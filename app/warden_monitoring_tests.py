@@ -183,6 +183,8 @@ class OperationsOwnerTests(unittest.TestCase):
         self.assertIn("Deterministic monitoring · zero AI tokens", source)
         self.assertIn("Human decision required", source)
         self.assertIn("Recent evidence metadata", source)
+        self.assertIn("Open owner review queue", source)
+        self.assertIn("role execution remains a separate, disabled control", source)
         self.assertNotIn("Enable monitoring", source)
         self.assertNotIn("Disable monitoring", source)
         self.assertNotIn("Execute action", source)

@@ -308,6 +308,7 @@ def platform_monitoring(request):
     context.update({
         "web_user": request.web_user,
         "active_page": "admin",
+        "operations_owner": _is_operations_owner(request.web_user),
     })
     return render(request, "questlog_web/platform_monitoring.html", context)
 
