@@ -103,6 +103,9 @@ class StagingValidationTests(unittest.TestCase):
         self.assertIn("WorkingDirectory=/srv/ch-webserver-staging", service)
         self.assertIn("/run/casualheroes-staging/", service)
         self.assertNotIn("/run/casualheroes/casualheroes.sock", service)
+        self.assertIn("PrivateNetwork=true", service)
+        self.assertIn("RestrictAddressFamilies=AF_UNIX", service)
+        self.assertIn("ProtectProc=invisible", service)
 
         staging_settings = (
             project_root / "casualsite/settings_staging.py"
