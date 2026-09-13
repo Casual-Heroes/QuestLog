@@ -15,6 +15,7 @@ EnvironmentFile=/etc/casual-heroes/questlog-staging.env
 ExecStart=/srv/ch-webserver-staging/chwebsiteprj/bin/gunicorn \
     --workers 2 \
     --timeout 120 \
+    --no-control-socket \
     --bind unix:/run/casualheroes-staging/casualheroes-staging.sock \
     --access-logfile /var/log/casualheroes-staging/gunicorn-access.log \
     --error-logfile - \

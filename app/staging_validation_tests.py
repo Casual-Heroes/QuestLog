@@ -106,6 +106,7 @@ class StagingValidationTests(unittest.TestCase):
         self.assertIn("PrivateNetwork=true", service)
         self.assertIn("RestrictAddressFamilies=AF_UNIX", service)
         self.assertIn("ProtectProc=invisible", service)
+        self.assertIn("--no-control-socket", service)
 
         staging_settings = (
             project_root / "casualsite/settings_staging.py"
