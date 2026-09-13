@@ -40,7 +40,7 @@ class Command(BaseCommand):
                   AND table_name IN (
                     'warden_webauthn_credentials',
                     'warden_webauthn_challenges',
-                    'warden_approval_receipts',
+                    'warden_receipts',
                     'warden_access_requests'
                   )
             """)).scalar()

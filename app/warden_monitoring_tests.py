@@ -235,3 +235,21 @@ class OperationsOwnerTests(unittest.TestCase):
         self.assertIn("WARDEN_WEBAUTHN_APPROVALS_AVAILABLE=true", script)
         self.assertNotIn("WARDEN_ACCESS_REQUESTS_AVAILABLE=true", script)
         self.assertNotIn("WARDEN_ROLE_EXECUTION_AVAILABLE=true", script)
+
+        validator = (
+            Path(__file__).resolve().parent
+            / "management" / "commands"
+            / "validate_warden_production_approvals.py"
+        ).read_text(encoding="utf-8")
+        schema = (
+            Path(__file__).resolve().parent / "warden" / "schema.py"
+        ).read_text(encoding="utf-8")
+        for table in (
+            "warden_webauthn_credentials",
+            "warden_webauthn_challenges",
+            "warden_receipts",
+            "warden_access_requests",
+        ):
+            self.assertIn(f"CREATE TABLE IF NOT EXISTS {table}", schema)
+            self.assertIn(f"'{table}'", validator)
+        self.assertNotIn("warden_approval_receipts", validator)
