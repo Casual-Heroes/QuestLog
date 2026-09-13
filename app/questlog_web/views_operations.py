@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import time
+from datetime import datetime, timezone
 
 from django.http import HttpResponseForbidden
 from django.shortcuts import render
@@ -22,7 +23,10 @@ from app.warden.observability import (
     RETENTION_POLICIES,
     observability_capture_enabled,
 )
-from app.warden.platform_observers import platform_observers_available
+from app.warden.platform_observers import (
+    INITIAL_PLATFORM_OBSERVERS,
+    platform_observers_available,
+)
 
 from .helpers import web_admin_required
 
@@ -234,15 +238,24 @@ def _passkey_snapshot(owner_id: int):
     return result
 
 
-@web_admin_required
-def operations_center(request):
-    if not _is_operations_owner(request.web_user):
-        return HttpResponseForbidden("Operations Center owner authorization is required.")
+def _utc_timestamp(seconds):
+    try:
+        return datetime.fromtimestamp(int(seconds), tz=timezone.utc).strftime(
+            "%Y-%m-%d %H:%M:%S UTC"
+        )
+    except (TypeError, ValueError, OverflowError):
+        return "Unknown"
+
+
+def _platform_monitoring_context():
     snapshot = _storage_snapshot()
+    observers_enabled = platform_observers_available()
+    capture_enabled = observability_capture_enabled()
     lanes = []
     for lane in ObservabilityLane:
         definitions = [item for item in MONITORING_EVENTS.values() if item.lane is lane]
         rules = [item for item in DETERMINISTIC_RULES.values() if item.lane is lane]
+        observer_ready = lane in INITIAL_PLATFORM_OBSERVERS
         lanes.append({
             "id": lane.value,
             "title": lane.value.replace("-", " ").title(),
@@ -252,23 +265,65 @@ def operations_center(request):
             "retention_days": RETENTION_POLICIES[lane].days,
             "definitions": definitions,
             "rules": rules,
+            "observer_ready": observer_ready,
+            "observer_active": bool(
+                capture_enabled and observers_enabled and observer_ready
+            ),
         })
-    access_requests = _access_request_snapshot()
     review_cases = _review_case_snapshot()
-    passkeys = _passkey_snapshot(int(request.web_user.id))
-    return render(request, "questlog_web/operations_center.html", {
-        "web_user": request.web_user,
-        "active_page": "admin",
-        "capture_enabled": observability_capture_enabled(),
+    for item in review_cases["recent"]:
+        item["created_at_display"] = _utc_timestamp(item.get("created_at"))
+    for item in snapshot["recent_events"]:
+        item["observed_at_display"] = _utc_timestamp(
+            int(item.get("observed_at_ms") or 0) // 1_000
+        )
+    try:
+        routine_sample_percent = max(
+            0, min(int(os.environ.get("WARDEN_TRAFFIC_CAPTURE_PERCENT", "0")), 100)
+        )
+    except (TypeError, ValueError):
+        routine_sample_percent = 0
+    return {
+        "capture_enabled": capture_enabled,
         "storage": snapshot,
         "lanes": lanes,
         "catalog_event_count": len(MONITORING_EVENTS),
         "catalog_rule_count": len(DETERMINISTIC_RULES),
+        "platform_observers_enabled": observers_enabled,
+        "review_cases": review_cases,
+        "monitoring_environment": os.environ.get(
+            "WARDEN_OBSERVABILITY_ENVIRONMENT", "not configured"
+        ),
+        "routine_sample_percent": routine_sample_percent,
+        "ai_token_usage": 0,
         "ai_enabled": False,
         "automated_actions_enabled": False,
-        "platform_observers_enabled": platform_observers_available(),
-        "review_cases": review_cases,
+    }
+
+
+@web_admin_required
+def platform_monitoring(request):
+    """Read-only, redacted monitoring dashboard for full site admins."""
+    context = _platform_monitoring_context()
+    context.update({
+        "web_user": request.web_user,
+        "active_page": "admin",
+    })
+    return render(request, "questlog_web/platform_monitoring.html", context)
+
+
+@web_admin_required
+def operations_center(request):
+    if not _is_operations_owner(request.web_user):
+        return HttpResponseForbidden("Operations Center owner authorization is required.")
+    context = _platform_monitoring_context()
+    access_requests = _access_request_snapshot()
+    passkeys = _passkey_snapshot(int(request.web_user.id))
+    context.update({
+        "web_user": request.web_user,
+        "active_page": "admin",
         "access_requests": access_requests,
         "webauthn_approvals_enabled": webauthn_approvals_available(),
         "passkeys": passkeys,
     })
+    return render(request, "questlog_web/operations_center.html", context)
