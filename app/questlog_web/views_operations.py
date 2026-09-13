@@ -185,8 +185,8 @@ def _access_request_snapshot():
                 WHERE s.state IN ('requested','under-review')
                 ORDER BY r.created_at ASC,r.id ASC LIMIT 100
             """)).mappings().all()
-            master_key = load_master_key()
             pending = []
+            master_key = load_master_key() if rows else None
             for row in rows:
                 item = dict(row)
                 envelope = EncryptedEnvelope(

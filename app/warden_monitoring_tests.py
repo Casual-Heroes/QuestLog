@@ -20,7 +20,11 @@ from app.warden.monitoring_catalog import (
     build_catalog_observation,
     validate_monitoring_catalog,
 )
-from app.questlog_web.views_operations import _is_operations_owner, _owner_ids
+from app.questlog_web.views_operations import (
+    _access_request_snapshot,
+    _is_operations_owner,
+    _owner_ids,
+)
 
 
 PRIVACY_KEY = b"m" * 32
@@ -204,4 +208,30 @@ class OperationsOwnerTests(unittest.TestCase):
         self.assertIn("validate_warden_operations_owner --candidate-id", script)
         self.assertIn("secrets-before-operations-owner-", script)
         self.assertIn("Operations Center owner enrollment rolled back", script)
+        self.assertNotIn("WARDEN_ROLE_EXECUTION_AVAILABLE=true", script)
+
+    @patch("app.questlog_web.views_operations.load_master_key")
+    @patch("app.questlog_web.views_operations.get_engine")
+    def test_empty_access_queue_does_not_require_an_encryption_key(
+        self, get_engine, load_master_key
+    ):
+        connection = get_engine.return_value.connect.return_value.__enter__.return_value
+        connection.execute.return_value.scalar.side_effect = [3]
+        connection.execute.return_value.mappings.return_value.all.return_value = []
+        snapshot = _access_request_snapshot()
+        self.assertTrue(snapshot["installed"])
+        self.assertEqual(snapshot["pending"], ())
+        self.assertIsNone(snapshot["storage_error"])
+        load_master_key.assert_not_called()
+
+    def test_production_approval_preparation_is_explicit_and_fail_closed(self):
+        script = (
+            Path(__file__).resolve().parents[1]
+            / "deploy" / "bin" / "prepare-questlog-production-approvals"
+        ).read_text(encoding="utf-8")
+        self.assertIn("PREPARE-PRODUCTION-APPROVALS-", script)
+        self.assertIn("validate_warden_production_approvals", script)
+        self.assertIn("Production approval configuration rolled back", script)
+        self.assertIn("WARDEN_WEBAUTHN_APPROVALS_AVAILABLE=true", script)
+        self.assertNotIn("WARDEN_ACCESS_REQUESTS_AVAILABLE=true", script)
         self.assertNotIn("WARDEN_ROLE_EXECUTION_AVAILABLE=true", script)

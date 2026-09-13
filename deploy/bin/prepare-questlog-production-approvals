@@ -1,0 +1,130 @@
+#!/bin/sh
+set -eu
+
+ENV_FILE=/etc/casual-heroes/secrets.env
+SERVICE=casualheroes.service
+CODE_ROOT=/srv/ch-webserver
+PYTHON="$CODE_ROOT/chwebsiteprj/bin/python"
+MANAGE="$CODE_ROOT/manage.py"
+SECRET_DIR=/var/lib/casualheroes/warden-approvals
+SIGNING_KEY_FILE="$SECRET_DIR/receipt-signing-key.pem"
+BACKUP_DIR=/var/backups/casualheroes
+OWNER_ID=
+CONFIRM=
+TEMP_ENV=
+ROLLBACK_ENV=
+BOOTSTRAP_FILE=
+KEY_CREATED=false
+CHANGED=false
+
+fail() {
+    echo "ERROR: $1" >&2
+    exit 1
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --owner-id)
+            [ "$#" -ge 2 ] || fail "--owner-id requires a value"
+            OWNER_ID=$2
+            shift 2
+            ;;
+        --confirm)
+            [ "$#" -ge 2 ] || fail "--confirm requires a value"
+            CONFIRM=$2
+            shift 2
+            ;;
+        *) fail "usage: $0 --owner-id <ID> --confirm PREPARE-PRODUCTION-APPROVALS-<ID>" ;;
+    esac
+done
+
+[ "$(id -u)" -eq 0 ] || fail "this command must run as root"
+case "$OWNER_ID" in ''|*[!0-9]*) fail "owner ID must be a positive integer" ;; esac
+[ "$OWNER_ID" -gt 0 ] || fail "owner ID must be a positive integer"
+[ "$CONFIRM" = "PREPARE-PRODUCTION-APPROVALS-$OWNER_ID" ] || fail "confirmation phrase does not match"
+[ -f "$ENV_FILE" ] && [ ! -L "$ENV_FILE" ] || fail "production environment is unsafe"
+[ "$(stat -c '%u' "$ENV_FILE")" -eq 0 ] || fail "production environment must be root owned"
+case "$(stat -c '%a' "$ENV_FILE")" in 400|440|600|640) ;; *) fail "production environment permissions are unsafe" ;; esac
+[ -x "$PYTHON" ] || fail "production Python environment is missing"
+
+value() {
+    count=$(grep -c "^${1}=" "$ENV_FILE" || true)
+    [ "$count" -le 1 ] || fail "$1 occurs more than once"
+    [ "$count" -eq 1 ] && sed -n "s/^${1}=//p" "$ENV_FILE" || true
+}
+
+for key in WARDEN_APPROVAL_RP_ID WARDEN_APPROVAL_ORIGIN \
+    WARDEN_RECEIPT_SIGNING_KEY_FILE WARDEN_WEBAUTHN_BOOTSTRAP_CODE_HASH
+do
+    [ -z "$(value "$key")" ] || fail "$key is already configured; refusing to replace approval secrets"
+done
+case "$(value WARDEN_WEBAUTHN_APPROVALS_AVAILABLE)" in ''|false) ;; *) fail "WebAuthn approval state is not safely disabled" ;; esac
+[ ! -e "$SIGNING_KEY_FILE" ] || fail "receipt signing key already exists"
+
+cleanup() {
+    unset BOOTSTRAP_CODE MASTER_KEY BOOTSTRAP_HASH || true
+    if [ "$CHANGED" = true ] && [ -n "$ROLLBACK_ENV" ] && [ -f "$ROLLBACK_ENV" ]; then
+        install -o root -g www-data -m 0640 "$ROLLBACK_ENV" "$ENV_FILE"
+        systemctl restart "$SERVICE" >/dev/null 2>&1 || true
+        echo "Production approval configuration rolled back." >&2
+    fi
+    if [ "$KEY_CREATED" = true ]; then rm -f "$SIGNING_KEY_FILE"; fi
+    [ -z "$BOOTSTRAP_FILE" ] || [ "$CHANGED" = false ] || rm -f "$BOOTSTRAP_FILE"
+    [ -z "$TEMP_ENV" ] || rm -f "$TEMP_ENV"
+    [ -z "$ROLLBACK_ENV" ] || rm -f "$ROLLBACK_ENV"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+runuser -u www-data -- "$PYTHON" "$MANAGE" validate_warden_operations_owner --candidate-id "$OWNER_ID"
+
+install -d -o root -g www-data -m 0750 "$SECRET_DIR"
+"$PYTHON" -c 'import os,sys; from pathlib import Path; from cryptography.hazmat.primitives import serialization; from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey; p=Path(sys.argv[1]); fd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600); data=Ed25519PrivateKey.generate().private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()); os.write(fd,data); os.fsync(fd); os.close(fd)' "$SIGNING_KEY_FILE"
+chown www-data:www-data "$SIGNING_KEY_FILE"
+chmod 0600 "$SIGNING_KEY_FILE"
+KEY_CREATED=true
+
+BOOTSTRAP_CODE=$(openssl rand -base64 32 | tr '/+' '_-' | tr -d '=\n')
+BOOTSTRAP_HASH=$(printf '%s' "$BOOTSTRAP_CODE" | sha256sum | awk '{print $1}')
+MASTER_KEY=$(value WARDEN_ENCRYPTION_MASTER_KEY)
+if [ -n "$MASTER_KEY" ]; then
+    printf '%s' "$MASTER_KEY" | "$PYTHON" -c 'import base64,sys; value=base64.urlsafe_b64decode(sys.stdin.read().encode("ascii")); raise SystemExit(0 if len(value)==32 else 1)' || fail "existing Warden encryption master key is invalid"
+else
+    MASTER_KEY=$(openssl rand -base64 32 | tr -d '\n')
+fi
+
+install -d -o root -g root -m 0700 "$BACKUP_DIR"
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+BACKUP="$BACKUP_DIR/secrets-before-production-approvals-$STAMP.env"
+BOOTSTRAP_FILE="$BACKUP_DIR/warden-passkey-bootstrap-$STAMP.txt"
+install -o root -g root -m 0600 "$ENV_FILE" "$BACKUP"
+umask 077
+printf '%s\n' "$BOOTSTRAP_CODE" > "$BOOTSTRAP_FILE"
+
+ENV_DIRECTORY=$(dirname "$ENV_FILE")
+TEMP_ENV=$(mktemp "$ENV_DIRECTORY/.questlog-approvals.XXXXXX")
+ROLLBACK_ENV=$(mktemp "$ENV_DIRECTORY/.questlog-approvals-rollback.XXXXXX")
+install -o root -g www-data -m 0640 "$ENV_FILE" "$ROLLBACK_ENV"
+grep -Ev '^(WARDEN_APPROVAL_RP_ID|WARDEN_APPROVAL_ORIGIN|WARDEN_RECEIPT_SIGNING_KEY_FILE|WARDEN_WEBAUTHN_BOOTSTRAP_CODE_HASH|WARDEN_ENCRYPTION_MASTER_KEY|WARDEN_WEBAUTHN_APPROVALS_AVAILABLE)=' "$ENV_FILE" > "$TEMP_ENV"
+{
+    echo 'WARDEN_APPROVAL_RP_ID=questlog.casual-heroes.com'
+    echo 'WARDEN_APPROVAL_ORIGIN=https://questlog.casual-heroes.com'
+    echo "WARDEN_RECEIPT_SIGNING_KEY_FILE=$SIGNING_KEY_FILE"
+    echo "WARDEN_WEBAUTHN_BOOTSTRAP_CODE_HASH=$BOOTSTRAP_HASH"
+    echo "WARDEN_ENCRYPTION_MASTER_KEY=$MASTER_KEY"
+    echo 'WARDEN_WEBAUTHN_APPROVALS_AVAILABLE=true'
+} >> "$TEMP_ENV"
+install -o root -g www-data -m 0640 "$TEMP_ENV" "$ENV_FILE"
+CHANGED=true
+
+systemctl restart "$SERVICE"
+systemctl is-active --quiet "$SERVICE" || fail "production service did not become active"
+runuser -u www-data -- "$PYTHON" "$MANAGE" validate_warden_production_approvals
+
+CHANGED=false
+KEY_CREATED=false
+echo "Production passkey approval prerequisites are ready."
+echo "Protected environment backup: $BACKUP"
+echo "One-time bootstrap code file: $BOOTSTRAP_FILE"
+echo "Read it with sudo, register the first passkey, then securely delete that plaintext file."
+echo "Access requests, role execution, AI, and automated actions remain disabled."
