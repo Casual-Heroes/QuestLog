@@ -1,0 +1,164 @@
+#!/bin/sh
+set -eu
+
+CODE_ROOT=/srv/ch-webserver-staging
+STATE_ROOT=/var/lib/casualheroes-staging
+ENV_DIRECTORY=/etc/casual-heroes
+ENV_FILE=$ENV_DIRECTORY/questlog-staging.env
+DJANGO_DATABASE=questlog_app_staging
+DJANGO_USER=questlog_app_staging
+WARDEN_DATABASE=warden_staging
+WARDEN_USER=warden_staging
+APPLY=false
+COMMIT=
+
+usage() {
+    echo "Usage: $0 --commit <40-character-sha> [--apply]" >&2
+    echo "Without --apply, this command validates the code checkout and prints the plan." >&2
+}
+
+fail() {
+    echo "ERROR: $1" >&2
+    exit 1
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --commit)
+            [ "$#" -ge 2 ] || fail "--commit requires a value"
+            COMMIT=$2
+            shift 2
+            ;;
+        --apply)
+            APPLY=true
+            shift
+            ;;
+        --help|-h)
+            usage
+            exit 0
+            ;;
+        *)
+            usage
+            fail "unknown argument: $1"
+            ;;
+    esac
+done
+
+case "$COMMIT" in
+    *[!0-9a-f]*|'') fail "--commit must be a lowercase hexadecimal Git SHA" ;;
+esac
+[ "${#COMMIT}" -eq 40 ] || fail "--commit must contain exactly 40 characters"
+[ -d "$CODE_ROOT/.git" ] || fail "isolated staging checkout is missing"
+[ "$(git -C "$CODE_ROOT" rev-parse HEAD)" = "$COMMIT" ] || fail "staging checkout does not match the approved commit"
+[ -z "$(git -C "$CODE_ROOT" status --porcelain)" ] || fail "staging checkout is not clean"
+[ -d "$STATE_ROOT" ] && [ ! -L "$STATE_ROOT" ] || fail "isolated staging state directory is missing or unsafe"
+[ ! -e "$ENV_FILE" ] && [ ! -L "$ENV_FILE" ] || fail "$ENV_FILE already exists; refusing to overwrite it"
+
+for command_name in git mysql openssl install mktemp; do
+    command -v "$command_name" >/dev/null || fail "$command_name is not installed"
+done
+
+echo "Validated staging data plan"
+echo "Commit: $COMMIT"
+echo "Environment: $ENV_FILE"
+echo "Django database: $DJANGO_DATABASE"
+echo "Warden database: $WARDEN_DATABASE"
+echo "External credentials: blank"
+echo "Agents: disabled"
+echo "Schema installation: not included"
+echo "Service activation: not included"
+
+if [ "$APPLY" != true ]; then
+    echo "Dry run complete. Add --apply only after reviewing this plan."
+    exit 0
+fi
+
+[ "$(id -u)" -eq 0 ] || fail "--apply must run as root"
+
+DATABASE_COUNT=$(mysql --protocol=socket --batch --skip-column-names --execute \
+    "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME IN ('$DJANGO_DATABASE', '$WARDEN_DATABASE')")
+[ "$DATABASE_COUNT" -eq 0 ] || fail "one or more staging databases already exist"
+USER_COUNT=$(mysql --protocol=socket --batch --skip-column-names --execute \
+    "SELECT COUNT(*) FROM mysql.user WHERE User IN ('$DJANGO_USER', '$WARDEN_USER') AND Host = 'localhost'")
+[ "$USER_COUNT" -eq 0 ] || fail "one or more staging database users already exist"
+
+DJANGO_PASSWORD=$(openssl rand -hex 32)
+WARDEN_PASSWORD=$(openssl rand -hex 32)
+DJANGO_SECRET_KEY=$(openssl rand -hex 48)
+BOT_INTERNAL_SECRET=$(openssl rand -hex 32)
+ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '/+' '_-' | tr -d '\n')
+AUDIT_LOG_SALT=$(openssl rand -hex 32)
+WARDEN_HMAC_KEY=$(openssl rand -base64 32 | tr -d '\n')
+WARDEN_MASTER_KEY=$(openssl rand -base64 32 | tr '/+' '_-' | tr -d '\n')
+
+install -d -o root -g www-data -m 0750 "$ENV_DIRECTORY"
+TEMP_ENV=$(mktemp "$ENV_DIRECTORY/.questlog-staging.env.XXXXXX")
+cleanup() {
+    rm -f "$TEMP_ENV"
+}
+trap cleanup EXIT HUP INT TERM
+chmod 0600 "$TEMP_ENV"
+
+{
+    echo "QUESTLOG_ENVIRONMENT=staging"
+    echo "QUESTLOG_STAGING_HOSTNAME=staging.questlog.casual-heroes.com"
+    echo "QUESTLOG_STAGING_CODE_ROOT=$CODE_ROOT"
+    echo "QUESTLOG_STAGING_STATE_ROOT=$STATE_ROOT"
+    echo "DJANGO_SECRET_KEY=$DJANGO_SECRET_KEY"
+    echo "BOT_INTERNAL_SECRET=$BOT_INTERNAL_SECRET"
+    echo "ENCRYPTION_KEY=$ENCRYPTION_KEY"
+    echo "AUDIT_LOG_SALT=$AUDIT_LOG_SALT"
+    echo "DJANGO_DB_NAME=$DJANGO_DATABASE"
+    echo "DJANGO_DB_USER=$DJANGO_USER"
+    echo "DJANGO_DB_PASSWORD=$DJANGO_PASSWORD"
+    echo "DJANGO_DB_HOST=localhost"
+    echo "DJANGO_DB_PORT=3306"
+    echo "WARDEN_DB_NAME=$WARDEN_DATABASE"
+    echo "WARDEN_DB_USER=$WARDEN_USER"
+    echo "WARDEN_DB_PASSWORD=$WARDEN_PASSWORD"
+    echo "WARDEN_DB_HOST=localhost"
+    echo "WARDEN_DB_PORT=3306"
+    echo "CREATOR_OS_ENABLED=0"
+    echo "CREATOR_OS_ALLOWLIST="
+    echo "SESSION_COOKIE_DOMAIN="
+    echo "CSRF_COOKIE_DOMAIN="
+    echo "WARDEN_OPENAI_API_KEY="
+    echo "WARDEN_OPENAI_MODEL="
+    echo "WARDEN_USER_AGENTS_AVAILABLE=false"
+    echo "WARDEN_PLATFORM_OBSERVERS_AVAILABLE=false"
+    echo "WARDEN_ACCESS_REQUESTS_AVAILABLE=false"
+    echo "WARDEN_ACCESS_GOVERNANCE_ENFORCED=false"
+    echo "WARDEN_WEBAUTHN_APPROVALS_AVAILABLE=false"
+    echo "WARDEN_APPROVAL_RP_ID=staging.questlog.casual-heroes.com"
+    echo "WARDEN_APPROVAL_ORIGIN=https://staging.questlog.casual-heroes.com"
+    echo "WARDEN_RECEIPT_SIGNING_KEY_FILE="
+    echo "WARDEN_WEBAUTHN_BOOTSTRAP_CODE_HASH="
+    echo "WARDEN_ROLE_EXECUTION_AVAILABLE=false"
+    echo "WARDEN_OBSERVABILITY_CAPTURE_ENABLED=false"
+    echo "WARDEN_TRAFFIC_CAPTURE_PERCENT=0"
+    echo "WARDEN_OPERATIONS_OWNER_IDS="
+    echo "WARDEN_OBSERVABILITY_ENVIRONMENT=staging"
+    echo "WARDEN_OBSERVABILITY_HMAC_KEY_B64=$WARDEN_HMAC_KEY"
+    echo "WARDEN_ENCRYPTION_MASTER_KEY=$WARDEN_MASTER_KEY"
+} > "$TEMP_ENV"
+
+mysql --protocol=socket <<SQL
+CREATE DATABASE $DJANGO_DATABASE CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE $WARDEN_DATABASE CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER '$DJANGO_USER'@'localhost' IDENTIFIED BY '$DJANGO_PASSWORD';
+CREATE USER '$WARDEN_USER'@'localhost' IDENTIFIED BY '$WARDEN_PASSWORD';
+GRANT ALL PRIVILEGES ON $DJANGO_DATABASE.* TO '$DJANGO_USER'@'localhost';
+GRANT ALL PRIVILEGES ON $WARDEN_DATABASE.* TO '$WARDEN_USER'@'localhost';
+SQL
+
+install -o root -g www-data -m 0640 "$TEMP_ENV" "$ENV_FILE"
+
+DJANGO_GRANTS=$(mysql --protocol=socket --batch --skip-column-names --execute \
+    "SHOW GRANTS FOR '$DJANGO_USER'@'localhost'")
+WARDEN_GRANTS=$(mysql --protocol=socket --batch --skip-column-names --execute \
+    "SHOW GRANTS FOR '$WARDEN_USER'@'localhost'")
+echo "$DJANGO_GRANTS" | grep -F "ON \`$DJANGO_DATABASE\`.*" >/dev/null || fail "Django database grant verification failed"
+echo "$WARDEN_GRANTS" | grep -F "ON \`$WARDEN_DATABASE\`.*" >/dev/null || fail "Warden database grant verification failed"
+
+echo "Staging databases, scoped users, and protected environment are prepared."
+echo "No schema, secret value, external integration, service, or agent was activated."

@@ -70,7 +70,12 @@ class StagingValidationTests(unittest.TestCase):
                     validate_staging_environment(self.settings, environment)
 
     def test_rejects_provider_or_production_service_secret(self):
-        for key in ("WARDEN_OPENAI_API_KEY", "STRIPE_SECRET_KEY"):
+        for key in (
+            "WARDEN_OPENAI_API_KEY",
+            "STRIPE_SECRET_KEY",
+            "TWITCH_CLIENT_ID",
+            "YOUTUBE_CLIENT_SECRET",
+        ):
             environment = dict(self.environment, **{key: "secret"})
             with self.subTest(key=key):
                 with self.assertRaisesRegex(ImproperlyConfigured, key):
@@ -102,11 +107,41 @@ class StagingValidationTests(unittest.TestCase):
         staging_settings = (
             project_root / "casualsite/settings_staging.py"
         ).read_text()
+        base_settings = (
+            project_root / "casualsite/settings.py"
+        ).read_text()
         self.assertIn("STATICFILES_DIRS = _staging_static_dirs", staging_settings)
         self.assertIn(
             "Staging static sources cannot reference the production checkout",
             staging_settings,
         )
+
+        self.assertIn(
+            "if not IS_NON_PRODUCTION and _WARDEN_SECRETS.exists()",
+            base_settings,
+        )
+
+        code_preparer = (
+            project_root / "deploy/bin/prepare-questlog-staging-code"
+        ).read_text()
+        self.assertIn("git@github.com:Casual-Heroes/QuestLog.git", code_preparer)
+        self.assertIn("checkout --detach", code_preparer)
+        self.assertIn("refusing to overwrite it", code_preparer)
+        self.assertIn("Service activation: not included", code_preparer)
+        self.assertNotIn("systemctl enable", code_preparer)
+        self.assertNotIn("WARDEN_PLATFORM_OBSERVERS_AVAILABLE=true", code_preparer)
+
+        data_preparer = (
+            project_root / "deploy/bin/prepare-questlog-staging-data"
+        ).read_text()
+        self.assertIn("refusing to overwrite it", data_preparer)
+        self.assertIn("WARDEN_PLATFORM_OBSERVERS_AVAILABLE=false", data_preparer)
+        self.assertIn("WARDEN_OBSERVABILITY_CAPTURE_ENABLED=false", data_preparer)
+        self.assertIn("WARDEN_TRAFFIC_CAPTURE_PERCENT=0", data_preparer)
+        self.assertIn("GRANT ALL PRIVILEGES ON $DJANGO_DATABASE.*", data_preparer)
+        self.assertIn("GRANT ALL PRIVILEGES ON $WARDEN_DATABASE.*", data_preparer)
+        self.assertNotIn("GRANT ALL PRIVILEGES ON *.*", data_preparer)
+        self.assertNotIn("systemctl enable", data_preparer)
 
 
 if __name__ == "__main__":

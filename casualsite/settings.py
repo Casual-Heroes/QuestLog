@@ -28,18 +28,20 @@ elif _SECRETS_FILE.exists():
 else:
     load_dotenv(BASE_DIR / '.env', override=True)
 
-# Also load warden.env for shared bot credentials (FLUXER_BOT_TOKEN, etc.)
-# Does not override anything already set by secrets.env
-_WARDEN_SECRETS = Path('/etc/casual-heroes/warden.env')
-if _WARDEN_SECRETS.exists():
-    load_dotenv(_WARDEN_SECRETS, override=False)
-
 QUESTLOG_ENVIRONMENT = os.getenv(
     'QUESTLOG_ENVIRONMENT', 'production'
 ).strip().lower()
 IS_NON_PRODUCTION = QUESTLOG_ENVIRONMENT in {
     'development', 'dev', 'test', 'testing', 'staging',
 }
+
+# The host-level Warden file contains production credentials. Development,
+# test, and staging must never read it, even with override disabled, because a
+# key omitted from their explicit environment could otherwise cross the
+# environment boundary.
+_WARDEN_SECRETS = Path('/etc/casual-heroes/warden.env')
+if not IS_NON_PRODUCTION and _WARDEN_SECRETS.exists():
+    load_dotenv(_WARDEN_SECRETS, override=False)
 
 # CreatorOS ships in the shared application but remains a private, URL-only
 # workspace. Production access is restricted to signed-in QuestLog admins;

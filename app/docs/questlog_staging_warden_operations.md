@@ -79,6 +79,23 @@ Run database administration from a privileged local MySQL session. Generate
 two unrelated random passwords outside shell history. Replace the sample
 identifiers only if the names still contain `staging`.
 
+After the isolated code preparer succeeds, the checked-in data preparer can
+create the two empty databases, database-only users, independent generated
+secrets, and protected environment file. It refuses existing targets, defaults
+to a dry run, never prints a secret, and does not install schemas or activate a
+service or agent:
+
+```text
+sudo /srv/ch-webserver-staging/deploy/bin/prepare-questlog-staging-data \
+  --commit <approved-40-character-private-commit>
+
+sudo /srv/ch-webserver-staging/deploy/bin/prepare-questlog-staging-data \
+  --commit <approved-40-character-private-commit> \
+  --apply
+```
+
+The equivalent SQL is retained below for recovery and auditing.
+
 ```sql
 CREATE DATABASE questlog_app_staging
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -104,6 +121,28 @@ account.
 
 Deploy an approved private commit. Do not copy the dirty production working
 directory.
+
+The checked-in preparer validates its immutable commit and destination first.
+It defaults to a dry run, refuses to overwrite an existing staging checkout,
+and does not create databases, install services, configure Nginx, or enable an
+agent. Review the dry run, then use its explicit apply mode:
+
+```text
+sudo /srv/ch-webserver/deploy/bin/prepare-questlog-staging-code \
+  --commit <approved-40-character-private-commit> \
+  --operator <deployment-user>
+
+sudo /srv/ch-webserver/deploy/bin/prepare-questlog-staging-code \
+  --commit <approved-40-character-private-commit> \
+  --operator <deployment-user> \
+  --apply
+```
+
+The private Git account used by the deployment user must already have read
+access to the QuestLog repository. A failed build is preserved under
+`/srv/questlog-staging-build.*` for review and deliberate cleanup.
+
+The equivalent manual procedure is retained below for recovery and auditing.
 
 ```text
 git clone <approved-private-repository> /srv/ch-webserver-staging
