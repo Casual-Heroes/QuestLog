@@ -773,7 +773,7 @@ async function submitSharedGame() {
   };
 
   try {
-    const csrftoken = getCookie('csrftoken');
+    const csrftoken = getCSRFToken();
     const response = await fetch('/api/discovery/share-game', {
       method: 'POST',
       headers: {

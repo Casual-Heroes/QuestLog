@@ -711,8 +711,7 @@ function filterAndRender() {
 }
 
 function _csrfToken() {
-  const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : '';
+  return getCSRFToken();
 }
 
 window.setPlayTogether = async function(gameId, button) {

@@ -14,6 +14,9 @@ TEMPLATE_ROOT = (
 
 class MobilePageIntegrityTests(SimpleTestCase):
     standalone_templates = {
+        '_agent_access_bootstrap.html',
+        '_creator_agent_chat.html',
+        '_game_agent_boss_chat.html',
         'maintenance.html',
         'sl_overlay_collection.html',
         'sl_overlay_combined.html',
@@ -60,8 +63,8 @@ class MobilePageIntegrityTests(SimpleTestCase):
         ).read_text(encoding='utf-8')
 
         self.assertIn(
-            'id="ql-main-content" class="flex-1 lg:ml-64 min-w-0 '
-            'overflow-x-hidden',
+            'id="ql-main-content" class="flex-1 min-w-0 '
+            'overflow-x-hidden pb-20 md:pb-0',
             source,
         )
         self.assertIn(

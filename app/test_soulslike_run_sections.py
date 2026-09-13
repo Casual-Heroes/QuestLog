@@ -35,9 +35,9 @@ class SoulslikeRunSectionTests(TestCase):
     def test_personal_runs_are_grouped_by_state(self):
         source = (TEMPLATES / 'sl_runs.html').read_text(encoding='utf-8')
 
-        self.assertIn('Active Runs', source)
-        self.assertIn('Ready to Run', source)
-        self.assertIn('Completed Runs', source)
+        self.assertIn('Active Journeys', source)
+        self.assertIn('Choose Your Next Journey', source)
+        self.assertIn('Completed Journeys', source)
         self.assertIn(
             'partials/sl_personal_run_card.html',
             source,
@@ -49,7 +49,7 @@ class SoulslikeRunSectionTests(TestCase):
             TEMPLATES / 'partials/sl_personal_run_card.html'
         ).read_text(encoding='utf-8')
 
-        self.assertIn('Feature on Home', source)
+        self.assertIn('Show on Home', source)
         self.assertIn('Remove from Home', source)
         self.assertIn('data-featured-run-token', source)
 
@@ -95,9 +95,8 @@ class SoulslikeRunSectionTests(TestCase):
             TEMPLATES / 'sl_community_runs.html'
         ).read_text(encoding='utf-8')
 
-        self.assertIn('Active Public Runs', source)
-        self.assertIn('Ready to Run', source)
-        self.assertIn('Recently Completed', source)
+        self.assertIn('Active Journeys', source)
+        self.assertIn('Completed Journeys', source)
         self.assertIn(
             'partials/sl_community_run_card.html',
             source,
@@ -112,14 +111,8 @@ class SoulslikeRunSectionTests(TestCase):
         )
         community_source = source[community_start:community_end]
 
-        self.assertIn('FROM sl_er_builds b', community_source)
-        self.assertIn('FROM sl_err_builds b', community_source)
-        self.assertGreaterEqual(
-            community_source.count(
-                'WHERE b.is_public=1 AND u.is_banned=0'
-            ),
-            2,
-        )
+        self.assertIn('FROM sl_collection_sessions s', community_source)
+        self.assertIn('WHERE s.is_public=1 AND u.is_banned=0', community_source)
         self.assertIn(
             "active_runs = [run for run in runs if run['is_active']]",
             community_source,

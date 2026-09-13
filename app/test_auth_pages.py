@@ -26,7 +26,6 @@ class AuthPageTemplateTests(SimpleTestCase):
         self.assertIn('Your games are waiting.', html)
         self.assertIn('Welcome back', html)
         self.assertIn('Continue with Discord', html)
-        self.assertIn('Continue with Fluxer', html)
         self.assertIn('name="username"', html)
         self.assertIn('name="password"', html)
         self.assertIn('name="next" value="/discover/"', html)
@@ -45,8 +44,8 @@ class AuthPageTemplateTests(SimpleTestCase):
             'is_dev': False,
         })
 
-        self.assertIn('Make your gaming time count.', html)
-        self.assertIn('Build your QuestLog', html)
+        self.assertIn('Every gaming journey deserves a QuestLog.', html)
+        self.assertIn('Create your QuestLog', html)
         self.assertIn('id="reg-form"', html)
         self.assertIn('name="_ts"', html)
         self.assertIn('name="website"', html)

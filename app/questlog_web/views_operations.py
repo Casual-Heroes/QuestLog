@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import time
+from datetime import datetime, timezone
 
 from django.http import HttpResponseForbidden
 from django.shortcuts import render
@@ -21,6 +22,10 @@ from app.warden.observability import (
     ObservabilityLane,
     RETENTION_POLICIES,
     observability_capture_enabled,
+)
+from app.warden.platform_observers import (
+    INITIAL_PLATFORM_OBSERVERS,
+    platform_observers_available,
 )
 
 from .helpers import web_admin_required
@@ -89,6 +94,63 @@ def _storage_snapshot():
             result["recent_events"] = tuple(dict(row) for row in recent)
     except Exception:
         result["storage_error"] = "Observability storage could not be read safely."
+    return result
+
+
+def _review_case_snapshot():
+    result = {
+        "installed": False,
+        "open_count": 0,
+        "high_severity_count": 0,
+        "recent": (),
+        "storage_error": None,
+    }
+    try:
+        with get_engine().connect() as connection:
+            installed = connection.execute(text("""
+                SELECT COUNT(*) FROM information_schema.tables
+                WHERE table_schema=DATABASE()
+                  AND table_name IN (
+                    'warden_review_cases',
+                    'warden_review_case_state_events',
+                    'warden_review_case_open_keys'
+                  )
+            """)).scalar()
+            if int(installed or 0) != 3:
+                return result
+            result["installed"] = True
+            totals = connection.execute(text("""
+                SELECT COUNT(*) AS open_count,
+                       SUM(CASE WHEN c.severity >= 7 THEN 1 ELSE 0 END)
+                           AS high_severity_count
+                FROM warden_review_cases c
+                JOIN warden_review_case_state_events s ON s.id=(
+                    SELECT MAX(latest.id)
+                    FROM warden_review_case_state_events latest
+                    WHERE latest.case_id=c.case_id
+                )
+                WHERE s.state='open'
+            """)).mappings().one()
+            result["open_count"] = int(totals["open_count"] or 0)
+            result["high_severity_count"] = int(
+                totals["high_severity_count"] or 0
+            )
+            rows = connection.execute(text("""
+                SELECT c.case_id,c.observer_id,c.lane,c.rule_id,c.case_type,
+                       c.severity,c.observed_count,c.created_at,s.state
+                FROM warden_review_cases c
+                JOIN warden_review_case_state_events s ON s.id=(
+                    SELECT MAX(latest.id)
+                    FROM warden_review_case_state_events latest
+                    WHERE latest.case_id=c.case_id
+                )
+                ORDER BY c.created_at DESC,c.id DESC
+                LIMIT 50
+            """)).mappings().all()
+            recent = tuple(dict(row) for row in rows)
+            result["recent"] = recent
+    except Exception:
+        result["storage_error"] = "Review case storage could not be read safely."
     return result
 
 
@@ -176,15 +238,24 @@ def _passkey_snapshot(owner_id: int):
     return result
 
 
-@web_admin_required
-def operations_center(request):
-    if not _is_operations_owner(request.web_user):
-        return HttpResponseForbidden("Operations Center owner authorization is required.")
+def _utc_timestamp(seconds):
+    try:
+        return datetime.fromtimestamp(int(seconds), tz=timezone.utc).strftime(
+            "%Y-%m-%d %H:%M:%S UTC"
+        )
+    except (TypeError, ValueError, OverflowError):
+        return "Unknown"
+
+
+def _platform_monitoring_context():
     snapshot = _storage_snapshot()
+    observers_enabled = platform_observers_available()
+    capture_enabled = observability_capture_enabled()
     lanes = []
     for lane in ObservabilityLane:
         definitions = [item for item in MONITORING_EVENTS.values() if item.lane is lane]
         rules = [item for item in DETERMINISTIC_RULES.values() if item.lane is lane]
+        observer_ready = lane in INITIAL_PLATFORM_OBSERVERS
         lanes.append({
             "id": lane.value,
             "title": lane.value.replace("-", " ").title(),
@@ -194,20 +265,66 @@ def operations_center(request):
             "retention_days": RETENTION_POLICIES[lane].days,
             "definitions": definitions,
             "rules": rules,
+            "observer_ready": observer_ready,
+            "observer_active": bool(
+                capture_enabled and observers_enabled and observer_ready
+            ),
         })
-    access_requests = _access_request_snapshot()
-    passkeys = _passkey_snapshot(int(request.web_user.id))
-    return render(request, "questlog_web/operations_center.html", {
-        "web_user": request.web_user,
-        "active_page": "admin",
-        "capture_enabled": observability_capture_enabled(),
+    review_cases = _review_case_snapshot()
+    for item in review_cases["recent"]:
+        item["created_at_display"] = _utc_timestamp(item.get("created_at"))
+    for item in snapshot["recent_events"]:
+        item["observed_at_display"] = _utc_timestamp(
+            int(item.get("observed_at_ms") or 0) // 1_000
+        )
+    try:
+        routine_sample_percent = max(
+            0, min(int(os.environ.get("WARDEN_TRAFFIC_CAPTURE_PERCENT", "0")), 100)
+        )
+    except (TypeError, ValueError):
+        routine_sample_percent = 0
+    return {
+        "capture_enabled": capture_enabled,
         "storage": snapshot,
         "lanes": lanes,
         "catalog_event_count": len(MONITORING_EVENTS),
         "catalog_rule_count": len(DETERMINISTIC_RULES),
+        "platform_observers_enabled": observers_enabled,
+        "review_cases": review_cases,
+        "monitoring_environment": os.environ.get(
+            "WARDEN_OBSERVABILITY_ENVIRONMENT", "not configured"
+        ),
+        "routine_sample_percent": routine_sample_percent,
+        "ai_token_usage": 0,
         "ai_enabled": False,
         "automated_actions_enabled": False,
+    }
+
+
+@web_admin_required
+def platform_monitoring(request):
+    """Read-only, redacted monitoring dashboard for full site admins."""
+    context = _platform_monitoring_context()
+    context.update({
+        "web_user": request.web_user,
+        "active_page": "admin",
+        "operations_owner": _is_operations_owner(request.web_user),
+    })
+    return render(request, "questlog_web/platform_monitoring.html", context)
+
+
+@web_admin_required
+def operations_center(request):
+    if not _is_operations_owner(request.web_user):
+        return HttpResponseForbidden("Operations Center owner authorization is required.")
+    context = _platform_monitoring_context()
+    access_requests = _access_request_snapshot()
+    passkeys = _passkey_snapshot(int(request.web_user.id))
+    context.update({
+        "web_user": request.web_user,
+        "active_page": "admin",
         "access_requests": access_requests,
         "webauthn_approvals_enabled": webauthn_approvals_available(),
         "passkeys": passkeys,
     })
+    return render(request, "questlog_web/operations_center.html", context)

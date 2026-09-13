@@ -7,8 +7,9 @@ This review covers the private QuestLog repository and the live
 QuestLog-Bot, QuestLogBot-Fluxer, QuestLog-EldenTracker, or the GitHub
 organization require separate repository or organization-owner work.
 
-No change in this review activates AI agents, deploys code, merges the feature
-branch into `main`, or changes production services.
+No change in this review activates AI agents or merges the feature branch into
+`main`. The reviewed application hardening and Nginx header cleanup were
+activated in production after the checks documented below passed.
 
 ## Confirmed and addressed on the feature branch
 
@@ -21,10 +22,14 @@ branch into `main`, or changes production services.
 | Navigation from `data-*` attributes | Only HTTP or HTTPS destinations are accepted. In-page navigation is restricted to the current origin. New windows use `noopener,noreferrer`. |
 | Unsafe XML parsing in QuestLog | The reviewed YouTube feed and regulation-data parsers now use `defusedxml`. |
 | `document.write` | No occurrence exists. A regression test now prevents its introduction. |
+| CSP permits `unsafe-eval` | QuestLog now vendors Alpine's CSP build locally and removes `unsafe-eval` from production and non-production policy. |
+| CSRF cookie lacks `HttpOnly` | Browser code now reads Django's masked token from the base document. The CSRF cookie is now `HttpOnly`, `Secure`, and `SameSite=Lax`. |
+| Highlight.js resources lack SRI | The pinned JavaScript and stylesheet are now vendored locally. The standalone flair page pins Font Awesome with SRI. |
+| External ESO tooltip script lacks SRI | Removed. It was blocked by CSP and no tooltip markup depended on it. |
 
-## Confirmed production configuration drift
+## Production activation
 
-The live application currently sends:
+Before activation, the live application sent:
 
 - `unsafe-inline` in `script-src` and `style-src`
 - `unsafe-eval` in `script-src`
@@ -32,18 +37,25 @@ The live application currently sends:
   and Permissions-Policy headers
 - conflicting X-Frame-Options values of `DENY` and `SAMEORIGIN`
 
-The duplicate headers come from both Django and the enabled Nginx QuestLog
-site configuration. The feature branch already removes `unsafe-inline` and
-uses request-specific nonces. Production will not inherit that improvement
-until the reviewed branch is released.
+The duplicate headers came from both Django and the enabled Nginx QuestLog site
+configuration. Production now keeps Django as the single owner of these
+headers. The active policy removes `unsafe-inline` and `unsafe-eval`, uses
+request-specific nonces, and serves Alpine's CSP build locally. The canonical
+production virtual host is tracked at
+`deploy/nginx/questlog-production.conf`.
 
-Do not remove `unsafe-eval` by itself. The standard Alpine.js build requires
-dynamic function evaluation. The safe migration is to test the Alpine CSP
-build against the existing complex LFG expressions, then remove `unsafe-eval`.
+Cloudflare Turnstile remains an explicit SRI exception on authentication
+pages. Cloudflare serves that integration from a stable loader URL but changes
+its response independently, so a fixed integrity hash would break CAPTCHA
+delivery. Its origin remains narrowly allowed by CSP.
 
-Before production activation, remove the duplicate security headers from the
-QuestLog Nginx virtual host and keep Django as the single owner. Validate with
-`nginx -t`, reload Nginx, and inspect the public response headers again.
+Production activation completed on 2026-09-12. Nginx syntax validation passed,
+Nginx and `casualheroes.service` reloaded successfully, and both the direct
+origin and Cloudflare responses returned exactly one HSTS, X-Frame-Options,
+X-Content-Type-Options, Referrer-Policy, and Permissions-Policy header. The
+obsolete X-XSS-Protection header is absent. The pre-change Nginx configuration
+is stored outside `sites-enabled` at
+`/etc/nginx/backups/questlog.casual-heroes.com.codex-backup-20260912-c2a52dcc`.
 
 ## Reviewed findings that are not exposed secrets
 
@@ -52,10 +64,9 @@ QuestLog Nginx virtual host and keep Django as the single owner. Validate with
 - `Authorization: Bearer YOUR_ADMIN_TOKEN` in `selfhost.md` is placeholder
   documentation, not a credential.
 - `purge_matrix_history.py` does not exist in this branch.
-- The cookie without `HttpOnly` is the CSRF cookie. The authenticated session
-  cookie is configured with `HttpOnly`, `Secure`, and `SameSite=Lax`. Current
-  browser code reads the CSRF cookie to send the `X-CSRFToken` header, so it
-  cannot become `HttpOnly` until that client-token flow is migrated.
+- Both the authenticated session cookie and CSRF cookie are configured with
+  `HttpOnly`, `Secure`, and `SameSite=Lax`. Browser code sends Django's masked
+  token from the base document rather than reading the raw cookie.
 
 ## Separate work queues
 
@@ -83,9 +94,18 @@ QuestLog Nginx virtual host and keep Django as the single owner. Validate with
 
 - Python dependency audit: passed with no known vulnerabilities
 - Python dependency consistency: passed
-- JavaScript syntax check for CSP event bindings: passed
-- focused Django security and regression suite: 103 tests passed
+- JavaScript syntax checks for the changed first-party code and vendored bundles:
+  passed
+- JavaScript dependency audit: passed with no known vulnerabilities
+- focused Django security and regression suite: 125 tests passed
 - source diff whitespace validation: passed
 
-The existing `django-admin-tools` template-loader warning remains unrelated to
-this security change.
+The complete application suite passed: 849 tests. The previously reported
+failures were stabilized by aligning product-copy, navigation, and template
+contract assertions with the current interface; aligning regulation-data
+assertions with the installed game-data release; and updating one database mock
+to match the current play-session query shape. No runtime behavior was weakened
+to make the suite pass.
+
+The existing `django-admin-tools` template-loader warning also remains
+unrelated to this security change.

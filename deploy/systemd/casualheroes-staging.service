@@ -15,6 +15,7 @@ EnvironmentFile=/etc/casual-heroes/questlog-staging.env
 ExecStart=/srv/ch-webserver-staging/chwebsiteprj/bin/gunicorn \
     --workers 2 \
     --timeout 120 \
+    --no-control-socket \
     --bind unix:/run/casualheroes-staging/casualheroes-staging.sock \
     --access-logfile /var/log/casualheroes-staging/gunicorn-access.log \
     --error-logfile - \
@@ -33,18 +34,28 @@ LogsDirectoryMode=0750
 UMask=0027
 NoNewPrivileges=true
 PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=true
+PrivateMounts=true
 ProtectSystem=strict
 ProtectHome=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectKernelLogs=true
 ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
 RestrictSUIDSGID=true
 LockPersonality=true
 MemoryDenyWriteExecute=true
 CapabilityBoundingSet=
 AmbientCapabilities=
-RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX
 ReadWritePaths=/var/lib/casualheroes-staging /var/log/casualheroes-staging /run/casualheroes-staging
 
 [Install]

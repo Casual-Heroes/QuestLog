@@ -199,7 +199,7 @@ function _esc(s) {
 }
 
 function _csrf() {
-  return document.cookie.split(';').map(c=>c.trim()).find(c=>c.startsWith('csrftoken='))?.split('=')[1] || '';
+  return getCSRFToken();
 }
 
 // Reactions

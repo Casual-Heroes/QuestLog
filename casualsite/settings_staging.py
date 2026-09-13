@@ -74,6 +74,38 @@ if os.getenv("WARDEN_ACCESS_GOVERNANCE_ENFORCED", "false").lower() == "true":
 if os.getenv("WARDEN_OPENAI_API_KEY", "").strip():
     raise ImproperlyConfigured("AI provider credentials are not allowed in this phase")
 
+_monitoring_approved = os.getenv(
+    "WARDEN_STAGING_PLATFORM_MONITORING_APPROVED", "false"
+).lower() == "true"
+_capture_enabled = os.getenv(
+    "WARDEN_OBSERVABILITY_CAPTURE_ENABLED", "false"
+).lower() == "true"
+_observers_enabled = os.getenv(
+    "WARDEN_PLATFORM_OBSERVERS_AVAILABLE", "false"
+).lower() == "true"
+if _capture_enabled != _observers_enabled:
+    raise ImproperlyConfigured(
+        "Staging capture and platform observers must change state together"
+    )
+if (_capture_enabled or _observers_enabled) and not _monitoring_approved:
+    raise ImproperlyConfigured(
+        "Staging platform monitoring requires explicit staging approval"
+    )
+if _monitoring_approved and not (_capture_enabled and _observers_enabled):
+    raise ImproperlyConfigured(
+        "Staging monitoring approval cannot be set while monitoring is disabled"
+    )
+try:
+    _traffic_capture_percent = int(os.getenv("WARDEN_TRAFFIC_CAPTURE_PERCENT", "0"))
+except (TypeError, ValueError) as error:
+    raise ImproperlyConfigured(
+        "Staging traffic capture percent must be an integer"
+    ) from error
+if _traffic_capture_percent != 0:
+    raise ImproperlyConfigured(
+        "Staging routine traffic sampling must remain 0 percent"
+    )
+
 _state_root = Path(
     os.getenv("QUESTLOG_STAGING_STATE_ROOT", "/var/lib/casualheroes-staging")
 ).resolve()

@@ -79,6 +79,33 @@ Run database administration from a privileged local MySQL session. Generate
 two unrelated random passwords outside shell history. Replace the sample
 identifiers only if the names still contain `staging`.
 
+After the isolated code preparer succeeds, the checked-in data preparer can
+create the two empty databases, database-only users, independent generated
+secrets, and protected environment file. It refuses existing targets, defaults
+to a dry run, never prints a secret, and does not install schemas or activate a
+service or agent:
+
+```text
+sudo /srv/ch-webserver-staging/deploy/bin/prepare-questlog-staging-data \
+  --commit <approved-40-character-private-commit>
+
+sudo /srv/ch-webserver-staging/deploy/bin/prepare-questlog-staging-data \
+  --commit <approved-40-character-private-commit> \
+  --db-admin-user <database-administrator> \
+  --prompt-db-password \
+  --apply
+```
+
+The prompt reads the database-administrator password from the terminal without
+echoing it and stores it only in a root-owned temporary option file under
+`/run`. The file is removed on exit. The password is never placed in a command
+argument or shell history. A root-owned option file with mode `0400` or `0600`
+may be supplied using `--mysql-defaults-file` instead. Do not use either
+production application database account as the provisioner; those accounts
+should remain restricted to their existing databases.
+
+The equivalent SQL is retained below for recovery and auditing.
+
 ```sql
 CREATE DATABASE questlog_app_staging
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -104,6 +131,28 @@ account.
 
 Deploy an approved private commit. Do not copy the dirty production working
 directory.
+
+The checked-in preparer validates its immutable commit and destination first.
+It defaults to a dry run, refuses to overwrite an existing staging checkout,
+and does not create databases, install services, configure Nginx, or enable an
+agent. Review the dry run, then use its explicit apply mode:
+
+```text
+sudo /srv/ch-webserver/deploy/bin/prepare-questlog-staging-code \
+  --commit <approved-40-character-private-commit> \
+  --operator <deployment-user>
+
+sudo /srv/ch-webserver/deploy/bin/prepare-questlog-staging-code \
+  --commit <approved-40-character-private-commit> \
+  --operator <deployment-user> \
+  --apply
+```
+
+The private Git account used by the deployment user must already have read
+access to the QuestLog repository. A failed build is preserved under
+`/srv/questlog-staging-build.*` for review and deliberate cleanup.
+
+The equivalent manual procedure is retained below for recovery and auditing.
 
 ```text
 git clone <approved-private-repository> /srv/ch-webserver-staging
@@ -285,11 +334,13 @@ Use feature flags first:
 
 ```text
 WARDEN_USER_AGENTS_AVAILABLE=false
+WARDEN_PLATFORM_OBSERVERS_AVAILABLE=false
 WARDEN_ACCESS_REQUESTS_AVAILABLE=false
 WARDEN_ACCESS_GOVERNANCE_ENFORCED=false
 WARDEN_WEBAUTHN_APPROVALS_AVAILABLE=false
 WARDEN_ROLE_EXECUTION_AVAILABLE=false
 WARDEN_OBSERVABILITY_CAPTURE_ENABLED=false
+WARDEN_TRAFFIC_CAPTURE_PERCENT=0
 ```
 
 Then reload the affected service. If application rollback is needed, deploy
@@ -306,10 +357,17 @@ journalctl -u casualheroes-staging.service
 /var/log/casualheroes-staging/gunicorn-access.log
 Nginx staging access and error logs
 Warden event and receipt tables
+Warden review case and case-state tables
 ```
 
 Do not log or collect passkey assertions, access tokens, refresh tokens,
 cookies, bootstrap codes, encryption keys, OAuth secrets, or raw user content.
+
+The first platform observers are event-triggered and isolated to traffic,
+security, or reliability metadata views. They do not poll, run on a schedule,
+call an AI model, or execute a response. Keep
+`WARDEN_PLATFORM_OBSERVERS_AVAILABLE=false` until the v3 schema, lane-view
+grants, retention, capacity, and rollback checks are approved.
 
 For support correlation, collect only:
 

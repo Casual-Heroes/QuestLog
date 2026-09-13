@@ -4,8 +4,7 @@
   if (window.questlogAgentAccess) return;
   let current = null;
   function csrfToken() {
-    const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
-    return match ? decodeURIComponent(match[1]) : '';
+    return getCSRFToken();
   }
   async function requestToken(url) {
     const response = await fetch(url, {method: 'POST', headers: {'X-CSRFToken': csrfToken(), Accept: 'application/json'}});

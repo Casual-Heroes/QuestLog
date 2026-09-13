@@ -7,7 +7,7 @@ installation remains an explicit human operation.
 from sqlalchemy import text
 
 
-SCHEMA_VERSION = "warden-control-plane-v2"
+SCHEMA_VERSION = "warden-control-plane-v3"
 
 DDL = (
     """
@@ -854,6 +854,75 @@ DDL = (
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
     """
+    CREATE TABLE IF NOT EXISTS warden_review_cases (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        case_id VARCHAR(80) NOT NULL,
+        observer_id VARCHAR(80) NOT NULL,
+        lane VARCHAR(40) NOT NULL,
+        rule_id VARCHAR(128) NOT NULL,
+        case_type VARCHAR(80) NOT NULL,
+        severity TINYINT UNSIGNED NOT NULL,
+        group_key_digest CHAR(64) NOT NULL,
+        evidence_digest CHAR(64) NOT NULL,
+        observed_count INT UNSIGNED NOT NULL,
+        window_started_ms BIGINT NOT NULL,
+        window_ended_ms BIGINT NOT NULL,
+        requires_human_decision BOOLEAN NOT NULL DEFAULT TRUE,
+        candidate_digest CHAR(64) NOT NULL,
+        created_at BIGINT NOT NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_warden_review_case_id (case_id),
+        UNIQUE KEY uq_warden_review_candidate (candidate_digest),
+        KEY idx_warden_review_lane_time (lane, created_at),
+        KEY idx_warden_review_rule_time (rule_id, created_at),
+        KEY idx_warden_review_severity_time (severity, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS warden_review_case_events (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        case_id VARCHAR(80) NOT NULL,
+        event_id VARCHAR(80) NOT NULL,
+        created_at BIGINT NOT NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_warden_review_case_event (case_id, event_id),
+        KEY idx_warden_review_event (event_id, created_at),
+        CONSTRAINT fk_warden_review_case_event_case
+            FOREIGN KEY (case_id) REFERENCES warden_review_cases(case_id),
+        CONSTRAINT fk_warden_review_case_event_event
+            FOREIGN KEY (event_id) REFERENCES warden_events(event_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS warden_review_case_state_events (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        case_id VARCHAR(80) NOT NULL,
+        state VARCHAR(32) NOT NULL,
+        reason_code VARCHAR(100) NOT NULL,
+        actor_type VARCHAR(40) NOT NULL,
+        actor_id VARCHAR(160) NOT NULL,
+        human_actor_id VARCHAR(160) NULL,
+        approval_id VARCHAR(80) NULL,
+        created_at BIGINT NOT NULL,
+        PRIMARY KEY (id),
+        KEY idx_warden_review_state_latest (case_id, created_at, id),
+        KEY idx_warden_review_state_human (human_actor_id, created_at),
+        CONSTRAINT fk_warden_review_state_case
+            FOREIGN KEY (case_id) REFERENCES warden_review_cases(case_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS warden_review_case_open_keys (
+        lane VARCHAR(40) NOT NULL,
+        rule_id VARCHAR(128) NOT NULL,
+        group_key_digest CHAR(64) NOT NULL,
+        case_id VARCHAR(80) NOT NULL,
+        created_at BIGINT NOT NULL,
+        PRIMARY KEY (lane, rule_id, group_key_digest),
+        UNIQUE KEY uq_warden_review_open_case (case_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
     CREATE TABLE IF NOT EXISTS warden_observability_lane_heads (
         lane VARCHAR(40) NOT NULL,
         sequence_number BIGINT UNSIGNED NOT NULL,
@@ -881,6 +950,30 @@ DDL = (
         KEY idx_warden_event_ledger_retention (retained_until_ms),
         KEY idx_warden_event_ledger_lane_time (lane, created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE OR REPLACE SQL SECURITY DEFINER VIEW warden_observer_traffic_events AS
+    SELECT e.event_id,e.event_type,e.observed_at_ms,
+           e.actor_id,e.subject_id,e.request_id
+    FROM warden_event_ledger ledger
+    JOIN warden_events e ON e.event_id=ledger.event_id
+    WHERE ledger.lane='traffic'
+    """,
+    """
+    CREATE OR REPLACE SQL SECURITY DEFINER VIEW warden_observer_security_events AS
+    SELECT e.event_id,e.event_type,e.observed_at_ms,
+           e.actor_id,e.subject_id,e.request_id
+    FROM warden_event_ledger ledger
+    JOIN warden_events e ON e.event_id=ledger.event_id
+    WHERE ledger.lane='security'
+    """,
+    """
+    CREATE OR REPLACE SQL SECURITY DEFINER VIEW warden_observer_reliability_events AS
+    SELECT e.event_id,e.event_type,e.observed_at_ms,
+           e.actor_id,e.subject_id,e.request_id
+    FROM warden_event_ledger ledger
+    JOIN warden_events e ON e.event_id=ledger.event_id
+    WHERE ledger.lane='reliability'
     """,
     """
     CREATE TABLE IF NOT EXISTS warden_receipt_chain_heads (

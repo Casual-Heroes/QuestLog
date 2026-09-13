@@ -25,6 +25,7 @@ from django.core import signing
 from django.core.mail import EmailMultiAlternatives, send_mail
 from django.utils.html import escape
 from django.conf import settings as django_settings
+from django.middleware.csrf import get_token
 
 from sqlalchemy import text as sa_text
 from .models import WebUser, WebCreatorProfile, WebReferral, WebSiteConfig, WebFlair, WebUserFlair, WebEarlyAccessCode, WebXpEvent, WebHeroPointEvent, WebCommunityMember, WebUserTOTP, WebUserGame
@@ -101,11 +102,26 @@ def csrf_failure(request, reason=''):
         request.path,
         reason or 'unspecified reason',
     )
-    response = render(
-        request,
-        'questlog_web/csrf_failure.html',
-        status=403,
-    )
+    if request.path.startswith('/api/'):
+        response = JsonResponse({
+            'error': 'Your secure form token expired. Please try again.',
+            'code': 'csrf_failed',
+        }, status=403)
+        response['X-QuestLog-CSRF-Failed'] = '1'
+    else:
+        response = render(
+            request,
+            'questlog_web/csrf_failure.html',
+            status=403,
+        )
+    response['Cache-Control'] = 'no-store'
+    return response
+
+
+@require_http_methods(['GET'])
+def csrf_token_refresh(request):
+    """Issue a fresh masked token for one same-origin mutation retry."""
+    response = JsonResponse({'csrf_token': get_token(request)})
     response['Cache-Control'] = 'no-store'
     return response
 

@@ -86,6 +86,16 @@ class CommunityRegressionTests(SimpleTestCase):
                 f'duplicate DOM id: {element_id}',
             )
 
+    def test_community_tabs_do_not_depend_on_alpine_expression_evaluation(self):
+        self.assertNotIn('x-data=', self.community_template)
+        self.assertNotIn('x-show=', self.community_template)
+        self.assertNotIn('@click=', self.community_template)
+        self.assertNotIn(':class=', self.community_template)
+        for tab in ('overview', 'wall', 'lfg', 'members', 'network'):
+            self.assertIn(f'data-community-tab="{tab}"', self.community_template)
+            self.assertIn(f'data-community-panel="{tab}"', self.community_template)
+        self.assertIn('window.selectCommunityTab = function', self.community_template)
+
     def test_integrations_save_across_logical_community(self):
         self.assertIn('siblings = _community_group_rows(db, community)', self.views)
         self.assertIn("(raw_event_discord, event_discord_url, 'event Discord')", self.views)

@@ -165,4 +165,29 @@ class OperationsOwnerTests(unittest.TestCase):
 
     def test_operations_route_and_template_are_registered(self):
         self.assertEqual(reverse("questlog_web_operations_center"), "/admin/operations/")
-        self.assertIsNotNone(get_template("questlog_web/operations_center.html"))
+        template = get_template("questlog_web/operations_center.html")
+        self.assertIsNotNone(template)
+        source = template.template.source
+        self.assertIn("Platform review cases", source)
+        self.assertIn("Only you can decide what happens next", source)
+        self.assertNotIn("Approve case automatically", source)
+
+    def test_admin_platform_monitoring_is_registered_and_read_only(self):
+        self.assertEqual(
+            reverse("questlog_web_platform_monitoring"),
+            "/admin/platform-monitoring/",
+        )
+        template = get_template("questlog_web/platform_monitoring.html")
+        self.assertIsNotNone(template)
+        source = template.template.source
+        self.assertIn("Deterministic monitoring · zero AI tokens", source)
+        self.assertIn("Human decision required", source)
+        self.assertIn("Recent evidence metadata", source)
+        self.assertIn("Open owner review queue", source)
+        self.assertIn("role execution remains a separate, disabled control", source)
+        self.assertNotIn("Enable monitoring", source)
+        self.assertNotIn("Disable monitoring", source)
+        self.assertNotIn("Execute action", source)
+
+        admin_source = get_template("questlog_web/admin.html").template.source
+        self.assertIn('/admin/platform-monitoring/', admin_source)

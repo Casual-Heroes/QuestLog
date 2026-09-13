@@ -28,18 +28,20 @@ elif _SECRETS_FILE.exists():
 else:
     load_dotenv(BASE_DIR / '.env', override=True)
 
-# Also load warden.env for shared bot credentials (FLUXER_BOT_TOKEN, etc.)
-# Does not override anything already set by secrets.env
-_WARDEN_SECRETS = Path('/etc/casual-heroes/warden.env')
-if _WARDEN_SECRETS.exists():
-    load_dotenv(_WARDEN_SECRETS, override=False)
-
 QUESTLOG_ENVIRONMENT = os.getenv(
     'QUESTLOG_ENVIRONMENT', 'production'
 ).strip().lower()
 IS_NON_PRODUCTION = QUESTLOG_ENVIRONMENT in {
     'development', 'dev', 'test', 'testing', 'staging',
 }
+
+# The host-level Warden file contains production credentials. Development,
+# test, and staging must never read it, even with override disabled, because a
+# key omitted from their explicit environment could otherwise cross the
+# environment boundary.
+_WARDEN_SECRETS = Path('/etc/casual-heroes/warden.env')
+if not IS_NON_PRODUCTION and _WARDEN_SECRETS.exists():
+    load_dotenv(_WARDEN_SECRETS, override=False)
 
 # CreatorOS ships in the shared application but remains a private, URL-only
 # workspace. Production access is restricted to signed-in QuestLog admins;
@@ -333,9 +335,10 @@ STATIC_URL = '/static/'
 MEDIA_URL = '/media/'
 
 STATICFILES_DIRS = [
-    os.path.join(BASE_DIR, 'app/static'),
     # Feature-owned assets stay versioned with their QuestLog code instead of
-    # being written into the shared deployment static directory.
+    # being written into the shared deployment static directory. ``app/static``
+    # is already discovered by Django's AppDirectoriesFinder because ``app``
+    # is installed, so listing it here would collect the same files twice.
     os.path.join(BASE_DIR, 'app', 'questlog_web', 'static'),
 ]
 
@@ -367,6 +370,7 @@ CSRF_COOKIE_NAME = 'csrftoken'
 CSRF_COOKIE_DOMAIN = os.getenv('CSRF_COOKIE_DOMAIN') or None
 CSRF_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SECURE = True
+CSRF_COOKIE_HTTPONLY = True
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = True
@@ -439,19 +443,15 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024    # 5MB  -  spool to temp file ab
 # ==============================================================================
 # Content Security Policy
 # ==============================================================================
-# Inline scripts and styles require request-scoped nonces. JavaScript
-# evaluation remains temporarily available for standard Alpine.js until its
-# CSP build replaces the current bundle. Tailwind is compiled locally.
+# Inline scripts and styles require request-scoped nonces. Alpine uses its
+# locally vendored CSP build and Tailwind is compiled locally.
 
 CSP_DEFAULT_SRC = ("'self'",)
 CSP_INCLUDE_NONCE_IN = ("script-src", "style-src")
 
 CSP_SCRIPT_SRC = (
     "'self'",
-    "'unsafe-eval'",  # Temporary compatibility for standard Alpine.js.
-    "https://unpkg.com",
     "https://cdn.jsdelivr.net",  # DOMPurify
-    "https://cdnjs.cloudflare.com",
     "https://static.cloudflareinsights.com",  # Cloudflare analytics
 )
 CSP_SCRIPT_SRC_ATTR = ("'none'",)

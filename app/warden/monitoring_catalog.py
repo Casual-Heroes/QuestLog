@@ -67,7 +67,8 @@ MONITORING_EVENTS = {
     for item in (
         _event("traffic.request.completed", ObservabilityLane.TRAFFIC,
                "Request completed", "Measure route volume and response class", 1,
-               DataClassification.INTERNAL, "route_name", "status_class", "duration_bucket"),
+               DataClassification.INTERNAL, "route_name", "status_class",
+               "duration_bucket", "sample_percent"),
         _event("traffic.route.server-error", ObservabilityLane.TRAFFIC,
                "Route returned a server error", "Detect route-level error increases", 5,
                DataClassification.INTERNAL, "route_name", "status_code"),

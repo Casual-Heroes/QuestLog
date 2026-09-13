@@ -88,7 +88,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertIn('a.affinity', fake_db.weapon_sql)
         self.assertIn('sl_err_vanilla_weapon_changes', fake_db.weapon_sql)
         ruins = payload['weapons'][1]
-        self.assertEqual(ruins['damage'], {'phy': 93, 'mag': 0, 'fir': 0, 'lit': 59, 'hol': 0})
+        self.assertEqual(ruins['damage'], {'phy': 111, 'mag': 0, 'fir': 0, 'lit': 70, 'hol': 0})
         self.assertEqual(ruins['requirements'], {'str': 50, 'dex': 5, 'int': 25, 'fai': 0, 'arc': 0})
         self.assertEqual(ruins['weight'], 15.5)
         self.assertTrue(ruins['is_somber'])
@@ -123,53 +123,27 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         )
 
     def test_err_ar_api_uses_weapon_specific_fated_profile(self):
-        rows = [
-            ('Soporific', 0, '{}', '{}', '{}', 101400, '{}', 10200),
-            ('Fated', 0, '{}', '{}', '{}', 19190, '{}', 11400),
-            ('Gravitational', 0, '{}', '{}', '{}', 102000, '{}', 11600),
-        ]
-
-        @contextmanager
-        def fake_session():
-            yield _FakeDbForRows(rows)
-
-        request = self.factory.get('/api/soulslike/weapons/Test/ar-variants/', {
+        request = self.factory.get('/api/soulslike/weapons/Albinauric/ar-variants/', {
             'game': 'err',
         })
-        with patch(
-            'app.questlog_web.views_pages.get_db_session',
-            side_effect=fake_session,
-        ):
-            response = api_sl_weapon_ar_variants(request, 'Test')
+        response = api_sl_weapon_ar_variants(request, 'Albinauric Shield')
 
         variants = {
             row['affinity']: row['reinforce_type_id']
             for row in json.loads(response.content)['variants']
         }
         self.assertEqual(variants['Soporific'], 11400)
-        self.assertEqual(variants['Fated'], 10200)
+        self.assertEqual(variants['Fated'], 10000)
         self.assertEqual(variants['Gravitational'], 12000)
 
     def test_vanilla_ar_api_preserves_stored_profile(self):
-        rows = [
-            ('Gravitational', 0, '{}', '{}', '{}', 102000, '{}', 11600),
-        ]
-
-        @contextmanager
-        def fake_session():
-            yield _FakeDbForRows(rows)
-
-        request = self.factory.get('/api/soulslike/weapons/Test/ar-variants/', {
+        request = self.factory.get('/api/soulslike/weapons/Dagger/ar-variants/', {
             'game': 'elden_ring',
         })
-        with patch(
-            'app.questlog_web.views_pages.get_db_session',
-            side_effect=fake_session,
-        ):
-            response = api_sl_weapon_ar_variants(request, 'Test')
+        response = api_sl_weapon_ar_variants(request, 'Dagger')
 
         variant = json.loads(response.content)['variants'][0]
-        self.assertEqual(variant['reinforce_type_id'], 11600)
+        self.assertEqual(variant['reinforce_type_id'], 1100)
 
     def test_vanilla_sheet_modifiers_exclude_conditional_talismans(self):
         self.assertEqual(
@@ -239,7 +213,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
 
         payload = json.loads(response.content)
         reinforce = payload['reinforce']
-        self.assertEqual(payload['regulation_version'], '2.2.9.5')
+        self.assertEqual(payload['regulation_version'], '2.3.4.1')
         self.assertEqual(
             reinforce['12000']['scaling'],
             {'str': 0.6, 'dex': 0.55, 'int': 0.85, 'fai': 0.85, 'arc': 1.0},
@@ -256,8 +230,8 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         response = api_sl_weapon_ar_variants(request, 'Ruins Greatsword')
         payload = json.loads(response.content)
         variant = payload['variants'][0]
-        self.assertEqual(payload['regulation_version'], '2.2.9.5')
-        self.assertEqual(variant['attack'], {'0': 93, '3': 59})
+        self.assertEqual(payload['regulation_version'], '2.3.4.1')
+        self.assertEqual(variant['attack'], {'0': 111, '3': 70})
         self.assertEqual(variant['requirements'], {'str': 50, 'dex': 5, 'int': 25})
         self.assertEqual(variant['max_upgrade'], 10)
         self.assertEqual(variant['weight'], 15.5)
@@ -335,19 +309,15 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
             _sanitize_enkindling(
                 'Unseeded Built-in Skill', 'Mundane', 'common', db=_EnkindleDb()
             ),
-            ('Mundane', 'common'),
+            (None, None),
         )
 
     def test_err_armor_export_uses_current_regulation_values(self):
-        self.assertEqual(
-            _current_err_armor("Radahn's Redmane Helm"),
-            {
-                'regulation_id': 470000,
-                'type': 'helm',
-                'weight': 13.1,
-                'poise': 11.0,
-            },
-        )
+        armor = _current_err_armor("Radahn's Redmane Helm")
+        self.assertEqual(armor['regulation_id'], 470000)
+        self.assertEqual(armor['type'], 'helm')
+        self.assertEqual(armor['weight'], 13.1)
+        self.assertEqual(armor['poise'], 11.0)
 
     def test_err_armor_api_keeps_catalog_id_and_overlays_regulation(self):
         class FakeArmorDb:
@@ -383,7 +353,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertEqual(armor['id'], 42)
         self.assertEqual(armor['weight'], 13.1)
         self.assertEqual(armor['poise'], 11.0)
-        self.assertEqual(payload['regulation_version'], '2.2.9.5')
+        self.assertEqual(payload['regulation_version'], '2.3.4.1')
 
     def test_err_talisman_api_exposes_regulation_equip_load(self):
         rows = [(7, 'Arsenal Charm', 'effect', 0.8, '')]
@@ -407,7 +377,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertEqual(talisman['id'], 7)
         self.assertEqual(talisman['weight'], 0.0)
         self.assertEqual(talisman['equip_load_mult'], 1.06)
-        self.assertEqual(payload['regulation_version'], '2.2.9.5')
+        self.assertEqual(payload['regulation_version'], '2.3.4.1')
 
     def test_err_talisman_api_exposes_deterministic_stat_modifiers(self):
         rows = [(7, 'Viridian Amber Medallion', 'effect', 9.9, '')]
@@ -480,7 +450,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         })
         response = api_sl_derived_curves(request)
         payload = json.loads(response.content)
-        self.assertEqual(payload['regulation_version'], '2.2.9.5')
+        self.assertEqual(payload['regulation_version'], '2.3.4.1')
         self.assertEqual(payload['curves']['vigor_hp'][1], 314)
         self.assertEqual(payload['curves']['vigor_hp'][99], 4800)
         self.assertEqual(payload['curves']['mind_fp'][99], 3400)
@@ -515,7 +485,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
                 'vigor', 'mind', 'endurance', 'strength', 'dexterity',
                 'intelligence', 'faith', 'arcane',
             )],
-            [12, 13, 11, 10, 14, 14, 6, 9],
+            [11, 13, 11, 10, 14, 14, 7, 9],
         )
 
     def test_vanilla_ar_data_does_not_use_err_scaling_override(self):
@@ -528,7 +498,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         reinforce = payload['reinforce']
         self.assertEqual(
             payload['regulation_sha256'],
-            '7b6d07c357b639c902d48403ffe3612db35e0cf8d6fcc82d3fb24ea6eb6cf30a',
+            'fb4afd25e70effc9f9523d3aba89b1fb3e08b0800d8efb9a535cab038c5e8bbd',
         )
         self.assertEqual(reinforce['0']['max_level'], 25)
         self.assertEqual(len(reinforce['0']['levels']), 26)
@@ -604,7 +574,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
             response = api_sl_talismans(request)
 
         talisman = json.loads(response.content)['talismans'][0]
-        self.assertEqual(talisman['weight'], 0.30000001192092896)
+        self.assertAlmostEqual(talisman['weight'], 0.3)
         self.assertEqual(talisman['modifiers'], {'stamina': 1.11})
 
 

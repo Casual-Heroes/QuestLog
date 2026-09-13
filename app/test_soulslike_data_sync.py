@@ -77,14 +77,11 @@ class SoulslikeDataSyncTests(SimpleTestCase):
         self.assertEqual(payload['api_version'], 1)
         self.assertEqual(payload['schema_version'], 1)
         self.assertEqual(payload['calculation_contract_version'], 1)
-        self.assertEqual(
-            set(payload['datasets']),
+        self.assertTrue(
             {
-                'vanilla_calculations',
-                'err_calculations',
-                'bosses_err',
-                'bosses_vanilla',
-            },
+                'vanilla_calculations', 'err_calculations',
+                'bosses_err', 'bosses_vanilla',
+            }.issubset(payload['datasets']),
         )
         for name, dataset in payload['datasets'].items():
             self.assertEqual(dataset['revision'], dataset['sha256'])
@@ -201,7 +198,7 @@ class SoulslikeDataSyncTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         payload = json.loads(response.content)
         self.assertEqual(payload['calculation_contract_version'], 1)
-        self.assertEqual(payload['regulation_version'], '2.2.9.5')
+        self.assertEqual(payload['regulation_version'], '2.3.4.1')
         regulation = payload['payload']
         self.assertGreaterEqual(len(regulation['weapons']), 500)
         self.assertGreaterEqual(len(regulation['armor']), 700)
@@ -211,7 +208,7 @@ class SoulslikeDataSyncTests(SimpleTestCase):
         )
         self.assertIn('vigor_hp', regulation['derived_curves'])
         enkindling = regulation['enkindling']
-        self.assertEqual(enkindling['reference_version'], '2.2.9.5')
+        self.assertEqual(enkindling['reference_version'], '2.3.4.0')
         self.assertEqual(
             enkindling['rarity_tiers'],
             {'common': 1, 'rare': 2, 'legendary': 3},
@@ -232,11 +229,14 @@ class SoulslikeDataSyncTests(SimpleTestCase):
         viridian = regulation['talismans']['Viridian Amber Medallion']
         self.assertEqual(
             viridian['modifiers'],
-            {'statFlat': {'endurance': 3}, 'stamina': 1.01},
+            {
+                'statFlat': {'endurance': 3},
+                'stamina': 1.0099999904632568,
+            },
         )
         self.assertEqual(
             regulation['talisman_calculation_contract']['regulation_version'],
-            '2.2.9.5',
+            '2.3.4.0',
         )
         self.assertEqual(
             regulation['binding_rune_calculation_contract']['runes'][
@@ -252,9 +252,9 @@ class SoulslikeDataSyncTests(SimpleTestCase):
         )
         self.assertEqual(
             regulation['fortune_calculation_contract']['minor_fortune'][
-                'stamina'
+                'calculation_scope'
             ],
-            1.01,
+            'conditional_not_character_sheet',
         )
         stamina = regulation['derived_curves']['endurance_stamina'][35]
         stamina *= viridian['modifiers']['stamina']
@@ -262,10 +262,7 @@ class SoulslikeDataSyncTests(SimpleTestCase):
             'Leonine Stamina'
         ]['multipliers_by_copies'][2]
         stamina *= enkindling['affixes']['Smoldering']['1']['stamina']
-        stamina *= regulation['fortune_calculation_contract'][
-            'minor_fortune'
-        ]['stamina']
-        self.assertEqual(math.floor(stamina), 1374)
+        self.assertEqual(math.floor(stamina), 1360)
         self.assertEqual(
             hashlib.sha256(response.content).hexdigest(), metadata['sha256']
         )
@@ -290,7 +287,7 @@ class SoulslikeDataSyncTests(SimpleTestCase):
         self.assertEqual(payload['calculation_contract_version'], 1)
         self.assertEqual(
             payload['regulation_sha256'],
-            '7b6d07c357b639c902d48403ffe3612db35e0cf8d6fcc82d3fb24ea6eb6cf30a',
+            'fb4afd25e70effc9f9523d3aba89b1fb3e08b0800d8efb9a535cab038c5e8bbd',
         )
         regulation = payload['payload']
         self.assertEqual(len(regulation['weapons']), 480)

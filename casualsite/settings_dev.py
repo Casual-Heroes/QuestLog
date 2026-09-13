@@ -13,17 +13,12 @@ if not IS_NON_PRODUCTION:
         "test, or staging."
     )
 
-# TEST now enforces the nonce policy after the full template and runtime-style
-# sweep. Standard Alpine still requires JavaScript evaluation, so unsafe-eval
-# remains the one explicit compatibility exception until Alpine is replaced by
-# its CSP build or removed.
+# TEST enforces the nonce policy after the full template and runtime-style
+# sweep. Alpine uses the same CSP-compatible bundle as production.
 CSP_INCLUDE_NONCE_IN = ("script-src", "style-src")
 CSP_SCRIPT_SRC = (
     "'self'",
-    "'unsafe-eval'",
-    "https://unpkg.com",
     "https://cdn.jsdelivr.net",
-    "https://cdnjs.cloudflare.com",
     "https://static.cloudflareinsights.com",
     "https://js.stripe.com",
     "https://challenges.cloudflare.com",

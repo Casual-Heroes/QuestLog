@@ -1,0 +1,140 @@
+#!/bin/sh
+set -eu
+
+REPOSITORY=git@github.com:Casual-Heroes/QuestLog.git
+SOURCE_ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
+TARGET=/srv/ch-webserver-staging
+STATE_ROOT=/var/lib/casualheroes-staging
+LOG_ROOT=/var/log/casualheroes-staging
+LEGACY_ROOT=/srv/ch-webserver-test
+APPLY=false
+COMMIT=
+OPERATOR=
+
+usage() {
+    echo "Usage: $0 --commit <40-character-sha> --operator <user> [--apply]" >&2
+    echo "Without --apply, this command performs validation and prints the plan." >&2
+}
+
+fail() {
+    echo "ERROR: $1" >&2
+    exit 1
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --commit)
+            [ "$#" -ge 2 ] || fail "--commit requires a value"
+            COMMIT=$2
+            shift 2
+            ;;
+        --operator)
+            [ "$#" -ge 2 ] || fail "--operator requires a value"
+            OPERATOR=$2
+            shift 2
+            ;;
+        --apply)
+            APPLY=true
+            shift
+            ;;
+        --help|-h)
+            usage
+            exit 0
+            ;;
+        *)
+            usage
+            fail "unknown argument: $1"
+            ;;
+    esac
+done
+
+case "$COMMIT" in
+    *[!0-9a-f]*|'') fail "--commit must be a lowercase hexadecimal Git SHA" ;;
+esac
+[ "${#COMMIT}" -eq 40 ] || fail "--commit must contain exactly 40 characters"
+getent passwd "$OPERATOR" >/dev/null || fail "operator account does not exist"
+OPERATOR_UID=$(id -u "$OPERATOR")
+[ "$OPERATOR_UID" -ne 0 ] || fail "operator account cannot be root"
+[ "$OPERATOR" != www-data ] || fail "operator account cannot be www-data"
+
+for command_name in git python3; do
+    command -v "$command_name" >/dev/null || fail "$command_name is not installed"
+done
+
+git -C "$SOURCE_ROOT" cat-file -e "$COMMIT^{commit}" 2>/dev/null || \
+    fail "approved commit is not present in the private source checkout"
+
+[ ! -e "$TARGET" ] && [ ! -L "$TARGET" ] || fail "$TARGET already exists; refusing to overwrite it"
+[ ! -e "$STATE_ROOT" ] && [ ! -L "$STATE_ROOT" ] || fail "$STATE_ROOT already exists; refusing to change it"
+[ ! -e "$LOG_ROOT" ] && [ ! -L "$LOG_ROOT" ] || fail "$LOG_ROOT already exists; refusing to change it"
+
+if [ -e "$LEGACY_ROOT" ]; then
+    if systemctl is-active --quiet questlog-test.service 2>/dev/null; then
+        fail "retired questlog-test.service is active"
+    fi
+    if [ -x "$LEGACY_ROOT/chwebsiteprj/bin/gunicorn" ]; then
+        fail "retired staging Gunicorn entrypoint is executable"
+    fi
+    if [ -S /run/questlog-test/questlog-test.sock ]; then
+        fail "retired staging socket exists"
+    fi
+    if [ -e "$LEGACY_ROOT/.env" ]; then
+        LEGACY_ENV_MODE=$(stat -c '%a' "$LEGACY_ROOT/.env")
+        [ "$LEGACY_ENV_MODE" = 600 ] || fail "retired staging environment permissions are unsafe"
+    fi
+    echo "Legacy test directory is present but passes offline quarantine checks."
+fi
+
+echo "Validated staging code plan"
+echo "Repository: $REPOSITORY"
+echo "Commit: $COMMIT"
+echo "Target: $TARGET"
+echo "Operator: $OPERATOR"
+echo "State: $STATE_ROOT"
+echo "Logs: $LOG_ROOT"
+echo "Agents: disabled"
+echo "Service activation: not included"
+
+if [ "$APPLY" != true ]; then
+    echo "Dry run complete. Add --apply only after reviewing this plan."
+    exit 0
+fi
+
+[ "$(id -u)" -eq 0 ] || fail "--apply must run as root"
+
+BUILD_ROOT=$(mktemp -d /srv/questlog-staging-build.XXXXXX)
+chown "$OPERATOR:www-data" "$BUILD_ROOT"
+chmod 0750 "$BUILD_ROOT"
+
+echo "Cloning the approved private commit into a temporary staging directory."
+if ! runuser -u "$OPERATOR" -- git clone --no-checkout "$REPOSITORY" "$BUILD_ROOT"; then
+    fail "private clone failed; the preserved temporary directory is $BUILD_ROOT"
+fi
+if ! runuser -u "$OPERATOR" -- git -C "$BUILD_ROOT" checkout --detach "$COMMIT"; then
+    fail "approved commit checkout failed; the preserved temporary directory is $BUILD_ROOT"
+fi
+ACTUAL_COMMIT=$(git -C "$BUILD_ROOT" rev-parse HEAD)
+[ "$ACTUAL_COMMIT" = "$COMMIT" ] || fail "checked-out commit does not match approval"
+[ -z "$(git -C "$BUILD_ROOT" status --porcelain)" ] || fail "staging checkout is not clean"
+
+mv "$BUILD_ROOT" "$TARGET"
+
+# Python virtual environments are not relocatable. Create this only after the
+# checkout reaches its final path so every console-script shebang references
+# /srv/ch-webserver-staging rather than the temporary build directory.
+echo "Creating the isolated Python environment at its final path."
+runuser -u "$OPERATOR" -- python3 -m venv "$TARGET/chwebsiteprj"
+runuser -u "$OPERATOR" -- "$TARGET/chwebsiteprj/bin/pip" install \
+    --disable-pip-version-check --requirement "$TARGET/requirements.txt"
+
+chown -R "$OPERATOR:www-data" "$TARGET"
+chmod -R g+rX,o-rwx "$TARGET"
+
+install -d -o www-data -g www-data -m 0750 "$STATE_ROOT"
+install -d -o www-data -g www-data -m 0750 "$STATE_ROOT/cache"
+install -d -o www-data -g www-data -m 0750 "$STATE_ROOT/media"
+install -d -o www-data -g www-data -m 0750 "$STATE_ROOT/staticfiles"
+install -d -o www-data -g www-data -m 0750 "$LOG_ROOT"
+
+echo "Staging code and state directories are prepared at commit $ACTUAL_COMMIT."
+echo "No database, secret, service, Nginx site, or agent was activated."

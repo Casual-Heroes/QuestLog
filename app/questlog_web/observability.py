@@ -39,6 +39,7 @@ def capture_request_event(
     subject_type: str | None = None,
     subject_id: str | None = None,
     reason_code: str | None = None,
+    include_identifiers: bool = True,
 ) -> CaptureResult:
     now_ms = int(time.time() * 1_000)
     session_identifier = getattr(getattr(request, "session", None), "session_key", None)
@@ -54,7 +55,7 @@ def capture_request_event(
         subject_type=subject_type,
         subject_id=subject_id,
         request_id=_request_id(request),
-        session_identifier=session_identifier,
-        network_identifier=_network_identifier(request),
+        session_identifier=session_identifier if include_identifiers else None,
+        network_identifier=_network_identifier(request) if include_identifiers else None,
         reason_code=reason_code,
     )

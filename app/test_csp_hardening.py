@@ -13,7 +13,11 @@ class CSPTemplateSourceTests(SimpleTestCase):
 
     def _source_files(self):
         yield from self.template_root.rglob('*.html')
-        yield from self.template_root.rglob('*.js')
+        yield from (
+            path
+            for path in self.template_root.rglob('*.js')
+            if 'vendor' not in path.parts
+        )
 
     def test_templates_do_not_use_inline_style_or_event_attributes(self):
         offenders = []
@@ -108,6 +112,20 @@ class CSPTemplateSourceTests(SimpleTestCase):
             'window.location.assign(navigateButton.dataset.navigate)',
             bindings,
         )
+
+    def test_frontend_does_not_read_the_csrf_cookie(self):
+        patterns = (
+            re.compile(r'document\.cookie[^\n]*csrftoken'),
+            re.compile(r"startsWith\([\"']csrftoken="),
+            re.compile(r"getCookie\([\"']csrftoken[\"']\)"),
+        )
+        offenders = []
+        for path in self._source_files():
+            source = path.read_text(encoding='utf-8')
+            if any(pattern.search(source) for pattern in patterns):
+                offenders.append(str(path))
+
+        self.assertEqual(offenders, [])
 
 
 class StrictCSPReportOnlyMiddlewareTests(SimpleTestCase):

@@ -53,11 +53,21 @@ class _ManualSessionDb:
         if sql.startswith(
             'SELECT id, death_count, timing_mode, session_start_ts'
         ):
+            if 'session_death_count' not in sql:
+                return _Result(row=(
+                    81,
+                    27,
+                    self.timing_mode,
+                    self.session_start_ts,
+                ))
             return _Result(row=(
                 81,
                 27,
                 self.timing_mode,
                 self.session_start_ts,
+                self.session_deaths,
+                0,
+                'vanilla',
             ))
         if sql.startswith('UPDATE sl_collection_sessions SET'):
             self.timing_mode = 'listener'
@@ -96,6 +106,9 @@ class SoulslikeManualSessionTests(SimpleTestCase):
         ), patch(
             'app.questlog_web.views_soulslike.time.time',
             return_value=1_000,
+        ), patch(
+            'app.questlog_web.views_soulslike.open_play_session',
+            return_value=('play-session', True),
         ):
             start_response = api_sl_manual_start(start_request, 'run-token')
 
@@ -122,6 +135,9 @@ class SoulslikeManualSessionTests(SimpleTestCase):
         ), patch(
             'app.questlog_web.views_soulslike.time.time',
             return_value=1_120,
+        ), patch(
+            'app.questlog_web.views_soulslike.close_play_session',
+            return_value=('play-session', True),
         ), patch('app.questlog_web.views_soulslike.sse_publish'):
             stop_response = api_sl_stop_session(stop_request, 'run-token')
 

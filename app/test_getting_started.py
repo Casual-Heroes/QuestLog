@@ -28,7 +28,7 @@ class GettingStartedPageTests(SimpleTestCase):
         self.assertIn('How everything works', html)
         self.assertIn('Find people to play with', html)
         self.assertIn('Track a gaming journey', html)
-        self.assertIn('Join the community', html)
+        self.assertIn('Find communities', html)
         self.assertIn('Share or create', html)
 
     def test_page_documents_major_questlog_features(self):

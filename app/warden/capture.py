@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import logging
 import os
 import uuid
 from dataclasses import dataclass
@@ -13,6 +14,15 @@ from app.db import get_engine
 from .contracts import WardenContractError
 from .monitoring_catalog import build_catalog_observation
 from .observability import observability_capture_enabled, persist_observation
+from .platform_observers import (
+    INITIAL_PLATFORM_OBSERVERS,
+    INITIAL_PLATFORM_RULE_EVENT_TYPES,
+    platform_observers_available,
+    run_platform_observer,
+)
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -20,6 +30,7 @@ class CaptureResult:
     status: str
     event_id: str | None = None
     reason_code: str | None = None
+    review_case_count: int = 0
 
 
 def _privacy_key() -> bytes:
@@ -84,6 +95,33 @@ def capture_catalog_event(
     )
     with get_engine().begin() as connection:
         persist_observation(connection, observation)
+    if (
+        platform_observers_available()
+        and observation.lane in INITIAL_PLATFORM_OBSERVERS
+        and event_type in INITIAL_PLATFORM_RULE_EVENT_TYPES
+    ):
+        try:
+            with get_engine().begin() as connection:
+                observer_result = run_platform_observer(
+                    connection,
+                    lane=observation.lane,
+                    now_ms=observed_at_ms,
+                )
+            return CaptureResult(
+                status="captured",
+                event_id=event_id,
+                review_case_count=len(observer_result.created_case_ids),
+            )
+        except Exception:
+            logger.warning(
+                "Warden platform observer evaluation failed for lane %s",
+                observation.lane.value,
+            )
+            return CaptureResult(
+                status="captured",
+                event_id=event_id,
+                reason_code="observer-evaluation-failed",
+            )
     return CaptureResult(status="captured", event_id=event_id)
 
 

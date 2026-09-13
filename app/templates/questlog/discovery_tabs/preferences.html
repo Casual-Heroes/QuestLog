@@ -555,21 +555,6 @@ function initPreferredTagsSelect() {
 }
 
 // Get CSRF token from cookie
-function getCookie(name) {
-  let cookieValue = null;
-  if (document.cookie && document.cookie !== '') {
-    const cookies = document.cookie.split(';');
-    for (let i = 0; i < cookies.length; i++) {
-      const cookie = cookies[i].trim();
-      if (cookie.substring(0, name.length + 1) === (name + '=')) {
-        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-        break;
-      }
-    }
-  }
-  return cookieValue;
-}
-
 // Load games list from API and populate custom select
 async function loadGamesList() {
   try {
@@ -829,7 +814,7 @@ if (preferencesFormEl) {
   }
 
   try{
-    const csrftoken = getCookie('csrftoken');
+    const csrftoken = getCSRFToken();
     // SEC-005 fix: Guild ID now in URL
     const guildId = '{{ guild.id }}';
     const response = await fetch(`/api/guild/${guildId}/discovery/preferences/`, {
@@ -908,7 +893,7 @@ async function confirmLeave() {
   if (!confirmed) return;
 
   try {
-    const csrftoken = getCookie('csrftoken');
+    const csrftoken = getCSRFToken();
     // SEC-006 fix: Guild ID now in URL
     const guildId = '{{ guild.id }}';
     const response = await fetch(`/api/guild/${guildId}/discovery/leave/`, {

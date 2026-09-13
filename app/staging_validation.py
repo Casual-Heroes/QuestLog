@@ -10,14 +10,38 @@ from django.core.exceptions import ImproperlyConfigured
 
 
 DANGEROUS_EXTERNAL_KEYS = (
+    "AMP_URL",
+    "AMP_USER",
     "AMP_PASSWORD",
+    "DISCORD_BOT_API_TOKEN",
+    "DISCORD_CLIENT_ID",
+    "DISCORD_CLIENT_SECRET",
     "DISCORD_BOT_TOKEN",
+    "EMAIL_HOST_USER",
     "FLUXER_BOT_TOKEN",
+    "FLUXER_CLIENT_ID",
+    "FLUXER_CLIENT_SECRET",
+    "GAME_SUGGESTION_WEBHOOK",
+    "IGDB_CLIENT_ID",
+    "IGDB_CLIENT_SECRET",
+    "KICK_CLIENT_ID",
+    "KICK_CLIENT_SECRET",
+    "MATRIX_ACCESS_TOKEN",
+    "MATRIX_OIDC_CLIENT_ID",
+    "MATRIX_OIDC_CLIENT_SECRET",
+    "PALWORLD_REST_PASSWORD",
+    "PALWORLD_REST_URL",
+    "PALWORLD_REST_USERNAME",
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
+    "TWITCH_CLIENT_ID",
     "TWITCH_CLIENT_SECRET",
+    "YOUTUBE_CLIENT_ID",
     "YOUTUBE_CLIENT_SECRET",
     "EMAIL_HOST_PASSWORD",
+    "TURNSTILE_SITE_KEY",
+    "TURNSTILE_SECRET_KEY",
+    "WARDEN_BOT_API_TOKEN",
     "WARDEN_OPENAI_API_KEY",
 )
 
@@ -66,6 +90,36 @@ def validate_staging_environment(settings_object, environment=None) -> dict:
     for key in DISABLED_CONTROL_FLAGS:
         if str(values.get(key, "false")).lower() == "true":
             errors.append(f"{key} must remain false")
+
+    monitoring_approved = str(values.get(
+        "WARDEN_STAGING_PLATFORM_MONITORING_APPROVED", "false"
+    )).lower() == "true"
+    capture_enabled = str(values.get(
+        "WARDEN_OBSERVABILITY_CAPTURE_ENABLED", "false"
+    )).lower() == "true"
+    observers_enabled = str(values.get(
+        "WARDEN_PLATFORM_OBSERVERS_AVAILABLE", "false"
+    )).lower() == "true"
+    if capture_enabled != observers_enabled:
+        errors.append(
+            "staging capture and platform observers must be enabled or disabled together"
+        )
+    if (capture_enabled or observers_enabled) and not monitoring_approved:
+        errors.append(
+            "staging platform monitoring requires explicit staging approval"
+        )
+    if monitoring_approved and not (capture_enabled and observers_enabled):
+        errors.append(
+            "staging monitoring approval cannot be set while monitoring is disabled"
+        )
+    try:
+        traffic_capture_percent = int(str(values.get(
+            "WARDEN_TRAFFIC_CAPTURE_PERCENT", "0"
+        )))
+    except (TypeError, ValueError):
+        traffic_capture_percent = -1
+    if traffic_capture_percent != 0:
+        errors.append("staging routine traffic sampling must remain 0 percent")
     for key in DANGEROUS_EXTERNAL_KEYS:
         if str(values.get(key, "")).strip():
             errors.append(f"{key} must be blank in staging")
@@ -90,5 +144,9 @@ def validate_staging_environment(settings_object, environment=None) -> dict:
         "django_database": str(databases["default"]["NAME"]),
         "warden_database": str(databases["warden"]["NAME"]),
         "agents_enabled": False,
+        "platform_observers_enabled": observers_enabled,
+        "observability_capture_enabled": capture_enabled,
+        "routine_traffic_sample_percent": traffic_capture_percent,
+        "ai_provider_configured": False,
         "role_execution_enabled": False,
     }

@@ -516,7 +516,7 @@
     const lead = easiest ? `Easiest to trigger: ${label(easiest[0])} · ${statusValueText(easiest[1])} buildup` : immune.length ? `Immune to ${humanList(immune)}` : 'Status data unavailable';
     return `<strong class="gdb-game-accent">${escapeHtml(lead)}</strong><span class="gdb-full-only mt-1 block text-[11px] text-neutral-300">${sorted.map(([key,value]) => `${escapeHtml(label(key))}: ${escapeHtml(statusValueText(value))}${String(statusValueText(value)).toLocaleLowerCase() === 'immune' ? '' : ' buildup'}`).join(' · ')}</span>`;
   };
-  const csrfToken = () => document.cookie.split(';').map(value => value.trim()).find(value => value.startsWith('csrftoken='))?.slice(10) || '';
+  const csrfToken = () => getCSRFToken();
   const endpoint = {
     weapons: `/api/soulslike/weapons/?game=${encodeURIComponent(game)}`,
     armor: `/api/soulslike/armor/?game=${encodeURIComponent(game)}`,

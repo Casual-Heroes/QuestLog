@@ -68,8 +68,48 @@ class StagingValidationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ImproperlyConfigured, key):
                     validate_staging_environment(self.settings, environment)
 
+    def test_accepts_explicit_zero_token_platform_monitoring(self):
+        environment = dict(self.environment, **{
+            "WARDEN_STAGING_PLATFORM_MONITORING_APPROVED": "true",
+            "WARDEN_OBSERVABILITY_CAPTURE_ENABLED": "true",
+            "WARDEN_PLATFORM_OBSERVERS_AVAILABLE": "true",
+            "WARDEN_TRAFFIC_CAPTURE_PERCENT": "0",
+        })
+        report = validate_staging_environment(self.settings, environment)
+        self.assertTrue(report["platform_observers_enabled"])
+        self.assertTrue(report["observability_capture_enabled"])
+        self.assertEqual(report["routine_traffic_sample_percent"], 0)
+        self.assertFalse(report["ai_provider_configured"])
+
+    def test_rejects_unapproved_or_partial_platform_monitoring(self):
+        environments = (
+            dict(self.environment, WARDEN_PLATFORM_OBSERVERS_AVAILABLE="true"),
+            dict(
+                self.environment,
+                WARDEN_STAGING_PLATFORM_MONITORING_APPROVED="true",
+                WARDEN_OBSERVABILITY_CAPTURE_ENABLED="true",
+                WARDEN_PLATFORM_OBSERVERS_AVAILABLE="false",
+            ),
+            dict(
+                self.environment,
+                WARDEN_STAGING_PLATFORM_MONITORING_APPROVED="true",
+                WARDEN_OBSERVABILITY_CAPTURE_ENABLED="true",
+                WARDEN_PLATFORM_OBSERVERS_AVAILABLE="true",
+                WARDEN_TRAFFIC_CAPTURE_PERCENT="1",
+            ),
+        )
+        for environment in environments:
+            with self.subTest(environment=environment):
+                with self.assertRaises(ImproperlyConfigured):
+                    validate_staging_environment(self.settings, environment)
+
     def test_rejects_provider_or_production_service_secret(self):
-        for key in ("WARDEN_OPENAI_API_KEY", "STRIPE_SECRET_KEY"):
+        for key in (
+            "WARDEN_OPENAI_API_KEY",
+            "STRIPE_SECRET_KEY",
+            "TWITCH_CLIENT_ID",
+            "YOUTUBE_CLIENT_SECRET",
+        ):
             environment = dict(self.environment, **{key: "secret"})
             with self.subTest(key=key):
                 with self.assertRaisesRegex(ImproperlyConfigured, key):
@@ -89,6 +129,10 @@ class StagingValidationTests(unittest.TestCase):
         self.assertEqual(values["DJANGO_DB_NAME"], "questlog_app_staging")
         self.assertEqual(values["WARDEN_DB_NAME"], "warden_staging")
         self.assertEqual(values["WARDEN_USER_AGENTS_AVAILABLE"], "false")
+        self.assertEqual(
+            values["WARDEN_STAGING_PLATFORM_MONITORING_APPROVED"], "false"
+        )
+        self.assertEqual(values["WARDEN_PLATFORM_OBSERVERS_AVAILABLE"], "false")
         self.assertEqual(values["WARDEN_ROLE_EXECUTION_AVAILABLE"], "false")
         service = (
             project_root / "deploy/systemd/casualheroes-staging.service"
@@ -96,15 +140,80 @@ class StagingValidationTests(unittest.TestCase):
         self.assertIn("WorkingDirectory=/srv/ch-webserver-staging", service)
         self.assertIn("/run/casualheroes-staging/", service)
         self.assertNotIn("/run/casualheroes/casualheroes.sock", service)
+        self.assertIn("PrivateNetwork=true", service)
+        self.assertIn("RestrictAddressFamilies=AF_UNIX", service)
+        self.assertIn("ProtectProc=invisible", service)
+        self.assertIn("--no-control-socket", service)
 
         staging_settings = (
             project_root / "casualsite/settings_staging.py"
+        ).read_text()
+        base_settings = (
+            project_root / "casualsite/settings.py"
         ).read_text()
         self.assertIn("STATICFILES_DIRS = _staging_static_dirs", staging_settings)
         self.assertIn(
             "Staging static sources cannot reference the production checkout",
             staging_settings,
         )
+
+        self.assertIn(
+            "if not IS_NON_PRODUCTION and _WARDEN_SECRETS.exists()",
+            base_settings,
+        )
+        self.assertNotIn("os.path.join(BASE_DIR, 'app/static')", base_settings)
+
+        code_preparer = (
+            project_root / "deploy/bin/prepare-questlog-staging-code"
+        ).read_text()
+        self.assertIn("git@github.com:Casual-Heroes/QuestLog.git", code_preparer)
+        self.assertIn("checkout --detach", code_preparer)
+        self.assertIn('cat-file -e "$COMMIT^{commit}"', code_preparer)
+        self.assertIn('python3 -m venv "$TARGET/chwebsiteprj"', code_preparer)
+        self.assertNotIn('python3 -m venv "$BUILD_ROOT/chwebsiteprj"', code_preparer)
+        self.assertIn("refusing to overwrite it", code_preparer)
+        self.assertIn("Service activation: not included", code_preparer)
+        self.assertNotIn("systemctl enable", code_preparer)
+        self.assertNotIn("WARDEN_PLATFORM_OBSERVERS_AVAILABLE=true", code_preparer)
+
+        data_preparer = (
+            project_root / "deploy/bin/prepare-questlog-staging-data"
+        ).read_text()
+        self.assertIn("refusing to overwrite it", data_preparer)
+        self.assertIn("WARDEN_PLATFORM_OBSERVERS_AVAILABLE=false", data_preparer)
+        self.assertIn(
+            "WARDEN_STAGING_PLATFORM_MONITORING_APPROVED=false", data_preparer
+        )
+        self.assertIn("WARDEN_OBSERVABILITY_CAPTURE_ENABLED=false", data_preparer)
+        self.assertIn("WARDEN_TRAFFIC_CAPTURE_PERCENT=0", data_preparer)
+        self.assertIn("GRANT ALL PRIVILEGES ON $DJANGO_DATABASE.*", data_preparer)
+        self.assertIn("GRANT ALL PRIVILEGES ON $WARDEN_DATABASE.*", data_preparer)
+        self.assertNotIn("GRANT ALL PRIVILEGES ON *.*", data_preparer)
+        self.assertIn('--defaults-extra-file="$MYSQL_AUTH_FILE"', data_preparer)
+        self.assertIn("--prompt-db-password", data_preparer)
+        self.assertNotIn("mysql --protocol=socket", data_preparer)
+        self.assertNotIn("systemctl enable", data_preparer)
+
+        monitoring_control = (
+            project_root / "deploy/bin/set-questlog-staging-monitoring"
+        ).read_text()
+        self.assertIn("ENABLE-ZERO-TOKEN-STAGING-MONITORING", monitoring_control)
+        self.assertIn("DISABLE-STAGING-MONITORING", monitoring_control)
+        self.assertIn("WARDEN_OPENAI_API_KEY", monitoring_control)
+        self.assertIn("WARDEN_TRAFFIC_CAPTURE_PERCENT", monitoring_control)
+        self.assertNotIn("systemctl enable", monitoring_control)
+
+    def test_production_monitoring_has_guarded_operator_control(self):
+        project_root = Path(__file__).resolve().parent.parent
+        control = (
+            project_root / "deploy/bin/set-questlog-production-monitoring"
+        ).read_text(encoding="utf-8")
+        self.assertIn("ENABLE-ZERO-TOKEN-PRODUCTION-MONITORING", control)
+        self.assertIn("DISABLE-PRODUCTION-MONITORING", control)
+        self.assertIn("WARDEN_TRAFFIC_CAPTURE_PERCENT=0", control)
+        self.assertIn("WARDEN_OPENAI_API_KEY=", control)
+        self.assertIn("validate_warden_production_monitoring", control)
+        self.assertIn("mariadb-dump", control)
 
 
 if __name__ == "__main__":

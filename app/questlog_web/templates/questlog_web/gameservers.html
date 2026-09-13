@@ -278,7 +278,7 @@
         credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          'X-CSRFToken': (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '',
+          'X-CSRFToken': getCSRFToken(),
         },
         body: JSON.stringify({ option_id: optionId }),
       });
