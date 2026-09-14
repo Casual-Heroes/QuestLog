@@ -1,4 +1,7 @@
-from django.test import SimpleTestCase
+import json
+from unittest.mock import patch
+
+from django.test import RequestFactory, SimpleTestCase
 
 from app.questlog_web.mortal_shell_2_matchup import build_matchup_context
 from app.questlog_web.mortal_shell_2_releases import (
@@ -105,3 +108,57 @@ class MortalShell2MatchupRegressionTests(SimpleTestCase):
             move = component.get("best_damage_move")
             if move:
                 self.assertTrue(move["recommendation_eligible"])
+
+
+class MortalShell2AnonymousAccessTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    @patch('app.questlog_web.helpers.get_web_user', return_value=None)
+    def test_anonymous_player_can_open_builder(self, _get_web_user):
+        from app.questlog_web.views_pages import mortal_shell_2_builder
+
+        request = self.factory.get(
+            '/soulslike/builder/?game=mortal_shell_2'
+        )
+        request.session = {}
+        response = mortal_shell_2_builder(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Mortal Shell II Build Planner')
+        self.assertContains(response, 'Save to an Account')
+
+    @patch('app.questlog_web.helpers.get_web_user', return_value=None)
+    def test_anonymous_cloud_save_redirects_to_login(self, _get_web_user):
+        from app.questlog_web.views_pages import mortal_shell_2_builder
+
+        request = self.factory.post(
+            '/soulslike/builder/?game=mortal_shell_2',
+            {'game': 'mortal_shell_2'},
+        )
+        request.session = {}
+        response = mortal_shell_2_builder(request)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/login/', response['Location'])
+
+    @patch('app.questlog_web.helpers.get_web_user', return_value=None)
+    def test_anonymous_player_can_calculate_matchup(self, _get_web_user):
+        from app.questlog_web.views_pages import mortal_shell_2_matchup_preview
+
+        encounter = mortal_shell_2_boss_registry()[0]
+        request = self.factory.post(
+            '/api/soulslike/mortal-shell-2/matchup-preview/',
+            data=json.dumps({
+                'boss_id': encounter['source_id'],
+                'primary_weapon_id': 'axe-and-dagger',
+                'primary_weapon_level': 20,
+            }),
+            content_type='application/json',
+            HTTP_ACCEPT='application/json',
+        )
+        request.session = {}
+        response = mortal_shell_2_matchup_preview(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(json.loads(response.content)['base_hit']['available'])

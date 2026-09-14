@@ -4,7 +4,6 @@
 {% block og_description %}Discover active and completed player journeys across every SoulsLike supported by QuestLog.{% endblock %}
 {% block web_content %}
 <main class="mx-auto max-w-6xl px-4 py-7 text-white sm:px-6 sm:py-10">
-  {% include "questlog_web/partials/guest_gate.html" with gate_context="community_runs" %}
   <div class="flex items-center gap-2 text-xs text-neutral-300"><a href="/soulslike/" class="hover:text-white">SoulsLike Hub</a><span>/</span><span class="text-white">Community Journeys</span></div>
   <header class="mt-4 flex flex-col gap-6 border-b border-neutral-800 pb-7 md:flex-row md:items-end md:justify-between">
     <div class="max-w-3xl"><p class="text-[10px] font-black uppercase tracking-[.2em] text-emerald-300">The stories behind the builds</p><h1 class="mt-2 text-4xl font-black text-white sm:text-5xl">Community Journeys</h1><p class="mt-3 text-sm leading-6 text-neutral-200">Follow what players are actually playing: the bosses they defeated, the deaths they survived, and the builds that changed along the way.</p>{% if active_count %}<p class="mt-3 inline-flex items-center gap-2 text-xs font-black text-emerald-300"><span class="h-2 w-2 animate-pulse rounded-full bg-emerald-400"></span>{{ active_count }} active now</p>{% endif %}</div>

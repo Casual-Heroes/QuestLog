@@ -9449,12 +9449,11 @@ def _mortal_shell_2_builder_context(snapshot=None, integration=None):
     }
 
 
-@web_verified_required
 @add_web_user_context
 @ensure_csrf_cookie
 @require_http_methods(['GET', 'POST'])
 def mortal_shell_2_builder(request):
-    """Create or revise a validated Mortal Shell II loadout."""
+    """Plan MS2 anonymously; require a verified account for cloud writes."""
     import secrets as _secrets
     from .mortal_shell_2_builds import (
         BUILD_TABLE, normalize_snapshot, present_snapshot, record_version,
@@ -9464,6 +9463,19 @@ def mortal_shell_2_builder(request):
         integration_status, mortal_shell_2_boss_registry,
     )
     from .soulslike_run_snapshots import advance_active_run_build_segments
+
+    if request.method == 'POST':
+        if not request.web_user:
+            return redirect(
+                f'/ql/login/?next={quote(request.get_full_path())}'
+            )
+        if not request.web_user.email_verified:
+            separator = '&' if '?' in request.get_full_path() else '?'
+            return redirect(
+                request.get_full_path() + separator + 'verify_required=1'
+            )
+
+    viewer_id = request.web_user.id if request.web_user else 0
 
     integration = integration_status()
     valid_boss_ids = {
@@ -9488,6 +9500,8 @@ def mortal_shell_2_builder(request):
     existing = None
     source_build = None
     if build_id:
+        if not request.web_user:
+            raise Http404('Mortal Shell II build not found')
         try:
             with get_db_session() as db:
                 existing = db.execute(text(f"""
@@ -9495,7 +9509,7 @@ def mortal_shell_2_builder(request):
                     WHERE id=:build_id AND user_id=:user_id
                 """), {
                     'build_id': build_id,
-                    'user_id': request.web_user.id,
+                    'user_id': viewer_id,
                 }).mappings().first()
         except SQLAlchemyError:
             existing = None
@@ -9511,13 +9525,16 @@ def mortal_shell_2_builder(request):
                     LIMIT 1
                 """), {
                     'token': load_token,
-                    'user_id': request.web_user.id,
+                    'user_id': viewer_id,
                 }).mappings().first()
         except SQLAlchemyError:
             source_build = None
         if not source_build:
             raise Http404('Mortal Shell II build not found')
-        if int(source_build.get('user_id') or 0) == int(request.web_user.id):
+        if (
+            request.web_user
+            and int(source_build.get('user_id') or 0) == viewer_id
+        ):
             existing = source_build
             build_id = int(source_build['id'])
 
@@ -9673,34 +9690,36 @@ def mortal_shell_2_builder(request):
             error = 'QuestLog could not save this build. Please try again.'
 
     builder_saved_builds = []
-    try:
-        with get_db_session() as db:
-            saved_rows = db.execute(text(f"""
-                SELECT * FROM {BUILD_TABLE}
-                WHERE user_id=:user_id ORDER BY updated_at DESC LIMIT 100
-            """), {'user_id': request.web_user.id}).mappings().all()
-        for saved_row in saved_rows:
-            loadout = present_snapshot(
-                snapshot_from_row(saved_row), integration.get('release'),
+    if request.web_user:
+        try:
+            with get_db_session() as db:
+                saved_rows = db.execute(text(f"""
+                    SELECT * FROM {BUILD_TABLE}
+                    WHERE user_id=:user_id ORDER BY updated_at DESC LIMIT 100
+                """), {'user_id': viewer_id}).mappings().all()
+            for saved_row in saved_rows:
+                loadout = present_snapshot(
+                    snapshot_from_row(saved_row), integration.get('release'),
+                )
+                shell_name = (
+                    (loadout.get('shell') or {}).get('name') or 'No Shell'
+                )
+                primary_name = (
+                    (loadout.get('primary') or {}).get('name')
+                    or 'No Primary weapon'
+                )
+                builder_saved_builds.append({
+                    'name': loadout.get('name') or 'Untitled build',
+                    'load_param': 'build',
+                    'load_value': saved_row['id'],
+                    'meta': f'{shell_name} · {primary_name}',
+                    'is_public': bool(saved_row['is_public']),
+                })
+        except SQLAlchemyError:
+            logger.exception(
+                'Could not load MS2 builder saves for user %s',
+                viewer_id,
             )
-            shell_name = (
-                (loadout.get('shell') or {}).get('name') or 'No Shell'
-            )
-            primary_name = (
-                (loadout.get('primary') or {}).get('name') or 'No Primary weapon'
-            )
-            builder_saved_builds.append({
-                'name': loadout.get('name') or 'Untitled build',
-                'load_param': 'build',
-                'load_value': saved_row['id'],
-                'meta': f'{shell_name} · {primary_name}',
-                'is_public': bool(saved_row['is_public']),
-            })
-    except SQLAlchemyError:
-        logger.exception(
-            'Could not load MS2 builder saves for user %s',
-            request.web_user.id,
-        )
 
     context = _mortal_shell_2_builder_context(snapshot, integration)
     context.update({
@@ -9725,11 +9744,11 @@ def mortal_shell_2_builder(request):
     return render(request, 'questlog_web/mortal_shell_2_builder.html', context)
 
 
-@web_verified_required
 @add_web_user_context
+@ensure_csrf_cookie
 @require_http_methods(['POST'])
 def mortal_shell_2_matchup_preview(request):
-    """Calculate an unsaved MS2 builder loadout against one selected boss."""
+    """Calculate an unsaved MS2 loadout without requiring an account."""
     from .mortal_shell_2_builds import normalize_snapshot
     from .mortal_shell_2_matchup import build_matchup_context
     from .mortal_shell_2_releases import (

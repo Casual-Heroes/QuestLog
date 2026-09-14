@@ -130,7 +130,10 @@ _SOULSLIKE_BOSS_COMBAT_OVERRIDES_PATH = (
 )
 
 _SOULSLIKE_BOSS_REGULATION_VERSIONS = {
-    'elden_ring': '1.17.1',
+    # This must match the version embedded in both checked-in ER exports.
+    # A display-only bump to 1.17.1 caused every otherwise valid combat
+    # profile to fail closed and made the builder show zero verified bosses.
+    'elden_ring': '1.17',
     'err': '2.3.4.0',
 }
 

@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}SoulsLike Hub | QuestLog{% endblock %}
 {% block og_title %}SoulsLike Hub | QuestLog{% endblock %}
-{% block og_description %}Plan the build, play the journey, and remember every Soulslike victory with QuestLog.{% endblock %}
+{% block og_description %}Plan a build, compare it against bosses, and see what to change. No account required.{% endblock %}
 
 {% block extra_css %}
 <style nonce="{{ request.csp_nonce }}">
@@ -44,9 +44,9 @@
     <div class="absolute inset-0 bg-gradient-to-r from-neutral-950 via-neutral-950/70 to-neutral-950/75"></div>
     <div class="relative mx-auto grid min-h-[500px] max-w-6xl items-center gap-9 px-5 py-20 md:grid-cols-[1.15fr_.85fr] sm:px-8">
       <div class="max-w-2xl">
-        <p class="flex items-center gap-2 text-[11px] font-black uppercase tracking-[.2em] text-amber-400"><i class="fas fa-route" aria-hidden="true"></i>Your victories belong to one story</p>
-        <h1 class="souls-hero-title mt-4 text-4xl font-black leading-[1.05] text-white sm:text-6xl">Your Soulslike journey, remembered.</h1>
-        <p class="mt-5 max-w-xl text-sm leading-7 text-neutral-200 sm:text-base">Plan the character. Track the fight. See what stopped you, what changed, and how you finally broke through.</p>
+        <p class="flex items-center gap-2 text-[11px] font-black uppercase tracking-[.2em] text-amber-400"><i class="fas fa-shield-halved" aria-hidden="true"></i>Build and boss matchup tools</p>
+        <h1 class="souls-hero-title mt-4 text-4xl font-black leading-[1.05] text-white sm:text-6xl">Build smarter. Beat the wall.</h1>
+        <p class="mt-5 max-w-xl text-sm leading-7 text-neutral-200 sm:text-base">Plan a build, compare its weapons and stats against a boss, and see what you can change. No account required.</p>
         <div class="mt-7 flex flex-wrap gap-3">
           {% if active_journey %}
           <a href="/soulslike/runs/{{ active_journey.session_token }}/" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-3 text-sm font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-play" aria-hidden="true"></i>Resume Journey</a>
@@ -54,9 +54,13 @@
           {% elif web_user %}
           <a href="{% url 'questlog_web_sl_runs' %}" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-3 text-sm font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-house" aria-hidden="true"></i>Choose Home Journey</a>
           {% else %}
-          <a href="{% url 'questlog_web_soulslike_builder' %}" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-3 text-sm font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-plus" aria-hidden="true"></i>Start a Journey</a>
+          <a href="{% url 'questlog_web_soulslike_builder' %}" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-3 text-sm font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-hammer" aria-hidden="true"></i>Open Build Planner</a>
           {% endif %}
+          {% if web_user %}
           <a href="{% url 'questlog_web_sl_my_builds' %}" class="inline-flex items-center gap-2 rounded-lg border border-neutral-500 bg-neutral-950/75 px-5 py-3 text-sm font-black text-white transition hover:border-violet-400 hover:text-violet-200"><i class="fas fa-shield-halved" aria-hidden="true"></i>Build Workshop</a>
+          {% else %}
+          <a href="{% url 'questlog_web_database_elden_ring' %}" class="inline-flex items-center gap-2 rounded-lg border border-neutral-500 bg-neutral-950/75 px-5 py-3 text-sm font-black text-white transition hover:border-cyan-400 hover:text-cyan-200"><i class="fas fa-table-list" aria-hidden="true"></i>Browse Elden Ring Data</a>
+          {% endif %}
         </div>
       </div>
 
@@ -93,9 +97,9 @@
           <p class="mt-3 text-sm leading-6 text-neutral-200">Open My Journeys and mark one active journey as <strong class="text-white">Show on Home</strong>. Nothing is selected automatically.</p>
           <a href="{% url 'questlog_web_sl_runs' %}" class="mt-5 inline-flex items-center gap-2 text-sm font-black text-amber-300 hover:text-amber-200">Choose Home Journey <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
           {% else %}
-          <p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-300">Begin with a character</p>
-          <h2 class="mt-2 text-2xl font-black text-white">The build becomes the journey you actually played.</h2>
-          <p class="mt-3 text-sm leading-6 text-neutral-200">Choose a game and make a build. QuestLog will keep its sessions, bosses, deaths, collection, and revisions together from there.</p>
+          <p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-300">Try the tools first</p>
+          <h2 class="mt-2 text-2xl font-black text-white">Start with the build you are playing now.</h2>
+          <p class="mt-3 text-sm leading-6 text-neutral-200">Choose a game, enter your stats and equipment, then compare the complete build against weapons and bosses. Sign in only if you decide to save it.</p>
           <a href="{% url 'questlog_web_soulslike_builder' %}" class="mt-5 inline-flex items-center gap-2 text-sm font-black text-amber-300 hover:text-amber-200">Open Build Planner <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
           {% endif %}
         </div>
@@ -105,8 +109,6 @@
   </section>
 
   <main class="mx-auto max-w-6xl space-y-14 px-4 py-11 sm:px-6">
-    {% include "questlog_web/partials/guest_gate.html" with gate_context="soulslike" %}
-
     <section aria-labelledby="game-destinations-title">
       <div class="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>

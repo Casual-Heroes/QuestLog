@@ -60,7 +60,7 @@
         <div class="mt-7 flex flex-wrap gap-3">
           {% if game_home_builder_url %}<a href="{{ game_home_builder_url }}" class="sl-world-primary rounded-lg px-5 py-3 text-sm font-black transition">Open Build Planner</a>{% endif %}
           <a href="{{ game_home_database_url }}" class="{% if not game_home_builder_url %}sl-world-primary font-black{% else %}border border-neutral-600 bg-neutral-950/60 font-bold text-white hover:border-cyan-500 hover:text-cyan-200{% endif %} rounded-lg px-5 py-3 text-sm transition">Browse Game Database</a>
-          <a href="{% url 'questlog_web_sl_runs' %}?game={{ game_page.mode }}" class="rounded-lg border border-neutral-600 bg-neutral-950/60 px-5 py-3 text-sm font-bold text-white transition hover:border-emerald-500 hover:text-emerald-300">My Journeys</a>
+          {% if web_user %}<a href="{% url 'questlog_web_sl_runs' %}?game={{ game_page.mode }}" class="rounded-lg border border-neutral-600 bg-neutral-950/60 px-5 py-3 text-sm font-bold text-white transition hover:border-emerald-500 hover:text-emerald-300">My Journeys</a>{% endif %}
         </div>
       </div>
 
@@ -83,8 +83,6 @@
   </section>
 
   <main class="mx-auto max-w-6xl space-y-14 px-4 py-12 sm:px-6">
-    {% include "questlog_web/partials/guest_gate.html" with gate_context="soulslike" %}
-
     {% if game_page.show_community_stats %}{% include "questlog_web/partials/soulslike_community_stats.html" with show_stats_filter=False %}{% endif %}
 
     <section>

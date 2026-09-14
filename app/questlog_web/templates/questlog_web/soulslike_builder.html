@@ -884,6 +884,7 @@ body.nrftw-picker-open {
         <button type="button" id="ms2-reset-build" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700/60 text-gray-400 hover:text-red-400 text-xs font-bold rounded transition" title="Reset build">
           <i class="fas fa-rotate-left sm:mr-1"></i><span class="hidden sm:inline">Reset</span>
         </button>
+        {% if web_user %}
         {% if build_share_token %}
         <a href="{% url 'questlog_web_ms2_build_detail' build_share_token %}" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-amber-900/30 border border-neutral-700 hover:border-amber-700/60 text-gray-300 hover:text-amber-300 text-xs font-bold rounded transition" title="Build version history">
           <i class="fas fa-clock-rotate-left sm:mr-1"></i><span class="hidden sm:inline">History</span>
@@ -895,6 +896,11 @@ body.nrftw-picker-open {
         <button type="submit" form="ms2-builder-form" name="builder_action" value="start_run" class="px-2.5 py-1.5 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded transition">
           <i class="fas fa-play sm:mr-1"></i><span class="hidden sm:inline">Start Run</span>
         </button>
+        {% else %}
+        <a href="/ql/login/?next=/soulslike/builder/%3Fgame%3Dmortal_shell_2" class="px-3 py-1.5 bg-amber-700/60 hover:bg-amber-700 text-white text-xs font-bold rounded transition">
+          <i class="fas fa-cloud-arrow-up sm:mr-1"></i><span class="hidden sm:inline">Save to an Account</span>
+        </a>
+        {% endif %}
         {% else %}
         <button data-builder-action="open-game-database" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-cyan-900/30 border border-neutral-700 hover:border-cyan-700/60 text-gray-300 hover:text-cyan-200 text-xs font-bold rounded transition" title="Browse and compare the game database">
           <i class="fas fa-table-list sm:mr-1"></i><span class="hidden sm:inline">Database</span>
@@ -920,8 +926,8 @@ body.nrftw-picker-open {
           <i class="fas fa-play sm:mr-1"></i><span class="hidden sm:inline">Start Run</span>
         </button>
         {% else %}
-        <a href="/register/?next=/soulslike/builder/" class="px-3 py-1.5 bg-amber-700/60 hover:bg-amber-700 text-white text-xs font-bold rounded transition">
-          <i class="fas fa-user-plus sm:mr-1"></i><span class="hidden sm:inline">Sign in to Save</span>
+        <a href="/ql/login/?next=/soulslike/builder/" class="px-3 py-1.5 bg-amber-700/60 hover:bg-amber-700 text-white text-xs font-bold rounded transition">
+          <i class="fas fa-cloud-arrow-up sm:mr-1"></i><span class="hidden sm:inline">Save to an Account</span>
         </a>
         {% endif %}
         {% endif %}
@@ -2179,6 +2185,7 @@ const WEAPON_RANK_CACHE = new Map();
 let WEAPON_RANK_VERSION = '';
 let WEAPON_COMPARE_AR = null;
 let BOSS_TARGETS = [];
+let BOSS_TARGET_NOTICE = '';
 let ACTIVE_BOSS_MATCHUP = null;
 let ACTIVE_BOSS_TARGET_KEY = '';
 const INITIAL_BOSS_TARGET = new URLSearchParams(window.location.search).get('boss') || '';
@@ -2221,9 +2228,10 @@ function renderBossTargetOptions(search = '') {
   const generalLabel = BUILD.game === 'err'
     ? 'General ERR weapon ranking'
     : 'General Elden Ring weapon ranking';
+  const emptyMessage = BOSS_TARGET_NOTICE || 'No verified bosses match that search.';
   options.innerHTML = `<button type="button" role="option" data-builder-action="clear-boss-target" class="block w-full rounded px-3 py-2 text-left text-xs font-bold text-cyan-200 hover:bg-neutral-800">${generalLabel}</button>` +
     (matches.map(boss => `<button type="button" role="option" data-builder-action="select-boss-target" data-boss-key="${encodeURIComponent(boss.key)}" class="block w-full rounded px-3 py-2 text-left hover:bg-violet-950/70"><strong class="block text-xs text-white">${escapeHtml(boss.name)}</strong><span class="mt-0.5 block text-[9px] text-gray-300">${escapeHtml([boss.location, boss.region].filter(Boolean).join(' · '))}</span></button>`).join('') ||
-      '<div class="px-3 py-4 text-center text-xs text-gray-300">No verified bosses match that search.</div>');
+      `<div class="px-3 py-4 text-center text-xs text-gray-300">${escapeHtml(emptyMessage)}</div>`);
   options.classList.remove('hidden');
   document.getElementById('weapon-rank-boss')?.setAttribute('aria-expanded', 'true');
 }
@@ -2253,6 +2261,7 @@ function loadBossTargets(preferredKey = '') {
   const label = document.getElementById('weapon-rank-boss-label');
   if (!input || !['elden_ring','err'].includes(BUILD.game)) return Promise.resolve();
   const requestedGame = BUILD.game;
+  BOSS_TARGET_NOTICE = '';
   input.disabled = true;
   input.value = '';
   input.placeholder = 'Loading verified bosses...';
@@ -2265,10 +2274,16 @@ function loadBossTargets(preferredKey = '') {
     .then(data => {
       if (BUILD.game !== requestedGame) return;
       BOSS_TARGETS = (data.bosses || []).filter(boss => boss.combat_verified);
+      if ((data.bosses || []).length && !BOSS_TARGETS.length) {
+        BOSS_TARGET_NOTICE = data.combat_data?.message ||
+          'Boss matchup data is temporarily unavailable for this game release. General weapon ranking still works.';
+      }
       const version = data.combat_data?.regulation_version || '';
       const gameLabel = requestedGame === 'err' ? 'ERR' : 'Elden Ring';
       if (label) label.textContent = `Target boss · ${gameLabel}${version ? ' ' + version : ''}`;
-      input.placeholder = `Search ${BOSS_TARGETS.length} verified ${gameLabel} bosses...`;
+      input.placeholder = BOSS_TARGET_NOTICE
+        ? 'Boss matchups temporarily unavailable · general ranking still works'
+        : `Search ${BOSS_TARGETS.length} verified ${gameLabel} bosses...`;
       input.disabled = false;
       if (preferredKey && BOSS_TARGETS.some(boss => boss.key === preferredKey)) {
         selectBossTarget(preferredKey, false);
@@ -2278,6 +2293,7 @@ function loadBossTargets(preferredKey = '') {
     .catch(() => {
       if (BUILD.game !== requestedGame) return;
       BOSS_TARGETS = [];
+      BOSS_TARGET_NOTICE = 'Boss matchup data could not be loaded. General weapon ranking still works.';
       input.value = '';
       input.placeholder = requestedGame === 'err' ? 'General ERR weapon ranking' : 'General Elden Ring weapon ranking';
       input.disabled = false;

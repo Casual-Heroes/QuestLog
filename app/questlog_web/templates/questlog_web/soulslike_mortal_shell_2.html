@@ -54,8 +54,6 @@
 </div>
 
 <main class="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
-  {% include "questlog_web/partials/guest_gate.html" with gate_context="soulslike" %}
-
   {% if web_user %}
   <section>
     <div class="flex items-end justify-between gap-3"><div><p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-400">Your Mortal Shell II</p><h2 class="mt-1 text-2xl font-black text-white">Jump back in.</h2></div>{% if not active_ms2_run %}<a href="{% if latest_ms2_build %}{% url 'questlog_web_ms2_build_detail' latest_ms2_build.token %}{% else %}{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2{% endif %}" class="text-xs font-bold text-red-300 hover:text-white">{% if latest_ms2_build %}Start from a build{% else %}Create a build{% endif %} <i class="fas fa-arrow-right ml-1"></i></a>{% endif %}</div>
