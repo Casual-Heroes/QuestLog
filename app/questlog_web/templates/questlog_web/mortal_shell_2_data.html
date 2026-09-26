@@ -50,6 +50,7 @@
       <div class="rounded-xl border border-white/5 bg-black/25 p-4"><dt class="text-[9px] font-black uppercase tracking-widest text-gray-600">Weapon matchups</dt><dd class="mt-1 text-2xl font-black text-white">{{ integration.matchup_row_count }}</dd></div>
       <div class="rounded-xl border border-white/5 bg-black/25 p-4"><dt class="text-[9px] font-black uppercase tracking-widest text-gray-600">Shell matchups</dt><dd class="mt-1 text-2xl font-black text-white">{{ integration.shell_target_row_count }}</dd></div>
     </dl>
+    {% if integration.memory_achievements_ready %}<p class="mt-5 text-xs leading-5 text-gray-500">The new Shell-memory tracker is ready with {{ integration.memory_achievement_count }} verified memories.</p>{% endif %}
     <p class="mt-5 text-xs leading-5 text-gray-600">The open beta and day-one data remain comparison history. QuestLog will not mix them into the current retail build.</p>
   </section>
 

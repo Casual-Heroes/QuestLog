@@ -49,6 +49,33 @@ def _character_progression_at_level(contract, level):
         )
         gains.append({**track, "total": total, "next_value": next_value})
     base = contract.get("base_stats") or {}
+    level_costs = deepcopy(contract.get("level_costs") or {})
+    cost_row = next((
+        row for row in level_costs.get("rows") or []
+        if int(row.get("level") or 0) == level
+    ), {})
+    level_costs.update({
+        "current_level": level,
+        "cost_from_previous": int(cost_row.get("cost_from_previous") or 0),
+        "cost_from_previous_display": (
+            f"{int(cost_row.get('cost_from_previous') or 0):,}"
+        ),
+        "cost_to_next": (
+            int(cost_row["cost_to_next"])
+            if cost_row.get("cost_to_next") is not None else None
+        ),
+        "cost_to_next_display": (
+            f"{int(cost_row['cost_to_next']):,}"
+            if cost_row.get("cost_to_next") is not None else ""
+        ),
+        "cumulative_from_level_1": int(
+            cost_row.get("cumulative_from_level_1") or 0
+        ),
+        "cumulative_from_level_1_display": (
+            f"{int(cost_row.get('cumulative_from_level_1') or 0):,}"
+        ),
+        "total_to_max_display": f"{int(level_costs.get('total_gloom_level_1_to_160') or 0):,}",
+    })
     return {
         "level": level,
         "maximum_level": maximum,
@@ -76,7 +103,7 @@ def _character_progression_at_level(contract, level):
             float(base.get("shell_points") or 0) + totals.get("shell_points", 0)
         ),
         "tracks": gains,
-        "level_costs": contract.get("level_costs") or {},
+        "level_costs": level_costs,
     }
 
 

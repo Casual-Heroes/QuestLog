@@ -9061,10 +9061,15 @@ def mortal_shell_2_boss_detail(request, source_id):
 def mortal_shell_2_shells(request):
     """Source-verified shell roster and memory coverage."""
     from .mortal_shell_2_reference import shell_reference_rows
-    from .mortal_shell_2_releases import integration_status
+    from .mortal_shell_2_releases import (
+        integration_status, memory_achievement_reference,
+    )
 
     integration = integration_status()
     shells = shell_reference_rows(integration.get('release'))
+    memory_achievements = memory_achievement_reference(
+        integration.get('release')
+    )
     highest_cost = max(
         (row['total_memory_cost'] for row in shells), default=1,
     ) or 1
@@ -9075,6 +9080,10 @@ def mortal_shell_2_shells(request):
         (row.get('resistance_average') or 0 for row in shells), default=1,
     ) or 1
     for shell in shells:
+        shell['memory_achievements'] = [
+            row for row in memory_achievements
+            if row['shell'].casefold() == shell['name'].casefold()
+        ]
         shell['memory_cost_percent'] = round(
             shell['total_memory_cost'] / highest_cost * 100,
         )

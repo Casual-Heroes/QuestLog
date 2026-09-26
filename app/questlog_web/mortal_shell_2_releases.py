@@ -21,11 +21,11 @@ from django.conf import settings
 GAME_KEY = "mortal_shell_2"
 GAME_NAME = "Mortal Shell II"
 STEAM_APP_ID = 2584270
-STEAM_BUILD_ID = "25133113"
-INTERNAL_BUILD_ID = "++Sparta-Depot+Main+CL93241+1339-CL-0"
+STEAM_BUILD_ID = "25478144"
+INTERNAL_BUILD_ID = "++Sparta-Depot+Main+CL93241+1511-CL-0"
 _SITE_RUNTIME_PATH = (
     Path(__file__).resolve().parent
-    / "data" / "mortal_shell_2_site_runtime_25133113.json"
+    / "data" / "mortal_shell_2_site_runtime_25478144.json"
 )
 
 HANDOFF_SUMMARY = {
@@ -33,8 +33,8 @@ HANDOFF_SUMMARY = {
     "steam_build_id": STEAM_BUILD_ID,
     "internal_build_id": INTERNAL_BUILD_ID,
     "engine": "Unreal Engine 5.6",
-    "dataset_count": 250,
-    "normalized_rows": 4806,
+    "dataset_count": 251,
+    "normalized_rows": 4838,
     "weapon_count": 16,
     "weapon_level_rows": 336,
     "locale_count": 15,
@@ -570,6 +570,30 @@ def load_shell_health_supplement(release=None):
     release = release or active_release()
     if not release or not release.get("_directory"):
         return {}
+
+    def bundled_release_contract():
+        # Build 25478144 includes this formerly separate supplement inside the
+        # full manifest-bound release.
+        progression = load_release_artifact_json(
+            "datasets/shell_health_progression/shell_health_progression.json",
+            release=release,
+        )
+        stacking = load_release_artifact_json(
+            "datasets/shell_health_progression/stacking_rules.json",
+            release=release,
+        )
+        if (
+            not isinstance(progression, dict)
+            or progression.get("dataset") != "ms2_shell_health_progression"
+            or str(progression.get("steam_build_id"))
+            != str(release.get("steam_build_id"))
+            or not isinstance(stacking, dict)
+            or str(stacking.get("steam_build_id"))
+            != str(release.get("steam_build_id"))
+        ):
+            return {}
+        return {"progression": progression, "stacking_rules": stacking}
+
     root = release_root().resolve()
     supplements = (root / "supplements" / "shell_health").resolve()
     try:
@@ -584,7 +608,7 @@ def load_shell_health_supplement(release=None):
             or metadata.get("supplement_id") != supplement_id
             or metadata.get("manifest_verified") is not True
         ):
-            return {}
+            return bundled_release_contract()
         loaded = {}
         for name in ("shell_health_progression.json", "stacking_rules.json"):
             artifact = (metadata.get("artifacts") or {}).get(name)
@@ -600,7 +624,10 @@ def load_shell_health_supplement(release=None):
         OSError, KeyError, TypeError, ValueError, UnicodeDecodeError,
         json.JSONDecodeError,
     ):
-        return {}
+        try:
+            return bundled_release_contract()
+        except (KeyError, OSError, TypeError, ValueError, json.JSONDecodeError):
+            return {}
     progression = loaded["shell_health_progression.json"]
     stacking = loaded["stacking_rules.json"]
     if (
@@ -777,6 +804,7 @@ def integration_status():
     target_adjustments = load_current_artifact_json(
         "datasets/target_adjustments/target_adjustment_contract.json", release,
     ) or {}
+    memory_achievements = memory_achievement_reference(release)
     from .mortal_shell_2_reference import (
         character_progression_reference,
         item_reference_rows,
@@ -837,6 +865,8 @@ def integration_status():
         "tarstone_count": tarstone_count,
         "items_ready": bool(item_count or permanent_pickup_count == 15),
         "item_count": item_count + permanent_pickup_count,
+        "memory_achievements_ready": len(memory_achievements) == 32,
+        "memory_achievement_count": len(memory_achievements),
         "permanent_pickups_ready": bool(
             permanent_pickup_count == 15
             and permanent_pickups.get("authored_stage_count") == 38
@@ -884,6 +914,39 @@ def integration_status():
             release and release.get("media_derivative_status") == "ready"
         ),
     }
+
+
+def memory_achievement_reference(release=None):
+    """Return the build's verified Shell-memory achievement mappings."""
+    release = release or active_release()
+    envelope = load_release_artifact_json(
+        "datasets/memoryachievement.json", release=release,
+    )
+    rows = envelope.get("rows") if isinstance(envelope, dict) else None
+    if (
+        not isinstance(rows, list)
+        or envelope.get("dataset") != "memoryachievement"
+        or envelope.get("source_table") != "DT_MemoryAchievement"
+        or str(envelope.get("steam_build_id")) != STEAM_BUILD_ID
+        or envelope.get("row_count") != 32
+        or len(rows) != 32
+    ):
+        return []
+    output = []
+    for row in rows:
+        fields = row.get("fields") if isinstance(row, dict) else None
+        source_id = str((row or {}).get("row_id") or "").strip()
+        shell = str((fields or {}).get("Shell") or "").strip()
+        grabber_id = str((fields or {}).get("GrabberID") or "").strip()
+        if not source_id or not shell or not grabber_id:
+            return []
+        output.append({
+            "source_id": source_id,
+            "name": _display_identifier(source_id),
+            "shell": shell,
+            "grabber_id": grabber_id,
+        })
+    return output
 
 
 def mortal_shell_2_boss_registry():

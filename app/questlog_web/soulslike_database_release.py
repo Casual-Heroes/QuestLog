@@ -2951,6 +2951,82 @@ def _soulslike_database_patch_history(game):
         if (
             isinstance(calculations, dict)
             and isinstance(build_diff, dict)
+            and str(calculations.get('steam_build_id') or '')
+                == str(release.get('steam_build_id') or '')
+            and str(build_diff.get('steam_build_id') or '')
+                == str(release.get('steam_build_id') or '')
+            and str(calculations.get('baseline_build_id') or '')
+                == str(build_diff.get('baseline_build_id') or '')
+        ):
+            table_audit = build_diff.get('datatable_audit') or {}
+            localization = build_diff.get('localization') or {}
+            media = build_diff.get('media') or {}
+            return {
+                'ready': True,
+                'current': str(calculations['steam_build_id']),
+                'compared_with': str(calculations['baseline_build_id']),
+                'attribution': 'Changes detected in the Mortal Shell II game build',
+                'summary': (
+                    'This build updates Lazlo’s Temperament and Freeze behavior, '
+                    'adds the game’s Shell-memory achievement map, and completes '
+                    'QuestLog’s exact Harbinger Gloom costs. Weapon and boss '
+                    'numbers did not change.'
+                ),
+                'groups': (
+                    {
+                        'label': 'Lazlo · Temperament',
+                        'show_counts': False,
+                        'details': (
+                            'Temperament’s duration value is now 0.25 seconds at ranks 1–3; rank 4 remains 5 seconds.',
+                        ),
+                    },
+                    {
+                        'label': 'Freeze',
+                        'show_counts': False,
+                        'details': (
+                            'Freeze no longer applies the broad AI-disabled state. Its freeze and ability-blocking effects remain.',
+                            'No Freeze damage or duration multiplier changed.',
+                        ),
+                    },
+                    {
+                        'label': 'Shell memories',
+                        'added': 32,
+                        'changed': 0,
+                        'removed': 0,
+                        'details': (
+                            'Added 32 verified Shell-memory achievement mappings from the new game table.',
+                        ),
+                    },
+                    {
+                        'label': 'Harbinger leveling',
+                        'show_counts': False,
+                        'details': (
+                            'QuestLog can now show the exact Gloom cost for every Harbinger level from 1–160.',
+                            'Level 2 costs 1,132 Gloom, level 160 costs 70,499, and the full climb costs 6,277,882 Gloom.',
+                            'Each level is rounded separately before multi-level costs are added together, matching the game.',
+                        ),
+                    },
+                    {
+                        'label': 'Unchanged combat and content data',
+                        'show_counts': False,
+                        'details': (
+                            'All 2,763 weapon source packages and all 20 modifier calculations are unchanged.',
+                            'Weapon and boss table values are unchanged, so QuestLog kept their existing names and base calculations.',
+                            f"All {int(localization.get('locale_count') or 0)} language tables and {int(media.get('published_packages') or 0)} published media packages are unchanged.",
+                            f"The build contains {int(table_audit.get('current_count') or 0)} typed game tables with no decode failures.",
+                        ),
+                    },
+                ),
+                'source_note': (
+                    'QuestLog generated this comparison from the active '
+                    'manifest-verified game-data handoff. It reports detected '
+                    'developer build changes; these are not QuestLog-authored '
+                    'game changes.'
+                ),
+            }
+        if (
+            isinstance(calculations, dict)
+            and isinstance(build_diff, dict)
             and str(calculations.get('current_build_id') or '')
                 == str(release.get('steam_build_id') or '')
             and calculations.get('baseline_build_id')

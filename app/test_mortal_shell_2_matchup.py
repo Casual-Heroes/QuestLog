@@ -6,7 +6,14 @@ from django.test import RequestFactory, SimpleTestCase
 from app.questlog_web.mortal_shell_2_matchup import build_matchup_context
 from app.questlog_web.mortal_shell_2_releases import (
     active_release,
+    integration_status,
     mortal_shell_2_boss_registry,
+)
+from app.questlog_web.mortal_shell_2_reference import (
+    character_progression_reference,
+    permanent_pickup_reference,
+    seal_reference,
+    shell_reference_rows,
 )
 
 
@@ -108,6 +115,40 @@ class MortalShell2MatchupRegressionTests(SimpleTestCase):
             move = component.get("best_damage_move")
             if move:
                 self.assertTrue(move["recommendation_eligible"])
+
+    def test_build_25478144_public_reference_adapters_are_complete(self):
+        status = integration_status()
+
+        self.assertEqual(status["steam_build_id"], "25478144")
+        self.assertTrue(status["shells_ready"])
+        self.assertEqual(len(shell_reference_rows(self.release)), 9)
+        self.assertTrue(status["shell_health_progression_ready"])
+        self.assertTrue(status["shell_health_stack_rules_ready"])
+        self.assertTrue(status["permanent_pickups_ready"])
+        self.assertEqual(
+            permanent_pickup_reference()["item_count"], 15
+        )
+        self.assertTrue(status["character_progression_ready"])
+        self.assertEqual(character_progression_reference()["maximum_level"], 160)
+        self.assertEqual(seal_reference()["seal_count"], 4)
+
+        lazlo = next(
+            row for row in shell_reference_rows(self.release)
+            if row["source_id"] == "Necrophage"
+        )
+        temperament = next(
+            row for row in lazlo["upgrades"]
+            if row["source_id"] == "ID_Lazlo_Temperament"
+        )
+        durations = [
+            next(
+                metric["value"] for metric in level["metrics"]
+                if metric["tag"]
+                == "UpgradeStat.Shell.Necrophage.Temperament.Duration"
+            )
+            for level in temperament["levels"]
+        ]
+        self.assertEqual(durations, [0.25, 0.25, 0.25, 5])
 
 
 class MortalShell2AnonymousAccessTests(SimpleTestCase):

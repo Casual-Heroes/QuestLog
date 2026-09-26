@@ -10,6 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .mortal_shell_2_releases import (
+    STEAM_BUILD_ID,
     active_release,
     load_dataset_envelope,
     load_release_artifact_json,
@@ -85,28 +86,45 @@ SHELL_BOND_TIER_THRESHOLDS = (1, 5, 15, 27)
 
 _SITE_RUNTIME_PATH = (
     Path(__file__).resolve().parent
-    / "data" / f"mortal_shell_2_site_runtime_{25133113}.json"
+    / "data" / f"mortal_shell_2_site_runtime_{STEAM_BUILD_ID}.json"
 )
 _HARROS_PROFILE_PATH = (
     Path(__file__).resolve().parent
-    / "data" / f"mortal_shell_2_harros_profile_{25133113}.json"
+    / "data" / f"mortal_shell_2_harros_profile_{STEAM_BUILD_ID}.json"
 )
 _PERMANENT_PICKUPS_PATH = (
     Path(__file__).resolve().parent
-    / "data" / f"mortal_shell_2_permanent_pickups_{25133113}.json"
+    / "data" / f"mortal_shell_2_permanent_pickups_{STEAM_BUILD_ID}.json"
 )
 _CHARACTER_PROGRESSION_PATH = (
     Path(__file__).resolve().parent
-    / "data" / f"mortal_shell_2_character_progression_{25133113}.json"
+    / "data" / f"mortal_shell_2_character_progression_{STEAM_BUILD_ID}.json"
 )
 _TARSTONE_SYSTEM_PATH = (
     Path(__file__).resolve().parent
-    / "data" / f"mortal_shell_2_tarstone_system_{25133113}.json"
+    / "data" / f"mortal_shell_2_tarstone_system_{STEAM_BUILD_ID}.json"
 )
 _SEALS_PATH = (
     Path(__file__).resolve().parent
-    / "data" / f"mortal_shell_2_seals_{25133113}.json"
+    / "data" / f"mortal_shell_2_seals_{STEAM_BUILD_ID}.json"
 )
+_BASELINE_CHARACTER_PROGRESSION_PATH = (
+    Path(__file__).resolve().parent
+    / "data" / "mortal_shell_2_character_progression_25133113.json"
+)
+_CHARACTER_PROGRESSION_SOURCE_SHA256 = (
+    "1347a36b91635ae5f6767482934f352ef214e7ad47c72bce53a8388f4a14712a"
+)
+
+
+def _release_json(relative_path):
+    release = active_release()
+    if not release:
+        return None
+    try:
+        return load_release_artifact_json(relative_path, release=release)
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 @lru_cache(maxsize=1)
@@ -115,11 +133,51 @@ def seal_reference():
     try:
         payload = json.loads(_SEALS_PATH.read_text(encoding="utf-8"))
     except (OSError, TypeError, ValueError, json.JSONDecodeError):
-        return {}
+        payload = None
+    if not isinstance(payload, dict):
+        catalog = _release_json("datasets/seals/seals.json")
+        ability_catalog = _release_json("datasets/seals/seal_abilities.json")
+        tracking = _release_json("datasets/seals/runtime_tracking_contract.json")
+        seals = catalog.get("seals") if isinstance(catalog, dict) else None
+        abilities = (
+            ability_catalog.get("abilities")
+            if isinstance(ability_catalog, dict) else None
+        )
+        if (
+            catalog.get("dataset") != "ms2_seals"
+            or str(catalog.get("steam_build_id")) != STEAM_BUILD_ID
+            or catalog.get("public_seal_count") != 4
+            or not isinstance(seals, list)
+            or len(seals) != 4
+            or not isinstance(abilities, list)
+            or str((tracking or {}).get("steam_build_id")) != STEAM_BUILD_ID
+        ):
+            return {}
+        actions = {}
+        for action in abilities:
+            if isinstance(action, dict) and action.get("seal_id"):
+                actions.setdefault(str(action["seal_id"]), []).append(
+                    deepcopy(action)
+                )
+        payload = {
+            "schema": "questlog.ms2.seals.v1",
+            "steam_build_id": STEAM_BUILD_ID,
+            "seal_count": 4,
+            "seals": [
+                {
+                    **deepcopy(row),
+                    "name": str(row.get("display_name") or ""),
+                    "actions": actions.get(str(row.get("seal_id") or ""), []),
+                }
+                for row in seals
+            ],
+            "tracking_fields": list((tracking or {}).get("fields") or []),
+            "save_warning": str((tracking or {}).get("save_warning") or ""),
+        }
     seals = payload.get("seals") if isinstance(payload, dict) else None
     if (
         payload.get("schema") != "questlog.ms2.seals.v1"
-        or str(payload.get("steam_build_id")) != "25133113"
+        or str(payload.get("steam_build_id")) != STEAM_BUILD_ID
         or payload.get("seal_count") != 4
         or not isinstance(seals, list)
         or len(seals) != 4
@@ -137,7 +195,7 @@ def tarstone_system_reference():
         return {}
     if (
         payload.get("schema") != "questlog.ms2.tarstone-system.v1"
-        or str(payload.get("steam_build_id")) != "25133113"
+        or str(payload.get("steam_build_id")) != STEAM_BUILD_ID
     ):
         return {}
     return payload
@@ -173,15 +231,52 @@ def character_progression_reference():
             _CHARACTER_PROGRESSION_PATH.read_text(encoding="utf-8")
         )
     except (OSError, ValueError, json.JSONDecodeError):
-        return {}
+        payload = None
+    if not isinstance(payload, dict):
+        # The current handoff does not publish a separate compact progression
+        # contract. Reuse the reviewed adapter only when its authoritative
+        # source asset is byte-identical to the baseline build.
+        release = active_release()
+        other_path = Path(str((release or {}).get("_directory") or "")) / (
+            "asset_catalog/other.jsonl"
+        )
+        source_hash = ""
+        try:
+            with other_path.open("r", encoding="utf-8") as source:
+                for line in source:
+                    if '"asset_id":"BPC_Player_Progression"' not in line:
+                        continue
+                    source_hash = str(json.loads(line).get("source_sha256") or "")
+                    break
+            if source_hash == _CHARACTER_PROGRESSION_SOURCE_SHA256:
+                payload = json.loads(
+                    _BASELINE_CHARACTER_PROGRESSION_PATH.read_text(encoding="utf-8")
+                )
+                payload["steam_build_id"] = STEAM_BUILD_ID
+                payload["source_asset_sha256"] = source_hash
+        except (OSError, ValueError, json.JSONDecodeError):
+            payload = None
     tracks = payload.get("tracks") if isinstance(payload, dict) else None
+    level_costs = payload.get("level_costs") if isinstance(payload, dict) else None
+    level_cost_rows = (
+        level_costs.get("rows") if isinstance(level_costs, dict) else None
+    )
     if (
         payload.get("schema") != "questlog.ms2.character-progression.v1"
-        or str(payload.get("steam_build_id")) != "25133113"
+        or str(payload.get("steam_build_id")) != STEAM_BUILD_ID
         or payload.get("minimum_level") != 1
         or payload.get("maximum_level") != 160
         or not isinstance(tracks, list)
         or len(tracks) != 7
+        or not isinstance(level_cost_rows, list)
+        or len(level_cost_rows) != 160
+        or level_costs.get("ready") is not True
+        or level_cost_rows[0].get("level") != 1
+        or level_cost_rows[0].get("cost_from_previous") != 0
+        or level_cost_rows[1].get("cost_from_previous") != 1132
+        or level_cost_rows[-1].get("level") != 160
+        or level_cost_rows[-1].get("cost_from_previous") != 70499
+        or level_cost_rows[-1].get("cumulative_from_level_1") != 6277882
     ):
         return {}
     return deepcopy(payload)
@@ -220,14 +315,81 @@ def permanent_pickup_reference():
             _PERMANENT_PICKUPS_PATH.read_text(encoding="utf-8")
         )
     except (OSError, ValueError, json.JSONDecodeError):
-        return {}
+        payload = None
+    if not isinstance(payload, dict):
+        source = _release_json(
+            "datasets/permanent_pickups/permanent_pickups.json"
+        )
+        locations = _release_json(
+            "datasets/permanent_pickups/pickup_locations.json"
+        )
+        source_items = source.get("items") if isinstance(source, dict) else None
+        location_rows = (
+            locations.get("locations") if isinstance(locations, dict) else None
+        )
+        if (
+            source.get("dataset") != "ms2_permanent_pickups"
+            or int(source.get("schema_version") or 0) != 2
+            or str(source.get("steam_build_id")) != STEAM_BUILD_ID
+            or not isinstance(source_items, list)
+            or len(source_items) != 15
+            or not isinstance(location_rows, list)
+        ):
+            return {}
+        by_item = {}
+        for location in location_rows:
+            if isinstance(location, dict) and location.get("item_id"):
+                by_item.setdefault(str(location["item_id"]), []).append(
+                    deepcopy(location)
+                )
+        items = []
+        for source_item in source_items:
+            item = deepcopy(source_item)
+            item_id = str(item.get("item_id") or "")
+            item_locations = by_item.get(item_id, [])
+            icon = item.get("icon") if isinstance(item.get("icon"), dict) else {}
+            item.update({
+                "name": str(item.get("display_name") or item_id),
+                "icon_reference": str(icon.get("source_reference") or ""),
+                "media_ready": icon.get("media_ready") is True,
+                "acquisition_locations": item_locations,
+                "acquisition_count": len(item_locations),
+                "acquisition_mapped": bool(item_locations),
+                "acquisition_label": (
+                    str(item_locations[0].get("region") or "")
+                    if item_locations else ""
+                ),
+                "calculator_ready": bool(item.get("stages")),
+                "calculator_boundary": str(
+                    (source.get("publication_rules") or {}).get(
+                        "custom_calculation_boundary"
+                    ) or ""
+                ),
+            })
+            items.append(item)
+        payload = {
+            "schema": "questlog.ms2.permanent-pickups.v2",
+            "steam_build_id": STEAM_BUILD_ID,
+            "item_count": len(items),
+            "familiarity_item_count": source.get("familiarity_item_count"),
+            "permanent_stat_pickup_count": source.get(
+                "permanent_stat_pickup_count"
+            ),
+            "authored_stage_count": sum(
+                len(item.get("stages") or []) for item in items
+            ),
+            "location_record_count": len(location_rows),
+            "items": items,
+            "tracking": deepcopy(source.get("runtime_contract") or {}),
+            "boundaries": deepcopy(source.get("publication_rules") or {}),
+        }
     items = payload.get("items") if isinstance(payload, dict) else None
     if (
         payload.get("schema") not in {
             "questlog.ms2.permanent-pickups.v1",
             "questlog.ms2.permanent-pickups.v2",
         }
-        or str(payload.get("steam_build_id")) != "25133113"
+        or str(payload.get("steam_build_id")) != STEAM_BUILD_ID
         or payload.get("item_count") != 15
         or not isinstance(items, list)
         or len(items) != 15
@@ -242,11 +404,109 @@ def _harros_profile():
     try:
         payload = json.loads(_HARROS_PROFILE_PATH.read_text(encoding="utf-8"))
     except (OSError, ValueError, json.JSONDecodeError):
-        return {}
+        payload = None
+    if not isinstance(payload, dict):
+        source = _release_json("datasets/shell_profiles/harros_profile.json")
+        attributes = (
+            source.get("base_attributes") if isinstance(source, dict) else None
+        )
+        ability = source.get("ability") if isinstance(source, dict) else None
+        resistances_source = (
+            attributes.get("status_resistance")
+            if isinstance(attributes, dict) else None
+        )
+        if (
+            source.get("dataset") != "ms2_shell_profile"
+            or str(source.get("steam_build_id")) != STEAM_BUILD_ID
+            or source.get("shell_id") != "harros"
+            or not isinstance(resistances_source, dict)
+            or not isinstance(ability, dict)
+        ):
+            return {}
+        resistances = [
+            {
+                "key": key,
+                "label": key.title(),
+                "value": float(value),
+                "display": _display_number(value),
+            }
+            for key, value in resistances_source.items()
+        ]
+        strongest = max(resistances, key=lambda row: row["value"])
+        weakest = min(resistances, key=lambda row: row["value"])
+        health = float(attributes.get("max_shell_health") or 0)
+        energy = float(ability.get("primary_energy_cost") or 0)
+        cooldown = float(ability.get("cooldown_seconds") or 0)
+        duration = float(ability.get("shell_ability_duration_attribute") or 0)
+        site_contract = source.get("site_contract") or {}
+        payload = {
+            "schema": "questlog.ms2.shell-profile.v1",
+            "steam_build_id": STEAM_BUILD_ID,
+            "source_id": "Harros",
+            "name": str(source.get("display_name") or "Harros"),
+            "full_name": str(source.get("full_display_name") or ""),
+            "gameplay_tag": "CharacterId.Player.Shell.Harros",
+            "data_scope": "verified-prologue-base-profile",
+            "profile_label": str(site_contract.get("label") or ""),
+            "profile_warning": str(site_contract.get("warning") or ""),
+            "builder_selectable": site_contract.get("allow_base_stat_matchups") is True,
+            "progression_supported": False,
+            "gloom_supported": False,
+            "shell_points_supported": False,
+            "bond_supported": False,
+            "memory_count": 0,
+            "total_memory_cost": 0,
+            "total_memory_reward": 0,
+            "uses_source_label": False,
+            "shell_health": health,
+            "shell_health_display": _display_number(health),
+            "shell_health_levels": [health],
+            "maximum_gloom_level": 1,
+            "shell_health_max": health,
+            "shell_health_max_display": _display_number(health),
+            "resistances": resistances,
+            "resistance_total": sum(row["value"] for row in resistances),
+            "resistance_average": (
+                sum(row["value"] for row in resistances) / len(resistances)
+            ),
+            "strongest_resistance": strongest,
+            "weakest_resistance": weakest,
+            "combat_stats": [
+                {"key": "ability_energy_cost", "label": "Ability energy", "value": energy, "display": _display_number(energy), "mode": "number"},
+                {"key": "ability_cooldown", "label": "Ability cooldown", "value": cooldown, "display": f"{_display_number(cooldown)} sec", "mode": "seconds"},
+                {"key": "ability_duration", "label": "Ability duration attribute", "value": duration, "display": f"{_display_number(duration)} sec", "mode": "seconds"},
+            ],
+            "combat_values": {
+                "ability_energy_cost": energy,
+                "ability_cooldown": cooldown,
+                "ability_duration": duration,
+            },
+            "ability": {
+                "name": str(ability.get("display_name") or ""),
+                "description": _clean_game_text(ability.get("description")),
+                "radius": ability.get("radius"),
+                "primary_energy_cost": energy,
+                "cooldown_seconds": cooldown,
+                "blueprint_duration_seconds": ability.get(
+                    "ability_blueprint_duration_seconds"
+                ),
+                "duration_attribute_seconds": duration,
+                "minimum_charges": (ability.get("charges") or {}).get("minimum"),
+                "maximum_charges": (ability.get("charges") or {}).get("maximum"),
+                "initial_charges": (ability.get("charges") or {}).get("initial"),
+                "state_tag": str(ability.get("state_tag") or ""),
+                "damage_calculation_supported": False,
+                "damage_note": str(ability.get("damage_semantics") or ""),
+            },
+            "upgrade_count": 0,
+            "upgrades": [],
+            "shell_point_capacity": 0,
+            "stat_edges": [],
+        }
     if (
         not isinstance(payload, dict)
         or payload.get("schema") != "questlog.ms2.shell-profile.v1"
-        or str(payload.get("steam_build_id")) != "25133113"
+        or str(payload.get("steam_build_id")) != STEAM_BUILD_ID
         or payload.get("source_id") != "Harros"
     ):
         return {}
@@ -317,7 +577,7 @@ def _site_runtime_bundle():
         return {}
     if (
         payload.get("schema") != "questlog.ms2.site-runtime.v1"
-        or str(payload.get("steam_build_id")) != "25133113"
+        or str(payload.get("steam_build_id")) != STEAM_BUILD_ID
     ):
         return {}
     return payload

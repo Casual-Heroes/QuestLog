@@ -82,6 +82,12 @@ QUESTLOG_TESTING_CHECKLIST.md
 !app/questlog_web/data/mortal_shell_2_character_progression_25133113.json
 !app/questlog_web/data/mortal_shell_2_tarstone_system_25133113.json
 !app/questlog_web/data/mortal_shell_2_seals_25133113.json
+!app/questlog_web/data/mortal_shell_2_site_runtime_25478144.json
+!app/questlog_web/data/mortal_shell_2_harros_profile_25478144.json
+!app/questlog_web/data/mortal_shell_2_permanent_pickups_25478144.json
+!app/questlog_web/data/mortal_shell_2_character_progression_25478144.json
+!app/questlog_web/data/mortal_shell_2_tarstone_system_25478144.json
+!app/questlog_web/data/mortal_shell_2_seals_25478144.json
 *.jsonl
 *.gif
 *.css

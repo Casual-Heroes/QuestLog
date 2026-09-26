@@ -1726,8 +1726,9 @@ def build_matchup_context(
             "They are not silently used to rank ordinary attacks.",
             "New Game Plus changes target health and enemy outgoing damage; "
             "it does not multiply player weapon damage or stop at NG+10.",
-            "The referenced C_PlayerLevelingCost curve points are absent from "
-            "the handoff, so exact Gloom prices are not extrapolated.",
+            "Harbinger level costs use the verified C_PlayerLevelingCost curve. "
+            "Each level is evaluated and truncated separately before multi-level "
+            "costs are summed.",
             "Boss-adjusted damage uses the verified native final-damage order "
             "where this encounter has a published combat profile; other fights "
             "remain explicitly neutral-only.",
