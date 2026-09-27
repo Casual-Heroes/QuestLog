@@ -15,6 +15,15 @@ from .api_v1_lfg import (
     api_v1_lfg_transition,
 )
 from .api_v1_progression import api_v1_progression_events
+from .views_questlink import (
+    api_questlink_account_device_revoke,
+    api_questlink_account_devices_revoke_all,
+    api_questlink_auth_exchange,
+    api_questlink_device_revoke,
+    api_questlink_devices,
+    api_questlink_receipts,
+    api_questlink_ticket_next,
+)
 from .views_creator_os import (
     creator_os_dashboard, api_creator_os_dashboard,
     api_creator_os_stream_create, api_creator_os_marker_create,
@@ -1299,6 +1308,15 @@ urlpatterns = [
     path('api/listener/auth/exchange/',      api_listener_auth_exchange,  name='api_listener_auth_exchange'),
     path('api/listener/generate-key/',       api_listener_generate_key,   name='api_listener_generate_key'),
     path('api/listener/runs/',               api_listener_runs,           name='api_listener_runs'),
+
+    # QuestLink PKCE device authentication and signed simulator transport
+    path('api/questlink/auth/exchange/', api_questlink_auth_exchange, name='api_questlink_auth_exchange'),
+    path('api/questlink/devices/', api_questlink_devices, name='api_questlink_devices'),
+    path('api/questlink/devices/revoke-all/', api_questlink_account_devices_revoke_all, name='api_questlink_devices_revoke_all'),
+    path('api/questlink/devices/<str:device_id>/revoke/', api_questlink_account_device_revoke, name='api_questlink_account_device_revoke'),
+    path('v1/questlink/tickets/next', api_questlink_ticket_next, name='api_questlink_ticket_next'),
+    path('v1/questlink/receipts', api_questlink_receipts, name='api_questlink_receipts'),
+    path('v1/questlink/devices/revoke', api_questlink_device_revoke, name='api_questlink_device_revoke'),
 
     # Desktop app profile + builds (API key auth)
     path('api/soulslike/desktop/profile/',          api_sl_desktop_profile,         name='api_sl_desktop_profile'),

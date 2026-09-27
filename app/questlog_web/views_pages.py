@@ -14733,6 +14733,57 @@ def listener_auth_page(request):
     """
     import secrets as _sec
     state = request.GET.get('state', '')
+
+    # QuestLink reuses the browser login surface, but receives a separate,
+    # PKCE-bound one-time grant. EldenTracker's existing listener exchange is
+    # deliberately left unchanged below.
+    requested_desktop_client = request.GET.get('client', '')
+    if requested_desktop_client:
+        from .questlink_service import (
+            QuestLinkServiceError,
+            create_auth_grant,
+            validate_auth_request,
+        )
+        try:
+            state, challenge = validate_auth_request(
+                state=state,
+                code_challenge=request.GET.get('code_challenge'),
+                code_challenge_method=request.GET.get('code_challenge_method'),
+                client=requested_desktop_client,
+            )
+        except QuestLinkServiceError as exc:
+            response = JsonResponse({
+                'ok': False, 'error': exc.code, 'message': exc.message,
+            }, status=exc.status)
+            response['Cache-Control'] = 'no-store'
+            return response
+        if not request.session.get('web_user_id'):
+            questlink_query = urlencode({
+                'client': 'questlink-windows',
+                'state': state,
+                'code_challenge': challenge,
+                'code_challenge_method': 'S256',
+            })
+            params = urlencode({'next': f'/listener/auth/?{questlink_query}'})
+            return redirect(f'/login/?{params}')
+        try:
+            with get_db_session() as db:
+                code = create_auth_grant(
+                    db,
+                    user_id=request.session['web_user_id'],
+                    state=state,
+                    code_challenge=challenge,
+                    source_ip=request.META.get('REMOTE_ADDR', ''),
+                )
+        except QuestLinkServiceError as exc:
+            response = JsonResponse({
+                'ok': False, 'error': exc.code, 'message': exc.message,
+            }, status=exc.status)
+            response['Cache-Control'] = 'no-store'
+            return response
+        callback_query = urlencode({'code': code, 'state': state})
+        return redirect(f'http://127.0.0.1:9457/callback?{callback_query}')
+
     if not _LISTENER_OAUTH_STATE_RE.fullmatch(state):
         return JsonResponse({
             'error': (
