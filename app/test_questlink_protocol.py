@@ -12,6 +12,7 @@ from app.questlog_web.questlink_protocol import (
     device_body_sha256,
     pkce_s256_challenge,
     sign_device_request,
+    sign_execution_receipt,
     verify_action_ticket,
     verify_device_request_signature,
     verify_execution_receipt,
@@ -194,6 +195,34 @@ class QuestLinkProtocolTests(SimpleTestCase):
         self.assertEqual(verified["capability_id"], "ms2.second_wind")
         self.assertEqual(verified["parameters"], {"health_percent": 15})
         self.assertEqual(verified["expires_at"], self.now + 20)
+
+    def test_object_signature_known_vector_uses_compact_sorted_utf8_json(self):
+        receipt = {
+            "schema_version": 1,
+            "ticket_id": "ticket-vector-001",
+            "idempotency_key": "idem-vector-001",
+            "capability_id": "ms2.second_wind",
+            "outcome": "applied",
+            "code": "applied",
+            "executed_at": self.now,
+            "safe_state_evidence": {
+                "single_player": True,
+                "offline": True,
+                "emergency_stopped": False,
+                "game_id": "mortal-shell-2",
+                "game_build": "25478144",
+                "adapter_id": "mortal-shell-2",
+            },
+            "result": {
+                "viewer_display_name": "Ryven ⚔",
+                "health_after": 650,
+            },
+        }
+        signed = sign_execution_receipt(receipt, bytes(range(32)))
+        self.assertEqual(
+            signed["signature"],
+            "FoE1iw8KbBrXOF3NfyVCj5rB4s8igb80SxSPS0kBO_s",
+        )
 
     def test_tampered_ticket_fails_before_execution(self):
         ticket = self.ticket()

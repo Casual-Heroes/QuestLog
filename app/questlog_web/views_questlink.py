@@ -18,6 +18,7 @@ from .questlink_protocol import (
     MORTAL_SHELL_2_GAME_ID,
     MORTAL_SHELL_2_PILOT_RUNTIME_TARGET,
     QuestLinkValidationError,
+    validate_device_id,
     verify_execution_receipt,
 )
 from .questlink_service import (
@@ -141,6 +142,33 @@ def _validated_runtime(payload):
     if not adapter_version or len(adapter_version) > 80:
         raise QuestLinkServiceError(
             "invalid_adapter_version", "The adapter version is invalid."
+        )
+    return payload
+
+
+def _validated_revoke_payload(payload, *, authenticated_device_id):
+    required = {"protocol_version", "client_version", "device_id"}
+    if set(payload) != required:
+        raise QuestLinkServiceError(
+            "invalid_request_fields", "The revoke request fields are invalid."
+        )
+    if payload["protocol_version"] != 1:
+        raise QuestLinkServiceError(
+            "unsupported_protocol", "The QuestLink protocol is unsupported.", 409
+        )
+    if payload["client_version"] != QUESTLINK_CLIENT_VERSION:
+        raise QuestLinkServiceError(
+            "unsupported_client_version", "This QuestLink version is unsupported.", 409
+        )
+    try:
+        supplied_device_id = validate_device_id(payload["device_id"])
+    except QuestLinkValidationError as exc:
+        raise QuestLinkServiceError(exc.code, exc.message, 409) from exc
+    if supplied_device_id != authenticated_device_id:
+        raise QuestLinkServiceError(
+            "device_binding_mismatch",
+            "The revoke request is bound to a different device.",
+            409,
         )
     return payload
 
@@ -358,13 +386,12 @@ def api_questlink_device_revoke(request):
         return _error("rate_limited", "Try again later.", 429)
     try:
         payload = _json_body(request)
-        if payload not in ({}, {"reason": "sign_out"}):
-            raise QuestLinkServiceError(
-                "invalid_request_fields", "The revoke request fields are invalid."
-            )
         now = int(time.time())
         with get_db_session() as db:
             device = authenticate_device_request(db, request, now=now)
+            _validated_revoke_payload(
+                payload, authenticated_device_id=device["device_id"]
+            )
             db.execute(text(
                 "UPDATE web_questlink_devices SET revoked_at=:now "
                 "WHERE id=:device_id AND revoked_at IS NULL"

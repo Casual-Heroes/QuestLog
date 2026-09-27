@@ -19,7 +19,10 @@ from app.questlog_web.questlink_service import (
 )
 from app.questlog_web.questlink_protocol import sign_device_request
 from app.questlog_web.views_pages import listener_auth_page
-from app.questlog_web.views_questlink import api_questlink_auth_exchange
+from app.questlog_web.views_questlink import (
+    _validated_revoke_payload,
+    api_questlink_auth_exchange,
+)
 
 
 class _Result:
@@ -157,6 +160,32 @@ class QuestLinkSiteFoundationTests(SimpleTestCase):
                 code_challenge_method="plain",
                 client=QUESTLINK_CLIENT,
             )
+
+    def test_revoke_payload_is_versioned_and_bound_to_authenticated_device(self):
+        device_id = "windows-00112233445566778899aabbccddeeff"
+        payload = {
+            "protocol_version": 1,
+            "client_version": QUESTLINK_CLIENT_VERSION,
+            "device_id": device_id,
+        }
+        self.assertEqual(
+            _validated_revoke_payload(
+                payload, authenticated_device_id=device_id
+            ),
+            payload,
+        )
+        for invalid in (
+            {},
+            {**payload, "unknown": True},
+            {**payload, "protocol_version": 2},
+            {**payload, "client_version": QUESTLINK_CLIENT_VERSION + 1},
+            {**payload, "device_id": "windows-ffeeddccbbaa99887766554433221100"},
+        ):
+            with self.subTest(payload=invalid):
+                with self.assertRaises(QuestLinkServiceError):
+                    _validated_revoke_payload(
+                        invalid, authenticated_device_id=device_id
+                    )
 
     def test_logged_out_questlink_auth_preserves_pkce_parameters(self):
         request = self.factory.get("/listener/auth/", {
