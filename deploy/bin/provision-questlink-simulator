@@ -91,6 +91,7 @@ systemctl is-active --quiet "$SERVICE" || fail "QuestLog failed to restart"
 
 site_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
     --unix-socket "$SOCKET" -H 'Host: questlog.casual-heroes.com' \
+    -H 'X-Forwarded-Proto: https' \
     http://localhost/)
 case "$site_status" in
     2??|3??) ;;
@@ -99,6 +100,8 @@ esac
 
 questlink_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
     --unix-socket "$SOCKET" -H 'Host: questlog.casual-heroes.com' \
+    -H 'X-Forwarded-Proto: https' \
+    -H 'X-Forwarded-For: 127.0.0.1' \
     -H 'Content-Type: application/json' -X POST --data '{}' \
     http://localhost/v1/questlink/tickets/next)
 [ "$questlink_status" = 401 ] || \
