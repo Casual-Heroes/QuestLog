@@ -20,6 +20,7 @@ from app.questlog_web.questlink_service import (
 from app.questlog_web.questlink_protocol import sign_device_request
 from app.questlog_web.views_pages import listener_auth_page
 from app.questlog_web.views_questlink import (
+    _ticket_delivery,
     _validated_revoke_payload,
     api_questlink_auth_exchange,
 )
@@ -186,6 +187,15 @@ class QuestLinkSiteFoundationTests(SimpleTestCase):
                     _validated_revoke_payload(
                         invalid, authenticated_device_id=device_id
                     )
+
+    def test_poll_delivery_uses_the_exact_client_envelope(self):
+        response = _ticket_delivery({"ticket_id": "ticket-001"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            __import__("json").loads(response.content),
+            {"ticket": {"ticket_id": "ticket-001"}},
+        )
+        self.assertEqual(response["Cache-Control"], "no-store")
 
     def test_logged_out_questlink_auth_preserves_pkce_parameters(self):
         request = self.factory.get("/listener/auth/", {

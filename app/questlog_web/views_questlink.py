@@ -46,6 +46,11 @@ def _success(data=None, *, status=200):
     return _headers(JsonResponse({"ok": True, **(data or {})}, status=status))
 
 
+def _ticket_delivery(ticket):
+    """Return the strict poll envelope consumed by QuestLink v5."""
+    return _headers(JsonResponse({"ticket": ticket}))
+
+
 def _error(code, message, status=400):
     return _headers(JsonResponse({
         "ok": False,
@@ -205,7 +210,7 @@ def api_questlink_ticket_next(request):
                 "delivered_at=:now WHERE id=:ticket_id AND status='queued'"
             ), {"now": now, "ticket_id": ticket["id"]})
             document = json.loads(ticket["ticket_json"])
-        return _success({"ticket": document})
+        return _ticket_delivery(document)
     except QuestLinkServiceError as exc:
         return _error(exc.code, exc.message, exc.status)
     except (QuestLinkValidationError, ValueError, TypeError) as exc:
