@@ -3,7 +3,7 @@
 from sqlalchemy import text
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 DDL = (
     """
@@ -101,6 +101,31 @@ DDL = (
         UNIQUE KEY uq_web_questlink_receipt_idempotency
             (device_record_id, idempotency_key),
         KEY idx_web_questlink_receipt_received (received_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS web_questlink_ticket_settlements (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        ticket_record_id BIGINT UNSIGNED NOT NULL,
+        ticket_id VARCHAR(100) NOT NULL,
+        web_user_id INT NOT NULL,
+        stream_session_id BIGINT UNSIGNED NULL,
+        stream_encounter_id BIGINT UNSIGNED NULL,
+        hero_points_reserved INT NOT NULL DEFAULT 0,
+        status VARCHAR(24) NOT NULL DEFAULT 'unreserved',
+        reservation_ledger_ref VARCHAR(100) NULL,
+        settlement_ledger_ref VARCHAR(100) NULL,
+        overlay_event_id BIGINT UNSIGNED NULL,
+        created_at BIGINT NOT NULL,
+        settled_at BIGINT NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_web_questlink_settlement_ticket_record (ticket_record_id),
+        UNIQUE KEY uq_web_questlink_settlement_ticket (ticket_id),
+        UNIQUE KEY uq_web_questlink_settlement_reservation (reservation_ledger_ref),
+        UNIQUE KEY uq_web_questlink_settlement_final (settlement_ledger_ref),
+        KEY idx_web_questlink_settlement_status (status, created_at),
+        KEY idx_web_questlink_settlement_user (web_user_id, created_at),
+        KEY idx_web_questlink_settlement_stream (stream_session_id, created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
 )

@@ -13,6 +13,12 @@ from django_ratelimit.decorators import ratelimit
 from sqlalchemy import text
 
 from app.db import get_db_session
+from .questlink_economy import (
+    QuestLinkEconomyError,
+    expire_and_refund_tickets,
+    settle_ticket_receipt,
+    ticket_settlement_status,
+)
 from .questlink_protocol import (
     MORTAL_SHELL_2_ADAPTER_ID,
     MORTAL_SHELL_2_GAME_ID,
@@ -191,11 +197,9 @@ def api_questlink_ticket_next(request):
         with get_db_session() as db:
             device = authenticate_device_request(db, request, now=now)
             _validated_runtime(payload)
-            db.execute(text(
-                "UPDATE web_questlink_tickets SET status='expired', "
-                "completed_at=:now WHERE device_record_id=:device_id "
-                "AND status IN ('queued','delivered') AND expires_at<:now"
-            ), {"now": now, "device_id": device["id"]})
+            expire_and_refund_tickets(
+                db, device_record_id=device["id"], now=now
+            )
             ticket = db.execute(text(
                 "SELECT id, ticket_json FROM web_questlink_tickets "
                 "WHERE device_record_id=:device_id "
@@ -211,7 +215,7 @@ def api_questlink_ticket_next(request):
             ), {"now": now, "ticket_id": ticket["id"]})
             document = json.loads(ticket["ticket_json"])
         return _ticket_delivery(document)
-    except QuestLinkServiceError as exc:
+    except (QuestLinkServiceError, QuestLinkEconomyError) as exc:
         return _error(exc.code, exc.message, exc.status)
     except (QuestLinkValidationError, ValueError, TypeError) as exc:
         code = getattr(exc, "code", "invalid_ticket")
@@ -308,8 +312,9 @@ def api_questlink_receipts(request):
                 verify_execution_receipt(receipt, device["signing_secret"])
             except QuestLinkValidationError as exc:
                 raise QuestLinkServiceError(exc.code, exc.message, 401) from exc
-            ticket = db.execute(text(
+            ticket_row = db.execute(text(
                 "SELECT id, ticket_id, idempotency_key, capability_id, status, "
+                "user_id, hero_points_reserved, settlement_status, ticket_json, "
                 "delivered_at, expires_at "
                 "FROM web_questlink_tickets WHERE ticket_id=:ticket_id "
                 "AND device_record_id=:device_id LIMIT 1 FOR UPDATE"
@@ -317,10 +322,20 @@ def api_questlink_receipts(request):
                 "ticket_id": str(receipt.get("ticket_id") or "")[:100],
                 "device_id": device["id"],
             }).mappings().first()
-            if not ticket:
+            if not ticket_row:
                 raise QuestLinkServiceError(
                     "ticket_not_found", "The receipt ticket was not found.", 404
                 )
+            ticket = dict(ticket_row)
+            try:
+                ticket_document = json.loads(ticket["ticket_json"])
+            except (TypeError, ValueError) as exc:
+                raise QuestLinkServiceError(
+                    "invalid_ticket", "The stored ticket is invalid.", 500
+                ) from exc
+            ticket["viewer_display_name"] = str(
+                ticket_document.get("viewer_display_name") or "Viewer"
+            )[:80]
             _validate_receipt(receipt, ticket, device)
             if (
                 not ticket["delivered_at"]
@@ -347,7 +362,9 @@ def api_questlink_receipts(request):
                     )
                 return _success({
                     "duplicate": True,
-                    "settlement": "pending",
+                    "settlement": ticket_settlement_status(
+                        db, ticket["id"], ticket["settlement_status"]
+                    ),
                 })
             db.execute(text(
                 "INSERT INTO web_questlink_receipts "
@@ -377,8 +394,15 @@ def api_questlink_receipts(request):
                 "now": now,
                 "ticket_id": ticket["id"],
             })
-        return _success({"duplicate": False, "settlement": "pending"})
-    except QuestLinkServiceError as exc:
+            settlement = settle_ticket_receipt(
+                db, ticket=ticket, receipt=receipt, now=now
+            )
+        return _success({
+            "duplicate": False,
+            "settlement": settlement["status"],
+            "hero_points_refunded": settlement["hero_points_refunded"],
+        })
+    except (QuestLinkServiceError, QuestLinkEconomyError) as exc:
         return _error(exc.code, exc.message, exc.status)
 
 

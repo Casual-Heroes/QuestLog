@@ -120,13 +120,14 @@ class QuestLinkSiteFoundationTests(SimpleTestCase):
 
     def test_schema_defines_all_foundation_tables(self):
         joined = "\n".join(DDL)
-        self.assertEqual(SCHEMA_VERSION, 1)
+        self.assertEqual(SCHEMA_VERSION, 2)
         for table in (
             "web_questlink_auth_grants",
             "web_questlink_devices",
             "web_questlink_request_nonces",
             "web_questlink_tickets",
             "web_questlink_receipts",
+            "web_questlink_ticket_settlements",
         ):
             self.assertIn(table, joined)
 

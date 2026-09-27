@@ -14,6 +14,11 @@ from typing import Any
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import text
 
+from .questlink_economy import (
+    QuestLinkEconomyError,
+    expire_and_refund_tickets,
+    reserve_ticket_hero_points,
+)
 from .questlink_protocol import (
     MORTAL_SHELL_2_ADAPTER_ID,
     MORTAL_SHELL_2_GAME_ID,
@@ -36,6 +41,7 @@ _STATE_RE = re.compile(r"^[A-Za-z0-9_-]{43,128}$")
 _PKCE_CHALLENGE_RE = re.compile(r"^[A-Za-z0-9_-]{43}$")
 _DEVICE_NAME_RE = re.compile(r"^[^\x00-\x1f\x7f]{1,80}$")
 _BEARER_RE = re.compile(r"^Bearer (qlt_[A-Za-z0-9_-]{43,128})$")
+_TICKET_REQUEST_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,100}$")
 
 
 class QuestLinkServiceError(ValueError):
@@ -440,4 +446,149 @@ def queue_simulator_ticket(
         "queued_at": current_time,
         "expires_at": ticket["expires_at"],
     })
+    return ticket
+
+
+def queue_stream_hero_point_ticket(
+    db,
+    *,
+    device_id: str,
+    web_user_id: int,
+    stream_session_id: int,
+    request_id: str,
+    capability_id: str,
+    parameters: dict[str, Any],
+    hero_points_cost: int,
+    viewer_display_name: str,
+    viewer_identity_id: str | None = None,
+    now: int | None = None,
+) -> dict[str, Any]:
+    """Queue one idempotent, stream-bound ticket with an atomic HP reserve."""
+    current_time = int(time.time()) if now is None else int(now)
+    normalized_device_id = validate_device_id(device_id)
+    normalized_request_id = str(request_id or "").strip()
+    if not _TICKET_REQUEST_RE.fullmatch(normalized_request_id):
+        raise QuestLinkServiceError(
+            "invalid_request_id", "The QuestLink redemption request ID is invalid."
+        )
+    if isinstance(web_user_id, bool) or not isinstance(web_user_id, int):
+        raise QuestLinkServiceError(
+            "invalid_viewer", "The QuestLink viewer account is invalid."
+        )
+    if isinstance(hero_points_cost, bool) or not isinstance(hero_points_cost, int):
+        raise QuestLinkServiceError(
+            "invalid_hero_point_cost", "The Hero Point cost must be an integer."
+        )
+    if hero_points_cost < 0 or hero_points_cost > 100_000:
+        raise QuestLinkServiceError(
+            "invalid_hero_point_cost", "The Hero Point cost is outside its safe range."
+        )
+
+    device = db.execute(text(
+        "SELECT d.id, d.user_id, d.device_id, d.signing_secret_encrypted "
+        "FROM web_questlink_devices d JOIN web_users u ON u.id=d.user_id "
+        "WHERE d.device_id=:device_id AND d.revoked_at IS NULL "
+        "AND u.is_banned=0 AND u.is_disabled=0 LIMIT 1 FOR UPDATE"
+    ), {"device_id": normalized_device_id}).mappings().first()
+    if not device:
+        raise QuestLinkServiceError(
+            "device_not_found", "An active QuestLink device was not found.", 404
+        )
+    expire_and_refund_tickets(
+        db, device_record_id=int(device["id"]), now=current_time
+    )
+    existing = db.execute(text(
+        "SELECT ticket_json FROM web_questlink_tickets "
+        "WHERE device_record_id=:device_record_id AND idempotency_key=:request_id "
+        "LIMIT 1"
+    ), {
+        "device_record_id": device["id"],
+        "request_id": normalized_request_id,
+    }).scalar()
+    if existing:
+        return json.loads(existing)
+
+    session = db.execute(text(
+        "SELECT id, public_id, owner_user_id, status, active_mode, "
+        "allow_stream_rewards, active_encounter_id FROM web_stream_sessions "
+        "WHERE id=:session_id LIMIT 1 FOR UPDATE"
+    ), {"session_id": int(stream_session_id)}).mappings().first()
+    if not session or int(session["owner_user_id"]) != int(device["user_id"]):
+        raise QuestLinkServiceError(
+            "stream_device_binding_mismatch",
+            "The QuestLink device is not registered to this broadcaster.",
+            409,
+        )
+    if session["status"] not in {"testing", "active"}:
+        raise QuestLinkServiceError(
+            "stream_session_inactive", "The Stream Arena session is not active.", 409
+        )
+    if session["active_mode"] != "souls" or not bool(session["allow_stream_rewards"]):
+        raise QuestLinkServiceError(
+            "stream_action_unavailable",
+            "QuestLink game actions are paused for this stream.",
+            409,
+        )
+
+    reserved = 0 if session["status"] == "testing" else hero_points_cost
+    secret = decrypt_signing_secret(device["signing_secret_encrypted"])
+    ticket_id = "ticket-" + secrets.token_hex(16)
+    ticket = build_action_ticket(
+        secret=secret,
+        ticket_id=ticket_id,
+        creator_id=f"user-{int(device['user_id'])}",
+        session_id=f"stream-{session['public_id']}",
+        device_id=normalized_device_id,
+        adapter_id=MORTAL_SHELL_2_ADAPTER_ID,
+        game_id=MORTAL_SHELL_2_GAME_ID,
+        game_build=MORTAL_SHELL_2_PILOT_RUNTIME_TARGET["steam_build_id"],
+        capability_id=capability_id,
+        parameters=parameters,
+        viewer_identity_id=(
+            str(viewer_identity_id or "").strip() or f"user-{web_user_id}"
+        ),
+        viewer_display_name=viewer_display_name,
+        hero_points_reserved=reserved,
+        idempotency_key=normalized_request_id,
+        now=current_time,
+        ttl_seconds=60,
+    )
+    inserted = db.execute(text(
+        "INSERT INTO web_questlink_tickets "
+        "(ticket_id, idempotency_key, device_record_id, user_id, session_id, "
+        "capability_id, ticket_json, status, hero_points_reserved, "
+        "settlement_status, queued_at, delivered_at, expires_at, completed_at) "
+        "VALUES (:ticket_id, :idempotency_key, :device_record_id, :user_id, "
+        ":session_id, :capability_id, :ticket_json, 'queued', :reserved, "
+        "'unreserved', :queued_at, NULL, :expires_at, NULL)"
+    ), {
+        "ticket_id": ticket_id,
+        "idempotency_key": normalized_request_id,
+        "device_record_id": device["id"],
+        "user_id": web_user_id,
+        "session_id": ticket["session_id"],
+        "capability_id": capability_id,
+        "ticket_json": canonical_json(ticket),
+        "reserved": reserved,
+        "queued_at": current_time,
+        "expires_at": ticket["expires_at"],
+    })
+    ticket_record_id = getattr(inserted, "lastrowid", None)
+    if not ticket_record_id:
+        raise QuestLinkServiceError(
+            "ticket_queue_failed", "The QuestLink ticket could not be queued.", 503
+        )
+    try:
+        reserve_ticket_hero_points(
+            db,
+            ticket_record_id=int(ticket_record_id),
+            ticket_id=ticket_id,
+            web_user_id=web_user_id,
+            amount=reserved,
+            stream_session_id=int(session["id"]),
+            stream_encounter_id=session["active_encounter_id"],
+            now=current_time,
+        )
+    except QuestLinkEconomyError as exc:
+        raise QuestLinkServiceError(exc.code, exc.message, exc.status) from exc
     return ticket
