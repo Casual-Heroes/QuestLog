@@ -75,7 +75,7 @@ pycryptodome==3.23.0
 pydantic==2.12.5
 pydantic_core==2.41.5
 Pygments==2.20.0
-PyJWT==2.13.0
+PyJWT==2.15.0
 pyooz==0.0.8
 pyotp==2.9.0
 pyparsing==3.3.1
