@@ -1,3 +1,23 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@config "../../../../../tailwind.config.cjs";
+@import "tailwindcss" source(none);
+
+@source "../../../../templates/**/*.html";
+@source "../../../templates/**/*.html";
+@source "../../../../static/**/*.js";
+@source "../**/*.js";
+@source "../../../../**/*.py";
+
+/* Dynamic theme utilities assembled by application code. Keep each shape
+   explicit so a dependency update cannot emit unused state/opacity products. */
+@source inline("text-{gray,neutral,red,orange,amber,yellow,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,pink,rose}-{200,300,400}");
+@source inline("bg-{gray,neutral,red,orange,amber,yellow,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,pink,rose}-400");
+@source inline("bg-{gray,neutral,red,orange,amber,yellow,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,pink,rose}-500/15");
+@source inline("bg-{gray,neutral,red,orange,amber,yellow,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,pink,rose}-600{,/20}");
+@source inline("hover:bg-{gray,neutral,red,orange,amber,yellow,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,pink,rose}-{600/30,700,950/40}");
+@source inline("bg-{gray,neutral,red,orange,amber,yellow,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,pink,rose}-{900,900/40,900/60}");
+@source inline("border-{gray,neutral,red,orange,amber,yellow,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,pink,rose}-{400,500,500/40,500/50,500/60,700,800}");
+@source inline("hover:border-{gray,neutral,red,orange,amber,yellow,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,pink,rose}-{400,500/50}");
+@source inline("focus:border-{gray,neutral,red,orange,amber,yellow,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,pink,rose}-500");
+@source inline("accent-{gray,neutral,red,orange,amber,yellow,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,pink,rose}-500");
+@source inline("ring-{gray,neutral,red,orange,amber,yellow,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,pink,rose}-{400,500/50}");
+@source inline("from-{gray,neutral,red,orange,amber,yellow,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,pink,rose}-900/30");
