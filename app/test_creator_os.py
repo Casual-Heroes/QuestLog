@@ -1,6 +1,7 @@
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.template.loader import render_to_string
@@ -10,9 +11,13 @@ from app.questlog_web.creator_os import (
     DDL, MARKER_TYPES, PROJECT_FORMATS, creator_os_environment_enabled,
     creator_os_user_allowed, build_calendar_idea_packs,
     _recurrence_timestamp, _ics_escape, _journey_update_target,
+    _stream_delete_target, delete_stream,
     CALENDAR_KIND_LABELS,
 )
-from app.questlog_web.views_creator_os import api_v1_creator_os_marker_create
+from app.questlog_web.views_creator_os import (
+    _creator_youtube_videos, api_v1_creator_os_marker_create,
+)
+from app.services.youtube_service import YouTubeAPIError, YouTubeService
 
 
 class CreatorOSIsolationTests(SimpleTestCase):
@@ -307,6 +312,135 @@ class CreatorOSFoundationTests(SimpleTestCase):
         self.assertIn('This event only', template)
         self.assertIn('This and future events', template)
         self.assertIn('All events in this series', template)
+
+    def test_recurring_calendar_series_can_be_deleted_by_scope(self):
+        recurring = {"recurrence_group_id": "series-1", "recurrence_position": 4}
+        self.assertEqual(
+            _stream_delete_target(recurring, 9, "one"),
+            ("id=:id", {"id": 9}),
+        )
+        future_where, future_params = _stream_delete_target(recurring, 9, "future")
+        self.assertIn("recurrence_position,1)>=:position", future_where)
+        self.assertEqual(future_params, {"group": "series-1", "position": 4})
+        self.assertEqual(
+            _stream_delete_target(recurring, 9, "all"),
+            ("recurrence_group_id=:group", {"group": "series-1"}),
+        )
+        with self.assertRaisesMessage(ValueError, "entire series"):
+            _stream_delete_target(recurring, 9, "invalid")
+        template = (Path(__file__).parent / 'questlog_web/templates/questlog_web/creator_os_app.html').read_text()
+        self.assertIn('Delete from this recurring series', template)
+        self.assertIn('<option value="all">Entire series</option>', template)
+
+    @patch('app.questlog_web.creator_os.delete_marker')
+    def test_entire_series_delete_removes_every_owned_occurrence(self, delete_marker):
+        db = MagicMock()
+
+        def execute(statement, params):
+            sql = str(statement)
+            result = MagicMock()
+            if 'SELECT id,recurrence_group_id,recurrence_position' in sql:
+                result.mappings.return_value.first.return_value = {
+                    'id': 9, 'recurrence_group_id': 'series-1',
+                    'recurrence_position': 2,
+                }
+            elif 'SELECT id FROM creator_streams' in sql:
+                result.all.return_value = [(8,), (9,), (10,)]
+            elif 'SELECT id FROM creator_markers' in sql:
+                result.all.return_value = []
+            return result
+
+        db.execute.side_effect = execute
+        self.assertEqual(delete_stream(db, 7, 9, 'all'), '9')
+
+        stream_deletes = [
+            call.args[1]['id'] for call in db.execute.call_args_list
+            if str(call.args[0]).strip().startswith('DELETE FROM creator_streams')
+        ]
+        self.assertEqual(stream_deletes, [8, 9, 10])
+        source_deletes = [
+            call.args[1]['id'] for call in db.execute.call_args_list
+            if str(call.args[0]).strip().startswith('DELETE FROM creator_project_sources')
+        ]
+        self.assertEqual(source_deletes, [8, 9, 10])
+        delete_marker.assert_not_called()
+
+    @override_settings(
+        YOUTUBE_CLIENT_ID='client', YOUTUBE_CLIENT_SECRET='secret',
+        YOUTUBE_API_KEY='key', YOUTUBE_REDIRECT_URI='https://example.test/callback',
+        YOUTUBE_OAUTH_SCOPES=['https://www.googleapis.com/auth/youtube.readonly'],
+    )
+    @patch('app.services.youtube_service.requests.get')
+    def test_youtube_sync_uses_connected_channel_without_mine_lookup(self, get):
+        channel = MagicMock()
+        channel.raise_for_status.return_value = None
+        channel.json.return_value = {
+            'items': [{'contentDetails': {'relatedPlaylists': {'uploads': 'UU123'}}}],
+        }
+        playlist = MagicMock()
+        playlist.raise_for_status.return_value = None
+        playlist.json.return_value = {'items': []}
+        get.side_effect = [channel, playlist]
+
+        service = YouTubeService()
+        service.get_channel_info = MagicMock(
+            side_effect=AssertionError('mine=true must not be called for a connected profile')
+        )
+        videos = service.get_recent_videos(
+            'oauth-token', max_results=50, include_live=True, channel_id='UC123',
+        )
+
+        self.assertEqual(videos, [])
+        service.get_channel_info.assert_not_called()
+        self.assertEqual(get.call_args_list[0].kwargs['params']['id'], 'UC123')
+        self.assertNotIn('mine', get.call_args_list[0].kwargs['params'])
+        views = (Path(__file__).parent / 'questlog_web/views_creator_os.py').read_text()
+        self.assertIn('service, access_token, profile.youtube_channel_id', views)
+
+    def test_youtube_sync_falls_back_to_rss_when_daily_quota_is_exhausted(self):
+        service = MagicMock()
+        service.get_recent_videos.side_effect = YouTubeAPIError(
+            'quota exhausted', reason='daily_quota_exhausted',
+        )
+        service.get_recent_videos_rss.return_value = [{'id': 'video-1'}]
+
+        videos, source = _creator_youtube_videos(
+            service, 'oauth-token', 'UC123', max_results=50,
+        )
+
+        self.assertEqual(videos, [{'id': 'video-1'}])
+        self.assertEqual(source, 'rss')
+        service.get_recent_videos_rss.assert_called_once_with('UC123', max_results=15)
+
+    @override_settings(
+        YOUTUBE_CLIENT_ID='client', YOUTUBE_CLIENT_SECRET='secret',
+        YOUTUBE_API_KEY='key', YOUTUBE_REDIRECT_URI='https://example.test/callback',
+        YOUTUBE_OAUTH_SCOPES=['https://www.googleapis.com/auth/youtube.readonly'],
+    )
+    @patch('app.services.youtube_service.requests.get')
+    def test_youtube_rss_fallback_normalizes_public_uploads(self, get):
+        response = MagicMock()
+        response.raise_for_status.return_value = None
+        response.content = b'''<?xml version="1.0" encoding="UTF-8"?>
+          <feed xmlns="http://www.w3.org/2005/Atom"
+                xmlns:yt="http://www.youtube.com/xml/schemas/2015"
+                xmlns:media="http://search.yahoo.com/mrss/">
+            <entry><yt:videoId>abc123</yt:videoId><title>Boss clear</title>
+              <published>2026-10-08T10:00:00+00:00</published>
+              <media:group><media:description>Run notes</media:description>
+                <media:thumbnail url="https://img.example/thumb.jpg" />
+                <media:community><media:statistics views="42" /></media:community>
+              </media:group>
+            </entry>
+          </feed>'''
+        get.return_value = response
+
+        videos = YouTubeService().get_recent_videos_rss('UC123', max_results=15)
+
+        self.assertEqual(len(videos), 1)
+        self.assertEqual(videos[0]['id'], 'abc123')
+        self.assertEqual(videos[0]['view_count'], 42)
+        self.assertEqual(videos[0]['classification'], 'youtube_rss_quota_fallback')
 
     def test_calendar_live_plan_generates_complete_collapsible_idea_pack(self):
         packs = build_calendar_idea_packs([{

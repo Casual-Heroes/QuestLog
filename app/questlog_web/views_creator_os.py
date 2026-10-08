@@ -52,6 +52,24 @@ def _error(exc):
     return JsonResponse({"ok": False, "error": str(exc)}, status=status)
 
 
+def _creator_youtube_videos(service, access_token, channel_id, *, max_results=50):
+    """Use the rich API normally and the public feed during daily quota exhaustion."""
+    from app.services.youtube_service import YouTubeAPIError
+    try:
+        return service.get_recent_videos(
+            access_token,
+            max_results=max_results,
+            include_live=True,
+            channel_id=channel_id,
+        ), "api"
+    except YouTubeAPIError as exc:
+        if exc.reason != "daily_quota_exhausted":
+            raise
+        return service.get_recent_videos_rss(
+            channel_id, max_results=min(max_results, 15),
+        ), "rss"
+
+
 def _dashboard(user_id, *, journey_token=None, session_public_id=None,
                media_public_id=None, capture_public_id=None,
                stream_public_id=None, project_public_id=None, search=None,
@@ -222,7 +240,12 @@ def api_creator_os_stream_repeat(request, stream_id):
 @creator_os_required
 @require_POST
 def api_creator_os_stream_delete(request, stream_id):
-    return _create(request, lambda db, uid, payload: delete_stream(db, uid, stream_id))
+    return _create(
+        request,
+        lambda db, uid, payload: delete_stream(
+            db, uid, stream_id, payload.get("scope") or "one",
+        ),
+    )
 
 
 @creator_os_required
@@ -452,12 +475,16 @@ def api_creator_os_youtube_sync(request):
                 access_token = refreshed["access_token"]
                 profile.youtube_access_token = encrypt_token(access_token)
                 profile.youtube_token_expires = now + int(refreshed.get("expires_in", 3600))
-            videos = service.get_recent_videos(access_token, max_results=50, include_live=True)
+            videos, sync_source = _creator_youtube_videos(
+                service, access_token, profile.youtube_channel_id,
+            )
             inserted = ingest_youtube_videos(db, request.web_user.id, videos)
             profile.youtube_last_synced = now
+        fallback_note = " Public feed used because YouTube API quota is exhausted." if sync_source == "rss" else ""
         return JsonResponse({"ok": True, "found": len(videos), "imported": inserted,
-                             "message": f"YouTube sync complete: {inserted} new items."})
-    except (ValueError, PermissionError, YouTubeAPIError) as exc:
+                             "source": sync_source,
+                             "message": f"YouTube sync complete: {inserted} new items.{fallback_note}"})
+    except (ValueError, PermissionError) as exc:
         from .observability import capture_request_event
         capture_request_event(
             request,
@@ -475,6 +502,25 @@ def api_creator_os_youtube_sync(request):
             },
         )
         return _error(exc)
+    except YouTubeAPIError as exc:
+        from .observability import capture_request_event
+        capture_request_event(
+            request,
+            event_type="integration.sync.failed",
+            outcome="failure",
+            actor_type="human",
+            actor_id=f"human:{request.web_user.id}",
+            subject_type="integration",
+            subject_id="provider:youtube",
+            reason_code="creator-media-sync-failed",
+            attributes={
+                "provider": "youtube",
+                "sync_type": "creator-media",
+                "error_code": exc.reason or "youtube_api_error",
+            },
+        )
+        detail = f": {exc.details}" if exc.details else ""
+        return _error(ValueError(f"{exc}{detail}"))
 
 
 @csrf_exempt

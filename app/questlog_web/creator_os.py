@@ -1778,6 +1778,13 @@ def _journey_update_target(current, stream_id, scope):
     )
 
 
+def _stream_delete_target(current, stream_id, scope):
+    scope = _clean(scope or "one", 16).lower()
+    if scope not in {"one", "future", "all"}:
+        raise ValueError("Choose this event, this and future events, or the entire series.")
+    return _journey_update_target(current, stream_id, scope)
+
+
 def update_stream(db, user_id, stream_id, payload):
     current = db.execute(text("""
         SELECT title,status,platform,scheduled_at,duration_minutes,
@@ -1857,22 +1864,36 @@ def save_stream_segment_note(db, user_id, stream_id, payload):
     return f"{stream}:{segment_key}"
 
 
-def delete_stream(db, user_id, stream_id):
-    stream = db.execute(text(
-        "SELECT id FROM creator_streams WHERE id=:id AND user_id=:uid"
-    ), {"id": int(stream_id), "uid": user_id}).scalar()
-    if not stream:
+def delete_stream(db, user_id, stream_id, scope="one"):
+    current = db.execute(text("""
+        SELECT id,recurrence_group_id,recurrence_position
+        FROM creator_streams WHERE id=:id AND user_id=:uid
+    """), {"id": int(stream_id), "uid": user_id}).mappings().first()
+    if not current:
         raise PermissionError("That stream is not available to this creator.")
-    marker_ids = [row[0] for row in db.execute(text(
-        "SELECT id FROM creator_markers WHERE stream_id=:id AND user_id=:uid"
-    ), {"id": stream, "uid": user_id}).all()]
-    for marker_id in marker_ids:
-        delete_marker(db, user_id, marker_id)
-    db.execute(text(
-        "DELETE FROM creator_stream_segment_notes WHERE stream_id=:id AND user_id=:uid"
-    ), {"id": stream, "uid": user_id})
-    db.execute(text("DELETE FROM creator_streams WHERE id=:id AND user_id=:uid"), {"id": stream, "uid": user_id})
-    return str(stream)
+    target_where, target_params = _stream_delete_target(current, stream_id, scope)
+    streams = [int(row[0]) for row in db.execute(text(f"""
+        SELECT id FROM creator_streams
+        WHERE user_id=:uid AND {target_where}
+        ORDER BY id
+    """), {**target_params, "uid": user_id}).all()]
+    for stream in streams:
+        marker_ids = [row[0] for row in db.execute(text(
+            "SELECT id FROM creator_markers WHERE stream_id=:id AND user_id=:uid"
+        ), {"id": stream, "uid": user_id}).all()]
+        for marker_id in marker_ids:
+            delete_marker(db, user_id, marker_id)
+        db.execute(text(
+            "DELETE FROM creator_stream_segment_notes WHERE stream_id=:id AND user_id=:uid"
+        ), {"id": stream, "uid": user_id})
+        db.execute(text("""
+            DELETE FROM creator_project_sources
+            WHERE source_type='stream' AND source_id=:id AND user_id=:uid
+        """), {"id": stream, "uid": user_id})
+        db.execute(text(
+            "DELETE FROM creator_streams WHERE id=:id AND user_id=:uid"
+        ), {"id": stream, "uid": user_id})
+    return str(stream_id)
 
 
 def delete_marker(db, user_id, marker_id):

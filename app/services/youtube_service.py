@@ -13,6 +13,7 @@ import requests
 import json
 import time
 from typing import Optional, Dict, Any, List
+from defusedxml import ElementTree
 from django.conf import settings
 from urllib.parse import urlencode
 import logging
@@ -264,7 +265,7 @@ class YouTubeService:
                              e, resp_body.status_code, resp_body.text[:500])
             else:
                 logger.error(f"YouTube channel info request failed: {e}")
-            raise YouTubeAPIError(f"Failed to get channel info: {e}")
+            raise _http_api_error(resp_body, "Failed to get YouTube channel info") from e
 
     # =========================================================================
     # Live Stream Status
@@ -601,11 +602,64 @@ class YouTubeService:
     # Videos & VODs
     # =========================================================================
 
+    def get_recent_videos_rss(
+        self, channel_id: str, max_results: int = 15
+    ) -> List[Dict[str, Any]]:
+        """Return recent public uploads without consuming YouTube API quota."""
+        if not channel_id:
+            raise YouTubeAPIError("A connected YouTube channel is required")
+        try:
+            response = requests.get(
+                "https://www.youtube.com/feeds/videos.xml",
+                params={"channel_id": channel_id},
+                headers={"User-Agent": "QuestLog CreatorOS/1.0"},
+                timeout=10,
+            )
+            response.raise_for_status()
+            namespaces = {
+                "atom": "http://www.w3.org/2005/Atom",
+                "yt": "http://www.youtube.com/xml/schemas/2015",
+                "media": "http://search.yahoo.com/mrss/",
+            }
+            root = ElementTree.fromstring(response.content)
+            videos = []
+            for entry in root.findall("atom:entry", namespaces)[:max(1, min(max_results, 15))]:
+                video_id = entry.findtext("yt:videoId", namespaces=namespaces)
+                if not video_id:
+                    continue
+                group = entry.find("media:group", namespaces)
+                thumbnail = group.find("media:thumbnail", namespaces) if group is not None else None
+                community = group.find("media:community", namespaces) if group is not None else None
+                statistics = community.find("media:statistics", namespaces) if community is not None else None
+                description = group.findtext("media:description", namespaces=namespaces) if group is not None else ""
+                videos.append({
+                    "id": video_id,
+                    "title": entry.findtext("atom:title", namespaces=namespaces) or "YouTube video",
+                    "description": description or "",
+                    "thumbnail_url": thumbnail.get("url") if thumbnail is not None else f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg",
+                    "published_at": entry.findtext("atom:published", namespaces=namespaces),
+                    "duration": 0,
+                    "view_count": int(statistics.get("views") or 0) if statistics is not None else 0,
+                    "like_count": 0,
+                    "comment_count": 0,
+                    "content_kind": "video",
+                    "classification": "youtube_rss_quota_fallback",
+                    "aspect_ratio": None,
+                    "actual_start_time": None,
+                    "actual_end_time": None,
+                    "privacy_status": "public",
+                })
+            return videos
+        except (requests.RequestException, ElementTree.ParseError, TypeError, ValueError) as exc:
+            logger.error("YouTube RSS fallback failed: %s", safe_exception_summary(exc))
+            raise YouTubeAPIError("Failed to read the YouTube public upload feed") from exc
+
     def get_recent_videos(
         self,
         access_token: str,
         max_results: int = 10,
-        include_live: bool = False
+        include_live: bool = False,
+        channel_id: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         """
         Get recent videos/VODs from channel.
@@ -614,6 +668,8 @@ class YouTubeService:
             access_token: OAuth2 access token
             max_results: Maximum number of videos to return
             include_live: Whether to include live streams
+            channel_id: Known canonical channel ID. Supplying it avoids a
+                redundant authenticated ``channels.list(mine=true)`` request.
 
         Returns:
             List of video dicts containing:
@@ -631,9 +687,12 @@ class YouTubeService:
             YouTubeAPIError: If API request fails
         """
         try:
-            # First, get channel ID
-            channel_info = self.get_channel_info(access_token)
-            channel_id = channel_info['id']
+            # Connected profiles already store their canonical channel ID. Use
+            # it when available instead of repeating channels.list(mine=true),
+            # which can be rejected for some delegated/brand-account tokens.
+            if not channel_id:
+                channel_info = self.get_channel_info(access_token)
+                channel_id = channel_info['id']
 
             # Get uploads playlist ID (channel uploads)
             response = requests.get(
@@ -744,7 +803,9 @@ class YouTubeService:
 
         except requests.RequestException as e:
             logger.error(f"YouTube videos request failed: {e}")
-            raise YouTubeAPIError(f"Failed to get recent videos: {e}")
+            raise _http_api_error(
+                getattr(e, 'response', None), "Failed to get recent YouTube videos"
+            ) from e
 
     def _parse_duration(self, duration_str: str) -> int:
         """
