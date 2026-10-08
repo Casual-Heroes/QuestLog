@@ -57,6 +57,7 @@ QUESTLOG_TESTING_CHECKLIST.md
 *.jpeg
 *.svg
 *.json
+!enshrouded-mods/mods/*/mod.json
 # Only datasets opened directly by deployed application code belong in Git.
 !questlink/contracts/ms2_actions_v1.json
 !questlink/contracts/ms2_capability_tiers_v1.json
@@ -136,6 +137,9 @@ teststats.py
 **/wsgi.py
 *.sql
 *.md
+!enshrouded-mods/README.md
+!enshrouded-mods/audit-*.md
+!enshrouded-mods/research/*.md
 !app/docs/anti_scraping.md
 !app/docs/anonymous_soulslike_builds.md
 !app/docs/anonymous_device_journeys.md
