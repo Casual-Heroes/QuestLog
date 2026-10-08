@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>QuestLog Stream Rewards Overlay</title>
+  <style>
+    :root { color-scheme: dark; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: transparent !important;
+    }
+    body { position: relative; }
+  </style>
+</head>
+<body>
+  <script>
+    (function () {
+      "use strict";
+      var params = new URLSearchParams(window.location.search);
+      var requestedDuration = Number(params.get("duration") || 10);
+      window.QUESTLOG_ARENA_CONFIG = {
+        apiBase: window.location.origin,
+        sessionId: params.get("session") || "033aa14cff3dd850d44c0566f93644a6",
+        pollMs: 350,
+        rewardsOnly: true,
+        renderRewards: true,
+        startAtLatest: true,
+        demoEffect: params.get("demo") || "",
+        demoName: params.get("name") || "YOUR NAME HERE",
+        rewardLayout: params.get("layout") || "safe",
+        rewardAnchor: params.get("anchor") || "left",
+        rewardOrientation: params.get("orientation") || "landscape",
+        rewardDurationMs: Math.max(4000, Math.min(20000, requestedDuration * 1000)),
+        mode: params.get("mode") || "souls"
+      };
+    })();
+  </script>
+  <script src="/static/questlog_web/meld_stream_arena_v1.js?v=invocation1"></script>
+</body>
+</html>

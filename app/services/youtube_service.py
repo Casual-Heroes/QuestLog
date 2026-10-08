@@ -25,7 +25,69 @@ logger = logging.getLogger(__name__)
 
 class YouTubeAPIError(Exception):
     """Custom exception for YouTube API errors."""
-    pass
+
+    def __init__(self, message: str, *, reason: str = "", details: str = "",
+                 provider_reason: str = "", retry_after: int = 0):
+        super().__init__(message)
+        self.reason = reason
+        self.details = str(details or "")[:500]
+        self.provider_reason = str(provider_reason or "")[:120]
+        self.retry_after = max(0, int(retry_after or 0))
+
+
+def classify_youtube_api_failure(provider_reason: str = "", details: str = "") -> str:
+    """Turn provider errors into retry policies without guessing daily quota."""
+    raw_reason = str(provider_reason or "").strip()
+    reason = raw_reason.lower().replace("-", "_")
+    message = str(details or "").lower()
+    combined = f"{reason} {message}"
+
+    if "live_chat_ended" in combined or "livechatended" in combined:
+        return "live_chat_ended"
+    if reason in {"quotaexceeded", "dailylimitexceeded", "daily_limit_exceeded"}:
+        return "daily_quota_exhausted"
+    if any(marker in combined for marker in (
+        "per day", "daily quota", "daily limit", "exceeded your quota",
+        "quota metric 'read requests' and limit 'read requests per day'",
+    )):
+        return "daily_quota_exhausted"
+    if reason in {
+        "ratelimitexceeded", "userratelimitexceeded", "rate_limit_exceeded",
+        "user_rate_limit_exceeded",
+    } or any(marker in combined for marker in (
+        "rate limit", "too many requests", "per minute", "concurrent",
+    )):
+        return "rate_limited"
+    if reason == "resource_exhausted":
+        return "resource_exhausted"
+    return reason or "youtube_api_error"
+
+
+def _http_api_error(response, message: str) -> YouTubeAPIError:
+    """Preserve Google's machine-readable reason and safe retry information."""
+    provider_reason = ""
+    details = ""
+    try:
+        error = (response.json().get("error") or {})
+        details = str(error.get("message") or "")
+        errors = error.get("errors") or []
+        if errors:
+            provider_reason = str((errors[0] or {}).get("reason") or "")
+    except (AttributeError, TypeError, ValueError):
+        pass
+    if not details:
+        details = f"HTTP {getattr(response, 'status_code', 'error')}"
+    try:
+        retry_after = int(response.headers.get("Retry-After") or 0)
+    except (AttributeError, TypeError, ValueError):
+        retry_after = 0
+    return YouTubeAPIError(
+        message,
+        reason=classify_youtube_api_failure(provider_reason, details),
+        details=details,
+        provider_reason=provider_reason,
+        retry_after=retry_after,
+    )
 
 
 class YouTubeService:
@@ -43,6 +105,7 @@ class YouTubeService:
         self.api_key = settings.YOUTUBE_API_KEY
         self.redirect_uri = settings.YOUTUBE_REDIRECT_URI
         self.scopes = settings.YOUTUBE_OAUTH_SCOPES
+        self._active_live_chat_stream = None
 
         if not all([self.client_id, self.client_secret, self.api_key]):
             logger.warning("YouTube API credentials not fully configured in settings")
@@ -206,6 +269,138 @@ class YouTubeService:
     # =========================================================================
     # Live Stream Status
     # =========================================================================
+
+    def get_active_live_chat(self, access_token: str) -> Optional[Dict[str, Any]]:
+        """Return the authenticated channel's active broadcast and chat IDs."""
+        try:
+            response = requests.get(
+                f"{self.API_BASE_URL}/liveBroadcasts",
+                headers={'Authorization': f'Bearer {access_token}'},
+                params={
+                    'part': 'id,snippet,status',
+                    'mine': 'true',
+                    'broadcastType': 'all',
+                    'maxResults': 50,
+                },
+                timeout=15,
+            )
+            if not response.ok:
+                raise _http_api_error(
+                    response, "Failed to discover active YouTube live chat"
+                )
+            for broadcast in response.json().get('items', []):
+                snippet = broadcast.get('snippet') or {}
+                status = broadcast.get('status') or {}
+                if status.get('lifeCycleStatus') not in ('live', 'liveStarting', 'testing'):
+                    continue
+                live_chat_id = snippet.get('liveChatId')
+                if live_chat_id:
+                    return {
+                        'broadcast_id': str(broadcast.get('id') or ''),
+                        'live_chat_id': str(live_chat_id),
+                        'title': str(snippet.get('title') or ''),
+                    }
+            return None
+        except YouTubeAPIError:
+            raise
+        except requests.RequestException as exc:
+            logger.error("YouTube live chat discovery failed: %s", safe_exception_summary(exc))
+            raise YouTubeAPIError(
+                "Failed to discover active YouTube live chat",
+                reason="transport_error",
+                details=safe_exception_summary(exc),
+            ) from exc
+
+    def list_live_chat_messages(self, access_token: str, live_chat_id: str,
+                                page_token: Optional[str] = None) -> Dict[str, Any]:
+        """Read one incremental page of authoritative YouTube live chat."""
+        params = {
+            'liveChatId': live_chat_id,
+            'part': 'id,snippet,authorDetails',
+            'maxResults': 200,
+        }
+        if page_token:
+            params['pageToken'] = page_token
+        try:
+            response = requests.get(
+                f"{self.API_BASE_URL}/liveChat/messages",
+                headers={'Authorization': f'Bearer {access_token}'},
+                params=params,
+                timeout=20,
+            )
+            if not response.ok:
+                raise _http_api_error(response, "Failed to read YouTube live chat")
+            payload = response.json()
+            return {
+                'items': payload.get('items') or [],
+                'next_page_token': payload.get('nextPageToken') or page_token,
+                'polling_interval_ms': max(1000, int(payload.get('pollingIntervalMillis') or 5000)),
+                'offline_at': payload.get('offlineAt'),
+            }
+        except YouTubeAPIError:
+            raise
+        except requests.RequestException as exc:
+            logger.error("YouTube live chat read failed: %s", safe_exception_summary(exc))
+            raise YouTubeAPIError(
+                "Failed to read YouTube live chat",
+                reason="transport_error",
+                details=safe_exception_summary(exc),
+            ) from exc
+
+    def stream_live_chat_messages(self, access_token: str, live_chat_id: str,
+                                  page_token: Optional[str] = None,
+                                  timeout: int = 3300):
+        """Push live-chat pages over Google's quota-efficient gRPC stream."""
+        try:
+            from app.questlog_web.youtube_live_chat_stream import (
+                live_chat_stream,
+                message_to_item,
+            )
+        except ImportError as exc:
+            raise YouTubeAPIError(
+                "YouTube live chat streaming dependencies are unavailable",
+                reason="stream_dependencies_unavailable",
+            ) from exc
+
+        try:
+            with live_chat_stream(
+                access_token,
+                live_chat_id,
+                page_token=page_token,
+                timeout=timeout,
+            ) as responses:
+                self._active_live_chat_stream = responses
+                try:
+                    for response in responses:
+                        yield {
+                            "items": [message_to_item(item) for item in response.items],
+                            "next_page_token": response.next_page_token or page_token,
+                            "offline_at": response.offline_at or None,
+                        }
+                finally:
+                    self._active_live_chat_stream = None
+        except YouTubeAPIError:
+            raise
+        except Exception as exc:
+            code = getattr(exc, "code", lambda: None)()
+            details = getattr(exc, "details", lambda: "")()
+            code_name = getattr(code, "name", str(code or "")).lower()
+            reason = classify_youtube_api_failure(code_name, details)
+            logger.error(
+                "YouTube live chat stream failed: %s",
+                safe_exception_summary(exc),
+            )
+            raise YouTubeAPIError(
+                "Failed to stream YouTube live chat",
+                reason=reason,
+                details=details,
+                provider_reason=code_name,
+            ) from exc
+
+    def stop_live_chat_stream(self):
+        """Cancel the active stream so the worker can stop promptly."""
+        if self._active_live_chat_stream is not None:
+            self._active_live_chat_stream.cancel()
 
     def get_live_broadcasts(
         self,

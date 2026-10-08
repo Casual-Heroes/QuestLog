@@ -1,0 +1,43 @@
+#!/bin/sh
+set -eu
+
+CONFIRM=${1:-}
+EXPECTED=ENABLE-STREAM-ARENA-YOUTUBE
+CODE_ROOT=/srv/ch-webserver
+API_SERVICE=questlog-stream-arena.service
+SERVICE=questlog-stream-arena-youtube.service
+UNIT_SOURCE=$CODE_ROOT/deploy/systemd/$SERVICE
+UNIT_TARGET=/etc/systemd/system/$SERVICE
+SESSION_ID=033aa14cff3dd850d44c0566f93644a6
+
+fail() {
+    echo "ERROR: $1" >&2
+    exit 1
+}
+
+[ "$CONFIRM" = "$EXPECTED" ] || fail "usage: $0 $EXPECTED"
+[ "$(id -u)" -eq 0 ] || fail "this command must run as root"
+[ -f "$UNIT_SOURCE" ] || fail "YouTube arena service source is missing"
+systemctl is-active --quiet "$API_SERVICE" || fail "arena API sidecar is not active"
+
+# Do not activate a new provider while real Hero Point settlement is enabled.
+runuser -u fulldata -- env DJANGO_SETTINGS_MODULE=casualsite.settings_stream_arena \
+    "$CODE_ROOT/chwebsiteprj/bin/python" -c \
+    'import django; django.setup(); from sqlalchemy import text; from app.db import get_db_session; p="033aa14cff3dd850d44c0566f93644a6"; c=get_db_session(); d=c.__enter__(); r=d.execute(text("SELECT status,rewards_enabled,youtube_channel_id FROM web_stream_sessions WHERE public_id=:p"),{"p":p}).first(); c.__exit__(None,None,None); raise SystemExit(0 if r and r[0]=="testing" and not bool(r[1]) and r[2] else 1)' \
+    || fail "testing session is missing, rewards are enabled, or YouTube is not linked"
+
+install -o root -g root -m 0644 "$UNIT_SOURCE" "$UNIT_TARGET"
+systemctl daemon-reload
+systemctl reload "$API_SERVICE"
+systemctl enable --now "$SERVICE"
+
+attempt=0
+while [ "$attempt" -lt 10 ]; do
+    systemctl is-active --quiet "$SERVICE" && break
+    attempt=$((attempt + 1))
+    sleep 1
+done
+systemctl is-active --quiet "$SERVICE" || fail "YouTube arena worker did not start"
+
+echo "QuestLog YouTube arena worker is active."
+echo "Rewards remain disabled."

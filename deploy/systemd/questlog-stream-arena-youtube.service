@@ -1,0 +1,25 @@
+[Unit]
+Description=QuestLog trusted YouTube stream arena chat reader
+After=network-online.target mariadb.service questlog-stream-arena.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+SupplementaryGroups=nogroup
+WorkingDirectory=/srv/ch-webserver
+Environment="PATH=/srv/ch-webserver/chwebsiteprj/bin"
+Environment="DJANGO_SETTINGS_MODULE=casualsite.settings"
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/python /srv/ch-webserver/manage.py run_stream_arena_youtube
+Restart=on-failure
+RestartSec=5
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/ch-webserver/logs /srv/ch-webserver/cache
+
+[Install]
+WantedBy=multi-user.target

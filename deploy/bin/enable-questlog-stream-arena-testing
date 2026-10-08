@@ -1,0 +1,97 @@
+#!/bin/sh
+set -eu
+
+CONFIRM=${1:-}
+EXPECTED=ENABLE-STREAM-ARENA-TESTING
+CODE_ROOT=/srv/ch-webserver
+SERVICE=questlog-stream-arena.service
+UNIT_SOURCE=$CODE_ROOT/deploy/systemd/questlog-stream-arena.service
+UNIT_TARGET=/etc/systemd/system/$SERVICE
+NGINX_SOURCE=$CODE_ROOT/deploy/nginx/questlog-production.conf
+NGINX_ENABLED=/etc/nginx/sites-enabled/questlog.casual-heroes.com
+NGINX_AVAILABLE=/etc/nginx/sites-available/questlog.casual-heroes.com
+STATIC_SOURCE=$CODE_ROOT/app/questlog_web/static/questlog_web/meld_stream_arena_v1.js
+STATIC_TARGET=$CODE_ROOT/staticfiles/questlog_web/meld_stream_arena_v1.js
+SESSION_ID=033aa14cff3dd850d44c0566f93644a6
+BACKUP_DIR=/var/backups/casualheroes
+BACKUP=
+ACTIVATED=false
+
+fail() {
+    echo "ERROR: $1" >&2
+    exit 1
+}
+
+[ "$CONFIRM" = "$EXPECTED" ] || fail "usage: $0 $EXPECTED"
+[ "$(id -u)" -eq 0 ] || fail "this command must run as root"
+[ -f "$UNIT_SOURCE" ] || fail "arena service source is missing"
+[ -f "$NGINX_SOURCE" ] || fail "Nginx source is missing"
+[ -f "$STATIC_SOURCE" ] || fail "Meld adapter source is missing"
+[ -f "$NGINX_ENABLED" ] && [ ! -L "$NGINX_ENABLED" ] || fail "active QuestLog Nginx site is unsafe"
+
+cleanup() {
+    if [ "$ACTIVATED" = true ]; then
+        systemctl disable --now "$SERVICE" >/dev/null 2>&1 || true
+        rm -f "$UNIT_TARGET"
+        systemctl daemon-reload >/dev/null 2>&1 || true
+        if [ -n "$BACKUP" ] && [ -f "$BACKUP" ]; then
+            install -o root -g root -m 0644 "$BACKUP" "$NGINX_ENABLED"
+            install -o root -g root -m 0644 "$BACKUP" "$NGINX_AVAILABLE"
+            nginx -t >/dev/null 2>&1 && systemctl reload nginx >/dev/null 2>&1 || true
+        fi
+        echo "Stream arena route rolled back after activation failure." >&2
+    fi
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+# Refuse to activate if the session can award Hero Points.
+runuser -u fulldata -- env DJANGO_SETTINGS_MODULE=casualsite.settings_stream_arena \
+    "$CODE_ROOT/chwebsiteprj/bin/python" -c \
+    'import django; django.setup(); from sqlalchemy import text; from app.db import get_db_session; p="033aa14cff3dd850d44c0566f93644a6"; db_ctx=get_db_session(); db=db_ctx.__enter__(); row=db.execute(text("SELECT status,rewards_enabled FROM web_stream_sessions WHERE public_id=:p"),{"p":p}).first(); db_ctx.__exit__(None,None,None); raise SystemExit(0 if row and row[0]=="testing" and not bool(row[1]) else 1)' \
+    || fail "arena session is missing or rewards are enabled"
+
+install -d -o root -g root -m 0700 "$BACKUP_DIR"
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+BACKUP="$BACKUP_DIR/questlog-nginx-before-stream-arena-$STAMP.conf"
+install -o root -g root -m 0600 "$NGINX_ENABLED" "$BACKUP"
+
+install -d -o fulldata -g www-data -m 2770 "$(dirname "$STATIC_TARGET")"
+install -o fulldata -g www-data -m 0644 "$STATIC_SOURCE" "$STATIC_TARGET"
+install -o root -g root -m 0644 "$UNIT_SOURCE" "$UNIT_TARGET"
+install -o root -g root -m 0644 "$NGINX_SOURCE" "$NGINX_ENABLED"
+install -o root -g root -m 0644 "$NGINX_SOURCE" "$NGINX_AVAILABLE"
+ACTIVATED=true
+
+systemctl daemon-reload
+systemctl enable --now "$SERVICE"
+
+attempt=0
+while [ "$attempt" -lt 10 ]; do
+    if systemctl is-active --quiet "$SERVICE" && [ -S /run/questlog-stream-arena/arena.sock ]; then
+        break
+    fi
+    attempt=$((attempt + 1))
+    sleep 1
+done
+systemctl is-active --quiet "$SERVICE" || fail "arena sidecar did not start"
+[ -S /run/questlog-stream-arena/arena.sock ] || fail "arena sidecar socket is missing"
+
+curl --fail --silent --show-error \
+    --unix-socket /run/questlog-stream-arena/arena.sock \
+    -H 'Host: questlog.casual-heroes.com' \
+    "http://localhost/api/stream/v1/sessions/$SESSION_ID/" >/dev/null \
+    || fail "arena sidecar health check failed"
+
+nginx -t
+systemctl reload nginx
+
+curl --fail --silent --show-error \
+    -H 'Host: questlog.casual-heroes.com' \
+    "https://questlog.casual-heroes.com/api/stream/v1/sessions/$SESSION_ID/" >/dev/null \
+    || fail "public arena route health check failed"
+
+ACTIVATED=false
+echo "QuestLog stream arena testing sidecar is active."
+echo "Rewards remain disabled."
+echo "Nginx backup: $BACKUP"

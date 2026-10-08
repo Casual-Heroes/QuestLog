@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>QuestLog MELD Scene Bridge</title>
+  <style nonce="{{ request.csp_nonce }}">html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent}</style>
+</head>
+<body>
+  {% if bridge_available %}
+  {{ bridge_public_id|json_script:"bridge-public-id" }}
+  {{ bridge_mode|json_script:"bridge-mode" }}
+  {{ bridge_endpoint|json_script:"bridge-endpoint" }}
+  <script nonce="{{ request.csp_nonce }}" src="https://packages.streamwithmeld.com/qt6.8/qwebchannel.min.js"></script>
+  <script nonce="{{ request.csp_nonce }}">
+  (function () {
+    'use strict';
+    const publicId = JSON.parse(document.getElementById('bridge-public-id').textContent);
+    const mode = JSON.parse(document.getElementById('bridge-mode').textContent);
+    const endpoint = JSON.parse(document.getElementById('bridge-endpoint').textContent);
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const token = fragment.get('token') || '';
+    const expectedScene = (fragment.get('scene') || (mode === 'souls' ? 'Souls Live' : 'Horror Live')).trim();
+    let socket = null;
+    let meld = null;
+    let retryMs = 1000;
+    let lastSceneId = '';
+    let reporting = false;
+
+    function currentScene() {
+      const items = meld && meld.session && meld.session.items ? meld.session.items : {};
+      return Object.entries(items).find(function (entry) {
+        const item = entry[1] || {};
+        return item.type === 'scene' && item.current === true;
+      });
+    }
+
+    async function reportIfMatched() {
+      if (!token || reporting) return;
+      const entry = currentScene();
+      if (!entry) return;
+      const sceneId = String(entry[0]);
+      const sceneName = String((entry[1] || {}).name || '');
+      if (sceneName.toLocaleLowerCase() !== expectedScene.toLocaleLowerCase()) return;
+      if (lastSceneId === sceneId) return;
+      reporting = true;
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          credentials: 'omit',
+          cache: 'no-store',
+          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: JSON.stringify({
+            token: token,
+            mode: mode,
+            scene_id: sceneId,
+            scene_name: sceneName,
+            session_id: publicId
+          })
+        });
+        if (!response.ok) throw new Error('QuestLog scene bridge rejected the update (' + response.status + ')');
+        lastSceneId = sceneId;
+      } catch (error) {
+        console.warn('QuestLog scene bridge:', error.message);
+      } finally {
+        reporting = false;
+      }
+    }
+
+    function connect() {
+      if (!token) {
+        console.warn('QuestLog scene bridge: token missing from URL fragment');
+        return;
+      }
+      socket = new WebSocket('ws://127.0.0.1:13376');
+      socket.addEventListener('open', function () {
+        retryMs = 1000;
+        new QWebChannel(socket, function (channel) {
+          meld = channel.objects.meld;
+          if (!meld) {
+            console.warn('QuestLog scene bridge: MELD API object was not available');
+            return;
+          }
+          meld.sessionChanged.connect(function () {
+            window.setTimeout(reportIfMatched, 75);
+          });
+          reportIfMatched();
+        });
+      });
+      socket.addEventListener('close', function () {
+        meld = null;
+        lastSceneId = '';
+        window.setTimeout(connect, retryMs);
+        retryMs = Math.min(15000, retryMs * 2);
+      });
+      socket.addEventListener('error', function () {
+        console.warn('QuestLog scene bridge: enable MELD Settings → Advanced → Allow remote connections');
+      });
+    }
+
+    connect();
+  })();
+  </script>
+  {% endif %}
+</body>
+</html>
