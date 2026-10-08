@@ -1,10 +1,10 @@
-{% extends "questlog/base_guild.html" %}
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
 
 {% block title %}Role Management - {{ guild.name }}{% endblock %}
 {% block og_title %}Role Management - {{ guild.name }}{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 
 {% include "questlog/partials/custom_select.html" %}
   <!-- Header -->
@@ -1593,4 +1593,4 @@ function triggerSync() {
   if (syncBtn) syncBtn.click();
 }
 </script>
-{% endblock guild_content %}
+{% endblock web_content %}

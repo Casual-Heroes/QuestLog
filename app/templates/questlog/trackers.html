@@ -1,10 +1,10 @@
-{% extends "questlog/base_guild.html" %}
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
 
 {% block title %}Channel Trackers - {{ guild.name }}{% endblock %}
 {% block og_title %}Channel Trackers - {{ guild.name }}{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 
 {% include "questlog/partials/custom_select.html" %}
 
@@ -513,4 +513,4 @@
     if (e.target.id === 'tracker-modal') closeModal();
   });
 </script>
-{% endblock guild_content %}
+{% endblock web_content %}

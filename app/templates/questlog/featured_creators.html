@@ -1,4 +1,4 @@
-{% extends "questlog/base_guild.html" %}
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
 
 {% block title %}Featured Creators - {{ guild.name }}{% endblock %}
@@ -48,7 +48,7 @@
 </style>
 {% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 {% include "questlog/partials/custom_select.html" %}
 
 <!-- Header -->
@@ -462,7 +462,7 @@
   </div>
   {% else %}
   <p class="text-gray-400 text-sm mt-4">
-    <a href="{% url 'login' %}" class="text-yellow-400 hover:text-yellow-300 underline">Log in with Discord</a> to register as a creator
+    <a href="{% url 'discord_login' %}" class="text-yellow-400 hover:text-yellow-300 underline">Log in with Discord</a> to register as a creator
   </p>
   {% endif %}
 </div>

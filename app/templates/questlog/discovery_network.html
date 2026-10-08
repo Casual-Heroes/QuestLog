@@ -1,9 +1,10 @@
+{% extends 'questlog/base_guild.html' %}
+{% load static %}
+
 <!-- csp-static-style-migration -->
 <style nonce="{{ request.csp_nonce }}">
 [data-csp-style-d0466aa33fa8] { display:none; }
 </style>
-{% extends 'questlog/base_guild.html' %}
-{% load static %}
 
 {% block title %}Discovery Network - {{ guild.name }} - QuestLog{% endblock %}
 

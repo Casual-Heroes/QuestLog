@@ -2,14 +2,627 @@
 
 import json
 import logging
+import os
 import random
 import re
+import time
+from datetime import datetime, timezone
+
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.db import get_db_session
 from .community_identity import dedupe_community_rows
+from .journey_state import SOURCE_SOULSLIKE, load_journey_state
 
 logger = logging.getLogger(__name__)
 _landing_random = random.SystemRandom()
+_PUBLIC_JOURNEY_TOKEN_RE = re.compile(r'^[A-Za-z0-9_-]{8,128}$')
+_OWNER_APPROVED_PUBLIC_JOURNEY_TOKEN = 'OqGgwrpBLk99gcNZHfzvOw'
+
+
+_LANDING_GAME_CAPABILITIES = {
+    'elden_ring': {
+        'name': 'Elden Ring', 'aliases': ['elden ring'],
+        'hub_href': '/soulslike/elden-ring/',
+        'cover_url': 'https://shared.steamstatic.com/store_item_assets/steam/apps/1245620/library_600x900.jpg',
+        'badge': 'Live Tracking',
+        'capabilities': ['Journeys', 'Builds', 'Live Tracking', 'Bosses'],
+        'destination': 'soulslike', 'label': 'Elden Ring Journey tools',
+        'copy': 'Track a Journey, plan a build, review bosses, and share progress.',
+        'actions': [
+            {'href': '/soulslike/runs/?game=elden_ring', 'icon': 'route', 'title': 'Start a Journey', 'copy': 'Create or resume an Elden Ring run', 'color': 'amber', 'intent': 'tracker'},
+            {'href': '/soulslike/builder/?game=elden_ring', 'icon': 'shield-halved', 'title': 'Plan a Build', 'copy': 'Build for Elden Ring', 'color': 'amber', 'intent': 'build'},
+        ],
+    },
+    'elden_ring_reforged': {
+        'name': 'Elden Ring Reforged', 'aliases': ['elden ring reforged'],
+        'hub_href': '/soulslike/err/',
+        'cover_url': '/api/library/cover-fallback/?name=Elden%20Ring%20Reforged',
+        'badge': 'Live Tracking',
+        'capabilities': ['Journeys', 'Reforged Builds', 'Live Tracking', 'Overlays'],
+        'destination': 'soulslike', 'label': 'Elden Ring Reforged Journey tools',
+        'copy': 'Track the run, use Reforged build data, and keep boss progress together.',
+        'actions': [
+            {'href': '/soulslike/runs/?game=err', 'icon': 'route', 'title': 'Start a Journey', 'copy': 'Create or resume a Reforged run', 'color': 'amber', 'intent': 'tracker'},
+            {'href': '/soulslike/builder/?game=err', 'icon': 'shield-halved', 'title': 'Plan a Reforged Build', 'copy': 'Use the Reforged builder', 'color': 'violet', 'intent': 'build'},
+        ],
+    },
+    'mortal_shell_2': {
+        'name': 'Mortal Shell II', 'aliases': ['mortal shell ii', 'mortal shell 2'],
+        'hub_href': '/soulslike/mortal-shell-2/',
+        'cover_url': '/api/library/cover-fallback/?name=Mortal%20Shell%20II',
+        'badge': 'Journey + Build',
+        'capabilities': ['Journeys', 'Builds', 'Bosses', 'Reference'],
+        'destination': 'soulslike', 'label': 'Mortal Shell II Journey tools',
+        'copy': 'Track a Journey and use the available build, boss, shell, and item tools.',
+        'actions': [
+            {'href': '/soulslike/runs/?game=mortal_shell_2', 'icon': 'route', 'title': 'Start a Journey', 'copy': 'Create or resume a Mortal Shell II run', 'color': 'amber', 'intent': 'tracker'},
+            {'href': '/soulslike/builder/?game=mortal_shell_2', 'icon': 'shield-halved', 'title': 'Plan a Build', 'copy': 'Use the Mortal Shell II builder', 'color': 'amber', 'intent': 'build'},
+        ],
+    },
+    'remnant_2': {
+        'name': 'Remnant II', 'aliases': ['remnant ii', 'remnant 2'],
+        'hub_href': '/soulslike/r2/',
+        'cover_url': 'https://shared.steamstatic.com/store_item_assets/steam/apps/1282100/library_600x900.jpg',
+        'badge': 'Journey + Build',
+        'capabilities': ['Builds', 'Archetypes', 'Equipment', 'Shared Journeys'],
+        'destination': 'soulslike', 'label': 'Remnant II Journey tools',
+        'copy': 'Explore Journeys, plan and save builds, and use the dedicated game hub.',
+        'actions': [
+            {'href': '/soulslike/runs/?game=remnant_2', 'icon': 'route', 'title': 'Start a Journey', 'copy': 'Create a private Remnant II Journey', 'color': 'amber', 'intent': 'tracker'},
+            {'href': '/soulslike/builder/?game=remnant_2', 'icon': 'shield-halved', 'title': 'Plan a Build', 'copy': 'Use the Remnant II build planner', 'color': 'rose', 'intent': 'build'},
+            {'href': '/soulslike/community-runs/?game=remnant_2', 'icon': 'route', 'title': 'Explore Journeys', 'copy': 'See shared Remnant II playthroughs', 'color': 'amber', 'intent': 'tracker'},
+        ],
+    },
+    'nrftw': {
+        'name': 'No Rest for the Wicked',
+        'aliases': ['no rest for the wicked', 'nrftw'],
+        'hub_href': '/soulslike/nrftw/',
+        'cover_url': 'https://shared.steamstatic.com/store_item_assets/steam/apps/1371980/library_600x900.jpg',
+        'badge': 'Journey + Build',
+        'capabilities': ['Journeys', 'Builds', 'Items', 'World Reference'],
+        'destination': 'soulslike', 'label': 'No Rest for the Wicked tools',
+        'copy': 'Track a Journey, plan builds, and use the item, world, and boss reference.',
+        'actions': [
+            {'href': '/soulslike/runs/?game=nrftw', 'icon': 'route', 'title': 'Start a Journey', 'copy': 'Create or resume a Wicked run', 'color': 'amber', 'intent': 'tracker'},
+            {'href': '/soulslike/nrftw/builder/', 'icon': 'shield-halved', 'title': 'Plan a Build', 'copy': 'Use the Wicked build planner', 'color': 'amber', 'intent': 'build'},
+        ],
+    },
+    'enshrouded': {
+        'name': 'Enshrouded', 'aliases': ['enshrouded'],
+        'hub_href': '/survival/',
+        'cover_url': 'https://shared.steamstatic.com/store_item_assets/steam/apps/1203620/library_600x900.jpg',
+        'badge': 'Community / Server',
+        'capabilities': ['Servers', 'Groups', 'Players', 'Communities'],
+        'destination': 'survival', 'label': 'Enshrouded server and community tools',
+        'copy': 'Find hosted servers and connect with players and communities.',
+        'actions': [
+            {'href': '/hosted-games/', 'icon': 'server', 'title': 'Find a Server', 'copy': 'Check status and connection details', 'color': 'emerald', 'intent': 'community'},
+            {'href': '/gamers/?game=Enshrouded#by-game', 'icon': 'users', 'title': 'Find Players', 'copy': 'See who else plays Enshrouded', 'color': 'emerald', 'intent': 'players'},
+        ],
+    },
+    'ffxiv': {
+        'name': 'Final Fantasy XIV',
+        'aliases': ['final fantasy xiv', 'final fantasy 14', 'ffxiv'],
+        'hub_href': '/ffxiv/tools/',
+        'cover_url': 'https://shared.steamstatic.com/store_item_assets/steam/apps/39210/library_600x900.jpg',
+        'badge': 'Utility Suite',
+        'capabilities': ['Character Tools', 'Planning', 'Collections', 'Free Company'],
+        'destination': 'ffxiv', 'label': 'Final Fantasy XIV utility suite',
+        'copy': 'Use character, collection, reset, hunt, market, planning, and Free Company tools.',
+        'actions': [
+            {'href': '/ffxiv/tools/fc/', 'icon': 'house', 'title': 'Free Company Tools', 'copy': 'Open Free Company utilities', 'color': 'indigo', 'intent': 'community'},
+            {'href': '/gamers/?game=Final%20Fantasy%20XIV#by-game', 'icon': 'users', 'title': 'Find Players', 'copy': 'See who else plays FFXIV', 'color': 'emerald', 'intent': 'players'},
+        ],
+    },
+    'crimson_desert': {
+        'name': 'Crimson Desert', 'aliases': ['crimson desert'],
+        'hub_href': '/soulslike/crimson-desert/',
+        'cover_url': '/api/library/cover-fallback/?name=Crimson%20Desert',
+        'badge': 'Preview',
+        'capabilities': ['Builds', 'Database', 'Manual Journeys', 'Objectives'],
+        'destination': 'crimson_desert', 'label': 'Crimson Desert planning tools',
+        'copy': 'Explore the current preview hub, equipment database, and build planner.',
+        'actions': [
+            {'href': '/soulslike/runs/?game=crimson_desert', 'icon': 'route', 'title': 'Start a Journey', 'copy': 'Create a private Crimson Desert Journey', 'color': 'amber', 'intent': 'tracker'},
+            {'href': '/soulslike/crimson-desert/builder/', 'icon': 'shield-halved', 'title': 'Plan a Build', 'copy': 'Use the current equipment planner', 'color': 'rose', 'intent': 'build'},
+            {'href': '/soulslike/database/crimson-desert/', 'icon': 'book', 'title': 'Browse the Database', 'copy': 'Explore the available equipment data', 'color': 'violet', 'intent': 'tracker'},
+        ],
+    },
+}
+
+_LANDING_PLANNED_GAMES = ({
+    'key': 'soulframe',
+    'name': 'Soulframe',
+    'badge': 'Planned',
+    'copy': 'A dedicated Game Hub is planned. Live tools will appear only when they are ready to use.',
+    'cover_url': '/api/library/cover-fallback/?name=Soulframe',
+}, {
+    'key': 'helldivers_2',
+    'name': 'Helldivers 2',
+    'badge': 'Planned',
+    'copy': 'A dedicated Game Hub is planned. Live tools will appear only when they are ready to use.',
+    'cover_url': '/api/library/cover-fallback/?name=Helldivers%202',
+})
+
+_LANDING_JOURNEY_EXAMPLES = {
+    'elden_ring': {
+        'name': 'Elden Ring Journey', 'game_label': 'Elden Ring',
+        'deaths': 42, 'items_collected': 118, 'items_total': 164,
+        'bosses_defeated': 14, 'bosses_total': 23,
+        'last_boss': 'Most recently defeated boss',
+        'current_goal': 'Finish the current region',
+        'next_action': 'Return to the next Site of Grace',
+        'action_url': '/soulslike/elden-ring/',
+    },
+    'elden_ring_reforged': {
+        'name': 'Reforged Journey',
+        'game_label': 'Elden Ring Reforged', 'deaths': 67,
+        'items_collected': 142, 'items_total': 210,
+        'bosses_defeated': 19, 'bosses_total': 31,
+        'last_boss': 'Most recently defeated Reforged boss',
+        'current_goal': 'Prepare for the next legacy dungeon',
+        'next_action': 'Review the build before the next attempt',
+        'action_url': '/soulslike/err/',
+    },
+    'mortal_shell_2': {
+        'name': 'Mortal Shell II Journey',
+        'game_label': 'Mortal Shell II', 'deaths': 18,
+        'items_collected': 36, 'items_total': 58,
+        'bosses_defeated': 5, 'bosses_total': 11,
+        'last_boss': 'Most recently defeated boss',
+        'current_goal': 'Strengthen the current shell',
+        'next_action': 'Explore the unfinished area',
+        'action_url': '/soulslike/mortal-shell-2/',
+    },
+    'remnant_2': {
+        'name': 'Remnant II Journey', 'game_label': 'Remnant II',
+        'deaths': 24, 'items_collected': 73, 'items_total': 112,
+        'bosses_defeated': 9, 'bosses_total': 16,
+        'last_boss': 'Most recently defeated world boss',
+        'current_goal': 'Finish the current campaign world',
+        'next_action': 'Revisit the last checkpoint with the updated build',
+        'action_url': '/soulslike/r2/',
+    },
+    'nrftw': {
+        'name': 'Wicked Journey',
+        'game_label': 'No Rest for the Wicked', 'deaths': 31,
+        'items_collected': 84, 'items_total': 127,
+        'bosses_defeated': 7, 'bosses_total': 13,
+        'last_boss': 'Most recently defeated boss',
+        'current_goal': 'Improve gear for the next region',
+        'next_action': 'Return to Sacrament and prepare supplies',
+        'action_url': '/soulslike/nrftw/',
+    },
+    'enshrouded': {
+        'name': 'Enshrouded Journey', 'game_label': 'Enshrouded',
+        'deaths': 8, 'items_collected': 29, 'items_total': 47,
+        'bosses_defeated': 3, 'bosses_total': 8,
+        'last_boss': 'Most recently defeated encounter',
+        'current_goal': 'Expand the shared base',
+        'next_action': 'Gather materials with the group',
+        'action_url': '/survival/', 'concept_only': True,
+    },
+    'ffxiv': {
+        'name': 'FFXIV Journey',
+        'game_label': 'Final Fantasy XIV', 'deaths': 0,
+        'items_collected': 21, 'items_total': 36,
+        'bosses_defeated': 4, 'bosses_total': 8,
+        'last_boss': 'Most recently completed duty',
+        'current_goal': 'Finish the current character goal',
+        'next_action': 'Continue the next planned activity',
+        'action_url': '/ffxiv/tools/', 'concept_only': True,
+    },
+    'crimson_desert': {
+        'name': 'Crimson Desert Journey',
+        'game_label': 'Crimson Desert', 'deaths': 12,
+        'items_collected': 32, 'items_total': 71,
+        'bosses_defeated': 6, 'bosses_total': 15,
+        'last_boss': 'Most recently defeated boss',
+        'current_goal': 'Continue the current exploration goal',
+        'next_action': 'Review equipment before moving on',
+        'action_url': '/soulslike/crimson-desert/', 'concept_only': True,
+    },
+}
+
+
+def build_landing_game_capabilities():
+    """Return the audited server-owned actions for promoted landing games."""
+    return _LANDING_GAME_CAPABILITIES
+
+
+def build_landing_planned_games():
+    """Return roadmap cards that are explicitly not presented as live tools."""
+    return _LANDING_PLANNED_GAMES
+
+
+def build_landing_game_capabilities_json():
+    """Serialize the registry for an HTML-escaped, non-script data container."""
+    return json.dumps(
+        _LANDING_GAME_CAPABILITIES,
+        ensure_ascii=True,
+        separators=(',', ':'),
+    )
+
+
+def _finalize_journey_showcase(showcase, *, is_example):
+    result = dict(showcase)
+    result['is_example'] = bool(is_example)
+    result['items_collected'] = int(result.get('items_collected') or 0)
+    result['items_total'] = int(result.get('items_total') or 0)
+    result['items_remaining'] = max(
+        0, result['items_total'] - result['items_collected'],
+    )
+    result['bosses_defeated'] = int(result.get('bosses_defeated') or 0)
+    result['bosses_total'] = int(result.get('bosses_total') or 0)
+    result['bosses_remaining'] = max(
+        0, result['bosses_total'] - result['bosses_defeated'],
+    )
+    result.setdefault('build', None)
+    result.setdefault('owner_username', '')
+    result.setdefault('current_goal', None)
+    result.setdefault('next_action', None)
+    result.setdefault('last_boss', '')
+    result.setdefault('is_active', not is_example)
+    result['updated_label'] = _landing_updated_label(result.get('updated_at'))
+    if is_example:
+        result.setdefault('action_label', 'Explore current tools')
+    else:
+        result.setdefault('action_label', 'Open the public Journey')
+    return result
+
+
+def _landing_updated_label(value):
+    """Return a stable, plain-language freshness label for public proof."""
+    try:
+        timestamp = int(value or 0)
+    except (TypeError, ValueError):
+        return ''
+    if timestamp <= 0:
+        return ''
+    age_seconds = max(0, int(time.time()) - timestamp)
+    if age_seconds < 3600:
+        return 'within the last hour'
+    if age_seconds < 86400:
+        return 'today'
+    age_days = age_seconds // 86400
+    if age_days < 30:
+        return f'{age_days} day' + ('' if age_days == 1 else 's') + ' ago'
+    return datetime.fromtimestamp(timestamp, tz=timezone.utc).strftime(
+        '%b %d, %Y',
+    ).replace(' 0', ' ')
+
+
+def _journey_capability_key(game, game_mode):
+    if game == 'elden_ring':
+        return 'elden_ring_reforged' if game_mode == 'err' else 'elden_ring'
+    return {
+        'mortal_shell_2': 'mortal_shell_2',
+        'nrftw': 'nrftw',
+    }.get(game)
+
+
+def _public_build_for_journey(db, row):
+    build_id = row.get('build_id')
+    if not build_id:
+        return None
+    game = row.get('game')
+    game_mode = row.get('game_mode') or 'vanilla'
+    try:
+        if game == 'elden_ring':
+            table = 'sl_err_builds' if game_mode == 'err' else 'sl_er_builds'
+            build = db.execute(text(f"""
+                SELECT name, total_level, share_token
+                FROM {table}
+                WHERE id=:build_id AND user_id=:user_id AND is_public=1
+                LIMIT 1
+            """), {
+                'build_id': build_id, 'user_id': row.get('user_id'),
+            }).mappings().first()
+            game_query = '&game=err' if game_mode == 'err' else ''
+        elif game == 'mortal_shell_2':
+            build = db.execute(text("""
+                SELECT name, NULL AS total_level, share_token
+                FROM ms2_builds
+                WHERE id=:build_id AND user_id=:user_id AND is_public=1
+                LIMIT 1
+            """), {
+                'build_id': build_id, 'user_id': row.get('user_id'),
+            }).mappings().first()
+            game_query = '&game=mortal_shell_2'
+        elif game == 'nrftw':
+            build = db.execute(text("""
+                SELECT name, NULL AS total_level, share_token
+                FROM sl_builds_v2
+                WHERE id=:build_id AND user_id=:user_id
+                  AND game_key='no_rest_for_the_wicked' AND is_public=1
+                LIMIT 1
+            """), {
+                'build_id': build_id, 'user_id': row.get('user_id'),
+            }).mappings().first()
+            game_query = '&game=nrftw'
+        else:
+            return None
+    except SQLAlchemyError:
+        logger.warning('public landing linked build unavailable', exc_info=True)
+        return None
+    token = str((build or {}).get('share_token') or '').strip()
+    if not build or not _PUBLIC_JOURNEY_TOKEN_RE.fullmatch(token):
+        return None
+    return {
+        'name': build.get('name') or 'Linked build',
+        'level': int(build.get('total_level') or 0),
+        'url': f'/soulslike/builder/?view={token}{game_query}',
+    }
+
+
+def build_landing_journey_showcases():
+    """Return one privacy-safe real or explicitly illustrative card per game."""
+    showcases = {
+        key: _finalize_journey_showcase(value, is_example=True)
+        for key, value in _LANDING_JOURNEY_EXAMPLES.items()
+    }
+    try:
+        featured_token = os.getenv(
+            'QUESTLOG_LANDING_JOURNEY_TOKEN',
+            _OWNER_APPROVED_PUBLIC_JOURNEY_TOKEN,
+        ).strip()
+        if not _PUBLIC_JOURNEY_TOKEN_RE.fullmatch(featured_token):
+            featured_token = ''
+        with get_db_session() as db:
+            rows = db.execute(text("""
+                SELECT s.id, s.session_token, s.build_name, s.game,
+                       s.game_mode, s.death_count, s.ended_at, s.build_id,
+                       s.user_id, s.started_at, u.username,
+                       (SELECT COUNT(*) FROM sl_collection_item_status i
+                        WHERE i.session_id=s.id) AS items_total,
+                       (SELECT COALESCE(SUM(i.is_collected), 0)
+                        FROM sl_collection_item_status i
+                        WHERE i.session_id=s.id) AS items_collected,
+                       (SELECT COUNT(*) FROM sl_session_bosses b
+                        WHERE b.session_id=s.id) AS bosses_total,
+                       (SELECT COUNT(*) FROM sl_session_bosses b
+                        WHERE b.session_id=s.id AND b.is_defeated=1)
+                           AS bosses_defeated,
+                       (SELECT b.boss_name FROM sl_session_bosses b
+                        WHERE b.session_id=s.id AND b.is_defeated=1
+                        ORDER BY COALESCE(b.defeated_at, 0) DESC, b.id DESC
+                        LIMIT 1) AS last_boss
+                FROM sl_collection_sessions s
+                JOIN web_users u ON u.id=s.user_id
+                WHERE s.is_public=1
+                  AND COALESCE(s.is_archived, 0) != 2
+                  AND s.game IN ('elden_ring', 'mortal_shell_2', 'nrftw')
+                  AND u.is_banned=0 AND u.is_disabled=0 AND u.is_hidden=0
+                  AND u.email_verified=1 AND u.allow_discovery=1
+                ORDER BY (s.session_token=:featured_token) DESC,
+                         (s.ended_at IS NULL) DESC, s.started_at DESC
+                LIMIT 80
+            """), {'featured_token': featured_token}).mappings().all()
+
+            selected = {}
+            for row in rows:
+                key = _journey_capability_key(
+                    row.get('game'), row.get('game_mode') or 'vanilla',
+                )
+                if key and key not in selected:
+                    selected[key] = row
+                if len(selected) == 4:
+                    break
+
+            labels = {
+                'elden_ring': 'Elden Ring',
+                'elden_ring_reforged': 'Elden Ring Reforged',
+                'mortal_shell_2': 'Mortal Shell II',
+                'nrftw': 'No Rest for the Wicked',
+            }
+            for key, row in selected.items():
+                state = load_journey_state(
+                    db,
+                    source_type=SOURCE_SOULSLIKE,
+                    source_id=row['session_token'],
+                    owner_user_id=row['user_id'],
+                    is_owner=False,
+                )
+                showcases[key] = _finalize_journey_showcase({
+                    'name': row.get('build_name') or 'Public Journey',
+                    'game_label': labels[key],
+                    'deaths': int(row.get('death_count') or 0),
+                    'is_active': row.get('ended_at') is None,
+                    'owner_username': row.get('username') or '',
+                    'journey_url': (
+                        f"/soulslike/runs/{row['session_token']}/"
+                    ),
+                    'action_url': (
+                        f"/soulslike/runs/{row['session_token']}/"
+                    ),
+                    'items_collected': row.get('items_collected'),
+                    'items_total': row.get('items_total'),
+                    'bosses_defeated': row.get('bosses_defeated'),
+                    'bosses_total': row.get('bosses_total'),
+                    'last_boss': row.get('last_boss') or '',
+                    'current_goal': state.get('current_goal'),
+                    'next_action': state.get('next_action'),
+                    'updated_at': state.get('updated_at') or row.get('started_at'),
+                    'build': _public_build_for_journey(db, row),
+                }, is_example=False)
+    except Exception as exc:
+        logger.warning(
+            'per-game landing Journey showcases unavailable (%s)',
+            type(exc).__name__,
+        )
+    return showcases
+
+
+def build_public_journey_showcase():
+    """Load the explicitly configured public Journey used as product proof.
+
+    The configured token is only a selector. Database visibility remains the
+    authority, and a missing/private/archived record fails closed.
+    """
+    token = os.getenv(
+        'QUESTLOG_LANDING_JOURNEY_TOKEN',
+        _OWNER_APPROVED_PUBLIC_JOURNEY_TOKEN,
+    ).strip()
+    if not _PUBLIC_JOURNEY_TOKEN_RE.fullmatch(token):
+        return None
+
+    try:
+        with get_db_session() as db:
+            journey = db.execute(text("""
+                SELECT s.session_token, s.build_name, s.game, s.game_mode,
+                       s.death_count, s.ended_at, s.build_id, s.user_id,
+                       u.username
+                FROM sl_collection_sessions s
+                JOIN web_users u ON u.id=s.user_id
+                WHERE s.session_token=:token
+                  AND s.is_public=1
+                  AND COALESCE(s.is_archived, 0) != 2
+                  AND u.is_banned=0
+                  AND u.is_disabled=0
+                  AND u.is_hidden=0
+                  AND u.email_verified=1
+                  AND u.allow_discovery=1
+                LIMIT 1
+            """), {'token': token}).mappings().first()
+            if not journey:
+                return None
+
+            game = journey['game'] or 'elden_ring'
+            game_mode = journey['game_mode'] or 'vanilla'
+            build = None
+            if journey['build_id'] and game == 'elden_ring':
+                table = 'sl_err_builds' if game_mode == 'err' else 'sl_er_builds'
+                build = db.execute(text(f"""
+                    SELECT name, total_level, share_token
+                    FROM {table}
+                    WHERE id=:build_id AND user_id=:user_id AND is_public=1
+                    LIMIT 1
+                """), {
+                    'build_id': journey['build_id'],
+                    'user_id': journey['user_id'],
+                }).mappings().first()
+
+            journey_state = load_journey_state(
+                db,
+                source_type=SOURCE_SOULSLIKE,
+                source_id=journey['session_token'],
+                owner_user_id=journey['user_id'],
+                is_owner=False,
+            )
+
+            game_label = {
+                'mortal_shell_2': 'Mortal Shell II',
+                'nrftw': 'No Rest for the Wicked',
+            }.get(
+                game,
+                'Elden Ring Reforged' if game_mode == 'err' else 'Elden Ring',
+            )
+            showcase = {
+                'name': journey['build_name'] or 'Public Journey',
+                'game_label': game_label,
+                'deaths': int(journey['death_count'] or 0),
+                'is_active': journey['ended_at'] is None,
+                'owner_username': journey['username'] or '',
+                'journey_url': f"/soulslike/runs/{journey['session_token']}/",
+                'current_goal': journey_state.get('current_goal'),
+                'next_action': journey_state.get('next_action'),
+                'build': None,
+            }
+            build_token = str((build or {}).get('share_token') or '').strip()
+            if build and _PUBLIC_JOURNEY_TOKEN_RE.fullmatch(build_token):
+                game_query = '&game=err' if game_mode == 'err' else ''
+                showcase['build'] = {
+                    'name': build['name'] or 'Linked build',
+                    'level': int(build['total_level'] or 0),
+                    'url': (
+                        f"/soulslike/builder/?view={build_token}"
+                        f"{game_query}"
+                    ),
+                }
+            return showcase
+    except Exception as exc:
+        logger.warning(
+            'public landing Journey showcase unavailable (%s)',
+            type(exc).__name__,
+        )
+        return None
+
+
+def build_member_continue_game(web_user, member_home=None):
+    """Return the member's Journey first, then a useful recent-game fallback."""
+    if not web_user:
+        return None
+    member_home = member_home or {}
+    active_run = member_home.get('active_run') or {}
+    if active_run.get('token'):
+        return {
+            'game_name': active_run.get('build_name') or 'Active Journey',
+            'href': f"/soulslike/runs/{active_run['token']}/",
+            'action': 'Resume Journey',
+            'button_label': 'Resume Journey',
+            'destination': 'soulslike',
+        }
+    if member_home.get('active_run_count'):
+        return {
+            'game_name': 'My Journeys',
+            'href': '/soulslike/runs/',
+            'action': 'Choose a Journey',
+            'button_label': 'Choose a Journey',
+            'destination': 'soulslike',
+        }
+    game_name = ''
+    steam_app_id = None
+    steam_id = (getattr(web_user, 'steam_id', '') or '').strip()
+    if steam_id:
+        try:
+            from django.core.cache import cache
+            from .helpers import STEAM_API_KEY
+            from .steam_auth import get_steam_owned_games
+
+            cache_key = f'landing_last_played_{steam_id}'
+            recent = cache.get(cache_key)
+            if recent is None:
+                library = cache.get(f'steamquest_library_{steam_id}')
+                if library is None:
+                    library = get_steam_owned_games(
+                        steam_id,
+                        STEAM_API_KEY,
+                        include_free=True,
+                    ) or []
+                played = [game for game in library if game.get('last_played')]
+                latest = max(
+                    played,
+                    key=lambda game: int(game.get('last_played') or 0),
+                    default=None,
+                )
+                recent = ({
+                    'name': (latest.get('name') or '').strip(),
+                    'app_id': latest.get('app_id'),
+                } if latest else {})
+                cache.set(cache_key, recent, 900)
+            game_name = (recent.get('name') or '').strip()
+            steam_app_id = recent.get('app_id')
+        except Exception as exc:
+            logger.warning(
+                'verified last-played lookup failed for user %s: %s',
+                getattr(web_user, 'id', None),
+                exc,
+            )
+    if not game_name:
+        return {
+            'game_name': 'My Journeys',
+            'href': '/soulslike/runs/',
+            'action': 'Start or continue a Journey',
+            'button_label': 'Start a Journey',
+        }
+    from .views_pages import _questlog_destination_card, _questlog_game_destination
+    return _questlog_destination_card({
+        'name': game_name,
+        'steam_app_id': steam_app_id,
+        'destination': _questlog_game_destination(game_name),
+    })
 
 
 def _json_list(value):

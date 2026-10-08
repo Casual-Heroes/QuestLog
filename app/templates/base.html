@@ -2,684 +2,95 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta property="og:title" content="{% block og_title %}Casual Heroes - Aging, But Still Looting{% endblock %}">
-  <meta property="og:description" content="{% block og_description %}A community for working adults, parents, and gamers who grew up but never quite left Neverland.{% endblock %}">
-  <meta property="og:image" content="{% block og_image %}https://questlog.casual-heroes.com/static/img/siteassets/homepage/CHLogoFinal.png{% endblock %}">
-  <meta property="og:image:alt" content="{% block og_image_alt %}Casual Heroes Logo{% endblock %}">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta property="og:title" content="{% block og_title %}QuestLog{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}Keep your games, Builds, Journeys, groups, and communities connected.{% endblock %}">
+  <meta property="og:image" content="{% block og_image %}https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png{% endblock %}">
+  <meta property="og:image:alt" content="{% block og_image_alt %}QuestLog Logo{% endblock %}">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="680">
   <meta property="og:url" content="{% block og_url %}https://questlog.casual-heroes.com{% endblock %}">
   <meta property="og:type" content="website">
-  <meta property="article:author" content="Ryven">
-  <meta name="author" content="Ryven">
   <meta name="twitter:card" content="{% block twitter_card %}summary_large_image{% endblock %}">
-  <meta name="twitter:title" content="{% block twitter_title %}Casual Heroes - Aging, But Still Looting{% endblock %}">
-  <meta name="twitter:description" content="{% block twitter_description %}A community for working adults, parents, and gamers who grew up but never quite left Neverland.{% endblock %}">
-  <meta name="twitter:image" content="{% block twitter_image %}https://questlog.casual-heroes.com/static/img/siteassets/homepage/CHLogoFinal.png{% endblock %}">
-  <meta name="twitter:creator" content="@Ryven">
+  <meta name="twitter:title" content="{% block twitter_title %}QuestLog{% endblock %}">
+  <meta name="twitter:description" content="{% block twitter_description %}Keep your games, Builds, Journeys, groups, and communities connected.{% endblock %}">
+  <meta name="twitter:image" content="{% block twitter_image %}https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png{% endblock %}">
+  <link rel="icon" type="image/png" href="{% block favicon %}{% static 'img/siteassets/ql-logo.png' %}?v=2{% endblock %}">
+  <title>{% block title %}QuestLog{% endblock %}</title>
 
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" type="image/png" href="{% block favicon %}{% static 'img/siteassets/homepage/CHLogofav.png' %}?v=2{% endblock %}">
-  <title>{% block title %}Casual Heroes{% endblock %}</title>
-
-  <!-- Early connection hints: warm up CDN connections before any blocking resources -->
-  <link rel="preconnect" href="https://images.igdb.com" crossorigin>
-  <link rel="dns-prefetch" href="https://images.igdb.com">
-  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-
-  <!-- LCP preload hint: immediately after preconnects so image fetch starts ASAP -->
   {% block lcp_preload %}{% endblock %}
-
-  <link href="{% static 'questlog_web/css/tailwind.min.css' %}" rel="stylesheet">
+  <link href="{% static 'questlog_web/css/tailwind.min.css' %}?v=20261004-4" rel="stylesheet">
   <link href="{% static 'questlog_web/css/csp_progress.css' %}" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}?v=6.5.0">
+  <link href="{% static 'css/custom.css' %}" rel="stylesheet">
   {% block combobox_assets %}{% endblock %}
   <meta name="csp-nonce" content="{{ request.csp_nonce }}">
   <meta name="csrf-token" content="{{ csrf_token }}">
-  <script src="{% static 'questlog_web/csp_event_bindings.js' %}?v=20260815-1"></script>
+  <script src="{% static 'questlog_web/csp_event_bindings.js' %}?v=20260927-4"></script>
   <script src="{% static 'js/csrf.js' %}?v=20260912-1"></script>
   <style nonce="{{ request.csp_nonce }}">[x-cloak] { display: none !important; }</style>
-  <!-- Alpine.js CSP build, vendored locally to avoid unsafe-eval and CDN drift. -->
-  {% block alpine_js %}
-  <script nonce="{{ request.csp_nonce }}" defer
-          src="{% static 'vendor/alpine-csp/alpine-csp-3.14.1.min.js' %}"></script>
-  {% endblock %}
-  <!-- Font Awesome 6.5.0 with SRI -->
-  <link rel="stylesheet"
-        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
-        integrity="sha384-/o6I2CkkWC//PSjvWC/eYN7l3xM3tJm8ZzVkCOfp//W05QcE3mlGskpoHB6XqI+B"
-        crossorigin="anonymous"
-        referrerpolicy="no-referrer" />
-  <link href="{% static 'css/custom.css' %}" rel="stylesheet">
-
-  <style nonce="{{ request.csp_nonce }}">
-    nav a:hover,
-    button:hover {
-      color: #818CF8;
-      font-weight: 600;
-      text-shadow: 0 0 6px #818CF8;
-      transition: all 0.2s ease-in-out;
-    }
-  </style>
-
-  <!-- XSS Protection: DOMPurify library -->
-  <script nonce="{{ request.csp_nonce }}" src="https://cdn.jsdelivr.net/npm/dompurify@3.4.14/dist/purify.min.js" integrity="sha384-46dPGH1XlTmj7bc50bqLjTdORXs/3EP2QpA/6EWbelYWOY9VGp+87RT61S3Mcslb" crossorigin="anonymous"></script>
-  <script nonce="{{ request.csp_nonce }}" src="{% static 'js/xss-protection.js' %}"></script>
+  {% block alpine_js %}<script nonce="{{ request.csp_nonce }}" defer src="{% static 'vendor/alpine-csp/alpine-csp-3.14.1.min.js' %}"></script>{% endblock %}
+  <script nonce="{{ request.csp_nonce }}" defer src="{% static 'vendor/dompurify/purify.min.js' %}?v=3.4.16"></script>
+  <script nonce="{{ request.csp_nonce }}" defer src="{% static 'js/xss-protection.js' %}?v=20261003-1"></script>
   {% block extra_css %}{% endblock %}
+  {% block head_extra %}{% endblock %}
 </head>
-
-<body class="bg-[#0a0a1a] text-white font-sans">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6">
-
-    {% block header %}<header class="py-4" x-data="{ mobileOpen: false, activeDropdown: null }">
-
-      <!-- ===== TOP BAR ===== -->
-      <div class="flex items-center justify-between gap-4">
-
-        <!-- Logo -->
-        <a href="https://casual-heroes.com/" class="flex-shrink-0">
-          <img src="{% static 'img/siteassets/homepage/CHLogoFinal.png' %}" alt="Casual Heroes" class="h-10 rounded-full" />
-        </a>
-
-        <!-- Desktop nav (lg+) -->
-        <nav class="hidden lg:flex items-center gap-5 text-sm flex-wrap">
-
-          <a href="https://casual-heroes.com/" class="hover:text-indigo-400 transition">Home</a>
-
-          <!-- Games -->
-          <div class="relative">
-            <button @click="activeDropdown = activeDropdown === 'games' ? null : 'games'"
-                    class="font-semibold hover:text-indigo-400 transition flex items-center gap-1">
-              Games <span class="text-[10px] opacity-70">▾</span>
-            </button>
-            <div x-show="activeDropdown === 'games'" @click.outside="activeDropdown = null"
-                 class="absolute left-0 mt-2 bg-neutral-900 border border-neutral-800 rounded-lg shadow-xl w-72 z-50 py-3">
-              <div class="px-4 py-1 text-xs uppercase text-gray-500 tracking-wider">Community</div>
-              <a href="https://casual-heroes.com/gamesweplay" class="block px-4 py-2 hover:bg-neutral-800 hover:text-indigo-400 transition">Games We Play</a>
-              <a href="https://casual-heroes.com/gameshype"   class="block px-4 py-2 hover:bg-neutral-800 hover:text-indigo-400 transition">Games We're Hyped For</a>
-              <a href="https://casual-heroes.com/gamesuggest" class="block px-4 py-2 hover:bg-neutral-800 hover:text-indigo-400 transition">Suggest a Game</a>
-              <div class="px-4 pt-2 pb-1 text-xs uppercase text-gray-500 tracking-wider border-t border-neutral-800 mt-1">Hosted Games</div>
-              <a href="https://casual-heroes.com/hosted-games" class="block px-4 py-2 hover:bg-neutral-800 hover:text-indigo-400 transition">Games We Host</a>
-              <span class="flex items-center justify-between px-4 py-2 text-gray-600 cursor-not-allowed select-none">
-                Rent a Server
-                <span class="text-[10px] bg-indigo-900/60 text-indigo-400 px-1.5 py-0.5 rounded font-mono tracking-wide">Soon™</span>
-              </span>
-              <div class="px-4 pt-2 pb-1 text-xs uppercase text-gray-500 tracking-wider border-t border-neutral-800 mt-1">Guilds</div>
-              <a href="https://casual-heroes.com/ffxiv" class="flex items-center gap-2 px-4 py-2 hover:bg-neutral-800 transition">
-                <img src="{% static 'img/games/guilds/ffxiv_logo.png' %}" alt="FFXIV" class="w-4 h-4 object-contain" />
-                Final Fantasy XIV
-              </a>
-            </div>
-          </div>
-
-          <a href="https://casual-heroes.com/guides"  class="hover:text-indigo-400 transition">Game Guides</a>
-          <a href="https://casual-heroes.com/features" class="hover:text-indigo-400 transition">Features</a>
-          <a href="https://casual-heroes.com/content"  class="hover:text-indigo-400 transition">Casual Heroes Content</a>
-
-          <!-- QuestLog -->
-          <div class="relative">
-            <button @click="activeDropdown = activeDropdown === 'questlog' ? null : 'questlog'"
-                    class="text-indigo-400 font-semibold flex items-center gap-1 hover:text-indigo-300 transition">
-              QuestLog <span class="text-[9px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-1.5 py-0.5 rounded-full font-semibold">BETA</span> <span class="text-[10px] opacity-70">▾</span>
-            </button>
-            <div x-show="activeDropdown === 'questlog'" @click.outside="activeDropdown = null"
-                 class="absolute left-0 mt-2 bg-neutral-900 border border-neutral-800 rounded-lg shadow-xl w-64 z-50">
-              <div class="px-4 py-2 text-xs uppercase text-indigo-400 tracking-wider border-b border-neutral-800">
-                <i class="fas fa-compass mr-1"></i>QuestLog
-              </div>
-              <a href="https://questlog.casual-heroes.com/discover/" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition">
-                <i class="fas fa-home text-indigo-400 w-4"></i>
-                <div><div class="text-white text-sm">Discover</div><div class="text-xs text-gray-500">Groups, creators, communities</div></div>
-              </a>
-              <a href="https://questlog.casual-heroes.com/lfg/" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition">
-                <i class="fas fa-users text-emerald-400 w-4"></i>
-                <div><div class="text-white text-sm">Find a Group</div><div class="text-xs text-gray-500">LFG for any game, any vibe</div></div>
-              </a>
-              <a href="https://questlog.casual-heroes.com/creators/" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition">
-                <i class="fas fa-broadcast-tower text-red-400 w-4"></i>
-                <div><div class="text-white text-sm">Creators Worth Finding</div><div class="text-xs text-gray-500">Small creators, real content</div></div>
-              </a>
-              <a href="https://questlog.casual-heroes.com/communities/" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition">
-                <i class="fas fa-shield-alt text-purple-400 w-4"></i>
-                <div><div class="text-white text-sm">Communities</div><div class="text-xs text-gray-500">Find your server</div></div>
-              </a>
-              <div class="border-t border-neutral-800 mx-3 my-1"></div>
-              <a href="https://questlog.casual-heroes.com/feed/" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition">
-                <i class="fas fa-stream text-indigo-400 w-4"></i>
-                <div><div class="text-white text-sm">Feed</div><div class="text-xs text-gray-500">Posts from people you follow</div></div>
-              </a>
-              <a href="https://questlog.casual-heroes.com/leaderboard/" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition">
-                <i class="fas fa-trophy text-yellow-400 w-4"></i>
-                <div><div class="text-white text-sm">Leaderboard</div><div class="text-xs text-gray-500">Top players by Legacy XP</div></div>
-              </a>
-              <div class="border-t border-neutral-800 mx-3 my-1"></div>
-              <a href="https://questlog.casual-heroes.com/feed/" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition">
-                <i class="fas fa-stream text-indigo-400 w-4"></i>
-                <div><div class="text-white text-sm">Feed</div><div class="text-xs text-gray-500">Posts from people you follow</div></div>
-              </a>
-              <a href="https://questlog.casual-heroes.com/leaderboard/" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition">
-                <i class="fas fa-trophy text-yellow-400 w-4"></i>
-                <div><div class="text-white text-sm">Leaderboard</div><div class="text-xs text-gray-500">Top players by Legacy XP</div></div>
-              </a>
-            </div>
-          </div>
-
-          <!-- QuestChat -->
-          <div class="relative">
-            <button @click="activeDropdown = activeDropdown === 'questchat' ? null : 'questchat'"
-                    class="text-teal-400 font-semibold flex items-center gap-1 hover:text-teal-300 transition">
-              QuestChat <span class="text-[10px] opacity-70">▾</span>
-            </button>
-            <div x-show="activeDropdown === 'questchat'" @click.outside="activeDropdown = null"
-                 class="absolute left-0 mt-2 bg-neutral-900 border border-neutral-800 rounded-lg shadow-xl w-64 z-50">
-              <div class="px-4 py-2 text-xs uppercase text-teal-400 tracking-wider border-b border-neutral-800">
-                <i class="fas fa-comments mr-1"></i>Community Chat
-              </div>
-              <a href="/questchat/" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition">
-                <i class="fas fa-door-open text-teal-400 w-4"></i>
-                <div><div class="text-white text-sm">QuestChat Home</div><div class="text-xs text-gray-500">See all chat options</div></div>
-              </a>
-              <a href="https://fluxer.gg/zplS0MwI" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition" target="_blank" rel="noopener noreferrer">
-                <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="Fluxer" class="w-4 h-4 rounded-sm flex-shrink-0">
-                <div><div class="text-white text-sm">Join on Fluxer</div><div class="text-xs text-gray-500">Primary community hub</div></div>
-              </a>
-              <!-- Matrix removed 2026-05-01 - service suspended -->
-            </div>
-          </div>
-
-          <!-- QuestLogBot -->
-          <div class="relative">
-            <button @click="activeDropdown = activeDropdown === 'questlogbot' ? null : 'questlogbot'"
-                    class="text-amber-400 font-semibold flex items-center gap-1 hover:text-amber-300 transition">
-              QuestLogBot <span class="text-[10px] opacity-70">▾</span>
-            </button>
-            <div x-show="activeDropdown === 'questlogbot'" @click.outside="activeDropdown = null"
-                 class="absolute left-0 mt-2 bg-neutral-900 border border-neutral-800 rounded-lg shadow-xl w-64 z-50 py-1">
-
-              <a href="/bot/fluxer/" class="flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-800 transition">
-                <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="Fluxer" class="w-4 h-4 rounded-sm flex-shrink-0">
-                <div class="text-white text-sm font-medium">Fluxer Bot</div>
-              </a>
-              <a href="/bot/discord/" class="flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-800 transition">
-                <i class="fab fa-discord text-indigo-400 w-4 text-center"></i>
-                <div class="text-white text-sm font-medium">Discord Bot</div>
-              </a>
-
-              <div class="border-t border-neutral-800 mx-3 my-1"></div>
-
-              <a href="/dashboard/fluxer/" class="flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-800 transition">
-                <i class="fas fa-gauge-high text-purple-400 w-4 text-center"></i>
-                <div class="text-white text-sm font-medium">Fluxer Dashboard</div>
-              </a>
-              <a href="/dashboard/discord/" class="flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-800 transition">
-                <i class="fas fa-gauge-high text-indigo-400 w-4 text-center"></i>
-                <div class="text-white text-sm font-medium">Discord Dashboard</div>
-              </a>
-
-              <div class="border-t border-neutral-800 mx-3 my-1"></div>
-
-              <a href="/bot/fluxer/guide/" class="flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-800 transition">
-                <i class="fas fa-book-open text-purple-400 w-4 text-center"></i>
-                <div class="text-white text-sm font-medium">Fluxer Guide</div>
-              </a>
-              <a href="/bot/discord/guide/" class="flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-800 transition">
-                <i class="fas fa-book-open text-indigo-400 w-4 text-center"></i>
-                <div class="text-white text-sm font-medium">Discord Guide</div>
-              </a>
-
-            </div>
-          </div>
-
-          <a href="https://casual-heroes.com/aboutus" class="hover:text-indigo-400 transition">About Us</a>
-
-          <a href="https://ko-fi.com/casualheroes" target="_blank" rel="noopener"
-             class="flex items-center gap-1.5 text-orange-400 hover:text-orange-300 transition"
-             title="Support Casual Heroes on Ko-fi">
-            <i class="fas fa-mug-hot text-xs"></i> Support Us
-          </a>
-
-          <!-- Account (AFTER About Us) -->
-          {% if request.session.web_user_id %}
-          <div class="relative">
-            <button @click="activeDropdown = activeDropdown === 'qluser' ? null : 'qluser'"
-                    class="flex items-center gap-2 text-sm font-semibold text-indigo-300 hover:text-indigo-200 transition">
-              {% if request.session.web_user_avatar %}
-              <img src="{{ request.session.web_user_avatar }}" alt="avatar" id="nav-avatar-desktop"
-                   class="w-7 h-7 rounded-full object-cover ring-1 {% if web_user and web_user.show_playing_status and web_user.current_game %}ring-cyan-400 shadow-[0_0_8px_#22d3ee]{% else %}ring-indigo-700{% endif %}" />
-              {% else %}
-              <i class="fas fa-user-circle text-lg text-indigo-400"></i>
-              {% endif %}
-              <span>{{ request.session.web_user_name }}</span>
-              <span class="text-[10px] opacity-70">▾</span>
-            </button>
-            <div x-show="activeDropdown === 'qluser'" @click.outside="activeDropdown = null"
-                 class="absolute right-0 mt-2 bg-neutral-900 border border-neutral-800 rounded-lg shadow-xl w-56 z-50 text-sm">
-              <div class="px-4 py-2 text-xs uppercase text-indigo-400 tracking-wider border-b border-neutral-800">
-                <i class="fas fa-user mr-1"></i>My Account
-              </div>
-              <a href="https://questlog.casual-heroes.com/discover/" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition">
-                <i class="fas fa-home text-indigo-400 w-4"></i><span>QuestLog Home</span>
-              </a>
-              <a href="https://questlog.casual-heroes.com/profile/" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition">
-                <i class="fas fa-id-card text-indigo-400 w-4"></i><span>My Profile</span>
-              </a>
-              <a href="https://questlog.casual-heroes.com/settings/" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition">
-                <i class="fas fa-cog text-gray-400 w-4"></i><span>Settings</span>
-              </a>
-              <a href="https://questlog.casual-heroes.com/legacy/" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition">
-                <i class="fas fa-dragon text-purple-400 w-4"></i>
-                <span>Legacy Mark</span>
-                {% if web_user and web_user.legacy_tier %}
-                <span class="ml-auto text-[10px] font-semibold
-                  {% if web_user.legacy_tier == 5 %}text-yellow-400
-                  {% elif web_user.legacy_tier == 4 %}text-orange-400
-                  {% elif web_user.legacy_tier == 3 %}text-purple-400
-                  {% elif web_user.legacy_tier == 2 %}text-blue-400
-                  {% else %}text-gray-400{% endif %}">
-                  {% if web_user.legacy_tier == 5 %}Ascendant
-                  {% elif web_user.legacy_tier == 4 %}Champion
-                  {% elif web_user.legacy_tier == 3 %}Warden
-                  {% elif web_user.legacy_tier == 2 %}Ranger
-                  {% else %}Wanderer{% endif %}
-                </span>
-                {% endif %}
-              </a>
-              <a href="https://questlog.casual-heroes.com/legacy/nominate/" class="flex items-center gap-2 px-4 py-2 hover:bg-neutral-800 transition text-yellow-500/80 text-sm pl-10">
-                <i class="fas fa-star text-yellow-600/70 w-4 text-xs"></i><span>Nominate Someone</span>
-              </a>
-              {% if request.session.web_user_is_admin %}
-              <div class="border-t border-neutral-800 my-1"></div>
-              <a href="https://questlog.casual-heroes.com/admin/" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition text-yellow-400">
-                <i class="fas fa-crown w-4"></i><span>Admin Panel</span>
-              </a>
-              {% endif %}
-              <div class="border-t border-neutral-800 my-1"></div>
-              <a href="/logout/" class="flex items-center gap-2 px-4 py-3 hover:bg-neutral-800 transition text-red-400">
-                <i class="fas fa-sign-out-alt w-4"></i><span>Sign Out</span>
-              </a>
-            </div>
-          </div>
-          {% else %}
-          <a href="https://questlog.casual-heroes.com/login/" class="text-sm font-semibold text-indigo-400 hover:text-indigo-300 transition">
-            Sign In
-          </a>
-          {% endif %}
-
-        </nav>
-
-        <!-- Mobile: account avatar or sign-in + hamburger -->
-        <div class="flex lg:hidden items-center gap-3">
-          {% if request.session.web_user_id %}
-          <a href="https://questlog.casual-heroes.com/" class="flex items-center gap-1.5 text-sm text-indigo-300">
-            {% if request.session.web_user_avatar %}
-            <img src="{{ request.session.web_user_avatar }}" alt="avatar" class="w-7 h-7 rounded-full object-cover ring-1 ring-indigo-700" />
-            {% else %}
-            <i class="fas fa-user-circle text-indigo-400 text-lg"></i>
-            {% endif %}
-          </a>
-          {% else %}
-          <a href="https://questlog.casual-heroes.com/login/" class="text-sm font-semibold text-indigo-400 hover:text-indigo-300 transition">Sign In</a>
-          {% endif %}
-
-          <!-- Hamburger -->
-          <button @click="mobileOpen = !mobileOpen"
-                  class="p-2 rounded-md text-gray-300 hover:text-white hover:bg-neutral-800 transition"
-                  :aria-expanded="mobileOpen" aria-label="Toggle navigation menu">
-            <svg x-show="!mobileOpen" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-            </svg>
-            <svg x-show="mobileOpen" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-            </svg>
-          </button>
-        </div>
-
-      </div><!-- /top bar -->
-
-      <!-- ===== MOBILE MENU ===== -->
-      <div x-show="mobileOpen"
-           class="lg:hidden mt-3 rounded-xl border border-neutral-800 bg-neutral-900/95 overflow-hidden">
-
-        <div class="divide-y divide-neutral-800 text-sm">
-
-          <a href="https://casual-heroes.com/" class="flex items-center gap-3 px-4 py-3 hover:bg-neutral-800 transition">
-            <i class="fas fa-home w-4 text-gray-400"></i> Home
-          </a>
-
-          <!-- Games accordion -->
-          <div x-data="{ open: false }">
-            <button @click="open = !open"
-                    class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800 transition font-semibold text-left">
-              <span class="flex items-center gap-3"><i class="fas fa-gamepad w-4 text-gray-400"></i> Games</span>
-              <span class="text-xs opacity-50" x-text="open ? '▲' : '▾'"></span>
-            </button>
-            <div x-show="open" class="bg-neutral-950/50 pl-10 pr-4 pb-2 text-gray-300">
-              <a href="https://casual-heroes.com/gamesweplay" class="block py-2 hover:text-indigo-400 transition">Games We Play</a>
-              <a href="https://casual-heroes.com/gameshype"   class="block py-2 hover:text-indigo-400 transition">Games We're Hyped For</a>
-              <a href="https://casual-heroes.com/gamesuggest" class="block py-2 hover:text-indigo-400 transition">Suggest a Game</a>
-              <div class="text-xs uppercase text-gray-600 tracking-wider pt-2 pb-1">Hosted Games</div>
-              <a href="https://casual-heroes.com/hosted-games" class="block py-2 hover:text-indigo-400 transition">Games We Host</a>
-              <span class="flex items-center justify-between py-2 text-gray-600 cursor-not-allowed select-none">
-                Rent a Server
-                <span class="text-[10px] bg-indigo-900/60 text-indigo-400 px-1.5 py-0.5 rounded font-mono tracking-wide">Soon™</span>
-              </span>
-              <div class="text-xs uppercase text-gray-600 tracking-wider pt-2 pb-1">Guilds</div>
-              <a href="https://casual-heroes.com/ffxiv" class="flex items-center gap-2 py-2 hover:text-indigo-400 transition">
-                <img src="{% static 'img/games/guilds/ffxiv_logo.png' %}" class="w-4 h-4 object-contain" alt="FFXIV"> Final Fantasy XIV
-              </a>
-            </div>
-          </div>
-
-          <a href="https://casual-heroes.com/guides" class="flex items-center gap-3 px-4 py-3 hover:bg-neutral-800 transition">
-            <i class="fas fa-book w-4 text-gray-400"></i> Game Guides
-          </a>
-          <a href="https://casual-heroes.com/features" class="flex items-center gap-3 px-4 py-3 hover:bg-neutral-800 transition">
-            <i class="fas fa-star w-4 text-gray-400"></i> Features
-          </a>
-          <a href="https://casual-heroes.com/content" class="flex items-center gap-3 px-4 py-3 hover:bg-neutral-800 transition">
-            <i class="fas fa-play w-4 text-gray-400"></i> Casual Heroes Content
-          </a>
-
-          <!-- QuestLog accordion -->
-          <div x-data="{ open: false }">
-            <button @click="open = !open"
-                    class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800 transition font-semibold text-indigo-400 text-left">
-              <span class="flex items-center gap-3"><i class="fas fa-globe w-4"></i> QuestLog</span>
-              <span class="text-xs opacity-50" x-text="open ? '▲' : '▾'"></span>
-            </button>
-            <div x-show="open" class="bg-neutral-950/50 pl-10 pr-4 pb-2 text-gray-300">
-              <a href="https://questlog.casual-heroes.com/discover/"              class="block py-2 hover:text-indigo-400 transition">Discover</a>
-              <a href="https://questlog.casual-heroes.com/lfg/"          class="block py-2 hover:text-indigo-400 transition">Find a Group</a>
-              <a href="https://questlog.casual-heroes.com/creators/"     class="block py-2 hover:text-indigo-400 transition">Creators Worth Finding</a>
-              <a href="https://questlog.casual-heroes.com/communities/"  class="block py-2 hover:text-indigo-400 transition">Communities</a>
-              <a href="https://questlog.casual-heroes.com/feed/"         class="block py-2 hover:text-indigo-400 transition">Feed</a>
-              <a href="https://questlog.casual-heroes.com/leaderboard/"  class="block py-2 hover:text-indigo-400 transition">Leaderboard</a>
-            </div>
-          </div>
-
-          <!-- QuestChat accordion -->
-          <div x-data="{ open: false }">
-            <button @click="open = !open"
-                    class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800 transition font-semibold text-teal-400 text-left">
-              <span class="flex items-center gap-3"><i class="fas fa-comments w-4"></i> QuestChat</span>
-              <span class="text-xs opacity-50" x-text="open ? '▲' : '▾'"></span>
-            </button>
-            <div x-show="open" class="bg-neutral-950/50 pl-10 pr-4 pb-2 text-gray-300">
-              <a href="/questchat/" class="block py-2 hover:text-teal-400 transition">QuestChat Home</a>
-              <a href="https://fluxer.gg/zplS0MwI" target="_blank" rel="noopener noreferrer" class="block py-2 hover:text-teal-400 transition">Join on Fluxer</a>
-              <!-- Matrix removed 2026-05-01 - service suspended -->
-            </div>
-          </div>
-
-          <!-- QuestLogBot accordion -->
-          <div x-data="{ open: false }">
-            <button @click="open = !open"
-                    class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800 transition font-semibold text-amber-400 text-left">
-              <span class="flex items-center gap-3"><i class="fas fa-robot w-4"></i> QuestLogBot</span>
-              <span class="text-xs opacity-50" x-text="open ? '▲' : '▾'"></span>
-            </button>
-            <div x-show="open" class="bg-neutral-950/50 pl-10 pr-4 pb-2 text-gray-300">
-              <a href="https://dashboard.casual-heroes.com" target="_blank" rel="noopener"
-                 class="flex items-center gap-2 py-2 hover:text-amber-400 transition">
-                <i class="fas fa-gauge-high w-4"></i> Bot Dashboard
-              </a>
-              <a href="https://github.com/Casual-Heroes/QuestLog-Bot" target="_blank" rel="noopener"
-                 class="flex items-center gap-2 py-2 hover:text-amber-400 transition">
-                <i class="fab fa-github w-4"></i> Source Code
-              </a>
-              <a href="https://github.com/Casual-Heroes/QuestLog-Bot#features" target="_blank" rel="noopener"
-                 class="flex items-center gap-2 py-2 hover:text-amber-400 transition">
-                <i class="fas fa-list-check w-4"></i> What's Included
-              </a>
-              <div class="text-xs uppercase text-gray-600 tracking-wider pt-2 pb-1">Other Platforms</div>
-              <a href="https://github.com/Casual-Heroes/QuestLogBot-Fluxer" target="_blank" rel="noopener"
-                 class="flex items-center gap-2 py-2 hover:text-amber-400 transition">
-                <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="Fluxer" class="w-4 h-4 rounded-sm inline-block mr-1"> Fluxer Bot
-              </a>
-              <!-- Matrix Bot removed 2026-05-01 -->
-              <div class="text-xs uppercase text-gray-600 tracking-wider pt-2 pb-1">Coming Soon</div>
-              <span class="flex items-center justify-between py-2 text-gray-600 cursor-not-allowed select-none">
-                Setup Guide <span class="text-[10px] bg-indigo-900/60 text-indigo-400 px-1.5 py-0.5 rounded font-mono tracking-wide">Soon™</span>
-              </span>
-            </div>
-          </div>
-
-          <a href="https://casual-heroes.com/aboutus" class="flex items-center gap-3 px-4 py-3 hover:bg-neutral-800 transition">
-            <i class="fas fa-info-circle w-4 text-gray-400"></i> About Us
-          </a>
-
-          <a href="https://ko-fi.com/casualheroes" target="_blank" rel="noopener"
-             class="flex items-center gap-3 px-4 py-3 hover:bg-neutral-800 transition text-orange-400">
-            <i class="fas fa-mug-hot w-4"></i> Support Us on Ko-fi
-          </a>
-
-          <!-- Account section at bottom of mobile menu -->
-          {% if request.session.web_user_id %}
-          <div class="px-4 py-3 bg-neutral-950/30">
-            <div class="flex items-center gap-3 mb-3">
-              {% if request.session.web_user_avatar %}
-              <img src="{{ request.session.web_user_avatar }}" id="nav-avatar-mobile"
-                   class="w-8 h-8 rounded-full ring-1 {% if web_user and web_user.show_playing_status and web_user.current_game %}ring-cyan-400 shadow-[0_0_8px_#22d3ee]{% else %}ring-indigo-700{% endif %}" alt="avatar">
-              {% else %}
-              <i class="fas fa-user-circle text-indigo-400 text-xl"></i>
-              {% endif %}
-              <span class="text-sm font-semibold text-indigo-300">{{ request.session.web_user_name }}</span>
-            </div>
-            <div class="grid grid-cols-2 gap-2 text-xs">
-              <a href="https://questlog.casual-heroes.com/profile/" class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 transition text-gray-300">
-                <i class="fas fa-id-card text-indigo-400"></i> My Profile
-              </a>
-              <a href="https://questlog.casual-heroes.com/settings/" class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 transition text-gray-300">
-                <i class="fas fa-cog text-gray-400"></i> Settings
-              </a>
-              {% if request.session.web_user_is_admin %}
-              <a href="https://questlog.casual-heroes.com/admin/" class="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-yellow-900/30 hover:bg-yellow-900/50 transition text-yellow-400 border border-yellow-800/40">
-                <i class="fas fa-crown"></i> Admin Panel
-              </a>
-              {% endif %}
-              <a href="/logout/" class="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-red-900/30 hover:bg-red-900/50 transition text-red-400 border border-red-800/40">
-                <i class="fas fa-sign-out-alt"></i> Sign Out
-              </a>
-            </div>
-          </div>
-          {% else %}
-          <a href="https://questlog.casual-heroes.com/login/" class="flex items-center justify-center gap-2 px-4 py-3.5 text-sm font-semibold text-indigo-400 hover:text-indigo-300 hover:bg-neutral-800 transition">
-            <i class="fas fa-sign-in-alt"></i> Sign In
-          </a>
-          {% endif %}
-
-        </div>
-      </div><!-- /mobile menu -->
-
-    </header>{% endblock %}
-
-    {% block content %}{% endblock %}
-
-    <footer class="mt-24 border-t border-gray-800 pt-8 pb-10 text-sm text-gray-400">
-      <div class="max-w-5xl mx-auto px-6 flex flex-col items-center gap-6">
-
-        <!-- Nav links -->
-        <div class="flex flex-wrap justify-center gap-x-6 gap-y-2">
-          <a href="/contactus" class="hover:text-white transition">Contact</a>
-          <a href="/terms" class="hover:text-white transition">Terms of Service</a>
-          <a href="/privacy" class="hover:text-white transition">Privacy Policy</a>
-          <a href="/faq" class="hover:text-white transition">Returns & FAQ</a>
-          <a href="/security/" class="hover:text-white transition">Security</a>
-        </div>
-
-        <!-- Social icons -->
-        <div class="flex gap-5 items-center text-lg">
-          {% block footer_socials %}
-          {% block footer_community_link %}
-          <a href="https://discord.gg/DrNyP6gSHx" target="_blank" rel="noopener noreferrer" class="text-gray-400 hover:text-white transition"><i class="fab fa-discord"></i></a>
-          {% endblock %}
-          <a href="https://www.youtube.com/@RyvenBrodragon" class="text-gray-400 hover:text-white transition"><i class="fab fa-youtube"></i></a>
-          <a href="https://www.twitch.tv/ryvenbrodragon" class="text-gray-400 hover:text-white transition"><i class="fab fa-twitch"></i></a>
-          <a href="https://x.com/CasualHeroes_" class="text-gray-400 hover:text-white transition"><i class="fab fa-twitter"></i></a>
-          <a href="https://www.facebook.com/CasualHeroesCmty" class="text-gray-400 hover:text-white transition"><i class="fab fa-facebook"></i></a>
-          <a href="https://www.instagram.com/casualheroescommunity/" class="text-gray-400 hover:text-white transition"><i class="fab fa-instagram"></i></a>
-          <a href="https://www.tiktok.com/@casualheroes" class="text-gray-400 hover:text-white transition"><i class="fab fa-tiktok"></i></a>
-          {% endblock %}
-        </div>
-
-        <!-- Copyright -->
-        {% block footer_copyright %}<p class="text-gray-600 text-xs">© 2026 Casual Heroes</p>{% endblock %}
-
-        <!-- Disclaimer -->
-        {% block footer_disclaimer %}
-        <p class="text-xs text-gray-700 text-center max-w-2xl leading-relaxed">
-          All referenced images, logos, and characters are registered trademarks of their respective game studios. Casual Heroes claims no ownership over any game assets, which are used here solely for illustrative and community engagement purposes.
-        </p>
-        {% endblock %}
-
-      </div>
-    </footer>
+<body class="min-h-screen bg-neutral-950 font-sans text-white">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[300] focus:rounded-lg focus:bg-indigo-600 focus:px-4 focus:py-2 focus:text-white">Skip to content</a>
+  <div class="mx-auto max-w-7xl px-4 sm:px-6">
+    {% block header %}{% endblock %}
+    <div id="main-content">{% block content %}{% endblock %}</div>
   </div>
 
   <script nonce="{{ request.csp_nonce }}">
-    // CSRF Token Utility Functions
-    // ============================
-    // These functions enable secure API calls with CSRF protection.
-
-    /** Return the masked CSRF token rendered into the base document. */
-    function getCsrfToken() {
-      return getCSRFToken();
-    }
-
-    /**
-     * Wrapper for fetch() that automatically includes CSRF token
-     * @param {string} url - The URL to fetch
-     * @param {object} options - Fetch options (method, headers, body, etc.)
-     * @returns {Promise} Fetch promise
-     */
-    async function csrfFetch(url, options = {}) {
-      const method = (options.method || 'GET').toUpperCase();
-      const needsCsrf = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
-      const send = function(csrfToken) {
-        const headers = {
-          ...options.headers,
-          ...(needsCsrf && csrfToken ? {'X-CSRFToken': csrfToken} : {})
-        };
-        return fetch(url, {
-          ...options,
-          credentials: 'same-origin',
-          headers
-        });
-      };
-
-      let response = await send(getCsrfToken());
-      if (!needsCsrf || response.status !== 403 ||
-          response.headers.get('X-QuestLog-CSRF-Failed') !== '1') {
-        return response;
-      }
-
-      const refresh = await fetch('/api/security/csrf-token/', {
-        method: 'GET',
+  function getCsrfToken() { return getCSRFToken(); }
+  async function csrfFetch(url, options = {}) {
+    const method = (options.method || 'GET').toUpperCase();
+    const needsCsrf = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
+    const send = function(token) {
+      return fetch(url, {
+        ...options,
         credentials: 'same-origin',
-        cache: 'no-store',
-        headers: {'Accept': 'application/json'}
+        headers: {...options.headers, ...(needsCsrf && token ? {'X-CSRFToken': token} : {})}
       });
-      if (!refresh.ok) return response;
-      const payload = await refresh.json();
-      if (!payload.csrf_token) return response;
-      const meta = document.querySelector('meta[name="csrf-token"]');
-      if (meta) meta.content = payload.csrf_token;
-      response = await send(payload.csrf_token);
-      return response;
-    }
+    };
+    let response = await send(getCsrfToken());
+    if (!needsCsrf || response.status !== 403 || response.headers.get('X-QuestLog-CSRF-Failed') !== '1') return response;
+    const refresh = await fetch('/api/security/csrf-token/', {method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: {'Accept': 'application/json'}});
+    if (!refresh.ok) return response;
+    const payload = await refresh.json();
+    if (!payload.csrf_token) return response;
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta) meta.content = payload.csrf_token;
+    return send(payload.csrf_token);
+  }
+  function escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+  }
+  window.csrfFetch = csrfFetch;
+  window.getCsrfToken = getCsrfToken;
+  window.escapeHtml = escapeHtml;
 
-    // Make csrfFetch available globally
-    window.csrfFetch = csrfFetch;
-    window.getCsrfToken = getCsrfToken;
-
-    /**
-     * Canonical HTML escaping utility - single source of truth.
-     * Use this everywhere instead of local copies to prevent XSS.
-     */
-    function escapeHtml(s) {
-      if (s === null || s === undefined) return '';
-      return String(s)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-    }
-    window.escapeHtml = escapeHtml;
-
-    /**
-     * Global ESC key handler to close modals
-     * Finds any modal with class 'fixed' that is not 'hidden' and tries to close it
-     */
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' || event.keyCode === 27) {
-        // Find all modals that are currently visible
-        const visibleModals = Array.from(document.querySelectorAll('.fixed.inset-0'))
-          .filter(modal => !modal.classList.contains('hidden'));
-
-        if (visibleModals.length > 0) {
-          // Get the modal ID and try to call its close function
-          const modal = visibleModals[visibleModals.length - 1]; // Get topmost modal
-          const modalId = modal.id;
-
-          // Try common close function naming patterns
-          const closeFunctionNames = [
-            `close${modalId.charAt(0).toUpperCase() + modalId.slice(1)}`,
-            `close${modalId.replace('Modal', '').charAt(0).toUpperCase() + modalId.replace('Modal', '').slice(1)}Modal`,
-            'closeModal'
-          ];
-
-          for (const fnName of closeFunctionNames) {
-            if (typeof window[fnName] === 'function') {
-              window[fnName]();
-              break;
-            }
-          }
-
-          // Fallback: just hide the modal
-          if (!modal.classList.contains('hidden')) {
-            modal.classList.add('hidden');
-          }
-        }
-      }
-    });
-  </script>
-
-  {% block extra_js %}{% endblock %}
-
-  <script nonce="{{ request.csp_nonce }}">
-  // Emoji map injected server-side - always available synchronously
-  window._customEmojiMap = {{ custom_emoji_map_json|safe }};
-  </script>
-
-  <script nonce="{{ request.csp_nonce }}">
-  /* Global helper: render an avatar img OR a coloured initials fallback.
-     avatarHtml(username, avatarUrl, sizeClass)
-     sizeClass defaults to 'w-10 h-10'. */
+  document.addEventListener('keydown', function(event) {
+    if (event.key !== 'Escape') return;
+    const visible = Array.from(document.querySelectorAll('.fixed.inset-0')).filter(function(modal) { return !modal.classList.contains('hidden'); });
+    const modal = visible[visible.length - 1];
+    if (modal) modal.classList.add('hidden');
+  });
+  window._customEmojiMap = {{ custom_emoji_map_json|default:'{}'|safe }};
   function avatarHtml(username, avatarUrl, sizeClass) {
     sizeClass = sizeClass || 'w-10 h-10';
-    var _esc = function(s) {
-      if (!s) return '';
-      var d = document.createElement('div');
-      d.textContent = s;
-      return d.innerHTML;
-    };
-    if (avatarUrl) {
-      return '<img src="' + _esc(avatarUrl) + '" alt="" class="' + sizeClass + ' rounded-full object-cover flex-shrink-0">';
-    }
-    var palette = [
-      'bg-indigo-500', 'bg-purple-500', 'bg-pink-500',
-      'bg-rose-500',   'bg-orange-500', 'bg-amber-500',
-      'bg-teal-500',   'bg-cyan-500',   'bg-green-500',
-      'bg-sky-500',
-    ];
-    var color = palette[(username || '?').charCodeAt(0) % palette.length];
-    var initials = (username || '?').slice(0, 2).toUpperCase();
-    return '<div class="' + sizeClass + ' ' + color + ' rounded-full flex items-center justify-center flex-shrink-0">'
-         + '<span class="text-white text-xs font-bold">' + _esc(initials) + '</span>'
-         + '</div>';
+    if (avatarUrl) return '<img src="' + escapeHtml(avatarUrl) + '" alt="" class="' + sizeClass + ' rounded-full object-cover flex-shrink-0">';
+    const palette = ['bg-indigo-500','bg-purple-500','bg-pink-500','bg-rose-500','bg-orange-500','bg-amber-500','bg-teal-500','bg-cyan-500','bg-green-500','bg-sky-500'];
+    const safeName = username || '?';
+    const color = palette[safeName.charCodeAt(0) % palette.length];
+    return '<div class="' + sizeClass + ' ' + color + ' rounded-full flex items-center justify-center flex-shrink-0"><span class="text-white text-xs font-bold">' + escapeHtml(safeName.slice(0, 2).toUpperCase()) + '</span></div>';
   }
+  window.avatarHtml = avatarHtml;
   </script>
+  {% block extra_js %}{% endblock %}
 </body>
 </html>

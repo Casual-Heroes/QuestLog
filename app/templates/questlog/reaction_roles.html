@@ -1,9 +1,9 @@
-{% extends "questlog/base_guild.html" %}
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
 
 {% block title %}Reaction Roles - {{ guild.name }}{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 
 <script nonce="{{ request.csp_nonce }}">
 const csrfToken = '{{ csrf_token }}';
@@ -670,4 +670,4 @@ document.addEventListener('DOMContentLoaded', () => {
   ensureResources().then(fetchMenus);
 });
 </script>
-{% endblock guild_content %}
+{% endblock web_content %}

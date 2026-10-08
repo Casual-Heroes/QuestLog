@@ -1,10 +1,10 @@
-{% extends "questlog/base_guild.html" %}
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
 
 {% block title %}{{ guild.name }} - QuestLog Dashboard{% endblock %}
 {% block og_title %}{{ guild.name }} - QuestLog Dashboard{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 
   <!-- Guild Header -->
   <div class="bg-neutral-900 rounded-2xl overflow-hidden border border-neutral-800 mb-8">
@@ -354,7 +354,7 @@
         </div>
       </div>
       <div class="px-6 py-3 bg-neutral-800/50 border-t border-neutral-800">
-        <a href="{% url 'guild_lfg' guild.id %}" class="text-green-400 font-medium text-sm hover:text-green-300 transition">
+        <a href="{% url 'ql_discord_guild_lfg' guild.id %}" class="text-green-400 font-medium text-sm hover:text-green-300 transition">
           Configure <i class="fas fa-arrow-right ml-1"></i>
         </a>
       </div>
@@ -486,4 +486,4 @@
     }
   }
   </script>
-{% endblock guild_content %}
+{% endblock web_content %}

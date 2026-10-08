@@ -1,10 +1,10 @@
-{% extends "questlog/base_guild.html" %}
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
 
 {% block title %}Raffles - {{ guild.name }}{% endblock %}
 {% block og_title %}Raffles - {{ guild.name }}{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 {% include "questlog/partials/custom_select.html" %}
 {% include "questlog/partials/discord_resource_selects.html" %}
 

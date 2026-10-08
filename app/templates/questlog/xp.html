@@ -1,14 +1,15 @@
+{% extends "questlog/discord_dashboard_shell.html" %}
+{% load static %}
+
 <!-- csp-static-style-migration -->
 <style nonce="{{ request.csp_nonce }}">
 [data-csp-style-6e22c58a7a6a] { display: none; }
 </style>
-{% extends "questlog/base_guild.html" %}
-{% load static %}
 
 {% block title %}XP & Leveling - {{ guild.name }}{% endblock %}
 {% block og_title %}XP & Leveling - {{ guild.name }}{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 
 {% include "questlog/partials/custom_select.html" %}
 

@@ -1,9 +1,9 @@
-{% extends "questlog/base_guild.html" %}
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
 
 {% block title %}Audit Logs - {{ guild.name }}{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 
 {% include "questlog/partials/custom_select.html" %}
 
@@ -835,4 +835,4 @@ async function saveAuditSettings() {
   loadAuditChannels();
 })();
 </script>
-{% endblock guild_content %}
+{% endblock web_content %}

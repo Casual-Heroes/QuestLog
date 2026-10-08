@@ -26,6 +26,7 @@ class MyQuestLogRoutingTests(SimpleTestCase):
 
     def test_my_questlog_uses_the_personal_workspace_renderer(self):
         request = self.requests.get('/my-questlog/')
+        request.web_user = SimpleNamespace(id=7)
         expected = HttpResponse('personal workspace')
 
         with patch.object(

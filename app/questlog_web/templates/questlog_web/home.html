@@ -1,5 +1,5 @@
 {% extends "questlog_web/base_web.html" %}
-{% load static %}
+{% load static profile_identity %}
 
 {% block title %}QuestLog Network - Your Gaming Hub{% endblock %}
 
@@ -157,7 +157,7 @@
         <div class="bg-gradient-to-r from-indigo-950/40 to-transparent px-4 pt-4 pb-3 rounded-t-xl">
           <div class="flex gap-3 items-start">
             {% if web_user.avatar_url %}
-            <img src="{{ web_user.avatar_url }}" alt="" class="w-9 h-9 rounded-full object-cover flex-shrink-0 ring-1 ring-indigo-500/30">
+            <img src="{{ web_user.avatar_url }}" alt="" {% profile_avatar_attrs web_user %} class="w-9 h-9 rounded-full object-cover flex-shrink-0">
             {% else %}
             <div class="w-9 h-9 bg-indigo-900/60 rounded-full flex items-center justify-center flex-shrink-0 ring-1 ring-indigo-500/30">
               <span class="text-xs font-bold text-indigo-300">{{ web_user.username|slice:":2"|upper }}</span>
@@ -552,8 +552,8 @@ function renderSuggestedMain(gamers) {
   const pIcons = { PC:'fa-desktop', PS5:'fa-playstation', PS4:'fa-playstation', 'Xbox Series':'fa-xbox', 'Xbox One':'fa-xbox', Switch:'fa-gamepad', Mobile:'fa-mobile-alt', 'Steam Deck':'fa-steam' };
   el.innerHTML = gamers.map(u => {
     const av = u.avatar_url
-      ? `<img src="${esc(u.avatar_url)}" class="w-10 h-10 rounded-xl object-cover flex-shrink-0" alt="">`
-      : `<div class="w-10 h-10 rounded-xl bg-indigo-700 flex items-center justify-center flex-shrink-0 text-xs font-bold text-white">${esc((u.display_name||u.username||'?').slice(0,2).toUpperCase())}</div>`;
+      ? `<img src="${esc(u.avatar_url)}" ${qlAvatarAttrs(u)} class="w-10 h-10 rounded-xl object-cover flex-shrink-0" alt="">`
+      : `<div ${qlAvatarAttrs(u)} class="w-10 h-10 rounded-xl bg-indigo-700 flex items-center justify-center flex-shrink-0 text-xs font-bold text-white">${esc((u.display_name||u.username||'?').slice(0,2).toUpperCase())}</div>`;
     const styles = (Array.isArray(u.playstyle)?u.playstyle:(u.playstyle?[u.playstyle]:[])).slice(0,2)
       .map(s=>`<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] whitespace-nowrap">${esc(s)}</span>`).join('');
     const genres = (u.favorite_genres||[]).slice(0,2)

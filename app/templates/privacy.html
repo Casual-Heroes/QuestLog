@@ -1,98 +1,90 @@
-{% extends "base.html" %}
-{% load static %}
-{% block title %}Privacy Policy | Casual Heroes{% endblock %}
-{% block og_title %}Privacy Policy{% endblock %}
-{% block og_description %}We don't want your data. It's yours. Download it, delete it, check our open source code. No corporate bull.{% endblock %}
-{% block og_image %}https://casual-heroes.com/static/img/siteassets/homepage/CHLogoFinal.png{% endblock %}
-{% block og_url %}https://casual-heroes.com/privacy{% endblock %}
-{% block content %}
-<section class="mt-24 px-6 max-w-4xl mx-auto pb-24">
-  <h1 class="text-4xl font-extrabold text-center mb-4">Privacy Policy</h1>
-  <p class="text-sm text-gray-400 text-center mb-10">Effective Date: April 18, 2025</p>
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Privacy Policy | QuestLog by Casual Heroes{% endblock %}
+{% block og_title %}QuestLog Privacy Policy{% endblock %}
+{% block og_description %}What QuestLog collects, why it is used, what other people can see, and how to export or delete your data.{% endblock %}
+{% block og_url %}https://questlog.casual-heroes.com/privacy/{% endblock %}
 
-  <!-- Intro -->
-  <div class="bg-neutral-900 border border-indigo-700/40 rounded-xl p-6 mb-10">
-    <p class="text-gray-200 leading-relaxed mb-3">
-      We're done with corporate platforms that treat you like the product. At Casual Heroes, we're gamers and people just
-      like you - we built this because we wanted a place that actually gives a damn about the community that uses it.
-    </p>
-    <p class="text-gray-200 leading-relaxed mb-3">
-      So here's our policy, up front and in plain English: <strong class="text-white">we don't want your data. It's yours.</strong>
-      You can download it or delete it any time you want - no hoops, no 30-day waiting periods, no "we'll get to it."
-    </p>
-    <p class="text-gray-200 leading-relaxed">
-      We're also open source. You don't have to take our word for any of this -
-      <a href="https://github.com/casualheroes" target="_blank" rel="noopener noreferrer" class="text-indigo-400 hover:underline">check the code yourself</a>
-      and see exactly how we work.
-    </p>
+{% block web_content %}
+<main class="mx-auto mt-20 max-w-5xl px-5 pb-24 sm:px-6">
+  <header class="rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-950/25 via-neutral-950 to-neutral-950 p-6 sm:p-8">
+    <p class="text-xs font-bold uppercase tracking-[0.16em] text-indigo-400">Privacy at QuestLog</p>
+    <h1 class="mt-2 text-3xl font-black text-white sm:text-4xl">Your data should support your play, not become the product.</h1>
+    <p class="mt-4 max-w-3xl text-sm leading-6 text-gray-300">This policy explains what Casual Heroes collects through QuestLog and related services, why we use it, what can become visible to other people, and the controls available to you.</p>
+    <div class="mt-5 flex flex-wrap gap-2 text-xs">
+      <span class="rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-gray-300">Effective October 4, 2026</span>
+      <span class="rounded-full border border-emerald-700/50 bg-emerald-950/25 px-3 py-1.5 text-emerald-300">We do not sell personal information</span>
+      <span class="rounded-full border border-emerald-700/50 bg-emerald-950/25 px-3 py-1.5 text-emerald-300">No behavioral ad profiles</span>
+    </div>
+  </header>
+
+  <section class="mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/55 p-5 sm:p-6" aria-labelledby="plain-language-summary">
+    <h2 id="plain-language-summary" class="text-lg font-black text-white">The plain-language version</h2>
+    <div class="mt-4 grid gap-3 sm:grid-cols-3">
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/65 p-4"><i class="fas fa-database text-indigo-400" aria-hidden="true"></i><h3 class="mt-3 text-sm font-bold text-white">We collect what features need</h3><p class="mt-2 text-xs leading-5 text-gray-400">An account, the content you save or publish, optional connected accounts, and security or reliability records.</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/65 p-4"><i class="fas fa-eye text-cyan-400" aria-hidden="true"></i><h3 class="mt-3 text-sm font-bold text-white">Visibility follows your choices</h3><p class="mt-2 text-xs leading-5 text-gray-400">Public posts, profiles, groups, Builds, and Journeys can be discovered. Private work is not made public just because you connect another service.</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/65 p-4"><i class="fas fa-sliders text-emerald-400" aria-hidden="true"></i><h3 class="mt-3 text-sm font-bold text-white">You have controls</h3><p class="mt-2 text-xs leading-5 text-gray-400">Update visibility and discovery settings, disconnect services, export account data, or delete your account.</p></div>
+    </div>
+  </section>
+
+  <div class="mt-6 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+    <nav class="h-fit rounded-2xl border border-neutral-800 bg-neutral-900/45 p-4 text-sm lg:sticky lg:top-24" aria-label="Privacy policy sections">
+      <p class="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-gray-500">On this page</p>
+      <ol class="space-y-2 text-gray-400">
+        <li><a class="hover:text-white" href="#scope">1. Scope</a></li><li><a class="hover:text-white" href="#data-we-collect">2. Data we collect</a></li><li><a class="hover:text-white" href="#how-we-use-data">3. How we use it</a></li><li><a class="hover:text-white" href="#visibility">4. Visibility and choices</a></li><li><a class="hover:text-white" href="#sharing">5. Sharing</a></li><li><a class="hover:text-white" href="#cookies">6. Cookies and local data</a></li><li><a class="hover:text-white" href="#retention">7. Retention and deletion</a></li><li><a class="hover:text-white" href="#security">8. Security</a></li><li><a class="hover:text-white" href="#rights">9. Your rights</a></li><li><a class="hover:text-white" href="#children">10. Children</a></li><li><a class="hover:text-white" href="#changes">11. Changes</a></li><li><a class="hover:text-white" href="#contact">12. Contact</a></li>
+      </ol>
+    </nav>
+
+    <article class="space-y-5 text-sm leading-6 text-gray-300">
+      <section id="scope" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/45 p-5 sm:p-6">
+        <h2 class="text-xl font-black text-white"><span class="mr-2 text-indigo-400">01</span>Scope</h2>
+        <p class="mt-3">This policy applies to Casual Heroes websites, QuestLog, QuestLog Bot, community and server dashboards, and related services that link to this page. A game publisher or connected service such as Steam, Discord, Twitch, YouTube, Fluxer, Stripe, or another platform has its own privacy terms for data it handles.</p>
+      </section>
+
+      <section id="data-we-collect" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/45 p-5 sm:p-6">
+        <h2 class="text-xl font-black text-white"><span class="mr-2 text-indigo-400">02</span>Data we collect</h2>
+        <div class="mt-4 space-y-4">
+          <div><h3 class="font-bold text-white">Account and profile</h3><p class="mt-1 text-gray-400">Username, display name, optional email, password hash, avatar, banner, bio, preferences, account dates, progression, and account or moderation status. We do not store your password in plain text.</p></div>
+          <div><h3 class="font-bold text-white">Your QuestLog activity</h3><p class="mt-1 text-gray-400">Games and play status, Builds, Journeys, objectives, progress, groups and schedules, community memberships, posts, comments, reactions, follows, blocks, uploaded media, notifications, creator activity, and other records you choose to create.</p></div>
+          <div><h3 class="font-bold text-white">Connected accounts and game services</h3><p class="mt-1 text-gray-400">Identifiers, usernames, profile details, game libraries, play activity, achievements, streams, or channel details supplied by a service you connect. What we receive depends on the connection and the permissions or tracking options you enable.</p></div>
+          <div><h3 class="font-bold text-white">QuestLog Bot and connected communities</h3><p class="mt-1 text-gray-400">Server and channel identifiers, membership and role information, configuration, LFG delivery records, moderation or verification records, and eligible activity events needed by enabled features such as XP, levels, roles, live alerts, or community operations. Server owners choose which optional modules to configure, subject to platform permissions.</p></div>
+          <div><h3 class="font-bold text-white">Messages</h3><p class="mt-1 text-gray-400">Direct messaging is limited to mutual follows. Standard messages are encrypted at rest and can be decrypted by the service to deliver them. If you enable end-to-end encryption for a conversation, QuestLog stores ciphertext and cannot read that message content. Encrypted key-recovery material may be stored so you can restore access with your recovery phrase.</p></div>
+          <div><h3 class="font-bold text-white">Payments</h3><p class="mt-1 text-gray-400">Stripe processes subscription payments. QuestLog stores related customer, subscription, entitlement, and transaction-status records, but does not receive or store your full card number.</p></div>
+          <div><h3 class="font-bold text-white">Technical, safety, and reliability data</h3><p class="mt-1 text-gray-400">Session and request information, IP address or a protected derivative where needed, browser and device details, error records, rate-limit events, security events, audit records, and support communications. We use these records to operate, troubleshoot, secure, and prevent abuse of the service.</p></div>
+        </div>
+      </section>
+
+      <section id="how-we-use-data" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/45 p-5 sm:p-6">
+        <h2 class="text-xl font-black text-white"><span class="mr-2 text-indigo-400">03</span>How we use data</h2>
+        <ul class="mt-3 list-disc space-y-2 pl-5 text-gray-400"><li>Provide accounts, profiles, game tools, Builds, Journeys, groups, communities, messaging, bot functions, subscriptions, and support.</li><li>Sync features you intentionally connect and deliver content to destinations you select.</li><li>Personalize discovery and recommendations using your games, communities, preferences, and activity.</li><li>Moderate communities, enforce rules, prevent fraud or abuse, and protect people and infrastructure.</li><li>Diagnose errors, measure service health, improve usability, and develop features.</li><li>Meet legal obligations and respond to valid legal requests.</li></ul>
+        <div class="mt-4 rounded-xl border border-emerald-700/35 bg-emerald-950/20 p-4 text-emerald-100"><strong>Our commitment:</strong> we do not sell or rent personal information, build behavioral advertising profiles, or use your private messages or private QuestLog work to train AI models.</div>
+      </section>
+
+      <section id="visibility" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/45 p-5 sm:p-6">
+        <h2 class="text-xl font-black text-white"><span class="mr-2 text-indigo-400">04</span>Visibility and your choices</h2>
+        <ul class="mt-3 list-disc space-y-2 pl-5 text-gray-400"><li>Profile, discovery, activity, connected-account, and messaging settings control eligible uses of your account.</li><li>Posts and community wall content are intended for the selected audience. A wall post may also appear as a feed preview with its media and a link back to the community.</li><li>Builds and Journeys have their own visibility. Connecting one to another does not automatically publish private work.</li><li>LFG groups expose the details needed for discovery and joining. Broadcasting a group to a home community or the wider QuestLog Network is a separate choice.</li><li>Disconnecting an account stops future optional syncing, but does not automatically erase records already imported or content you already published.</li></ul>
+        <a href="/profile/#edit" class="mt-5 inline-flex rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-500">Open Privacy Settings</a>
+      </section>
+
+      <section id="sharing" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/45 p-5 sm:p-6">
+        <h2 class="text-xl font-black text-white"><span class="mr-2 text-indigo-400">05</span>When data is shared</h2>
+        <p class="mt-3 text-gray-400">We share data only as needed for the service or as directed by you:</p>
+        <ul class="mt-3 list-disc space-y-2 pl-5 text-gray-400"><li>With other members or the public when you publish, join a visible group, appear in discovery, or use a community feature.</li><li>With a connected platform when you request a sync, login, broadcast, bot action, payment, or other integration.</li><li>With infrastructure and service providers that host, protect, monitor, deliver, or process parts of QuestLog, subject to their role and safeguards.</li><li>When reasonably necessary to comply with law, protect rights or safety, investigate abuse, or respond to a valid legal process.</li><li>As part of a reorganization or transfer of the service, with appropriate notice and protections where required.</li></ul>
+      </section>
+
+      <section id="cookies" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/45 p-5 sm:p-6"><h2 class="text-xl font-black text-white"><span class="mr-2 text-indigo-400">06</span>Cookies and local device data</h2><p class="mt-3 text-gray-400">QuestLog uses cookies and similar browser storage for sign-in sessions, security, preferences, and feature state. Some guest Journeys or Builds may be saved on your device until you sign in or import them. Clearing browser data can remove device-only records. We do not use this storage to create advertising profiles.</p></section>
+
+      <section id="retention" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/45 p-5 sm:p-6"><h2 class="text-xl font-black text-white"><span class="mr-2 text-indigo-400">07</span>Retention and deletion</h2><p class="mt-3 text-gray-400">We keep data while your account or an enabled feature needs it, and for limited periods needed for security, fraud prevention, dispute resolution, accounting, legal obligations, or reliable backups. Retention varies by record type.</p><p class="mt-3 text-gray-400">The account deletion control permanently removes the primary account and associated QuestLog content handled by that workflow. Some records may remain temporarily in protected backups or where retention is legally required. Content copied to an external service, quoted by another person, or delivered through an integration may remain under that service’s controls.</p></section>
+
+      <section id="security" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/45 p-5 sm:p-6"><h2 class="text-xl font-black text-white"><span class="mr-2 text-indigo-400">08</span>Security</h2><p class="mt-3 text-gray-400">We use safeguards appropriate to the data and service, including hashed passwords, encrypted connections, access controls, rate limits, audit records, and encryption for supported sensitive records. No internet service can guarantee perfect security.</p><p class="mt-3 text-gray-400">If you find a vulnerability, do not post it publicly. Email <a class="font-semibold text-indigo-400 hover:text-indigo-300" href="mailto:security@casual-heroes.com">security@casual-heroes.com</a>. Researchers recognized with their consent appear in our <a class="font-semibold text-indigo-400 hover:text-indigo-300" href="{% url 'security_hof' %}">Security Hall of Fame</a>.</p></section>
+
+      <section id="rights" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/45 p-5 sm:p-6"><h2 class="text-xl font-black text-white"><span class="mr-2 text-indigo-400">09</span>Your rights and controls</h2><p class="mt-3 text-gray-400">Depending on where you live, you may have rights to know, access, correct, export, delete, restrict, or object to certain processing of personal data, and to appeal or complain to a privacy authority. We will not discriminate against you for exercising an applicable privacy right.</p><ul class="mt-3 list-disc space-y-2 pl-5 text-gray-400"><li>Review and correct profile information or change privacy preferences in your profile settings.</li><li>Download the available machine-readable account export from your privacy settings.</li><li>Delete your account through the authenticated account-deletion control.</li><li>Email us if the self-service tools do not cover your request. We may need to verify your identity before acting.</li></ul><p class="mt-3 text-gray-400">Some rights have legal exceptions. We will explain when a request cannot be completed as submitted.</p></section>
+
+      <section id="children" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/45 p-5 sm:p-6"><h2 class="text-xl font-black text-white"><span class="mr-2 text-indigo-400">10</span>Children</h2><p class="mt-3 text-gray-400">QuestLog is not intended for children under 13 without verifiable parental consent. If we learn that an under-13 account was created without the required consent, we will take steps to remove the account and its personal data. Parents or guardians can contact us at the address below.</p></section>
+
+      <section id="changes" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/45 p-5 sm:p-6"><h2 class="text-xl font-black text-white"><span class="mr-2 text-indigo-400">11</span>Changes to this policy</h2><p class="mt-3 text-gray-400">We will update the effective date when this policy changes. If a change materially affects how we use personal data, we will provide additional notice through the site, account communication, or another appropriate channel before the change takes effect where required.</p></section>
+
+      <section id="contact" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/45 p-5 sm:p-6"><h2 class="text-xl font-black text-white"><span class="mr-2 text-indigo-400">12</span>Contact</h2><p class="mt-3 text-gray-400">For privacy questions or requests, email <a class="font-semibold text-indigo-400 hover:text-indigo-300" href="mailto:privacy@casual-heroes.com">privacy@casual-heroes.com</a>. For security reports, email <a class="font-semibold text-indigo-400 hover:text-indigo-300" href="mailto:security@casual-heroes.com">security@casual-heroes.com</a>.</p></section>
+    </article>
   </div>
-
-  <h2 class="text-xl font-bold mt-10 mb-2 text-white">1. What We Collect</h2>
-  <p class="text-gray-400 text-sm mb-3">Only what we actually need to run the platform - nothing more.</p>
-  <ul class="list-disc list-inside space-y-1 text-gray-300">
-    <li><strong class="text-white">Account Info:</strong> Username, email (optional), Discord ID, IP address, password (hashed - we never see the plain text)</li>
-    <li><strong class="text-white">Hosting Data:</strong> Server names, configuration, player activity, usage patterns - so your servers actually work</li>
-    <li><strong class="text-white">Site Usage:</strong> Basic access logs for security and abuse prevention, deleted after 30 days. No behavioral tracking. No ad profiles.</li>
-  </ul>
-
-  <h2 class="text-xl font-bold mt-10 mb-2 text-white">2. How We Use Your Information</h2>
-  <ul class="list-disc list-inside space-y-1 text-gray-300">
-    <li>To create and manage your account</li>
-    <li>To keep the servers running, catch abuse, and fix things when they break</li>
-    <li>To respond to support requests</li>
-    <li>To make the platform better - not to sell you things</li>
-  </ul>
-
-  <h2 class="text-xl font-bold mt-10 mb-2 text-white">3. What We Will <em>Never</em> Do</h2>
-  <p class="text-gray-400 text-sm mb-3">This is the part that actually matters. Full stop, no asterisks:</p>
-  <ul class="list-disc list-inside space-y-1 text-red-400">
-    <li>Sell or rent your data to anyone, ever</li>
-    <li>Share identifiable data with advertisers</li>
-    <li>Use your data to target ads or build behavioral profiles</li>
-    <li>Train AI models on your content, posts, or messages</li>
-    <li>Read your private messages unless you report abuse or we're legally compelled to</li>
-  </ul>
-
-  <h2 class="text-xl font-bold mt-10 mb-2 text-white">4. Data Sharing &amp; Legal Disclosure</h2>
-  <p class="text-gray-300 mb-2">We only share data when we have no choice:</p>
-  <ul class="list-disc list-inside space-y-1 text-gray-300">
-    <li>With core infrastructure providers (payment processing, DDoS protection via Cloudflare) under strict agreements</li>
-    <li>If required by law, court order, or legal investigation - and we'll tell you if we legally can</li>
-  </ul>
-
-  <h2 class="text-xl font-bold mt-10 mb-2 text-white">5. Security &amp; Storage</h2>
-  <ul class="list-disc list-inside space-y-1 text-gray-300">
-    <li>All passwords are hashed and salted - we cannot see them even if we wanted to</li>
-    <li>All server-to-server traffic is encrypted in transit</li>
-    <li>Data at rest is encrypted (database, backups, config files)</li>
-    <li>Only verified staff can access admin systems</li>
-  </ul>
-  <p class="text-gray-400 text-sm mt-2">No system is perfectly secure. We run regular audits, maintain firewall rules, and take security seriously. If there's ever a breach that affects you, we'll tell you immediately.</p>
-
-  <h2 class="text-xl font-bold mt-10 mb-2 text-white">6. Discord &amp; Bot Data</h2>
-  <p class="text-gray-300">We collect your Discord username, server ID, and relevant activity (joining/leaving, game roles) only to power bot features and game server syncing. This data stays inside Casual Heroes and is never used for marketing or shared with third parties.</p>
-
-  <h2 class="text-xl font-bold mt-10 mb-2 text-white">7. Your Rights</h2>
-  <p class="text-gray-400 text-sm mb-3">You own your data. Here's what that means in practice:</p>
-  <ul class="list-disc list-inside space-y-1 text-gray-300">
-    <li><strong class="text-white">Download it</strong> - One click is all it takes to do a full export of your data at any time</li>
-    <li><strong class="text-white">Delete it</strong> - One click is all it takes to delete all your data from our servers. You can email us for confirmation. </li>
-    <li><strong class="text-white">Opt out</strong> - of any analytics tracking we ever add</li>
-  </ul>
-  <p class="text-gray-300 mt-3">Email <a class="text-indigo-400 hover:underline" href="mailto:privacy@casual-heroes.com">privacy@casual-heroes.com</a> to make any of these requests. We respond within 30 days, usually faster.</p>
-
-  <h2 class="text-xl font-bold mt-10 mb-2 text-white">8. Policy Updates</h2>
-  <p class="text-gray-300">If something meaningful changes, we'll tell you - via email or a site banner - before it takes effect, not buried in a changelog nobody reads.</p>
-
-  <h2 class="text-xl font-bold mt-10 mb-2 text-white">9. Contact Us</h2>
-  <p class="text-gray-300 mb-2">Questions, requests, or just want to tell us we're wrong about something? Get in touch:</p>
-  <ul class="list-disc list-inside space-y-1 text-gray-300">
-    <li>Email: <a class="text-indigo-400 hover:underline" href="mailto:privacy@casual-heroes.com">privacy@casual-heroes.com</a></li>
-    <li>Fluxer: <a class="text-indigo-400 hover:underline" href="https://fluxer.gg/zplS0MwI" target="_blank" rel="noopener noreferrer">fluxer.gg/zplS0MwI</a></li>
-  </ul>
-
-  <hr class="border-neutral-800 mt-12 mb-8">
-  <p class="text-gray-600 text-xs text-center">Built by gamers. For gamers. We are not the product.</p>
-
-</section>
+</main>
 {% endblock %}

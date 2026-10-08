@@ -30,7 +30,7 @@ Everything you need to know to get the most out of QuestLog Bot on your Discord 
 
 ### Add the Bot
 
-1. Click **[Add to Discord](https://discord.com/oauth2/authorize?client_id=YOUR_ID&scope=bot+applications.commands&permissions=8)**
+1. Click **[Add to Discord](https://discord.com/oauth2/authorize?client_id=1442643999713394831&scope=bot+applications.commands&permissions=1426197966070)**
 2. Select your server and approve the permissions
 3. Run `/questlog sync` once to register all slash commands in your server
 
@@ -42,7 +42,8 @@ Go to **[casual-heroes.com/ql/dashboard/discord/](https://casual-heroes.com/ql/d
 
 | Permission | Used for |
 |---|---|
-| Administrator | Full feature access (recommended) |
+| Named permissions | Standard installation (recommended) |
+| Administrator | Optional full channel coverage; bypasses channel overwrites and increases risk |
 | Manage Roles | Auto-roles, level roles, verification, reaction roles |
 | Manage Channels | Channel management, stat trackers |
 | Kick/Ban Members | Moderation commands |
@@ -52,6 +53,13 @@ Go to **[casual-heroes.com/ql/dashboard/discord/](https://casual-heroes.com/ql/d
 | Read Message History | Audit logging, moderation |
 | Add Reactions | Reaction role setup |
 | Use Application Commands | Slash commands |
+
+The standard installation cannot bypass private-channel overwrites. If a guild
+owner intentionally wants QuestLog to cover every current and future channel
+without configuring channel access individually, they can use the
+**[optional full-coverage Administrator install](https://discord.com/oauth2/authorize?client_id=1442643999713394831&scope=bot+applications.commands&permissions=8)**.
+Administrator is not required by a specific API operation and does not bypass
+Discord's role hierarchy; keep the QuestLog role below human administrator roles.
 
 ---
 

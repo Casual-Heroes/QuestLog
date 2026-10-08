@@ -9,7 +9,10 @@ from django.test import RequestFactory, SimpleTestCase
 class PrimaryNavigationHubTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
-        self.user = SimpleNamespace(is_admin=False, is_mod=False)
+        self.user = SimpleNamespace(
+            is_admin=False, is_mod=False, is_vip=False,
+            is_banned=False, is_disabled=False,
+        )
 
     def render_navigation(self, active_page='discover'):
         request = self.factory.get('/discover/')
@@ -23,117 +26,92 @@ class PrimaryNavigationHubTests(SimpleTestCase):
             },
         )
 
-    def test_each_game_hub_is_an_accessible_disclosure(self):
+    def test_game_hubs_and_community_are_accessible_disclosures(self):
         html = self.render_navigation()
-        self.assertEqual(html.count('data-ql-disclosure>'), 3)
-        self.assertEqual(html.count('data-ql-disclosure-trigger'), 3)
-        self.assertEqual(html.count('data-ql-disclosure-panel'), 3)
-        for hub in ('soulslike', 'ffxiv', 'survival'):
-            self.assertIn(f'id="game-hub-{hub}-trigger"', html)
-            self.assertIn(
-                f'aria-controls="game-hub-{hub}-panel"',
-                html,
-            )
-            self.assertIn(f'id="game-hub-{hub}-panel"', html)
-            self.assertIn(
-                f'aria-labelledby="game-hub-{hub}-trigger"',
-                html,
-            )
+        self.assertEqual(html.count('data-ql-disclosure>'), 2)
+        self.assertEqual(html.count('data-ql-disclosure-trigger'), 2)
+        self.assertEqual(html.count('data-ql-disclosure-panel'), 2)
+        for key in ('game_hubs', 'community'):
+            self.assertIn(f'id="primary-{key}-trigger"', html)
+            self.assertIn(f'aria-controls="primary-{key}-panel"', html)
+            self.assertIn(f'id="primary-{key}-panel"', html)
 
-    def test_personal_soulslike_links_remain_only_in_my_questlog(self):
+    def test_navigation_has_six_primary_player_decisions(self):
         html = self.render_navigation()
-        self.assertEqual(html.count('href="/soulslike/runs/"'), 1)
-        self.assertEqual(html.count('href="/soulslike/my-builds/"'), 1)
-        self.assertEqual(html.count('>My Journeys</span>'), 1)
-        self.assertEqual(html.count('>My Builds</span>'), 1)
-
-    def test_soulslike_disclosure_contains_public_tools(self):
-        html = self.render_navigation()
-        for path in (
-            '/soulslike/',
-            '/soulslike/builder/',
-            '/soulslike/builds/',
-            '/soulslike/community-runs/',
-            '/soulslike/guides/',
-            '/soulslike/leaderboards/',
-            '/soulslike/tracker/',
+        for label in (
+            'My QuestLog', 'Builds', 'Journeys', 'Game Hubs', 'Community',
+            'Profile',
         ):
-            self.assertIn(f'href="{path}"', html)
+            self.assertEqual(html.count(f'<span>{label}</span>'), 1)
 
-    def test_ffxiv_disclosure_contains_every_tools_hub_destination(self):
+    def test_deep_game_tools_move_inside_hubs(self):
         html = self.render_navigation()
-        for path in (
-            '/ffxiv/',
-            '/ffxiv/apply/',
-            '/ffxiv/tools/',
-            '/ffxiv/tools/collection/',
-            '/ffxiv/tools/deep-dungeon/',
-            '/ffxiv/tools/fc/',
-            '/ffxiv/tools/field-ops/',
-            '/ffxiv/tools/gathering/',
-            '/ffxiv/tools/housing/',
-            '/ffxiv/tools/hunt-board/',
-            '/ffxiv/tools/job-guides/',
-            '/ffxiv/tools/market-board/',
-            '/ffxiv/tools/ocean-fishing/',
-            '/ffxiv/tools/resets/',
-            '/ffxiv/tools/triple-triad/',
-        ):
-            self.assertIn(f'href="{path}"', html)
-
-    def test_survival_disclosure_contains_hub_servers_and_game_hubs(self):
-        html = self.render_navigation()
+        self.assertIn('href="/game-hubs/"', html)
+        self.assertIn('fa-gamepad', html)
+        self.assertNotIn('fa-grid-2', html)
+        self.assertIn('href="/soulslike/"', html)
+        self.assertIn('href="/ffxiv/tools/"', html)
         self.assertIn('href="/survival/"', html)
-        self.assertIn('href="/hosted-games/"', html)
-        self.assertIn('href="/survival/palworld/"', html)
+        self.assertNotIn('/ffxiv/tools/housing/', html)
+        self.assertNotIn('/soulslike/tracker/', html)
+        self.assertNotIn('/survival/palworld/', html)
 
-    def test_active_hub_opens_while_other_hubs_stay_collapsed(self):
-        html = self.render_navigation(active_page='ffxiv_housing')
+    def test_active_game_page_opens_game_hubs(self):
+        html = self.render_navigation(active_page='ffxiv_tools')
         self.assertRegex(
             html,
-            r'id="game-hub-ffxiv-trigger"[\s\S]+?aria-expanded="true"',
+            r'id="primary-game_hubs-trigger"[\s\S]+?aria-expanded="true"',
         )
         self.assertNotRegex(
             html,
-            r'id="game-hub-ffxiv-panel"[^>]*class="hidden ',
-        )
-        self.assertRegex(
-            html,
-            r'id="game-hub-soulslike-trigger"[\s\S]+?'
-            r'aria-expanded="false"',
-        )
-        self.assertRegex(
-            html,
-            r'id="game-hub-soulslike-panel"[^>]*class="hidden ',
+            r'id="primary-game_hubs-panel"[^>]*class="hidden ',
         )
 
     def test_navigation_does_not_add_inline_event_handlers(self):
         html = self.render_navigation()
         self.assertIsNone(re.search(r'\son(?:click|change|keydown)=', html))
 
-    def test_community_is_first_group_and_my_questlog_is_last_group(self):
+    def test_primary_order_starts_with_resume_and_ends_with_identity(self):
         html = self.render_navigation()
-        community = html.index('>Community</p>')
-        game_hubs = html.index('>Game Hubs</p>')
-        my_questlog = html.index('>My QuestLog</p>')
-        self.assertLess(community, game_hubs)
-        self.assertLess(game_hubs, my_questlog)
+        positions = [html.index(f'<span>{label}</span>') for label in (
+            'My QuestLog', 'Builds', 'Journeys', 'Game Hubs', 'Community',
+            'Profile',
+        )]
+        self.assertEqual(positions, sorted(positions))
 
-    def test_community_navigation_includes_network_leaderboard(self):
-        html = self.render_navigation(active_page='leaderboard')
-        self.assertIn('href="/leaderboard/"', html)
-        self.assertIn('>Leaderboards</span>', html)
-
-    def test_getting_started_is_a_top_level_mobile_navigation_item(self):
-        html = self.render_navigation(active_page='getting_started')
-        home_position = html.index('>My QuestLog</span>')
-        getting_started_position = html.index('>Getting Started</span>')
-        community_position = html.index('>Community</p>')
-
-        self.assertLess(home_position, getting_started_position)
-        self.assertLess(getting_started_position, community_position)
-        self.assertIn('href="/getting-started/"', html)
+    def test_builds_is_a_direct_destination_before_journeys(self):
+        html = self.render_navigation(active_page='sl_my_builds')
+        self.assertIn('href="/soulslike/my-builds/"', html)
+        self.assertLess(
+            html.index('<span>Builds</span>'),
+            html.index('<span>Journeys</span>'),
+        )
         self.assertIn('aria-current="page"', html)
+
+    def test_help_and_updates_are_utility_links(self):
+        html = self.render_navigation()
+        self.assertIn('href="/getting-started/"', html)
+        self.assertIn('href="/whats-new/"', html)
+        self.assertIn('href="/aboutus/"', html)
+        self.assertIn('<span>About QuestLog</span>', html)
+        self.assertNotIn('href="/leaderboard/"', html)
+
+    def test_play_together_is_one_community_destination(self):
+        html = self.render_navigation(active_page='gamers')
+        self.assertEqual(html.count('<span>Play Together</span>'), 1)
+        self.assertNotIn('<span>Players</span>', html)
+        self.assertRegex(
+            html,
+            r'id="primary-community-trigger"[\s\S]+?aria-expanded="true"',
+        )
+
+    def test_labs_is_one_conditional_destination(self):
+        self.assertNotIn('QuestLog Labs', self.render_navigation())
+        self.user.is_vip = True
+        html = self.render_navigation()
+        self.assertEqual(html.count('href="/labs/"'), 1)
+        self.assertNotIn('href="/creatoros/"', html)
+        self.assertNotIn('href="/learningos/"', html)
 
 
 class DesktopHeaderNavigationTests(SimpleTestCase):
@@ -156,6 +134,45 @@ class DesktopHeaderNavigationTests(SimpleTestCase):
         ).read_text(encoding='utf-8')
         self.assertIn("questlog_web_getting_started", navigation)
         self.assertEqual(navigation.count("questlog_web_getting_started"), 1)
+
+    def test_desktop_density_uses_responsive_root_adjustments(self):
+        self.assertIn('@media (min-width: 1024px)', self.template)
+        self.assertRegex(
+            self.template,
+            r'@media \(min-width: 1024px\)\s*\{\s*html\s*\{\s*'
+            r'font-size:\s*93%;',
+        )
+        self.assertNotIn('font-size: 96%;', self.template)
+        self.assertNotIn('font-size: 91%;', self.template)
+        self.assertIn('body { font-size: 16px; line-height: 24px; }', self.template)
+        self.assertIn('.text-sm { font-size: 14px; line-height: 20px; }', self.template)
+        self.assertIn('.leading-6 { line-height: 24px; }', self.template)
+        self.assertNotIn('zoom:', self.template)
+        self.assertNotIn('transform: scale(0.', self.template)
+
+    def test_sidebar_navigation_labels_are_larger_than_metadata(self):
+        navigation = (
+            Path(__file__).resolve().parent
+            / 'questlog_web/templates/questlog_web/partials/'
+            / 'web_primary_navigation.html'
+        ).read_text(encoding='utf-8')
+        self.assertGreaterEqual(navigation.count('text-[15px]'), 4)
+        self.assertIn('text-[13px] leading-5', navigation)
+        self.assertIn('text-[11px] font-bold uppercase', navigation)
+
+    def test_labs_products_are_not_promoted_from_public_surfaces(self):
+        template_root = (
+            Path(__file__).resolve().parent
+            / 'questlog_web/templates/questlog_web'
+        )
+        creators = (template_root / 'creators.html').read_text(encoding='utf-8')
+        legacy_sidebar = (
+            template_root / 'partials/web_sidebar.html'
+        ).read_text(encoding='utf-8')
+        for source in (creators, legacy_sidebar):
+            self.assertNotIn('questlog_web_learning_os', source)
+            self.assertNotIn('questlog_web_creator_os', source)
+            self.assertNotIn('Open LearningOS', source)
 
 
 class FeedCreateExperienceTests(SimpleTestCase):
@@ -237,3 +254,39 @@ class FeedCreateExperienceTests(SimpleTestCase):
             'data-csp-click="toggleGameSearch()"',
             template,
         )
+
+    def test_feed_composer_initializes_after_late_script_execution(self):
+        template = self.feed_template()
+        self.assertIn("if (document.readyState === 'loading')", template)
+        self.assertIn(
+            "document.addEventListener('DOMContentLoaded', "
+            "initializeFeedPage, {once: true})",
+            template,
+        )
+        self.assertIn('else {\n  initializeFeedPage();\n}', template)
+
+    def test_feed_format_controls_use_touch_safe_click_events(self):
+        template = self.feed_template()
+        start = template.index(
+            "composer.querySelectorAll('[data-feed-format]')"
+        )
+        end = template.index("const imageInput", start)
+        binding = template[start:end]
+        self.assertIn("button.addEventListener('click'", binding)
+        self.assertNotIn("button.addEventListener('mousedown'", binding)
+
+    def test_global_composer_format_controls_use_touch_safe_click_events(self):
+        script = (
+            Path(__file__).resolve().parent
+            / 'questlog_web/static/questlog_web/global_create.js'
+        ).read_text(encoding='utf-8')
+        start = script.index(
+            "document.querySelectorAll('[data-global-format]')"
+        )
+        end = script.index(
+            "document.getElementById('questlog-global-clear-game')",
+            start,
+        )
+        binding = script[start:end]
+        self.assertIn("button.addEventListener('click'", binding)
+        self.assertNotIn("button.addEventListener('mousedown'", binding)

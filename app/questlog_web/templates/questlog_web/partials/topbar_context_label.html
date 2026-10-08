@@ -9,7 +9,7 @@
 {% elif active_page == 'community_register' %}Register a Community
 {% elif active_page == 'creators' or active_page == 'featured_creators' %}Featured Creators
 {% elif active_page == 'creator_register' %}Creator Profile
-{% elif active_page == 'gamers' %}Find Gamers
+{% elif active_page == 'gamers' %}Play Together · Players
 {% elif active_page == 'steamquest' %}What to Play?
 {% elif active_page == 'articles' or active_page == 'rss' %}Gaming News
 {% elif active_page == 'blog' %}Blog
@@ -38,10 +38,10 @@
 {% elif active_page == 'content' %}QuestLog Content
 {% elif active_page == 'bot_fluxer' %}Fluxer Bot
 {% elif active_page == 'bot_discord' or active_page == 'bot_dashboard' %}Discord Bot
-{% elif active_page == 'lfg_create' %}Create Group
-{% elif active_page == 'lfg_my_groups' %}My Groups
-{% elif active_page == 'lfg_browse' or active_page == 'lfg_browser' or active_page == 'lfg' %}Find Groups
-{% elif active_page == 'lfg_calendar' %}LFG Calendar
+{% elif active_page == 'lfg_create' %}Play Together · Start a Group
+{% elif active_page == 'lfg_my_groups' %}Play Together · My Activity
+{% elif active_page == 'lfg_browse' or active_page == 'lfg_browser' or active_page == 'lfg' %}Play Together · Groups
+{% elif active_page == 'lfg_calendar' %}Play Together · Schedule
 {% elif active_page == 'shop' or active_page == 'hero' %}Hero Shop
 {% elif active_page == 'giveaways' %}Giveaways
 {% elif active_page == 'legacy' %}Legacy Rank
@@ -131,7 +131,10 @@
 {% elif active_page == 'soulslike_guides' %}SoulsLike Guides
 {% elif active_page == 'soulslike_tracker' or active_page == 'soulslike_listener' %}SoulsLike Tracker
 {% elif active_page == 'sl_checklist' %}SoulsLike Checklist
+{% elif active_page == 'stream_arena_play' %}Stream Arena
+{% elif active_page == 'stream_arena_control' %}Stream Arena Control
+{% elif active_page == 'stream_arena_loadout' %}My Arena Loadout
 {% elif active_page == 'stream_panel' %}Stream Panel
 {% elif active_page == 'synapse' %}Synapse
-{% elif active_page %}{{ active_page|title }}
+{% elif active_page %}QuestLog
 {% else %}QuestLog{% endif %}

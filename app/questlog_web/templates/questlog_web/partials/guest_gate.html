@@ -6,22 +6,14 @@ gate_context options: soulslike | ffxiv | discover | community_runs | builds
 {% endcomment %}
 {% if not web_user %}
 {% if gate_context == "soulslike" or gate_context == "builds" %}
-<aside class="my-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-700 bg-neutral-900/70 px-4 py-3" aria-label="Guest access">
-  <div class="min-w-[240px] flex-1">
-    <p class="text-sm font-bold text-white">
-      <i class="fas fa-unlock mr-2 text-emerald-400" aria-hidden="true"></i>No account required
-    </p>
-    <p class="mt-1 text-xs leading-5 text-gray-400">
-      {% if gate_context == "builds" %}
-      Plan builds and compare weapons or bosses freely. Sign in only when you want to save across devices, share, or track a playthrough.
-      {% else %}
-      Browse game data, plan a build, and compare boss matchups freely. Sign in only for saved progress and community features.
-      {% endif %}
-    </p>
-  </div>
+<aside class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] leading-4 text-gray-500" aria-label="Guest access">
+  <p class="min-w-0">
+    <strong class="mr-1 text-gray-300"><i class="fas fa-unlock mr-1 text-emerald-500" aria-hidden="true"></i>No account required.</strong>
+    {% if gate_context == "builds" %}Builds stay on this device; back them up before clearing browser data.{% else %}Browse data, plan builds, and compare bosses freely.{% endif %}
+  </p>
   <a href="/ql/login/{% if request.path %}?next={{ request.path|urlencode }}{% endif %}"
-     class="shrink-0 rounded-lg border border-neutral-600 px-3 py-2 text-xs font-bold text-gray-300 transition hover:border-emerald-500 hover:text-white">
-    Sign in to save
+     class="font-semibold text-gray-400 underline decoration-neutral-700 underline-offset-2 transition hover:text-white">
+    Sign in for account features
   </a>
 </aside>
 {% else %}

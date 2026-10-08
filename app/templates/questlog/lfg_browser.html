@@ -1,9 +1,9 @@
-{% extends "questlog/base_guild.html" %}
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
 
 {% block title %}Find Groups - {{ guild.name }}{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 {% include 'questlog/partials/custom_select.html' %}
 
 <!-- Safely inject games data using json_script to prevent JSON injection -->
@@ -185,7 +185,7 @@
               Post to QuestLog Network
               <span class="text-xs bg-yellow-600/30 text-yellow-400 border border-yellow-700/50 px-2 py-0.5 rounded-full font-normal">Cross-server</span>
             </div>
-            <p class="text-xs text-gray-400 mt-0.5">Broadcasts to all QuestLog Network servers and creates a post at casual-heroes.comlfg/. Requires a linked QuestLog account.</p>
+            <p class="text-xs text-gray-400 mt-0.5">Broadcasts to all QuestLog Network servers and creates a post at casual-heroes.com/lfg/. Requires a linked QuestLog account.</p>
           </div>
         </label>
       </div>
@@ -538,7 +538,7 @@
             <p class="text-lg mb-2">No groups found</p>
             <p class="text-sm text-gray-400 mb-4">Configure games in LFG Settings to enable group creation</p>
             <div class="flex gap-3 justify-center">
-              <a href="{% url 'guild_lfg' guild.id %}" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium text-sm">
+              <a href="{% url 'ql_discord_guild_lfg' guild.id %}" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium text-sm">
                 <i class="fas fa-cog mr-2"></i>LFG Settings
               </a>
               <button data-csp-click="openCreateGroupModal()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium text-sm">

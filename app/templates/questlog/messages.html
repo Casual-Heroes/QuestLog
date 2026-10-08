@@ -1,9 +1,9 @@
-{% extends "questlog/base_guild.html" %}
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
 
 {% block title %}Message System - {{ guild.name }}{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 <script nonce="{{ request.csp_nonce }}">
   const CSRF_TOKEN = '{{ csrf_token }}';
   // Global helper so discord_resource_selects can use it

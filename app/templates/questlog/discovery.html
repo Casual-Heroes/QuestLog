@@ -1,4 +1,4 @@
-{% extends "questlog/base_guild.html" %}
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
 
 {% block title %}Discovery - {{ guild.name }}{% endblock %}
@@ -7,7 +7,7 @@
 {% block og_description %}Manage creator and game discovery settings for {{ guild.name }}. Powered by Casual Heroes.{% endblock %}
 {% block og_url %}https://dashboard.casual-heroes.com/questlog/guild/{{ guild.guild_id }}/discovery/{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 
 {% include "questlog/partials/custom_select.html" %}
   <!-- Header -->
@@ -1320,4 +1320,4 @@ window.addEventListener('hashchange', function() {
   }
 });
 </script>
-{% endblock guild_content %}
+{% endblock web_content %}

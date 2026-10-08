@@ -1,6 +1,13 @@
 """Shared game artwork URL helpers for IGDB and Steam-backed surfaces."""
 
+import os
+import re
+import tempfile
 from urllib.parse import urlencode, urlparse
+
+import requests
+from django.conf import settings
+from PIL import Image
 
 
 TRUSTED_GAME_ARTWORK_HOSTS = {
@@ -13,6 +20,135 @@ TRUSTED_GAME_ARTWORK_HOSTS = {
     'steamcdn-a.akamaihd.net',
     'media.steampowered.com',
 }
+
+_IGDB_IMAGE_PATH_RE = re.compile(
+    r'^/igdb/image/upload/(?P<variant>t_[a-z0-9_]+)/'
+    r'(?P<image_id>[a-z0-9_-]+)\.(?P<extension>jpe?g|png|webp)$',
+    re.IGNORECASE,
+)
+_IGDB_VARIANT_RE = re.compile(r'^t_[a-z0-9_]{1,40}$')
+_IGDB_IMAGE_ID_RE = re.compile(r'^[a-z0-9_-]{1,80}$')
+_IGDB_EXTENSIONS = {'jpg', 'jpeg', 'png', 'webp'}
+_IGDB_MAX_IMAGE_BYTES = 6 * 1024 * 1024
+_IGDB_CACHE_MAX_AGE = 31536000
+
+
+def _igdb_image_parts(url):
+    """Return safe IGDB image path components for a canonical CDN URL."""
+    value = str(url or '').strip()
+    try:
+        parsed = urlparse(value)
+    except ValueError:
+        return None
+    if parsed.scheme != 'https' or (parsed.hostname or '').lower() != 'images.igdb.com':
+        return None
+    match = _IGDB_IMAGE_PATH_RE.fullmatch(parsed.path)
+    if not match:
+        return None
+    return tuple(part.lower() for part in match.group(
+        'variant', 'image_id', 'extension'
+    ))
+
+
+def igdb_artwork_cache_url(url):
+    """Map a trusted IGDB CDN image to QuestLog's persistent cache route."""
+    parts = _igdb_image_parts(url)
+    if not parts:
+        return ''
+    variant, image_id, extension = parts
+    return (
+        f'/api/game-artwork/igdb/{variant}/{image_id}.{extension}'
+    )
+
+
+def _safe_igdb_cache_parts(variant, image_id, extension):
+    variant = str(variant or '').strip().lower()
+    image_id = str(image_id or '').strip().lower()
+    extension = str(extension or '').strip().lower()
+    if not _IGDB_VARIANT_RE.fullmatch(variant):
+        return None
+    if not _IGDB_IMAGE_ID_RE.fullmatch(image_id):
+        return None
+    if extension not in _IGDB_EXTENSIONS:
+        return None
+    return variant, image_id, extension
+
+
+def cache_igdb_artwork(variant, image_id, extension):
+    """Persist one validated IGDB image and return its QuestLog media URL.
+
+    The caller supplies only constrained IGDB path components, never an
+    arbitrary remote URL. Existing files are reused without any network call.
+    """
+    parts = _safe_igdb_cache_parts(variant, image_id, extension)
+    if not parts:
+        return ''
+    variant, image_id, extension = parts
+    relative_path = os.path.join(
+        'game_artwork', 'igdb', variant, f'{image_id}.{extension}'
+    )
+    local_path = os.path.join(settings.MEDIA_ROOT, relative_path)
+    media_url = f'{settings.MEDIA_URL.rstrip("/")}/{relative_path.replace(os.sep, "/")}'
+    if os.path.isfile(local_path) and os.path.getsize(local_path) > 0:
+        return media_url
+
+    remote_url = (
+        'https://images.igdb.com/igdb/image/upload/'
+        f'{variant}/{image_id}.{extension}'
+    )
+    os.makedirs(os.path.dirname(local_path), exist_ok=True)
+    temporary_path = ''
+    response = None
+    try:
+        response = requests.get(
+            remote_url,
+            headers={'Accept': 'image/avif,image/webp,image/png,image/jpeg'},
+            timeout=(3, 12),
+            stream=True,
+            allow_redirects=False,
+        )
+        if response.status_code != 200:
+            return ''
+        content_type = str(response.headers.get('Content-Type') or '').split(';', 1)[0].lower()
+        if content_type not in {'image/jpeg', 'image/png', 'image/webp'}:
+            return ''
+        declared_size = response.headers.get('Content-Length')
+        if declared_size and int(declared_size) > _IGDB_MAX_IMAGE_BYTES:
+            return ''
+
+        with tempfile.NamedTemporaryFile(
+            mode='wb',
+            prefix='.igdb-',
+            suffix=f'.{extension}',
+            dir=os.path.dirname(local_path),
+            delete=False,
+        ) as temporary:
+            temporary_path = temporary.name
+            total = 0
+            for chunk in response.iter_content(64 * 1024):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > _IGDB_MAX_IMAGE_BYTES:
+                    return ''
+                temporary.write(chunk)
+        if total == 0:
+            return ''
+        with Image.open(temporary_path) as image:
+            image.verify()
+        os.replace(temporary_path, local_path)
+        temporary_path = ''
+        return media_url
+    except (OSError, ValueError, requests.RequestException):
+        return ''
+    finally:
+        if response is not None:
+            response.close()
+        if temporary_path:
+            try:
+                os.unlink(temporary_path)
+            except FileNotFoundError:
+                pass
 
 
 # Steam can retain obsolete library artwork after a game is renamed. Keep
@@ -38,7 +174,7 @@ def steam_portrait_url(steam_app_id):
         return ''
     override = STEAM_PORTRAIT_OVERRIDES.get(app_id)
     if override:
-        return override
+        return igdb_artwork_cache_url(override)
     return (
         'https://shared.steamstatic.com/store_item_assets/steam/apps/'
         f'{app_id}/library_600x900.jpg'
@@ -83,12 +219,16 @@ def normalize_game_artwork_url(url, steam_app_id=None, *, landscape=False):
             app_id = None
         override = STEAM_PORTRAIT_OVERRIDES.get(app_id)
         if override:
-            return override
+            url = override
 
     value = str(url or '').strip()
     if landscape and steam_app_id and is_legacy_steam_header_url(value):
         value = ''
-    if value.startswith('/static/') or value.startswith('/media/'):
+    if (
+        value.startswith('/static/')
+        or value.startswith('/media/')
+        or value.startswith('/api/game-artwork/igdb/')
+    ):
         return value
     if value.startswith('//'):
         value = f'https:{value}'
@@ -105,6 +245,8 @@ def normalize_game_artwork_url(url, steam_app_id=None, *, landscape=False):
             and parsed.scheme == 'https'
             and (parsed.hostname or '').lower() in TRUSTED_GAME_ARTWORK_HOSTS
         ):
+            if (parsed.hostname or '').lower() == 'images.igdb.com':
+                return igdb_artwork_cache_url(value)
             return value
 
     fallback = steam_header_url if landscape else steam_portrait_url
@@ -112,7 +254,7 @@ def normalize_game_artwork_url(url, steam_app_id=None, *, landscape=False):
 
 
 def igdb_preferred_portrait_url(name, url='', steam_app_id=None):
-    """Return IGDB art directly or the on-demand IGDB resolver for a game.
+    """Return cached IGDB art or the on-demand IGDB resolver for a game.
 
     Steam library art is useful as a fallback, but its app/name association can
     be stale or represent a different edition.  Discover uses this resolver so
@@ -123,12 +265,14 @@ def igdb_preferred_portrait_url(name, url='', steam_app_id=None):
     value = str(normalized or '').strip()
     if value.startswith('/static/') or value.startswith('/media/'):
         return value
+    if value.startswith('/api/game-artwork/igdb/'):
+        return value
     try:
         hostname = (urlparse(value).hostname or '').lower()
     except ValueError:
         hostname = ''
     if hostname == 'images.igdb.com':
-        return value
+        return igdb_artwork_cache_url(value)
 
     game_name = str(name or '').strip()
     if not game_name:

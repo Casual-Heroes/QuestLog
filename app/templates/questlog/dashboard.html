@@ -1,10 +1,10 @@
-{% extends "base.html" %}
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
 
 {% block title %}QuestLog Dashboard - Casual Heroes{% endblock %}
 {% block og_title %}QuestLog Dashboard - Casual Heroes{% endblock %}
 
-{% block content %}
+{% block web_content %}
 <div class="max-w-6xl mx-auto px-6 py-12">
   <!-- Header -->
   <div class="text-center mb-12">
@@ -35,7 +35,7 @@
         <p class="text-sm text-gray-500">{{ total_guilds }} Discord servers total</p>
       </div>
       <div class="flex flex-col gap-2">
-        <a href="/discover/" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm text-center whitespace-nowrap">
+        <a href="{{ questlog_origin }}/my-questlog/" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm text-center whitespace-nowrap">
           <i class="fas fa-arrow-left mr-2"></i>Back to QuestLog
         </a>
         <button data-csp-click="refreshGuilds()" id="refreshBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm whitespace-nowrap">
@@ -104,7 +104,7 @@
             </button>
             {% else %}
             <!-- Bot is NOT installed -->
-            <a href="https://discord.com/oauth2/authorize?client_id=1442643999713394831&guild_id={{ guild.id }}&permissions=8&scope=bot%20applications.commands"
+            <a href="https://discord.com/oauth2/authorize?client_id=1442643999713394831&guild_id={{ guild.id }}&permissions=1426197966070&scope=bot%20applications.commands"
                target="_blank"
                class="block w-full text-center bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition">
               <i class="fas fa-plus-circle mr-2"></i>Add Bot to Server
@@ -121,7 +121,7 @@
       {% endfor %}
 
       <!-- Add Bot Card -->
-      <a href="https://discord.com/api/oauth2/authorize?client_id={{ bot_client_id }}&permissions=8&scope=bot%20applications.commands"
+      <a href="https://discord.com/api/oauth2/authorize?client_id={{ bot_client_id }}&permissions=1426197966070&scope=bot%20applications.commands"
          target="_blank"
          class="bg-neutral-900/50 rounded-2xl border-2 border-dashed border-neutral-700 hover:border-indigo-500 transition flex flex-col items-center justify-center py-12 group">
         <div class="w-16 h-16 bg-neutral-800 rounded-2xl flex items-center justify-center mb-4 group-hover:bg-indigo-600/20 transition">
@@ -195,7 +195,7 @@
       You are not a member of any Discord servers. Join a server with QuestLog to get started.
     </p>
     <div class="flex flex-col sm:flex-row gap-4 justify-center">
-      <a href="https://discord.com/api/oauth2/authorize?client_id={{ bot_client_id }}&permissions=8&scope=bot%20applications.commands"
+      <a href="https://discord.com/api/oauth2/authorize?client_id={{ bot_client_id }}&permissions=1426197966070&scope=bot%20applications.commands"
          target="_blank"
          class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-medium transition">
         <i class="fas fa-plus mr-2"></i>Add QuestLog to Your Server

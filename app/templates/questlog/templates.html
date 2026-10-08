@@ -1,13 +1,14 @@
+{% extends "questlog/discord_dashboard_shell.html" %}
+{% load static %}
+
 <!-- csp-static-style-migration -->
 <style nonce="{{ request.csp_nonce }}">
 [data-csp-style-0694d807b0ca] { min-height: 120px; }
 </style>
-{% extends "questlog/base_guild.html" %}
-{% load static %}
 
 {% block title %}Templates - {{ guild.name }}{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 
   <!-- Header -->
   <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
@@ -1271,4 +1272,4 @@ async function editTemplate(type, id) {
   }
 }
 </script>
-{% endblock guild_content %}
+{% endblock web_content %}

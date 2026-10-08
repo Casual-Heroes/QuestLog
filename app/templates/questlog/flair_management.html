@@ -1,27 +1,10 @@
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
-<!DOCTYPE html>
-<html lang="en" class="dark">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Flair Management - {{ guild.name }}</title>
-  <link rel="icon" href="https://cdn.discordapp.com/icons/{{ guild.id }}/{{ guild.icon }}.png?size=64">
-  <link href="{% static 'questlog_web/css/tailwind.min.css' %}" rel="stylesheet">
-  <link rel="stylesheet"
-        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
-        integrity="sha384-/o6I2CkkWC//PSjvWC/eYN7l3xM3tJm8ZzVkCOfp//W05QcE3mlGskpoHB6XqI+B"
-        crossorigin="anonymous"
-        referrerpolicy="no-referrer">
-  <style nonce="{{ request.csp_nonce }}">
-    * { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif; }
-    body { background-color: #0a0a0a; }
-  </style>
-</head>
-<body class="bg-neutral-950 text-gray-300">
-  {% include 'questlog/partials/guild_sidebar.html' %}
 
-  <!-- Main Content -->
-  <div class="lg:ml-64 min-h-screen">
+{% block title %}Flair Management - {{ guild.name }}{% endblock %}
+
+{% block web_content %}
+  <div class="mx-auto max-w-7xl">
     <!-- Header -->
     <div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-6">
       <div class="max-w-7xl mx-auto">
@@ -633,5 +616,4 @@
       }
     }
   </script>
-</body>
-</html>
+{% endblock %}

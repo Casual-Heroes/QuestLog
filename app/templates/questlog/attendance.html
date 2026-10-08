@@ -1,9 +1,9 @@
-{% extends "questlog/base_guild.html" %}
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
 
 {% block title %}Attendance - {{ guild.name }}{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 <!-- Header -->
 <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
   <div>
@@ -387,7 +387,7 @@
 
       {% if is_admin %}
       <div class="mt-4 pt-4 border-t border-neutral-700">
-        <a href="{% url 'guild_lfg' guild.id %}" class="block w-full text-center px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition">
+        <a href="{% url 'ql_discord_guild_lfg' guild.id %}" class="block w-full text-center px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition">
           <i class="fas fa-cog mr-2"></i>Manage LFG Settings
         </a>
       </div>

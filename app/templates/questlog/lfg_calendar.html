@@ -1,12 +1,9 @@
-{% extends "base.html" %}
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
 {% block title %}LFG Calendar - {{ guild.name }}{% endblock %}
 
-{% block content %}
-{% include "questlog/partials/guild_sidebar.html" %}
-
-<div class="flex-1 lg:ml-64 min-h-screen bg-neutral-950">
-  <div class="p-6 max-w-7xl">
+{% block web_content %}
+<div class="mx-auto max-w-7xl">
 
     <!-- Header -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
@@ -21,7 +18,7 @@
            class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm flex items-center gap-2">
           <i class="fas fa-clipboard-list"></i><span>Attendance</span>
         </a>
-        <a href="{% url 'guild_lfg' guild.id %}"
+        <a href="{% url 'ql_discord_guild_lfg' guild.id %}"
            class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg font-medium transition text-sm flex items-center gap-2">
           <i class="fas fa-cog"></i><span>LFG Settings</span>
         </a>
@@ -113,7 +110,6 @@
       </div>
     </div>
 
-  </div>
 </div>
 
 <script nonce="{{ request.csp_nonce }}">

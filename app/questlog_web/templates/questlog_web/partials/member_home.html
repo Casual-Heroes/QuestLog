@@ -1,1071 +1,438 @@
-{% load static %}
-<main class="min-h-[calc(100vh-3.5rem)] bg-neutral-950 pb-20 md:pb-0">
-  <div class="max-w-[1500px] mx-auto px-5 sm:px-8 py-10 sm:py-14">
-    <header class="mb-7 sm:mb-8">
-      <p class="text-xs font-bold text-indigo-400 uppercase tracking-[0.18em] mb-2">
-        {% if member_home.home_mode == 'creator_live' %}You are live
-        {% elif member_home.home_mode == 'creator' %}Creator home
-        {% elif member_home.home_mode == 'journey' %}Continue your journey
-        {% elif member_home.home_mode == 'group' %}Your group is ready
-        {% else %}Welcome back, {{ web_user.display_name|default:web_user.username }}{% endif %}
-      </p>
-      <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-        {% if member_home.home_mode == 'creator_live' %}Your QuestLog is live, {{ web_user.display_name|default:web_user.username }}.
-        {% elif member_home.home_mode == 'creator' %}Your games and creator tools, together.
-        {% elif member_home.home_mode == 'journey' %}Pick up where your run left off.
-        {% elif member_home.home_mode == 'group' %}Get back to your group.
-        {% else %}QuestLog starts with your game.{% endif %}
-      </h1>
-      <p class="text-gray-400 mt-3 text-base max-w-3xl">
-        Tell us what you’re playing and we’ll show you its tools, progress tracking, players, communities, guides, and hosted servers.
-      </p>
-      <div class="mt-4 flex flex-wrap items-center gap-2">
-        <a href="{% url 'questlog_web_steamquest' %}"
-           data-home-event="destination_action" data-home-context="generic"
-           class="inline-flex items-center gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs font-bold text-blue-300 transition hover:bg-blue-500/20 hover:text-blue-200">
-          <i class="fas fa-dice" aria-hidden="true"></i>
-          Not sure? What should I play?
-        </a>
-        <a href="{% url 'questlog_web_home' %}"
-           class="inline-flex items-center gap-2 px-2 py-2 text-xs font-semibold text-indigo-300 transition hover:text-white">
-          <i class="fas fa-book-open" aria-hidden="true"></i>
-          See everything QuestLog offers
-        </a>
+{% load profile_identity %}
+<style nonce="{{ request.csp_nonce }}">
+  .ql-journey-layout {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .ql-journey-artwork {
+    height: 144px;
+  }
+  .ql-journey-artwork img {
+    object-fit: contain;
+    object-position: center;
+  }
+  .ql-journey-actions {
+    grid-column: 1 / -1;
+  }
+  .ql-dashboard-post-markdown { color:rgb(212 212 216);font-size:.75rem;line-height:1.55;overflow-wrap:anywhere }
+  .ql-dashboard-post-markdown p + p { margin-top:.55rem }
+  .ql-dashboard-post-markdown h1,.ql-dashboard-post-markdown h2,.ql-dashboard-post-markdown h3,.ql-dashboard-post-markdown h4,.ql-dashboard-post-markdown h5,.ql-dashboard-post-markdown h6 { color:white;font-weight:800;line-height:1.3;margin:.6rem 0 .3rem }
+  .ql-dashboard-post-markdown h1,.ql-dashboard-post-markdown h2 { font-size:.9rem }
+  .ql-dashboard-post-markdown h3,.ql-dashboard-post-markdown h4,.ql-dashboard-post-markdown h5,.ql-dashboard-post-markdown h6 { font-size:.8rem }
+  .ql-dashboard-post-markdown ul { list-style:disc;padding-left:1.15rem;margin:.45rem 0 }
+  .ql-dashboard-post-markdown ol { list-style:decimal;padding-left:1.15rem;margin:.45rem 0 }
+  .ql-dashboard-post-markdown li + li { margin-top:.2rem }
+  .ql-dashboard-post-markdown blockquote { border-left:2px solid rgb(99 102 241);color:rgb(161 161 170);margin:.5rem 0;padding-left:.65rem }
+  .ql-dashboard-post-markdown pre { background:rgb(10 10 10);border:1px solid rgb(38 38 38);border-radius:.5rem;margin:.5rem 0;overflow:auto;padding:.65rem }
+  .ql-dashboard-post-markdown code { background:rgb(38 38 38);border-radius:.25rem;color:rgb(165 180 252);font-size:.7rem;padding:.1rem .25rem }
+  .ql-dashboard-post-markdown pre code { background:transparent;padding:0;white-space:pre }
+  .ql-dashboard-post-markdown a { color:rgb(129 140 248);text-decoration:underline;text-underline-offset:2px }
+  .ql-dashboard-post-markdown hr { border-color:rgb(63 63 70);margin:.6rem 0 }
+  .ql-dashboard-post-preview { max-height:9rem;overflow:hidden;mask-image:linear-gradient(to bottom,#000 78%,transparent);-webkit-mask-image:linear-gradient(to bottom,#000 78%,transparent) }
+  @media (min-width: 640px) {
+    .ql-journey-layout {
+      grid-template-columns: 120px minmax(0, 1fr);
+      gap: 1.5rem;
+    }
+    .ql-journey-artwork {
+      height: 180px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .ql-journey-layout {
+      grid-template-columns: 150px minmax(0, 1fr) 220px;
+    }
+    .ql-journey-artwork {
+      height: 225px;
+    }
+    .ql-journey-actions {
+      grid-column: auto;
+    }
+  }
+</style>
+<main class="min-h-[calc(100vh-3.5rem)] bg-neutral-950 pb-24 md:pb-12">
+  <div class="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+    <header class="relative overflow-hidden rounded-2xl border border-indigo-500/15 bg-gradient-to-br from-indigo-950/30 via-neutral-950 to-amber-950/20 p-6 sm:p-8">
+      <div class="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-indigo-500/10 blur-3xl" aria-hidden="true"></div>
+      <div class="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-[0.18em] text-indigo-400">My QuestLog</p>
+        <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Pick up where you left off.</h1>
+        <p class="mt-3 max-w-2xl text-sm leading-relaxed text-gray-400">Your Journeys, builds, games, and plans stay together so the next useful action is easy to find.</p>
+      </div>
+      <a href="{% url 'questlog_web_sl_runs' %}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-3 text-sm font-bold text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-plus" aria-hidden="true"></i> Start a Journey</a>
       </div>
     </header>
 
-    {% if member_signals %}
-    <section aria-label="Live QuestLog activity" class="mb-7 flex flex-wrap gap-2">
-      {% for signal in member_signals %}
-      <a href="{{ signal.href }}"
-         data-home-event="{{ signal.event }}"
-         data-home-context="{% if signal.event == 'live_creator_opened' %}creator{% elif signal.event == 'active_run_opened' %}soulslike{% else %}group{% endif %}"
-         class="inline-flex items-center gap-2 rounded-full border border-neutral-800 bg-neutral-900/80 px-3 py-2 text-xs text-gray-400 transition hover:border-indigo-500/35 hover:text-white">
-        <i class="fas fa-{{ signal.icon }} {% if signal.color == 'amber' %}text-amber-400{% elif signal.color == 'emerald' %}text-emerald-400{% elif signal.color == 'rose' %}text-rose-400{% else %}text-indigo-400{% endif %}"></i>
-        <span class="font-semibold text-gray-200">{{ signal.label }}</span>
-        <span>{{ signal.value }}</span>
-      </a>
-      {% endfor %}
-    </section>
-    {% endif %}
-
-    <div class="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
-      <div class="min-w-0">
-    <section class="relative overflow-visible rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-950/35 via-neutral-900 to-neutral-900 p-6 sm:p-8 lg:p-10">
-      <div class="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none"></div>
-      <div class="relative">
-        {% if member_home.active_run or member_home.active_run_count or member_home.latest_build %}
-        <div class="mb-6 grid grid-cols-1 gap-3 {% if member_home.latest_build and member_home.active_run_count %}md:grid-cols-2{% endif %}">
-          {% if member_home.active_run %}
-          <a href="/soulslike/runs/{{ member_home.active_run.token }}/"
-             data-home-event="active_run_opened" data-home-context="soulslike"
-             class="group flex items-center gap-4 rounded-xl border border-amber-500/20 bg-amber-500/[0.07] p-4 hover:border-amber-500/40 hover:bg-amber-500/10 transition">
-            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300">
-              <i class="fas fa-route"></i>
-            </span>
-            <span class="min-w-0 flex-1">
-              <span class="block text-[10px] font-bold uppercase tracking-[0.14em] text-amber-400">Continue your featured run</span>
-              <span class="mt-1 block truncate text-sm font-bold text-white">{{ member_home.active_run.build_name }}</span>
-              <span class="mt-0.5 block text-xs text-gray-500">{{ member_home.active_run.deaths }} death{{ member_home.active_run.deaths|pluralize }} · {% if member_home.active_run.game_mode == 'err' %}Elden Ring Reforged{% else %}Elden Ring{% endif %}</span>
-            </span>
-            <i class="fas fa-arrow-right text-xs text-amber-500/60 group-hover:text-amber-300 transition"></i>
-          </a>
-          {% elif member_home.active_run_count %}
-          <a href="/soulslike/runs/"
-             data-home-event="active_run_opened" data-home-context="soulslike"
-             class="group flex items-center gap-4 rounded-xl border border-amber-500/20 bg-amber-500/[0.07] p-4 hover:border-amber-500/40 hover:bg-amber-500/10 transition">
-            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300">
-              <i class="fas fa-route"></i>
-            </span>
-            <span class="min-w-0 flex-1">
-              <span class="block text-[10px] font-bold uppercase tracking-[0.14em] text-amber-400">Choose your featured run</span>
-              <span class="mt-1 block text-sm font-bold text-white">You have {{ member_home.active_run_count }} active run{{ member_home.active_run_count|pluralize }}</span>
-              <span class="mt-0.5 block text-xs text-gray-500">Pick the journey you want available from Home.</span>
-            </span>
-            <i class="fas fa-arrow-right text-xs text-amber-500/60 group-hover:text-amber-300 transition"></i>
-          </a>
-          {% endif %}
-
-          {% if member_home.latest_build %}
-          <a href="/soulslike/builder/?load={{ member_home.latest_build.share_token }}{% if member_home.latest_build.game_mode == 'err' %}&amp;game=err{% endif %}"
-             data-home-event="build_opened" data-home-context="soulslike"
-             class="group flex items-center gap-4 rounded-xl border border-indigo-500/20 bg-indigo-500/[0.07] p-4 hover:border-indigo-500/40 hover:bg-indigo-500/10 transition">
-            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-300">
-              <i class="fas fa-shield-halved"></i>
-            </span>
-            <span class="min-w-0 flex-1">
-              <span class="block text-[10px] font-bold uppercase tracking-[0.14em] text-indigo-400">Latest build</span>
-              <span class="mt-1 block truncate text-sm font-bold text-white">{{ member_home.latest_build.name|default:"Untitled build" }}</span>
-              <span class="mt-0.5 block text-xs text-gray-500">Level {{ member_home.latest_build.level }} · {% if member_home.latest_build.game_mode == 'err' %}Elden Ring Reforged{% else %}Elden Ring{% endif %}</span>
-            </span>
-            <i class="fas fa-arrow-right text-xs text-indigo-500/60 group-hover:text-indigo-300 transition"></i>
-          </a>
-          {% endif %}
+    <section aria-labelledby="continue-heading" class="mt-8">
+      <div class="mb-4 flex items-end justify-between gap-4">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-[0.16em] text-amber-400">Continue</p>
+          <h2 id="continue-heading" class="mt-1 text-2xl font-bold text-white">Your next useful action</h2>
         </div>
-        {% endif %}
+        {% if member_home.active_run_count > 1 %}<a href="{% url 'questlog_web_sl_runs' %}" class="text-xs font-bold text-amber-300 hover:text-amber-200">View all {{ member_home.active_run_count }} active Journeys</a>{% endif %}
+      </div>
 
-        {% if member_home.active_group %}
-        <a href="/lfg/{{ member_home.active_group.share_token }}/"
-           data-home-event="active_group_opened" data-home-context="group"
-           class="mb-6 flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 hover:bg-emerald-500/15 transition">
-          <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-300"><i class="fas fa-users text-xs"></i></span>
-          <span class="min-w-0 flex-1">
-            <span class="block text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-400">Your active group</span>
-            <span class="block truncate text-sm font-semibold text-white">{{ member_home.active_group.title }} · {{ member_home.active_group.game_name }}</span>
-          </span>
-          <span class="text-xs font-bold text-emerald-300">{{ member_home.active_group.current_size }}/{{ member_home.active_group.group_size }} <i class="fas fa-arrow-right ml-1"></i></span>
-        </a>
-        {% endif %}
-
-        {% if member_home.is_creator %}
-        <div class="mb-6 flex flex-col gap-3 rounded-xl border border-rose-500/20 bg-rose-500/[0.07] px-4 py-3 sm:flex-row sm:items-center">
-          <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-500/15 text-rose-300">
-            <i class="fas fa-broadcast-tower text-xs"></i>
-          </span>
-          <span class="min-w-0 flex-1">
-            <span class="block text-[10px] font-bold uppercase tracking-[0.14em] text-rose-400">
-              {% if web_user.is_live %}Live creator tools{% else %}Creator tools{% endif %}
-            </span>
-            <span class="block truncate text-sm font-semibold text-white">
-              {% if web_user.is_live %}Your live profile and overlay tools are ready.{% else %}Keep your channels, schedule, and overlay tools current.{% endif %}
-            </span>
-          </span>
-          <div class="flex shrink-0 gap-2">
-            <a href="{% url 'questlog_web_creator_register' %}" data-home-event="creator_opened" data-home-context="creator" class="rounded-lg bg-rose-600 px-3 py-2 text-[10px] font-bold text-white hover:bg-rose-500 transition">Creator profile</a>
-            <a href="{% url 'questlog_web_stream_panel' %}" data-home-event="creator_opened" data-home-context="creator" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-[10px] font-bold text-gray-300 hover:text-white transition">Panel preview</a>
+      {% if member_home.active_run %}
+      <article class="overflow-hidden rounded-2xl border border-amber-500/25 bg-gradient-to-br from-amber-950/25 via-neutral-900 to-neutral-900">
+        <div class="ql-journey-layout p-5 sm:p-7">
+          <div class="ql-journey-artwork relative overflow-hidden rounded-xl border border-neutral-700 bg-black">
+            {% if member_home.active_run.cover_url %}<img src="{{ member_home.active_run.cover_url }}" alt="{{ member_home.active_run.game_label }} cover" class="h-full w-full">{% endif %}
+            <div class="absolute inset-0 bg-gradient-to-t from-neutral-950 via-transparent to-transparent"></div>
+            <span class="absolute bottom-3 left-3 rounded-full border border-amber-400/25 bg-neutral-950/85 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-amber-300">Continue</span>
           </div>
-        </div>
-        {% endif %}
-
-        {% if member_home.recent_games %}
-        <div class="mb-7">
-          <div class="mb-3 flex items-center justify-between gap-4">
-            <div>
-              <p class="text-xs font-bold uppercase tracking-[0.16em] text-amber-400">Continue playing</p>
-              <h2 class="mt-1 text-2xl font-bold text-white">Pick up where you left off.</h2>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em]">
+              <span class="text-amber-400">{{ member_home.active_run.game_label }}</span>
+              <span class="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-emerald-300">Active Journey</span>
             </div>
-            <a href="{% url 'questlog_web_library' %}" class="text-xs font-semibold text-gray-500 hover:text-white transition">My games <i class="fas fa-arrow-right ml-1"></i></a>
+            <h3 class="mt-3 truncate text-2xl font-bold text-white">{{ member_home.active_run.build_name }}</h3>
+            <div class="mt-5 grid gap-3 sm:grid-cols-2">
+              <div class="rounded-xl border border-neutral-800 bg-neutral-950/65 p-4">
+                <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Current Objective</p>
+                <p class="mt-2 text-sm font-semibold leading-relaxed text-white">{{ member_home.active_run.current_objective|default:"Choose what you want to do next." }}</p>
+              </div>
+              <div class="rounded-xl border border-neutral-800 bg-neutral-950/65 p-4">
+                <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Up Next</p>
+                <p class="mt-2 text-sm font-semibold leading-relaxed text-white">{{ member_home.active_run.up_next|default:"Add the next step when you are ready." }}</p>
+              </div>
+            </div>
+            <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-gray-500">
+              <span><strong class="text-gray-200">{{ member_home.active_run.deaths }}</strong> deaths</span>
+              <span><strong class="text-gray-200">{{ member_home.active_run.quest_queue_count }}</strong> queued</span>
+              <span>{% if member_home.active_run.last_activity_label %}Last activity {{ member_home.active_run.last_activity_label }}{% else %}Journey ready{% endif %}</span>
+            </div>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {% for game in member_home.recent_games %}
-            <button type="button"
-                    data-questlog-game-name="{{ game.name }}"
-                    data-questlog-game-id="{{ game.igdb_id|default:'' }}"
-                    data-questlog-steam-id="{{ game.steam_app_id|default:'' }}"
-                    data-questlog-game-cover="{{ game.cover_url|default:'' }}"
-                    class="group flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/65 p-3 text-left hover:border-indigo-500/35 hover:bg-neutral-900 transition">
-              {% if game.cover_url %}
-              <img src="{{ game.cover_url }}" alt="" class="h-12 w-10 shrink-0 rounded-md object-cover" data-steam-app-id="{{ game.steam_app_id|default:'' }}" data-hide-on-error>
-              {% else %}
-              <span class="flex h-12 w-10 shrink-0 items-center justify-center rounded-md bg-neutral-800"><i class="fas fa-gamepad text-gray-600 text-xs"></i></span>
-              {% endif %}
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-sm font-semibold text-white group-hover:text-indigo-300 transition">{{ game.name }}</span>
-                <span class="mt-0.5 block text-[10px] uppercase tracking-wider text-gray-600">{{ game.status|default:"playing"|cut:"_" }}</span>
-              </span>
-              <i class="fas fa-chevron-right text-[10px] text-gray-700 group-hover:text-indigo-400"></i>
-            </button>
+          <div class="ql-journey-actions flex flex-col justify-center gap-2 border-t border-neutral-800 pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+            {% if member_home.active_run.linked_build_name %}
+            <div class="mb-2 rounded-xl border border-indigo-500/20 bg-indigo-500/[0.07] p-3">
+              <span class="block text-[9px] font-bold uppercase tracking-[0.12em] text-indigo-300">Connected build</span>
+              <span class="mt-1 block truncate text-xs font-bold text-white">{{ member_home.active_run.linked_build_name }}</span>
+            </div>
+            {% endif %}
+            <a href="/soulslike/runs/{{ member_home.active_run.token }}/" class="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-3 text-sm font-bold text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-route" aria-hidden="true"></i> Resume Journey</a>
+            <a href="/soulslike/runs/{{ member_home.active_run.token }}/planner/" class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950/60 px-4 py-3 text-sm font-bold text-gray-200 transition hover:border-indigo-500/40 hover:text-white"><i class="fas fa-list-check" aria-hidden="true"></i> Manage Plan</a>
+            <a href="{% url 'questlog_web_lfg_create' %}?journey={{ member_home.active_run.token|urlencode }}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-700/50 bg-emerald-950/20 px-4 py-3 text-sm font-bold text-emerald-200 transition hover:border-emerald-500 hover:text-white"><i class="fas fa-user-group" aria-hidden="true"></i> Start a Group</a>
+            {% if member_home.active_run.has_linked_build %}
+            <a href="{% url 'questlog_web_soulslike_builder' %}?game={{ member_home.active_run.builder_key }}&amp;journey={{ member_home.active_run.token }}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950/60 px-4 py-3 text-sm font-bold text-gray-200 transition hover:border-indigo-500/40 hover:text-white"><i class="fas fa-shield-halved" aria-hidden="true"></i> Open Linked Build</a>
+            {% else %}
+            <a href="{% url 'questlog_web_soulslike_builder' %}?game={{ member_home.active_run.builder_key }}&amp;journey={{ member_home.active_run.token }}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-dashed border-neutral-700 px-4 py-3 text-sm font-bold text-gray-400 transition hover:border-indigo-500/40 hover:text-white"><i class="fas fa-link" aria-hidden="true"></i> Add a Build</a>
+            {% endif %}
+          </div>
+        </div>
+      </article>
+      {% if member_home.other_active_runs %}
+      <div class="mt-4">
+        <div class="flex items-center justify-between gap-3">
+          <h3 class="text-xs font-bold uppercase tracking-[0.14em] text-gray-500">Other active Journeys</h3>
+          <a href="{% url 'questlog_web_sl_runs' %}" class="text-xs font-bold text-amber-300 hover:text-amber-200">Manage all</a>
+        </div>
+        <div class="mt-3 grid gap-3 sm:grid-cols-3">
+          {% for journey in member_home.other_active_runs %}
+          <a href="/soulslike/runs/{{ journey.token }}/" class="group rounded-xl border border-neutral-800 bg-neutral-900/65 p-4 transition hover:border-amber-500/35">
+            <span class="block text-[10px] font-bold uppercase tracking-[0.12em] text-amber-400">{{ journey.game_label }}</span>
+            <span class="mt-1 block truncate text-sm font-bold text-white group-hover:text-amber-200">{{ journey.name }}</span>
+            <span class="mt-2 block truncate text-xs text-gray-500">{{ journey.current_objective|default:"Choose the next objective" }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="rounded-2xl border border-dashed border-amber-500/25 bg-gradient-to-br from-amber-950/20 to-neutral-900 p-6 sm:p-8">
+        <div class="max-w-2xl">
+          <h3 class="text-xl font-bold text-white">Start with the game and the goal.</h3>
+          <p class="mt-2 text-sm leading-relaxed text-gray-400">Create a Journey for a playthrough, character, season, challenge, or unfinished goal. A build is optional and can be connected later.</p>
+          <a href="{% url 'questlog_web_sl_runs' %}" class="mt-5 inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-3 text-sm font-bold text-neutral-950 hover:bg-amber-400"><i class="fas fa-route" aria-hidden="true"></i> Start Your First Journey</a>
+        </div>
+        {% if member_home.personalized_destinations %}
+        <div class="mt-6 border-t border-neutral-800 pt-5">
+          <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Start from one of your games</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            {% for destination in member_home.personalized_destinations %}<a href="{{ destination.href }}" class="rounded-lg border border-neutral-700 bg-neutral-950/70 px-3 py-2 text-xs font-semibold text-gray-300 hover:border-amber-500/35 hover:text-white">{{ destination.game_name }}</a>{% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </section>
+
+    <section aria-labelledby="work-heading" class="mt-10">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-[0.16em] text-indigo-400">Your Work</p>
+        <h2 id="work-heading" class="mt-1 text-2xl font-bold text-white">Everything you are keeping track of</h2>
+      </div>
+      <div class="mt-4 grid gap-3 sm:grid-cols-3">
+        <a href="{% url 'questlog_web_sl_runs' %}" class="group rounded-2xl border border-amber-500/15 bg-gradient-to-br from-amber-950/20 to-neutral-900 p-5 transition hover:-translate-y-0.5 hover:border-amber-500/40">
+          <span class="flex items-center justify-between"><i class="fas fa-route text-amber-400" aria-hidden="true"></i><strong class="text-2xl text-white">{{ member_home.journey_count }}</strong></span>
+          <span class="mt-4 block font-bold text-white">Journeys</span><span class="mt-1 block text-xs text-gray-500">Resume, plan, pause, or review your playthroughs.</span>
+        </a>
+        <a href="{% url 'questlog_web_sl_my_builds' %}" class="group rounded-2xl border border-indigo-500/15 bg-gradient-to-br from-indigo-950/20 to-neutral-900 p-5 transition hover:-translate-y-0.5 hover:border-indigo-500/40">
+          <span class="flex items-center justify-between"><i class="fas fa-shield-halved text-indigo-400" aria-hidden="true"></i><strong class="text-2xl text-white">{{ member_home.build_count }}</strong></span>
+          <span class="mt-4 block font-bold text-white">Builds</span><span class="mt-1 block text-xs text-gray-500">Open saved builds and connect them to Journeys.</span>
+        </a>
+        <a href="{% url 'questlog_web_library' %}" class="group rounded-2xl border border-emerald-500/15 bg-gradient-to-br from-emerald-950/20 to-neutral-900 p-5 transition hover:-translate-y-0.5 hover:border-emerald-500/40">
+          <span class="flex items-center justify-between"><i class="fas fa-gamepad text-emerald-400" aria-hidden="true"></i><strong class="text-2xl text-white">{{ member_home.game_count }}</strong></span>
+          <span class="mt-4 block font-bold text-white">My Games</span><span class="mt-1 block text-xs text-gray-500">Manage what you play and open its QuestLog tools.</span>
+        </a>
+      </div>
+      {% if member_home.recent_games or member_home.recent_games_needs_sync %}
+      <div id="my-questlog-recent-games" class="mt-5 border-t border-neutral-800 pt-4" data-library-url="{% url 'api_steamquest_library' %}" data-needs-sync="{% if member_home.recent_games_needs_sync %}1{% else %}0{% endif %}">
+        <p id="my-questlog-recent-games-label" class="mb-3 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">{% if member_home.recent_games_source == 'steam' %}Recently played on Steam{% elif member_home.recent_games_source == 'journey' %}Active Journey game{% else %}Playing now{% endif %}</p>
+        <div id="my-questlog-recent-games-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5" aria-label="Recently played games">
+        {% for game in member_home.recent_games %}
+        <a href="{{ game.href|default:'/discover/games/#all' }}" class="ql-game-art group relative aspect-[3/4] rounded-xl border border-neutral-800 bg-neutral-900 transition hover:border-indigo-500/40">
+          {% if game.cover_url %}<img src="{{ game.cover_url }}" alt="{{ game.name }} cover" class="ql-game-art-cover z-10">{% endif %}
+          <span class="absolute inset-0 z-20 bg-gradient-to-t from-black via-black/45 to-transparent"></span>
+          <span class="absolute bottom-2 left-3 right-3 z-30 truncate text-xs font-bold text-white">{{ game.name }}</span>
+        </a>
+        {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </section>
+
+    <section aria-labelledby="returning-heading" class="mt-10">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-400">Since You Were Here</p>
+          <h2 id="returning-heading" class="mt-1 text-2xl font-bold text-white">Your progress and the activity around it</h2>
+        </div>
+        <a href="{% url 'questlog_web_feed' %}" class="text-xs font-bold text-gray-500 transition hover:text-white">Open community feed</a>
+      </div>
+
+      <div class="mt-4 grid gap-4 lg:grid-cols-3">
+        <article class="overflow-hidden rounded-2xl border border-cyan-500/15 bg-gradient-to-br from-cyan-950/20 to-neutral-900">
+          <div class="border-b border-neutral-800 px-5 py-4">
+            <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-400">Most Recent Completion</p>
+            <h3 class="mt-1 text-base font-bold text-white">Your latest finished Journey</h3>
+          </div>
+          {% if return_state.completed_journey %}
+          <a href="/soulslike/runs/{{ return_state.completed_journey.token }}/" class="group block p-5">
+            <div class="flex gap-4">
+              <div class="h-24 w-16 shrink-0 overflow-hidden rounded-lg border border-neutral-700 bg-black">
+                {% if return_state.completed_journey.cover_url %}<img src="{{ return_state.completed_journey.cover_url }}" alt="" class="h-full w-full object-cover">{% endif %}
+              </div>
+              <div class="min-w-0">
+                <span class="block text-[10px] font-bold uppercase tracking-[0.12em] text-cyan-300">{{ return_state.completed_journey.game_label }}</span>
+                <span class="mt-1 block text-base font-bold text-white transition group-hover:text-cyan-200">{{ return_state.completed_journey.name }}</span>
+                <span class="mt-2 block text-xs text-gray-500">Finished {{ return_state.completed_journey.completed_label }}</span>
+                <span class="mt-1 block text-xs text-gray-500">{{ return_state.completed_journey.deaths }} deaths recorded</span>
+              </div>
+            </div>
+          </a>
+          {% else %}
+          <div class="p-5 text-sm leading-relaxed text-gray-500">Your latest completed Journey will appear here when you finish one.</div>
+          {% endif %}
+        </article>
+
+        <article class="rounded-2xl border border-indigo-500/15 bg-gradient-to-br from-indigo-950/20 to-neutral-900">
+          <div class="border-b border-neutral-800 px-5 py-4">
+            <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-indigo-400">Around Your Games</p>
+            <h3 class="mt-1 text-base font-bold text-white">Player updates</h3>
+            <p class="mt-1 text-xs text-gray-500">A fresh mix of player posts every time you refresh.</p>
+          </div>
+          <div class="divide-y divide-neutral-800 px-5">
+            {% for post in return_state.recent_posts %}
+            <article class="py-4">
+              <div class="flex items-center gap-3">
+                {% if post.author_avatar %}<img src="{{ post.author_avatar }}" alt="" class="h-9 w-9 shrink-0 rounded-full object-cover">{% else %}<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-bold text-indigo-300">{{ post.author_name|slice:":1"|upper }}</span>{% endif %}
+                <div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2 text-xs"><a href="/u/{{ post.author_username }}/" class="font-bold text-gray-200 hover:text-white">{% if post.is_own %}You{% else %}{{ post.author_name }}{% endif %}</a>{% if post.game_name %}<span class="max-w-full truncate rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold text-indigo-300">{{ post.game_name }}</span>{% endif %}</div><p class="mt-0.5 text-[10px] text-gray-600">{{ post.created_label }}</p></div>
+              </div>
+              <div class="ql-dashboard-post-preview mt-3"><div data-rich-markdown class="ql-dashboard-post-markdown">{{ post.content|default:"Shared an update" }}</div></div>
+              <div class="mt-3 text-right"><a href="{{ post.url }}" class="text-[11px] font-bold text-indigo-300 hover:text-indigo-200">Read post <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a></div>
+            </article>
+            {% empty %}
+            <div class="py-6 text-sm leading-relaxed text-gray-500">No recent player posts are connected to your games yet.</div>
             {% endfor %}
           </div>
-        </div>
-        <div class="mb-3 flex items-center gap-3">
-          <span class="h-px flex-1 bg-neutral-800"></span>
-          <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-600">Playing something else?</span>
-          <span class="h-px flex-1 bg-neutral-800"></span>
-        </div>
-        {% else %}
-        <div class="mb-6 max-w-3xl">
-          <p class="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-indigo-400">Start here</p>
-          <h2 class="text-2xl sm:text-3xl font-bold text-white">What are you playing?</h2>
-          <p class="mt-2 text-gray-400">Choose a game to see exactly what QuestLog can help you do with it.</p>
-        </div>
-        {% endif %}
+        </article>
 
-        <div class="relative mx-auto max-w-4xl">
-          <label for="questlog-game-search" class="sr-only">Search for a game</label>
-          <div class="flex items-center rounded-2xl border border-neutral-700 bg-neutral-950 shadow-xl shadow-black/20 focus-within:border-indigo-500/60 focus-within:ring-2 focus-within:ring-indigo-500/10 transition">
-            <i class="fas fa-search ml-5 text-gray-600"></i>
-            <input id="questlog-game-search" type="search" autocomplete="off"
-                   placeholder="Search for a game…"
-                   class="min-w-0 flex-1 bg-transparent px-4 py-4 text-base text-white placeholder-gray-600 focus:outline-none">
-            <span id="questlog-game-spinner" class="hidden mr-5 text-indigo-400"><i class="fas fa-circle-notch fa-spin"></i></span>
+        <article class="rounded-2xl border border-violet-500/15 bg-gradient-to-br from-violet-950/20 to-neutral-900">
+          <div class="border-b border-neutral-800 px-5 py-4">
+            <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-violet-400">Your Communities</p>
+            <h3 class="mt-1 text-base font-bold text-white">Latest community updates</h3>
+            <p class="mt-1 text-xs text-gray-500">Recent posts from communities you have joined.</p>
           </div>
-          <div id="questlog-game-results"
-               class="absolute left-0 right-0 top-full z-40 mt-2 hidden max-h-96 overflow-y-auto rounded-2xl border border-neutral-700 bg-neutral-900 p-1 shadow-2xl"></div>
-        </div>
-
-        <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs">
-          <span class="mr-1 text-gray-600">Jump to:</span>
-          <button type="button" data-questlog-game-name="Elden Ring" data-questlog-steam-id="1245620" data-questlog-game-cover="" class="rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-amber-300 hover:bg-amber-500/20 transition">Elden Ring</button>
-          <button type="button" data-questlog-game-name="Final Fantasy XIV" data-questlog-steam-id="39210" data-questlog-game-cover="" class="rounded-full border border-indigo-500/20 bg-indigo-500/10 px-3 py-1.5 text-indigo-300 hover:bg-indigo-500/20 transition">Final Fantasy XIV</button>
-          <button type="button" data-questlog-game-name="Palworld" data-questlog-steam-id="1623730" data-questlog-game-cover="" class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-emerald-300 hover:bg-emerald-500/20 transition">Palworld</button>
-          <a href="{% url 'questlog_web_games' %}" class="rounded-full border border-neutral-700 bg-neutral-800 px-3 py-1.5 text-gray-400 hover:text-white transition">Browse all games</a>
-        </div>
-
-        <div id="questlog-game-destination" class="mt-7 hidden overflow-hidden rounded-2xl border border-neutral-700 bg-neutral-950/80">
-          <div class="grid grid-cols-1 lg:grid-cols-5">
-            <div class="flex items-center gap-4 border-b border-neutral-800 p-5 lg:col-span-2 lg:border-b-0 lg:border-r">
-              <img id="questlog-selected-cover" src="" alt="" class="hidden h-24 w-16 rounded-lg object-cover"
-                   data-hide-on-error data-error-show-selector="#questlog-selected-cover-fallback">
-              <span id="questlog-selected-cover-fallback" class="flex h-24 w-16 shrink-0 items-center justify-center rounded-lg bg-neutral-800"><i class="fas fa-gamepad text-xl text-gray-600"></i></span>
-              <div class="min-w-0">
-                <p id="questlog-selected-label" class="text-[10px] font-bold uppercase tracking-[0.15em] text-indigo-400">Available on QuestLog</p>
-                <h3 id="questlog-selected-name" class="mt-1 text-xl font-bold text-white"></h3>
-                <p id="questlog-selected-description" class="mt-2 text-sm leading-relaxed text-gray-400"></p>
-                <div id="questlog-selected-signals" class="mt-3 hidden flex-wrap gap-1.5"></div>
+          <div class="divide-y divide-neutral-800 px-5">
+            {% for update in return_state.community_updates %}
+            <article class="py-4">
+              <div class="flex items-center gap-3">
+                {% if update.community_icon %}<img src="{{ update.community_icon }}" alt="" class="h-9 w-9 shrink-0 rounded-lg object-cover">{% else %}<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-500/15 text-violet-300"><i class="fas fa-shield-halved" aria-hidden="true"></i></span>{% endif %}
+                <div class="min-w-0 flex-1"><a href="{{ update.url }}" class="block truncate text-xs font-bold text-gray-200 hover:text-white">{{ update.community_name }}</a><p class="mt-0.5 text-[10px] text-gray-600">{{ update.author_name }} · {{ update.created_label }}</p></div>
               </div>
-            </div>
-            <div class="p-5 lg:col-span-3">
-              <p class="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-gray-500">What would you like to do?</p>
-              <div id="questlog-selected-actions" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-              <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-800 pt-4">
-                <p class="text-xs text-gray-600">Save it to personalize groups and activity on future visits.</p>
-                <button id="questlog-save-game" type="button" data-questlog-save-game
-                        class="inline-flex items-center gap-2 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-xs font-bold text-indigo-300 hover:bg-indigo-500/20 transition">
-                  <i class="fas fa-plus"></i> Add to My Games
-                </button>
-              </div>
-            </div>
+              <div class="ql-dashboard-post-preview mt-3"><div data-rich-markdown class="ql-dashboard-post-markdown">{{ update.content|default:"Shared a community update" }}</div></div>
+              <div class="mt-3 text-right"><a href="{{ update.url }}" class="text-[11px] font-bold text-violet-300 hover:text-violet-200">Read community post <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a></div>
+            </article>
+            {% empty %}
+            <div class="py-6 text-sm leading-relaxed text-gray-500">Join a QuestLog community to see its latest updates here.</div>
+            {% endfor %}
           </div>
-        </div>
+        </article>
       </div>
+
+      <article class="mt-4 rounded-2xl border border-emerald-500/15 bg-gradient-to-br from-emerald-950/20 via-neutral-900 to-neutral-900 p-5 sm:p-6">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-400">Upcoming Sessions</p>
+            <h3 class="mt-1 text-lg font-bold text-white">Plans you joined and sessions that fit your games</h3>
+            <p class="mt-1 text-xs text-gray-500">Recommendations use favorite and Play Together games. They are suggestions, not confirmed plans.</p>
+          </div>
+          <a href="{% url 'questlog_web_lfg_calendar' %}" class="text-xs font-bold text-emerald-300 hover:text-emerald-200">Open calendar</a>
+        </div>
+        <div class="mt-4 grid gap-5 lg:grid-cols-2">
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-[0.12em] text-gray-400">You are attending</h4>
+            <div class="mt-2 space-y-2">
+              {% for session in return_state.registered_sessions %}
+              <a href="{{ session.url }}" class="flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3 transition hover:border-emerald-500/35">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-300"><i class="fas {% if session.kind == 'community' %}fa-calendar-days{% else %}fa-user-group{% endif %}" aria-hidden="true"></i></span>
+                <span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold text-white">{{ session.title }}</span><span class="mt-0.5 block truncate text-xs text-gray-500">{{ session.game_name }} · {{ session.starts_label }}</span></span>
+                <span class="shrink-0 text-[10px] font-bold uppercase tracking-[0.1em] text-emerald-400">{{ session.context }}</span>
+              </a>
+              {% empty %}
+              <div class="rounded-xl border border-dashed border-neutral-700 px-4 py-5 text-sm text-gray-500">You have no upcoming QuestLog sessions yet.</div>
+              {% endfor %}
+            </div>
+          </div>
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-[0.12em] text-gray-400">You may be interested</h4>
+            <div class="mt-2 space-y-2">
+              {% for session in return_state.recommended_sessions %}
+              <a href="{{ session.url }}" class="flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3 transition hover:border-indigo-500/35">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-300"><i class="fas {% if session.kind == 'community' %}fa-calendar-days{% else %}fa-users{% endif %}" aria-hidden="true"></i></span>
+                <span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold text-white">{{ session.title }}</span><span class="mt-0.5 block truncate text-xs text-gray-500">{{ session.game_name }} · {{ session.starts_label }}</span></span>
+                <span class="shrink-0 text-[10px] font-bold uppercase tracking-[0.1em] text-indigo-400">Suggested</span>
+              </a>
+              {% empty %}
+              <div class="rounded-xl border border-dashed border-neutral-700 px-4 py-5 text-sm text-gray-500">No scheduled sessions match your favorite or Play Together games right now.</div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </article>
     </section>
 
-    {% if not member_home.profile_ready %}
-    <div id="member-home-profile-nudge" class="mt-4 hidden items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-900/60 px-4 py-3">
-      <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-500/10 text-purple-300"><i class="fas fa-user text-xs"></i></span>
-      <p class="min-w-0 flex-1 text-sm text-gray-400"><span class="font-semibold text-gray-200">Help other gamers know who they’re playing with.</span> Add a photo, bio, and playstyle.</p>
-      <a href="{% url 'questlog_web_profile' %}" class="shrink-0 text-xs font-bold text-purple-300 hover:text-purple-200">Complete profile</a>
-      <button type="button" data-dismiss-member-profile-nudge class="p-1 text-gray-700 hover:text-gray-400" aria-label="Dismiss"><i class="fas fa-times"></i></button>
-    </div>
-    {% endif %}
-
-    {% include 'questlog_web/partials/member_home_groups.html' %}
-
-    <section class="mt-10">
-      <div class="mb-4">
-        <p class="text-xs font-bold text-gray-500 uppercase tracking-[0.16em] mb-1">
-          {% if member_home.personalized_destinations %}Built around what you play{% else %}More ways to use QuestLog{% endif %}
-        </p>
-        <h2 class="text-xl font-bold text-white">
-          {% if member_home.personalized_destinations %}For your games{% else %}Featured destinations{% endif %}
-        </h2>
+    <section aria-labelledby="together-heading" class="mt-10 rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-950/20 via-neutral-900 to-neutral-900 p-5 sm:p-7">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-[0.16em] text-emerald-400">Play Together</p>
+          <h2 id="together-heading" class="mt-1 text-2xl font-bold text-white">Find people when the goal needs a group</h2>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <a href="{{ member_home.find_players_href|default:'/gamers/' }}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-300 hover:text-white">Find Players{% if member_home.play_together_game %} for {{ member_home.play_together_game }}{% endif %}</a>
+          <a href="{% url 'questlog_web_lfg_create' %}" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500">Start a Group</a>
+        </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {% if member_home.personalized_destinations %}
-        {% for destination in member_home.personalized_destinations %}
-        <article class="rounded-2xl border p-5 flex flex-col
-          {% if destination.destination == 'soulslike' %}border-amber-500/20 bg-gradient-to-b from-amber-950/25 to-neutral-900
-          {% elif destination.destination == 'ffxiv' %}border-indigo-500/20 bg-gradient-to-b from-indigo-950/30 to-neutral-900
-          {% elif destination.destination == 'survival' %}border-emerald-500/20 bg-gradient-to-b from-emerald-950/25 to-neutral-900
-          {% else %}border-purple-500/20 bg-gradient-to-b from-purple-950/25 to-neutral-900{% endif %}">
-          <div class="flex items-center gap-3 mb-4">
-            <div class="w-10 h-10 rounded-xl border flex items-center justify-center
-              {% if destination.destination == 'soulslike' %}bg-amber-500/15 border-amber-500/20 text-amber-400
-              {% elif destination.destination == 'ffxiv' %}bg-indigo-500/15 border-indigo-500/20 text-indigo-400
-              {% elif destination.destination == 'survival' %}bg-emerald-500/15 border-emerald-500/20 text-emerald-400
-              {% else %}bg-purple-500/15 border-purple-500/20 text-purple-400{% endif %}">
-              <i class="fas fa-{{ destination.icon }}"></i>
-            </div>
-            <div class="min-w-0">
-              <p class="text-[10px] font-bold uppercase tracking-[0.14em]
-                {% if destination.destination == 'soulslike' %}text-amber-500
-                {% elif destination.destination == 'ffxiv' %}text-indigo-400
-                {% elif destination.destination == 'survival' %}text-emerald-400
-                {% else %}text-purple-400{% endif %}">{{ destination.eyebrow }}</p>
-              <h3 class="truncate text-lg text-white font-bold">{{ destination.title }}</h3>
-            </div>
+      {% if member_home.active_group %}
+      <a href="/lfg/{{ member_home.active_group.share_token }}/" class="mt-5 flex items-center gap-3 rounded-xl border border-emerald-500/25 bg-neutral-950/70 p-4 transition hover:border-emerald-500/50">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-300"><i class="fas fa-user-group" aria-hidden="true"></i></span>
+        <span class="min-w-0 flex-1"><span class="block text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-400">Your active group</span><span class="mt-1 block truncate text-sm font-bold text-white">{{ member_home.active_group.title }} · {{ member_home.active_group.game_name }}</span></span>
+        <strong class="text-sm text-emerald-300">{{ member_home.active_group.current_size }}/{{ member_home.active_group.group_size }}</strong>
+      </a>
+      {% endif %}
+
+      <div class="mt-5 grid gap-5 lg:grid-cols-2">
+        <div>
+          <div class="flex items-center justify-between gap-3"><h3 class="text-sm font-bold text-white">Groups for your games</h3><a href="{% url 'questlog_web_lfg_calendar' %}" class="text-xs font-semibold text-gray-500 hover:text-white">Open calendar</a></div>
+          {% if play_together.matching_groups %}
+          <div class="mt-3 space-y-2">
+            {% for group in play_together.matching_groups %}<a href="/lfg/{{ group.share_token }}/" class="flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3 transition hover:border-emerald-500/35"><span class="min-w-0 flex-1"><span class="block truncate text-xs text-gray-500">{{ group.game_name }}</span><span class="block truncate text-sm font-semibold text-white">{{ group.title }}</span></span><strong class="text-xs text-emerald-300">{{ group.current_size }}/{{ group.group_size }}</strong></a>{% endfor %}
           </div>
-          <p class="text-sm text-gray-400 leading-relaxed mb-5 flex-1">{{ destination.description }}</p>
-          {% if destination.destination == 'survival' %}
-          <div id="member-home-server-status" class="hidden flex flex-wrap gap-1.5 mb-4" aria-live="polite"></div>
+          {% else %}
+          <div class="mt-3 rounded-xl border border-dashed border-neutral-700 px-4 py-6 text-center"><p class="text-sm font-semibold text-gray-300">No groups match your games right now.</p><p class="mt-1 text-xs text-gray-600">Start one or check the calendar when you are ready.</p></div>
           {% endif %}
-          <a href="{{ destination.href }}"
-             data-home-event="destination_action"
-             data-home-context="{{ destination.destination }}"
-             class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 font-bold transition
-               {% if destination.destination == 'soulslike' %}bg-amber-500 hover:bg-amber-400 text-neutral-950
-               {% elif destination.destination == 'ffxiv' %}bg-indigo-500 hover:bg-indigo-400 text-white
-               {% elif destination.destination == 'survival' %}bg-emerald-500 hover:bg-emerald-400 text-neutral-950
-               {% else %}bg-purple-500 hover:bg-purple-400 text-white{% endif %}">
-            {{ destination.action }}
-          </a>
-          <button type="button"
-                  data-questlog-game-name="{{ destination.game_name }}"
-                  data-questlog-game-id="{{ destination.igdb_id|default:'' }}"
-                  data-questlog-steam-id="{{ destination.steam_app_id|default:'' }}"
-                  data-questlog-game-cover="{{ destination.cover_url|default:'' }}"
-                  class="mt-3 text-xs font-semibold text-gray-500 hover:text-white transition">
-            See every action for {{ destination.game_name }}
-          </button>
-        </article>
-        {% endfor %}
-        {% else %}
-        <article class="rounded-2xl border border-amber-500/20 bg-gradient-to-b from-amber-950/25 to-neutral-900 p-5 flex flex-col">
-          <div class="flex items-center gap-3 mb-4">
-            <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/20 flex items-center justify-center">
-              <i class="fas fa-skull text-amber-400"></i>
-            </div>
-            <div>
-              <p class="text-[10px] text-amber-500 font-bold uppercase tracking-[0.14em]">Track the journey</p>
-              <h3 class="text-lg text-white font-bold">SoulsLike</h3>
-            </div>
-          </div>
-          <p class="text-sm text-gray-400 leading-relaxed mb-5 flex-1">
-            Track runs, plan builds, count every death, and share live progress with your stream.
-          </p>
-          <a href="{% url 'questlog_web_soulslike' %}" data-home-event="destination_action" data-home-context="soulslike" class="inline-flex items-center justify-center rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold px-4 py-2.5 transition mb-3">
-            Open SoulsLike Hub
-          </a>
-          <div class="flex items-center justify-center gap-3 text-xs">
-            <a href="{% url 'questlog_web_sl_runs' %}" class="text-gray-500 hover:text-amber-300 transition">Runs</a>
-            <span class="text-neutral-700">•</span>
-            <a href="{% url 'questlog_web_soulslike_builder' %}" class="text-gray-500 hover:text-amber-300 transition">Build Planner</a>
-            <span class="text-neutral-700">•</span>
-            <a href="{% url 'questlog_web_soulslike_tracker' %}" class="text-gray-500 hover:text-amber-300 transition">Tracker</a>
-          </div>
-        </article>
+        </div>
 
-        <article class="rounded-2xl border border-indigo-500/20 bg-gradient-to-b from-indigo-950/30 to-neutral-900 p-5 flex flex-col">
-          <div class="flex items-center gap-3 mb-4">
-            <div class="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-500/20 flex items-center justify-center">
-              <img src="{% static 'img/games/guilds/ffxiv.png' %}" alt="" class="w-6 h-6 rounded-md object-cover">
-            </div>
-            <div>
-              <p class="text-[10px] text-indigo-400 font-bold uppercase tracking-[0.14em]">FC recruiting</p>
-              <h3 class="text-lg text-white font-bold">Final Fantasy XIV</h3>
-            </div>
+        <div>
+          <div class="flex items-center justify-between gap-3"><div><h3 class="text-sm font-bold text-white">{% if member_people.suggestion_mode == 'matched' %}Players with something in common{% else %}Discover QuestLog players{% endif %}</h3><p class="mt-1 text-xs text-gray-500">{% if member_people.suggestion_mode == 'matched' %}Based on shared games, interests, communities, platforms, or playstyle.{% else %}A broader look at discoverable members across QuestLog.{% endif %}</p></div><a href="{% url 'questlog_web_gamers' %}" class="text-xs font-semibold text-gray-500 hover:text-white">See all</a></div>
+          <div class="mt-3 space-y-2">
+            {% if member_people.suggestion_mode == 'matched' %}{% for player in member_people.matched_gamers %}
+            <a href="/u/{{ player.username }}/" class="flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3 transition hover:border-indigo-500/35">{% if player.avatar_url %}<img src="{{ player.avatar_url }}" alt="" {% profile_avatar_attrs player %} class="h-10 w-10 rounded-full object-cover">{% else %}<span class="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-bold text-indigo-300">{{ player.display_name|slice:":1"|upper }}</span>{% endif %}<span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold text-white">{{ player.display_name }}</span><span class="block truncate text-xs text-gray-500">{{ player.recommendation_reasons|join:" · " }}</span></span></a>
+            {% endfor %}{% else %}{% for player in member_people.discovery_gamers %}
+            <a href="/u/{{ player.username }}/" class="flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3 transition hover:border-indigo-500/35">{% if player.avatar_url %}<img src="{{ player.avatar_url }}" alt="" {% profile_avatar_attrs player %} class="h-10 w-10 rounded-full object-cover">{% else %}<span class="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-bold text-indigo-300">{{ player.display_name|slice:":1"|upper }}</span>{% endif %}<span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold text-white">{{ player.display_name }}</span><span class="block truncate text-xs text-gray-500">@{{ player.username }}</span></span></a>
+            {% empty %}<div class="rounded-xl border border-dashed border-neutral-700 px-4 py-6 text-center text-sm text-gray-500">Complete your profile and games to improve player matching.</div>{% endfor %}{% endif %}
           </div>
-          <p class="text-sm text-gray-400 leading-relaxed mb-5 flex-1">
-            Join the Casual Heroes Free Company or use our collection, hunt, guide, and progression tools.
-          </p>
-          <a href="{% url 'ffxiv_tools' %}" data-home-event="destination_action" data-home-context="ffxiv" class="inline-flex items-center justify-center rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold px-4 py-2.5 transition mb-3">
-            Open FFXIV Tools
-          </a>
-          <div class="flex items-center justify-center gap-3 text-xs">
-            <a href="{% url 'ffxiv' %}" class="text-gray-500 hover:text-indigo-300 transition">FC Page</a>
-            <span class="text-neutral-700">•</span>
-            <a href="{% url 'ffxiv_apply' %}" class="text-gray-500 hover:text-indigo-300 transition">Apply to FC</a>
-            <span class="text-neutral-700">•</span>
-            <a href="{% url 'ffxiv_fc' %}" class="text-gray-500 hover:text-indigo-300 transition">FC Progression</a>
-          </div>
-        </article>
-
-        <article class="rounded-2xl border border-emerald-500/20 bg-gradient-to-b from-emerald-950/25 to-neutral-900 p-5 flex flex-col">
-          <div class="flex items-center gap-3 mb-4">
-            <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/20 flex items-center justify-center">
-              <i class="fas fa-server text-emerald-400"></i>
-            </div>
-            <div>
-              <p class="text-[10px] text-emerald-400 font-bold uppercase tracking-[0.14em]">Servers, communities & tools</p>
-              <h3 class="text-lg text-white font-bold">Survival Games</h3>
-            </div>
-          </div>
-          <p class="text-sm text-gray-400 leading-relaxed mb-5 flex-1">
-            Find Casual Heroes servers, check live status, connect with players, and use tools for supported survival games.
-          </p>
-          <div id="member-home-server-status" class="hidden flex flex-wrap gap-1.5 mb-4" aria-live="polite"></div>
-          <a href="{% url 'survival_hub' %}" data-home-event="destination_action" data-home-context="survival" class="inline-flex items-center justify-center rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-bold px-4 py-2.5 transition mb-3">
-            Explore Survival Games
-          </a>
-          <div class="flex items-center justify-center gap-3 text-xs">
-            <a href="{% url 'questlog_web_gameservers' %}" class="text-gray-500 hover:text-emerald-300 transition">Hosted Servers</a>
-            <span class="text-neutral-700">•</span>
-            <a href="{% url 'questlog_web_lfg_browse' %}" class="text-gray-500 hover:text-emerald-300 transition">Find Players</a>
-            <span class="text-neutral-700">•</span>
-            <a href="/gamesweplay/" class="text-gray-500 hover:text-emerald-300 transition">Games We Play</a>
-          </div>
-        </article>
-        {% endif %}
+          {% if not member_home.profile_ready %}<a href="{% url 'questlog_web_profile' %}#edit" class="mt-3 inline-flex text-xs font-bold text-indigo-300 hover:text-indigo-200">Add games, platforms, availability, and playstyle</a>{% endif %}
+        </div>
       </div>
     </section>
-
-    {% if server_indie_spotlight or live_streamers or recently_streamed %}
-    <section class="mt-10">
-      <div class="flex items-end justify-between gap-4 mb-4">
-        <div>
-          <p class="text-xs font-bold text-gray-500 uppercase tracking-[0.16em] mb-1">From the community</p>
-          <h2 class="text-xl font-bold text-white">Featured this week</h2>
-        </div>
-        <a href="{% url 'questlog_web_feed' %}" class="text-sm font-semibold text-indigo-400 hover:text-indigo-300 transition">
-          Explore QuestLog <i class="fas fa-arrow-right ml-1 text-xs"></i>
-        </a>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {% if server_indie_spotlight %}
-        <a href="/indie-heroes/{{ server_indie_spotlight.slug }}/"
-           class="group relative min-h-44 overflow-hidden rounded-2xl border border-neutral-800 hover:border-emerald-500/40 bg-neutral-900 transition">
-          <img src="{{ server_indie_spotlight.cover_url }}" alt="{{ server_indie_spotlight.name }}"
-               class="absolute inset-0 h-full w-full object-cover object-top opacity-70 group-hover:scale-[1.02] group-hover:opacity-80 transition duration-300">
-          <div class="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-transparent"></div>
-          <div class="relative flex min-h-44 flex-col justify-between p-5">
-            <span class="self-start rounded-full border border-emerald-500/30 bg-black/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-300">
-              {{ server_indie_spotlight_label|default:"Indie spotlight" }}
-            </span>
-            <div>
-              <h3 class="text-lg font-bold text-white group-hover:text-emerald-300 transition">{{ server_indie_spotlight.name }}</h3>
-              {% if server_indie_spotlight.spotlight_quote %}
-              <p class="mt-1 line-clamp-1 text-xs italic text-gray-300">“{{ server_indie_spotlight.spotlight_quote }}”</p>
-              {% endif %}
-            </div>
-          </div>
-        </a>
-        {% endif %}
-
-        {% if live_streamers %}
-          {% for s in live_streamers|slice:":1" %}
-          <a href="{% if s.stream_url %}{{ s.stream_url }}{% else %}/u/{{ s.username }}/{% endif %}"
-             class="group relative min-h-44 overflow-hidden rounded-2xl border border-rose-500/20 hover:border-rose-500/50 bg-gradient-to-br from-rose-950/55 via-neutral-900 to-neutral-900 p-5 transition">
-            <div class="relative flex min-h-36 flex-col justify-between">
-              <span class="self-start rounded-full border border-rose-500/30 bg-rose-950/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-rose-300">
-                <span class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse"></span>Live now
-              </span>
-              <div class="flex items-center gap-3">
-                {% if s.avatar_url %}
-                <img src="{{ s.avatar_url }}" alt="" class="h-12 w-12 rounded-full object-cover ring-2 ring-rose-500/30">
-                {% else %}
-                <span class="flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/15 font-bold text-rose-300">{{ s.display_name|slice:":1"|upper }}</span>
-                {% endif %}
-                <div class="min-w-0">
-                  <h3 class="truncate text-lg font-bold text-white group-hover:text-rose-300 transition">{{ s.display_name }}</h3>
-                  <p class="truncate text-xs text-gray-400">{{ s.current_game|default:"Streaming now" }}</p>
-                </div>
-              </div>
-            </div>
-          </a>
-          {% endfor %}
-        {% elif recently_streamed %}
-          {% for s in recently_streamed|slice:":1" %}
-          <a href="/u/{{ s.username }}/"
-             class="group relative min-h-44 overflow-hidden rounded-2xl border border-neutral-800 hover:border-rose-500/40 bg-gradient-to-br from-rose-950/30 via-neutral-900 to-neutral-900 p-5 transition">
-            <div class="relative flex min-h-36 flex-col justify-between">
-              <span class="self-start rounded-full border border-neutral-700 bg-black/25 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">Featured creator</span>
-              <div class="flex items-center gap-3">
-                {% if s.avatar_url %}
-                <img src="{{ s.avatar_url }}" alt="" class="h-12 w-12 rounded-full object-cover ring-1 ring-white/10">
-                {% else %}
-                <span class="flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/15 font-bold text-rose-300">{{ s.display_name|slice:":1"|upper }}</span>
-                {% endif %}
-                <div class="min-w-0">
-                  <h3 class="truncate text-lg font-bold text-white group-hover:text-rose-300 transition">{{ s.display_name }}</h3>
-                  <p class="truncate text-xs text-gray-400">QuestLog creator</p>
-                </div>
-              </div>
-            </div>
-          </a>
-          {% endfor %}
-        {% endif %}
-      </div>
-    </section>
-    {% endif %}
-
-    <a href="{% url 'questlog_web_games' %}"
-       class="group mt-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-neutral-800 bg-neutral-900/65 hover:bg-neutral-900 hover:border-indigo-500/30 px-6 py-5 transition">
-      <div class="flex items-center gap-4">
-        <div class="w-10 h-10 rounded-xl bg-indigo-500/15 flex items-center justify-center flex-shrink-0">
-          <i class="fas fa-compass text-indigo-400"></i>
-        </div>
-        <div>
-          <h2 class="text-white font-semibold">Explore games</h2>
-          <p class="text-sm text-gray-500 mt-0.5">Find supported tools, communities, and groups by game.</p>
-        </div>
-      </div>
-      <span class="text-sm font-semibold text-indigo-400 group-hover:text-indigo-300 transition">
-        Browse games <i class="fas fa-arrow-right ml-1 text-xs"></i>
-      </span>
-    </a>
-      </div>
-
-      {% include 'questlog_web/partials/member_home_rail.html' %}
-    </div>
   </div>
 </main>
-
 <script nonce="{{ request.csp_nonce }}">
 (function () {
-  var selectedGame = null;
-  var gameSearchTimer = null;
-  var gameSignalRequestId = 0;
-  var rememberedGameKey = 'questlog_member_home_game_v2';
-  var serverDefaultGame = {% if member_home.recent_games %}{% for game in member_home.recent_games|slice:":1" %}{name:'{{ game.name|escapejs }}', id:{% if game.igdb_id %}{{ game.igdb_id }}{% else %}null{% endif %}, steam_id:{% if game.steam_app_id %}{{ game.steam_app_id }}{% else %}null{% endif %}, cover_url:'{{ game.cover_url|default:''|escapejs }}'}{% endfor %}{% else %}null{% endif %};
-
-  function trackHomeInteraction(eventName, context) {
-    if (!eventName) return;
-    fetch('{% url "questlog_web_api_member_home_interaction" %}', {
-      method: 'POST',
-      credentials: 'same-origin',
-      keepalive: true,
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRFToken': csrfToken()
-      },
-      body: JSON.stringify({
-        event: eventName,
-        context: context || 'none'
-      })
-    }).catch(function () {
-      // Product analytics must never interrupt the member experience.
+  window.sanitizeQuestLogMarkdown = function (markup) {
+    return DOMPurify.sanitize(markup, {
+      ALLOWED_TAGS: [
+        'p', 'br', 'strong', 'em', 'u', 'del', 'code', 'pre',
+        'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li',
+        'blockquote', 'hr', 'a', 'span'
+      ],
+      ALLOWED_ATTR: ['href', 'target', 'rel', 'class', 'aria-hidden']
     });
+  };
+})();
+
+(function () {
+  const region = document.getElementById('my-questlog-recent-games');
+  if (!region || region.dataset.needsSync !== '1') return;
+  const grid = document.getElementById('my-questlog-recent-games-grid');
+  const label = document.getElementById('my-questlog-recent-games-label');
+  const libraryUrl = region.dataset.libraryUrl;
+
+  function destinationFor(name) {
+    const value = String(name || '').toLowerCase();
+    if (value.includes('elden ring')) return '/soulslike/elden-ring/';
+    if (value.includes('remnant 2') || value.includes('remnant ii')) return '/soulslike/r2/';
+    if (value.includes('no rest for the wicked')) return '/soulslike/nrftw/';
+    if (value.includes('mortal shell ii') || value.includes('mortal shell 2')) return '/soulslike/mortal-shell-2/';
+    if (value.includes('final fantasy xiv')) return '/ffxiv/tools/';
+    if (value.includes('enshrouded')) return '/survival/';
+    return '/discover/games/#all';
   }
 
-  function rememberGameContext(game, destination) {
-    if (!game || !game.name) return;
-    try {
-      localStorage.setItem(rememberedGameKey, JSON.stringify({
-        game: {
-          name: game.name,
-          id: game.id || null,
-          steam_id: game.steam_id || null,
-          cover_url: game.cover_url || '',
-          is_category: Boolean(game.is_category)
-        },
-        destination: destination || destinationForGame(game.name),
-        saved_at: Date.now()
-      }));
-    } catch (error) {}
-  }
+  function buildCard(game) {
+    const appId = Number(game.app_id || 0);
+    const link = document.createElement('a');
+    link.href = destinationFor(game.name);
+    link.className = 'ql-game-art group relative aspect-[3/4] rounded-xl border border-neutral-800 bg-neutral-900 transition hover:border-indigo-500/40';
 
-  function escapeText(value) {
-    return escapeHTML(value == null ? '' : String(value));
-  }
-
-  function destinationForGame(gameName) {
-    var name = String(gameName || '').trim().toLowerCase();
-    if (name.indexOf('final fantasy xiv') !== -1 || name === 'ffxiv' || name === 'final fantasy 14') return 'ffxiv';
-
-    var soulslike = [
-      'elden ring', 'nightreign', 'dark souls', "demon's souls", 'demons souls',
-      'bloodborne', 'sekiro', 'lies of p', 'lords of the fallen', 'nioh',
-      'no rest for the wicked', 'nrftw', 'remnant ii', 'remnant 2'
-    ];
-    if (soulslike.some(function (value) { return name.indexOf(value) !== -1; })) return 'soulslike';
-
-    var survival = [
-      'palworld', 'enshrouded', 'minecraft', 'valheim', 'ark:', 'ark survival',
-      'rust', '7 days to die', 'sons of the forest', 'the forest', 'grounded',
-      'conan exiles', 'v rising', 'raft', 'dayz', 'project zomboid', 'soulmask',
-      'once human', 'voyagers of nera', 'smalland', 'icarus', 'terraria'
-    ];
-    if (survival.some(function (value) { return name.indexOf(value) !== -1; })) return 'survival';
-    return 'generic';
-  }
-
-  function coverForGame(game) {
-    if (game && game.cover_url) return game.cover_url;
-    var steamId = game && game.steam_id;
-    if (steamId && /^\d+$/.test(String(steamId))) {
-      return 'https://shared.steamstatic.com/store_item_assets/steam/apps/' +
-        encodeURIComponent(String(steamId)) + '/library_600x900.jpg';
-    }
-    return '';
-  }
-
-  function actionLink(label, description, href, icon, color) {
-    return '<a href="' + escapeText(href) + '" class="group flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-900/70 p-3 hover:border-' + color + '-500/35 hover:bg-neutral-900 transition">' +
-      '<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-' + color + '-500/10 text-' + color + '-300"><i class="fas fa-' + icon + ' text-xs"></i></span>' +
-      '<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-white group-hover:text-' + color + '-300 transition">' + escapeText(label) + '</span>' +
-      '<span class="block truncate text-xs text-gray-600">' + escapeText(description) + '</span></span>' +
-      '<i class="fas fa-chevron-right text-[10px] text-gray-700"></i></a>';
-  }
-
-  function loadGameSignals(game, signals) {
-    if (!signals || !game || !game.name || game.is_category) return;
-    var requestId = ++gameSignalRequestId;
-    var params = new URLSearchParams({name: game.name});
-    if (game.id) params.set('igdb_id', game.id);
-    if (game.steam_id) params.set('steam_app_id', game.steam_id);
-    fetch('/api/library/find-players/?' + params.toString(), {credentials: 'same-origin'})
-      .then(function (response) { return response.json(); })
-      .then(function (data) {
-        if (requestId !== gameSignalRequestId || !data.success) return;
-        var players = data.players || [];
-        var memberCount = Number(data.count == null ? players.length : data.count);
-        var playTogetherCount = players.filter(function (player) {
-          return player.status === 'play_together';
-        }).length;
-        var badges = '';
-        if (memberCount) {
-          badges += '<span class="rounded-full border border-indigo-500/20 bg-indigo-500/10 px-2 py-1 text-[9px] font-semibold text-indigo-300">' +
-            escapeText(memberCount) + ' other QuestLog player' + (memberCount === 1 ? '' : 's') + '</span>';
-        }
-        if (playTogetherCount) {
-          badges += '<span class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-[9px] font-semibold text-emerald-300">' +
-            escapeText(playTogetherCount) + ' want' + (playTogetherCount === 1 ? 's' : '') + ' to play together</span>';
-        }
-        signals.innerHTML = DOMPurify.sanitize(badges, {USE_PROFILES: {html: true}});
-        signals.classList.toggle('hidden', !badges);
-        signals.classList.toggle('flex', Boolean(badges));
-      }).catch(function () {
-        // Player signals are helpful context, but never block game navigation.
-      });
-  }
-
-  function renderDestination(game, forcedDestination, options) {
-    options = options || {};
-    var resolvedCover = coverForGame(game);
-    if (resolvedCover && !game.cover_url) game.cover_url = resolvedCover;
-    selectedGame = game;
-    var destination = forcedDestination || destinationForGame(game.name);
-    var panel = document.getElementById('questlog-game-destination');
-    var name = document.getElementById('questlog-selected-name');
-    var label = document.getElementById('questlog-selected-label');
-    var description = document.getElementById('questlog-selected-description');
-    var actions = document.getElementById('questlog-selected-actions');
-    var cover = document.getElementById('questlog-selected-cover');
-    var fallback = document.getElementById('questlog-selected-cover-fallback');
-    var saveButton = document.getElementById('questlog-save-game');
-    var signals = document.getElementById('questlog-selected-signals');
-    if (!panel || !name || !actions) return;
-
-    name.textContent = game.name;
-    // This image element is reused as people move between games. Clear the
-    // previous game's fallback state so one failed cover cannot poison every
-    // selection that follows it.
-    delete cover.dataset.artworkOriginal;
-    delete cover.dataset.artworkAttempts;
-    delete cover.dataset.artworkFallbackExhausted;
-    delete cover.dataset.imageFallbackAttempted;
-    cover.dataset.steamAppId = game.steam_id || '';
-    cover.dataset.imageFallback = '/api/library/cover-fallback/?name=' +
-      encodeURIComponent(game.name || '') + '&sid=' +
-      encodeURIComponent(game.steam_id || '');
-    cover.alt = game.name ? game.name + ' cover' : '';
-    if (resolvedCover) {
-      cover.src = resolvedCover;
-      cover.classList.remove('hidden');
-      fallback.classList.add('hidden');
-    } else {
-      cover.classList.add('hidden');
-      fallback.classList.remove('hidden');
+    if (Number.isInteger(appId) && appId > 0) {
+      const coverParams = new URLSearchParams({name: String(game.name || '')});
+      coverParams.set('sid', String(appId));
+      const image = document.createElement('img');
+      image.src = `/api/library/cover-fallback/?${coverParams.toString()}`;
+      image.alt = `${String(game.name || 'Game')} cover`;
+      image.className = 'ql-game-art-cover z-10';
+      link.appendChild(image);
     }
 
-    var encodedGame = encodeURIComponent(game.name);
-    var html = '';
-    saveButton.classList.toggle('hidden', Boolean(game.is_category));
-    saveButton.disabled = false;
-    saveButton.innerHTML = '<i class="fas fa-plus"></i> Add to My Games';
+    const shade = document.createElement('span');
+    shade.className = 'absolute inset-0 z-20 bg-gradient-to-t from-black via-black/45 to-transparent';
+    link.appendChild(shade);
+    const title = document.createElement('span');
+    title.className = 'absolute bottom-2 left-3 right-3 z-30 truncate text-xs font-bold text-white';
+    title.textContent = String(game.name || 'Steam game');
+    link.appendChild(title);
+    return link;
+  }
 
-    if (destination === 'soulslike') {
-      var normalizedGameName = String(game.name || '').trim().toLowerCase();
-      var isNrftw = normalizedGameName.indexOf('no rest for the wicked') !== -1 || normalizedGameName === 'nrftw';
-      var isRemnant2 = normalizedGameName === 'remnant ii' || normalizedGameName === 'remnant 2';
-      var isReforged = normalizedGameName.indexOf('elden ring reforged') !== -1;
-      var isEldenRing = !isReforged && normalizedGameName.indexOf('elden ring') !== -1;
-      var isMortalShell2 = normalizedGameName.indexOf('mortal shell 2') !== -1 || normalizedGameName.indexOf('mortal shell ii') !== -1;
-      var soulslikeHubUrl = isNrftw ? '/soulslike/nrftw/'
-        : isRemnant2 ? '/soulslike/r2/'
-        : isReforged ? '/soulslike/err/'
-        : isEldenRing ? '/soulslike/elden-ring/'
-        : isMortalShell2 ? '/soulslike/mortal-shell-2/'
-        : '/soulslike/';
-      var soulslikeBuilderUrl = isNrftw ? '/soulslike/builder/?game=nrftw'
-        : isRemnant2 ? '/soulslike/builder/?game=remnant_2'
-        : isReforged ? '/soulslike/builder/?game=err'
-        : isEldenRing ? '/soulslike/builder/?game=elden_ring'
-        : isMortalShell2 ? '/soulslike/builder/?game=mortal_shell_2'
-        : '/soulslike/builder/';
-      label.textContent = 'SoulsLike tools';
-      label.className = 'text-[10px] font-bold uppercase tracking-[0.15em] text-amber-400';
-      description.textContent = 'Plan a build, track a run, count deaths, and follow your progress through supported SoulsLike games.';
-      html += actionLink('Open SoulsLike Hub', isNrftw ? 'Open the No Rest for the Wicked game hub' : 'See every supported tracker and tool', soulslikeHubUrl, 'skull', 'amber');
-      html += actionLink('Build Planner', 'Create or update your build', soulslikeBuilderUrl, 'shield-halved', 'amber');
-      html += actionLink('My Runs', 'Continue a tracked journey', '/soulslike/runs/', 'route', 'amber');
-      html += actionLink('Find Players', 'See who else plays ' + game.name, '{% url "questlog_web_gamers" %}?game=' + encodedGame + '#by-game', 'users', 'emerald');
-    } else if (destination === 'ffxiv') {
-      label.textContent = 'FFXIV tools & community';
-      label.className = 'text-[10px] font-bold uppercase tracking-[0.15em] text-indigo-400';
-      description.textContent = 'Use collection and progression tools or connect with the Casual Heroes Free Company.';
-      html += actionLink('Open FFXIV Tools', 'Collections, hunts, guides, and progression', '{% url "ffxiv_tools" %}', 'toolbox', 'indigo');
-      html += actionLink('Casual Heroes FC', 'Learn about our Free Company', '{% url "ffxiv" %}', 'users', 'indigo');
-      html += actionLink('FC Progression', 'See shared progression and clears', '{% url "ffxiv_fc" %}', 'trophy', 'indigo');
-      html += actionLink('Find Players', 'See who else plays FFXIV', '{% url "questlog_web_gamers" %}?game=' + encodedGame + '#by-game', 'user-group', 'emerald');
-    } else if (destination === 'survival') {
-      label.textContent = 'Survival games';
-      label.className = 'text-[10px] font-bold uppercase tracking-[0.15em] text-emerald-400';
-      description.textContent = game.is_category
-        ? 'Find Casual Heroes servers, live status, communities, events, and tools across supported survival games.'
-        : 'Find hosted servers, live status, players, communities, and available tools for ' + game.name + '.';
-      html += actionLink('Explore Survival Games', 'See every supported survival title', '{% url "survival_hub" %}', 'compass', 'emerald');
-      html += actionLink('Hosted Servers', 'Check status and connection information', '{% url "questlog_web_gameservers" %}', 'server', 'emerald');
-      html += actionLink('Find Players', 'See who else plays ' + game.name, '{% url "questlog_web_gamers" %}?game=' + encodedGame + '#by-game', 'users', 'emerald');
-      html += actionLink('Browse communities', 'Find a lasting survival community', '{% url "questlog_web_communities" %}', 'shield-alt', 'purple');
-    } else {
-      label.textContent = 'QuestLog community';
-      label.className = 'text-[10px] font-bold uppercase tracking-[0.15em] text-indigo-400';
-      description.textContent = 'Find people, groups, communities, and activity built around ' + game.name + '.';
-      html += actionLink('Find Players', 'See who else plays ' + game.name, '{% url "questlog_web_gamers" %}?game=' + encodedGame + '#by-game', 'user-group', 'emerald');
-      html += actionLink('Browse groups', 'Find an open group for ' + game.name, '{% url "questlog_web_lfg_browse" %}?game=' + encodedGame, 'users', 'emerald');
-      html += actionLink('Start a group', 'Invite others to play with you', '{% url "questlog_web_lfg_create" %}?game=' + encodedGame, 'plus', 'indigo');
-      html += actionLink('Browse communities', 'Find a community that supports this game', '{% url "questlog_web_communities" %}?game=' + encodedGame, 'shield-alt', 'purple');
-    }
-
-    actions.innerHTML = DOMPurify.sanitize(html, {USE_PROFILES: {html: true}});
-    actions.querySelectorAll('a').forEach(function (link) {
-      link.dataset.homeEvent = 'destination_action';
-      link.dataset.homeContext = destination;
+  fetch(libraryUrl, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+    .then(response => response.ok ? response.json() : Promise.reject(new Error('library unavailable')))
+    .then(payload => {
+      const games = (payload.games || [])
+        .filter(game => Number(game.last_played || 0) > 0)
+        .sort((left, right) => Number(right.last_played || 0) - Number(left.last_played || 0))
+        .slice(0, 4);
+      if (!games.length) return;
+      grid.replaceChildren(...games.map(buildCard));
+      label.textContent = 'Recently played on Steam';
+      region.dataset.needsSync = '0';
+    })
+    .catch(() => {
+      region.dataset.needsSync = '0';
     });
-    panel.classList.remove('hidden');
-    if (signals) {
-      signals.innerHTML = '';
-      signals.classList.add('hidden');
-      signals.classList.remove('flex');
-      loadGameSignals(game, signals);
-    }
-    if (!options.skipRemember) rememberGameContext(game, destination);
-    if (!options.restored) trackHomeInteraction('game_selected', destination);
-    if (!options.skipScroll) {
-      panel.scrollIntoView({behavior: 'smooth', block: 'nearest'});
-    }
-  }
-
-  window.questlogSelectKnownGame = function (game) {
-    questlogHideGameResults();
-    var input = document.getElementById('questlog-game-search');
-    if (input) input.value = game.name || '';
-    renderDestination(game);
-  };
-
-  window.questlogHideGameResults = function () {
-    var results = document.getElementById('questlog-game-results');
-    if (results) results.classList.add('hidden');
-  };
-
-  window.questlogSearchGames = function (query) {
-    clearTimeout(gameSearchTimer);
-    var results = document.getElementById('questlog-game-results');
-    var spinner = document.getElementById('questlog-game-spinner');
-    query = String(query || '').trim();
-    if (query.length < 2) {
-      questlogHideGameResults();
-      spinner.classList.add('hidden');
-      return;
-    }
-
-    spinner.classList.remove('hidden');
-    gameSearchTimer = setTimeout(async function () {
-      try {
-        var response = await fetch('/api/igdb/search/?q=' + encodeURIComponent(query) + '&limit=8', {credentials: 'same-origin'});
-        if (!response.ok) throw new Error('Search failed');
-        var data = await response.json();
-        var games = data.games || [];
-        results.innerHTML = '';
-        if (!games.length) {
-          var empty = document.createElement('p');
-          empty.className = 'px-4 py-4 text-sm text-gray-500';
-          empty.textContent = 'No matching games found.';
-          results.appendChild(empty);
-        } else {
-          games.forEach(function (game) {
-            var button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-neutral-800 transition';
-            if (game.cover_url) {
-              var image = document.createElement('img');
-              image.src = game.cover_url;
-              image.alt = '';
-              image.className = 'h-12 w-10 shrink-0 rounded-md object-cover';
-              image.dataset.steamAppId = game.steam_id || '';
-              image.dataset.imageFallback = '/api/library/cover-fallback/?name=' +
-                encodeURIComponent(game.name || '') + '&sid=' +
-                encodeURIComponent(game.steam_id || '');
-              image.setAttribute('data-hide-on-error', '');
-              button.appendChild(image);
-            } else {
-              var icon = document.createElement('span');
-              icon.className = 'flex h-12 w-10 shrink-0 items-center justify-center rounded-md bg-neutral-800 text-gray-600';
-              icon.innerHTML = '<i class="fas fa-gamepad text-xs"></i>';
-              button.appendChild(icon);
-            }
-            var copy = document.createElement('span');
-            copy.className = 'min-w-0 flex-1';
-            var gameName = document.createElement('span');
-            gameName.className = 'block truncate text-sm font-semibold text-white';
-            gameName.textContent = game.name;
-            var meta = document.createElement('span');
-            meta.className = 'mt-0.5 block truncate text-xs text-gray-600';
-            meta.textContent = [game.release_year, game.platforms].filter(Boolean).join(' · ');
-            copy.appendChild(gameName);
-            copy.appendChild(meta);
-            button.appendChild(copy);
-            var arrow = document.createElement('i');
-            arrow.className = 'fas fa-chevron-right text-[10px] text-gray-700';
-            button.appendChild(arrow);
-            button.addEventListener('click', function () {
-              document.getElementById('questlog-game-search').value = game.name;
-              questlogHideGameResults();
-              renderDestination(game);
-            });
-            results.appendChild(button);
-          });
-        }
-        results.classList.remove('hidden');
-      } catch (error) {
-        results.innerHTML = '<p class="px-4 py-4 text-sm text-rose-400">Game search is temporarily unavailable.</p>';
-        results.classList.remove('hidden');
-      } finally {
-        spinner.classList.add('hidden');
-      }
-    }, 350);
-  };
-
-  function csrfToken() {
-    return getCSRFToken();
-  }
-
-  window.questlogSaveSelectedGame = async function () {
-    if (!selectedGame || selectedGame.is_category) return;
-    var button = document.getElementById('questlog-save-game');
-    button.disabled = true;
-    button.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Saving…';
-    try {
-      var response = await fetch('/api/library/add/', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRFToken': csrfToken()
-        },
-        body: JSON.stringify({
-          name: selectedGame.name,
-          status: 'playing',
-          igdb_id: selectedGame.id || null,
-          steam_app_id: selectedGame.steam_id || null,
-          cover_url: selectedGame.cover_url || null,
-          game_modes: selectedGame.game_modes || []
-        })
-      });
-      var data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not save game');
-      button.innerHTML = '<i class="fas fa-check"></i> Saved to My Games';
-      button.className = 'inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300';
-      trackHomeInteraction('game_saved', destinationForGame(selectedGame.name));
-    } catch (error) {
-      button.disabled = false;
-      button.innerHTML = '<i class="fas fa-rotate"></i> Try saving again';
-      button.title = error.message;
-    }
-  };
-
-  window.questlogToggleHomeFollow = async function (userId, button) {
-    if (!button || button.disabled) return;
-    var wasFollowing = button.dataset.following === 'true';
-    var compact = button.hasAttribute('aria-label');
-    button.disabled = true;
-    button.innerHTML = '<i class="fas fa-circle-notch fa-spin text-[10px]"></i>' +
-      (compact ? '' : ' Updating…');
-    try {
-      var response = await fetch('/api/follow/' + encodeURIComponent(userId) + '/', {
-        method: wasFollowing ? 'DELETE' : 'POST',
-        credentials: 'same-origin',
-        headers: {'X-CSRFToken': csrfToken()}
-      });
-      var data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not update follow');
-      var isFollowing = Boolean(data.is_following);
-      button.dataset.following = isFollowing ? 'true' : 'false';
-      button.classList.toggle('bg-indigo-600', !isFollowing);
-      button.classList.toggle('text-white', !isFollowing);
-      button.classList.toggle('bg-neutral-800', isFollowing);
-      button.classList.toggle('text-gray-300', isFollowing);
-      button.innerHTML = '<i class="fas ' + (isFollowing ? 'fa-check' : 'fa-plus') + ' text-[10px]' +
-        (compact ? '' : ' mr-1') + '"></i>' + (compact ? '' : (isFollowing ? 'Following' : 'Follow'));
-      if (compact) {
-        button.setAttribute('aria-label', isFollowing ? 'Unfollow gamer' : 'Follow gamer');
-      }
-      if (isFollowing) {
-        trackHomeInteraction('person_followed', 'profile');
-        var suggestions = document.getElementById('member-people-suggestions');
-        if (suggestions) {
-          var refresh = await fetch('{% url "questlog_web_member_people_suggestions" %}?fragment=1', {
-            credentials: 'same-origin',
-            cache: 'no-store'
-          });
-          if (refresh.ok) {
-            var replacementHtml = await refresh.text();
-            var replacement = document.createElement('template');
-            replacement.innerHTML = DOMPurify.sanitize(
-              replacementHtml.trim(),
-              {USE_PROFILES: {html: true}}
-            );
-            if (replacement.content.firstElementChild) {
-              suggestions.replaceWith(replacement.content.firstElementChild);
-            }
-          }
-        }
-      }
-    } catch (error) {
-      button.dataset.following = wasFollowing ? 'true' : 'false';
-      button.innerHTML = '<i class="fas ' + (wasFollowing ? 'fa-check' : 'fa-plus') + ' text-[10px]' +
-        (compact ? '' : ' mr-1') + '"></i>' + (compact ? '' : (wasFollowing ? 'Following' : 'Follow'));
-      button.title = error.message;
-    } finally {
-      button.disabled = false;
-    }
-  };
-
-  window.dismissMemberProfileNudge = function () {
-    var nudge = document.getElementById('member-home-profile-nudge');
-    if (nudge) nudge.classList.add('hidden');
-    try { localStorage.setItem('questlog_profile_nudge_dismissed', '1'); } catch (error) {}
-  };
-
-  function showMemberProfileNudge() {
-    var nudge = document.getElementById('member-home-profile-nudge');
-    if (!nudge) return;
-    try {
-      if (localStorage.getItem('questlog_profile_nudge_dismissed') === '1') return;
-    } catch (error) {}
-    nudge.classList.remove('hidden');
-    nudge.classList.add('flex');
-  }
-
-  function formatMemberAnnouncementTimes() {
-    document.querySelectorAll('.home-ann-ts[data-ts]').forEach(function (node) {
-      var timestamp = Number(node.dataset.ts || 0);
-      if (!timestamp) return;
-      var elapsed = Math.max(0, Math.floor(Date.now() / 1000) - timestamp);
-      if (elapsed < 86400) {
-        node.textContent = 'Today';
-      } else if (elapsed < 604800) {
-        var days = Math.floor(elapsed / 86400);
-        node.textContent = days + 'd ago';
-      } else {
-        node.textContent = new Date(timestamp * 1000).toLocaleDateString(undefined, {
-          month: 'short',
-          day: 'numeric'
-        });
-      }
-    });
-  }
-
-  async function loadMemberHomeServers() {
-    var container = document.getElementById('member-home-server-status');
-    if (!container) return;
-    try {
-      var response = await fetch('/api/gameservers/discover-strip/', {credentials: 'same-origin'});
-      if (!response.ok) return;
-      var data = await response.json();
-      var servers = (data.servers || []).slice(0, 4);
-      if (!servers.length) return;
-      var serverCards = servers.map(function (server) {
-        var live = Boolean(server.live_now);
-        var name = escapeText(server.name || 'Server');
-        var count = live && server.online != null
-          ? '<span class="font-bold">' + escapeText(server.online) + '/' + escapeText(server.max) + '</span>'
-          : '';
-        var color = live
-          ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
-          : 'border-neutral-700 bg-neutral-800/80 text-gray-500';
-        var dot = live ? 'bg-emerald-400' : 'bg-gray-600';
-        return '<a href="/hosted-games/" data-home-event="server_status_opened" data-home-context="survival" class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] transition hover:border-emerald-500/40 ' + color + '">' +
-          '<span class="h-1.5 w-1.5 rounded-full ' + dot + '"></span>' + name + count + '</a>';
-      }).join('');
-      container.innerHTML = DOMPurify.sanitize(serverCards, {USE_PROFILES: {html: true}});
-      container.classList.remove('hidden');
-    } catch (error) {
-      // Server status is supporting information; the hub remains useful offline.
-    }
-  }
-
-  function restoreMemberGameContext() {
-    var remembered = null;
-    try {
-      remembered = JSON.parse(localStorage.getItem(rememberedGameKey) || 'null');
-    } catch (error) {}
-    var maxAge = 30 * 24 * 60 * 60 * 1000;
-    if (remembered && remembered.game && remembered.saved_at &&
-        Date.now() - Number(remembered.saved_at) <= maxAge) {
-      // Older remembered selections may predate artwork enrichment. When the
-      // same game is present in the current server state, prefer those fresh
-      // identifiers and cover details without discarding the user's choice.
-      if (serverDefaultGame && serverDefaultGame.name &&
-          String(serverDefaultGame.name).trim().toLowerCase() ===
-            String(remembered.game.name || '').trim().toLowerCase()) {
-        remembered.game.id = remembered.game.id || serverDefaultGame.id;
-        remembered.game.steam_id = remembered.game.steam_id || serverDefaultGame.steam_id;
-        remembered.game.cover_url = remembered.game.cover_url || serverDefaultGame.cover_url;
-      }
-      var input = document.getElementById('questlog-game-search');
-      if (input) input.value = remembered.game.name || '';
-      renderDestination(remembered.game, remembered.destination, {
-        restored: true,
-        skipRemember: true,
-        skipScroll: true
-      });
-      trackHomeInteraction('game_context_restored', remembered.destination || 'generic');
-      return;
-    }
-    if (serverDefaultGame && serverDefaultGame.name) {
-      renderDestination(serverDefaultGame, null, {
-        restored: true,
-        skipRemember: true,
-        skipScroll: true
-      });
-    }
-  }
-
-  document.addEventListener('click', function (event) {
-    var gameButton = event.target.closest('[data-questlog-game-name]');
-    if (gameButton) {
-      var gameId = gameButton.dataset.questlogGameId;
-      var steamId = gameButton.dataset.questlogSteamId;
-      questlogSelectKnownGame({
-        name: gameButton.dataset.questlogGameName,
-        id: gameId ? Number(gameId) : null,
-        steam_id: steamId ? Number(steamId) : null,
-        cover_url: gameButton.dataset.questlogGameCover || ''
-      });
-      return;
-    }
-
-    if (event.target.closest('[data-questlog-save-game]')) {
-      questlogSaveSelectedGame();
-      return;
-    }
-
-    if (event.target.closest('[data-dismiss-member-profile-nudge]')) {
-      dismissMemberProfileNudge();
-      return;
-    }
-
-    var followButton = event.target.closest('[data-home-follow-user]');
-    if (followButton) {
-      questlogToggleHomeFollow(followButton.dataset.homeFollowUser, followButton);
-      return;
-    }
-
-    var link = event.target.closest('[data-home-event]');
-    if (!link) return;
-    trackHomeInteraction(
-      link.dataset.homeEvent,
-      link.dataset.homeContext || 'none'
-    );
-  });
-
-  var gameSearchInput = document.getElementById('questlog-game-search');
-  if (gameSearchInput) {
-    gameSearchInput.addEventListener('input', function () {
-      questlogSearchGames(gameSearchInput.value);
-    });
-    gameSearchInput.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') questlogHideGameResults();
-    });
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () {
-      restoreMemberGameContext();
-      loadMemberHomeServers();
-      showMemberProfileNudge();
-      formatMemberAnnouncementTimes();
-    });
-  } else {
-    restoreMemberGameContext();
-    loadMemberHomeServers();
-    showMemberProfileNudge();
-    formatMemberAnnouncementTimes();
-  }
 })();
 </script>

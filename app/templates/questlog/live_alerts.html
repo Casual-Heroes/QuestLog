@@ -1,12 +1,13 @@
+{% extends "questlog/discord_dashboard_shell.html" %}
+{% load static %}
+
 <!-- csp-static-style-migration -->
 <style nonce="{{ request.csp_nonce }}">
 [data-csp-style-6aa34d7432e7] { display:none }
 </style>
-{% extends "questlog/base_guild.html" %}
-{% load static %}
 {% block title %}Live Alerts - {{ guild.name }}{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 {% include "questlog/partials/custom_select.html" %}
 
   <!-- Header -->

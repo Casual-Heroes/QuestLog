@@ -1,13 +1,14 @@
+{% extends "questlog/discord_dashboard_shell.html" %}
+{% load static %}
+
 <!-- csp-static-style-migration -->
 <style nonce="{{ request.csp_nonce }}">
 [data-csp-style-d0466aa33fa8] { display:none; }
 </style>
-{% extends 'questlog/base_guild.html' %}
-{% load static %}
 
 {% block title %}RSS Feeds - {{ guild.name }} - QuestLog{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 <!-- Include custom select component -->
 {% include 'questlog/partials/custom_select.html' %}
 

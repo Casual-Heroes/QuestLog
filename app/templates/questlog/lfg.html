@@ -1,10 +1,13 @@
-{% extends "questlog/base_guild.html" %}
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
 
 {% block title %}LFG - {{ guild.name }}{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 {% include "questlog/partials/custom_select.html" %}
+
+<div class="mx-auto max-w-7xl">
+
 
 <!-- Header -->
   <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
@@ -802,18 +805,55 @@ const totalLFGGames = {{ total_lfg_games }};
 let addGameChannelSelect, addGameRoleSelect;
 let editGameChannelSelect, editGameRoleSelect;
 let customGameChannelSelect;
-// Prepare channel and role data for custom selects
-const channelItems = [
-  {% for channel in channels %}
-  { value: '{{ channel.id }}', label: '#{{ channel.name }}', icon: 'hashtag' }{% if not forloop.last %},{% endif %}
-  {% endfor %}
-];
+// Discord resources can be large on established servers. Load them only when
+// an administrator opens a control that needs them instead of delaying the
+// first render and duplicating the full lists in the HTML response.
+let channelItems = [];
+let roleItems = [];
+let guildResourcesPromise = null;
 
-const roleItems = [
-  {% for role in roles %}
-  { value: '{{ role.id }}', label: '@{{ role.name }}', icon: 'user-tag' }{% if not forloop.last %},{% endif %}
-  {% endfor %}
-];
+async function loadGuildResources() {
+  if (guildResourcesPromise) return guildResourcesPromise;
+
+  guildResourcesPromise = Promise.all([
+    fetch(`/api/guild/${guildId}/channels/`, { headers: { Accept: 'application/json' } }),
+    fetch(`/api/guild/${guildId}/roles/`, { headers: { Accept: 'application/json' } })
+  ]).then(async ([channelsResponse, rolesResponse]) => {
+    if (!channelsResponse.ok || !rolesResponse.ok) {
+      throw new Error('Discord resources are temporarily unavailable.');
+    }
+
+    const [channelsData, rolesData] = await Promise.all([
+      channelsResponse.json(),
+      rolesResponse.json()
+    ]);
+
+    channelItems = (channelsData.channels || [])
+      .filter(channel => [0, 15].includes(Number(channel.type)))
+      .map(channel => ({
+        value: String(channel.id),
+        label: `#${channel.name}`,
+        icon: 'hashtag'
+      }))
+      .sort((left, right) => left.label.localeCompare(right.label));
+
+    roleItems = (rolesData.roles || [])
+      .filter(role => !role.is_everyone)
+      .sort((left, right) => Number(right.position || 0) - Number(left.position || 0))
+      .map(role => ({
+        value: String(role.id),
+        label: `@${role.name}`,
+        icon: 'user-tag'
+      }));
+
+    return { channelItems, roleItems };
+  }).catch(error => {
+    guildResourcesPromise = null;
+    throw error;
+  });
+
+  return guildResourcesPromise;
+}
 
 // Check if user can add more LFG games
 function canAddLFGGame() {
@@ -1351,7 +1391,7 @@ function selectGameByIdx(idx) {
   selectGame(game.id, game.name, game.cover_url || '', game.platforms || '');
 }
 
-function selectGame(igdbId, name, coverUrl, platforms) {
+async function selectGame(igdbId, name, coverUrl, platforms) {
   try {
     // selectGame called with:
     closeSearchModal();
@@ -1367,7 +1407,7 @@ function selectGame(igdbId, name, coverUrl, platforms) {
     const suggested = words.slice(0, 4).map(w => w[0].toUpperCase()).join('');
     document.getElementById('addShortCode').value = suggested || name.substring(0, 3).toUpperCase();
 
-    // Initializing custom selects...
+    await loadGuildResources();
 
     // Initialize custom selects
     addGameChannelSelect = createCustomSelect({
@@ -1446,9 +1486,16 @@ async function submitAddGame() {
 }
 
 // Custom Game Modal
-function openCustomGameModal() {
+async function openCustomGameModal() {
   // Check limit before opening modal
   if (!canAddLFGGame()) {
+    return;
+  }
+
+  try {
+    await loadGuildResources();
+  } catch (error) {
+    alert(error.message);
     return;
   }
 
@@ -1545,7 +1592,10 @@ function showTab(tabName) {
 // Edit Game Modal
 async function editGame(gameId) {
   try {
-    const response = await csrfFetch(`/api/guild/${guildId}/lfg/${gameId}/update/`);
+    const [response] = await Promise.all([
+      csrfFetch(`/api/guild/${guildId}/lfg/${gameId}/update/`),
+      loadGuildResources()
+    ]);
     const game = await response.json();
 
     document.getElementById('editGameId').value = gameId;
@@ -1987,21 +2037,40 @@ async function loadAuditLogs() {
 // QuestLog Network LFG (Discord Dashboard)
 const DISCORD_NETWORK_LFG_API = '/api/guild/' + guildId + '/lfg/network/';
 
-function onDiscordNetworkLfgToggle() {
+async function onDiscordNetworkLfgToggle() {
   const enabled = document.getElementById('discordNetworkLfgEnabled').checked;
   document.getElementById('discordNetworkLfgChannelRow').classList.toggle('hidden', !enabled);
-  if (!enabled) saveDiscordNetworkLfg();
+  if (enabled) {
+    try {
+      await ensureDiscordNetworkChannelSelect();
+    } catch (error) {
+      const status = document.getElementById('discordNetworkLfgStatus');
+      status.textContent = error.message;
+      status.className = 'text-xs text-red-400 ml-2';
+    }
+  } else {
+    saveDiscordNetworkLfg();
+  }
 }
 
-// Created unconditionally so getValue() always works - same pattern as Fluxer dashboard
-const discordNetworkLfgChSelect = createCustomSelect({
-  container: '#cs-discord-network-lfg-ch',
-  name: 'discord_network_lfg_channel_id',
-  placeholder: 'Select channel...',
-  items: channelItems,
-  selected: '',
-  color: 'yellow',
-});
+let discordNetworkLfgChSelect = null;
+
+async function ensureDiscordNetworkChannelSelect(selected = '') {
+  await loadGuildResources();
+  if (!discordNetworkLfgChSelect) {
+    discordNetworkLfgChSelect = createCustomSelect({
+      container: '#cs-discord-network-lfg-ch',
+      name: 'discord_network_lfg_channel_id',
+      placeholder: 'Select channel...',
+      items: channelItems,
+      selected,
+      color: 'yellow',
+    });
+  } else if (selected) {
+    discordNetworkLfgChSelect.setValue(selected);
+  }
+  return discordNetworkLfgChSelect;
+}
 
 async function loadDiscordNetworkLfg() {
   try {
@@ -2012,7 +2081,7 @@ async function loadDiscordNetworkLfg() {
     const channelId = data.channel_id || '';
     document.getElementById('discordNetworkLfgEnabled').checked = enabled;
     document.getElementById('discordNetworkLfgChannelRow').classList.toggle('hidden', !enabled);
-    if (channelId) discordNetworkLfgChSelect.setValue(channelId);
+    if (enabled) await ensureDiscordNetworkChannelSelect(channelId);
     const status = document.getElementById('discordNetworkLfgStatus');
     status.textContent = enabled ? ('Active - #' + (data.channel_name || channelId)) : 'Not enabled';
     status.className = enabled ? 'text-xs text-green-400 ml-2' : 'text-xs text-gray-500 ml-2';
@@ -2023,8 +2092,17 @@ async function loadDiscordNetworkLfg() {
 
 async function saveDiscordNetworkLfg() {
   const enabled = document.getElementById('discordNetworkLfgEnabled').checked;
-  const channelId = discordNetworkLfgChSelect.getValue() || '';
   const status = document.getElementById('discordNetworkLfgStatus');
+  if (enabled && !discordNetworkLfgChSelect) {
+    try {
+      await ensureDiscordNetworkChannelSelect();
+    } catch (error) {
+      status.textContent = error.message;
+      status.className = 'text-xs text-red-400 ml-2';
+      return;
+    }
+  }
+  const channelId = discordNetworkLfgChSelect?.getValue() || '';
   if (enabled && !channelId) {
     status.textContent = 'Select a channel first';
     status.className = 'text-xs text-red-400 ml-2';

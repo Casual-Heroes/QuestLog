@@ -1,9 +1,9 @@
-{% extends "questlog/base_guild.html" %}
+{% extends "questlog/discord_dashboard_shell.html" %}
 {% load static %}
 
 {% block title %}Moderation - {{ guild.name }}{% endblock %}
 
-{% block guild_content %}
+{% block web_content %}
 
   <!-- Header -->
   <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
@@ -372,4 +372,4 @@ async function performAction(action, userId, username, reason = '') {
   }
 }
 </script>
-{% endblock guild_content %}
+{% endblock web_content %}
