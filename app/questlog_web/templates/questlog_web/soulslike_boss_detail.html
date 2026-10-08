@@ -109,6 +109,8 @@
         <div>
           <p class="text-[10px] font-black uppercase tracking-[.2em] text-red-300">Boss matchup</p>
           <h1 class="mt-2 text-4xl font-black text-white sm:text-5xl">{{ boss.name }}</h1>
+          {% if boss.title %}<p class="mt-1 text-sm font-black uppercase tracking-[0.16em] text-amber-300">{{ boss.title }}</p>{% endif %}
+          {% if boss.location or boss.region %}<p class="mt-2 text-sm font-bold text-red-200"><i class="fas fa-location-dot mr-2 text-red-400" aria-hidden="true"></i>{{ boss.location|default:boss.region }}{% if boss.location and boss.region %} · {{ boss.region }}{% endif %}</p>{% endif %}
           <p class="mt-3 max-w-3xl text-sm leading-7 text-neutral-300">Compare this encounter’s defenses and status thresholds, then test weapons against the fight.</p>
         </div>
         <div class="gbd-header-actions flex flex-wrap gap-2">
@@ -123,11 +125,60 @@
   </header>
 
   <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-    {% if combat_profile_complete is False or boss.stance >= 999 %}<section class="mb-6 rounded-2xl border border-amber-800/70 bg-amber-950/20 p-5" role="status"><p class="text-sm font-bold text-amber-200">Detailed combat stats are unavailable for this encounter.</p></section>{% endif %}
+    {% if phase_options %}
+    <section class="mb-6 rounded-2xl border border-violet-700/50 bg-violet-950/20 p-5" aria-labelledby="encounter-phase-title">
+      <p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-300">Verified multi-phase encounter</p>
+      <h2 id="encounter-phase-title" class="mt-1 text-xl font-black text-white">Calculating {{ boss.selected_phase.label }}</h2>
+      <p class="mt-2 text-sm leading-6 text-neutral-300">Selecting a phase applies its verified defenses, stance, and status thresholds to every calculation.</p>
+      <p class="mt-1 text-xs leading-5 text-violet-200">{% if boss.phase_health_model == 'shared_health_pool' %}These forms share one health bar; phase selection changes combat stats, not total HP.{% elif boss.phase_health_model == 'full_refill' %}The boss refills its health bar when the next phase begins.{% elif boss.phase_health_model == 'discarded_remainder' %}The first phase ends early and its remaining HP does not carry into the next phase.{% else %}Each phase has its own health pool.{% endif %}</p>
+      <div class="mt-4 grid gap-2 sm:grid-cols-2">
+        {% for phase in phase_options %}
+        <button type="button" data-encounter-phase-choice="{{ phase.key }}" aria-pressed="{% if phase.selected %}true{% else %}false{% endif %}" class="w-full cursor-pointer rounded-xl border {% if phase.selected %}border-violet-400 bg-violet-900/30{% else %}border-neutral-700 bg-black/20 hover:border-violet-500/70 hover:bg-violet-950/20{% endif %} p-4 text-left transition focus:outline-none focus:ring-2 focus:ring-violet-400">
+          <p class="text-sm font-black {% if phase.selected %}text-violet-100{% else %}text-neutral-300{% endif %}">{{ phase.label }}</p>
+          <p class="mt-1 text-xs text-neutral-400">Base HP {{ phase.base_hp }} · Area-scaled HP {{ phase.area_scaled_hp }}</p>
+          {% if phase.transition_percent and boss.phase_health_model == 'shared_health_pool' or phase.transition_percent and boss.phase_health_model == 'discarded_remainder' %}<p class="mt-1 text-[10px] font-bold text-violet-300">Begins at {{ phase.transition_percent }}% HP</p>{% endif %}
+        </button>
+        {% endfor %}
+      </div>
+      {% if boss.conditional_regeneration_hp_per_tick %}<p class="mt-3 text-xs leading-5 text-amber-200">When regenerating, this phase recovers {{ boss.conditional_regeneration_hp_per_tick }} HP per second.</p>{% endif %}
+      {% if boss.post_defeat_grace %}<p class="mt-2 text-xs text-emerald-300">Defeat unlock: {{ boss.post_defeat_grace.name }}</p>{% endif %}
+    </section>
+    {% endif %}
+    {% if not phase_options and boss.phase_presentation == 'phase_notes' %}
+    <section class="mb-6 rounded-2xl border border-violet-900/60 bg-violet-950/10 p-5">
+      <p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-300">Verified behavior changes</p>
+      <h2 class="mt-1 text-xl font-black text-white">One health bar, changing behavior</h2>
+      <p class="mt-2 text-sm leading-6 text-neutral-300">This encounter does not switch to a separate combat profile, so the calculator keeps one set of boss stats.</p>
+      {% if boss.phase_behavior_percentages %}<p class="mt-2 text-xs text-violet-200">Observed health triggers: {% for percent in boss.phase_behavior_percentages %}{{ percent }}%{% if not forloop.last %}, {% endif %}{% endfor %} HP.</p>{% endif %}
+    </section>
+    {% elif not phase_options and boss.phase_presentation == 'encounter_components' %}
+    <section class="mb-6 rounded-2xl border border-violet-900/60 bg-violet-950/10 p-5">
+      <p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-300">Multi-part encounter</p>
+      <h2 class="mt-1 text-xl font-black text-white">Separate encounter components</h2>
+      <p class="mt-2 text-sm leading-6 text-neutral-300">These are distinct combatants or parts, not sequential phases of one blended boss profile.</p>
+      <ul class="mt-3 grid gap-2 sm:grid-cols-2">{% for component in boss.encounter_components %}<li class="rounded-lg border border-neutral-800 bg-black/20 px-3 py-2 text-xs text-neutral-200">{{ component.name }}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+    {% if combat_profile_complete is False or boss.stance >= 999 %}{% if not damage_negation_verified %}<section class="mb-6 rounded-2xl border border-amber-800/70 bg-amber-950/20 p-5" role="status"><p class="text-sm font-bold text-amber-200">{% if boss.profile_type == 'dynamic_player_copy' %}This encounter copies the player at runtime; no fixed defense profile is asserted.{% elif boss.profile_type == 'multi_component_player_style' %}This encounter has multiple distinct combatants; no blended defense profile is asserted.{% elif boss.profile_type == 'static_player_style_review_required' %}The supplied character identity conflicts with the map-linked encounter and remains under review.{% else %}Detailed combat stats are unavailable for this encounter.{% endif %}</p></section>{% endif %}{% endif %}
+    {% if boss.player_style_source and boss.profile_type != 'static_player_style' %}<section class="mb-6 rounded-2xl border border-cyan-900/70 bg-cyan-950/15 p-5" aria-labelledby="player-style-source-title">
+      <p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-300">Player-style encounter</p>
+      {% if boss.profile_type == 'dynamic_player_copy' %}
+      <h2 id="player-style-source-title" class="mt-1 text-xl font-black text-white">Copies the player at runtime</h2>
+      <p class="mt-2 text-sm leading-6 text-neutral-300">This encounter does not have one truthful static loadout. Its defenses and equipment must be calculated from the selected player build at runtime.</p>
+      {% elif boss.profile_type == 'static_player_style_review_required' %}
+      <h2 id="player-style-source-title" class="mt-1 text-xl font-black text-white">Candidate loadout under review</h2>
+      <p class="mt-2 text-sm leading-6 text-amber-200">The supplied boss identity and the map-linked CharaInit row disagree. This candidate remains visible for research, but its absorption is not used in matchup rankings.</p>
+      <div class="mt-4 rounded-xl border border-amber-900/60 bg-black/20 p-4"><p class="text-xs leading-5 text-neutral-300">Candidate: {{ boss.player_style_source.chara_init_name }} · level {{ boss.player_style_source.level }}<br>Armor: {{ boss.player_style_source.armor|join:', '|default:'None' }}<br>Weapons: {{ boss.player_style_source.weapons|join:', '|default:'None' }}</p></div>
+      {% elif boss.profile_type == 'multi_component_player_style' %}
+      <h2 id="player-style-source-title" class="mt-1 text-xl font-black text-white">{{ boss.player_style_source.component_count }} verified encounter components</h2>
+      <p class="mt-2 text-sm leading-6 text-neutral-300">This fight changes by phase or quest branch. Choose a component below instead of treating unlike characters as one fake boss profile.</p>
+      <div class="mt-4 space-y-2">{% for component in boss.player_style_components %}<details class="rounded-xl border border-neutral-800 bg-black/20 p-4"><summary class="cursor-pointer text-sm font-black text-white">{{ component.component_name }}{% if component.optional_or_branch %} <span class="text-xs font-normal text-neutral-400">optional/branch</span>{% endif %}</summary><p class="mt-3 text-xs leading-5 text-neutral-300">Level {{ component.level }} · {% for key, value in component.stats.items %}{{ key|slice:':3'|upper }} {{ value }}{% if not forloop.last %} · {% endif %}{% endfor %}</p><p class="mt-2 text-xs leading-5 text-neutral-400">Armor: {{ component.armor|join:', '|default:'None' }}<br>Weapons: {{ component.weapons|join:', '|default:'None' }}{% if component.talismans %}<br>Talismans: {{ component.talismans|join:', ' }}{% endif %}{% if component.spells %}<br>Spells: {{ component.spells|join:', ' }}{% endif %}</p><p class="mt-2 text-xs leading-5 text-cyan-200">Absorption: {% for key, value in component.damage_negation.items %}{% if key == 'physical' %}Standard{% else %}{{ key|title }}{% endif %} {{ value|floatformat:1 }}%{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% if component.status_resistance_verified %}<p class="mt-2 text-xs leading-5 text-violet-200">First proc: {% for key, value in component.status_resistance.items %}{{ key|title }} {{ value.base_threshold }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}</details>{% endfor %}</div>
+      {% endif %}
+    </section>{% endif %}
     <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Boss combat summary">
-      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-neutral-400">{% if journey_cycle.cycle %}NG+{{ journey_cycle.cycle }} base HP{% else %}New Game base HP{% endif %}</p><strong class="mt-2 block text-3xl text-white">{{ boss.hp }}</strong>{% if boss.area_scaling.area_scaled_hp is not None %}<div class="mt-4 border-t border-neutral-800 pt-4"><p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">Area-scaled HP</p><strong class="mt-1 block text-2xl text-emerald-200">{{ boss.area_scaling.area_scaled_hp }}</strong><p class="mt-1 text-xs text-neutral-300">Includes area and {% if journey_cycle.cycle %}NG+{{ journey_cycle.cycle }}{% else %}New Game{% endif %} scaling</p></div>{% endif %}</article>
-      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-neutral-400">Stance</p>{% if combat_profile_complete is not False and boss.stance < 999 %}<strong class="mt-2 block text-3xl text-white">{{ boss.stance|floatformat:-1 }}</strong>{% else %}<strong class="mt-2 block text-xl text-amber-200">N/A</strong>{% endif %}</article>
-      {% if combat_profile_complete is not False and boss.stance < 999 %}<article class="gbd-panel rounded-2xl border border-emerald-900/70 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">{{ best_damage_heading }}</p><strong class="gbd-copy-strong mt-2 block text-2xl">{{ best_damage_label }}</strong><p class="gbd-copy mt-2 text-xs">{{ best_damage_summary }} · {{ best_damage_multiplier_label }} damage{% if best_damage_tied %} · tied{% endif %}</p></article>
+      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-neutral-400">{% if boss.selected_phase %}{{ boss.selected_phase.label }} · {% if journey_cycle.cycle %}NG+{{ journey_cycle.cycle }} base HP{% else %}New Game base HP{% endif %}{% elif boss.encounter_effective_hp %}{% if journey_cycle.cycle %}NG+{{ journey_cycle.cycle }} effective encounter HP{% else %}New Game effective encounter HP{% endif %}{% elif boss.profile_type == 'static_player_style' %}NPC base HP{% elif journey_cycle.cycle %}NG+{{ journey_cycle.cycle }} base HP{% else %}New Game base HP{% endif %}</p>{% if boss.profile_type == 'multi_component_player_style' or boss.profile_type == 'dynamic_player_copy' %}<strong class="mt-2 block text-xl text-amber-200">Varies</strong>{% elif boss.selected_phase %}<strong class="mt-2 block text-3xl text-white">{{ boss.phase_base_hp }}</strong>{% else %}<strong class="mt-2 block text-3xl text-white">{{ boss.encounter_effective_hp|default:boss.hp }}</strong>{% endif %}{% if boss.area_scaling.area_scaled_hp is not None %}<div class="mt-4 border-t border-neutral-800 pt-4"><p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">Area-scaled HP</p><strong class="mt-1 block text-2xl text-emerald-200">{{ boss.area_scaling.area_scaled_hp }}</strong><p class="mt-1 text-xs text-neutral-300">Includes area and {% if journey_cycle.cycle %}NG+{{ journey_cycle.cycle }}{% else %}New Game{% endif %} scaling</p></div>{% endif %}</article>
+      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-neutral-400">Stance</p>{% if combat_profile_complete is not False and boss.stance < 0 %}<strong class="mt-2 block text-xl text-violet-200">Cannot stance break</strong>{% elif combat_profile_complete is not False and boss.stance < 999 %}<strong class="mt-2 block text-3xl text-white">{{ boss.stance|floatformat:-1 }}</strong>{% else %}<strong class="mt-2 block text-xl text-amber-200">N/A</strong>{% endif %}</article>
+      {% if damage_negation_verified %}<article class="gbd-panel rounded-2xl border border-emerald-900/70 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">{{ best_damage_heading }}</p><strong class="gbd-copy-strong mt-2 block text-2xl">{{ best_damage_label }}</strong><p class="gbd-copy mt-2 text-xs">{{ best_damage_summary }} · {{ best_damage_multiplier_label }} damage{% if best_damage_tied %} · tied{% endif %}</p></article>
       <article class="gbd-panel rounded-2xl border border-red-900/70 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-red-300">Most resistant lane{{ worst_damage_tied|yesno:'s,' }}</p><strong class="gbd-copy-strong mt-2 block text-2xl">{{ worst_damage_label }}</strong><p class="gbd-copy mt-2 text-xs">{{ worst_damage_row.response_label }} · {{ worst_damage_row.multiplier_label }} damage before flat defense{% if worst_damage_tied %} · tied{% endif %}</p></article>{% else %}
       <article class="gbd-panel rounded-2xl border border-amber-900/70 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-amber-300">Damage defenses</p><strong class="mt-2 block text-xl text-amber-200">Encounter scaling required</strong><p class="mt-2 text-xs leading-5 text-neutral-400">Raw zeroes are not treated as neutral defenses.</p></article>
       <article class="gbd-panel rounded-2xl border border-amber-900/70 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-amber-300">Status</p><strong class="mt-2 block text-xl text-amber-200">Data unavailable</strong><p class="mt-2 text-xs leading-5 text-neutral-400">This encounter needs scaling before status buildup can be shown.</p></article>{% endif %}
@@ -135,27 +186,28 @@
 
     {% include "questlog_web/_game_agent_boss_chat.html" %}
 
-    <section class="mt-6 grid gap-5 lg:grid-cols-[1.25fr_.75fr]">
+    <section class="mt-6 grid gap-5{% if status_resistance_verified %} lg:grid-cols-[1.25fr_.75fr]{% endif %}">
       <article class="gbd-panel rounded-2xl border border-neutral-800 p-5 sm:p-6">
         <p class="text-[10px] font-black uppercase tracking-[.18em] text-emerald-300">Strengths and weaknesses</p>
         <h2 class="mt-2 text-2xl font-black text-white">Where damage gets through</h2>
-        {% if combat_profile_complete is not False and boss.stance < 999 %}<p class="gbd-copy mt-2 text-sm leading-6">Weak means bonus damage. Neutral means no change. Resists means reduced damage.</p>
+        {% if damage_negation_verified %}<p class="gbd-copy mt-2 text-sm leading-6">Weak means bonus damage. Neutral means no change. Resists means reduced damage.</p>
         <div class="mt-5 space-y-2">
           {% for row in damage_rows %}<div class="gbd-lane grid items-center gap-3 rounded-xl px-4 py-3 sm:grid-cols-[9rem_1fr_7rem]"><div><strong class="gbd-copy-strong block text-sm">{{ row.label }}</strong><span class="gbd-label mt-1 block text-xs">{{ row.rating }}</span></div><div><div class="mb-2 flex items-center justify-between gap-3 text-xs"><span class="gbd-label">{{ row.response_detail }}</span>{% if row.gap_from_best %}<span class="gbd-label">{{ row.gap_from_best|floatformat:-1 }} points behind best</span>{% else %}<span class="gbd-result">Best multiplier</span>{% endif %}</div><progress class="gbd-damage-meter gbd-damage-{{ row.rating_key }}" max="{{ row.meter_max }}" value="{{ row.meter_value }}">{{ row.multiplier_label }}</progress></div><div class="sm:text-right"><strong class="gbd-result block text-xl">{{ row.multiplier_label }}</strong><span class="gbd-label text-xs">damage multiplier</span></div></div>{% endfor %}
         </div>
         <p class="gbd-label mt-4 text-xs leading-5">Physical, Strike, Slash, and Pierce are separate attack types and are ranked alongside Magic, Fire, Lightning, and Holy.</p>{% else %}<div class="mt-5 rounded-xl border border-amber-900/60 bg-amber-950/15 p-4 text-sm leading-6 text-neutral-200">No damage weakness is asserted for this encounter until its character and area scaling can be applied.</div>{% endif %}
       </article>
 
-      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5 sm:p-6">
+      {% if status_resistance_verified %}<article class="gbd-panel rounded-2xl border border-neutral-800 p-5 sm:p-6">
         <p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-300">Status plan</p>
         <h2 class="mt-2 text-2xl font-black text-white">What can proc</h2>
-        {% if combat_profile_complete is not False and boss.stance < 999 %}<p class="mt-2 text-sm leading-6 text-neutral-300">These are this boss’s resistance thresholds, including the regulation correction applied after every proc. The 6th+ value is the cap. With a saved build, exact light, heavy, jump, skill, and spell counts appear on the equipped weapon cards below.</p>
-        <div class="mt-5 space-y-2">{% for row in status_rows %}<div class="rounded-xl border {% if row.immune %}border-red-900/70 bg-red-950/15{% else %}border-neutral-800 bg-neutral-950{% endif %} px-4 py-3"><div class="flex items-center justify-between gap-3"><strong class="text-sm text-white">{{ row.label }}</strong>{% if row.immune %}<span class="text-xs font-black text-red-300">Immune</span>{% else %}<span class="text-xs font-black text-cyan-200">1st proc: {{ row.threshold_display }} buildup</span>{% endif %}</div>{% if row.later_procs %}<div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-neutral-800 pt-2 text-[10px] leading-4 text-neutral-400">{% for proc in row.later_procs %}<span><strong class="text-neutral-200">{{ proc.label }}:</strong> {{ proc.threshold }} <span class="text-cyan-300">(+{{ proc.increase }})</span></span>{% endfor %}</div>{% endif %}</div>{% endfor %}</div>{% else %}<div class="mt-5 rounded-xl border border-amber-900/60 bg-amber-950/15 p-4 text-sm leading-6 text-neutral-200">Status buildup is unavailable until this encounter’s scaling is known.</div>{% endif %}
+        <p class="mt-2 text-sm leading-6 text-neutral-300">These are this boss’s resistance thresholds, including the regulation correction applied after every proc. The 6th+ value is the cap. With a saved build, exact light, heavy, jump, skill, and spell counts appear on the equipped weapon cards below.</p>
+        <div class="mt-5 space-y-2">{% for row in status_rows %}<div class="rounded-xl border {% if row.immune %}border-red-900/70 bg-red-950/15{% else %}border-neutral-800 bg-neutral-950{% endif %} px-4 py-3"><div class="flex items-center justify-between gap-3"><strong class="text-sm text-white">{{ row.label }}</strong>{% if row.immune %}<span class="text-xs font-black text-red-300">Immune</span>{% else %}<span class="text-xs font-black text-cyan-200">1st proc: {{ row.threshold_display }} buildup</span>{% endif %}</div>{% if row.later_procs %}<div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-neutral-800 pt-2 text-[10px] leading-4 text-neutral-400">{% for proc in row.later_procs %}<span><strong class="text-neutral-200">{{ proc.label }}</strong>: {{ proc.threshold }} <span class="text-cyan-300">(+{{ proc.increase }})</span></span>{% endfor %}</div>{% endif %}</div>{% endfor %}</div>
       </article>
+      {% endif %}
     </section>
 
     <section id="against-build" class="mt-6 scroll-mt-20 rounded-2xl border border-violet-800/60 bg-violet-950/15 p-5 sm:p-6" aria-labelledby="against-build-title">
-      {% if combat_profile_complete is False or boss.stance >= 999 %}<div class="mb-5 rounded-xl border border-amber-800/60 bg-amber-950/15 px-4 py-3 text-xs leading-5 text-neutral-200">Boss defense values are unavailable, so these results are not an encounter damage ranking.</div>{% endif %}
+      {% if combat_profile_complete is False or boss.stance >= 999 %}{% if not damage_negation_verified %}<div class="mb-5 rounded-xl border border-amber-800/60 bg-amber-950/15 px-4 py-3 text-xs leading-5 text-neutral-200">Boss defense values are unavailable, so these results are not an encounter damage ranking.</div>{% endif %}{% endif %}
       {% if web_user %}
       <div class="mb-5 flex flex-col gap-3 rounded-xl border border-violet-700/40 bg-neutral-950/55 p-4 sm:flex-row sm:items-end sm:justify-between">
         <div><p class="text-[10px] font-black uppercase tracking-[.16em] text-violet-300">Use my saved build</p><p class="mt-1 text-sm text-neutral-300">Choose a build to score its actual equipped weapon levels and affinities against this boss.</p></div>
@@ -168,6 +220,7 @@
         <div class="max-w-4xl"><p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-300">Build matchup playground</p><h2 id="against-build-title" class="mt-2 text-2xl font-black text-white">{% if affinity_scope == 'best' %}Best {{ weapon_scope }} weapons for these attributes{% else %}Best {{ affinity_scope }} {{ weapon_scope }} weapons for these attributes{% endif %}</h2><p id="matchup-context" class="mt-2 text-sm leading-5 text-neutral-300">{% if comparison_upgrade == 'equipped' %}{{ weapon_scope|title }} weapons matched to your equipped progress{% elif comparison_upgrade == 'maximum' %}Maximum-upgrade {{ weapon_scope }} weapons{% elif upgrade_material == 'all' %}{{ weapon_scope|title }} weapons at equal progress: Smithing +{{ comparison_upgrade }} and Somber +{{ comparison_upgrade_somber }}{% else %}{{ weapon_scope|title }} weapons at +{{ comparison_upgrade }}{% endif %}, ranked after this boss’s defenses{% if affinity_scope != 'best' %} with the {{ affinity_scope }} affinity{% endif %}.</p></div>
         <form id="boss-matchup-form" method="get" action="#against-build" class="mt-5">
           <input type="hidden" name="game" value="{{ database_game }}">{% if database_build_token %}<input type="hidden" name="build" value="{{ database_build_token }}"><input type="hidden" id="matchup-physick-active-input" name="physick_active" value="0">{% endif %}
+          {% if phase_options %}<label class="mb-2 block max-w-md rounded-lg border border-violet-700/60 bg-violet-950/20 p-2"><span class="block text-[10px] font-black uppercase tracking-wider text-violet-300">Encounter phase</span><select id="matchup-encounter-phase" name="phase" class="ql-copy-primary mt-1 w-full bg-neutral-950 text-sm font-black outline-none">{% for phase in phase_options %}<option value="{{ phase.key }}"{% if phase.selected %} selected{% endif %}>{{ phase.label }}</option>{% endfor %}</select><span class="mt-1 block text-[9px] leading-4 text-neutral-400">Changing phase recalculates rankings and status thresholds.</span></label>{% endif %}
           <label class="mb-2 block max-w-xs rounded-lg border border-amber-800/60 bg-amber-950/15 p-2"><span class="block text-[10px] font-black uppercase tracking-wider text-amber-300">Journey cycle</span><select id="matchup-ng-plus" name="ng_plus" class="ql-copy-primary mt-1 w-full bg-neutral-950 text-sm font-black outline-none">{% for level in journey_cycle_levels %}<option value="{{ level }}"{% if journey_cycle.cycle == level %} selected{% endif %}>{% if level == 0 %}New Game{% else %}NG+{{ level }}{% endif %}</option>{% endfor %}</select></label>
           <div class="grid grid-cols-4 gap-2 sm:grid-cols-8">
             {% if not database_build_token %}<label class="col-span-4 rounded-lg border border-emerald-900/70 bg-emerald-950/15 p-2 sm:col-span-8"><span class="block text-[8px] font-black uppercase tracking-wider text-emerald-300">Character assumption</span><select id="matchup-stat-preset" name="stat_preset" class="ql-copy-primary mt-1 w-full bg-neutral-950 text-xs font-black outline-none">{% for choice in stat_preset_choices %}<option value="{{ choice.value }}" data-vigor="{{ choice.stats.vigor }}" data-mind="{{ choice.stats.mind }}" data-endurance="{{ choice.stats.endurance }}" data-strength="{{ choice.stats.strength }}" data-dexterity="{{ choice.stats.dexterity }}" data-intelligence="{{ choice.stats.intelligence }}" data-faith="{{ choice.stats.faith }}" data-arcane="{{ choice.stats.arcane }}"{% if stat_preset == choice.value %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}{% if stat_preset == 'custom' %}<option value="custom" selected>Custom attributes</option>{% endif %}</select><span class="mt-1 block text-[9px] leading-4 text-neutral-400">The winner depends on both the boss and these attributes. Choose Minimum-stat test only when you intentionally want all attributes at 10.</span></label>{% endif %}
@@ -360,6 +413,40 @@ document.addEventListener('click', event => {
     submitting = true;
     form.requestSubmit();
   };
+  const phaseSelect = document.getElementById('matchup-encounter-phase');
+  const phaseScrollKey = `questlog:boss-phase-scroll:${window.location.pathname}`;
+  try {
+    const savedPhaseScroll = window.sessionStorage.getItem(phaseScrollKey);
+    if (savedPhaseScroll !== null) {
+      window.sessionStorage.removeItem(phaseScrollKey);
+      window.addEventListener('load', () => {
+        window.requestAnimationFrame(() => window.scrollTo(0, Number(savedPhaseScroll) || 0));
+      }, {once:true});
+    }
+  } catch (error) {
+    // Storage may be unavailable in strict privacy modes; phase selection still works.
+  }
+  const selectPhase = phase => {
+    if (!phaseSelect || submitting) return;
+    phaseSelect.value = phase;
+    try {
+      window.sessionStorage.setItem(phaseScrollKey, String(window.scrollY));
+    } catch (error) {
+      // Keep the phase control functional when storage is unavailable.
+    }
+    // Phase changes reload the complete boss profile, but deliberately omit the
+    // matchup anchor so the browser does not jump from the cards to the form.
+    form.action = window.location.pathname;
+    recalculate();
+  };
+  document.querySelectorAll('[data-encounter-phase-choice]').forEach(card => {
+    card.addEventListener('click', () => {
+      const phase = card.dataset.encounterPhaseChoice || '';
+      if (phaseSelect?.value === phase) return;
+      selectPhase(phase);
+    });
+  });
+  phaseSelect?.addEventListener('change', () => selectPhase(phaseSelect.value));
   const roleLabels = {
     melee: 'melee', ranged: 'ranged', casting: 'casting tool',
     shields: 'shield', all: 'weapon',
@@ -491,6 +578,8 @@ document.addEventListener('click', event => {
     : '<span class="gbd-label">No innate status</span>';
   const statKeys = ['vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane'];
   const requested = new URLSearchParams(window.location.search);
+  // Temporary effects are opt-in simulation state. Equipped never means
+  // active until the player deliberately turns an effect on.
   let physickActive = requested.get('physick_active') === '1';
   let activeEffects = new Set(
     (requested.get('active_effects') || '').split(',').filter(Boolean).slice(0,24)
@@ -558,7 +647,7 @@ document.addEventListener('click', event => {
     const weaponQuery = document.getElementById('matchup-weapon-query')?.value?.trim() || '';
     const upgradeMaterial = document.getElementById('matchup-upgrade-material')?.value || 'all';
     const requestedUpgrade = document.getElementById('matchup-upgrade-level')?.value || 'equipped';
-    const query = new URLSearchParams({game,boss,scope:weaponScope,affinity:affinityScope,weapon_type:weaponType,weapon_query:weaponQuery,upgrade_material:upgradeMaterial,ng_plus:requested.get('ng_plus') || '0',...matchupStats});
+    const query = new URLSearchParams({game,boss,scope:weaponScope,affinity:affinityScope,weapon_type:weaponType,weapon_query:weaponQuery,upgrade_material:upgradeMaterial,ng_plus:requested.get('ng_plus') || '0',phase:document.querySelector('[name="phase"]')?.value || '',...matchupStats});
     const calculationContext = build.matchup_context?.per_slot?.[referenceSpec?.slot] || null;
     if (calculationContext) {
       Object.entries(calculationContext.attack || {}).forEach(([damageType,multiplier]) => query.set(`attack_${damageType}`, String(multiplier)));
@@ -611,7 +700,15 @@ document.addEventListener('click', event => {
       if (spell?.name) query.append('stance_spell',JSON.stringify({name:spell.name}));
     });
     alternativeLevelOverrides.forEach((upgradeLevel,name) => query.append('alternative_level', JSON.stringify({name,upgrade_level:upgradeLevel})));
-    const matchupResponse = await fetch(`/api/soulslike/boss-matchup/?${query}`, {headers:{Accept:'application/json'}});
+    const matchupResponse = await fetch('/api/soulslike/boss-matchup/', {
+      method:'POST',
+      headers:{
+        Accept:'application/json',
+        'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8',
+        'X-CSRFToken':document.querySelector('meta[name="csrf-token"]')?.content || '',
+      },
+      body:query.toString(),
+    });
     const payload = await matchupResponse.json().catch(() => ({}));
     if (!matchupResponse.ok) throw new Error(payload.error || 'The matchup could not be calculated.');
     document.getElementById('against-build-title').textContent = `${build.name} against ${payload.boss.name}`;
@@ -652,6 +749,7 @@ document.addEventListener('click', event => {
       const boundaries = build.matchup_context?.boundaries || [];
       const coverage = build.matchup_context?.coverage || [];
       const selectedTears = (build.matchup_context?.physick_tears || []).filter(Boolean);
+      const physickPreview = build.matchup_context?.physick_preview || [];
       physickActive = Boolean(build.matchup_context?.physick_active);
       const combatEffects = build.matchup_context?.combat_effects || [];
       const combatState = build.matchup_context?.combat_state || {};
@@ -675,7 +773,8 @@ document.addEventListener('click', event => {
       const coverageRead = coverage.length ? `<ul class="mt-2 grid gap-x-5 gap-y-1.5 text-xs leading-5 text-neutral-300 md:grid-cols-2">${coverage.map(item => `<li class="flex gap-1.5"><span class="text-cyan-300">✓</span><span>${escapeHtml(item)}</span></li>`).join('')}</ul>` : '';
       const boundaryRead = boundaries.length ? `<div class="mt-3 rounded-md border border-amber-900/60 bg-amber-950/15 px-3 py-2 text-xs leading-5 text-amber-200">${boundaries.map(escapeHtml).join(' ')}</div>` : '';
       const calculationDetailsRead = coverageRead || boundaryRead ? `<details class="mt-3 rounded-lg border border-neutral-800 bg-neutral-950/30"><summary class="flex cursor-pointer items-center justify-between gap-3 px-3 py-2.5 text-xs font-bold text-neutral-300"><span>Calculation coverage and limits</span><span class="gbd-label text-[10px] font-normal">Expand</span></summary><div class="border-t border-neutral-800 px-3 pb-3 pt-1">${coverageRead}${boundaryRead}</div></details>` : '';
-      const physickRead = selectedTears.length ? `<section class="mt-3 flex flex-col gap-3 rounded-lg border ${physickActive ? 'border-cyan-700/70 bg-cyan-950/20' : 'border-neutral-700 bg-neutral-950/55'} p-3 sm:flex-row sm:items-center sm:justify-between"><div><span class="gbd-label block text-[9px] font-black uppercase tracking-wider ${physickActive ? 'text-cyan-300' : ''}">Wondrous Physick · ${physickActive ? 'active' : 'inactive'}</span><strong class="mt-1 block text-sm text-neutral-100">${selectedTears.map(escapeHtml).join(' + ')}</strong><span class="gbd-copy mt-1 block text-[10px] leading-4">${physickActive ? 'Supported Tear effects are included throughout this matchup.' : 'The recipe is equipped, but no Tear effects are currently calculated.'}</span></div><button type="button" data-matchup-physick-toggle class="shrink-0 rounded-lg border ${physickActive ? 'border-cyan-500 bg-cyan-950/50 text-cyan-200' : 'border-violet-600 bg-violet-700 text-white'} px-4 py-2.5 text-xs font-black hover:border-cyan-400">${physickActive ? 'Physick active ✓' : 'Activate Physick'}</button></section>` : '';
+      const physickEffectSummary = physickPreview.flatMap(tear => tear.effects || []).map(escapeHtml).join(' · ');
+      const physickRead = selectedTears.length ? `<section class="mt-3 flex flex-col gap-3 rounded-lg border ${physickActive ? 'border-cyan-700/70 bg-cyan-950/20' : 'border-neutral-700 bg-neutral-950/55'} p-3 sm:flex-row sm:items-center sm:justify-between"><div><span class="gbd-label block text-[9px] font-black uppercase tracking-wider ${physickActive ? 'text-cyan-300' : ''}">Wondrous Physick · ${physickActive ? 'active' : 'inactive'}</span><strong class="mt-1 block text-sm text-neutral-100">${selectedTears.map(escapeHtml).join(' + ')}</strong><span class="gbd-copy mt-1 block text-[10px] leading-4">${physickActive ? 'Applied to this matchup' : 'Ready to calculate when activated'}${physickEffectSummary ? `: ${physickEffectSummary}` : '.'}</span></div><button type="button" data-matchup-physick-toggle class="shrink-0 rounded-lg border ${physickActive ? 'border-cyan-500 bg-cyan-950/50 text-cyan-200' : 'border-violet-600 bg-violet-700 text-white'} px-4 py-2.5 text-xs font-black hover:border-cyan-400">${physickActive ? 'Physick active ✓' : 'Activate Physick'}</button></section>` : '';
       const combatStateReads = [];
       if (Number(combatState.incoming_damage_reduction_percent || 0) > 0.000001) combatStateReads.push(`${number(combatState.incoming_damage_reduction_percent)}% less incoming damage`);
       if (Number(combatState.stamina_recovery_flat || 0)) combatStateReads.push(`+${number(combatState.stamina_recovery_flat)} stamina recovery per second`);
@@ -688,7 +787,7 @@ document.addEventListener('click', event => {
       const armorPieceRead = armorPieces.map(piece => `<article class="rounded-lg border border-neutral-800 bg-neutral-950/60 p-3"><div class="flex flex-wrap items-start justify-between gap-2"><div><span class="gbd-label text-[9px] font-black uppercase tracking-wider">${escapeHtml(piece.slot)}</span><strong class="mt-0.5 block text-sm text-neutral-100">${escapeHtml(piece.name)}</strong></div><span class="gbd-copy text-[10px]">${number(piece.weight)} weight · ${number(piece.poise)} poise</span></div><p class="gbd-copy mt-2 text-[10px] leading-4"><strong class="text-neutral-300">Damage negation:</strong> ${Object.entries(piece.damage_negation || {}).map(([key,value]) => `${escapeHtml(armorLabels[key] || key)} ${number(value)}%`).join(' · ') || 'No listed values'}</p><p class="gbd-copy mt-1 text-[10px] leading-4"><strong class="text-neutral-300">Resistance:</strong> ${Object.entries(piece.resistances || {}).map(([key,value]) => `${escapeHtml(armorLabels[key] || key)} ${number(value)}`).join(' · ') || 'No listed values'}</p>${(piece.passive_descriptions || []).length ? `<div class="mt-2 border-t border-neutral-800 pt-2 text-[10px] leading-4 ${piece.passive_calculated ? 'text-cyan-200' : 'text-amber-200'}"><strong>${piece.passive_state === 'active_stance' ? 'Active stance bonus:' : piece.passive_calculated ? 'Included bonus:' : 'Situational bonus (not counted):'}</strong> ${(piece.passive_descriptions || []).map(escapeHtml).join(' · ')}${piece.passive_calculated ? '' : '<span class="mt-0.5 block text-neutral-400">It only works under a specific in-game condition.</span>'}</div>` : ''}</article>`).join('');
       const meleeStanceMultiplier = Number(build.matchup_context?.role_stance?.melee || 1);
       const bossStance = Number(payload.boss?.stance);
-      const bossStanceRead = Number.isFinite(bossStance) && bossStance < 999 ? number(bossStance) : 'Unavailable';
+      const bossStanceRead = Number.isFinite(bossStance) && bossStance < 0 ? 'Cannot stance break' : (Number.isFinite(bossStance) && bossStance < 999 ? number(bossStance) : 'Unavailable');
       const stanceWeapon = (payload.stance_moves?.weapons || []).find(row => row.slot === currentWeapon.slot) || payload.stance_moves?.weapons?.[0];
       const stanceFamilyLabels = {normal:'Normal attacks',heavy:'Heavy attacks',jump:'Jump attacks'};
       const stanceFamilyRead = Object.entries(stanceFamilyLabels).map(([family,label]) => {

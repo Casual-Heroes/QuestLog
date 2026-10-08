@@ -3,26 +3,27 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="csp-nonce" content="{{ request.csp_nonce }}">
 <style nonce="{{ request.csp_nonce }}">
 * { margin:0; padding:0; box-sizing:border-box; }
 html, body {
   background: transparent;
-  width: 1920px;
-  height: 1080px;
-  overflow: visible;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
   font-family: 'Segoe UI', Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
+  -webkit-font-smoothing: auto;
 }
 .panel {
   position: absolute;
   top: 20px;
   left: 20px;
-  width: 400px;
+  width: min(440px, calc(100vw - 24px));
   background: rgba(0,0,0,0.85);
   border-left: 5px solid #d97706;
   border-radius: 0 8px 8px 0;
-  max-height: 1040px;
+  max-height: calc(100vh - 24px);
   overflow: hidden;
 }
 .header {
@@ -130,6 +131,11 @@ html, body {
 }
 
 [data-csp-style-5225e5b7d763] { width:0% }
+.panel, .panel * { filter:none !important; backdrop-filter:none !important; text-shadow:none !important; }
+.type, .footer { font-size:11px; }
+@media (max-width:464px) {
+  .panel { top:0; left:0; width:100vw; max-height:100vh; border-radius:0; }
+}
 </style>
 </head>
 <body>
@@ -156,7 +162,7 @@ var itemFades = {};
 var itemsSnapshot = [];
 var itemsSignature = null;
 var ITEM_FADE_MS = 8000;
-var MAX_VISIBLE_ITEMS = 14;
+var MAX_VISIBLE_ITEMS = window.innerHeight < 650 ? 8 : (window.innerHeight < 850 ? 11 : 14);
 var loadInFlight = false;
 
 function itemKey(it) {

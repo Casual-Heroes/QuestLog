@@ -14,7 +14,7 @@ class SoulslikeBuildRenameTests(SimpleTestCase):
     def test_loaded_builder_sends_stable_build_id_when_saving(self):
         source = TEMPLATE.read_text(encoding='utf-8')
         save_source = source[
-            source.index('function saveBuild()'):
+            source.index('function saveBuild(publicVisibility)'):
             source.index('// ── Start Run')
         ]
 
@@ -36,7 +36,7 @@ class SoulslikeBuildRenameTests(SimpleTestCase):
         self.assertIn("'renamed': old_name != name", endpoint)
         self.assertIn("'renamed_runs': renamed_runs", endpoint)
 
-    def test_rename_updates_only_active_linked_runs(self):
+    def test_build_rename_does_not_overwrite_a_custom_journey_name(self):
         source = VIEWS.read_text(encoding='utf-8')
         helper = source[
             source.index('def _rename_linked_active_runs('):
@@ -48,7 +48,23 @@ class SoulslikeBuildRenameTests(SimpleTestCase):
         self.assertIn('ended_at IS NULL', helper)
         self.assertIn('build_name=:new_name', helper)
         self.assertIn('build_id=COALESCE(build_id, :bid)', helper)
-        self.assertIn('build_id IS NULL AND build_name=:old_name', helper)
+        self.assertIn('AND build_name=:old_name', helper)
+        self.assertIn('build_id=:bid OR build_id IS NULL', helper)
+
+    def test_share_setting_updates_active_linked_run_visibility(self):
+        source = VIEWS.read_text(encoding='utf-8')
+        helper = source[
+            source.index('def _sync_linked_active_run_visibility('):
+            source.index('def _sync_linked_run_build_items(', source.index(
+                'def _sync_linked_active_run_visibility('
+            ))
+        ]
+        self.assertIn('SET is_public=:is_public', helper)
+        self.assertIn('ended_at IS NULL', helper)
+        self.assertIn('COALESCE(is_archived, 0) != 2', helper)
+        self.assertGreaterEqual(
+            source.count('_sync_linked_active_run_visibility('), 3
+        )
 
     def test_build_delete_archives_legacy_name_linked_active_runs(self):
         source = VIEWS.read_text(encoding='utf-8')

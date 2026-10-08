@@ -15,7 +15,7 @@ from collections import Counter, defaultdict
 
 from sqlalchemy import text
 
-from .soulslike_build_history import snapshot_summary
+from .soulslike_build_history import snapshot_summary, snapshot_summaries
 from .soulslike_run_snapshots import RUN_SEGMENT_TABLE, segment_table_available
 
 
@@ -63,6 +63,11 @@ def _integer(value, default=0):
 
 def _number(value, digits=2):
     return round(float(value), digits) if value is not None else None
+
+
+def _session_death_total(counter_deaths, recorded_event_deaths):
+    """Never let a resettable counter erase durable events from a sitting."""
+    return max(0, _integer(counter_deaths), _integer(recorded_event_deaths))
 
 
 def _duration_label(seconds):
@@ -185,30 +190,28 @@ def close_play_session(
     return current[1], True
 
 
-def _builds_used(db, play):
-    if not segment_table_available(db):
-        return []
+def _builds_used_from_rows(db, play, rows, *, summaries=None, payloads=None):
+    """Present overlapping build segments from one run-level batch."""
     effective_end = play["ended_at"] or play["observed_at"]
-    rows = db.execute(text(f"""
-        SELECT id, game_key, build_id, build_version, payload_json,
-               starts_at, ends_at
-        FROM {RUN_SEGMENT_TABLE}
-        WHERE session_id=:run_id
-          AND starts_at < :effective_end
-          AND (ends_at IS NULL OR ends_at > :started_at)
-        ORDER BY starts_at, id
-    """), {
-        "run_id": play["run_id"],
-        "started_at": play["started_at"],
-        "effective_end": effective_end,
-    }).mappings().all()
+    rows = [
+        row for row in rows
+        if _integer(row.get("starts_at")) < effective_end
+        and (
+            row.get("ends_at") is None
+            or _integer(row.get("ends_at")) > _integer(play.get("started_at"))
+        )
+    ]
+    summaries = summaries or {}
+    payloads = payloads or {}
     builds = []
     seen = set()
     for row in rows:
-        try:
-            payload = json.loads(row.get("payload_json") or "{}")
-        except (TypeError, ValueError, json.JSONDecodeError):
-            payload = {}
+        payload = payloads.get(row.get("id"))
+        if payload is None:
+            try:
+                payload = json.loads(row.get("payload_json") or "{}")
+            except (TypeError, ValueError, json.JSONDecodeError):
+                payload = {}
         key = (row.get("build_id"), row.get("build_version"), row.get("id"))
         if key in seen:
             continue
@@ -228,7 +231,9 @@ def _builds_used(db, play):
                 fallback_name=play.get("run_name") or "",
             ) or {}
         else:
-            summary = snapshot_summary(db, payload) if payload else {}
+            summary = summaries.get(row.get("id"))
+            if summary is None:
+                summary = snapshot_summary(db, payload) if payload else {}
         builds.append({
             "segment_id": _integer(row.get("id")),
             "build_id": _integer(row.get("build_id")),
@@ -250,30 +255,37 @@ def _builds_used(db, play):
     return builds
 
 
-def _boss_evidence(db, play):
+def _builds_used(db, play):
+    if not segment_table_available(db):
+        return []
+    rows = db.execute(text(f"""
+        SELECT id, game_key, build_id, build_version, payload_json,
+               starts_at, ends_at
+        FROM {RUN_SEGMENT_TABLE}
+        WHERE session_id=:run_id
+          AND starts_at < :effective_end
+          AND (ends_at IS NULL OR ends_at > :started_at)
+        ORDER BY starts_at, id
+    """), {
+        "run_id": play["run_id"],
+        "started_at": play["started_at"],
+        "effective_end": play["ended_at"] or play["observed_at"],
+    }).mappings().all()
+    return _builds_used_from_rows(db, play, rows)
+
+
+def _boss_evidence_from_rows(play, deaths, clears):
+    """Present one sitting's boss evidence from run-level event batches."""
     effective_end = play["ended_at"] or play["observed_at"]
-    deaths = db.execute(text("""
-        SELECT boss_key, boss_name, life_duration_sec, died_at
-        FROM sl_death_events
-        WHERE session_id=:run_id AND died_at>=:started_at
-          AND died_at<=:ended_at
-        ORDER BY died_at, id
-    """), {
-        "run_id": play["run_id"],
-        "started_at": play["started_at"],
-        "ended_at": effective_end,
-    }).mappings().all()
-    clears = db.execute(text("""
-        SELECT boss_key, boss_name, defeated_at
-        FROM sl_session_bosses
-        WHERE session_id=:run_id AND is_defeated=1
-          AND defeated_at>=:started_at AND defeated_at<=:ended_at
-        ORDER BY defeated_at, id
-    """), {
-        "run_id": play["run_id"],
-        "started_at": play["started_at"],
-        "ended_at": effective_end,
-    }).mappings().all()
+    started_at = _integer(play.get("started_at"))
+    deaths = [
+        row for row in deaths
+        if started_at <= _integer(row.get("died_at")) <= effective_end
+    ]
+    clears = [
+        row for row in clears
+        if started_at <= _integer(row.get("defeated_at")) <= effective_end
+    ]
     evidence = defaultdict(lambda: {
         "boss_key": "", "name": "Unknown boss", "deaths": 0,
         "cleared": False, "life_seconds": [],
@@ -311,7 +323,37 @@ def _boss_evidence(db, play):
     return sorted(result, key=lambda item: (-item["deaths"], item["name"].lower()))
 
 
-def _present_play_session(db, row):
+def _boss_evidence(db, play):
+    effective_end = play["ended_at"] or play["observed_at"]
+    deaths = db.execute(text("""
+        SELECT boss_key, boss_name, life_duration_sec, died_at
+        FROM sl_death_events
+        WHERE session_id=:run_id AND died_at>=:started_at
+          AND died_at<=:ended_at
+        ORDER BY died_at, id
+    """), {
+        "run_id": play["run_id"],
+        "started_at": play["started_at"],
+        "ended_at": effective_end,
+    }).mappings().all()
+    clears = db.execute(text("""
+        SELECT boss_key, boss_name, defeated_at
+        FROM sl_session_bosses
+        WHERE session_id=:run_id AND is_defeated=1
+          AND defeated_at>=:started_at AND defeated_at<=:ended_at
+        ORDER BY defeated_at, id
+    """), {
+        "run_id": play["run_id"],
+        "started_at": play["started_at"],
+        "ended_at": effective_end,
+    }).mappings().all()
+    return _boss_evidence_from_rows(play, deaths, clears)
+
+
+def _present_play_session(
+    db, row, *, death_rows=None, clear_rows=None, segment_rows=None,
+    segment_summaries=None, segment_payloads=None,
+):
     play = dict(row)
     play["observed_at"] = _integer(play.get("observed_at"), int(time.time()))
     effective_end = _integer(play.get("ended_at")) or play["observed_at"]
@@ -327,7 +369,7 @@ def _present_play_session(db, row):
         play.get("bosses_defeated_end")
         if play.get("bosses_defeated_end") is not None else play.get("run_bosses")
     )
-    deaths = max(
+    counter_deaths = max(
         0,
         _integer(death_end)
         - _integer(play.get("death_count_start")),
@@ -337,7 +379,16 @@ def _present_play_session(db, row):
         _integer(tracked_end)
         - _integer(play.get("tracked_seconds_start")),
     )
-    boss_evidence = _boss_evidence(db, play)
+    boss_evidence = (
+        _boss_evidence_from_rows(play, death_rows, clear_rows)
+        if death_rows is not None and clear_rows is not None
+        else _boss_evidence(db, play)
+    )
+    recorded_event_deaths = sum(item["deaths"] for item in boss_evidence)
+    # The run counter can be reset or sampled on the wrong side of a listener
+    # boundary. Timestamped death events are durable evidence, so a sitting's
+    # total can never be lower than the events recorded inside its window.
+    deaths = _session_death_total(counter_deaths, recorded_event_deaths)
     recorded_lives = sum(item["recorded_lives"] for item in boss_evidence)
     average_life = (
         round(sum(
@@ -365,7 +416,14 @@ def _present_play_session(db, row):
         _integer(boss_end)
         - _integer(play.get("bosses_defeated_start")),
     )
-    builds = _builds_used(db, play)
+    builds = (
+        _builds_used_from_rows(
+            db, play, segment_rows,
+            summaries=segment_summaries,
+            payloads=segment_payloads,
+        )
+        if segment_rows is not None else _builds_used(db, play)
+    )
     return {
         "id": play["public_id"],
         "run_token": play["run_token"],
@@ -388,11 +446,17 @@ def _present_play_session(db, row):
             "wall_clock_seconds": max(0, effective_end - _integer(play.get("started_at"))),
             "wall_clock_label": _duration_label(max(0, effective_end - _integer(play.get("started_at")))),
             "deaths": deaths,
+            "counter_deaths": counter_deaths,
+            "recorded_event_deaths": recorded_event_deaths,
             "deaths_per_tracked_hour": (
                 round(deaths * 3600 / tracked, 2) if tracked else None
             ),
             "bosses_defeated": bosses,
-            "boss_attributed_deaths": sum(item["deaths"] for item in boss_evidence),
+            "boss_attributed_deaths": sum(
+                item["deaths"] for item in boss_evidence
+                if item.get("identity") not in {"", "unknown"}
+                and str(item.get("name") or "").strip().casefold() != "unknown boss"
+            ),
             "average_recorded_survival_seconds": average_life,
             "average_recorded_survival_label": _duration_label(average_life),
             "longest_life_seconds": longest_life,
@@ -423,7 +487,135 @@ def load_owned_play_sessions(db, user_id, run_token):
           AND COALESCE(r.is_archived,0) != 2
         ORDER BY ps.started_at DESC, ps.id DESC
     """), {"user_id": user_id, "run_token": run_token}).mappings().all()
-    return [_present_play_session(db, row) for row in rows]
+    if not rows:
+        return []
+
+    # The old presenter issued two evidence queries, one segment-table check,
+    # and one segment query for every sitting. Load each run-level evidence set
+    # once, then slice it by timestamp in memory for a bounded query count.
+    run_id = rows[0]["run_id"]
+    death_rows = db.execute(text("""
+        SELECT boss_key, boss_name, life_duration_sec, died_at
+        FROM sl_death_events
+        WHERE session_id=:run_id
+        ORDER BY died_at, id
+    """), {"run_id": run_id}).mappings().all()
+    clear_rows = db.execute(text("""
+        SELECT boss_key, boss_name, defeated_at
+        FROM sl_session_bosses
+        WHERE session_id=:run_id AND is_defeated=1
+          AND defeated_at IS NOT NULL
+        ORDER BY defeated_at, id
+    """), {"run_id": run_id}).mappings().all()
+
+    segment_rows = []
+    segment_payloads = {}
+    segment_summaries = {}
+    if segment_table_available(db):
+        segment_rows = db.execute(text(f"""
+            SELECT id, game_key, build_id, build_version, payload_json,
+                   starts_at, ends_at
+            FROM {RUN_SEGMENT_TABLE}
+            WHERE session_id=:run_id
+            ORDER BY starts_at, id
+        """), {"run_id": run_id}).mappings().all()
+        summary_ids = []
+        summary_payloads = []
+        for segment in segment_rows:
+            try:
+                payload = json.loads(segment.get("payload_json") or "{}")
+            except (TypeError, ValueError, json.JSONDecodeError):
+                payload = {}
+            segment_payloads[segment.get("id")] = payload
+            if payload and segment.get("game_key") != "no_rest_for_the_wicked":
+                summary_ids.append(segment.get("id"))
+                summary_payloads.append(payload)
+        if summary_payloads:
+            segment_summaries.update(zip(
+                summary_ids,
+                snapshot_summaries(db, summary_payloads),
+            ))
+
+    return [
+        _present_play_session(
+            db, row,
+            death_rows=death_rows,
+            clear_rows=clear_rows,
+            segment_rows=segment_rows,
+            segment_summaries=segment_summaries,
+            segment_payloads=segment_payloads,
+        )
+        for row in rows
+    ]
+
+
+def delete_owned_play_session(db, user_id, public_id):
+    """Delete one owned sitting while preserving the parent journey data."""
+    row = db.execute(text(f"""
+        SELECT ps.id, ps.public_id, ps.ended_at, r.session_token,
+               COALESCE(r.listener_game_running,0) AS game_running,
+               COALESCE(r.listener_last_ping,0) AS last_ping,
+               UNIX_TIMESTAMP() AS observed_at
+        FROM {PLAY_SESSION_TABLE} ps
+        JOIN sl_collection_sessions r ON r.id=ps.run_id
+        WHERE ps.public_id=:public_id AND ps.user_id=:user_id
+          AND r.user_id=:user_id
+        LIMIT 1 FOR UPDATE
+    """), {
+        "public_id": str(public_id or "")[:32],
+        "user_id": int(user_id),
+    }).mappings().first()
+    if not row:
+        return None, "session_not_found"
+
+    was_live = (
+        row.get("ended_at") is None
+        and _integer(row.get("game_running")) == 1
+        and _integer(row.get("observed_at"))
+        - _integer(row.get("last_ping")) <= 30
+    )
+
+    session_id = _integer(row["id"])
+    reference_tables = {
+        "creator_markers": "null",
+        "creator_media_assets": "null",
+        "creator_streams": "null",
+        "creator_session_reviews": "delete",
+    }
+    available = {
+        str(value) for value in db.execute(text("""
+            SELECT table_name FROM information_schema.tables
+            WHERE table_schema=DATABASE()
+              AND table_name IN (
+                'creator_markers', 'creator_media_assets',
+                'creator_streams', 'creator_session_reviews'
+              )
+        """)).scalars().all()
+    }
+    for table_name, action in reference_tables.items():
+        if table_name not in available:
+            continue
+        if action == "delete":
+            db.execute(text(
+                f"DELETE FROM {table_name} WHERE play_session_id=:session_id"
+            ), {"session_id": session_id})
+        else:
+            db.execute(text(
+                f"UPDATE {table_name} SET play_session_id=NULL "
+                "WHERE play_session_id=:session_id"
+            ), {"session_id": session_id})
+
+    deleted = db.execute(text(f"""
+        DELETE FROM {PLAY_SESSION_TABLE}
+        WHERE id=:session_id AND user_id=:user_id
+    """), {"session_id": session_id, "user_id": int(user_id)})
+    if deleted.rowcount != 1:
+        return None, "session_not_found"
+    return {
+        "session_id": row["public_id"],
+        "run_token": row["session_token"],
+        "was_live": was_live,
+    }, None
 
 
 def _metric_delta(metric, label, left, right, *, lower_is_better=False):
@@ -460,6 +652,18 @@ def _session_debrief(comparison):
     rate = deltas.get("deaths_per_tracked_hour") or {}
     bosses = deltas.get("bosses_defeated") or {}
     longest = deltas.get("longest_life_seconds") or {}
+    left_session = comparison.get("left") or {}
+    right_session = comparison.get("right") or {}
+
+    def named_bosses(session):
+        return [
+            item for item in session.get("bosses") or []
+            if item.get("identity") not in {"", "unknown"}
+            and str(item.get("name") or "").strip().casefold() != "unknown boss"
+        ]
+
+    left_named_bosses = named_bosses(left_session)
+    right_named_bosses = named_bosses(right_session)
 
     # Same-boss evidence is stronger than an overall rate because route and
     # encounter difficulty can change dramatically between two sittings.
@@ -534,6 +738,60 @@ def _session_debrief(comparison):
             ),
             "evidence": "same_boss_deaths",
         }
+    elif left_named_bosses or right_named_bosses:
+        # A boss-heavy sitting followed by free-roam, menus, farming, or a
+        # different encounter is not evidence that the player improved at the
+        # boss. Keep the recorded deaths visible instead of allowing an
+        # overall zero-death rate to overwrite the actual story.
+        earlier_wall = max(
+            left_named_bosses,
+            key=lambda item: (item.get("deaths", 0), item.get("name", "")),
+            default=None,
+        )
+        latest_wall = max(
+            right_named_bosses,
+            key=lambda item: (item.get("deaths", 0), item.get("name", "")),
+            default=None,
+        )
+        if earlier_wall and not right_named_bosses:
+            count = _integer(earlier_wall.get("deaths"))
+            latest_deaths = _integer(
+                (right_session.get("metrics") or {}).get("deaths")
+            )
+            latest_time = (
+                (right_session.get("metrics") or {}).get("tracked_play_label")
+                or "the latest tracked sitting"
+            )
+            debrief = {
+                "status": "steady",
+                "label": "Different fight context",
+                "title": (
+                    f"Your {count} death{'s' if count != 1 else ''} against "
+                    f"{earlier_wall['name']} are recorded."
+                ),
+                "body": (
+                    f"They happened in the previous sitting. The latest "
+                    f"sitting recorded {latest_deaths} death"
+                    f"{'s' if latest_deaths != 1 else ''} across {latest_time}, "
+                    f"but no attempts against that boss, so QuestLog will not "
+                    f"call this boss improvement."
+                ),
+                "evidence": "different_boss_context",
+            }
+        else:
+            earlier_name = earlier_wall.get("name") if earlier_wall else "another route"
+            latest_name = latest_wall.get("name") if latest_wall else "another route"
+            debrief = {
+                "status": "steady",
+                "label": "Different fight context",
+                "title": "These sittings are not a like-for-like boss comparison.",
+                "body": (
+                    f"The earlier sitting recorded {earlier_name}; the latest "
+                    f"recorded {latest_name}. QuestLog is keeping both results "
+                    f"without treating the overall death-rate change as boss improvement."
+                ),
+                "evidence": "different_boss_context",
+            }
     elif rate.get("available") and rate.get("direction") == "better":
         debrief = {
             "status": "improved",

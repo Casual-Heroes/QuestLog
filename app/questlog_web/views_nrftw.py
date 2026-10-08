@@ -3087,6 +3087,12 @@ def api_nrftw_builds(request):
         return JsonResponse({'error': str(exc)}, status=400)
     payload_json = json.dumps(payload, separators=(',', ':'), ensure_ascii=False)
     build_id = safe_int(data.get('build_id'), None, 1)
+    device_local_import = data.get('device_local_import') is True
+    if device_local_import and build_id:
+        return JsonResponse(
+            {'error': 'A device-local import cannot update an account build'},
+            status=400,
+        )
     now = int(time.time())
 
     with get_db_session() as db:
@@ -3109,6 +3115,8 @@ def api_nrftw_builds(request):
             """), {'uid': uid, 'game': NRFTW_BUILD_GAME_KEY, 'name': name, 'id': build_id}).first()
             if conflict:
                 return JsonResponse({'error': 'Another build already uses that name'}, status=409)
+        elif device_local_import:
+            existing = None
         else:
             existing = db.execute(text("""
                 SELECT id, share_token, name, description, payload_json,
@@ -3201,6 +3209,18 @@ def api_nrftw_builds(request):
         """), {'uid': uid, 'game': NRFTW_BUILD_GAME_KEY}).scalar() or 0
         if count >= 50:
             return JsonResponse({'error': 'Build limit reached (50 max)'}, status=429)
+        if device_local_import:
+            original_name = name
+            suffix = 1
+            while db.execute(text("""
+                SELECT 1 FROM sl_builds_v2
+                WHERE user_id=:uid AND game_key=:game AND name=:name LIMIT 1
+            """), {
+                'uid': uid, 'game': NRFTW_BUILD_GAME_KEY, 'name': name,
+            }).first():
+                suffix += 1
+                label = f' (device {suffix})'
+                name = original_name[:max(1, 200 - len(label))] + label
         token = secrets.token_urlsafe(10)
         db.execute(text("""
             INSERT INTO sl_builds_v2
@@ -3214,14 +3234,15 @@ def api_nrftw_builds(request):
             'uid': uid, 'game': NRFTW_BUILD_GAME_KEY,
             'release_id': payload['snapshot'], 'schema': NRFTW_BUILD_SCHEMA_VERSION,
             'name': name, 'description': description, 'payload': payload_json,
-            'tag': tag, 'public': 1 if data.get('is_public') else 0,
+            'tag': tag,
+            'public': 0 if device_local_import else (1 if data.get('is_public') else 0),
             'token': token, 'now': now,
         })
         new_id = db.execute(text('SELECT LAST_INSERT_ID()')).scalar()
         _insert_build_revision(
             db, new_id, 1, payload['snapshot'], NRFTW_BUILD_SCHEMA_VERSION,
             name, description, payload_json, tag,
-            bool(data.get('is_public')), now,
+            False if device_local_import else bool(data.get('is_public')), now,
         )
         db.commit()
     return JsonResponse({

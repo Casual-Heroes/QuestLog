@@ -93,6 +93,21 @@ class SoulslikeBossWallTests(SimpleTestCase):
             "fewer_deaths",
         )
 
+    def test_seventeen_deaths_in_one_session_is_a_major_wall(self):
+        run = _run()
+        run["bosses"][0]["recorded_deaths"] = 17
+        run["bosses"][0]["observed_attempts"] = 17
+        sessions = [_sessions()[0]]
+        sessions[0]["bosses"][0]["deaths"] = 17
+        sessions[0]["bosses"][0]["observed_attempts"] = 17
+
+        result = _boss_wall_analysis(run, sessions)
+
+        self.assertEqual(result["wall_count"], 1)
+        self.assertEqual(result["primary_wall"]["severity"], "entrenched_wall")
+        self.assertEqual(result["primary_wall"]["severity_label"], "Major wall")
+        self.assertEqual(result["primary_wall"]["confidence"], "strong")
+
     def test_clear_becomes_a_breakthrough_not_an_active_wall(self):
         sessions = _sessions()
         sessions[0]["bosses"][0]["cleared"] = True
@@ -134,3 +149,5 @@ class SoulslikeBossWallTests(SimpleTestCase):
         self.assertIn("What is stopping this run?", wall_page)
         self.assertIn("Across sessions", wall_page)
         self.assertIn("Across build revisions", wall_page)
+        self.assertIn("Wall: 5 deaths", wall_page)
+        self.assertIn("Major wall: 10 deaths", wall_page)

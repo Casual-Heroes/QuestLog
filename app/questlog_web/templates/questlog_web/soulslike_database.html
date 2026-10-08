@@ -146,6 +146,7 @@
         {% endfor %}
       </div>
     </section>
+    {% include "questlog_web/partials/contextual_activity.html" with activity_game_names=database_activity_game_names activity_title="Players in this world" activity_copy="Questions, discoveries, builds, and regular posts about this game." activity_primary_game=database_game_label activity_share_url=request.get_full_path %}
     {% if database_game == 'elden_ring' or database_game == 'err' %}
     <section id="database-weapon-types-section" class="mt-12 hidden border-t border-neutral-800 pt-9" aria-labelledby="database-weapon-types-title">
       <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -163,6 +164,84 @@
       <button id="database-weapon-types-toggle" type="button" class="gdb-game-outline mt-4 hidden rounded-lg border px-4 py-2.5 text-xs font-black">Show every weapon family</button>
     </section>
     {% endif %}
+    {% elif database_game == 'err' and database_category == 'difficulty' %}
+    <section class="mt-5" aria-labelledby="difficulty-title">
+      <p class="gdb-game-accent text-[10px] font-black uppercase tracking-[.2em]">Verified Reforged 2.3.5.3 rules</p>
+      <h2 id="difficulty-title" class="mt-2 text-3xl font-black text-white">Difficulty and challenge options</h2>
+      <p class="mt-3 max-w-4xl text-sm leading-7 text-neutral-200">Difficulty changes how much status buildup your character receives. It does <strong class="text-white">not</strong> apply a universal enemy HP or damage multiplier. Enemy stat growth belongs to the separate computed Enemy Scaling ladder below.</p>
+
+      <section class="mt-9" aria-labelledby="difficulty-modes-title">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div><p class="gdb-game-accent text-[10px] font-black uppercase tracking-[.18em]">Seven modes</p><h3 id="difficulty-modes-title" class="mt-1 text-2xl font-black text-white">What each difficulty actually changes</h3></div>
+          <span class="rounded-full border border-neutral-700 bg-neutral-950 px-3 py-1 text-[10px] font-bold text-neutral-300">Reforged = ×1.00 baseline</span>
+        </div>
+        <div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {% for mode in err_difficulty_contract.difficulty_modes %}
+          <article class="gdb-section-card rounded-xl border border-neutral-800 p-5">
+            <div class="flex items-start justify-between gap-3"><h4 class="text-lg font-black text-white">{{ mode.label }}</h4><strong class="gdb-game-accent text-lg">×{{ mode.status_buildup_received|floatformat:2 }}</strong></div>
+            <p class="mt-1 text-[10px] font-black uppercase tracking-wider text-neutral-400">Status buildup received by player</p>
+            {% if mode.status_percent_change == 0 %}<p class="mt-3 text-sm font-bold text-cyan-300">Baseline buildup</p>{% elif mode.status_percent_change < 0 %}<p class="mt-3 text-sm font-bold text-emerald-300">{{ mode.status_percent_change|stringformat:"d"|slice:"1:" }}% less buildup received</p>{% else %}<p class="mt-3 text-sm font-bold text-amber-300">{{ mode.status_percent_change }}% more buildup received</p>{% endif %}
+            {% if mode.cerulean_flask_fp_recovery %}<p class="mt-2 rounded-lg border border-cyan-800/50 bg-cyan-950/20 px-3 py-2 text-xs font-bold text-cyan-200">Cerulean Flask FP recovery ×{{ mode.cerulean_flask_fp_recovery|floatformat:2 }}</p>{% endif %}
+            <p class="mt-3 text-xs leading-5 text-neutral-300">{{ mode.behavior_note }}</p>
+            <p class="mt-3 text-[10px] leading-4 text-neutral-500">Applies to {{ mode.affected_statuses|join:", " }}.</p>
+          </article>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section class="mt-11 border-t border-neutral-800 pt-9" aria-labelledby="challenge-options-title">
+        <p class="gdb-game-accent text-[10px] font-black uppercase tracking-[.18em]">Optional rules</p>
+        <h3 id="challenge-options-title" class="mt-1 text-2xl font-black text-white">Challenge options</h3>
+        <div class="mt-5 grid gap-4 lg:grid-cols-2">
+          {% for challenge in err_difficulty_contract.challenges %}
+          <article class="rounded-2xl border border-neutral-800 bg-neutral-950 p-5">
+            <h4 class="text-lg font-black text-white">{{ challenge.label }}</h4>
+            <p class="mt-2 text-sm leading-6 text-neutral-200">{{ challenge.summary }}</p>
+            <ul class="mt-4 space-y-2 text-xs leading-5 text-neutral-300">{% for detail in challenge.details %}<li class="flex gap-2"><i class="fas fa-circle mt-2 text-[4px] text-neutral-500" aria-hidden="true"></i><span>{{ detail }}</span></li>{% endfor %}</ul>
+            <p class="mt-4 rounded-lg border border-violet-800/40 bg-violet-950/20 px-3 py-2 text-xs font-bold text-violet-200">Calculation: {{ challenge.calculation_effect }}</p>
+          </article>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section class="mt-11 border-t border-neutral-800 pt-9" aria-labelledby="enemy-scaling-title">
+        <p class="gdb-game-accent text-[10px] font-black uppercase tracking-[.18em]">As your run progresses</p>
+        <h3 id="enemy-scaling-title" class="mt-1 text-2xl font-black text-white">How enemies get stronger</h3>
+        <p class="mt-3 max-w-4xl text-sm leading-7 text-neutral-200">Reforged raises enemy strength as you make progress through the game. Higher scaling levels can give enemies more health, damage, defense, stamina, status resistance, and runes. The game chooses the level for you. You do not need to set it.</p>
+        <p class="mt-3 max-w-4xl rounded-xl border border-violet-800/40 bg-violet-950/20 px-4 py-3 text-sm leading-6 text-violet-100"><strong class="text-white">If Aggressive Scaling is on:</strong> eligible enemies use the strongest scaling level your run has reached, so enemies from earlier areas can stay dangerous.</p>
+        <div class="mt-5 overflow-x-auto rounded-2xl border border-neutral-800">
+          <table class="gdb-table min-w-[920px] w-full text-left">
+            <thead><tr><th class="px-4">Level</th><th class="px-4">HP</th><th class="px-4">Attack</th><th class="px-4">Defense</th><th class="px-4">Stamina</th><th class="px-4">Stamina dmg</th><th class="px-4">Status resist</th><th class="px-4">Rune reward</th><th class="px-4">Stance dmg received</th></tr></thead>
+            <tbody class="divide-y divide-neutral-800">
+              {% for row in err_difficulty_contract.enemy_scaling.base_game %}
+              <tr><td class="px-4 font-black text-white">{{ row.level }}</td><td class="px-4">×{{ row.hp|floatformat:3 }}</td><td class="px-4">×{{ row.physical_attack|floatformat:3 }}</td><td class="px-4">×{{ row.physical_defense|floatformat:3 }}</td><td class="px-4">×{{ row.stamina|floatformat:3 }}</td><td class="px-4">×{{ row.stamina_damage|floatformat:3 }}</td><td class="px-4">×{{ row.blood_resistance|floatformat:3 }}</td><td class="px-4">×{{ row.rune_reward|floatformat:3 }}</td><td class="px-4">×{{ row.stance_damage_received|floatformat:3 }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-3 text-xs leading-5 text-neutral-400">The table is the detailed breakdown. In these levels, every damage type receives the same attack increase, every defense receives the same increase, and all status resistances rise together.</p>
+      </section>
+
+      <section class="mt-11 border-t border-neutral-800 pt-9" aria-labelledby="shadow-scaling-title">
+        <p class="gdb-game-accent text-[10px] font-black uppercase tracking-[.18em]">Inside the Shadow Realm</p>
+        <h3 id="shadow-scaling-title" class="mt-1 text-2xl font-black text-white">How Shadow enemies keep pace with you</h3>
+        <p class="mt-3 max-w-4xl text-sm leading-7 text-neutral-200">As your Shadow Realm blessing rises, Shadow enemies gain more health and deal more damage. Each step adds 2.5%, from no extra increase at level 0 to 50% more health and damage at level 20. Their defense and status resistance do not increase from this blessing level.</p>
+        <p class="mt-3 max-w-4xl rounded-xl border border-cyan-800/40 bg-cyan-950/20 px-4 py-3 text-sm leading-6 text-cyan-100"><strong class="text-white">What this means:</strong> a stronger Shadow blessing helps you, but Reforged also keeps Shadow Realm fights from becoming completely one-sided. Your normal character level does not control this scaling.</p>
+        <div class="mt-5 overflow-x-auto rounded-2xl border border-neutral-800">
+          <table class="gdb-table min-w-[760px] w-full text-left">
+            <thead><tr><th class="px-4">Blessing level</th><th class="px-4">Extra enemy HP</th><th class="px-4">Extra enemy damage</th><th class="px-4">Final HP scaling</th><th class="px-4">Final damage scaling</th><th class="px-4">Enemy defense</th><th class="px-4">Status resistance</th></tr></thead>
+            <tbody class="divide-y divide-neutral-800">
+              {% for row in err_difficulty_contract.enemy_scaling.shadow_realm %}
+              <tr><td class="px-4 font-black text-white">{{ row.level }}</td><td class="px-4 text-cyan-200">×{{ row.blessing_hp|floatformat:3 }}</td><td class="px-4 text-cyan-200">×{{ row.blessing_attack|floatformat:3 }}</td><td class="px-4">×{{ row.combined_hp|floatformat:3 }}</td><td class="px-4">×{{ row.combined_attack|floatformat:3 }}</td><td class="px-4">×{{ row.physical_defense|floatformat:3 }}</td><td class="px-4">×{{ row.blood_resistance|floatformat:3 }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-4 max-w-4xl text-xs leading-6 text-neutral-300"><strong class="text-neutral-100">Reading the table:</strong> “Extra” is the increase tied to your Shadow blessing. “Final” includes both that increase and the enemy’s normal Shadow Realm area scaling. QuestLog will not guess this level from a saved build because character level does not determine it.</p>
+      </section>
+
+      <details class="mt-10 rounded-xl border border-neutral-800 bg-neutral-950 p-5"><summary class="cursor-pointer text-sm font-black text-neutral-200">Verification and API</summary><p class="mt-3 text-xs leading-5 text-neutral-400">Contract SHA-256: <code class="break-all text-neutral-300">{{ err_difficulty_contract.provenance.contract_sha256 }}</code></p><p class="mt-2 text-xs text-neutral-400">Desktop and site clients can read the player-facing contract from <code class="text-violet-300">/api/soulslike/err/difficulty-challenges/</code>.</p></details>
+    </section>
     {% elif database_game == 'remnant_2' and database_category != 'patches' %}
     {% include "questlog_web/partials/r2_database_catalog.html" %}
     {% elif database_category == 'patches' %}
@@ -170,6 +249,7 @@
       <p class="gdb-game-accent text-[10px] font-black uppercase tracking-[.2em]">Game update comparison</p>
       <h2 id="patch-history-title" class="mt-2 text-3xl font-black text-white">Patch changes</h2>
       {% if database_patch_history.ready %}
+      {% if database_patch_history.attribution %}<p class="mt-3 text-xs font-black uppercase tracking-[.14em] text-amber-300">{{ database_patch_history.attribution }}</p>{% endif %}
       <p class="mt-3 max-w-3xl text-sm leading-7 text-neutral-200">{{ database_patch_history.current }} compared with {{ database_patch_history.compared_with }}. {{ database_patch_history.summary }}</p>
       <div class="mt-7 grid gap-4 lg:grid-cols-3">
         {% for group in database_patch_history.groups %}
@@ -407,7 +487,7 @@
 </script>
 {% endif %}
 
-{% if database_category != 'overview' and database_category != 'patches' %}
+{% if database_category != 'overview' and database_category != 'patches' and database_category != 'difficulty' %}
 <script nonce="{{ request.csp_nonce }}">
 (() => {
   const root = document.getElementById('game-database');
@@ -483,7 +563,7 @@
     const boundaries = matchup.boundaries || [];
     document.getElementById('build-context-coverage').innerHTML = coverage.map(item => `<li>• ${escapeHtml(item)}</li>`).join('') || '<li>• Allocated damage attributes and the selected regulation dataset.</li>';
     const effectsWrap = document.getElementById('build-context-effects-wrap');
-    document.getElementById('build-context-effects').innerHTML = effects.map(effect => `<li>• <span class="text-neutral-200">${escapeHtml(effect.name)}</span> <span class="text-neutral-500">(${escapeHtml(effect.source)})</span>${(effect.details || []).length ? ` — ${escapeHtml(effect.details.join(' · '))}` : ''}</li>`).join('');
+    document.getElementById('build-context-effects').innerHTML = effects.map(effect => `<li>• <span class="text-neutral-200">${escapeHtml(effect.name)}</span> <span class="text-neutral-500">(${escapeHtml(effect.source)})</span>${(effect.details || []).length ? ` - ${escapeHtml(effect.details.join(' · '))}` : ''}</li>`).join('');
     effectsWrap.classList.toggle('hidden', !effects.length);
     const boundaryList = document.getElementById('build-context-boundaries');
     boundaryList.innerHTML = boundaries.map(item => `<li>Boundary: ${escapeHtml(item)}</li>`).join('');
@@ -610,6 +690,7 @@
     fortunes: '/api/soulslike/err/fortunes/',
     curios: '/api/soulslike/err/curios/',
     runeforging: '/api/soulslike/err/runeforging/',
+    items: '/api/soulslike/err/items/',
   }[category];
 
   async function loadPayload() {
@@ -672,6 +753,7 @@
         return {...item, choices, filterType:'Curio', searchText:[item.name,item.trigger,choices.map(choice => `${choice.name || ''} ${choice.description || ''}`).join(' '),item.acquisition].join(' '), verified:true};
       }
       if (category === 'runeforging') return {...item, filterType:item.rune_category || item.rune_type || 'Binding Rune', searchText:[item.name,item.effect,item.rune_category,item.great_rune].join(' '), verified:Boolean(Object.keys(item.modifiers || {}).length)};
+      if (category === 'items') return {...item, filterType:Number(item.goods_type) === 3 ? 'Remembrance' : 'Quest item', searchText:[item.name,item.description].join(' '), verified:true};
       if (category === 'weapons') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.special,item.err_change_text].join(' '), metricDamage:sum(item.damage), metricWeight:Number(item.weight || 0), verified:item.regulation_verified};
       if (category === 'armor') return {...item, filterType:item.type || '', searchText:[item.name,item.type,damageText(item.defense)].join(' '), metricWeight:Number(item.weight || 0), metricPoise:Number(item.poise || 0), verified:item.regulation_verified};
       if (category === 'talismans') return {...item, filterType:'Talisman', searchText:[item.name,item.effect].join(' '), metricWeight:Number(item.weight || 0), verified:Object.keys(item.modifiers || {}).length > 0};
@@ -764,6 +846,7 @@
     if (category === 'fortunes') return detailed ? ['Fortune / type','Major setup','Minor setup','Unlock'] : ['Fortune','Type','Major effect','Minor effect'];
     if (category === 'curios') return detailed ? ['Curio / trigger','Choose one effect','Acquisition'] : ['Curio','Trigger','First choice'];
     if (category === 'runeforging') return detailed ? ['Binding Rune','Category','Great Rune','Effect','Forge rules'] : ['Binding Rune','Category','Effect'];
+    if (category === 'items') return detailed ? ['Item','Type','Description','Maximum held'] : ['Item','Type','Description'];
     if (category === 'weapons') {
       const comparisonLabel = referenceRanking ? 'Change vs Equipped' : 'Change vs Standard';
       const values = detailed ? ['Weapon','Type','Affinity','Combined AR','Damage profile',comparisonLabel,'Requirements','Weight'] : ['Weapon','Type','Affinity','Combined AR','Requirements','Weight'];
@@ -911,6 +994,11 @@
       const forgeRules = `${number(item.max_forge_level || item.max_forges)} maximum${item.cost_pieces ? ` · ${number(item.cost_pieces)} pieces` : ''}${item.ng_plus_only ? ' · New Game Plus only' : ''}`;
       return detailed ? [base[0],base[1],escapeHtml(item.great_rune || 'Unassigned'),base[2],escapeHtml(forgeRules)] : base;
     }
+    if (category === 'items') {
+      const type = Number(item.goods_type) === 3 ? 'Remembrance' : 'Quest item';
+      const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,type,`<span class="max-w-xl leading-5 text-neutral-200">${escapeHtml(item.description || 'N/A')}</span>`];
+      return detailed ? [...base,number(item.max_quantity)] : base;
+    }
     if (category === 'weapons') {
       const calculated = affinityCalculation(item);
       const ranked = rankings.get(String(item.name).toLocaleLowerCase());
@@ -980,7 +1068,7 @@
       item.verified && ['elden_ring','err','mortal_shell_2'].includes(game)
         ? `<a href="${bossDetailUrl(item)}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a><span class="mt-1 block text-[11px] text-neutral-400">${escapeHtml(item.tier === 'enemy' ? 'Boss encounter' : (item.tier_label || label(item.tier) || 'Boss'))} · Open build matchup</span>`
         : `<strong class="text-white">${escapeHtml(item.name)}</strong><span class="mt-1 block text-[11px] text-neutral-400">${escapeHtml(item.tier === 'enemy' ? 'Boss encounter' : (item.tier_label || label(item.tier) || 'Boss'))}</span>`,
-      item.verified ? `<strong class="text-white">${hp} base HP</strong>${areaScaledHp !== null ? `<span class="mt-1 block text-[11px] text-emerald-300">${number(areaScaledHp)} after area scaling · ×${number(item.combat.area_scaling.hp_multiplier)}</span>` : ''}<span class="mt-1 block text-[11px] text-neutral-300">${incompleteProfile ? 'Stance N/A' : `Stance ${stance}`}${detailed && !incompleteProfile && defense !== null ? ` · Defense ${number(defense)}` : ''}${detailed && phases !== null ? ` · ${number(phases)} phases` : ''}</span>` : '<span class="text-amber-200">Combat stats N/A</span>',
+      item.verified ? `<strong class="text-white">${hp} base HP</strong>${areaScaledHp !== null ? `<span class="mt-1 block text-[11px] text-emerald-300">${number(areaScaledHp)} after area scaling · ×${number(item.combat.area_scaling.hp_multiplier)}</span>` : ''}<span class="mt-1 block text-[11px] text-neutral-300">${incompleteProfile || item.combat?.stance_verified === false ? 'Stance N/A' : `Stance ${stance}`}${detailed && !incompleteProfile && defense !== null ? ` · Defense ${number(defense)}` : ''}${detailed && phases !== null ? ` · ${number(phases)} phases` : ''}</span>` : '<span class="text-amber-200">Combat stats N/A</span>',
       bossDamageText(item),
       bossStatusText(item),
       `<strong class="text-neutral-200">${escapeHtml(item.region || item.location || 'Unknown region')}</strong>${item.location && String(item.location).toLocaleLowerCase() !== String(item.region || '').toLocaleLowerCase() ? `<span class="mt-1 block text-[11px] text-neutral-400">${escapeHtml(item.location)}</span>` : ''}`,

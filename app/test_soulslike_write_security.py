@@ -1,6 +1,6 @@
 import json
 from contextlib import nullcontext
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.conf import settings
 from django.middleware.csrf import _get_new_csrf_string
@@ -11,6 +11,58 @@ from app.questlog_web.views_soulslike import _owner_uid_from_request
 
 @override_settings(SECURE_SSL_REDIRECT=False)
 class SoulslikeWriteSecurityTests(SimpleTestCase):
+    @patch(
+        'app.questlog_web.views_soulslike._owner_uid_from_request',
+        return_value=7,
+    )
+    @patch('app.questlog_web.views_soulslike.get_db_session')
+    def test_focus_seeds_current_registry_boss_missing_from_older_run(
+        self, session_factory, _owner,
+    ):
+        db = MagicMock()
+        session_result = MagicMock()
+        session_result.fetchone.return_value = (41, 'elden_ring', 'vanilla')
+        missing_result = MagicMock()
+        missing_result.fetchone.return_value = None
+        registry_result = MagicMock()
+        registry_result.fetchall.return_value = [(
+            'Nox Swordstress & Nox Priest (Sellia, Town of Sorcery)',
+            'Nox Swordstress & Nox Priest',
+            'Sellia, Town of Sorcery',
+            'Caelid',
+            'great_enemy',
+        )]
+        db.execute.side_effect = [
+            session_result,
+            missing_result,
+            registry_result,
+            MagicMock(),
+            MagicMock(),
+        ]
+        session_factory.return_value = nullcontext(db)
+
+        response = self.client.post(
+            '/api/soulslike/session/older-run/set-focus/',
+            data=json.dumps({
+                'boss_name': 'Nox Swordstress & Nox Priest',
+                'boss_key': (
+                    'Nox Swordstress & Nox Priest '
+                    '(Sellia, Town of Sorcery)'
+                ),
+            }),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['ok'])
+        self.assertEqual(db.execute.call_count, 5)
+        insert_params = db.execute.call_args_list[3].args[1]
+        self.assertEqual(insert_params['sid'], 41)
+        self.assertEqual(
+            insert_params['name'], 'Nox Swordstress & Nox Priest',
+        )
+        db.commit.assert_called_once()
+
     def test_cookie_authenticated_dual_auth_write_requires_csrf(self):
         request = RequestFactory().post('/api/soulslike/session/test/death/')
         request.session = {'web_user_id': 7}

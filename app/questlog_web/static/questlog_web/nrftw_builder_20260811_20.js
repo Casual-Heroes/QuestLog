@@ -90,8 +90,8 @@
 
   function syncNrftwHistoryButton() {
     const button = byId('build-history-button');
-    if (!button || !builderVisible) return;
-    button.classList.toggle('hidden', !state.shareToken);
+    if (button && builderVisible) button.classList.toggle('hidden', !state.shareToken);
+    window.syncCurrentBuildDeleteButton?.();
   }
 
   function setPickerType(nextType) {
@@ -1974,8 +1974,11 @@
     window.history.replaceState({}, '', '/soulslike/builder/?game=nrftw');
   }
 
-  async function save() {
+  async function save(publicVisibility) {
     await ensureInitialized();
+    if (typeof publicVisibility === 'boolean' && byId('nrftw-build-public')) {
+      byId('nrftw-build-public').checked = publicVisibility;
+    }
     const response = await csrfFetch(BUILDS_URL, {
       method:'POST',
       body:JSON.stringify({
@@ -1994,13 +1997,15 @@
     state.historyPublic = false;
     state.sourceSnapshot = catalog.snapshot.release_id;
     state.sourceStatus = result.status?.key || 'current';
+    await window.QuestLogBuilderJourney?.connectSavedBuild(state.id);
     const url = new URL('/soulslike/builder/', window.location.origin);
     url.searchParams.set('game', 'nrftw');
     url.searchParams.set('load', state.shareToken);
     window.history.replaceState({}, '', url.pathname + url.search);
     syncNrftwHistoryButton();
     const banner = byId('save-banner');
-    banner.innerHTML = `<i class="fas fa-check mr-2"></i>${result.updated ? 'Build updated' : 'Build saved'} · Revision ${result.revision || 1} · ${result.status?.label || 'Current'}`;
+    const visibilityLabel = byId('nrftw-build-public')?.checked ? 'Published to QuestLog' : 'Saved privately';
+    banner.innerHTML = `<i class="fas fa-check mr-2"></i>${result.updated ? 'Build updated' : 'Build saved'} · ${visibilityLabel} · Revision ${result.revision || 1} · ${result.status?.label || 'Current'}`;
     banner.classList.remove('hidden');
     setTimeout(() => banner.classList.add('hidden'), 4000);
     await loadMyBuilds();
@@ -2383,6 +2388,40 @@
     syncNrftwHistoryButton();
   }
 
+  function deviceSnapshot() {
+    return {
+      payload: {
+        sets:state.sets, armor:state.armor, armor_levels:state.armorLevels,
+        rings:state.rings, ring_rolls:state.ringRolls, utility:state.utility,
+        rarities:state.rarities, gems:state.gems, character:state.character,
+        run_mode:state.runMode, echoes:state.echoes,
+      },
+      name:byId('build-name')?.value.trim() || 'Untitled Build',
+      description:byId('nrftw-build-description')?.value.trim() || '',
+      playstyle_tag:state.tag,
+      is_public:false,
+    };
+  }
+
+  async function loadDeviceSnapshot(snapshot) {
+    await ensureInitialized();
+    const clean = cleanPayload(snapshot?.payload || {});
+    state = {
+      id:null, shareToken:'', historyPublic:false,
+      sourceSnapshot:catalog.snapshot.release_id, sourceStatus:'current',
+      tag:snapshot?.playstyle_tag || 'pve', character:clean.character,
+      sets:clean.sets, armor:clean.armor, armorLevels:clean.armorLevels,
+      rings:clean.rings, ringRolls:clean.ringRolls, utility:clean.utility,
+      rarities:clean.rarities, gems:clean.gems, runMode:clean.runMode,
+      echoes:clean.echoes,
+    };
+    byId('build-name').value = snapshot?.name || '';
+    byId('nrftw-build-description').value = snapshot?.description || '';
+    if (byId('nrftw-build-public')) byId('nrftw-build-public').checked = false;
+    renderAll();
+    syncNrftwHistoryButton();
+  }
+
   async function deleteBuild(buildId, name = 'this build') {
     if (!window.confirm(`Delete ${name}?`)) return;
     const response = await csrfFetch(`${BUILDS_URL}${Number(buildId)}/delete/`, {method:'DELETE'});
@@ -2395,10 +2434,12 @@
   window.nrftwBuilderInitialize = ensureInitialized;
   window.nrftwBuilderSetVisible = setVisible;
   window.nrftwBuilderReset = reset;
-  window.nrftwBuilderSave = () => save().catch(error => window.alert(error.message));
+  window.nrftwBuilderSave = publicVisibility => save(publicVisibility).catch(error => window.alert(error.message));
   window.nrftwBuilderLoadMyBuilds = loadMyBuilds;
   window.nrftwBuilderLoad = token => loadBuild(token).catch(error => window.alert(error.message));
   window.nrftwBuilderLoadViewOnly = token => loadBuild(token, true).catch(error => window.alert(error.message));
+  window.nrftwBuilderDeviceSnapshot = deviceSnapshot;
+  window.nrftwBuilderLoadDeviceSnapshot = snapshot => loadDeviceSnapshot(snapshot);
   window.nrftwBuilderDelete = (id, name) => deleteBuild(id, name).catch(error => window.alert(error.message));
   window.nrftwBuilderBuildId = () => state.id;
   window.nrftwBuilderHistoryAvailable = () => Boolean(state.shareToken);

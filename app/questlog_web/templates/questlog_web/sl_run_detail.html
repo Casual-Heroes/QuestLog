@@ -103,8 +103,19 @@
     <a href="/ql/u/{{ owner_username }}/" class="hover:text-gray-400 transition">{{ owner_username }}</a>
     {% endif %}
     <span>/</span>
-    <span class="text-gray-500 truncate max-w-48">{{ build_name }}</span>
+    <span id="run-breadcrumb-name" class="text-gray-500 truncate max-w-48">{{ build_name }}</span>
   </div>
+
+  {% if web_user %}
+  <div class="mb-3 flex justify-end">
+    <button type="button"
+            data-context-post-game="{% if game == 'err' or game_mode == 'err' %}Elden Ring Reforged{% elif game == 'elden_ring' %}Elden Ring{% elif game == 'nrftw' %}No Rest for the Wicked{% elif game == 'mortal_shell_2' %}Mortal Shell II{% elif game == 'crimson_desert' %}Crimson Desert{% elif game == 'remnant_2' %}Remnant II{% else %}Game{% endif %}"
+            data-context-post-url="{{ request.get_full_path }}"
+            class="rounded-lg border border-indigo-800/70 bg-indigo-950/50 px-3 py-2 text-xs font-black text-indigo-200 transition hover:border-indigo-500 hover:text-white">
+      <i class="fas fa-share-nodes mr-1" aria-hidden="true"></i>Post journey update
+    </button>
+  </div>
+  {% endif %}
 
   <!-- Owner card - shown to viewers -->
   {% if not is_owner %}
@@ -135,10 +146,10 @@
     <div class="min-w-0">
       <h1 class="flex max-w-full items-start gap-2 text-lg font-black leading-snug text-white">
         {% if is_hardcore %}<i class="fas fa-fire text-red-500"></i>{% else %}<i class="fas fa-skull text-amber-500"></i>{% endif %}
-        <span class="min-w-0 break-words">{{ build_name }}</span>
+        <span id="run-title-name" class="min-w-0 break-words">{{ build_name }}</span>
       </h1>
       <p class="text-xs text-gray-500 mt-0.5">
-        {% if game == 'err' or game_mode == 'err' %}Elden Ring Reforged{% elif game == 'elden_ring' %}Elden Ring{% elif game == 'nrftw' %}No Rest for the Wicked{% elif game == 'mortal_shell_2' %}Mortal Shell II{% else %}{{ game|title }}{% endif %}
+        {% if game == 'err' or game_mode == 'err' %}Elden Ring Reforged{% elif game == 'elden_ring' %}Elden Ring{% elif game == 'nrftw' %}No Rest for the Wicked{% elif game == 'mortal_shell_2' %}Mortal Shell II{% elif game == 'crimson_desert' %}Crimson Desert{% elif game == 'remnant_2' %}Remnant II{% else %}Game{% endif %}
         <span id="run-journey-cycle" class="ml-2 font-bold text-amber-300">New Game</span>
         {% if is_hardcore %}<span class="ml-2 text-red-500 font-bold text-[10px] uppercase">Hardcore</span>{% endif %}
         {% if is_active %}<span class="ml-2 text-green-400 font-semibold"><span class="inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse mr-1"></span>Active</span>{% else %}<span class="ml-2 text-gray-600">Completed</span>{% endif %}
@@ -154,17 +165,20 @@
          class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded border border-amber-700/70 bg-amber-950/30 px-3 text-xs font-bold text-amber-300 transition hover:border-amber-500 hover:text-amber-200">
         <i class="fas fa-shield-halved mr-1"></i>{{ linked_build_action.label }}
       </a>
-      {% if game == 'elden_ring' or game_mode == 'err' %}
-      <a id="run-boss-matchup" href="#" hidden
+      {% if game == 'elden_ring' or game == 'err' or game_mode == 'err' %}
+      <a id="run-boss-matchup"
+         href="{% if linked_build_action.builder_game == 'err' %}/soulslike/database/elden-ring-reforged/{% else %}/soulslike/database/elden-ring/{% endif %}?category=bosses&amp;build={{ linked_build_action.share_token|urlencode }}"
          class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded border border-violet-700/70 bg-violet-950/30 px-3 text-xs font-bold text-violet-200 transition hover:border-violet-400 hover:text-white">
         <i class="fas fa-crosshairs mr-1"></i><span>Compare build with boss</span>
       </a>
       {% endif %}
     {% endif %}
-    {% if is_owner and is_active %}
-      <button data-csp-click="showSetDeaths()" class="inline-flex h-8 shrink-0 items-center justify-center rounded border border-neutral-700 px-3 text-xs text-gray-500 transition hover:border-amber-700/50 hover:text-amber-400" title="Correct total death count">
-        <i class="fas fa-pen"></i>
+    {% if is_owner %}
+      <button id="run-rename-open" type="button" class="inline-flex h-8 shrink-0 items-center justify-center rounded border border-neutral-700 px-3 text-xs text-gray-400 transition hover:border-amber-700/50 hover:text-amber-300" title="Rename journey" aria-controls="run-rename-form" aria-expanded="false">
+        <i class="fas fa-pen mr-1" aria-hidden="true"></i>Rename
       </button>
+    {% endif %}
+    {% if is_owner and is_active %}
       <button data-csp-click="endRun()" class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded border border-red-800 px-3 text-xs text-red-500 transition hover:bg-red-900/30">
         <i class="fas fa-stop mr-1"></i>End Run
       </button>
@@ -181,7 +195,7 @@
        class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded border border-cyan-700/60 bg-cyan-950/30 px-3 text-xs text-cyan-300 transition hover:border-cyan-500 hover:text-cyan-200">
       <i class="fas fa-stopwatch mr-1"></i>Sessions
     </a>
-    {% if game != 'mortal_shell_2' or ms2_reference_ready %}<a href="/soulslike/intelligence/boss-walls/{{ token }}/"
+    {% if game != 'crimson_desert' and game != 'mortal_shell_2' or game != 'crimson_desert' and ms2_reference_ready %}<a href="/soulslike/intelligence/boss-walls/{{ token }}/"
        class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded border border-red-800/60 bg-red-950/25 px-3 text-xs text-red-300 transition hover:border-red-600 hover:text-red-200">
       <i class="fas fa-bullseye mr-1"></i>Boss Walls
     </a>{% endif %}
@@ -199,8 +213,156 @@
     </button>
     {% endif %}
     </div>
+    {% if is_owner %}
+    <form id="run-rename-form" class="mt-3 hidden max-w-xl rounded-xl border border-amber-800/50 bg-amber-950/15 p-3">
+      <label for="run-rename-input" class="block text-[10px] font-black uppercase tracking-[.16em] text-amber-300">Journey name</label>
+      <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+        <input id="run-rename-input" name="name" maxlength="200" required value="{{ build_name }}" class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
+        <button type="submit" class="rounded-lg bg-amber-500 px-4 py-2 text-xs font-black text-black transition hover:bg-amber-400 disabled:cursor-wait disabled:opacity-50">Save name</button>
+        <button id="run-rename-cancel" type="button" class="rounded-lg border border-neutral-700 px-4 py-2 text-xs font-bold text-gray-400 transition hover:text-white">Cancel</button>
+      </div>
+      <p id="run-rename-error" class="mt-2 hidden text-xs text-red-300" role="alert"></p>
+      <p class="mt-2 text-[10px] leading-4 text-gray-500">This renames the journey only. Your saved build keeps its own name, and connected apps receive the journey name on their next sync or heartbeat.</p>
+    </form>
+    {% endif %}
     {% endif %}
   </div>
+
+  {% if is_owner %}
+  <script nonce="{{ request.csp_nonce }}">
+  (() => {
+    const openButton = document.getElementById('run-rename-open');
+    const form = document.getElementById('run-rename-form');
+    const input = document.getElementById('run-rename-input');
+    const cancelButton = document.getElementById('run-rename-cancel');
+    const errorBox = document.getElementById('run-rename-error');
+    if (!openButton || !form || !input) return;
+    const closeForm = () => {
+      form.classList.add('hidden');
+      openButton.setAttribute('aria-expanded', 'false');
+    };
+    openButton.addEventListener('click', () => {
+      const opening = form.classList.contains('hidden');
+      form.classList.toggle('hidden', !opening);
+      openButton.setAttribute('aria-expanded', opening ? 'true' : 'false');
+      if (opening) { input.focus(); input.select(); }
+    });
+    if (cancelButton) cancelButton.addEventListener('click', closeForm);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const name = input.value.trim();
+      if (!name) return;
+      const saveButton = form.querySelector('button[type="submit"]');
+      saveButton.disabled = true;
+      if (errorBox) errorBox.classList.add('hidden');
+      try {
+        const response = await window.csrfFetch('/api/soulslike/session/{{ token|escapejs }}/rename/', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({name}),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || 'The journey could not be renamed.');
+        ['run-title-name', 'run-breadcrumb-name'].forEach((id) => {
+          const element = document.getElementById(id);
+          if (element) element.textContent = payload.journey_name;
+        });
+        document.title = payload.journey_name + ' | QuestLog';
+        const deleteButton = document.querySelector('.js-delete-run');
+        if (deleteButton) deleteButton.dataset.runName = payload.journey_name;
+        input.value = payload.journey_name;
+        closeForm();
+      } catch (error) {
+        if (errorBox) {
+          errorBox.textContent = error.message;
+          errorBox.classList.remove('hidden');
+        }
+      } finally {
+        saveButton.disabled = false;
+      }
+    });
+  })();
+  </script>
+  {% endif %}
+
+{% if is_owner or journey_state.current_goal or journey_state.next_action %}
+  <section class="mb-4 rounded-xl border border-violet-800/45 bg-violet-950/15 p-4" aria-labelledby="journey-state-title">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="flex min-w-0 items-start gap-3">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-950/70 text-violet-300" aria-hidden="true">
+          <i class="fas fa-compass"></i>
+        </span>
+        <div class="min-w-0">
+          <p class="text-[9px] font-black uppercase tracking-[.16em] text-violet-300">Pick up where you left off</p>
+          <h2 id="journey-state-title" class="mt-1 text-sm font-black text-white">{% if journey_state.current_goal %}Your next move{% else %}Choose what comes next{% endif %}</h2>
+        </div>
+      </div>
+      {% if is_owner %}
+      <div class="flex flex-wrap gap-2">
+        <a href="{% url 'questlog_web_lfg_create' %}?journey={{ token|urlencode }}" class="rounded-lg border border-emerald-800/70 px-3 py-2 text-xs font-black text-emerald-200 transition hover:border-emerald-500 hover:text-white"><i class="fas fa-user-group mr-1" aria-hidden="true"></i>Start a group</a>
+        <a href="/soulslike/runs/{{ token }}/planner/" class="rounded-lg border border-violet-800/70 px-3 py-2 text-xs font-black text-violet-200 transition hover:border-violet-500 hover:text-white">
+          <i class="fas fa-list-check mr-1" aria-hidden="true"></i>{% if journey_state.current_goal or journey_state.next_action %}Manage plan{% else %}Set an objective{% endif %}
+        </a>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if journey_state.current_goal or journey_state.next_action %}
+    <dl class="mt-4 grid gap-3 sm:grid-cols-2">
+      {% if journey_state.current_goal %}
+      <div class="rounded-lg border border-violet-900/50 bg-black/20 p-3">
+        <dt class="text-[10px] font-black uppercase tracking-[.14em] text-violet-300">Current Objective</dt>
+        <dd class="mt-1 whitespace-pre-line text-sm font-semibold text-gray-100">{{ journey_state.current_goal }}</dd>
+        {% if is_owner %}
+        <button type="button" id="journey-complete-current" class="mt-3 text-[11px] font-black text-emerald-300 hover:text-emerald-200">
+          <i class="fas fa-check mr-1" aria-hidden="true"></i>Mark complete
+        </button>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if journey_state.next_action %}
+      <div class="rounded-lg border border-cyan-950/70 bg-black/20 p-3">
+        <dt class="text-[10px] font-black uppercase tracking-[.14em] text-cyan-300">Up Next</dt>
+        <dd class="mt-1 whitespace-pre-line text-sm text-gray-300">{{ journey_state.next_action }}</dd>
+      </div>
+      {% endif %}
+    </dl>
+    {% if is_owner and journey_state.quest_queue %}
+    <p class="mt-3 text-[11px] text-gray-500">{{ journey_state.quest_queue|length }} more objective{{ journey_state.quest_queue|length|pluralize }} in your Quest Queue.</p>
+    {% endif %}
+    {% elif is_owner %}
+    <p class="mt-3 max-w-lg text-xs leading-5 text-gray-400">Add one objective so this Journey can remind you what you planned to do when you return.</p>
+    {% endif %}
+    {% if is_owner %}<p id="journey-state-status" class="mt-2 text-xs text-gray-400" role="status" aria-live="polite"></p>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if is_owner and journey_state.available and journey_state.current_goal %}
+  <script nonce="{{ request.csp_nonce }}">
+  (() => {
+    const button = document.getElementById('journey-complete-current');
+    const status = document.getElementById('journey-state-status');
+    if (!button || !status) return;
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      status.textContent = 'Completing objective…';
+      try {
+        const response = await window.csrfFetch('/api/soulslike/session/{{ token|escapejs }}/journey-plan/', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({action: 'complete_current'}),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || 'The objective could not be completed.');
+        window.location.reload();
+      } catch (error) {
+        status.textContent = error.message;
+        button.disabled = false;
+      }
+    });
+  })();
+  </script>
+  {% endif %}
 
   {% if is_owner and session_debrief.state == 'ready' and session_debrief.debrief %}
   <a href="/soulslike/intelligence/sessions/{{ token }}/"
@@ -210,7 +372,7 @@
         <i class="fas fa-chart-line"></i>
       </span>
       <div class="min-w-0 flex-1">
-        <p class="text-[9px] font-black uppercase tracking-[0.16em] {% if session_debrief.debrief.status == 'improved' or session_debrief.debrief.status == 'progressed' %}text-emerald-300{% elif session_debrief.debrief.status == 'harder' %}text-amber-300{% else %}text-cyan-300{% endif %}">Last session · {{ session_debrief.debrief.label }}</p>
+        <p class="text-[9px] font-black uppercase tracking-[0.16em] {% if session_debrief.debrief.status == 'improved' or session_debrief.debrief.status == 'progressed' %}text-emerald-300{% elif session_debrief.debrief.status == 'harder' %}text-amber-300{% else %}text-cyan-300{% endif %}">Latest comparison · {{ session_debrief.debrief.label }}</p>
         <h2 class="mt-1 text-sm font-black text-white">{{ session_debrief.debrief.title }}</h2>
         <p class="mt-1 text-xs leading-5 text-gray-400">{{ session_debrief.debrief.body }}</p>
         {% if session_debrief.debrief.build_note %}<p class="mt-2 text-[10px] leading-4 text-gray-500"><i class="fas fa-shield-halved mr-1"></i>{{ session_debrief.debrief.build_note }}</p>{% endif %}
@@ -268,7 +430,7 @@
         <div class="stat-value text-amber-400">{{ summary.bosses_killed }}<span class="text-gray-600 text-sm font-normal">/{{ summary.bosses_total }}</span></div>
         <div class="stat-label">Bosses Killed</div>
       </div>
-      {% if game != 'mortal_shell_2' %}<div class="stat-card">
+      {% if game != 'mortal_shell_2' and game != 'crimson_desert' %}<div class="stat-card">
         <div class="stat-value text-red-400">{{ summary.hollow_streak }}</div>
         <div class="stat-label">Times Hollow</div>
       </div>{% endif %}
@@ -350,7 +512,7 @@
   {% endif %}
 
   <!-- Hotkey hint -->
-  {% if is_owner and is_active and game != 'mortal_shell_2' %}
+  {% if is_owner and is_active and game != 'mortal_shell_2' and game != 'crimson_desert' %}
   <div class="mb-2 text-center text-[10px] text-gray-700">
     <kbd class="bg-neutral-800 border border-neutral-700 rounded px-1.5 text-amber-600">F9</kbd> Log Death
     <span class="mx-1.5">-</span>
@@ -368,7 +530,11 @@
     <span id="fighting-boss-deaths" class="hidden text-red-400 text-[11px] font-bold flex items-center gap-1 flex-shrink-0">
       <i class="fas fa-skull text-[9px]"></i><span id="fighting-boss-death-count">0</span>
     </span>
-    <button data-csp-click="clearFocus()" class="text-gray-600 hover:text-gray-400 text-xs"><i class="fas fa-times"></i></button>
+    <button type="button" data-csp-click="clearFocus()"
+            class="rounded border border-red-800/60 px-2 py-1 text-[10px] font-bold text-red-300 transition hover:border-red-500 hover:text-white"
+            title="Stop tracking this boss" aria-label="Unfocus current boss">
+      <i class="fas fa-times mr-1" aria-hidden="true"></i>Unfocus
+    </button>
   </div>
   {% endif %}
 
@@ -480,7 +646,7 @@
   {% endif %}
 
   <!-- ── Rage bar ── -->
-  {% if game != 'mortal_shell_2' %}<div class="section-card p-3 mb-3">
+  {% if game != 'mortal_shell_2' and game != 'crimson_desert' %}<div class="section-card p-3 mb-3">
     <div class="flex items-center justify-between mb-2">
       <span class="section-title">Tarnished Fury</span>
       <div class="flex items-center gap-2">
@@ -582,6 +748,11 @@
         <span class="text-[10px] text-amber-400 font-bold w-20 flex-shrink-0">Combined</span>
         <code class="text-amber-300 text-[10px] flex-1 truncate">/soulslike/overlay/{{ token }}/combined/</code>
         <button data-csp-click="copyUrl('/soulslike/overlay/{{ token }}/combined/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
+      </div>
+      <div class="flex items-center gap-2 bg-neutral-900 rounded px-3 py-1.5">
+        <span class="text-[10px] text-gray-500 w-20 flex-shrink-0">Classic fallback</span>
+        <code class="text-gray-400 text-[10px] flex-1 truncate">/soulslike/overlay/{{ token }}/combined/?theme=classic</code>
+        <button data-csp-click="copyUrl('/soulslike/overlay/{{ token }}/combined/?theme=classic')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
       </div>
       <div class="flex items-center gap-2 bg-neutral-900 rounded px-3 py-1.5">
         <span class="text-[10px] text-gray-500 w-20 flex-shrink-0">Hollow Alert</span>
@@ -825,6 +996,7 @@ function startManualSession() {
 
 // ── Status polling ────────────────────────────────────────────────────────────
 function loadStatus() {
+  var statusRequestStartedMs = Date.now();
   fetch('/api/soulslike/session/'+TOKEN+'/status/')
     .then(function(r){return r.json();})
       .then(function(d) {
@@ -834,6 +1006,7 @@ function loadStatus() {
       if (cycleLabel) cycleLabel.textContent = d.journey_cycle ? 'NG+' + d.journey_cycle : 'New Game';
 
       document.getElementById('stat-deaths').textContent         = deaths;
+      var previousSessionDeaths = currentSessionDeaths;
       currentSessionDeaths = d.session_deaths || 0;
       document.getElementById('stat-session-deaths').textContent = currentSessionDeaths;
       document.getElementById('stat-death-rate').textContent     = d.death_rate_ready ? (d.true_death_rate||0).toFixed(1) : '--';
@@ -882,29 +1055,43 @@ function loadStatus() {
       // or Stop Session). Heartbeats add listener time; manual mode adds its active timestamp
       // interval. NOT total_survival_sec, which Full Reset zeroes.
       var serverRunDurationSec = d.lifetime_playtime_sec || 0;
+      var serverSessionEpoch = d.session_timer_epoch || 0;
+      var serverLifeEpoch = d.life_timer_epoch || 0;
+      // Approximate when the server produced this snapshot using the request
+      // midpoint. This compensates for transport time without assuming the
+      // browser and server clocks are identical.
+      var statusReceivedMs = Date.now();
+      var snapshotLocalMs = statusRequestStartedMs + Math.floor((statusReceivedMs-statusRequestStartedMs)/2);
 
       if (shouldTick && !_localGameRunning) {
         // Transition: idle -> running. Seed once from server, then JS owns display.
         _localSessionSec  = serverSessionSec;
         _localSurvivalSec = serverSurvivalSec;
         _localRunDurationSec = serverRunDurationSec;
-        _localLastTick    = Date.now();
+        _localLastTick    = snapshotLocalMs;
         _localGameRunning = true;
         _localSeeded      = true;
+        _localSessionEpoch = serverSessionEpoch;
+        _localLifeEpoch = serverLifeEpoch;
+        document.getElementById('stat-session-time').textContent=fmtSecs(_localSessionSec);
+        document.getElementById('stat-surv-time').textContent=fmtSecs(_localSurvivalSec);
+        renderRunDuration(_localRunDurationSec);
       } else if (shouldTick && _localGameRunning) {
-        // Keep the smooth local ticker between polls, but self-heal from the
-        // authoritative app/server clocks. This is what makes an app-originated
-        // death reset Current Streak on the site even though SSE is disabled.
-        if (Math.abs(_localSessionSec-serverSessionSec)>2) {
-          _localSessionSec=serverSessionSec;
-          document.getElementById('stat-session-time').textContent=fmtSecs(_localSessionSec);
-        }
-        if (Math.abs(_localSurvivalSec-serverSurvivalSec)>2) {
-          _localSurvivalSec=serverSurvivalSec;
-          document.getElementById('stat-surv-time').textContent=fmtSecs(_localSurvivalSec);
-        }
-        // Run Duration re-syncs from server every poll as well.
-        _localRunDurationSec = serverRunDurationSec;
+        // A snapshot for the same timer generation may arrive on either side
+        // of a whole-second boundary. Never move backwards for that rounding.
+        // Only a new server epoch (new sitting/death) is allowed to reset.
+        var sessionReset = !!(_localSessionEpoch && serverSessionEpoch && _localSessionEpoch !== serverSessionEpoch);
+        var lifeReset = !!(_localLifeEpoch && serverLifeEpoch && _localLifeEpoch !== serverLifeEpoch)
+          || currentSessionDeaths > previousSessionDeaths;
+        _localSessionSec = sessionReset ? serverSessionSec : Math.max(_localSessionSec, serverSessionSec);
+        _localSurvivalSec = lifeReset ? serverSurvivalSec : Math.max(_localSurvivalSec, serverSurvivalSec);
+        _localRunDurationSec = Math.max(_localRunDurationSec, serverRunDurationSec);
+        _localSessionEpoch = serverSessionEpoch || _localSessionEpoch;
+        _localLifeEpoch = serverLifeEpoch || _localLifeEpoch;
+        if (sessionReset || lifeReset) _localLastTick=snapshotLocalMs;
+        document.getElementById('stat-session-time').textContent=fmtSecs(_localSessionSec);
+        document.getElementById('stat-surv-time').textContent=fmtSecs(_localSurvivalSec);
+        renderRunDuration(_localRunDurationSec);
       } else if (sessionPaused) {
         // Pause preserves the sitting's exact clocks. It freezes them; it does
         // not turn them into the zeroed state used by Stop Session.
@@ -1022,6 +1209,11 @@ function loadStatus() {
         }
         var matchupLink = document.getElementById('run-boss-matchup');
         var buildLink = document.getElementById('run-linked-build');
+        if (matchupLink) {
+          if (!matchupLink.dataset.catalogUrl) matchupLink.dataset.catalogUrl = matchupLink.href;
+          matchupLink.href = matchupLink.dataset.catalogUrl;
+          matchupLink.querySelector('span').textContent = 'Compare build with boss';
+        }
         if (matchupLink && buildLink && focusedBossKey) {
           var buildUrl = new URL(buildLink.href, window.location.origin);
           var buildToken = buildUrl.searchParams.get('load') || buildUrl.searchParams.get('view') || '';
@@ -1034,7 +1226,6 @@ function loadStatus() {
             matchupUrl.hash = 'against-build';
             matchupLink.href = matchupUrl.pathname + matchupUrl.search + matchupUrl.hash;
             matchupLink.querySelector('span').textContent = 'Compare build with ' + focusedBossName;
-            matchupLink.hidden = false;
           }
         }
         _focusRestored = true;
@@ -1154,8 +1345,8 @@ function resumeSession(){
 
 // ── Boss registry ─────────────────────────────────────────────────────────────
 function loadBossRegistry() {
-  var bossGame = GAME === 'nrftw' ? 'nrftw' : (GAME === 'mortal_shell_2' ? 'mortal_shell_2' : 'elden_ring');
-  var bossMode = GAME === 'nrftw' ? 'early_access' : (GAME === 'mortal_shell_2' ? 'retail' : ((GAME === 'err') ? 'err' : (GAME_MODE || 'vanilla')));
+  var bossGame = GAME === 'nrftw' ? 'nrftw' : (GAME === 'mortal_shell_2' ? 'mortal_shell_2' : (GAME === 'crimson_desert' ? 'crimson_desert' : 'elden_ring'));
+  var bossMode = GAME === 'nrftw' ? 'early_access' : ((GAME === 'mortal_shell_2' || GAME === 'crimson_desert') ? 'retail' : ((GAME === 'err') ? 'err' : (GAME_MODE || 'vanilla')));
   fetch('/api/soulslike/bosses/?game='+bossGame+'&mode='+bossMode)
     .then(function(r){return r.json();})
     .then(function(d) {
@@ -1288,24 +1479,48 @@ function updateFocusedBossDeathCount() {
 }
 function setFocus(bossName, bossKey) {
   if (!IS_ACTIVE||!IS_OWNER) return;
+  var previousBossName = currentFocusBoss;
+  var previousBossKey = currentFocusBossKey;
+  setTrackerActionError('');
   currentFocusBossKey = bossKey || '';
   applyFocus(bossName, true);
   fetch('/api/soulslike/session/'+TOKEN+'/set-focus/',{
     method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':getCsrf()},
     body:JSON.stringify({boss_name:bossName, boss_key:bossKey||''}),
-  }).catch(function(){});
-  // Auto-start manual session if not already running and no app connected
-  if (!manualSessionRunning && !_localGameRunning) {
-    startManualSession();
-  }
+  }).then(trackerApiJson).then(function(){
+    // Auto-start only after the server accepted the encounter. A rejected
+    // focus must not begin a session against a boss that was never recorded.
+    if (!manualSessionRunning && !_localGameRunning) startManualSession();
+  }).catch(function(error){
+    if (currentFocusBossKey === (bossKey || '')) {
+      currentFocusBossKey = previousBossKey;
+      applyFocus(previousBossName, !!previousBossName);
+    }
+    setTrackerActionError(error.message || 'Could not focus this boss.');
+  });
 }
 function clearFocus() {
+  var previousBossName = currentFocusBoss;
+  var previousBossKey = currentFocusBossKey;
+  setTrackerActionError('');
   currentFocusBossKey = '';
   applyFocus('', false);
   fetch('/api/soulslike/session/'+TOKEN+'/set-focus/',{
     method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':getCsrf()},
     body:JSON.stringify({boss_name:'', boss_key:''}),
-  }).catch(function(){});
+  }).then(trackerApiJson).then(function(){
+    // Reconcile immediately instead of leaving another client to discover the
+    // clear on the next full three-second status poll.
+    currentFocusBossKey = '';
+    applyFocus('', false);
+    loadStatus();
+  }).catch(function(error){
+    if (!currentFocusBossKey && !currentFocusBoss) {
+      currentFocusBossKey = previousBossKey;
+      applyFocus(previousBossName, !!previousBossName);
+    }
+    setTrackerActionError(error.message || 'Could not clear the focused boss.');
+  });
 }
 function tapBoss(key,name,state) {
   if (!IS_ACTIVE||!IS_OWNER) return;
@@ -1883,21 +2098,29 @@ var _localLongestSec  = 0;
 var _localGameRunning = false;
 var _localLastTick    = 0;
 var _localSeeded      = false;  // don't tick until server has seeded values
+var _localSessionEpoch = 0;
+var _localLifeEpoch = 0;
 
-// Single smooth 1s tick - session + survival only
+// Single smooth 1s tick for every site-authoritative play clock.
 // Longest life is run-scoped: server is truth, seeded on load
 setInterval(function() {
   if (!_localGameRunning || !_localSeeded) return;
-  _localSessionSec  += 1;
-  _localSurvivalSec += 1;
+  var nowMs = Date.now();
+  var elapsed = Math.floor((nowMs-_localLastTick)/1000);
+  if (elapsed < 1) return;
+  _localLastTick += elapsed*1000;
+  _localSessionSec  += elapsed;
+  _localSurvivalSec += elapsed;
+  _localRunDurationSec += elapsed;
   var ss = document.getElementById('stat-session-time');
   var sk = document.getElementById('stat-surv-time');
   if (ss) ss.textContent = fmtSecs(_localSessionSec);
   if (sk) sk.textContent = fmtSecs(_localSurvivalSec);
+  renderRunDuration(_localRunDurationSec);
 }, 1000);
 
-// Run Duration - total REAL playtime accumulated across all sessions of this run
-// (mirrors total_survival_sec server-side). Only advances while a session is actively
+// Run Duration - total REAL playtime accumulated across all sessions of this run.
+// It mirrors lifetime_playtime_sec server-side. Only advances while a session is actively
 // ticking (_localGameRunning) - does NOT run just because the run exists / time has passed.
 var _localRunDurationSec = 0;
 function renderRunDuration(secs) {
@@ -1905,16 +2128,12 @@ function renderRunDuration(secs) {
   if (!el) return;
   secs = Math.max(0, parseInt(secs) || 0);
   var totalHours = Math.floor(secs / 3600);
-  var mins = Math.floor((secs % 3600) / 60);
-  el.textContent = totalHours + 'h ' + String(mins).padStart(2,'0') + 'm';
+  var minutes = Math.floor((secs % 3600) / 60);
+  var seconds = secs % 60;
+  el.textContent = String(totalHours).padStart(2, '0') + ':' +
+    String(minutes).padStart(2, '0') + ':' +
+    String(seconds).padStart(2, '0');
 }
-setInterval(function() {
-  if (_localGameRunning && _localSeeded) {
-    _localRunDurationSec += 1;
-    renderRunDuration(_localRunDurationSec);
-  }
-}, 1000);
-
 document.addEventListener('DOMContentLoaded',function(){
   loadStatus();
   loadBossRegistry();

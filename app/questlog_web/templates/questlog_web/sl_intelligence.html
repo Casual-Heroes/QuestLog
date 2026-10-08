@@ -24,6 +24,7 @@
           <option value="err"{% if selected_game_scope == 'err' %} selected{% endif %}>Elden Ring Reforged</option>
           <option value="nrftw"{% if selected_game_scope == 'nrftw' %} selected{% endif %}>No Rest for the Wicked</option>
           <option value="mortal_shell_2"{% if selected_game_scope == 'mortal_shell_2' %} selected{% endif %}>Mortal Shell II</option>
+          <option value="crimson_desert"{% if selected_game_scope == 'crimson_desert' %} selected{% endif %}>Crimson Desert</option>
         </select>
         <select name="window" data-intelligence-filter class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs font-bold text-white outline-none focus:border-violet-500">
           <option value="3"{% if selected_window == 3 %} selected{% endif %}>Latest 3 journeys</option>
@@ -186,64 +187,111 @@
 
   {% if selected_intelligence_view == 'revisions' %}
   <section id="build-revisions" class="mt-5 scroll-mt-40 rounded-2xl border border-violet-500/20 bg-violet-950/10 p-5">
-    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-violet-300">Build revision performance</p><h2 class="mt-1 text-lg font-black text-white">Did the respec help inside this run?</h2>
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <p class="text-[10px] font-black uppercase tracking-[0.18em] text-violet-300">Build revision timeline</p>
+        <h2 class="mt-1 text-lg font-black text-white">What changed, and did you play it?</h2>
+        <p class="mt-1 max-w-3xl text-xs leading-5 text-gray-500">A saved revision is not automatically a tested revision. QuestLog separates versions with recorded play from versions that were only saved.</p>
+      </div>
+      <div class="flex gap-2 text-[10px] font-bold">
+        <span class="rounded-full border border-emerald-500/20 bg-emerald-950/20 px-3 py-1.5 text-emerald-300">{{ trends.build_version_performance.played_version_count }} played</span>
+        {% if trends.build_version_performance.unplayed_version_count %}<span class="rounded-full border border-neutral-700 bg-neutral-950 px-3 py-1.5 text-gray-400">{{ trends.build_version_performance.unplayed_version_count }} saved only</span>{% endif %}
+      </div>
+    </div>
     <div class="mt-4 rounded-xl border {% if trends.build_version_performance.conclusion.status == 'improving' %}border-emerald-500/25 bg-emerald-950/15{% elif trends.build_version_performance.conclusion.status == 'worsening' %}border-amber-500/25 bg-amber-950/15{% else %}border-white/5 bg-black/20{% endif %} p-4"><h3 class="text-sm font-black {% if trends.build_version_performance.conclusion.status == 'improving' %}text-emerald-300{% elif trends.build_version_performance.conclusion.status == 'worsening' %}text-amber-300{% else %}text-white{% endif %}">{{ trends.build_version_performance.conclusion.title }}</h3><p class="mt-1 text-xs leading-5 text-gray-400">{{ trends.build_version_performance.conclusion.body }}</p></div>
-    {% if trends.build_version_performance.versions %}
+    {% if trends.build_version_performance.played_versions %}
     <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {% for version in trends.build_version_performance.versions %}
-      <article class="rounded-xl border {% if version.comparison_ready %}border-violet-500/25{% else %}border-neutral-800{% endif %} bg-black/20 p-4">
-        <div class="flex items-start justify-between gap-3"><div class="min-w-0"><h3 class="truncate text-sm font-black text-white">{{ version.build_name }}</h3><p class="mt-0.5 text-[10px] font-bold text-violet-300">{{ version.version_label }}</p></div><span class="rounded-full bg-neutral-900 px-2 py-1 text-[9px] font-black {% if version.signal == 'improving' %}text-emerald-400{% elif version.signal == 'worsening' %}text-amber-400{% else %}text-gray-500{% endif %}">{{ version.signal|title }}</span></div>
-        <p class="mt-2 truncate text-[10px] text-gray-600">{{ version.archetype|default:"Stat focus unavailable" }}{% if version.rh1_name %} · {{ version.rh1_name }}{% endif %}</p>
+      {% for version in trends.build_version_performance.played_versions %}
+      <article class="rounded-xl border {% if version.evidence_ready %}border-violet-500/25{% else %}border-amber-500/20{% endif %} bg-black/20 p-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0"><p class="text-[10px] font-black uppercase tracking-wider text-violet-300">{{ version.short_label }}</p><h3 class="mt-1 truncate text-sm font-black text-white">{{ version.build_name }}</h3></div>
+          <span class="shrink-0 rounded-full px-2 py-1 text-[9px] font-black {% if version.evidence_ready %}bg-emerald-500/10 text-emerald-400{% else %}bg-amber-500/10 text-amber-300{% endif %}">{{ version.evidence_label }}</span>
+        </div>
+        <p class="mt-2 truncate text-[10px] text-gray-500">{{ version.archetype|default:"Stat focus unavailable" }}{% if version.rh1_name %} · {{ version.rh1_name }}{% endif %}</p>
         <div class="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4"><div><p class="font-black text-white">{{ version.tracked_play_label }}</p><p class="text-[8px] uppercase text-gray-600">Evidence time</p></div><div><p class="font-black text-white">{{ version.total_deaths }}</p><p class="text-[8px] uppercase text-gray-600">Deaths</p></div><div><p class="font-black text-white">{{ version.bosses_defeated }}</p><p class="text-[8px] uppercase text-gray-600">Boss clears</p></div><div><p class="font-black text-white">{{ version.average_deaths_per_tracked_hour|default_if_none:" - " }}</p><p class="text-[8px] uppercase text-gray-600">Deaths/hr</p></div></div>
-        {% if version.comparison_ready %}<p class="mt-3 border-t border-white/5 pt-3 text-[10px] text-gray-500">Repeated revision signal <span class="float-right font-black {% if version.signal == 'improving' %}text-emerald-400{% elif version.signal == 'worsening' %}text-amber-400{% else %}text-gray-400{% endif %}">{{ version.signal|title }}</span></p>{% else %}<p class="mt-3 text-[10px] text-gray-600">This exact revision has one recorded segment so far.</p>{% endif %}
+        {% if not version.evidence_ready %}<p class="mt-3 border-t border-white/5 pt-3 text-[10px] leading-4 text-amber-300/80">Shown as play history, but excluded from the performance verdict until it reaches 30 tracked minutes.</p>{% elif version.comparison_ready %}<p class="mt-3 border-t border-white/5 pt-3 text-[10px] text-gray-500">Used in {{ version.segment_count }} tracked segments across {{ version.run_count }} run{{ version.run_count|pluralize }}.</p>{% endif %}
       </article>
       {% endfor %}
     </div>
     {% endif %}
+
+    {% if trends.build_version_performance.unplayed_versions %}
+    <details class="mt-4 rounded-xl border border-neutral-800 bg-black/20">
+      <summary class="cursor-pointer list-none px-4 py-3 text-xs font-black text-gray-300"><span class="mr-2 text-violet-300">+</span>{{ trends.build_version_performance.unplayed_version_count }} saved revision{{ trends.build_version_performance.unplayed_version_count|pluralize }} with no recorded play</summary>
+      <div class="border-t border-neutral-800 px-4 py-2">
+        {% for version in trends.build_version_performance.unplayed_versions %}<div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/5 py-2 last:border-0"><div><span class="text-xs font-black text-white">{{ version.short_label }}</span><span class="ml-2 text-[10px] text-gray-500">{{ version.build_name }}{% if version.rh1_name %} · {{ version.rh1_name }}{% endif %}</span></div><span class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Saved only</span></div>{% endfor %}
+      </div>
+    </details>
+    {% endif %}
+
     {% if trends.build_version_performance.transitions %}
     <div class="mt-5 border-t border-white/5 pt-4">
-      <p class="text-[10px] font-black uppercase tracking-[0.15em] text-gray-500">Revision changes inside runs</p>
+      <div class="flex flex-wrap items-center justify-between gap-2"><p class="text-[10px] font-black uppercase tracking-[0.15em] text-gray-500">Tested before-and-after changes</p><span class="text-[10px] text-gray-600">{{ trends.build_version_performance.tested_transition_count }} tested · {{ trends.build_version_performance.pending_transition_count }} waiting</span></div>
+      {% if trends.build_version_performance.tested_transitions %}
       <div class="mt-3 space-y-4">
-        {% for transition in trends.build_version_performance.transitions %}
+        {% for transition in trends.build_version_performance.tested_transitions %}
         <article class="rounded-2xl border border-neutral-800 bg-black/20 p-4 sm:p-5">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 class="text-sm font-black text-white">{{ transition.from_version_label }} <span class="px-1 text-gray-700">→</span> {{ transition.to_version_label }}</h3>
-              <p class="mt-0.5 text-[10px] text-gray-600">{{ transition.run_name }}{% if transition.run_is_active %} · current run{% endif %}</p>
+              <p class="text-[10px] font-black uppercase tracking-wider text-violet-300">{{ transition.build_name }}</p>
+              <h3 class="mt-1 text-sm font-black text-white">{{ transition.from_short_label }} <span class="px-1 text-gray-700">→</span> {{ transition.to_short_label }}</h3>
+              <p class="mt-0.5 text-[10px] text-gray-600">Inside {{ transition.run_name }}{% if transition.run_is_active %} · current run{% endif %}</p>
             </div>
-            <span class="rounded-full bg-neutral-950 px-2.5 py-1 text-xs font-black {% if transition.direction == 'better' %}text-emerald-400{% elif transition.direction == 'worse' %}text-amber-400{% else %}text-gray-500{% endif %}">{{ transition.direction|title }}</span>
+            <span class="rounded-full bg-neutral-950 px-2.5 py-1 text-xs font-black {% if transition.direction == 'better' %}text-emerald-400{% elif transition.direction == 'worse' %}text-amber-400{% elif transition.direction == 'mixed' %}text-violet-300{% else %}text-gray-500{% endif %}">{% if transition.direction == 'insufficient' %}Needs more play{% else %}{{ transition.direction|title }}{% endif %}</span>
           </div>
+          {% if transition.story %}
+          <div class="mt-4 rounded-xl border {% if transition.direction == 'better' %}border-emerald-500/25 bg-emerald-950/15{% elif transition.direction == 'worse' %}border-amber-500/25 bg-amber-950/15{% else %}border-violet-500/20 bg-violet-950/15{% endif %} p-4">
+            <p class="text-[9px] font-black uppercase tracking-[0.16em] text-gray-500">The story</p>
+            <h4 class="mt-1 text-base font-black {% if transition.direction == 'better' %}text-emerald-300{% elif transition.direction == 'worse' %}text-amber-300{% else %}text-violet-300{% endif %}">{{ transition.story.title }}</h4>
+            <p class="mt-1 text-xs leading-5 text-gray-300">{{ transition.story.summary }}</p>
+            {% if transition.story.points %}<div class="mt-3 grid gap-2 sm:grid-cols-2">{% for point in transition.story.points %}<div class="rounded-lg border border-white/5 bg-black/25 px-3 py-2"><p class="text-[9px] font-black uppercase tracking-wider text-gray-600">{{ point.label }}</p><p class="mt-1 text-xs font-black {% if point.direction == 'better' %}text-emerald-300{% elif point.direction == 'worse' %}text-amber-300{% else %}text-white{% endif %}">{{ point.value }}</p></div>{% endfor %}</div>{% endif %}
+            <p class="mt-3 text-[10px] leading-4 text-gray-500">{{ transition.story.caveat }}</p>
+          </div>
+          {% endif %}
           {% if transition.has_rollout_baseline %}<p class="mt-3 rounded-lg border border-amber-500/15 bg-amber-950/15 px-2.5 py-2 text-[10px] leading-4 text-amber-300">The starting side was recovered when revision tracking launched. Future changes are pinned exactly when you save them.</p>{% endif %}
-          <p class="mt-3 text-xs leading-5 text-gray-500">{{ transition.summary }}</p>
           <div class="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-white/5 bg-neutral-950/70 p-3 text-[10px]">
-            <div><p class="font-black text-cyan-300">Before respec</p><p class="mt-1 text-gray-500">{{ transition.evidence.before_tracked_play_label }} tracked · {{ transition.evidence.before_deaths }} deaths · {{ transition.evidence.before_bosses_defeated }} clears</p></div>
-            <div><p class="font-black text-violet-300">After respec</p><p class="mt-1 text-gray-500">{{ transition.evidence.after_tracked_play_label }} tracked · {{ transition.evidence.after_deaths }} deaths · {{ transition.evidence.after_bosses_defeated }} clears</p></div>
+            <div><p class="font-black text-cyan-300">{{ transition.from_short_label }}</p><p class="mt-1 text-gray-500">{{ transition.evidence.before_tracked_play_label }} · {{ transition.evidence.before_deaths }} deaths · {{ transition.evidence.before_bosses_defeated }} clears</p></div>
+            <div><p class="font-black text-violet-300">{{ transition.to_short_label }}</p><p class="mt-1 text-gray-500">{{ transition.evidence.after_tracked_play_label }} · {{ transition.evidence.after_deaths }} deaths · {{ transition.evidence.after_bosses_defeated }} clears</p></div>
           </div>
+
+          {% if transition.changes %}<div class="mt-3 flex flex-wrap gap-1.5">{% for change in transition.changes %}<span class="rounded-md border border-violet-500/15 bg-violet-950/20 px-2 py-1 text-[9px] text-gray-300"><strong class="text-violet-300">{{ change.label }}</strong> {{ change.before|default_if_none:" - " }} → {{ change.after|default_if_none:" - " }}</span>{% endfor %}</div>{% endif %}
+          <p class="mt-3 text-xs leading-5 {% if transition.comparison_evidence_ready %}text-gray-500{% else %}text-amber-300/80{% endif %}">{{ transition.summary }}</p>
 
           {% if transition.metric_changes %}
           <div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {% for metric in transition.metric_changes %}<div class="rounded-lg border border-white/5 bg-neutral-950 p-2.5"><p class="text-[8px] font-black uppercase tracking-wider text-gray-600">{{ metric.label }}</p><p class="mt-1 text-xs font-black text-white">{{ metric.before }} → {{ metric.after }}</p><p class="mt-0.5 text-[9px] {% if metric.direction == 'better' %}text-emerald-400{% elif metric.direction == 'worse' %}text-amber-400{% else %}text-gray-500{% endif %}">{{ metric.direction|title }}</p></div>{% endfor %}
           </div>
-          {% else %}<p class="mt-4 rounded-lg border border-violet-500/15 bg-violet-950/20 p-3 text-[10px] text-violet-300">The build change is saved. QuestLog needs tracked time, deaths, or boss clears on both sides before it can judge performance.</p>{% endif %}
+          {% endif %}
 
           {% if transition.boss_outcomes %}
-          <div class="mt-4">
-            <p class="text-[9px] font-black uppercase tracking-wider text-gray-500">Bosses around this respec</p>
+          <details class="mt-4 rounded-xl border border-neutral-800 bg-neutral-950/50 p-3">
+            <summary class="cursor-pointer list-none text-[10px] font-black text-gray-300">Boss activity around this change <span class="ml-1 text-gray-600">({{ transition.boss_outcomes|length }})</span></summary>
             <div class="mt-2 grid gap-2 md:grid-cols-2">
               {% for boss in transition.boss_outcomes|slice:":12" %}<div class="rounded-lg border {% if boss.signal == 'cleared_after_respec' or boss.signal == 'fewer_deaths' %}border-emerald-500/20 bg-emerald-950/10{% elif boss.signal == 'more_deaths' %}border-amber-500/20 bg-amber-950/10{% else %}border-neutral-800 bg-neutral-950{% endif %} p-3"><div class="flex items-start justify-between gap-2"><p class="text-xs font-black text-white">{{ boss.name }}</p>{% if boss.cleared_after %}<span class="text-[9px] font-black text-emerald-400">Cleared{% if boss.after_time_to_clear_label %} in {{ boss.after_time_to_clear_label }}{% endif %}</span>{% endif %}</div><p class="mt-1 text-[10px] text-gray-400">Recorded deaths: <strong class="text-white">{{ boss.before_deaths }}</strong> before → <strong class="text-white">{{ boss.after_deaths }}</strong> after</p><p class="mt-1 text-[9px] {% if boss.signal == 'cleared_after_respec' or boss.signal == 'fewer_deaths' %}text-emerald-400{% elif boss.signal == 'more_deaths' %}text-amber-400{% else %}text-gray-600{% endif %}">{{ boss.signal_label }}</p></div>{% endfor %}
             </div>
-          </div>
-          {% else %}<p class="mt-4 rounded-lg border border-neutral-800 bg-neutral-950/70 p-3 text-[10px] text-gray-500">No boss has activity on the after-respec side yet. When you keep fighting - or clear a boss you were stuck on - QuestLog will show the before/after deaths here.</p>
+          </details>
           {% endif %}
 
-          <div class="mt-5 grid gap-3 lg:grid-cols-2">
-            {% include "questlog_web/partials/sl_build_revision_spec.html" with detail=transition.before_detail revision_label="Before respec" accent_class="text-cyan-300" %}
-            {% include "questlog_web/partials/sl_build_revision_spec.html" with detail=transition.after_detail revision_label="After respec" accent_class="text-violet-300" %}
-          </div>
-          {% if transition.changes %}<div class="mt-4 flex flex-wrap gap-1.5">{% for change in transition.changes %}<span class="rounded-md border border-white/5 bg-neutral-950 px-2 py-1 text-[9px] text-gray-400">{{ change.label }}: {{ change.before|default_if_none:" - " }} → {{ change.after|default_if_none:" - " }}</span>{% endfor %}</div>{% endif %}
+          <details class="mt-4 rounded-xl border border-neutral-800 bg-neutral-950/50 p-3">
+            <summary class="cursor-pointer list-none text-[10px] font-black text-gray-300">Compare full loadouts</summary>
+            <div class="mt-3 grid gap-3 lg:grid-cols-2">
+              {% include "questlog_web/partials/sl_build_revision_spec.html" with detail=transition.before_detail revision_label="Before change" accent_class="text-cyan-300" %}
+              {% include "questlog_web/partials/sl_build_revision_spec.html" with detail=transition.after_detail revision_label="After change" accent_class="text-violet-300" %}
+            </div>
+          </details>
         </article>
         {% endfor %}
       </div>
+      {% else %}<p class="mt-3 rounded-xl border border-neutral-800 bg-black/20 p-4 text-xs text-gray-500">No revision pair has enough comparable play yet. Saved changes remain below until both sides have useful evidence.</p>{% endif %}
+
+      {% if trends.build_version_performance.pending_transitions %}
+      <details class="mt-4 rounded-xl border border-neutral-800 bg-black/20">
+        <summary class="cursor-pointer list-none px-4 py-3 text-xs font-black text-gray-300"><span class="mr-2 text-violet-300">+</span>{{ trends.build_version_performance.pending_transition_count }} change{{ trends.build_version_performance.pending_transition_count|pluralize }} waiting for comparable play</summary>
+        <div class="divide-y divide-white/5 border-t border-neutral-800 px-4">
+          {% for transition in trends.build_version_performance.pending_transitions %}<div class="grid gap-2 py-3 sm:grid-cols-[1fr_auto] sm:items-center"><div><p class="text-xs font-black text-white">{{ transition.from_short_label }} <span class="px-1 text-gray-700">→</span> {{ transition.to_short_label }}</p><p class="mt-0.5 truncate text-[10px] text-gray-600">{{ transition.build_name }}{% if transition.changes %} · {{ transition.changes|length }} saved change{{ transition.changes|length|pluralize }}{% endif %}</p></div><p class="text-[9px] text-gray-500">{{ transition.evidence.before_tracked_play_label }} before · {{ transition.evidence.after_tracked_play_label }} after</p></div>{% endfor %}
+        </div>
+      </details>
+      {% endif %}
     </div>
     {% endif %}
   </section>

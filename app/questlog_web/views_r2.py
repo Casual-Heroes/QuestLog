@@ -9,6 +9,7 @@ import time
 
 from django.http import Http404, JsonResponse
 from django.shortcuts import render, redirect
+from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
 
 from app.db import get_db_session
@@ -85,6 +86,7 @@ def r2_hub(request):
 @add_web_user_context
 def r2_builder(request):
     """Build planner - archetypes, gear, traits, weapons."""
+    from .views_soulslike import builder_journey_context
     share_token = request.GET.get('load', '')[:32]
     load_build = None
     if share_token:
@@ -145,6 +147,10 @@ def r2_builder(request):
     return render(request, 'questlog_web/r2_builder.html', {
         'web_user': request.web_user,
         'load_build': load_build,
+        'load_build_is_owner': bool(
+            load_build and request.web_user
+            and int(load_build.get('user_id') or 0) == request.web_user.id
+        ),
         'share_token': share_token,
         'active_page': 'soulslike_builder',
         'builder_game': 'remnant_2',
@@ -153,6 +159,7 @@ def r2_builder(request):
         'builder_saved_build_game': 'remnant_2',
         'builder_my_builds_url': '/soulslike/r2/my-builds/',
         'builder_public_builds_url': '/soulslike/builds/?game=remnant_2',
+        **builder_journey_context(request, 'remnant_2'),
         'weapon_slots': [
             ('main',      'fas fa-crosshairs', 'Long Gun'),
             ('secondary', 'fas fa-gun',         'Hand Gun'),
@@ -666,9 +673,8 @@ def api_r2_build_save(request):
 
 
 @web_login_required
+@require_http_methods(['DELETE', 'POST'])
 def api_r2_build_delete(request, build_id):
-    if request.method != 'POST':
-        return JsonResponse({'error': 'POST required'}, status=405)
     uid = request.web_user.id
     with get_db_session() as db:
         existing = db.execute(text(

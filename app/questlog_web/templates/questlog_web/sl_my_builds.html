@@ -30,7 +30,7 @@
       <span>Drafts</span><strong>{{ draft_builds|length }}</strong><small>Ready to refine or play</small>
     </a>
     <a href="#tested-builds" class="workshop-summary is-tested">
-      <span>Proven in Play</span><strong>{{ tested_builds|length }}</strong><small>Backed by journey history</small>
+      <span>Completed</span><strong>{{ tested_builds|length }}</strong><small>Not in use, with journey history</small>
     </a>
     <div class="workshop-summary is-shared">
       <span>Shared</span><strong>{{ public_build_count }}</strong><small>Discoverable on QuestLog</small>
@@ -43,8 +43,8 @@
       <p class="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-400">Attached to a live playthrough</p>
       <h2 id="builds-in-use-title" class="mt-1 text-2xl font-black text-white">In Use <span class="text-base text-neutral-400">{{ in_use_builds|length }}</span></h2>
     </div>
-    <div class="grid gap-4 lg:grid-cols-2">
-      {% for b in in_use_builds %}{% include "questlog_web/partials/sl_workshop_build_card.html" with b=b %}{% endfor %}
+    <div class="space-y-6">
+      {% for group in in_use_groups %}{% include "questlog_web/partials/sl_workshop_game_group.html" with group=group %}{% endfor %}
     </div>
   </section>
   {% endif %}
@@ -56,8 +56,8 @@
       <h2 id="build-drafts-title" class="mt-1 text-2xl font-black text-white">Drafts <span class="text-base text-neutral-400">{{ draft_builds|length }}</span></h2>
       <p class="mt-2 text-sm text-neutral-300">A saved build stays a draft until you deliberately start a journey with it.</p>
     </div>
-    <div class="grid gap-4 lg:grid-cols-2">
-      {% for b in draft_builds %}{% include "questlog_web/partials/sl_workshop_build_card.html" with b=b %}{% endfor %}
+    <div class="space-y-6">
+      {% for group in draft_groups %}{% include "questlog_web/partials/sl_workshop_game_group.html" with group=group %}{% endfor %}
     </div>
   </section>
   {% endif %}
@@ -66,11 +66,11 @@
   <section id="tested-builds" class="mb-10 scroll-mt-20" aria-labelledby="tested-builds-title">
     <div class="mb-4">
       <p class="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">More than theory</p>
-      <h2 id="tested-builds-title" class="mt-1 text-2xl font-black text-white">Proven in Play <span class="text-base text-neutral-400">{{ tested_builds|length }}</span></h2>
-      <p class="mt-2 text-sm text-neutral-300">These builds have completed journey evidence attached to them.</p>
+      <h2 id="tested-builds-title" class="mt-1 text-2xl font-black text-white">Completed Builds <span class="text-base text-neutral-400">{{ tested_builds|length }}</span></h2>
+      <p class="mt-2 text-sm text-neutral-300">These builds are not currently in use and have completed journey history.</p>
     </div>
-    <div class="grid gap-4 lg:grid-cols-2">
-      {% for b in tested_builds %}{% include "questlog_web/partials/sl_workshop_build_card.html" with b=b %}{% endfor %}
+    <div class="space-y-6">
+      {% for group in tested_groups %}{% include "questlog_web/partials/sl_workshop_game_group.html" with group=group %}{% endfor %}
     </div>
   </section>
   {% endif %}
@@ -78,8 +78,8 @@
   {% if archived_builds %}
   <details class="mb-10 rounded-xl border border-neutral-800 bg-neutral-900/60">
     <summary class="cursor-pointer list-none px-5 py-4 text-sm font-black text-white"><i class="fas fa-box-archive mr-2 text-neutral-400" aria-hidden="true"></i>Archived Builds <span class="ml-1 text-neutral-400">{{ archived_builds|length }}</span></summary>
-    <div class="grid gap-4 border-t border-neutral-800 p-4 lg:grid-cols-2">
-      {% for b in archived_builds %}{% include "questlog_web/partials/sl_workshop_build_card.html" with b=b %}{% endfor %}
+    <div class="space-y-6 border-t border-neutral-800 p-4">
+      {% for group in archived_groups %}{% include "questlog_web/partials/sl_workshop_game_group.html" with group=group %}{% endfor %}
     </div>
   </details>
   {% endif %}
@@ -93,20 +93,6 @@
   </section>
   {% endif %}
 
-  {% if r2_builds %}
-  <details class="mt-10 rounded-xl border border-neutral-800 bg-neutral-900/50">
-    <summary class="cursor-pointer list-none px-5 py-4 text-sm font-black text-white"><i class="fas fa-box-archive mr-2 text-purple-300" aria-hidden="true"></i>Legacy Remnant 2 Builds <span class="ml-1 text-neutral-400">{{ r2_builds|length }}</span></summary>
-    <div class="grid gap-3 border-t border-neutral-800 p-4 md:grid-cols-2">
-      {% for b in r2_builds %}
-      <article class="rounded-xl border border-neutral-800 bg-neutral-950 p-4">
-        <p class="text-[10px] font-black uppercase tracking-wider text-purple-300">Remnant 2 · Builder offline</p>
-        <h3 class="mt-2 text-sm font-black text-white">{{ b.name }}</h3>
-        <p class="mt-1 text-xs text-neutral-300">{% if b.primary_arch %}{{ b.primary_arch }}{% endif %}{% if b.primary_arch and b.secondary_arch %} / {% endif %}{% if b.secondary_arch %}{{ b.secondary_arch }}{% endif %}</p>
-      </article>
-      {% endfor %}
-    </div>
-  </details>
-  {% endif %}
 </main>
 
 <div id="quick-run-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75">
@@ -150,10 +136,18 @@
 .workshop-card-accent.is-err { background: radial-gradient(circle at 100% 0, #8b5cf6, transparent 46%); }
 .workshop-card-accent.is-nrftw { background: radial-gradient(circle at 100% 0, #e11d48, transparent 46%); }
 .workshop-card-accent.is-mortal_shell_2 { background: radial-gradient(circle at 100% 0, #dc2626, transparent 46%); }
+.workshop-card-accent.is-remnant_2 { background: radial-gradient(circle at 100% 0, #9333ea, transparent 46%); }
+.workshop-card-accent.is-crimson_desert { background: radial-gradient(circle at 100% 0, #d97706, transparent 46%); }
+.workshop-game-group { border: 1px solid #262626; border-radius: .9rem; background: rgba(10,10,10,.3); padding: 1rem; }
+.workshop-game-group-heading { display: flex; align-items: center; gap: .7rem; margin-bottom: .85rem; padding: 0 .15rem; }
+.workshop-game-group-heading h3 { color: #f5f5f5; font-size: .8rem; font-weight: 800; }
+.workshop-game-count { margin-left: auto; color: #a3a3a3; font-size: .66rem; font-weight: 700; }
 .workshop-game, .workshop-status { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid #404040; border-radius: 999px; padding: .28rem .56rem; color: #f5f5f5; font-size: .6rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
 .workshop-game.is-err { border-color: rgba(167,139,250,.45); color: #ddd6fe; }
 .workshop-game.is-nrftw { border-color: rgba(251,113,133,.45); color: #fecdd3; }
 .workshop-game.is-mortal_shell_2 { border-color: rgba(248,113,113,.45); color: #fecaca; }
+.workshop-game.is-remnant_2 { border-color: rgba(192,132,252,.45); color: #e9d5ff; }
+.workshop-game.is-crimson_desert { border-color: rgba(251,191,36,.45); color: #fde68a; }
 .workshop-status.is-in_use { border-color: rgba(52,211,153,.4); color: #a7f3d0; }
 .workshop-status.is-tested { border-color: rgba(34,211,238,.4); color: #a5f3fc; }
 .workshop-status.is-draft { border-color: rgba(167,139,250,.4); color: #ddd6fe; }
@@ -212,10 +206,25 @@ function confirmQuickRun(){
     window.alert(error.message||'Could not start this journey.');
   });
 }
-function deleteBuild(id,gameKey,name,deleteUrl){
+function buildDeleteUrl(id,gameKey){
+  if(gameKey==='nrftw')return '/api/soulslike/nrftw/builds/'+id+'/delete/';
+  if(gameKey==='mortal_shell_2')return '/api/soulslike/mortal-shell-2/builds/'+id+'/delete/';
+  if(gameKey==='remnant_2')return '/api/r2/builds/'+id+'/delete/';
+  if(gameKey==='crimson_desert')return '/api/soulslike/crimson-desert/builds/'+id+'/delete/';
+  if(gameKey==='elden_ring'||gameKey==='err')return '/api/soulslike/builds/'+id+'/delete/?game='+gameKey;
+  return '';
+}
+function deleteBuild(id,gameKey,name){
   if(!window.confirm('Delete "'+name+'"?\n\nThis cannot be undone.'))return;
-  csrfFetch(deleteUrl,{method:'DELETE'}).then(function(response){return response.json().then(function(data){return {ok:response.ok,data:data};});}).then(function(result){
-    if(!result.ok||!result.data.ok)throw new Error(result.data.error||'Could not delete this build.');
+  var deleteUrl=buildDeleteUrl(id,gameKey);
+  if(!deleteUrl){window.alert('This build type cannot be deleted.');return;}
+  csrfFetch(deleteUrl,{method:'DELETE'}).then(async function(response){
+    var contentType=response.headers.get('content-type')||'';
+    var data=contentType.indexOf('application/json')!==-1?await response.json():{};
+    if(!response.ok)throw new Error(data.error||('Could not delete this build (HTTP '+response.status+').'));
+    return data;
+  }).then(function(data){
+    if(!data.ok)throw new Error(data.error||'Could not delete this build.');
     var card=document.getElementById('build-row-'+id+'-'+gameKey);if(card)card.remove();
   }).catch(function(error){window.alert(error.message||'Could not delete this build.');});
 }

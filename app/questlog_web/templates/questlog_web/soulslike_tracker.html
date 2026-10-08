@@ -100,15 +100,9 @@
         </div>
 
         <div class="mt-5 flex flex-col gap-2 sm:flex-row">
-          {% if web_user %}
           <a href="/soulslike/runs/" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-black text-white transition hover:bg-violet-500">
-            <i class="fas fa-bolt"></i> Open my QuestLog
+            <i class="fas fa-route"></i> {% if web_user %}Open my Journeys{% else %}Start a Journey{% endif %}
           </a>
-          {% else %}
-          <a href="/register/?next=/soulslike/runs/" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-black text-white transition hover:bg-violet-500">
-            <i class="fas fa-user-plus"></i> Make my journey count
-          </a>
-          {% endif %}
           <a href="/soulslike/community-runs/" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-800 px-4 py-3 text-sm font-bold text-gray-300 transition hover:text-white">
             See what others are running <i class="fas fa-arrow-right text-xs"></i>
           </a>

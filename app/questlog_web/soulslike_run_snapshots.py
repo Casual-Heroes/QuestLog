@@ -127,13 +127,17 @@ def _insert_segment(
 
 
 def _latest_matching_version(db, game_key, build_id, payload_json):
-    if game_key == "mortal_shell_2":
+    if game_key in {"mortal_shell_2", "crimson_desert"}:
+        version_table = (
+            "cd_build_versions" if game_key == "crimson_desert"
+            else "ms2_build_versions"
+        )
         rows = db.execute(text("""
             SELECT version_number, snapshot_json
-            FROM ms2_build_versions
+            FROM %s
             WHERE build_id=:build_id
             ORDER BY version_number DESC
-        """), {
+        """ % version_table), {
             "build_id": build_id,
         }).mappings().all()
         for row in rows:
@@ -179,13 +183,24 @@ def capture_run_build_snapshot(
     db, *, session_id, user_id, game, game_mode, build_id, captured_at,
 ):
     """Pin the current owned build to a run without mutating build history."""
-    if game not in {"elden_ring", "nrftw", "mortal_shell_2"} or not build_id or not snapshot_table_available(db):
+    if game not in {"elden_ring", "nrftw", "mortal_shell_2", "crimson_desert"} or not build_id or not snapshot_table_available(db):
         return False
     if game == "mortal_shell_2":
         game_key = "mortal_shell_2"
         build = db.execute(text("""
             SELECT snapshot_json
             FROM ms2_builds
+            WHERE id=:build_id AND user_id=:user_id
+            LIMIT 1
+        """), {
+            "build_id": build_id,
+            "user_id": user_id,
+        }).mappings().first()
+    elif game == "crimson_desert":
+        game_key = "crimson_desert"
+        build = db.execute(text("""
+            SELECT snapshot_json
+            FROM cd_builds
             WHERE id=:build_id AND user_id=:user_id
             LIMIT 1
         """), {
@@ -212,10 +227,10 @@ def capture_run_build_snapshot(
         ), {"build_id": build_id, "user_id": user_id}).mappings().first()
     if not build:
         return False
-    if game_key in {"no_rest_for_the_wicked", "mortal_shell_2"}:
+    if game_key in {"no_rest_for_the_wicked", "mortal_shell_2", "crimson_desert"}:
         try:
             payload_column = (
-                "snapshot_json" if game_key == "mortal_shell_2"
+                "snapshot_json" if game_key in {"mortal_shell_2", "crimson_desert"}
                 else "payload_json"
             )
             payload = json.loads(build[payload_column] or "")
@@ -269,10 +284,14 @@ def advance_active_run_build_segments(
     """Switch linked active runs to a newly saved immutable build revision."""
     if game_key not in {
         "elden_ring", "err", "no_rest_for_the_wicked", "mortal_shell_2",
+        "crimson_desert",
     } or not segment_table_available(db):
         return 0
     if game_key == "mortal_shell_2":
         session_game = "mortal_shell_2"
+        game_mode = "retail"
+    elif game_key == "crimson_desert":
+        session_game = "crimson_desert"
         game_mode = "retail"
     elif game_key == "no_rest_for_the_wicked":
         session_game = "nrftw"

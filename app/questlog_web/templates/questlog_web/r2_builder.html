@@ -1,5 +1,10 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
+{% block device_vault_assets %}
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_build_vault.js' %}?v=20260914-2"></script>
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_build_share.js' %}?v=20260914-2"></script>
+{% if web_user %}<script nonce="{{ request.csp_nonce }}" defer src="{% static 'questlog_web/device_build_import.js' %}?v=20260914-1"></script>{% endif %}
+{% endblock %}
 {% block title %}Remnant 2 Builder | QuestLog{% endblock %}
 {% block og_title %}Remnant 2 Build Planner | QuestLog{% endblock %}
 {% block og_description %}Plan your Remnant 2 build. Pick archetypes, gear, traits, weapons and mods. Share with the community.{% endblock %}
@@ -345,7 +350,7 @@
   <!-- Version boundary -->
   <div data-csp-style-801f3a472bb4>
     <i class="fas fa-circle-check" data-csp-style-867764b6d2a2></i>
-    <span><strong>Remnant 2 build planner</strong>  -  Choose your world settings, Archetypes, gear, traits, Prism, and Boss Rush upgrades. <a href="/soulslike/database/remnant-2/" data-csp-style-699898b5aac1>Browse the database</a></span>
+    <span><strong>Remnant II build planner</strong>  -  Choose your world settings, Archetypes, gear, traits, Prism, and Boss Rush upgrades. <a href="/soulslike/database/remnant-2/" data-csp-style-699898b5aac1>Browse the database</a></span>
   </div>
 
   <!-- Header row - matches ER builder exactly -->
@@ -362,7 +367,7 @@
     <div class="relative" id="r2-game-selector-wrap">
       <button data-toggle-hidden="r2-game-menu"
               class="flex items-center gap-1.5 text-xs font-semibold text-gray-300 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 hover:border-purple-700/50 px-3 py-1.5 rounded transition" id="r2-game-selector-btn">
-        <span>Remnant 2</span>
+        <span>Remnant II</span>
         <i class="fas fa-chevron-down text-gray-500 text-[10px]"></i>
       </button>
       <div id="r2-game-menu" class="hidden absolute top-full left-0 mt-1 bg-neutral-900 border border-neutral-700 rounded shadow-xl z-50 min-w-[200px]">
@@ -376,24 +381,34 @@
            placeholder="Build Name" data-csp-style-0a461ed2274d>
 
     <div class="flex items-center gap-2 ml-auto">
+      {% if web_user %}
+      <button type="button" data-context-post-game="Remnant II" data-context-post-url="{{ request.get_full_path }}"
+              class="px-2.5 py-1.5 bg-indigo-950/60 hover:bg-indigo-900/70 border border-indigo-800/70 hover:border-indigo-500 text-indigo-200 hover:text-white text-xs font-bold rounded transition"
+              title="Share this builder page in a normal QuestLog post">
+        <i class="fas fa-share-nodes sm:mr-1"></i><span class="hidden sm:inline">Post</span>
+      </button>
+      {% endif %}
       <button data-csp-click="resetBuild()" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700/60 text-gray-400 hover:text-red-400 text-xs font-bold rounded transition" title="Reset">
         <i class="fas fa-rotate-left sm:mr-1"></i><span class="hidden sm:inline">Reset</span>
       </button>
       {% if web_user %}
-      <button data-csp-click="saveBuild()" id="save-btn"
-              class="px-3 py-1.5 bg-purple-700 hover:bg-purple-600 border border-purple-600 text-white text-xs font-bold rounded transition">
-        <i class="fas fa-save mr-1"></i>Save Build
+      <button id="r2-delete-current-build" data-csp-click="deleteCurrentR2Build()"
+              class="{% if not load_build_is_owner %}hidden {% endif %}px-2.5 py-1.5 bg-red-950/40 hover:bg-red-900/60 border border-red-900/60 hover:border-red-600 text-red-300 hover:text-red-100 text-xs font-bold rounded transition"
+              title="Delete this build">
+        <i class="fas fa-trash sm:mr-1"></i><span class="hidden sm:inline">Delete</span>
       </button>
       {% else %}
-      <a href="/ql/login/?next={{ request.path|urlencode }}"
-         class="px-3 py-1.5 bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold rounded transition">
-        Sign in to save
+      <button type="button" id="r2-device-save" class="px-3 py-1.5 bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold rounded transition">
+        <i class="fas fa-hard-drive mr-1"></i>Save on This Device
+      </button>
+      <a href="/soulslike/runs/?game=remnant_2" class="px-3 py-1.5 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded transition">
+        <i class="fas fa-play mr-1" aria-hidden="true"></i>Start Journey
       </a>
       {% endif %}
     </div>
   </div>
 
-  {% include "questlog_web/partials/guest_gate.html" with gate_context="builds" %}
+  <div id="r2-shared-banner" class="sl-panel mb-3 hidden border-cyan-800 px-4 py-3 text-sm text-cyan-100"></div>
 
   <div class="sl-panel mb-3">
     <div class="sl-panel-title">World &amp; Encounter</div>
@@ -690,7 +705,11 @@
       <div class="sl-panel r2-workspace-panel" data-r2-workspace-panel="info" role="tabpanel" aria-labelledby="r2-tab-info">
         <div class="sl-panel-title">Build &amp; Saves</div>
         <div data-csp-style-6a19089609b3>
-          {% if web_user %}{% include "questlog_web/partials/builder_saved_builds.html" %}{% endif %}
+          {% if web_user %}{% include "questlog_web/partials/builder_saved_builds.html" %}{% else %}
+          <div class="overflow-hidden rounded-lg border border-neutral-800 bg-black/20"><div class="flex items-center justify-between gap-3 border-b border-neutral-800 px-3 py-2"><strong class="text-xs text-gray-300">Private builds on this device</strong><span class="flex gap-3"><button type="button" id="r2-device-import-button" class="text-[10px] text-gray-400">Restore</button><button type="button" id="r2-device-export" class="text-[10px] text-purple-300">Download backup</button></span><input id="r2-device-import" type="file" accept="application/json,.json" class="hidden"></div><div id="r2-device-builds" class="max-h-48 space-y-1 overflow-y-auto p-2"><div class="py-3 text-center text-xs text-gray-600">No builds saved on this device yet</div></div></div>
+          {% endif %}
+          {% include "questlog_web/partials/builder_journey_connection.html" %}
+          {% include "questlog_web/partials/unlisted_build_share.html" %}
           <div>
             <div data-csp-style-997f4dcd2956>Playstyle</div>
             <div data-csp-style-f26d0e34f5f5 id="playstyle-tags">
@@ -706,14 +725,15 @@
           </div>
           <div>
             {% if web_user %}
-            <div data-csp-style-a4e017b7b0ef>
-              <input type="checkbox" id="build-public" class="rounded border-neutral-600">
-              <label for="build-public" data-csp-style-b259eed8c7ba>Share With QuestLog</label>
+            <input type="checkbox" id="build-public" class="hidden">
+            <div class="rounded-lg border border-neutral-800 bg-black/20 p-3">
+              <strong class="block text-xs text-gray-200">Choose visibility when you save</strong>
+              <p class="mt-1 text-[11px] leading-5 text-gray-500">Save privately for only you, or publish the build so other players can discover it on QuestLog. You can make it private again later.</p>
+              <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                <button type="button" data-r2-save-action data-csp-click="saveBuild(false)" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-gray-200 hover:border-gray-500"><i class="fas fa-lock mr-1"></i>Save privately</button>
+                <button type="button" data-r2-save-action data-csp-click="saveBuild(true)" class="rounded-lg border border-purple-700 bg-purple-950/30 px-3 py-2 text-xs font-black text-purple-200 hover:border-purple-500"><i class="fas fa-globe mr-1"></i>Save &amp; Publish</button>
+              </div>
             </div>
-            <p data-csp-style-6ef02519293d>
-              <i class="fas fa-trophy" data-csp-style-e242dd02d309></i>
-              Let other players discover your build and include it in community leaderboards. Private builds are visible only to you.
-            </p>
             {% else %}
             <a href="/login/?next={{ request.path|urlencode }}" data-csp-style-a0894fc7e1a2>
               <i class="fas fa-sign-in-alt"></i> Sign in to share builds with the community
@@ -730,6 +750,8 @@
   </section>
 
   <!-- Save confirmation banner - matches ER builder -->
+  <div class="mt-8 border-t border-neutral-800 pt-4">{% include "questlog_web/partials/guest_gate.html" with gate_context="builds" %}</div>
+
   <div id="save-banner" class="hidden fixed bottom-4 right-4 bg-purple-900/90 border border-purple-700 text-purple-200 text-sm px-4 py-2 rounded-lg shadow-xl z-50">
     <i class="fas fa-check mr-2"></i>Build saved! <a href="/soulslike/r2/my-builds/" class="text-purple-300 underline ml-1">My Builds</a>
   </div>
@@ -810,6 +832,13 @@ function setR2WorkspaceTab(tab, moveFocus) {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
+  document.getElementById('r2-device-save')?.addEventListener('click', saveR2DeviceBuild);
+  document.getElementById('r2-device-export')?.addEventListener('click', function(){ window.QuestLogDeviceBuildVault?.exportFile('remnant_2'); });
+  document.getElementById('r2-device-import-button')?.addEventListener('click', function(){ document.getElementById('r2-device-import')?.click(); });
+  document.getElementById('r2-device-import')?.addEventListener('change', async function(event){ try { var count=await window.QuestLogDeviceBuildVault.importFile(event.target.files?.[0]); renderR2DeviceBuilds(); alert(count+' private build'+(count===1?'':'s')+' restored.'); } catch(error) { alert(error.message||'Backup restore failed.'); } finally { event.target.value=''; } });
+  document.getElementById('unlisted-share-create')?.addEventListener('click', createR2UnlistedShare);
+  document.getElementById('unlisted-share-copy')?.addEventListener('click', copyR2UnlistedLink);
+  {% if not web_user %}renderR2DeviceBuilds();{% endif %}
   var workspace = document.getElementById('r2-builder-workspace');
   var archetypesPanel = document.querySelector('[data-r2-workspace-panel="archetypes"]');
   var weaponsPanel = document.getElementById('weapons-panel');
@@ -879,7 +908,14 @@ document.addEventListener('DOMContentLoaded', function() {
     buildArchetypeLevelControls();
     buildPrismControls();
     buildTraitList();
-    if (LOAD_BUILD) loadBuild(LOAD_BUILD);
+    var shared = null;
+    try { shared = window.QuestLogBuildShare?.readLink(window.location.href) || null; }
+    catch (error) { showR2ShareError(error.message); }
+    var deviceId = new URLSearchParams(window.location.search).get('device_build');
+    var deviceRecord = deviceId ? window.QuestLogDeviceBuildVault?.get(deviceId, 'remnant_2') : null;
+    if (shared) applyR2SharedBuild(shared);
+    else if (deviceRecord) { activeR2DeviceBuildId=deviceRecord.id; loadBuild(deviceRecord.snapshot); }
+    else if (LOAD_BUILD) loadBuild(LOAD_BUILD);
     else applyDatabasePreset();
   });
 
@@ -2399,11 +2435,7 @@ function resetBuild() {
   window.location.assign('/soulslike/builder/?game=remnant_2');
 }
 
-function saveBuild() {
-  var btn = document.getElementById('save-btn');
-  if (!btn) return;
-  btn.disabled = true; btn.textContent = 'Saving...';
-
+function r2SavePayload() {
   function sid(item) { return item ? item.source_id : null; }
   var traitState = {};
   Object.keys(BUILD.traits).forEach(function(id) {
@@ -2411,58 +2443,72 @@ function saveBuild() {
     if (trait) traitState[trait.source_id] = BUILD.traits[id];
   });
   var releaseState = {
-    archetypes: { primary:sid(BUILD.archetypes.primary), secondary:sid(BUILD.archetypes.secondary) },
+    archetypes: {primary:sid(BUILD.archetypes.primary), secondary:sid(BUILD.archetypes.secondary)},
     archetype_levels: BUILD.archetype_levels,
-    skills: { primary:sid(BUILD.skills.primary), secondary:sid(BUILD.skills.secondary) },
-    armor: {
-      helm:sid(BUILD.armor.helm), torso:sid(BUILD.armor.torso),
-      legs:sid(BUILD.armor.legs), gloves:sid(BUILD.armor.gloves)
-    },
-    weapons: {},
-    rings: BUILD.rings.map(sid),
-    amulet: sid(BUILD.amulet),
-    relic: sid(BUILD.relic),
-    fragments: BUILD.fragments.map(sid),
-    traits: traitState,
-    context: BUILD.context,
-    prism: BUILD.prism,
-    damage_effects: BUILD.damage_effects
+    skills: {primary:sid(BUILD.skills.primary), secondary:sid(BUILD.skills.secondary)},
+    armor: {helm:sid(BUILD.armor.helm), torso:sid(BUILD.armor.torso), legs:sid(BUILD.armor.legs), gloves:sid(BUILD.armor.gloves)},
+    weapons: {}, rings:BUILD.rings.map(sid), amulet:sid(BUILD.amulet),
+    relic:sid(BUILD.relic), fragments:BUILD.fragments.map(sid), traits:traitState,
+    context:BUILD.context, prism:BUILD.prism, damage_effects:BUILD.damage_effects
   };
   ['main','secondary','melee'].forEach(function(slot) {
     var selected = BUILD.weapons[slot];
-    releaseState.weapons[slot] = {
-      weapon:sid(selected.weapon), mod:sid(selected.mod), mutator:sid(selected.mutator), level:selected.level || 0
-    };
+    releaseState.weapons[slot] = {weapon:sid(selected.weapon), mod:sid(selected.mod), mutator:sid(selected.mutator), level:selected.level || 0};
   });
+  return {
+    build_id:BUILD.id, share_token:BUILD.share_token,
+    name:document.getElementById('build-name').value,
+    description:document.getElementById('build-description').value,
+    is_public:document.getElementById('build-public').checked ? 1 : 0,
+    playstyle:BUILD.playstyle_tag, state:releaseState
+  };
+}
+
+function saveBuild(publicVisibility) {
+  var saveButtons = Array.from(document.querySelectorAll('[data-r2-save-action]'));
+  if (!saveButtons.length) return;
+  if (typeof publicVisibility === 'boolean') {
+    document.getElementById('build-public').checked = publicVisibility;
+  }
+  saveButtons.forEach(function(button){ button.disabled = true; });
+
+  var payload = r2SavePayload();
 
   csrfFetch('/api/r2/builds/', {
     method: 'POST',
-    body: JSON.stringify({
-      build_id:               BUILD.id,
-      share_token:            BUILD.share_token,
-      name:                   document.getElementById('build-name').value,
-      description:            document.getElementById('build-description').value,
-      is_public:              document.getElementById('build-public').checked ? 1 : 0,
-      playstyle:              BUILD.playstyle_tag,
-      state: releaseState,
-    }),
-  }).then(function(r){return r.json();}).then(function(d) {
-    btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-save mr-1"></i>Save Build';
+    body: JSON.stringify(payload),
+  }).then(function(r){return r.json();}).then(async function(d) {
+    saveButtons.forEach(function(button){ button.disabled = false; });
     if (d.ok) {
       BUILD.id = d.build_id;
       BUILD.share_token = d.share_token;
+      await window.QuestLogBuilderJourney?.connectSavedBuild(BUILD.id);
+      document.getElementById('r2-delete-current-build')?.classList.remove('hidden');
       history.replaceState(null,'','/soulslike/builder/?game=remnant_2&load=' + d.share_token);
       var banner = document.getElementById('save-banner');
-      if (banner) { banner.classList.remove('hidden'); setTimeout(function(){ banner.classList.add('hidden'); }, 3000); }
+      if (banner) {
+        banner.innerHTML = '<i class="fas fa-check mr-2"></i>' + (payload.is_public ? 'Build published to QuestLog.' : 'Build saved privately.');
+        banner.classList.remove('hidden');
+        setTimeout(function(){ banner.classList.add('hidden'); }, 3000);
+      }
     } else if (d.error === 'verify_email') {
       alert('Please verify your email before saving builds. Check your inbox for a verification link from trocco@casual-heroes.com');
     } else { alert(d.error || 'Save failed'); }
   }).catch(function(error) {
-    btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-save mr-1"></i>Save Build';
+    saveButtons.forEach(function(button){ button.disabled = false; });
     window.alert(error && error.message ? error.message : 'Save failed - please try again');
   });
+}
+
+function deleteCurrentR2Build() {
+  if (!BUILD.id || !confirm('Delete this Remnant II build? This cannot be undone.')) return;
+  csrfFetch('/api/r2/builds/' + BUILD.id + '/delete/', {method:'DELETE'})
+    .then(function(response){return response.json().then(function(data){return {ok:response.ok,data:data};});})
+    .then(function(result){
+      if (!result.ok || !result.data.ok) throw new Error(result.data.error || 'Delete failed');
+      window.location.assign('/soulslike/my-builds/');
+    })
+    .catch(function(error){window.alert(error.message || 'Delete failed');});
 }
 
 function loadBuild(b) {
@@ -2537,6 +2583,67 @@ function loadBuild(b) {
   armorState.forEach(function(a){ var ar=byRef(ALL.armor,a.armor_id); BUILD.armor[a.slot]=ar; renderSlot('slot-'+a.slot,ar); });
   if (state) (state.fragments||[]).forEach(function(id,i){ var f=byRef(ALL.fragments,id); BUILD.fragments[i]=f; renderSlot('slot-frag-'+(i+1),f); });
   updateStats();
+}
+
+var activeR2DeviceBuildId = null;
+function renderR2DeviceBuilds() {
+  var host = document.getElementById('r2-device-builds');
+  var vault = window.QuestLogDeviceBuildVault;
+  if (!host || !vault) return;
+  var records = vault.list('remnant_2');
+  host.replaceChildren();
+  if (!records.length) {
+    var empty = document.createElement('div');
+    empty.className = 'py-3 text-center text-xs text-gray-600';
+    empty.textContent = 'No builds saved on this device yet';
+    host.append(empty);
+    return;
+  }
+  records.forEach(function(record) {
+    var row = document.createElement('div'); row.className = 'flex items-center justify-between gap-2 rounded px-2 py-1.5 hover:bg-white/5';
+    var load = document.createElement('button'); load.type = 'button'; load.className = 'min-w-0 flex-1 truncate text-left text-xs text-gray-200'; load.textContent = record.name;
+    load.addEventListener('click', function() { if (!_dataReady) return; activeR2DeviceBuildId = record.id; loadBuild(record.snapshot); });
+    var remove = document.createElement('button'); remove.type = 'button'; remove.className = 'px-1 text-xs text-gray-600 hover:text-red-400'; remove.innerHTML = '<i class="fas fa-trash"></i>';
+    remove.addEventListener('click', function() { if (confirm('Delete "' + record.name + '" from this device?')) { vault.remove(record.id, 'remnant_2'); if (activeR2DeviceBuildId === record.id) activeR2DeviceBuildId = null; renderR2DeviceBuilds(); } });
+    row.append(load, remove); host.append(row);
+  });
+}
+function saveR2DeviceBuild() {
+  try {
+    if (!window.QuestLogDeviceBuildVault) throw new Error('Private device storage is unavailable. Refresh the page and try again.');
+    var payload = r2SavePayload();
+    payload.build_id = null; payload.share_token = ''; payload.is_public = 0;
+    var snapshot = {name:payload.name, description:payload.description, is_public:false, playstyle:payload.playstyle, state:payload.state};
+    var record = window.QuestLogDeviceBuildVault.save('remnant_2', payload.name, payload, snapshot, activeR2DeviceBuildId);
+    activeR2DeviceBuildId = record.id; renderR2DeviceBuilds();
+    var banner = document.getElementById('save-banner'); if (banner) { banner.textContent = 'Build saved privately on this device.'; banner.classList.remove('hidden'); setTimeout(function(){banner.classList.add('hidden');}, 4000); }
+  } catch (error) { alert(error.message || 'This build could not be saved on this device.'); }
+}
+
+function r2ShareSnapshot() {
+  var payload = r2SavePayload();
+  return {name:payload.name, description:payload.description, is_public:false, playstyle:payload.playstyle, state:payload.state};
+}
+function createR2UnlistedShare() {
+  try {
+    var version = String((ALL.systems || {}).build_id || 'current-catalog');
+    var link = window.QuestLogBuildShare.createLink('remnant_2', document.getElementById('unlisted-share-creator').value, r2ShareSnapshot(), version);
+    document.getElementById('unlisted-share-url').value = link;
+    document.getElementById('unlisted-share-result').classList.remove('hidden');
+  } catch (error) { alert(error.message || 'The share link could not be created.'); }
+}
+function copyR2UnlistedLink() { var output=document.getElementById('unlisted-share-url'); if(!output?.value)return; if(navigator.clipboard?.writeText)navigator.clipboard.writeText(output.value).catch(function(){output.select();document.execCommand('copy');});else{output.select();document.execCommand('copy');} }
+function showR2ShareError(message) { var banner=document.getElementById('r2-shared-banner'); banner.textContent=message; banner.classList.remove('hidden'); }
+function applyR2SharedBuild(shared) {
+  if (shared.game !== 'remnant_2') return showR2ShareError('The shared build does not match Remnant 2.');
+  loadBuild(shared.build);
+  BUILD.id=null; BUILD.share_token='';
+  document.querySelectorAll('#r2-builder-workspace input,#r2-builder-workspace select,#r2-builder-workspace textarea,#r2-builder-workspace button').forEach(function(node){node.disabled=true;});
+  var banner=document.getElementById('r2-shared-banner'); banner.replaceChildren();
+  var label=document.createElement('span'); label.textContent='Viewing '+(shared.build.name||'Shared build')+(shared.creator?' by '+shared.creator:'')+' · data '+shared.dataVersion;
+  var copy=document.createElement('button'); copy.type='button'; copy.className='ml-3 rounded bg-cyan-800 px-3 py-1.5 text-xs font-bold text-white'; copy.textContent='Copy to this device';
+  copy.addEventListener('click',function(){try{var snapshot=r2ShareSnapshot();var record=window.QuestLogDeviceBuildVault.save('remnant_2',snapshot.name,snapshot,snapshot);window.location.assign('/soulslike/builder/?game=remnant_2&device_build='+encodeURIComponent(record.id));}catch(error){alert(error.message);}});
+  banner.append(label,copy); banner.classList.remove('hidden');
 }
 
 // ── Floating tooltip ─────────────────────────────────────────────────────────

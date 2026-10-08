@@ -75,6 +75,22 @@
         </div>
       </section>
 
+      {% if weapon_acquisition %}
+      <section class="gwd-panel mt-5 rounded-2xl border border-neutral-800 p-5">
+        <p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">Regulation-backed acquisition</p>
+        <h2 class="mt-1 text-2xl font-black text-white">Where this weapon appears</h2>
+        <p class="mt-2 text-xs leading-5 text-neutral-400">These are named enemy-drop, map-pickup, and shop records from ERR {{ regulation_version }}. Item-lot weights are retained as evidence and are not presented as exact drop percentages.</p>
+        <div class="mt-4 grid gap-3 sm:grid-cols-2">
+          {% for source in weapon_acquisition %}
+          <article class="rounded-xl border border-neutral-800 bg-black/30 p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-white">{{ source.label }}</strong><span class="rounded-full border border-emerald-900 bg-emerald-950/30 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-emerald-300">{{ source.source_label }}</span></div>
+            <p class="mt-2 text-[10px] text-neutral-500">{{ source.evidence_label }}{% if source.quantity and source.quantity != 1 %} · Quantity {{ source.quantity }}{% endif %}{% if source.stock and source.stock > 0 %} · Stock {{ source.stock }}{% endif %}</p>
+          </article>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
     </div>
   </main>
   {% if database_build_token %}<div id="weapon-action-status" class="fixed bottom-5 right-5 hidden max-w-sm rounded-xl border p-4 text-sm shadow-2xl" role="status" aria-live="polite"></div>{% endif %}

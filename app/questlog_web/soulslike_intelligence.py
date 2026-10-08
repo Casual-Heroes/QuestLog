@@ -15,7 +15,11 @@ from statistics import mean, pstdev
 
 from sqlalchemy import text
 
-from .soulslike_build_history import snapshot_detail, snapshot_summary
+from .soulslike_build_history import (
+    snapshot_detail,
+    snapshot_summaries,
+    snapshot_summary,
+)
 from .soulslike_boss_catalog import (
     boss_is_superseded,
     boss_was_defeated,
@@ -38,6 +42,7 @@ NRFTW_STATS = (
 )
 ANALYSIS_STATS = tuple(dict.fromkeys((*COMBAT_STATS, *NRFTW_STATS)))
 MAJOR_BOSS_TIERS = frozenset({"great_enemy", "legend", "demigod", "god"})
+REVISION_COMPARISON_MIN_SECONDS = 30 * 60
 
 
 def _integer(value, default=0):
@@ -74,6 +79,8 @@ def _run_mode(row):
         return "early_access"
     if row.get("game") == MORTAL_SHELL_2_GAME_KEY:
         return "retail"
+    if row.get("game") == "crimson_desert":
+        return "retail"
     return "err" if row.get("game_mode") == "err" else "vanilla"
 
 
@@ -82,6 +89,8 @@ def _run_game_key(row):
         return NRFTW_GAME_KEY
     if row.get("game") == MORTAL_SHELL_2_GAME_KEY:
         return MORTAL_SHELL_2_GAME_KEY
+    if row.get("game") == "crimson_desert":
+        return "crimson_desert"
     return "err" if _run_mode(row) == "err" else "elden_ring"
 
 
@@ -90,6 +99,8 @@ def _game_label(row):
         return "No Rest for the Wicked"
     if row.get("game") == MORTAL_SHELL_2_GAME_KEY:
         return "Mortal Shell II"
+    if row.get("game") == "crimson_desert":
+        return "Crimson Desert"
     return "Elden Ring Reforged" if _run_mode(row) == "err" else "Elden Ring"
 
 
@@ -111,7 +122,7 @@ def _safe_json(value, default):
 
 def _present_build_snapshot(
     db, snapshot, *, version, captured_at, game='elden_ring',
-    include_detail=True, build_id=None, fallback_name='',
+    include_detail=True, build_id=None, fallback_name='', summary=None,
 ):
     if not snapshot:
         return None
@@ -235,7 +246,7 @@ def _present_build_snapshot(
             "detail": detail if include_detail else {},
         }
     detail = snapshot_detail(db, snapshot, game) if include_detail else None
-    summary = detail or snapshot_summary(db, snapshot)
+    summary = detail or summary or snapshot_summary(db, snapshot)
     recorded_stats = {
         stat: (
             _integer(snapshot.get(stat))
@@ -373,6 +384,26 @@ def _load_run_build_segments(
     if not records:
         return []
 
+    # A long-running Journey can contain dozens of immutable revisions. The
+    # compact report does not need three catalog queries for every revision,
+    # so resolve all class and weapon labels in two batched lookups.
+    segment_snapshots = {
+        record.get("id"): _safe_json(record.get("payload_json"), {})
+        for record in records
+    }
+    segment_summaries = {}
+    game_key = _run_game_key(row)
+    if not include_build_detail and game_key != NRFTW_GAME_KEY:
+        summary_ids = [
+            record.get("id") for record in records
+            if segment_snapshots.get(record.get("id"))
+        ]
+        summaries = snapshot_summaries(
+            db,
+            [segment_snapshots[segment_id] for segment_id in summary_ids],
+        )
+        segment_summaries.update(zip(summary_ids, summaries))
+
     run_deaths = _session_deaths(row)
     run_tracked = _integer(row.get("lifetime_playtime_sec"))
     run_bosses = sum(
@@ -406,36 +437,35 @@ def _load_run_build_segments(
         tracked = max(0, tracked_end - tracked_start)
         clears = max(0, boss_end - boss_start)
 
-        attributed_deaths = sum(
-            1 for death in death_rows
-            if (death.get("boss_key") or death.get("boss_name"))
-            and start <= _integer(death.get("died_at"))
+        segment_death_rows = [
+            death for death in death_rows
+            if start <= _integer(death.get("died_at"))
             and (not end or _integer(death.get("died_at")) < end)
-        )
-        timestamped_clears = sum(
-            1 for boss in boss_rows
+        ]
+        segment_clear_rows = [
+            boss for boss in boss_rows
             if boss_was_defeated(
                 boss.get("is_defeated"), boss.get("defeated_at")
             )
             and start <= _integer(boss.get("defeated_at"))
             and (not end or _integer(boss.get("defeated_at")) < end)
+        ]
+        attributed_deaths = sum(
+            bool(death.get("boss_key") or death.get("boss_name"))
+            for death in segment_death_rows
         )
+        timestamped_clears = len(segment_clear_rows)
         # Counters are canonical; timestamped clears support observed-attempt
         # attribution without changing a segment total when old data lacks a
         # defeated_at value.
         observed_attempts = attributed_deaths + timestamped_clears
         has_recorded_activity = bool(tracked or deaths or clears)
         activity_timestamps = [
-            _integer(death.get("died_at"), 0) for death in death_rows
-            if start <= _integer(death.get("died_at"))
-            and (not end or _integer(death.get("died_at")) < end)
+            _integer(death.get("died_at"), 0)
+            for death in segment_death_rows
         ] + [
-            _integer(boss.get("defeated_at"), 0) for boss in boss_rows
-            if boss_was_defeated(
-                boss.get("is_defeated"), boss.get("defeated_at")
-            )
-            and start <= _integer(boss.get("defeated_at"), 0)
-            and (not end or _integer(boss.get("defeated_at"), 0) < end)
+            _integer(boss.get("defeated_at"), 0)
+            for boss in segment_clear_rows
         ]
         for timestamp in (listener_last_ping, game_stopped_at):
             if start <= timestamp and (not end or timestamp <= end):
@@ -449,41 +479,42 @@ def _load_run_build_segments(
             max(activity_timestamps) if has_recorded_activity and activity_timestamps
             else None
         )
-        snapshot = _safe_json(record.get("payload_json"), {})
+        snapshot = segment_snapshots.get(record.get("id")) or {}
         build = _present_build_snapshot(
             db, snapshot,
             version=record.get("build_version"),
             captured_at=start,
-            game=_run_game_key(row),
+            game=game_key,
             include_detail=include_build_detail,
             build_id=record.get("build_id"),
             fallback_name=row.get("build_name") or "",
+            summary=segment_summaries.get(record.get("id")),
         )
         if build:
             build["build_id"] = _integer(record.get("build_id"))
         segment_bosses = []
+        deaths_by_key = Counter(
+            str(death.get("boss_key") or "").strip().lower()
+            for death in segment_death_rows if death.get("boss_key")
+        )
+        deaths_by_name = Counter(
+            _boss_identity(None, death.get("boss_name"))
+            for death in segment_death_rows
+            if not death.get("boss_key") and death.get("boss_name")
+        )
+        cleared_bosses = {id(boss) for boss in segment_clear_rows}
         for boss in boss_rows:
             identity = _boss_identity(
                 boss.get("boss_key"), boss.get("boss_name"),
             )
             key = str(boss.get("boss_key") or "").strip().lower()
             name_identity = _boss_identity(None, boss.get("boss_name"))
-            recorded_deaths = sum(
-                1 for death in death_rows
-                if start <= _integer(death.get("died_at"))
-                and (not end or _integer(death.get("died_at")) < end)
-                and (
-                    str(death.get("boss_key") or "").strip().lower() == key
-                    if key else
-                    _boss_identity(None, death.get("boss_name")) == name_identity
-                )
+            recorded_deaths = (
+                deaths_by_key.get(key, 0)
+                if key else deaths_by_name.get(name_identity, 0)
             )
             defeated_at = _integer(boss.get("defeated_at"), 0)
-            cleared = bool(
-                boss_was_defeated(boss.get("is_defeated"), defeated_at)
-                and defeated_at
-                and start <= defeated_at and (not end or defeated_at < end)
-            )
+            cleared = id(boss) in cleared_bosses
             if recorded_deaths or cleared:
                 segment_bosses.append({
                     "identity": identity,
@@ -554,7 +585,7 @@ def _load_run(db, user_id, token, *, include_build_detail=False):
         FROM sl_collection_sessions
         WHERE session_token=:token
           AND user_id=:user_id
-          AND game IN ('elden_ring', 'nrftw', 'mortal_shell_2')
+          AND game IN ('elden_ring', 'nrftw', 'mortal_shell_2', 'crimson_desert')
           AND COALESCE(is_archived, 0) != 2
         LIMIT 1
     """), {"token": token, "user_id": user_id}).mappings().first()
@@ -1267,7 +1298,7 @@ def comparable_owned_runs(db, user_id, anchor_token):
         SELECT session_token, game, game_mode, build_name, started_at, ended_at
         FROM sl_collection_sessions
         WHERE session_token=:token AND user_id=:user_id
-          AND game IN ('elden_ring', 'nrftw', 'mortal_shell_2')
+          AND game IN ('elden_ring', 'nrftw', 'mortal_shell_2', 'crimson_desert')
           AND COALESCE(is_archived, 0) != 2
         LIMIT 1
     """), {"token": anchor_token, "user_id": user_id}).mappings().first()
@@ -1276,6 +1307,8 @@ def comparable_owned_runs(db, user_id, anchor_token):
     if anchor.get("game") == "nrftw":
         mode_filter = "game_mode='early_access'"
     elif anchor.get("game") == MORTAL_SHELL_2_GAME_KEY:
+        mode_filter = "game_mode='retail'"
+    elif anchor.get("game") == "crimson_desert":
         mode_filter = "game_mode='retail'"
     else:
         mode = "err" if anchor.get("game_mode") == "err" else "vanilla"
@@ -1550,6 +1583,87 @@ def _build_version_label(build):
     return f"{identity}  -  starting setup" if identity else "Starting setup"
 
 
+def _build_version_short_label(build):
+    version = build.get("snapshot_version")
+    return f"Version {version}" if version is not None else "Starting setup"
+
+
+def _revision_evidence_ready(metrics):
+    """Require enough exposure before normalized rates become a verdict."""
+    metrics = metrics or {}
+    tracked = _integer(metrics.get("tracked_play_seconds"))
+    return tracked >= REVISION_COMPARISON_MIN_SECONDS
+
+
+def _revision_story(direction, before, after, metric_changes, changes):
+    """Turn normalized revision metrics into a short player-facing result."""
+    before_label = _build_version_short_label(before)
+    after_label = _build_version_short_label(after)
+    if direction == "better":
+        title = f"You did better with {after_label}"
+    elif direction == "worse":
+        title = f"You did worse with {after_label}"
+    elif direction == "mixed":
+        title = f"{after_label} helped in some areas and hurt in others"
+    else:
+        return None
+
+    by_metric = {item["metric"]: item for item in metric_changes}
+    points = []
+    death_rate = by_metric.get("deaths_per_tracked_hour")
+    if death_rate:
+        before_value = float(death_rate["before"])
+        after_value = float(death_rate["after"])
+        percent = (
+            round(abs(after_value - before_value) * 100 / before_value)
+            if before_value else None
+        )
+        qualifier = ""
+        if percent is not None and after_value != before_value:
+            qualifier = f" ({percent}% {'more' if after_value > before_value else 'less'})"
+        points.append({
+            "label": "Death rate",
+            "value": f"{before_value:g} → {after_value:g} per hour{qualifier}",
+            "direction": death_rate["direction"],
+        })
+    boss_pace = by_metric.get("bosses_per_tracked_hour")
+    if boss_pace:
+        before_value = float(boss_pace["before"])
+        after_value = float(boss_pace["after"])
+        percent = (
+            round(abs(after_value - before_value) * 100 / before_value)
+            if before_value else None
+        )
+        qualifier = ""
+        if percent is not None and after_value != before_value:
+            qualifier = f" ({percent}% {'faster' if after_value > before_value else 'slower'})"
+        points.append({
+            "label": "Boss-clear pace",
+            "value": f"{before_value:g} → {after_value:g} per hour{qualifier}",
+            "direction": boss_pace["direction"],
+        })
+
+    changed_labels = [item["label"] for item in changes]
+    change_preview = ", ".join(changed_labels[:4])
+    if len(changed_labels) > 4:
+        change_preview += f", and {len(changed_labels) - 4} more"
+    caveat = (
+        f"This was a broad build change ({change_preview}), so the result cannot "
+        "be credited to one weapon or stat alone."
+        if len(changed_labels) > 1 else
+        "This comparison reflects recorded play, but route and boss difficulty still matter."
+    )
+    return {
+        "title": title,
+        "summary": (
+            f"Compared with {before_label}, the recorded results under "
+            f"{after_label} were {direction}."
+        ),
+        "points": points,
+        "caveat": caveat,
+    }
+
+
 def _revision_boss_outcomes(before_segment, after_segment):
     """Show boss evidence on both sides of an in-run revision boundary."""
     before = {
@@ -1636,24 +1750,44 @@ def _build_version_performance(runs):
         efficiency_trend = _trend(efficiency, lower_is_better=True)
         pace_trend = _trend(pace)
         comparison_ready = len(segments) >= 2
+        has_recorded_activity = any(
+            segment.get("has_recorded_activity")
+            or segment.get("metrics", {}).get("tracked_play_seconds")
+            or segment.get("metrics", {}).get("deaths")
+            or segment.get("metrics", {}).get("bosses_defeated")
+            for segment in segments
+        )
+        tracked_play_seconds = sum(
+            segment["metrics"].get("tracked_play_seconds") or 0
+            for segment in segments
+        )
+        bosses_defeated = sum(
+            segment["metrics"].get("bosses_defeated") or 0
+            for segment in segments
+        )
+        evidence_ready = tracked_play_seconds >= REVISION_COMPARISON_MIN_SECONDS
         versions.append({
             "build_id": build_id,
             "build_name": build.get("name") or segments[0]["run_name"],
             "version_key": version_key,
             "version": build.get("snapshot_version"),
             "version_label": _build_version_label(build),
+            "short_label": _build_version_short_label(build),
             "snapshot_fingerprint": build.get("snapshot_fingerprint"),
             "segment_count": len(segments),
             "run_count": len({segment["run_token"] for segment in segments}),
             "comparison_ready": comparison_ready,
             "first_started_at": min(segment["starts_at"] for segment in segments),
             "latest_started_at": max(segment["starts_at"] for segment in segments),
-            "has_recorded_activity": any(
-                segment.get("has_recorded_activity")
-                or segment.get("metrics", {}).get("tracked_play_seconds")
-                or segment.get("metrics", {}).get("deaths")
-                or segment.get("metrics", {}).get("bosses_defeated")
-                for segment in segments
+            "has_recorded_activity": has_recorded_activity,
+            "evidence_ready": evidence_ready,
+            "evidence_state": (
+                "ready" if evidence_ready else
+                "early" if has_recorded_activity else "saved_only"
+            ),
+            "evidence_label": (
+                "Enough evidence" if evidence_ready else
+                "Early play data" if has_recorded_activity else "Saved only"
             ),
             "last_used_at": max(
                 (
@@ -1677,14 +1811,8 @@ def _build_version_performance(runs):
             "total_deaths": sum(
                 segment["metrics"]["deaths"] for segment in segments
             ),
-            "tracked_play_seconds": sum(
-                segment["metrics"].get("tracked_play_seconds") or 0
-                for segment in segments
-            ),
-            "bosses_defeated": sum(
-                segment["metrics"].get("bosses_defeated") or 0
-                for segment in segments
-            ),
+            "tracked_play_seconds": tracked_play_seconds,
+            "bosses_defeated": bosses_defeated,
             "average_deaths_per_tracked_hour": (
                 round(mean(value for value in deaths_per_hour if value is not None), 2)
                 if any(value is not None for value in deaths_per_hour) else None
@@ -1733,6 +1861,11 @@ def _build_version_performance(runs):
                 continue
             before_metrics = before_segment["metrics"]
             after_metrics = after_segment["metrics"]
+            before_evidence_ready = _revision_evidence_ready(before_metrics)
+            after_evidence_ready = _revision_evidence_ready(after_metrics)
+            comparison_evidence_ready = (
+                before_evidence_ready and after_evidence_ready
+            )
             metric_changes = []
             votes = []
             for metric, label, lower_is_better in (
@@ -1741,6 +1874,8 @@ def _build_version_performance(runs):
                 ("average_observed_attempts_per_clear", "Observed attempts per clear", True),
                 ("bosses_per_tracked_hour", "Boss clears per tracked hour", False),
             ):
+                if not comparison_evidence_ready:
+                    continue
                 before_value = before_metrics.get(metric)
                 after_value = after_metrics.get(metric)
                 if before_value is None or after_value is None:
@@ -1765,6 +1900,7 @@ def _build_version_performance(runs):
                 "worse" if worse > better else
                 "mixed" if votes else "insufficient"
             )
+            snapshot_changes = _snapshot_changes(before, after)
             transitions.append({
                 "build_id": before["build_id"],
                 "build_name": after.get("name") or run["build_name"],
@@ -1779,14 +1915,22 @@ def _build_version_performance(runs):
                 "to_version_key": after_key,
                 "from_version_label": _build_version_label(before),
                 "to_version_label": _build_version_label(after),
+                "from_short_label": _build_version_short_label(before),
+                "to_short_label": _build_version_short_label(after),
                 "before_segment_id": before_segment.get("segment_id"),
                 "after_segment_id": after_segment.get("segment_id"),
                 "death_change": (
                     after_metrics["deaths"] - before_metrics["deaths"]
                 ),
                 "direction": direction,
+                "comparison_evidence_ready": comparison_evidence_ready,
+                "before_evidence_ready": before_evidence_ready,
+                "after_evidence_ready": after_evidence_ready,
                 "metric_changes": metric_changes,
-                "changes": _snapshot_changes(before, after),
+                "changes": snapshot_changes,
+                "story": _revision_story(
+                    direction, before, after, metric_changes, snapshot_changes,
+                ),
                 "before_detail": before.get("detail") or {},
                 "after_detail": after.get("detail") or {},
                 "boss_outcomes": _revision_boss_outcomes(
@@ -1809,11 +1953,15 @@ def _build_version_performance(runs):
                     ),
                 },
                 "summary": (
-                    f"Inside {run['build_name']}, recorded performance was "
-                    f"{direction if direction != 'insufficient' else 'not yet comparable'} "
-                    f"after {_build_version_label(before)} changed to "
-                    f"{_build_version_label(after)}. Segment length, route, and "
-                    "boss difficulty still matter; this does not prove the build caused it."
+                    "The two sides have enough play data for an early comparison. "
+                    "Route and boss difficulty still matter; this does not prove "
+                    "the build caused it."
+                    if comparison_evidence_ready and metric_changes else
+                    "Both sides recorded play, but they do not yet share a "
+                    "normalized performance signal QuestLog can compare."
+                    if comparison_evidence_ready else
+                    "The change is saved, but one or both sides need at least 30 "
+                    "minutes of tracked play before QuestLog judges it."
                 ),
             })
 
@@ -1821,17 +1969,49 @@ def _build_version_performance(runs):
     better = [item for item in transitions if item["direction"] == "better"]
     worse = [item for item in transitions if item["direction"] == "worse"]
     mixed = [item for item in transitions if item["direction"] == "mixed"]
+    tested_transitions = [
+        item for item in transitions if item["direction"] != "insufficient"
+    ]
+    played_versions = [
+        version for version in versions if version["has_recorded_activity"]
+    ]
+    unplayed_versions = [
+        version for version in versions if not version["has_recorded_activity"]
+    ]
+    unresolved_transitions = [
+        item for item in transitions if item["direction"] == "insufficient"
+    ]
     if better and not worse:
         conclusion = {
             "status": "improving",
-            "title": "The newer build revision is trending better",
-            "body": "At least one in-run revision change improved more normalized signals than it worsened.",
+            "title": (
+                better[0]["story"]["title"]
+                if len(tested_transitions) == 1 else
+                f"{len(better)} of {len(tested_transitions)} tested changes trended better"
+            ),
+            "body": (
+                f"Compared with {better[0]['from_short_label']}, the recorded "
+                f"results under {better[0]['to_short_label']} improved. "
+                f"{len(unresolved_transitions)} other saved change"
+                f"{'s' if len(unresolved_transitions) != 1 else ''} still "
+                "need comparable evidence."
+            ),
         }
     elif worse and not better:
         conclusion = {
             "status": "worsening",
-            "title": "The newer build revision is struggling so far",
-            "body": "At least one in-run revision change worsened more normalized signals than it improved.",
+            "title": (
+                worse[0]["story"]["title"]
+                if len(tested_transitions) == 1 else
+                f"{len(worse)} of {len(tested_transitions)} tested changes trended worse"
+            ),
+            "body": (
+                f"Compared with {worse[0]['from_short_label']}, the recorded "
+                f"results under {worse[0]['to_short_label']} declined. "
+                f"{len(unresolved_transitions)} other saved change"
+                f"{'s' if len(unresolved_transitions) != 1 else ''} still "
+                "need comparable evidence."
+            ),
         }
     elif better or worse or mixed:
         conclusion = {
@@ -1839,14 +2019,14 @@ def _build_version_performance(runs):
             "title": "The build swap changed the shape of the run",
             "body": "The in-run revision comparisons are mixed. More tracked time and comparable bosses will make the answer clearer.",
         }
-    elif transitions:
+    elif unresolved_transitions:
         conclusion = {
             "status": "insufficient",
-            "title": "Build change captured - keep playing",
+            "title": "The latest revision is too early to judge",
             "body": (
-                "QuestLog recorded the revision boundary, but it still needs "
-                "tracked time, deaths, or boss clears on both sides before it "
-                "can compare performance."
+                "QuestLog recorded the change, but it does not yet have enough "
+                "comparable evidence on both sides. Brief tests are not judged "
+                "against a much longer history."
             ),
         }
     else:
@@ -1863,7 +2043,15 @@ def _build_version_performance(runs):
         "version_count": len(versions),
         "comparable_version_count": len(comparable),
         "versions": versions,
+        "played_versions": played_versions,
+        "unplayed_versions": unplayed_versions,
+        "played_version_count": len(played_versions),
+        "unplayed_version_count": len(unplayed_versions),
         "transitions": transitions,
+        "tested_transitions": tested_transitions,
+        "pending_transitions": unresolved_transitions,
+        "tested_transition_count": len(tested_transitions),
+        "pending_transition_count": len(unresolved_transitions),
         "conclusion": conclusion,
     }
 
@@ -2067,6 +2255,7 @@ def owned_run_trends(
         "game_label": (
             "No Rest for the Wicked" if game == "nrftw"
             else "Mortal Shell II" if game == MORTAL_SHELL_2_GAME_KEY
+            else "Crimson Desert" if game == "crimson_desert"
             else "Elden Ring Reforged" if game_mode == "err"
             else "Elden Ring"
         ),

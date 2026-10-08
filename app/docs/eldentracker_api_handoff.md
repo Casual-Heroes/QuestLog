@@ -649,23 +649,110 @@ POST /api/soulslike/session/<session_token>/heartbeat/
 Content-Type: application/json
 
 {
-  "game_running": true,
-  "session_sec": 14,
-  "streak_sec": 14,
-  "longest_sec": 3300,
-  "survival_sec": 14
+  "game_running": true
 }
 ```
 
-Timer values are absolute, monotonic seconds for the current game launch. The server adds
-only the positive session delta to lifetime playtime. Do not reset them on a run-picker UI
-refresh or transient network failure. The existing three-minute game-stop grace period and
-new-launch session reset remain in force.
+Do not send timer values as authority. Replace the app's local timer display
+with `timer_rebase` from every successful response, then advance that display
+locally until the next response. The site counts only intervals bracketed by
+recent running heartbeats and owns session boundaries, death resets, and
+longest-life values.
 
-After an accepted death response, immediately set the app's local `streak_sec` to `0` before
-the next heartbeat. Continue the streak from that reset value; do not send the pre-death
-streak again. A duplicate response uses its returned `current_life_sec` as the canonical
-value instead.
+The heartbeat's run clock is also authoritative and never resets between play
+sessions inside one Journey:
+
+```json
+{
+  "timer_command": "run",
+  "session_sec": 94,
+  "streak_sec": 94,
+  "longest_sec": 94,
+  "run_duration_sec": 146,
+  "lifetime_playtime_sec": 146,
+  "timer_rebase": {
+    "session_sec": 94,
+    "streak_sec": 94,
+    "longest_sec": 94,
+    "run_duration_sec": 146,
+    "lifetime_playtime_sec": 146
+  }
+}
+```
+
+`run_duration_sec` and `lifetime_playtime_sec` are intentionally identical;
+the former is the desktop-facing name and the latter preserves the public
+status API name. Prefer `run_duration_sec`, with `lifetime_playtime_sec` as an
+additive compatibility fallback. Render it as `HH:MM:SS` so an active clock is
+visibly advancing rather than appearing frozen for an entire minute.
+
+## Local encounter overlay theme
+
+EldenTracker owns and renders live telemetry locally. QuestLog supplies only a
+versioned visual package for the selected Journey:
+
+```http
+GET /api/soulslike/session/<session_token>/overlay-theme/
+X-Listener-Key: ql_...
+```
+
+The `questlog.encounter-overlay-theme.v1` response contains Journey identity,
+display configuration, signed damage semantics, and a `stylesheet` object with
+`url`, `sha256`, `bytes`, and `media_type`. Download the stylesheet in the app,
+verify both its byte count and lowercase SHA-256 digest, and promote it to the
+last-known-good cache only after both checks pass. Serve the cached CSS from the
+app's loopback overlay server; never put the listener key in an OBS URL.
+
+Use this minimum DOM contract so the downloaded stylesheet remains independent
+from EldenTracker releases:
+
+```html
+<main class="ql-encounter-overlay" data-state="active" data-motion="full">
+  <section class="ql-stage">
+    <header class="ql-header">...</header>
+    <section class="ql-player">
+      <div class="ql-meter" data-meter="player-hp">
+        <div class="ql-meter-fill" style="--ql-value: 100%"></div>
+      </div>
+    </section>
+    <section class="ql-targets">
+      <article class="ql-target" data-primary="true" data-type="boss"
+               data-layout="expanded">
+        <div class="ql-target-heading">...</div>
+        <div class="ql-meter" data-meter="hp">...</div>
+        <div class="ql-target-body">
+          <section class="ql-section">
+            <div class="ql-damage-grid">
+              <div class="ql-modifier" data-polarity="weakness">...</div>
+            </div>
+          </section>
+          <section class="ql-section">
+            <div class="ql-status-grid">
+              <div class="ql-status">...</div>
+            </div>
+          </section>
+        </div>
+      </article>
+    </section>
+  </section>
+</main>
+```
+
+Set meter percentages through `--ql-value`. Set status colors through
+`--ql-status-color`. Positive damage-taken values use
+`data-polarity="weakness"`; negative values use
+`data-polarity="resistance"`. Use `null`, not zero, for unavailable telemetry.
+Order the primary target first, cap rendered targets at `maximum_targets`, and
+give non-primary targets `data-layout="compact"` unless the local user expands
+them. Set `data-state="idle"` or `disconnected` after the configured timeout.
+Apply only the allowlisted custom properties returned in
+`config.css_variables` to the overlay root; ignore unknown properties instead
+of treating the manifest as arbitrary HTML or JavaScript.
+
+The app should revalidate the manifest when a Journey connects and then at its
+`cache.revalidate_after_sec` interval. Network, checksum, or parsing failures
+must retain the last-known-good package. Bundle this same CSS release as the
+first-run fallback.
 
 ## Boss focus and attribution
 
@@ -679,6 +766,10 @@ Content-Type: application/json
 
 Send empty values to clear focus. Preserve the current UX: if a boss is focused, F9 logs
 immediately against it; only ask the player to choose a boss when nothing is focused.
+The success response returns `focused_boss`, `focused_boss_key`, and `fighting`.
+Apply those returned values immediately. Also replace local focus from the same
+fields on every heartbeat so a clear made on the website cannot be restored by
+stale desktop state.
 
 When the app confirms a registry encounter was defeated, use the same endpoint as
 the web tracker:
@@ -741,7 +832,12 @@ This prevents paused wall-clock time from appearing as played time:
   "session_state": "waiting_for_app",
   "is_paused": false,
   "timer_command": "resume",
-  "timer_rebase": {"session_sec": 914, "streak_sec": 122}
+  "timer_rebase": {
+    "session_sec": 914,
+    "streak_sec": 122,
+    "run_duration_sec": 310200,
+    "lifetime_playtime_sec": 310200
+  }
 }
 ```
 
@@ -766,6 +862,45 @@ stop contracts:
 - Pause keeps the sitting open and Resume continues it;
 - `stop-session` closes the sitting immediately;
 - ending the run freezes any open sitting.
+
+### Timer authority
+
+QuestLog is the sole authority for listener session time, current streak,
+longest life, survival time, and the five-minute sitting boundary. A heartbeat
+reports only whether the game process is running. Legacy `session_sec`,
+`streak_sec`, `longest_sec`, and `survival_sec` request fields are ignored.
+
+Every successful heartbeat returns the canonical `session_sec`, `streak_sec`,
+`longest_sec`, `survival_sec`, and `run_duration_sec`, plus the timer values in
+`timer_rebase`. `lifetime_playtime_sec` is the identical compatibility name for
+the run clock.
+EldenTracker must replace its displayed/local values with this snapshot after
+every heartbeat. It must never send a local timer back as an authoritative
+value. When heartbeats stop, QuestLog goes idle. Reconnection within five
+minutes resumes the sitting without counting the disconnected interval;
+reconnection after more than five minutes starts a new sitting at zero.
+
+Between successful responses, advance session, streak, and run duration from a
+monotonic local clock only while `timer_command="run"`. On `hold`, freeze all
+three immediately. On a rebase for the same timer epoch, never move the visible
+run duration backward; use `max(displayed, authoritative)`. A changed session
+or life epoch may reset only its corresponding session/streak clock. Run
+duration has no reset epoch and remains cumulative until the Journey ends.
+
+Heartbeat and status snapshots also return `session_timer_epoch` and
+`life_timer_epoch`. These are reset identities, not alternate clocks. Render
+smoothly from the latest QuestLog anchor. For the same nonzero epoch, do not
+step a displayed timer backward merely because a response landed across a
+whole-second boundary. A changed session epoch authorizes a session reset; a
+changed life epoch authorizes a streak reset. Stop, pause, and idle commands
+still apply immediately.
+
+The same heartbeat response returns canonical `focused_boss` and
+`focused_boss_key` values. Boss selection is a command, not app-owned state:
+POST the exact encounter to `set-focus/`, or send both fields as empty strings
+to unfocus it, then replace the app's local focus with the response. Every later
+heartbeat must also replace local focus from its canonical response. Never
+restore a locally cached boss after QuestLog returns an empty focus.
 
 Successful heartbeat, manual-start, and stop-session responses now include
 `play_session_id` when a durable record was opened or closed. The app may retain

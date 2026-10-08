@@ -24,6 +24,7 @@
         <p class="mt-5 text-xs font-black uppercase tracking-[.2em] text-rose-400">No Rest for the Wicked</p>
         <h1 class="mt-2 max-w-3xl text-4xl font-black leading-tight text-white sm:text-6xl">Know the gear. Build the journey.</h1>
         {% if release_summary %}<p class="mt-5 max-w-2xl text-sm leading-7 text-gray-300 sm:text-base">Early Access build {{ release_summary.steam_build_id }}. Browse gear, compare weapon progression, study bosses, and explore the world systems behind your next run.</p>{% else %}<p class="mt-5 max-w-2xl text-sm leading-7 text-gray-300 sm:text-base">The Early Access data package is currently unavailable.</p>{% endif %}
+        <div class="mt-6 flex flex-wrap gap-2"><a href="/soulslike/runs/?game=nrftw" class="rounded-lg bg-rose-700 px-4 py-2.5 text-sm font-black text-white hover:bg-rose-600"><i class="fas fa-route mr-2" aria-hidden="true"></i>Start a Journey</a><a href="/soulslike/builder/?game=nrftw" class="rounded-lg border border-neutral-700 bg-black/30 px-4 py-2.5 text-sm font-bold text-white hover:border-rose-600">Plan a Build</a></div>
       </div>
       <div>{% include "questlog_web/partials/nrftw_nav.html" %}</div>
     </div>

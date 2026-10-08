@@ -1,0 +1,10 @@
+<section class="workshop-game-group" aria-label="{{ group.label }} builds">
+  <div class="workshop-game-group-heading">
+    <span class="workshop-game is-{{ group.key }}">{{ group.short }}</span>
+    <h3>{{ group.label }}</h3>
+    <span class="workshop-game-count">{{ group.builds|length }} build{{ group.builds|length|pluralize }}</span>
+  </div>
+  <div class="grid gap-4 lg:grid-cols-2">
+    {% for b in group.builds %}{% include "questlog_web/partials/sl_workshop_build_card.html" with b=b grouped=True %}{% endfor %}
+  </div>
+</section>

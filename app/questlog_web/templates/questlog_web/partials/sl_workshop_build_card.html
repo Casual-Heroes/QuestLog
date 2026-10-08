@@ -3,7 +3,9 @@
   <div class="relative p-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2">
+        {% if not grouped %}
         <span class="workshop-game is-{{ b.game_key }}">{{ b.game_short }}</span>
+        {% endif %}
         <span class="workshop-status is-{{ b.status }}">
           {% if b.status == 'in_use' %}<span class="workshop-live-dot"></span>{% elif b.status == 'tested' %}<i class="fas fa-check" aria-hidden="true"></i>{% elif b.status == 'archived' %}<i class="fas fa-box-archive" aria-hidden="true"></i>{% else %}<i class="fas fa-pen-ruler" aria-hidden="true"></i>{% endif %}
           {{ b.status_label }}
@@ -15,7 +17,9 @@
     </div>
 
     <div class="mt-4">
+      {% if not grouped %}
       <p class="text-[10px] font-black uppercase tracking-[0.16em] text-neutral-400">{{ b.game_label }}</p>
+      {% endif %}
       <h3 class="mt-1 text-xl font-black leading-tight text-white">{{ b.name }}</h3>
       <p class="mt-2 text-xs font-bold text-neutral-300">
         {% if b.level %}Level {{ b.level }}{% endif %}
@@ -58,7 +62,7 @@
     <div class="flex items-center gap-2">
       <a href="{{ b.edit_url }}" class="workshop-open-action"><i class="fas fa-shield-halved" aria-hidden="true"></i>Open Build</a>
       {% if b.delete_url %}
-      <button type="button" data-csp-click="deleteBuild('{{ b.id }}', '{{ b.game_key }}', '{{ b.name|escapejs }}', '{{ b.delete_url|escapejs }}')" class="workshop-more-action" aria-label="Delete {{ b.name }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
+      <button type="button" data-csp-click="deleteBuild('{{ b.id }}', '{{ b.game_key }}', '{{ b.name|escapejs }}')" class="workshop-more-action" aria-label="Delete {{ b.name }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
       {% endif %}
     </div>
   </div>

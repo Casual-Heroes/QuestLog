@@ -46,15 +46,15 @@
       <div class="max-w-2xl">
         <p class="flex items-center gap-2 text-[11px] font-black uppercase tracking-[.2em] text-amber-400"><i class="fas fa-shield-halved" aria-hidden="true"></i>Build and boss matchup tools</p>
         <h1 class="souls-hero-title mt-4 text-4xl font-black leading-[1.05] text-white sm:text-6xl">Build smarter. Beat the wall.</h1>
-        <p class="mt-5 max-w-xl text-sm leading-7 text-neutral-200 sm:text-base">Plan a build, compare its weapons and stats against a boss, and see what you can change. No account required.</p>
+        <p class="mt-5 max-w-xl text-sm leading-7 text-neutral-200 sm:text-base">Start a Journey for the run you are playing, set your next objective, and connect a build whenever you want deeper boss and gear tools.</p>
         <div class="mt-7 flex flex-wrap gap-3">
           {% if active_journey %}
           <a href="/soulslike/runs/{{ active_journey.session_token }}/" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-3 text-sm font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-play" aria-hidden="true"></i>Resume Journey</a>
           <a href="{% url 'questlog_web_sl_runs' %}" class="inline-flex items-center gap-2 rounded-lg border border-neutral-500 bg-neutral-950/75 px-5 py-3 text-sm font-black text-white transition hover:border-amber-400 hover:text-amber-200"><i class="fas fa-house" aria-hidden="true"></i>Change Home Journey</a>
           {% elif web_user %}
-          <a href="{% url 'questlog_web_sl_runs' %}" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-3 text-sm font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-house" aria-hidden="true"></i>Choose Home Journey</a>
+          <a href="{% url 'questlog_web_sl_runs' %}" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-3 text-sm font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-route" aria-hidden="true"></i>Start a Journey</a>
           {% else %}
-          <a href="{% url 'questlog_web_soulslike_builder' %}" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-3 text-sm font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-hammer" aria-hidden="true"></i>Open Build Planner</a>
+          <a href="{% url 'questlog_web_sl_runs' %}" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-3 text-sm font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-route" aria-hidden="true"></i>Start a Journey</a>
           {% endif %}
           {% if web_user %}
           <a href="{% url 'questlog_web_sl_my_builds' %}" class="inline-flex items-center gap-2 rounded-lg border border-neutral-500 bg-neutral-950/75 px-5 py-3 text-sm font-black text-white transition hover:border-violet-400 hover:text-violet-200"><i class="fas fa-shield-halved" aria-hidden="true"></i>Build Workshop</a>
@@ -139,11 +139,11 @@
         <h2 id="journey-loop-title" class="mt-1 text-3xl font-black text-white">Plan it. Play it. Remember it.</h2>
       </div>
       <div class="grid gap-4 md:grid-cols-3">
-        <a href="{% url 'questlog_web_soulslike_builder' %}" class="souls-step rounded-2xl border border-neutral-800 p-6 hover:border-amber-600/60">
-          <span class="souls-step-number text-4xl font-black">01</span><p class="mt-4 text-[10px] font-black uppercase tracking-[.16em] text-amber-300">Build Planner</p><h3 class="mt-1 text-xl font-black text-white">Plan the character.</h3><p class="mt-3 text-sm leading-6 text-neutral-300">Use each game’s real systems and calculations, then save the idea to your Workshop.</p>
+        <a href="{% url 'questlog_web_sl_runs' %}" class="souls-step rounded-2xl border border-neutral-800 p-6 hover:border-amber-600/60">
+          <span class="souls-step-number text-4xl font-black">01</span><p class="mt-4 text-[10px] font-black uppercase tracking-[.16em] text-amber-300">Journey</p><h3 class="mt-1 text-xl font-black text-white">Name what you are playing.</h3><p class="mt-3 text-sm leading-6 text-neutral-300">Start with the game and your current objective. No build is required.</p>
         </a>
-        <a href="{% url 'questlog_web_sl_runs' %}" class="souls-step rounded-2xl border border-neutral-800 p-6 hover:border-emerald-600/60">
-          <span class="souls-step-number text-4xl font-black">02</span><p class="mt-4 text-[10px] font-black uppercase tracking-[.16em] text-emerald-300">My Journeys</p><h3 class="mt-1 text-xl font-black text-white">Play the journey.</h3><p class="mt-3 text-sm leading-6 text-neutral-300">Track sessions, boss walls, survival, deaths, build revisions, and every breakthrough.</p>
+        <a href="{% url 'questlog_web_soulslike_builder' %}" class="souls-step rounded-2xl border border-neutral-800 p-6 hover:border-emerald-600/60">
+          <span class="souls-step-number text-4xl font-black">02</span><p class="mt-4 text-[10px] font-black uppercase tracking-[.16em] text-emerald-300">Build Planner</p><h3 class="mt-1 text-xl font-black text-white">Connect the build when it matters.</h3><p class="mt-3 text-sm leading-6 text-neutral-300">Plan the character before or after you begin, then attach it to the Journey.</p>
         </a>
         <a href="{% if active_journey %}/soulslike/runs/{{ active_journey.session_token }}/{% else %}{% url 'questlog_web_sl_runs' %}{% endif %}" class="souls-step rounded-2xl border border-neutral-800 p-6 hover:border-cyan-600/60">
           <span class="souls-step-number text-4xl font-black">03</span><p class="mt-4 text-[10px] font-black uppercase tracking-[.16em] text-cyan-300">Journey Record</p><h3 class="mt-1 text-xl font-black text-white">Remember what happened.</h3><p class="mt-3 text-sm leading-6 text-neutral-300">Keep the items, bosses, sessions, milestones, and final build attached to the journey that earned them.</p>
@@ -154,6 +154,8 @@
     {% if community_has_activity %}
     {% include "questlog_web/partials/soulslike_community_stats.html" with stats_scope="all" show_stats_filter=True %}
     {% endif %}
+
+    {% include "questlog_web/partials/contextual_activity.html" with activity_title="From SoulsLike players" activity_copy="Builds, boss walls, discoveries, questions, and ordinary posts from the games in this hub." activity_primary_game="Elden Ring" activity_share_url=request.path %}
 
     <section aria-labelledby="souls-community-title">
       <div class="mb-6">

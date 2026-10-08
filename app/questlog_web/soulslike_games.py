@@ -131,17 +131,19 @@ SOULSLIKE_GAMES = (
         name='Crimson Desert',
         short_name='Crimson Desert',
         route_name='questlog_web_soulslike_crimson_desert',
-        status='Catalog + build planner live',
-        status_tone='preview',
-        summary='Find equipment, plan a loadout, and trace verified store and refinement sources from build 1.0.0.2760.',
+        status='Catalog, builds, and journeys live',
+        status_tone='live',
+        summary='Plan and save verified build 1.0.0.2976 loadouts, then track them as QuestLog journeys.',
         accent='brass',
-        capabilities=('Equipment', 'Items', 'Game icons', 'Build 1.0.0.2760'),
+        capabilities=('Equipment', 'Saved builds', 'Journeys', 'Build 1.0.0.2976'),
         steam_app_id=None,
         discovery_aliases=('crimson desert',),
         tools=(
             SoulslikeTool('Game home', 'questlog_web_soulslike_crimson_desert', icon='fa-compass'),
             SoulslikeTool('Game database', 'questlog_web_database_crimson_desert', icon='fa-table-list'),
             SoulslikeTool('Build planner', 'questlog_web_soulslike_builder', '?game=crimson_desert', 'fa-shield-halved'),
+            SoulslikeTool('My builds', 'questlog_web_crimson_desert_builds', icon='fa-bookmark'),
+            SoulslikeTool('My journeys', 'questlog_web_sl_runs', icon='fa-route'),
         ),
         is_available=True,
     ),
@@ -154,7 +156,35 @@ SOULSLIKE_COMMUNITY_GAMES = (
     {'key': 'nrftw', 'name': 'No Rest for the Wicked', 'short_name': 'NRFTW', 'accent': 'rose', 'available': True},
     {'key': 'mortal_shell_2', 'name': 'Mortal Shell II', 'short_name': 'MS2', 'accent': 'red', 'available': True},
     {'key': 'remnant_2', 'name': 'Remnant 2', 'short_name': 'REM2', 'accent': 'crimson', 'available': True},
+    {'key': 'crimson_desert', 'name': 'Crimson Desert', 'short_name': 'CD', 'accent': 'brass', 'available': True},
 )
+
+JOURNEY_GAME_LABELS = {
+    'elden_ring': 'Elden Ring',
+    'err': 'Elden Ring Reforged',
+    'nrftw': 'No Rest for the Wicked',
+    'no_rest_for_the_wicked': 'No Rest for the Wicked',
+    'mortal_shell_2': 'Mortal Shell II',
+    'remnant_2': 'Remnant II',
+    'crimson_desert': 'Crimson Desert',
+}
+
+
+def journey_game_label(game, game_mode='vanilla'):
+    """Return a player-facing label without exposing an internal game key."""
+    normalized_game = str(game or '').strip().casefold()
+    normalized_mode = str(game_mode or '').strip().casefold()
+    if normalized_game == 'elden_ring' and normalized_mode == 'err':
+        return JOURNEY_GAME_LABELS['err']
+    return JOURNEY_GAME_LABELS.get(normalized_game, 'Supported game')
+
+
+def journey_builder_key(game, game_mode='vanilla'):
+    """Return the canonical builder query key for a Journey source."""
+    normalized_game = str(game or '').strip().casefold()
+    if normalized_game == 'elden_ring' and str(game_mode or '').casefold() == 'err':
+        return 'err'
+    return normalized_game
 
 
 def get_soulslike_games():
@@ -177,18 +207,20 @@ def _discovery_name(value):
 
 
 def get_discovery_soulslike_games(steam_app_id=None, name=''):
-    """Return every SoulsLike profile associated with one discovery card.
+    """Return only the product profile represented by a discovery card.
 
-    Elden Ring intentionally returns both the vanilla and Reforged profiles.
-    Registry membership is therefore the only place Discover needs updating
-    when another supported SoulsLike game is added.
+    Exact product names take priority over executable identity. This keeps a
+    mod or total conversion separate when it shares the base game's Steam app.
+    A shared Steam app without an exact product name resolves to the canonical
+    first registry profile, which is the commercial base game.
     """
     normalized = _discovery_name(name)
     try:
         normalized_steam_app_id = int(steam_app_id) if steam_app_id else None
     except (TypeError, ValueError):
         normalized_steam_app_id = None
-    matches = []
+    name_matches = []
+    steam_matches = []
     for game in SOULSLIKE_GAMES:
         steam_match = bool(
             normalized_steam_app_id and game.steam_app_id
@@ -197,6 +229,10 @@ def get_discovery_soulslike_games(steam_app_id=None, name=''):
         name_match = normalized in {
             _discovery_name(alias) for alias in game.discovery_aliases
         }
-        if steam_match or name_match:
-            matches.append(game)
-    return tuple(matches)
+        if name_match:
+            name_matches.append(game)
+        if steam_match:
+            steam_matches.append(game)
+    if name_matches:
+        return tuple(name_matches)
+    return tuple(steam_matches[:1])

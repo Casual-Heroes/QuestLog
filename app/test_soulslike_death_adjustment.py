@@ -436,7 +436,11 @@ class SoulslikeDeathAdjustmentTests(SimpleTestCase):
             self.assertIn("content: '✓'", overlay)
             self.assertIn("fetch(POLL_URL, {cache:'no-store'})", overlay)
             self.assertIn('more remaining', overlay)
-        self.assertIn('MAX_OVERLAY_ITEMS = 10', combined)
-        self.assertIn('MAX_VISIBLE_ITEMS = 14', collection)
+        self.assertIn(
+            'MAX_OVERLAY_ITEMS = window.innerHeight < 650 ? 4', combined,
+        )
+        self.assertIn(
+            'MAX_VISIBLE_ITEMS = window.innerHeight < 650 ? 8', collection,
+        )
         self.assertIn('renderOverlayItems(items)', combined)
         self.assertIn('renderItems(d.items || [])', collection)

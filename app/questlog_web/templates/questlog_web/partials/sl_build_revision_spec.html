@@ -1,9 +1,9 @@
-<details open class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-3">
-  <summary class="cursor-pointer list-none">
+<section class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-3">
+  <header>
     <p class="text-[9px] font-black uppercase tracking-[0.16em] {{ accent_class|default:'text-violet-300' }}">{{ revision_label }}</p>
     <h4 class="mt-1 text-sm font-black text-white">{{ detail.name|default:"Untitled Build" }}</h4>
     {% if detail.description %}<p class="mt-1 line-clamp-2 text-[10px] leading-4 text-gray-500">{{ detail.description }}</p>{% endif %}
-  </summary>
+  </header>
 
   <div class="mt-3 grid grid-cols-3 gap-2 text-center">
     <div class="rounded-lg bg-black/25 p-2"><p class="text-xs font-black text-white">{{ detail.level|default:" - " }}</p><p class="text-[8px] uppercase text-gray-600">Level</p></div>
@@ -36,4 +36,4 @@
     {% if detail.curios %}<p class="text-[9px] text-gray-400"><span class="text-gray-700">Curios:</span> {{ detail.curios|join:", " }}</p>{% endif %}
     {% if detail.runes %}<p class="text-[9px] text-gray-400"><span class="text-gray-700">Runes:</span> {{ detail.runes|join:", " }}</p>{% endif %}
   </div>
-</details>
+</section>
