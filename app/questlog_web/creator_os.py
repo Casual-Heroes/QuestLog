@@ -18,9 +18,10 @@ from dateutil.relativedelta import relativedelta
 from sqlalchemy import text
 
 from .creator_os_operating import AUDIENCE_LADDER, OPERATING_DDL, load_operating_system
+from .focus_cycles import CREATOR_CYCLE_DDL, cycle_schema_available, load_focus_cycles
 
 
-SCHEMA_VERSION = "creator-os.operating-system.v8"
+SCHEMA_VERSION = "creator-os.focus-cycles.v9"
 MARKER_TYPE_LABELS = {
     "clip": "Clip", "highlight": "Highlight", "funny": "Funny moment",
     "reaction": "Reaction", "boss_attempt": "Boss attempt",
@@ -181,7 +182,7 @@ CORE_DDL = (
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
 )
-DDL = CORE_DDL + OPERATING_DDL
+DDL = CORE_DDL + OPERATING_DDL + CREATOR_CYCLE_DDL
 
 
 def creator_os_environment_enabled():
@@ -196,16 +197,9 @@ def creator_os_environment_enabled():
 def creator_os_user_allowed(user):
     if not creator_os_environment_enabled() or not user:
         return False
-    # Production is intentionally stricter than TST: allowlists cannot grant
-    # access, and the account must carry QuestLog's administrator privilege.
-    if not getattr(settings, "IS_NON_PRODUCTION", False):
-        return bool(getattr(user, "is_admin", False))
-    if bool(getattr(user, "is_admin", False)):
-        return True
-    allowed = set(getattr(settings, "CREATOR_OS_ALLOWLIST", ()) or ())
-    return str(getattr(user, "id", "")).lower() in allowed or str(
-        getattr(user, "username", "")
-    ).lower() in allowed
+    from .labs import labs_feature_allowed
+
+    return labs_feature_allowed(user, "creator_os")
 
 
 def ensure_schema(db):
@@ -588,9 +582,22 @@ def load_journeys(db, user_id, limit=50):
     journeys = []
     for row in rows:
         item = dict(row)
+        # Journey rows intentionally retain the name captured when play began,
+        # but CreatorOS is a current workspace. Prefer the linked build's live
+        # name whenever that build still exists; retain the snapshot only when
+        # the source build has been deleted.
+        item["historical_build_name"] = item.get("build_name")
+        item["build_name"] = (
+            item.get("linked_build_name") or item.get("build_name")
+            or "Untitled Build"
+        )
         item["is_active"] = item.get("ended_at") is None
         item["started_label"] = _time_label(item.get("started_at"))
-        item["game_label"] = "Elden Ring Reforged" if item.get("game_mode") == "err" else str(item.get("game") or "Game").replace("_", " ").title()
+        item["game_label"] = (
+            "Elden Ring Reforged"
+            if item.get("game_mode") == "err"
+            else str(item.get("game") or "Game").replace("_", " ").title()
+        )
         journeys.append(item)
     return journeys
 
@@ -609,7 +616,8 @@ def load_play_sessions(db, user_id, limit=100):
                GREATEST(COALESCE(ps.bosses_defeated_end,ps.bosses_defeated_start)-ps.bosses_defeated_start,0) AS bosses_defeated,
                GREATEST(COALESCE(ps.tracked_seconds_end,ps.tracked_seconds_start)-ps.tracked_seconds_start,0) AS tracked_seconds,
                ps.session_longest_life_seconds,
-               s.session_token AS journey_token, s.build_name AS journey_name,
+               s.session_token AS journey_token,
+               COALESCE(eb.name, vb.name, s.build_name) AS journey_name,
                s.game, s.game_mode, csr.state AS review_state,
                EXISTS(
                  SELECT 1 FROM creator_project_sources cps
@@ -618,6 +626,11 @@ def load_play_sessions(db, user_id, limit=100):
                ) AS used_in_project
         FROM sl_run_play_sessions ps JOIN sl_collection_sessions s
           ON s.id=ps.run_id AND s.user_id=ps.user_id
+        LEFT JOIN sl_err_builds eb
+          ON s.game_mode='err' AND eb.id=s.build_id AND eb.user_id=s.user_id
+        LEFT JOIN sl_er_builds vb
+          ON COALESCE(s.game_mode,'vanilla')!='err'
+         AND vb.id=s.build_id AND vb.user_id=s.user_id
         LEFT JOIN creator_session_reviews csr
           ON csr.play_session_id=ps.id AND csr.user_id=ps.user_id
         WHERE ps.user_id=:uid AND COALESCE(s.is_archived,0) != 2
@@ -649,11 +662,12 @@ def load_session_story(db, user_id, session):
     if not rich:
         return session
     database_id = session["id"]
+    current_journey_name = session.get("journey_name")
     session.update(rich)
     session["id"] = database_id
     session["public_id"] = rich["id"]
     session["journey_token"] = rich["run_token"]
-    session["journey_name"] = rich["run_name"]
+    session["journey_name"] = current_journey_name or rich["run_name"]
     session["started_label"] = _time_label(rich["started_at"])
     session["duration_label"] = rich["metrics"]["tracked_play_label"]
     session["deaths"] = rich["metrics"]["deaths"]
@@ -796,6 +810,7 @@ def load_dashboard(db, user_id, *, journey_token=None, session_public_id=None,
                    stream_public_id=None, project_public_id=None, search=None,
                    calendar_mode="month", calendar_date=None):
     operating = load_operating_system(db, user_id)
+    operating["focus_cycles"] = load_focus_cycles(db, user_id, domain="creator")
     journeys = load_journeys(db, user_id)
     play_sessions = load_play_sessions(db, user_id)
     selected_journey = next((item for item in journeys if item["session_token"] == journey_token), None)
@@ -1007,6 +1022,23 @@ def load_dashboard(db, user_id, *, journey_token=None, session_public_id=None,
             f"{calendar_start.strftime('%b %-d')} to "
             f"{(calendar_start + timedelta(days=6)).strftime('%b %-d, %Y')}"
         )
+    calendar_end = calendar_start + timedelta(days=calendar_day_count)
+    learning_day_keys = set()
+    learning_table_exists = db.execute(text("""
+        SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()
+          AND table_name='learning_study_plans'
+    """)).scalar()
+    if learning_table_exists:
+        learning_epochs = db.execute(text("""
+            SELECT scheduled_at FROM learning_study_plans
+            WHERE user_id=:uid AND scheduled_at>=:start AND scheduled_at<:end
+              AND status NOT IN ('cancelled','skipped')
+        """), {"uid": user_id, "start": int(calendar_start.timestamp()),
+                 "end": int(calendar_end.timestamp())}).scalars().all()
+        learning_day_keys = {
+            datetime.fromtimestamp(int(value)).astimezone().date().isoformat()
+            for value in learning_epochs if value
+        }
     calendar_days = []
     for day_index in range(calendar_day_count):
         day_start = calendar_start + timedelta(days=day_index)
@@ -1048,9 +1080,9 @@ def load_dashboard(db, user_id, *, journey_token=None, session_public_id=None,
             "month": day_start.strftime("%b"),
             "is_today": day_start.date() == local_now.date(),
             "is_current_month": day_start.month == anchor.month,
+            "has_learning_plan": day_start.strftime("%Y-%m-%d") in learning_day_keys,
             "events": sorted(events, key=lambda item: item["sort_at"]),
         })
-    calendar_end = calendar_start + timedelta(days=calendar_day_count)
     upcoming_start = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
     upcoming_end = upcoming_start + timedelta(days=7)
     calendar_idea_packs = build_calendar_idea_packs(
@@ -1296,6 +1328,8 @@ def load_dashboard(db, user_id, *, journey_token=None, session_public_id=None,
         "calendar_next_date": next_anchor.date().isoformat(),
         "calendar_feed": dict(calendar_feed) if calendar_feed else None,
         "calendar_kind_choices": list(CALENDAR_KIND_LABELS.items()),
+        "learning_day_keys": sorted(learning_day_keys),
+        "learning_days_count": len(learning_day_keys),
         "calendar_idea_packs": calendar_idea_packs,
         "capacity_summary": capacity_summary,
         "unscheduled_streams": [item for item in planned_streams if not item.get("scheduled_at")],
@@ -1952,6 +1986,10 @@ def export_creator_data(db, user_id):
         "creator_capture_items", "creator_media_assets", "creator_project_tasks",
         "creator_project_audience_routes", "creator_weekly_reviews", "creator_experiments",
     )
+    if cycle_schema_available(db, "creator"):
+        tables += (
+            "creator_focus_cycles", "creator_focus_checkins", "creator_focus_reviews",
+        )
     return {
         "schema_version": SCHEMA_VERSION,
         "exported_at": int(time.time()),

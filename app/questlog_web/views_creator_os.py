@@ -28,6 +28,9 @@ from .creator_os_operating import (
     save_weekly_review, save_workspace,
     delete_routine, save_project_audience_route, toggle_routine, update_capture, update_experiment,
 )
+from .focus_cycles import (
+    create_focus_cycle, save_focus_review, toggle_focus_checkin, update_focus_cycle,
+)
 from .lfg_api_auth import (
     APIAuthError, api_error, remember_idempotent_response,
     replay_idempotent_response, resolve_api_principal,
@@ -74,7 +77,9 @@ def _dashboard(user_id, *, journey_token=None, session_public_id=None,
 @require_GET
 def creator_os_dashboard(request):
     requested_view = (request.GET.get("view") or "today").lower()
-    allowed_views = {"today", "calendar", "ideas", "workbench", "projects", "library", "review"}
+    allowed_views = {
+        "today", "cycle", "calendar", "ideas", "workbench", "projects", "library", "review",
+    }
     active_view = requested_view if requested_view in allowed_views else "today"
     if any(request.GET.get(key) for key in ("session", "journey", "media", "idea", "plan", "project")):
         active_view = "workbench"
@@ -250,6 +255,46 @@ def api_creator_os_project_source(request, project_id):
 @require_POST
 def api_creator_os_workspace_save(request):
     return _create(request, save_workspace)
+
+
+@creator_os_required
+@require_POST
+def api_creator_os_cycle_create(request):
+    return _create(
+        request, lambda db, uid, payload: create_focus_cycle(
+            db, uid, payload, domain="creator",
+        ),
+    )
+
+
+@creator_os_required
+@require_POST
+def api_creator_os_cycle_checkin(request, cycle_id):
+    return _create(
+        request, lambda db, uid, payload: toggle_focus_checkin(
+            db, uid, cycle_id, payload, domain="creator",
+        ),
+    )
+
+
+@creator_os_required
+@require_POST
+def api_creator_os_cycle_review(request, cycle_id):
+    return _create(
+        request, lambda db, uid, payload: save_focus_review(
+            db, uid, cycle_id, payload, domain="creator",
+        ),
+    )
+
+
+@creator_os_required
+@require_POST
+def api_creator_os_cycle_update(request, cycle_id):
+    return _create(
+        request, lambda db, uid, payload: update_focus_cycle(
+            db, uid, cycle_id, payload, domain="creator",
+        ),
+    )
 
 
 @creator_os_required

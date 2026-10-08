@@ -1,0 +1,22 @@
+{% if focus_cycles.available %}
+<section class="rounded-2xl border border-indigo-500/20 bg-gradient-to-r from-indigo-950/20 via-neutral-900/70 to-cyan-950/20 p-5">
+  {% if focus_cycles.active %}
+  {% with cycle=focus_cycles.active %}
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div class="min-w-0">
+      <p class="text-[10px] font-black uppercase tracking-[.18em] text-indigo-300">Focus cycle · day {{ cycle.day_number }} of {{ cycle.total_days }}</p>
+      <h2 class="mt-1 truncate text-xl font-black text-white">{{ cycle.title }}</h2>
+      <p class="mt-1 max-w-3xl text-sm text-gray-400">{{ cycle.outcome }}</p>
+      {% if cycle.next_practice %}<p class="mt-3 text-xs text-cyan-200"><strong>Next practice:</strong> {{ cycle.next_practice.title }}</p>{% else %}<p class="mt-3 text-xs font-bold text-emerald-300">The available practices are complete. Keep making useful work or take a clear day.</p>{% endif %}
+    </div>
+    <div class="flex shrink-0 items-center gap-3">
+      <div class="rounded-xl border border-neutral-700 bg-neutral-950/70 px-4 py-2 text-center"><strong class="block text-xl text-cyan-300">{{ cycle.adherence_percent }}%</strong><span class="text-[9px] uppercase text-gray-500">system signal</span></div>
+      <a href="?view=cycle" class="rounded-xl bg-indigo-600 px-4 py-3 text-xs font-black text-white">Open cycle</a>
+    </div>
+  </div>
+  {% endwith %}
+  {% else %}
+  <div class="flex flex-wrap items-center justify-between gap-4"><div><p class="text-[10px] font-black uppercase tracking-[.18em] text-indigo-300">Focus cycle</p><h2 class="mt-1 text-lg font-black text-white">Give the next chapter an outcome and finish line.</h2><p class="mt-1 text-xs text-gray-500">Use a 4-, 8-, or 12-week practice loop without replacing the tools already here.</p></div><a href="?view=cycle" class="rounded-xl border border-indigo-500/30 px-4 py-3 text-xs font-black text-indigo-200">Design a cycle</a></div>
+  {% endif %}
+</section>
+{% endif %}

@@ -140,7 +140,8 @@
             <div>
               <p class="text-white font-medium">YouTube</p>
               {% if profile and profile.youtube_channel_id %}
-              <p class="text-sm text-red-300">{{ profile.youtube_channel_name }} &middot; {{ profile.youtube_subscriber_count|default:0 }} subscribers</p>
+              <p class="text-sm text-red-300">{{ profile.youtube_channel_name }} &middot; {{ profile.youtube_subscriber_count|default:0 }} public subscribers</p>
+              <p class="mt-1 max-w-xl text-[11px] leading-4 text-gray-500">Reported by YouTube's public channel data. YouTube Studio may show a newer or higher private total before the public count catches up.</p>
               {% else %}
               <p class="text-xs text-gray-500">Connect to import your channel info &amp; enable live alerts</p>
               {% endif %}

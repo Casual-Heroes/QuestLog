@@ -13,6 +13,10 @@
     {% else %}
     <a href="?view=today" class="rounded-lg border border-fuchsia-500/20 px-3 py-2 text-xs font-bold text-fuchsia-300">Set an operating rhythm when ready</a>
     {% endif %}
+    <div class="rounded-xl border border-indigo-500/25 bg-indigo-950/10 px-4 py-3 text-right text-xs text-gray-400">
+      <p class="font-bold text-white">LearningOS on {{ creator_os.learning_days_count }} day{{ creator_os.learning_days_count|pluralize }}</p>
+      <p>Day markers only · study details stay in LearningOS</p>
+    </div>
   </div>
 
   <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-y border-neutral-800 py-3">

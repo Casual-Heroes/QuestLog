@@ -17,8 +17,8 @@ from app.questlog_web.views_creator_os import api_v1_creator_os_marker_create
 
 class CreatorOSIsolationTests(SimpleTestCase):
     def setUp(self):
-        self.admin = SimpleNamespace(id=1, username='owner', is_admin=True)
-        self.tester = SimpleNamespace(id=7, username='tester', is_admin=False)
+        self.admin = SimpleNamespace(id=1, username='owner', is_admin=True, is_mod=False, is_vip=False)
+        self.tester = SimpleNamespace(id=7, username='tester', is_admin=False, is_mod=False, is_vip=False)
 
     @override_settings(IS_NON_PRODUCTION=False, CREATOR_OS_ENABLED=True, CREATOR_OS_ALLOWLIST=('tester',))
     def test_production_allows_admin_but_ignores_non_admin_allowlist(self):
@@ -36,8 +36,9 @@ class CreatorOSIsolationTests(SimpleTestCase):
         self.assertTrue(creator_os_user_allowed(self.admin))
         self.assertFalse(creator_os_user_allowed(self.tester))
 
-    @override_settings(IS_NON_PRODUCTION=True, CREATOR_OS_ENABLED=True, CREATOR_OS_ALLOWLIST=('tester',))
-    def test_tst_allowlisted_creator_is_allowed(self):
+    @override_settings(IS_NON_PRODUCTION=True, CREATOR_OS_ENABLED=True)
+    def test_vip_tester_is_allowed(self):
+        self.tester.is_vip = True
         self.assertTrue(creator_os_user_allowed(self.tester))
 
     @override_settings(IS_NON_PRODUCTION=True, CREATOR_OS_ENABLED=True)
@@ -84,11 +85,15 @@ class CreatorOSIsolationTests(SimpleTestCase):
             '/api/creatoros/calendar-feed/rotate/',
         )
         self.assertEqual(
+            reverse('questlog_web_api_creator_os_cycle_create'),
+            '/api/creatoros/cycles/',
+        )
+        self.assertEqual(
             reverse('questlog_web_creator_os_calendar_feed', args=['private-token']),
             '/creatoros/calendar/private-token.ics',
         )
 
-    def test_primary_navigation_link_is_admin_only(self):
+    def test_primary_navigation_exposes_one_labs_destination(self):
         request = RequestFactory().get('/')
         request.session = {}
         admin_html = render_to_string(
@@ -99,11 +104,25 @@ class CreatorOSIsolationTests(SimpleTestCase):
             'questlog_web/partials/web_primary_navigation.html',
             {'web_user': self.tester, 'active_page': '', 'request': request},
         )
-        self.assertIn('href="/creatoros/"', admin_html)
-        self.assertNotIn('href="/creatoros/"', member_html)
+        self.assertIn('href="/labs/"', admin_html)
+        self.assertNotIn('href="/creatoros/"', admin_html)
+        self.assertNotIn('href="/labs/"', member_html)
 
 
 class CreatorOSFoundationTests(SimpleTestCase):
+    def test_journeys_prefer_current_linked_build_names_and_human_labels(self):
+        source = (Path(__file__).parent / 'questlog_web/creator_os.py').read_text()
+        self.assertIn(
+            'COALESCE(eb.name, vb.name, s.build_name) AS linked_build_name',
+            source,
+        )
+        self.assertIn('item.get("linked_build_name") or item.get("build_name")', source)
+        self.assertIn(
+            'COALESCE(eb.name, vb.name, s.build_name) AS journey_name',
+            source,
+        )
+        self.assertIn('.replace("_", " ").title()', source)
+
     def test_schema_keeps_creator_workflow_separate_from_game_evidence(self):
         schema = '\n'.join(DDL)
         for table in ('creator_streams', 'creator_markers', 'creator_inbox_items',
@@ -113,6 +132,8 @@ class CreatorOSFoundationTests(SimpleTestCase):
                       'creator_media_assets', 'creator_project_tasks',
                       'creator_project_audience_routes',
                       'creator_weekly_reviews', 'creator_experiments',
+                      'creator_focus_cycles', 'creator_focus_checkins',
+                      'creator_focus_reviews',
                       'creator_calendar_feeds'):
             self.assertIn(table, schema)
         self.assertIn('creator_stream_segment_notes', schema)
@@ -307,6 +328,15 @@ class CreatorOSFoundationTests(SimpleTestCase):
         self.assertIn('Questions to answer', template)
         self.assertIn('idea.notes_label', template)
         self.assertIn('Save my work', template)
+
+    def test_creator_textareas_use_shared_markdown_editor_and_safe_rendering(self):
+        root = Path(__file__).parent / 'questlog_web'
+        template = (root / 'templates/questlog_web/creator_os_app.html').read_text()
+        stylesheet = (root / 'static/questlog_web/os_markdown.css').read_text()
+        self.assertIn('data-os-markdown-root', template)
+        self.assertIn('questlog_web/os_markdown.js', template)
+        self.assertIn('data-os-markdown', template)
+        self.assertIn('.os-md-preview', stylesheet)
 
     def test_multi_day_idea_board_separates_arc_phase_from_stream_beats(self):
         plans = [{

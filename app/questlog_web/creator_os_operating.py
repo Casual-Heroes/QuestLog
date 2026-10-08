@@ -11,6 +11,8 @@ from urllib.parse import urlparse
 
 from sqlalchemy import text
 
+from .focus_cycles import cycle_schema_available
+
 
 OPERATING_DDL = (
     """
@@ -339,7 +341,7 @@ def save_workspace(db, user_id, payload):
 def delete_workspace(db, user_id):
     """Delete CreatorOS-authored data while preserving QuestLog gameplay records."""
     uid = {"uid": user_id}
-    for statement in (
+    statements = (
         "DELETE FROM creator_project_audience_routes WHERE user_id=:uid",
         "DELETE FROM creator_project_tasks WHERE user_id=:uid",
         "DELETE FROM creator_publications WHERE user_id=:uid",
@@ -357,7 +359,14 @@ def delete_workspace(db, user_id):
         "DELETE FROM creator_stream_segment_notes WHERE user_id=:uid",
         "DELETE FROM creator_streams WHERE user_id=:uid",
         "DELETE FROM creator_workspaces WHERE user_id=:uid",
-    ):
+    )
+    if cycle_schema_available(db, "creator"):
+        statements = (
+            "DELETE FROM creator_focus_reviews WHERE user_id=:uid",
+            "DELETE FROM creator_focus_checkins WHERE user_id=:uid",
+            "DELETE FROM creator_focus_cycles WHERE user_id=:uid",
+        ) + statements
+    for statement in statements:
         db.execute(text(statement), uid)
     return str(user_id)
 
