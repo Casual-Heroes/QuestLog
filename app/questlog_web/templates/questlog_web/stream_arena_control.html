@@ -820,7 +820,7 @@
         const currentText = meter.current_points_text || String(meter.current_points);
         const thresholdText = meter.threshold_points_text || String(meter.threshold_points);
         document.getElementById('chaos-' + mode + '-value').textContent = currentText + ' / ' + thresholdText;
-        document.getElementById('chaos-' + mode + '-bar').style.width = Math.max(0, Math.min(100, Number(meter.progress_percent || 0))) + '%';
+        cspSetStyle(document.getElementById('chaos-' + mode + '-bar'), 'width', Math.max(0, Math.min(100, Number(meter.progress_percent || 0))) + '%');
         document.getElementById('chaos-' + mode + '-threshold').value = thresholdText;
         const statusBadge = document.getElementById('chaos-' + mode + '-status');
         statusBadge.textContent = meter.status === 'triggered'
@@ -1392,7 +1392,7 @@
       name.textContent = encounter.encounter_name;
       game.textContent = encounter.game_name + ' · ' + encounter.tier;
       hp.textContent = current + ' / ' + maximum;
-      bar.style.width = Math.max(0, Math.min(100, (current / maximum) * 100)) + '%';
+      cspSetStyle(bar, 'width', Math.max(0, Math.min(100, (current / maximum) * 100)) + '%');
       scale.textContent = count > 1 ? 'Health scaled for ' + count + ' unique participants.' : 'Solo base health; it scales as new viewers join.';
       health.classList.remove('hidden');
       button.disabled = true;

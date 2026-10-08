@@ -10,20 +10,31 @@ def home(request):
     )
     if host == 'questlog.casual-heroes.com' or preview_questlog:
         from app.questlog_web.helpers import get_web_user
-        from app.questlog_web.landing_context import build_public_landing_context
         web_user = get_web_user(request)
+        from app.questlog_web.landing_context import (
+            build_landing_game_capabilities,
+            build_landing_game_capabilities_json,
+            build_landing_planned_games,
+            build_landing_journey_showcases,
+        )
+        journey_showcases = build_landing_journey_showcases()
         context = {
             'web_user': web_user,
             'active_page': 'home',
+            'landing_journey_showcase': journey_showcases['elden_ring_reforged'],
+            'landing_game_capabilities': build_landing_game_capabilities(),
+            'landing_game_capabilities_json': (
+                build_landing_game_capabilities_json()
+            ),
+            'landing_planned_games': build_landing_planned_games(),
         }
-        context.update(build_public_landing_context())
         return render(request, 'questlog_web/landing.html', context)
     return render(request, 'index.html')
 
 def ql_legacy_redirect(request, rest):
     from django.shortcuts import redirect as _redirect
-    target = f'/{rest}'
-    query_string = request.META.get('QUERY_STRING', '')
+    target = f'/{rest.lstrip("/")}'
+    query_string = request.GET.urlencode()
     if query_string:
         target = f'{target}?{query_string}'
     return _redirect(target, permanent=False)
@@ -39,6 +50,7 @@ from django.views.decorators.csrf import csrf_exempt
 from dotenv import load_dotenv
 import asyncio
 import logging
+from urllib.parse import urlencode
 
 from ampapi.dataclass import APIParams
 from ampapi.bridge import Bridge
@@ -49,10 +61,12 @@ from sqlalchemy import or_, and_
 import time
 from django_ratelimit.decorators import ratelimit
 from django.conf import settings
+from django.utils.http import url_has_allowed_host_and_scheme
 from casualsite.settings import get_client_ip
 from .decorators import validate_json_schema, require_subscription_tier, bot_owner_required, discovery_approvers_required, server_owner_required
 from app.security_logging import redact_text, safe_exception_summary
 from app.utils.secure_http import require_secure_transport
+from app.warden_api_client import warden_api_request
 
 load_dotenv()
 
@@ -75,12 +89,39 @@ def _safe_int(value, default=0, min_val=None, max_val=None):
         result = min(max_val, result)
     return result
 
+
+def _safe_redirect_target(request, candidate, default):
+    allowed_hosts = {request.get_host(), settings.DASHBOARD_DOMAIN}
+    if url_has_allowed_host_and_scheme(
+        candidate,
+        allowed_hosts=allowed_hosts,
+        require_https=request.is_secure(),
+    ):
+        return candidate
+    return default
+
+
+def _discord_login_url(request):
+    return f"/questlog/login/?{urlencode({'next': request.path})}"
+
+
+def _safe_csv_cell(value):
+    text = '' if value is None else str(value)
+    if text.lstrip(' \t\r\n').startswith(('=', '+', '-', '@')):
+        return "'" + text
+    return text
+
 # Discord bot API configuration
 DISCORD_BOT_API_URL = require_secure_transport(
     os.getenv('DISCORD_BOT_API_URL', 'http://localhost:8001'),
     allow_loopback_http=True,
 ).rstrip('/')
 DISCORD_BOT_API_TOKEN = os.getenv('DISCORD_BOT_API_TOKEN', '')
+
+
+def _request_discord_actor_id(request):
+    discord_user = request.session.get('discord_user') or {}
+    return discord_user.get('id')
 
 # Site configuration
 DISCORD_INVITE_URL = os.getenv('DISCORD_INVITE_URL', '')
@@ -540,9 +581,11 @@ def get_guilds_with_bot():
     guilds_with_bot = set()
     try:
         import requests
-        response = requests.get(
+        response = warden_api_request(
+            'GET',
             f'{DISCORD_BOT_API_URL}/api/guilds',
-            headers={'Authorization': f'Bearer {DISCORD_BOT_API_TOKEN}'},
+            scope='guilds.read',
+            legacy_token=DISCORD_BOT_API_TOKEN,
             timeout=5
         )
         if response.status_code == 200:
@@ -552,19 +595,25 @@ def get_guilds_with_bot():
             logger.warning(f"Failed to get guild list from bot API: {response.status_code}")
             # Fallback to database check if API fails
             from .db import get_db_session
-            from .models import Guild as GuildModel
+            from sqlalchemy import text as sa_text
             with get_db_session() as db:
-                installed_guilds = db.query(GuildModel.guild_id).all()
-                guilds_with_bot = {str(g.guild_id) for g in installed_guilds}
+                installed_guilds = db.execute(sa_text(
+                    "SELECT guild_id FROM guilds "
+                    "WHERE bot_present = 1 AND left_at IS NULL"
+                )).fetchall()
+                guilds_with_bot = {str(g[0]) for g in installed_guilds}
     except Exception as e:
         logger.error(f"Error checking installed guilds from API: {e}", exc_info=True)
         # Fallback to database check
         try:
             from .db import get_db_session
-            from .models import Guild as GuildModel
+            from sqlalchemy import text as sa_text
             with get_db_session() as db:
-                installed_guilds = db.query(GuildModel.guild_id).all()
-                guilds_with_bot = {str(g.guild_id) for g in installed_guilds}
+                installed_guilds = db.execute(sa_text(
+                    "SELECT guild_id FROM guilds "
+                    "WHERE bot_present = 1 AND left_at IS NULL"
+                )).fetchall()
+                guilds_with_bot = {str(g[0]) for g in installed_guilds}
         except Exception as fallback_error:
             logger.error(f"Database fallback also failed: {fallback_error}", exc_info=True)
 
@@ -2684,9 +2733,6 @@ def icarus(request):
     return render(request, 'icarus.html', {
         "icarus_instance": icarus_instance
     })
-def guides(request):
-    return render(request, 'guides.html')
-
 _yt_cache = {'videos': [], 'fetched_at': 0}
 _YT_CACHE_TTL = 6 * 3600  # refresh at most once every 6 hours
 
@@ -2742,7 +2788,13 @@ def content(request):
 
 def aboutus(request):
     from app.questlog_web.helpers import get_web_user as _get_web_user
-    return render(request, 'aboutus.html', {'web_user': _get_web_user(request)})
+    return render(request, 'aboutus.html', {
+        'web_user': _get_web_user(request),
+        'active_page': 'about',
+        'discord_invite_url': (
+            DISCORD_INVITE_URL or 'https://discord.gg/ECwJWppSjQ'
+        ),
+    })
 
 
 def bot_discord(request):
@@ -2762,7 +2814,7 @@ def bot_discord(request):
         {'icon': '🔓', 'title': 'Open Source', 'desc': 'Fully open source under AGPL-3.0. Self-host your own instance or contribute on GitHub.'},
     ]
     client_id = os.getenv('DISCORD_CLIENT_ID', '')
-    invite_url = f"https://discord.com/oauth2/authorize?client_id={client_id}&scope=bot+applications.commands&permissions=8" if client_id else '#'
+    invite_url = f"https://discord.com/oauth2/authorize?client_id={client_id}&scope=bot+applications.commands&permissions=1426197966070" if client_id else '#'
     from app.questlog_web.helpers import get_web_user as _get_web_user
     return render(request, 'bot_discord.html', {'features': features, 'invite_url': invite_url, 'web_user': _get_web_user(request)})
 
@@ -2804,7 +2856,7 @@ def bot_discord(request):
         {'icon': '🔓', 'title': 'Open Source', 'desc': 'Fully open source under AGPL-3.0. Self-host your own instance or contribute on GitHub.'},
     ]
     client_id = os.getenv('DISCORD_CLIENT_ID', '')
-    invite_url = f"https://discord.com/oauth2/authorize?client_id={client_id}&scope=bot+applications.commands&permissions=8" if client_id else '#'
+    invite_url = f"https://discord.com/oauth2/authorize?client_id={client_id}&scope=bot+applications.commands&permissions=1426197966070" if client_id else '#'
     from app.questlog_web.helpers import get_web_user as _get_web_user
     return render(request, 'bot_discord.html', {'features': features, 'invite_url': invite_url, 'web_user': _get_web_user(request)})
 
@@ -2908,7 +2960,13 @@ def _render_md_doc(request, md_filename, template, extra_ctx=None):
     }
     html_content = bleach.clean(html_content, tags=_ALLOWED_TAGS, attributes=_ALLOWED_ATTRS, strip=True)
     toc = bleach.clean(toc, tags=['a', 'ul', 'li', 'div'], attributes={'a': ['href'], 'div': ['class'], 'li': ['class']}, strip=True)
-    ctx = {'content': html_content, 'toc': toc}
+    from app.questlog_web.helpers import get_web_user
+    ctx = {
+        'content': html_content,
+        'toc': toc,
+        'web_user': get_web_user(request),
+        'active_page': 'getting_started',
+    }
     if extra_ctx:
         ctx.update(extra_ctx)
     return render(request, template, ctx)
@@ -2923,26 +2981,42 @@ def guide_discord(request):
 
 
 def security_policy(request):
-    return _render_md_doc(request, 'security.md', 'security.html')
+    # Keep the legacy URL working for old bookmarks and search results, but do
+    # not maintain a second public policy surface that can drift out of date.
+    return redirect('privacy', permanent=True)
 
 
 def security_hof(request):
     # researchers list - add entries here as disclosures are made
     researchers = []
-    return render(request, 'security_hof.html', {'researchers': researchers})
+    from app.questlog_web.helpers import get_web_user
+    return render(request, 'security_hof.html', {
+        'researchers': researchers,
+        'web_user': get_web_user(request),
+        'active_page': 'security_hof',
+    })
 
 
 def privacy(request):
-    return render(request, 'privacy.html')
+    from app.questlog_web.helpers import get_web_user
+    return render(request, 'privacy.html', {
+        'web_user': get_web_user(request),
+        'active_page': 'privacy',
+    })
 
 def terms(request):
-    return render(request, 'terms.html')
+    from app.questlog_web.helpers import get_web_user
+    return render(request, 'terms.html', {
+        'web_user': get_web_user(request),
+        'active_page': 'terms',
+    })
 
 def contactus(request):
-    return render(request, 'contactus.html')
-
-def faq(request):
-    return render(request, 'faq.html')
+    from app.questlog_web.helpers import get_web_user
+    return render(request, 'contactus.html', {
+        'web_user': get_web_user(request),
+        'active_page': 'contact',
+    })
 
 def questlog_overview(request):
     return render(request, 'questlog_overview.html')
@@ -2994,7 +3068,12 @@ def questlog_login(request):
                                     discord_user['refresh_token'] = new_refresh
                                     request.session['discord_user'] = discord_user
                                     request.session.modified = True
-                                    next_url = request.GET.get('next', f'https://{settings.DASHBOARD_DOMAIN}/questlog/')
+                                    default_url = f'https://{settings.DASHBOARD_DOMAIN}/questlog/'
+                                    next_url = _safe_redirect_target(
+                                        request,
+                                        request.GET.get('next', default_url),
+                                        default_url,
+                                    )
                                     return redirect(next_url)
                         except Exception as _re:
                             logger.warning(f"Discord token refresh failed: {_re}")
@@ -3086,8 +3165,51 @@ from .discord_auth import (
     revoke_token,
 )
 import secrets
-from django.contrib.auth import logout as auth_logout
-from django.contrib.auth.models import User
+
+
+def _restore_linked_questlog_identity(request, discord_id):
+    """Keep QuestLog and Discord dashboard identities in one safe session.
+
+    An already authenticated QuestLog account always wins. Otherwise, a
+    Discord OAuth proof may restore only the QuestLog account explicitly
+    linked to that Discord ID. It never creates or email-merges an account.
+    """
+    if request.session.get('web_user_id'):
+        return 'preserved'
+
+    try:
+        from .db import get_db_session
+        from .questlog_web.discord_protection import is_discord_restricted
+        from .questlog_web.models import WebUser
+
+        with get_db_session() as db:
+            web_user = db.query(WebUser).filter_by(
+                discord_id=str(discord_id),
+            ).first()
+            if (
+                not web_user
+                or web_user.is_banned
+                or web_user.is_disabled
+                or is_discord_restricted(web_user)
+            ):
+                return None
+            db.expunge(web_user)
+
+        from .questlog_web.views_auth import _sso_login
+        _sso_login(request, web_user)
+        request.session.modified = True
+        logger.info(
+            "Restored linked QuestLog identity %s during Discord dashboard login",
+            web_user.id,
+        )
+        return 'restored'
+    except Exception as exc:
+        logger.warning(
+            "Could not restore linked QuestLog identity for Discord user %s: %s",
+            discord_id,
+            safe_exception_summary(exc),
+        )
+        return None
 
 
 def discord_login(request):
@@ -3186,29 +3308,18 @@ def discord_callback(request):
 
         request.session['discord_admin_guilds'] = admin_guilds
 
-        # Optionally link to Django user (create if doesn't exist)
-        try:
-            user, created = User.objects.get_or_create(
-                username=f"discord_{discord_user['id']}",
-                defaults={
-                    'email': discord_user.get('email', ''),
-                    'first_name': discord_user.get('global_name', discord_user['username'])[:30],
-                }
-            )
-            if not created and discord_user.get('email'):
-                user.email = discord_user['email']
-                user.save()
-
-            # Only log in the Django user if not already authenticated via QuestLog web
-            # (avoids overwriting the admin session when accessing the Discord bot dashboard)
-            if not request.user.is_authenticated:
-                from django.contrib.auth import login as auth_login
-                auth_login(request, user, backend='django.contrib.auth.backends.ModelBackend')
-        except Exception as e:
-            # Even if Django user creation fails, session-based auth works
-            logger.warning(f"Could not create Django user: {e}")
+        # Preserve an existing email/password QuestLog login. If no QuestLog
+        # identity is active, restore only an account explicitly linked to the
+        # proven Discord ID. Dashboard OAuth must not create a shadow Django
+        # account or merge accounts merely because their emails match.
+        questlog_identity = _restore_linked_questlog_identity(
+            request,
+            discord_user['id'],
+        )
 
         messages.success(request, f"Welcome, {discord_user.get('global_name', discord_user['username'])}!")
+        if questlog_identity == 'restored':
+            messages.info(request, "Your linked QuestLog account is also signed in.")
 
         # Explicitly save session before redirect to ensure data persists
         # This is critical in multi-worker environments like Gunicorn
@@ -3246,10 +3357,9 @@ def discord_logout(request):
         if key in request.session:
             del request.session[key]
 
-    # Log out Django user if logged in
-    auth_logout(request)
-
-    messages.info(request, "You have been logged out.")
+    # Discord dashboard logout is intentionally independent. QuestLog account
+    # authentication remains active in the shared cross-subdomain session.
+    messages.info(request, "You have been logged out of the Discord dashboard.")
     return redirect('home')
 
 
@@ -3362,7 +3472,7 @@ def discord_required(view_func):
                 from django.http import JsonResponse
                 return JsonResponse({'error': 'Not authenticated'}, status=401)
             # For page views, redirect to login
-            return redirect(f"/questlog/login/?next={request.path}")
+            return redirect(_discord_login_url(request))
 
         # Validate token is still valid by making a lightweight Discord API call
         access_token = discord_user.get('access_token')
@@ -3419,7 +3529,7 @@ def discord_required(view_func):
 
                     # For page views, redirect to login with message
                     messages.warning(request, "Your session has expired. Please log in again.")
-                    return redirect(f"/questlog/login/?next={request.path}")
+                    return redirect(_discord_login_url(request))
             except requests.RequestException:
                 # If validation fails due to network error, allow through (fail open for availability)
                 # The actual API calls will fail and handle appropriately
@@ -3471,7 +3581,7 @@ def discord_required_read_only(view_func):
                 from django.http import JsonResponse
                 return JsonResponse({'error': 'Not authenticated'}, status=401)
             # For page views, redirect to login
-            return redirect(f"/questlog/login/?next={request.path}")
+            return redirect(_discord_login_url(request))
         return view_func(request, *args, **kwargs)
     return wrapper
 
@@ -3512,6 +3622,7 @@ def questlog_dashboard(request):
     bot_installed_count = sum(1 for g in admin_guilds if g.get('has_bot')) + len(member_guilds)
 
     context = {
+        'active_page': 'dashboard',
         'discord_user': discord_user,
         'admin_guilds': admin_guilds,
         'member_guilds': member_guilds,
@@ -3748,9 +3859,13 @@ def force_sync_guild(request, guild_id):
         # Call bot API to trigger sync
         bot_api_url = DISCORD_BOT_API_URL
         bot_api_token = os.getenv('DISCORD_BOT_API_TOKEN')
-        response = requests.post(
+        discord_user = request.session.get('discord_user') or {}
+        response = warden_api_request(
+            'POST',
             f'{bot_api_url}/api/sync/{guild_id}',
-            headers={'Authorization': f'Bearer {bot_api_token}'},
+            scope='guilds.sync',
+            actor_id=discord_user.get('id'),
+            legacy_token=bot_api_token,
             timeout=10
         )
 
@@ -9719,13 +9834,17 @@ def api_audit_export(request, guild_id):
             for log in logs:
                 from datetime import datetime
                 dt = datetime.fromtimestamp(log.timestamp)
+                # Every database-derived cell is neutralized before csv.writer.
+                # nosemgrep: python.django.security.injection.csv-writer-injection.csv-writer-injection
                 writer.writerow([
                     dt.strftime('%Y-%m-%d %H:%M:%S'),
-                    log.action.value if hasattr(log.action, 'value') else str(log.action),
-                    log.actor_name or 'N/A',
-                    log.target_name or 'N/A',
-                    log.reason or '',
-                    log.details or ''
+                    _safe_csv_cell(
+                        log.action.value if hasattr(log.action, 'value') else log.action
+                    ),
+                    _safe_csv_cell(log.actor_name or 'N/A'),
+                    _safe_csv_cell(log.target_name or 'N/A'),
+                    _safe_csv_cell(log.reason),
+                    _safe_csv_cell(log.details),
                 ])
 
             # Create HTTP response
@@ -11452,15 +11571,18 @@ def api_mod_untimeout(request, guild_id):
 
     try:
         # Call Discord bot API to remove timeout
-        response = requests.post(
+        response = warden_api_request(
+            'POST',
             f"{DISCORD_BOT_API_URL}/mod/untimeout",
-            json={
+            json_payload={
                 'guild_id': guild_id,
                 'user_id': user_id,
                 'requester_id': requester_id,
                 'reason': reason,
             },
-            headers={'Authorization': f'Bearer {DISCORD_BOT_API_TOKEN}'},
+            scope='moderation.write',
+            actor_id=requester_id,
+            legacy_token=DISCORD_BOT_API_TOKEN,
             timeout=10
         )
 
@@ -11497,15 +11619,18 @@ def api_mod_kick(request, guild_id):
 
     try:
         # Call Discord bot API to kick user
-        response = requests.post(
+        response = warden_api_request(
+            'POST',
             f"{DISCORD_BOT_API_URL}/mod/kick",
-            json={
+            json_payload={
                 'guild_id': guild_id,
                 'user_id': user_id,
                 'requester_id': requester_id,
                 'reason': reason,
             },
-            headers={'Authorization': f'Bearer {DISCORD_BOT_API_TOKEN}'},
+            scope='moderation.write',
+            actor_id=requester_id,
+            legacy_token=DISCORD_BOT_API_TOKEN,
             timeout=10
         )
 
@@ -11542,15 +11667,18 @@ def api_mod_ban(request, guild_id):
 
     try:
         # Call Discord bot API to ban user
-        response = requests.post(
+        response = warden_api_request(
+            'POST',
             f"{DISCORD_BOT_API_URL}/mod/ban",
-            json={
+            json_payload={
                 'guild_id': guild_id,
                 'user_id': user_id,
                 'requester_id': requester_id,
                 'reason': reason,
             },
-            headers={'Authorization': f'Bearer {DISCORD_BOT_API_TOKEN}'},
+            scope='moderation.write',
+            actor_id=requester_id,
+            legacy_token=DISCORD_BOT_API_TOKEN,
             timeout=10
         )
 
@@ -11638,15 +11766,18 @@ def api_mod_unban(request, guild_id):
 
     try:
         # Call Discord bot API to unban user
-        response = requests.post(
+        response = warden_api_request(
+            'POST',
             f"{DISCORD_BOT_API_URL}/mod/unban",
-            json={
+            json_payload={
                 'guild_id': guild_id,
                 'user_id': user_id,
                 'requester_id': requester_id,
                 'reason': reason,
             },
-            headers={'Authorization': f'Bearer {DISCORD_BOT_API_TOKEN}'},
+            scope='moderation.write',
+            actor_id=requester_id,
+            legacy_token=DISCORD_BOT_API_TOKEN,
             timeout=10
         )
 
@@ -11683,15 +11814,18 @@ def api_mod_unmute(request, guild_id):
 
     try:
         # Call Discord bot API to unmute user
-        response = requests.post(
+        response = warden_api_request(
+            'POST',
             f"{DISCORD_BOT_API_URL}/mod/unmute",
-            json={
+            json_payload={
                 'guild_id': guild_id,
                 'user_id': user_id,
                 'requester_id': requester_id,
                 'reason': reason,
             },
-            headers={'Authorization': f'Bearer {DISCORD_BOT_API_TOKEN}'},
+            scope='moderation.write',
+            actor_id=requester_id,
+            legacy_token=DISCORD_BOT_API_TOKEN,
             timeout=10
         )
 
@@ -11728,15 +11862,18 @@ def api_mod_unjail(request, guild_id):
 
     try:
         # Call Discord bot API to unjail user
-        response = requests.post(
+        response = warden_api_request(
+            'POST',
             f"{DISCORD_BOT_API_URL}/mod/unjail",
-            json={
+            json_payload={
                 'guild_id': guild_id,
                 'user_id': user_id,
                 'requester_id': requester_id,
                 'reason': reason,
             },
-            headers={'Authorization': f'Bearer {DISCORD_BOT_API_TOKEN}'},
+            scope='moderation.write',
+            actor_id=requester_id,
+            legacy_token=DISCORD_BOT_API_TOKEN,
             timeout=10
         )
 
@@ -18142,16 +18279,10 @@ def api_action_status(request, guild_id, action_id):
 @discord_required
 def guild_lfg(request, guild_id):
     """LFG dashboard."""
-    from .module_utils import has_module_access, has_any_module_access
     import logging
     logger = logging.getLogger(__name__)
 
     user_guilds = request.session.get('discord_admin_guilds', [])
-    logger.info(f"LFG: Looking for guild_id={guild_id}")
-    logger.info(f"LFG: discord_admin_guilds has {len(user_guilds)} guilds")
-    if user_guilds:
-        logger.info(f"LFG: Guild IDs in session: {[str(g.get('id')) for g in user_guilds]}")
-
     guild = next((g for g in user_guilds if str(g.get('id')) == str(guild_id)), None)
 
     if not guild:
@@ -18168,7 +18299,7 @@ def guild_lfg(request, guild_id):
 
     try:
         from .db import get_db_session
-        from .models import Guild, LFGGame, LFGConfig
+        from .models import Guild, GuildModule, LFGGame, LFGConfig
 
         with get_db_session() as db:
             guild_db = db.query(Guild).filter_by(guild_id=int(guild_id)).first()
@@ -18176,6 +18307,27 @@ def guild_lfg(request, guild_id):
             is_pro_plus = guild_db and (guild_db.subscription_tier in ['pro', 'premium'] or guild_db.is_vip)
 
             games = db.query(LFGGame).filter_by(guild_id=int(guild_id)).all()
+
+            # Resolve the sidebar's module badges in the same database session
+            # instead of opening three additional sessions and repeating the
+            # guild lookup for each boolean.
+            now = int(time.time())
+            if guild_db and guild_db.is_vip:
+                has_lfg_module = True
+                has_engagement_module = True
+                has_any_module = True
+            else:
+                active_module_names = {
+                    module.module_name
+                    for module in db.query(GuildModule).filter_by(
+                        guild_id=int(guild_id),
+                        enabled=True,
+                    ).all()
+                    if not module.expires_at or module.expires_at > now
+                }
+                has_lfg_module = 'lfg' in active_module_names
+                has_engagement_module = 'engagement' in active_module_names
+                has_any_module = bool(active_module_names)
 
             # Get LFG Browser notification config
             lfg_config = db.query(LFGConfig).filter_by(guild_id=int(guild_id)).first()
@@ -18204,55 +18356,27 @@ def guild_lfg(request, guild_id):
                     'current_player_count': game.current_player_count or 0,  # Live player count
                 })
 
-        # Get channels and roles from Discord API using bot token
-        import os
-        bot_token = os.getenv('DISCORD_BOT_TOKEN')
-
+        # Channel and role choices are loaded on demand by the browser. Keeping
+        # them out of the initial response avoids parsing and serializing every
+        # Discord resource before the administrator opens a configuration UI.
         channels = []
         roles = []
-
-        if bot_token and bot_token != 'your_bot_token_here':
-            try:
-                # Fetch guild channels from cache (no Discord API call!)
-                from .discord_resources import get_guild_channels, get_guild_roles
-
-                all_channels = get_guild_channels(str(guild_id))
-                # Filter for text channels (type 0) and forum channels (type 15)
-                channels = [
-                    {'id': ch['id'], 'name': ch['name']}
-                    for ch in all_channels
-                    if ch.get('type') in [0, 15]  # Text and Forum channels
-                ]
-                channels.sort(key=lambda x: x['name'])
-                logger.info(f"Found {len(channels)} text/forum channels from cache")
-
-                # Fetch guild roles from cache (no Discord API call!)
-                all_roles = get_guild_roles(str(guild_id))
-                # Sort by position
-                roles = [
-                    {'id': r['id'], 'name': r['name'], 'position': r.get('position', 0)}
-                    for r in all_roles
-                ]
-                roles.sort(key=lambda x: x['position'], reverse=True)
-                logger.info(f"Found {len(roles)} roles from cache")
-
-            except Exception as e:
-                logger.error(f"Error fetching Discord channels/roles from cache: {e}")
-        else:
-            logger.warning("DISCORD_BOT_TOKEN not configured")
 
         # Check if user is admin or LFG Manager (for audit log access)
         discord_user = request.session.get('discord_user') or {}
         user_id = discord_user.get('id')
-        has_lfg_manager_role = check_lfg_manager_role(guild_id, user_id) if user_id else False
+        # This page already requires Discord Administrator or Manage Server.
+        # Avoid decoding the guild's full cached role/member payload merely to
+        # prove the weaker LFG Manager permission a second time.
+        has_lfg_manager_role = (
+            check_lfg_manager_role(guild_id, user_id)
+            if user_id and not is_admin
+            else False
+        )
         is_admin_or_manager = is_admin or has_lfg_manager_role
 
-        # Check if guild has LFG module access
-        has_lfg_module = has_module_access(guild_id, 'lfg')
-        has_engagement_module = has_module_access(guild_id, 'engagement')
-        has_any_module = has_any_module_access(guild_id)
-
         return render(request, 'questlog/lfg.html', {
+            'discord_user': discord_user,
             'guild': guild,
             'guild_record': guild_db,
             'games': games_data,
@@ -22377,12 +22501,12 @@ def bot_install_callback(request):
         context = {
             'guild_id': guild_id,
             'guild_name': 'Your Server',  # Generic - don't leak actual name
-            'bot_name': 'Wardenbot',
+            'bot_name': 'QuestLog Bot',
             'permissions': permissions,
             'is_premium': False,  # Generic - don't leak premium status
         }
 
-        messages.success(request, f'Wardenbot has been successfully added to your server!')
+        messages.success(request, 'QuestLog Bot has been successfully added to your server!')
         return render(request, 'questlog/bot_install_success.html', context)
 
     except Exception as e:
@@ -23226,17 +23350,18 @@ def set_creator_of_week(request, guild_id):
                 # Delete COTM Discord announcement
                 if discovery_config and discovery_config.cotm_last_message_id and discovery_config.cotm_channel_id:
                     try:
-                        import requests
-                        import os
                         bot_api_url = f"{DISCORD_BOT_API_URL}/api/delete-message"
-                        api_token = os.getenv('DISCORD_BOT_API_TOKEN')
-                        headers = {'Authorization': f'Bearer {api_token}'} if api_token else {}
                         payload = {
                             'guild_id': int(guild_id),
                             'channel_id': discovery_config.cotm_channel_id,
                             'message_id': discovery_config.cotm_last_message_id
                         }
-                        response = requests.post(bot_api_url, json=payload, headers=headers, timeout=5)
+                        response = warden_api_request(
+                            'POST', bot_api_url, scope='creator.write',
+                            actor_id=_request_discord_actor_id(request),
+                            json_payload=payload, legacy_token=DISCORD_BOT_API_TOKEN,
+                            timeout=5,
+                        )
                         if response.status_code == 200:
                             discovery_config.cotm_last_message_id = None
                             logger.info(f"Deleted COTM announcement when setting user as COTW")
@@ -23262,18 +23387,19 @@ def set_creator_of_week(request, guild_id):
             # Trigger Discord bot to delete old announcement and post new one
             if discovery_config and discovery_config.cotw_enabled and discovery_config.cotw_channel_id:
                 try:
-                    import requests
-                    import os
                     bot_api_url = f"{DISCORD_BOT_API_URL}/api/announce-cotw"
-                    api_token = os.getenv('DISCORD_BOT_API_TOKEN')
-                    headers = {'Authorization': f'Bearer {api_token}'} if api_token else {}
                     payload = {
                         'guild_id': int(guild_id),
                         'user_id': target_user_id,
                         'channel_id': discovery_config.cotw_channel_id,
                         'old_message_id': discovery_config.cotw_last_message_id
                     }
-                    response = requests.post(bot_api_url, json=payload, headers=headers, timeout=5)
+                    response = warden_api_request(
+                        'POST', bot_api_url, scope='creator.write',
+                        actor_id=_request_discord_actor_id(request),
+                        json_payload=payload, legacy_token=DISCORD_BOT_API_TOKEN,
+                        timeout=5,
+                    )
                     if response.status_code == 200:
                         logger.info(f"Discord bot notified of COTW change for guild {guild_id}")
                     else:
@@ -23332,17 +23458,18 @@ def clear_creator_of_week(request, guild_id):
             # Delete Discord announcement if it exists
             if discovery_config and discovery_config.cotw_last_message_id and discovery_config.cotw_channel_id:
                 try:
-                    import requests
-                    import os
                     bot_api_url = f"{DISCORD_BOT_API_URL}/api/delete-message"
-                    api_token = os.getenv('DISCORD_BOT_API_TOKEN')
-                    headers = {'Authorization': f'Bearer {api_token}'} if api_token else {}
                     payload = {
                         'guild_id': int(guild_id),
                         'channel_id': discovery_config.cotw_channel_id,
                         'message_id': discovery_config.cotw_last_message_id
                     }
-                    response = requests.post(bot_api_url, json=payload, headers=headers, timeout=5)
+                    response = warden_api_request(
+                        'POST', bot_api_url, scope='creator.write',
+                        actor_id=_request_discord_actor_id(request),
+                        json_payload=payload, legacy_token=DISCORD_BOT_API_TOKEN,
+                        timeout=5,
+                    )
                     if response.status_code == 200:
                         logger.info(f"Deleted COTW announcement message for guild {guild_id}")
                         # Clear the message ID from database
@@ -23404,17 +23531,18 @@ def clear_creator_of_month(request, guild_id):
             # Delete Discord announcement if it exists
             if discovery_config and discovery_config.cotm_last_message_id and discovery_config.cotm_channel_id:
                 try:
-                    import requests
-                    import os
                     bot_api_url = f"{DISCORD_BOT_API_URL}/api/delete-message"
-                    api_token = os.getenv('DISCORD_BOT_API_TOKEN')
-                    headers = {'Authorization': f'Bearer {api_token}'} if api_token else {}
                     payload = {
                         'guild_id': int(guild_id),
                         'channel_id': discovery_config.cotm_channel_id,
                         'message_id': discovery_config.cotm_last_message_id
                     }
-                    response = requests.post(bot_api_url, json=payload, headers=headers, timeout=5)
+                    response = warden_api_request(
+                        'POST', bot_api_url, scope='creator.write',
+                        actor_id=_request_discord_actor_id(request),
+                        json_payload=payload, legacy_token=DISCORD_BOT_API_TOKEN,
+                        timeout=5,
+                    )
                     if response.status_code == 200:
                         logger.info(f"Deleted COTM announcement message for guild {guild_id}")
                         # Clear the message ID from database
@@ -23481,17 +23609,18 @@ def set_creator_of_month(request, guild_id):
                 # Delete COTW Discord announcement
                 if discovery_config and discovery_config.cotw_last_message_id and discovery_config.cotw_channel_id:
                     try:
-                        import requests
-                        import os
                         bot_api_url = f"{DISCORD_BOT_API_URL}/api/delete-message"
-                        api_token = os.getenv('DISCORD_BOT_API_TOKEN')
-                        headers = {'Authorization': f'Bearer {api_token}'} if api_token else {}
                         payload = {
                             'guild_id': int(guild_id),
                             'channel_id': discovery_config.cotw_channel_id,
                             'message_id': discovery_config.cotw_last_message_id
                         }
-                        response = requests.post(bot_api_url, json=payload, headers=headers, timeout=5)
+                        response = warden_api_request(
+                            'POST', bot_api_url, scope='creator.write',
+                            actor_id=_request_discord_actor_id(request),
+                            json_payload=payload, legacy_token=DISCORD_BOT_API_TOKEN,
+                            timeout=5,
+                        )
                         if response.status_code == 200:
                             discovery_config.cotw_last_message_id = None
                             logger.info(f"Deleted COTW announcement when setting user as COTM")
@@ -23517,18 +23646,19 @@ def set_creator_of_month(request, guild_id):
             # Trigger Discord bot to delete old announcement and post new one
             if discovery_config and discovery_config.cotm_enabled and discovery_config.cotm_channel_id:
                 try:
-                    import requests
-                    import os
                     bot_api_url = f"{DISCORD_BOT_API_URL}/api/announce-cotm"
-                    api_token = os.getenv('DISCORD_BOT_API_TOKEN')
-                    headers = {'Authorization': f'Bearer {api_token}'} if api_token else {}
                     payload = {
                         'guild_id': int(guild_id),
                         'user_id': target_user_id,
                         'channel_id': discovery_config.cotm_channel_id,
                         'old_message_id': discovery_config.cotm_last_message_id
                     }
-                    response = requests.post(bot_api_url, json=payload, headers=headers, timeout=5)
+                    response = warden_api_request(
+                        'POST', bot_api_url, scope='creator.write',
+                        actor_id=_request_discord_actor_id(request),
+                        json_payload=payload, legacy_token=DISCORD_BOT_API_TOKEN,
+                        timeout=5,
+                    )
                     if response.status_code == 200:
                         logger.info(f"Discord bot notified of COTM change for guild {guild_id}")
                     else:
@@ -23602,15 +23732,16 @@ def set_network_creator_of_week(request):
 
             # Trigger Discord bot to post Network COTW announcements to all opted-in servers
             try:
-                import requests
-                import os
                 bot_api_url = f"{DISCORD_BOT_API_URL}/api/announce-network-cotw"
-                api_token = os.getenv('DISCORD_BOT_API_TOKEN')
-                headers = {'Authorization': f'Bearer {api_token}'} if api_token else {}
                 payload = {
                     'profile_id': profile_id
                 }
-                response = requests.post(bot_api_url, json=payload, headers=headers, timeout=10)
+                response = warden_api_request(
+                    'POST', bot_api_url, scope='creator.network.write',
+                    actor_id=_request_discord_actor_id(request),
+                    json_payload=payload, legacy_token=DISCORD_BOT_API_TOKEN,
+                    timeout=10,
+                )
                 if response.status_code == 200:
                     logger.info(f"Discord bot notified of Network COTW change: profile_id={profile_id}")
                 else:
@@ -23680,15 +23811,16 @@ def set_network_creator_of_month(request):
 
             # Trigger Discord bot to post Network COTM announcements to all opted-in servers
             try:
-                import requests
-                import os
                 bot_api_url = f"{DISCORD_BOT_API_URL}/api/announce-network-cotm"
-                api_token = os.getenv('DISCORD_BOT_API_TOKEN')
-                headers = {'Authorization': f'Bearer {api_token}'} if api_token else {}
                 payload = {
                     'profile_id': profile_id
                 }
-                response = requests.post(bot_api_url, json=payload, headers=headers, timeout=10)
+                response = warden_api_request(
+                    'POST', bot_api_url, scope='creator.network.write',
+                    actor_id=_request_discord_actor_id(request),
+                    json_payload=payload, legacy_token=DISCORD_BOT_API_TOKEN,
+                    timeout=10,
+                )
                 if response.status_code == 200:
                     logger.info(f"Discord bot notified of Network COTM change: profile_id={profile_id}")
                 else:

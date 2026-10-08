@@ -163,7 +163,7 @@
     modal.classList.add('hidden');
     modal.classList.remove('flex');
     modal.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = '';
+    cspSetStyle(document.body, 'overflow', '');
     if (opener) opener.focus();
   }
 
@@ -296,7 +296,7 @@
     modal.classList.remove('hidden');
     modal.classList.add('flex');
     modal.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
+    cspSetStyle(document.body, 'overflow', 'hidden');
     modalBody.replaceChildren(make('p', 'py-16 text-center text-sm text-neutral-400', 'Loading equipment details…'));
     closeButton.focus();
     const itemId = button.dataset.cdItemDetails || '';

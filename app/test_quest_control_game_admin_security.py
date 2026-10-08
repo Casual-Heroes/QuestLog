@@ -1,8 +1,50 @@
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 from django.test import RequestFactory, SimpleTestCase
+
+
+class GamesTrackerVisibilityTests(SimpleTestCase):
+    def test_legacy_database_flags_are_normalized_as_booleans(self):
+        from app.questlog_web.views_admin import _site_activity_boolean
+
+        self.assertFalse(_site_activity_boolean(0))
+        self.assertFalse(_site_activity_boolean(False))
+        self.assertFalse(_site_activity_boolean('0'))
+        self.assertTrue(_site_activity_boolean(1))
+        self.assertTrue(_site_activity_boolean(True))
+        self.assertTrue(_site_activity_boolean(None))
+
+    def test_editor_does_not_treat_numeric_zero_as_enabled(self):
+        source = (
+            Path(__file__).resolve().parent
+            / 'questlog_web/templates/questlog_web/admin_games_tracker.html'
+        ).read_text(encoding='utf-8')
+
+        self.assertIn("discoverStripValue === 1", source)
+        self.assertNotIn(
+            "game.show_on_discover_strip !== false",
+            source,
+        )
+
+    def test_game_editor_controls_are_not_blocked_during_event_capture(self):
+        source = (
+            Path(__file__).resolve().parent
+            / 'questlog_web/templates/questlog_web/admin_games_tracker.html'
+        ).read_text(encoding='utf-8')
+
+        modal_panel = source.split('<!-- Add/Edit Game Modal -->', 1)[1].split(
+            '<!-- Add Discord Role Mapping Modal -->', 1
+        )[0]
+        self.assertNotIn('data-stop-propagation', modal_panel)
+        self.assertIn("if (res.game && (", source)
+        self.assertIn("res.game.is_active !== data.is_active", source)
+        self.assertIn(
+            "res.game.show_on_discover_strip !== data.show_on_discover_strip",
+            source,
+        )
 
 
 class GameAdminRequestSecurityTests(SimpleTestCase):

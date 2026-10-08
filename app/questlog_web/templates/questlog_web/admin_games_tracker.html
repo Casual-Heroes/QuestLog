@@ -168,7 +168,7 @@
 
 <!-- Add/Edit Game Modal -->
 <div id="gameModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50" data-csp-click="closeGameModalOnBackdrop(event)">
-  <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto" data-stop-propagation>
+  <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
     <div class="flex items-center justify-between mb-6">
       <h2 id="gameModalTitle" class="text-2xl font-bold text-white">
         <i class="fas fa-gamepad text-indigo-400 mr-2"></i>Add Game
@@ -366,7 +366,7 @@
 
 <!-- Add Discord Role Mapping Modal -->
 <div id="roleMappingModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50" data-csp-click="closeRoleMappingModalOnBackdrop(event)">
-  <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-lg w-full mx-4" data-stop-propagation>
+  <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-lg w-full mx-4">
     <div class="flex items-center justify-between mb-6">
       <h2 class="text-2xl font-bold text-white"><i class="fab fa-discord text-indigo-400 mr-2"></i>Add Discord Role Mapping</h2>
       <button data-csp-click="closeRoleMappingModal()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times text-xl"></i></button>
@@ -402,7 +402,7 @@
 
 <!-- Add Fluxer Role Mapping Modal -->
 <div id="fluxerRoleMappingModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50" data-csp-click="closeFluxerRoleMappingModalOnBackdrop(event)">
-  <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-lg w-full mx-4" data-stop-propagation>
+  <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-lg w-full mx-4">
     <div class="flex items-center justify-between mb-6">
       <h2 class="text-2xl font-bold text-white">
         <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" class="inline w-5 h-5 rounded-sm mr-2" alt="">Add Fluxer Role Mapping
@@ -559,6 +559,8 @@ function showAddGameModal() {
   document.getElementById('gameModalTitle').innerHTML = '<i class="fas fa-gamepad text-indigo-400 mr-2"></i>Add Game';
   document.getElementById('gameId').value = '';
   document.getElementById('gameForm').reset();
+  _gameTypeSelect && _gameTypeSelect.setValue('discord');
+  _displayOnSelect && _displayOnSelect.setValue('gamesweplay');
   clearSteamSearch();
   currentKeywords = [];
   currentRoleMappings = [];
@@ -601,7 +603,13 @@ function editGame(gameId) {
       document.getElementById('linkLabel').value = game.link_label || 'View Site';
       document.getElementById('sortOrder').value = game.sort_order;
       document.getElementById('isActive').checked = game.is_active;
-      document.getElementById('showOnDiscoverStrip').checked = game.show_on_discover_strip !== false;
+      const discoverStripValue = game.show_on_discover_strip;
+      document.getElementById('showOnDiscoverStrip').checked = (
+        discoverStripValue == null
+        || discoverStripValue === true
+        || discoverStripValue === 1
+        || discoverStripValue === '1'
+      );
       currentKeywords = game.activity_keywords || [];
       currentRoleMappings = (game.roles || []).map(r => ({...r, guild_id: r.guild_id, role_id: r.role_id}));
       currentFluxerRoleMappings = (game.fluxer_roles || []).map(r => ({...r}));
@@ -621,7 +629,9 @@ function closeGameModal() {
   currentRoleMappings = [];
   currentFluxerRoleMappings = [];
 }
-function closeGameModalOnBackdrop(e) { if (e.target === e.currentTarget) closeGameModal(); }
+function closeGameModalOnBackdrop(e) {
+  if (e.target === document.getElementById('gameModal')) closeGameModal();
+}
 
 function addKeywordField(value = '') { currentKeywords.push(value); renderKeywordFields(); }
 function removeKeywordField(i) { currentKeywords.splice(i, 1); renderKeywordFields(); }
@@ -704,8 +714,22 @@ document.getElementById('gameForm').addEventListener('submit', function(e) {
   csrfFetch(url, { method: gameId ? 'PUT' : 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) })
     .then(r => r.json())
     .then(res => {
-      if (res.success) { showToast(gameId ? 'Game updated' : 'Game created', 'success'); closeGameModal(); setTimeout(() => location.reload(), 1000); }
-      else showToast(res.error || 'Failed to save', 'error');
+      if (!res.success) {
+        showToast(res.error || 'Failed to save', 'error');
+        return;
+      }
+      if (res.game && (
+          res.game.is_active !== data.is_active
+          || res.game.show_on_discover_strip !== data.show_on_discover_strip
+          || res.game.game_type !== data.game_type
+          || res.game.display_on !== data.display_on
+      )) {
+        showToast('The server did not confirm the saved display settings. Please try again.', 'error');
+        return;
+      }
+      showToast(gameId ? 'Game updated' : 'Game created', 'success');
+      closeGameModal();
+      setTimeout(() => location.reload(), 1000);
     })
     .catch(() => showToast('Network error', 'error'));
 });
@@ -728,7 +752,9 @@ function showAddRoleMappingModal(gameId, gameName) {
   cspSetStyle(document.getElementById('roleMappingModal'), 'display', 'flex');
 }
 function closeRoleMappingModal() { cspSetStyle(document.getElementById('roleMappingModal'), 'display', 'none'); }
-function closeRoleMappingModalOnBackdrop(e) { if (e.target === e.currentTarget) closeRoleMappingModal(); }
+function closeRoleMappingModalOnBackdrop(e) {
+  if (e.target === document.getElementById('roleMappingModal')) closeRoleMappingModal();
+}
 
 document.getElementById('roleMappingForm').addEventListener('submit', function(e) {
   e.preventDefault();
@@ -766,7 +792,9 @@ function showAddFluxerRoleMappingModal(gameId, gameName) {
   cspSetStyle(document.getElementById('fluxerRoleMappingModal'), 'display', 'flex');
 }
 function closeFluxerRoleMappingModal() { cspSetStyle(document.getElementById('fluxerRoleMappingModal'), 'display', 'none'); }
-function closeFluxerRoleMappingModalOnBackdrop(e) { if (e.target === e.currentTarget) closeFluxerRoleMappingModal(); }
+function closeFluxerRoleMappingModalOnBackdrop(e) {
+  if (e.target === document.getElementById('fluxerRoleMappingModal')) closeFluxerRoleMappingModal();
+}
 
 document.getElementById('fluxerRoleMappingForm').addEventListener('submit', function(e) {
   e.preventDefault();

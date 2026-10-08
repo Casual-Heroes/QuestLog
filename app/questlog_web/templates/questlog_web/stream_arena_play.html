@@ -427,7 +427,7 @@
       name.textContent = encounter.encounter_name;
       game.textContent = encounter.game_name + ' · ' + encounter.tier;
       hp.textContent = current + ' / ' + maximum;
-      hpBar.style.width = Math.max(0, Math.min(100, current / maximum * 100)) + '%';
+      cspSetStyle(hpBar, 'width', Math.max(0, Math.min(100, current / maximum * 100)) + '%');
       health.classList.remove('hidden');
       setCombatEnabled(true);
     }

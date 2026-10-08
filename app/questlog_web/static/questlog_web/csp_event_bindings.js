@@ -34,7 +34,8 @@
     'maskImage', 'maxHeight', 'objectPosition', 'opacity', 'overflow',
     'overflowY', 'position', 'top', 'transform', 'transition', 'webkitMaskImage',
     'width', '--ql-profile-accent', '--ql-profile-secondary', '--ql-profile-bg',
-    '--ql-profile-surface', '--ql-profile-text', '--ql-profile-muted', '--ql-profile-radius'
+    '--ql-profile-surface', '--ql-profile-text', '--ql-profile-muted', '--ql-profile-radius',
+    '--scale', '--ql-duration', '--x', '--y', '--delay', '--travel', '--size', '--drift'
   ]);
   const runtimeStyleState = new WeakMap();
   const runtimeStyleRules = new Map();

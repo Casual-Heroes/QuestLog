@@ -23,6 +23,7 @@ class MobilePageIntegrityTests(SimpleTestCase):
         'sl_overlay_deaths.html',
         'sl_overlay_hollow.html',
         'sl_overlay_mortality.html',
+        'stream_arena_scene_bridge.html',
     }
 
     def test_full_page_templates_use_the_responsive_site_shell(self):

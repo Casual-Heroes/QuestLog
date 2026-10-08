@@ -3,6 +3,8 @@ Django settings for the QuestLog / Casual Heroes web app.
 """
 
 from pathlib import Path
+import hashlib
+import hmac
 import os
 from dotenv import load_dotenv
 from django.core.exceptions import ImproperlyConfigured
@@ -59,6 +61,18 @@ CREATOR_OS_ALLOWLIST = tuple(
     if value.strip()
 )
 
+# LearningOS follows the same private-incubation boundary as CreatorOS while
+# keeping an independent feature switch and non-production allowlist.
+_learning_os_default = '1' if not IS_NON_PRODUCTION else ''
+LEARNING_OS_ENABLED = os.getenv('LEARNING_OS_ENABLED', _learning_os_default).strip().lower() in {
+    '1', 'true', 'yes', 'on',
+}
+LEARNING_OS_ALLOWLIST = tuple(
+    value.strip().lower()
+    for value in os.getenv('LEARNING_OS_ALLOWLIST', '').split(',')
+    if value.strip()
+)
+
 # Defense in depth: later modules still contain legacy load_dotenv() calls.
 # Keeping these keys present-but-empty stops those calls from filling missing
 # values from a production .env after development settings have loaded.
@@ -88,6 +102,8 @@ if IS_NON_PRODUCTION:
         'MATRIX_OIDC_CLIENT_SECRET',
         'TWITCH_CLIENT_ID',
         'TWITCH_CLIENT_SECRET',
+        'TWITCH_EVENTSUB_SECRET',
+        'STREAM_ARENA_COMBAT_SECRET',
         'YOUTUBE_CLIENT_ID',
         'YOUTUBE_CLIENT_SECRET',
         'KICK_CLIENT_ID',
@@ -141,6 +157,7 @@ CACHES = {
 # ---------------------------------------------------------------------------
 BASE_DOMAIN      = os.getenv('BASE_DOMAIN', 'localhost')
 DASHBOARD_DOMAIN = os.getenv('DASHBOARD_DOMAIN', f'dashboard.{BASE_DOMAIN}')
+QUESTLOG_DOMAIN  = os.getenv('QUESTLOG_DOMAIN', f'questlog.{BASE_DOMAIN}')
 
 # Content subdomains used by the main site (informational pages, etc.)
 _CONTENT_SUBDOMAINS = [
@@ -225,6 +242,9 @@ TEMPLATES = [
         ],
         'APP_DIRS': True,
         'OPTIONS': {
+            'builtins': [
+                'app.templatetags.questlog_ui',
+            ],
             'context_processors': [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
@@ -582,6 +602,17 @@ FLUXER_REDIRECT_URI_DASHBOARD  = os.getenv('FLUXER_REDIRECT_URI_DASHBOARD',  f'h
 # ============================================================================
 TWITCH_CLIENT_ID = os.getenv('TWITCH_CLIENT_ID', '')
 TWITCH_CLIENT_SECRET = os.getenv('TWITCH_CLIENT_SECRET', '')
+TWITCH_EVENTSUB_SECRET = os.getenv('TWITCH_EVENTSUB_SECRET', '')
+STREAM_ARENA_COMBAT_SECRET = os.getenv('STREAM_ARENA_COMBAT_SECRET', '')
+if not IS_NON_PRODUCTION:
+    # Domain-separated derivation keeps arena keys distinct even when operators
+    # have not yet rotated them into dedicated environment variables.
+    TWITCH_EVENTSUB_SECRET = TWITCH_EVENTSUB_SECRET or hmac.new(
+        SECRET_KEY.encode('utf-8'), b'questlog:twitch-eventsub:v1', hashlib.sha256
+    ).hexdigest()
+    STREAM_ARENA_COMBAT_SECRET = STREAM_ARENA_COMBAT_SECRET or hmac.new(
+        SECRET_KEY.encode('utf-8'), b'questlog:stream-arena-combat:v1', hashlib.sha256
+    ).hexdigest()
 TWITCH_REDIRECT_URI = os.getenv('TWITCH_REDIRECT_URI', f'https://{BASE_DOMAIN}/api/twitch/oauth/callback')
 TWITCH_REDIRECT_URI_QL = os.getenv('TWITCH_REDIRECT_URI_QL', f'https://{BASE_DOMAIN}/ql/auth/twitch/callback/')
 

@@ -57,6 +57,31 @@ from .steam_auth import (
 
 logger = logging.getLogger(__name__)
 
+_DISCORD_DASHBOARD_SESSION_KEYS = (
+    'discord_user',
+    'discord_admin_guilds',
+    'discord_all_guilds',
+    'discord_session_id',
+    'discord_session_username',
+    'discord_session_ts',
+)
+
+
+def _capture_discord_dashboard_session(request):
+    """Copy established Discord identity across Django auth rotation."""
+    return {
+        key: request.session[key]
+        for key in _DISCORD_DASHBOARD_SESSION_KEYS
+        if key in request.session
+    }
+
+
+def _restore_discord_dashboard_session(request, values):
+    for key, value in values.items():
+        request.session[key] = value
+    if values:
+        request.session.modified = True
+
 # Discord OAuth constants for the QuestLog account-linking flow.
 # Uses a dedicated redirect URI separate from the bot-dashboard OAuth flow.
 _DISCORD_CLIENT_ID     = django_settings.DISCORD_CLIENT_ID
@@ -345,8 +370,10 @@ def ql_login(request, early_access_bypass=False):
                 'turnstile_site_key': turnstile_site_key,
             })
 
+        discord_dashboard_session = _capture_discord_dashboard_session(request)
         django_login(request, django_user)
         request.session.cycle_key()
+        _restore_discord_dashboard_session(request, discord_dashboard_session)
         from .observability import capture_request_event
         capture_request_event(
             request,
@@ -523,8 +550,10 @@ def ql_admin_login(request):
                 messages.error(request, "Invalid credentials.")
                 return render(request, 'questlog_web/admin_login.html', ctx)
 
+            discord_dashboard_session = _capture_discord_dashboard_session(request)
             django_login(request, django_user)
             request.session.cycle_key()
+            _restore_discord_dashboard_session(request, discord_dashboard_session)
             user.last_login_at = int(time.time())
             user.updated_at    = int(time.time())
             db.commit()
@@ -1346,7 +1375,9 @@ def ql_register(request):
         verification_sent = _send_verification_email(request, django_user)
 
         # Auto-login immediately - email_verified=False banner will prompt them to verify
+        discord_dashboard_session = _capture_discord_dashboard_session(request)
         django_login(request, django_user)
+        _restore_discord_dashboard_session(request, discord_dashboard_session)
         request.session['web_user_id']       = user.id
         request.session['web_user_name']     = user.username
         request.session['web_user_avatar']   = user.avatar_url or ''
@@ -1552,13 +1583,18 @@ def check_email(request):
 
 @require_http_methods(["POST"])
 def logout(request):
-    """Clear the QuestLog session and Django session, send user home."""
+    """Log out of QuestLog without discarding Discord dashboard identity."""
     # Drain any pending messages so they don't leak to the login page
     storage = messages.get_messages(request)
     for _ in storage:
         pass
+    discord_dashboard_session = _capture_discord_dashboard_session(request)
     django_logout(request)
-    for key in ('web_user_id', 'web_user_name', 'web_user_avatar'):
+    _restore_discord_dashboard_session(request, discord_dashboard_session)
+    for key in (
+        'web_user_id', 'web_user_name', 'web_user_avatar',
+        'web_user_is_admin',
+    ):
         request.session.pop(key, None)
     messages.info(request, "You've been logged out.")
     return redirect('/')
@@ -2093,11 +2129,13 @@ def _find_web_user_by_verified_email(db, email):
 
 def _sso_login(request, web_user):
     """Set session for SSO-authenticated user."""
+    discord_dashboard_session = _capture_discord_dashboard_session(request)
     try:
         django_user = DjangoUser.objects.get(username=web_user.username)
         auth.login(request, django_user)
     except DjangoUser.DoesNotExist:
         pass
+    _restore_discord_dashboard_session(request, discord_dashboard_session)
     request.session['web_user_id']       = web_user.id
     request.session['web_user_name']     = web_user.username
     request.session['web_user_avatar']   = web_user.avatar_url or ''
@@ -3044,7 +3082,10 @@ def twitch_oauth_initiate(request):
         messages.error(request, "Twitch integration is not configured.")
         return redirect('questlog_web_creator_register')
 
-    scopes = 'user:read:email channel:read:subscriptions'
+    scopes = (
+        'user:read:email channel:read:subscriptions '
+        'user:read:chat user:bot channel:bot'
+    )
     auth_url = (
         f"https://id.twitch.tv/oauth2/authorize?"
         f"client_id={client_id}&redirect_uri={redirect_uri}"
@@ -3119,6 +3160,7 @@ def twitch_oauth_callback(request):
 
         profile.twitch_user_id = user_info['id']
         profile.twitch_display_name = user_info['display_name']
+        profile.twitch_avatar_url = user_info.get('profile_image_url') or None
         profile.twitch_access_token = encrypt_token(access_token)
         profile.twitch_refresh_token = encrypt_token(refresh_token) if refresh_token else None
         profile.twitch_token_expires = now + token_data.get('expires_in', 3600)
@@ -3161,6 +3203,7 @@ def twitch_disconnect(request):
 
         profile.twitch_user_id = None
         profile.twitch_display_name = None
+        profile.twitch_avatar_url = None
         profile.twitch_access_token = None
         profile.twitch_refresh_token = None
         profile.twitch_token_expires = None
@@ -3278,6 +3321,7 @@ def youtube_oauth_callback(request):
         custom_url = channel_info.get('custom_url', '')
         profile.youtube_channel_id = channel_info['id']
         profile.youtube_channel_name = channel_info.get('title', '')
+        profile.youtube_avatar_url = channel_info.get('thumbnail_url') or None
         profile.youtube_access_token = encrypt_token(access_token)
         profile.youtube_refresh_token = encrypt_token(refresh_token) if refresh_token else None
         profile.youtube_token_expires = now + token_data.get('expires_in', 3600)
@@ -3319,6 +3363,7 @@ def youtube_disconnect(request):
 
         profile.youtube_channel_id = None
         profile.youtube_channel_name = None
+        profile.youtube_avatar_url = None
         profile.youtube_access_token = None
         profile.youtube_refresh_token = None
         profile.youtube_token_expires = None

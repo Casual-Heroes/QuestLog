@@ -4135,6 +4135,28 @@ def api_admin_comment_action(request, comment_id):
 
 # ── Games We Play Tracker ──────────────────────────────────────────────────────
 
+def _site_activity_boolean(value, default=True):
+    """Normalize legacy integer/string flags before sending or saving JSON."""
+    if value is None:
+        return bool(default)
+    if isinstance(value, str):
+        return value.strip().casefold() in {'1', 'true', 'yes', 'on'}
+    return bool(value)
+
+
+def _site_activity_saved_game(game):
+    """Return the fields the editor must verify after a write."""
+    return {
+        'id': game.id,
+        'game_type': game.game_type,
+        'display_on': game.display_on or 'gamesweplay',
+        'is_active': _site_activity_boolean(game.is_active),
+        'show_on_discover_strip': _site_activity_boolean(
+            game.show_on_discover_strip,
+        ),
+    }
+
+
 @web_mod_required
 @add_web_user_context
 def admin_games_tracker(request):
@@ -4207,13 +4229,19 @@ _QC_DEFAULT_ICON = ('fa-server', 'cyan')
 
 def _qc_load_discord_guilds():
     """All Discord guilds WardenBot is in - site-owner view, not session-scoped."""
-    from app.models import Guild as GuildModel
     out = []
     try:
         with get_db_session() as db:
-            rows = db.query(GuildModel).order_by(GuildModel.guild_name).all()
-            for g in rows:
-                out.append({'id': str(g.guild_id), 'name': g.guild_name or str(g.guild_id)})
+            rows = db.execute(sa_text(
+                "SELECT guild_id, guild_name FROM guilds "
+                "WHERE bot_present = 1 AND left_at IS NULL "
+                "ORDER BY guild_name"
+            )).fetchall()
+            for guild_id, guild_name in rows:
+                out.append({
+                    'id': str(guild_id),
+                    'name': guild_name or str(guild_id),
+                })
     except Exception as e:
         logger.warning('_qc_load_discord_guilds: %s', e)
     return out
@@ -4440,8 +4468,10 @@ def api_admin_site_activity_games(request, game_id=None):
                     'custom_img': game.custom_img,
                     'link_label': game.link_label,
                     'activity_keywords': json.loads(game.activity_keywords or '[]'),
-                    'is_active': game.is_active,
-                    'show_on_discover_strip': game.show_on_discover_strip if game.show_on_discover_strip is not None else True,
+                    'is_active': _site_activity_boolean(game.is_active),
+                    'show_on_discover_strip': _site_activity_boolean(
+                        game.show_on_discover_strip,
+                    ),
                     'sort_order': game.sort_order,
                     'roles': [{
                         'id': r.id,
@@ -4496,8 +4526,10 @@ def api_admin_site_activity_games(request, game_id=None):
                 custom_img=data.get('custom_img'),
                 link_label=data.get('link_label', 'View Site'),
                 activity_keywords=json.dumps(data.get('activity_keywords', [])),
-                is_active=data.get('is_active', True),
-                show_on_discover_strip=data.get('show_on_discover_strip', True),
+                is_active=_site_activity_boolean(data.get('is_active'), True),
+                show_on_discover_strip=_site_activity_boolean(
+                    data.get('show_on_discover_strip'), True,
+                ),
                 sort_order=data.get('sort_order', 0),
             )
             db.add(game)
@@ -4523,7 +4555,11 @@ def api_admin_site_activity_games(request, game_id=None):
                     ))
             db.commit()
             log_admin_action(request, 'create_site_activity_game', target_type='game', target_id=game.id)
-            return JsonResponse({'success': True, 'id': game.id})
+            return JsonResponse({
+                'success': True,
+                'id': game.id,
+                'game': _site_activity_saved_game(game),
+            })
 
         if request.method == "PUT":
             if not game_id:
@@ -4544,9 +4580,12 @@ def api_admin_site_activity_games(request, game_id=None):
             game.custom_img = data.get('custom_img', game.custom_img)
             game.link_label = data.get('link_label', game.link_label)
             game.activity_keywords = json.dumps(data.get('activity_keywords', json.loads(game.activity_keywords or '[]')))
-            game.is_active = data.get('is_active', game.is_active)
+            if 'is_active' in data:
+                game.is_active = _site_activity_boolean(data['is_active'])
             if 'show_on_discover_strip' in data:
-                game.show_on_discover_strip = data['show_on_discover_strip']
+                game.show_on_discover_strip = _site_activity_boolean(
+                    data['show_on_discover_strip'],
+                )
             game.sort_order = data.get('sort_order', game.sort_order)
             game.updated_at = int(time.time())
 
@@ -4576,7 +4615,10 @@ def api_admin_site_activity_games(request, game_id=None):
                         ))
             db.commit()
             log_admin_action(request, 'update_site_activity_game', target_type='game', target_id=game_id)
-            return JsonResponse({'success': True})
+            return JsonResponse({
+                'success': True,
+                'game': _site_activity_saved_game(game),
+            })
 
     return JsonResponse({'error': 'Method not allowed'}, status=405)
 
@@ -7031,13 +7073,18 @@ def api_admin_bot_network(request):
         bridges = db.query(WebBridgeConfig).order_by(WebBridgeConfig.id).all()
         bridge_list = [_admin_bridge_dict(b) for b in bridges]
 
-        # Discord guilds from the main guilds table (WardenBot)
+        # Discord guilds where Warden is currently installed.  Historical
+        # guild rows are retained for safe rejoin/data recovery, but must not
+        # appear as current installations in the owner dashboard.
         discord_guilds = []
         try:
+            from django.conf import settings as _settings
+
             discord_rows = db.execute(text(
-                "SELECT guild_id, guild_name, subscription_tier, "
-                "       (SELECT COUNT(*) FROM guild_members gm WHERE gm.guild_id = g.guild_id) as member_count "
-                "FROM guilds g ORDER BY guild_name LIMIT 200"
+                "SELECT guild_id, guild_name, subscription_tier, COALESCE(member_count, 0) "
+                "FROM guilds "
+                "WHERE bot_present = 1 AND left_at IS NULL "
+                "ORDER BY guild_name LIMIT 200"
             )).fetchall()
             discord_guilds = [
                 {
@@ -7045,7 +7092,10 @@ def api_admin_bot_network(request):
                     'guild_name': r[1],
                     'subscription_tier': r[2],
                     'member_count': r[3],
-                    'dashboard_url': f'/questlog/guild/{r[0]}/',
+                    'dashboard_url': (
+                        f'https://{_settings.DASHBOARD_DOMAIN}'
+                        f'/dashboard/discord/{r[0]}/'
+                    ),
                 }
                 for r in discord_rows
             ]

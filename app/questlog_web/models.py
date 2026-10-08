@@ -44,6 +44,13 @@ class WebUser(Base):
     display_name = Column(String(100), nullable=True)
     avatar_url = Column(String(500), nullable=True)
     bio = Column(Text, nullable=True)
+    # Small, denormalized slice of Profile Studio used anywhere an avatar is
+    # rendered. Keeping this on web_users avoids an extra customization-table
+    # query for every person in feeds, comments, search results, and messages.
+    profile_avatar_border = Column(String(7), nullable=True)
+    profile_avatar_glow = Column(String(7), nullable=True)
+    profile_avatar_border_width = Column(SmallInteger, nullable=True)
+    profile_avatar_glow_strength = Column(SmallInteger, nullable=True)
 
     # Steam (optional linked account - unlocks game features)
     steam_id = Column(String(50), unique=True, nullable=True, index=True)
@@ -140,6 +147,11 @@ class WebUser(Base):
     # Preferences
     allow_discovery = Column(Boolean, default=True)  # Show in public directories
     email_notifications = Column(Boolean, default=True)
+    # Saved feed composition. These are account preferences, not temporary UI
+    # filters, so the API can avoid querying and returning unwanted card types.
+    feed_show_posts = Column(Boolean, default=True, nullable=False, server_default='1')
+    feed_show_lfg = Column(Boolean, default=True, nullable=False, server_default='1')
+    feed_show_community = Column(Boolean, default=True, nullable=False, server_default='1')
 
     # Privacy preferences
     show_steam_profile = Column(Boolean, default=True)   # Show Steam profile link on public profile
@@ -617,7 +629,7 @@ class WebLFGGroup(Base):
     server_invite_link = Column(String(500), nullable=True)  # Server invite link shown in embeds
 
     # Status
-    status = Column(String(20), default='open')  # open, full, started, completed, cancelled
+    status = Column(String(20), default='open')  # open, full, started, completed, cancelled, archived
 
     # Discovery
     allow_network_discovery = Column(Boolean, default=True)  # Show in QuestLog Network
@@ -633,6 +645,9 @@ class WebLFGGroup(Base):
 
     # Timestamps
     created_at = Column(BigInteger, nullable=False)
+    # Last time this group was promoted into the social feed. The canonical
+    # group remains open after the seven-day promotion window expires.
+    feed_published_at = Column(BigInteger, nullable=True)
     updated_at = Column(BigInteger, nullable=False)
     started_at = Column(BigInteger, nullable=True)
     completed_at = Column(BigInteger, nullable=True)
@@ -716,6 +731,7 @@ class WebCreatorProfile(Base):
     # Twitch OAuth (encrypted tokens)
     twitch_user_id = Column(String(100), nullable=True)
     twitch_display_name = Column(String(100), nullable=True)
+    twitch_avatar_url = Column(String(500), nullable=True)
     twitch_access_token = Column(Text, nullable=True)   # Fernet-encrypted
     twitch_refresh_token = Column(Text, nullable=True)   # Fernet-encrypted
     twitch_token_expires = Column(BigInteger, nullable=True)
@@ -725,6 +741,7 @@ class WebCreatorProfile(Base):
     # YouTube OAuth (encrypted tokens)
     youtube_channel_id = Column(String(100), nullable=True)
     youtube_channel_name = Column(String(200), nullable=True)
+    youtube_avatar_url = Column(String(500), nullable=True)
     youtube_access_token = Column(Text, nullable=True)   # Fernet-encrypted
     youtube_refresh_token = Column(Text, nullable=True)  # Fernet-encrypted
     youtube_token_expires = Column(BigInteger, nullable=True)
@@ -1129,6 +1146,8 @@ class WebPost(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     public_id = Column(String(12), nullable=True, unique=True, index=True)  # Short random ID for public URLs
     author_id = Column(Integer, ForeignKey('web_users.id'), nullable=False)
+    # Canonical Play Together reference. Normal posts leave this null.
+    lfg_group_id = Column(Integer, nullable=True, index=True)
 
     # Content
     content = Column(Text, nullable=True)  # Max 2000 chars enforced in code

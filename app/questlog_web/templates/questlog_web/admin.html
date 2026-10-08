@@ -912,7 +912,7 @@
 
     <!-- Sub-tabs -->
     <div class="flex gap-2 mb-6 border-b border-neutral-700 pb-3">
-      <button data-csp-click="showBotNetTab('discord')" id="bnt-discord" class="px-3 py-1.5 rounded text-sm font-medium bg-indigo-600 text-white">Discord Guilds</button>
+      <button data-csp-click="showBotNetTab('discord')" id="bnt-discord" class="px-3 py-1.5 rounded text-sm font-medium bg-indigo-600 text-white">Installed on Discord</button>
       <button data-csp-click="showBotNetTab('fluxer')" id="bnt-fluxer" class="px-3 py-1.5 rounded text-sm font-medium text-gray-400 hover:text-white">Fluxer Guilds</button>
       <button data-csp-click="showBotNetTab('matrix')" id="bnt-matrix" class="px-3 py-1.5 rounded text-sm font-medium text-gray-400 hover:text-white">Matrix Spaces</button>
       <button data-csp-click="showBotNetTab('network')" id="bnt-network" class="px-3 py-1.5 rounded text-sm font-medium text-gray-400 hover:text-white">Network Subs</button>
@@ -921,6 +921,7 @@
 
     <!-- Discord guilds panel -->
     <div id="bnt-panel-discord">
+      <p id="botNetDiscordSummary" class="text-xs text-gray-400 mb-3">Loading current Warden installations...</p>
       <div id="botNetDiscordList" class="space-y-2">
         <div class="text-center text-gray-500 py-8"><i class="fas fa-spinner fa-spin text-2xl"></i></div>
       </div>
@@ -3783,8 +3784,13 @@ function showBotNetTab(tab) {
 function renderDiscordGuilds() {
   const guilds = (_botNetData || {}).discord_guilds || [];
   const el = document.getElementById('botNetDiscordList');
+  const summary = document.getElementById('botNetDiscordSummary');
+  if (summary) {
+    summary.textContent = guilds.length + ' current installation' + (guilds.length === 1 ? '' : 's') +
+      '. Servers that remove Warden are kept only as historical records and are not shown here.';
+  }
   if (!guilds.length) {
-    el.innerHTML = '<div class="text-center text-gray-500 py-8">No Discord guilds found.</div>';
+    el.innerHTML = '<div class="text-center text-gray-500 py-8">Warden is not currently installed in any Discord servers.</div>';
     return;
   }
   el.innerHTML = guilds.map(function(g) {

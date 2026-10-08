@@ -478,6 +478,10 @@
   {% endif %}
   </section>
 
+  <div class="mt-10">
+    {% include "questlog_web/partials/contextual_activity.html" with activity_title="Palworld player activity" activity_copy="Questions, server stories, discoveries, and everyday Palworld posts." activity_primary_game="Palworld" activity_share_url=request.path %}
+  </div>
+
 </div>
 
 {{ breeding_planner|json_script:"pw-breeding-planner-data" }}

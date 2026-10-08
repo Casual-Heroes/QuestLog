@@ -157,7 +157,7 @@ class SoulslikePlaySessionTests(SimpleTestCase):
         ).read_text(encoding='utf-8')
         self.assertIn('Math.floor((nowMs-_localLastTick)/1000)', source)
         self.assertIn('renderRunDuration(_localRunDurationSec);', source)
-        self.assertIn('el.textContent = fmtSecs(secs);', source)
+        self.assertIn("String(totalHours).padStart(2, '0')", source)
         self.assertNotIn("totalHours + 'h '", source)
         self.assertNotIn('Math.abs(_localSessionSec-serverSessionSec)>2', source)
         self.assertIn('aria-label="Unfocus current boss"', source)

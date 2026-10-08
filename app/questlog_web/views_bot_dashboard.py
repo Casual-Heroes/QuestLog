@@ -438,7 +438,9 @@ def unified_dashboard(request):
     if not discord_owned and discord_id:
         with get_db_session() as db:
             rows = db.execute(text(
-                "SELECT guild_id, guild_name FROM guilds WHERE owner_id = :uid ORDER BY guild_name"
+                "SELECT guild_id, guild_name FROM guilds "
+                "WHERE owner_id = :uid AND bot_present = 1 AND left_at IS NULL "
+                "ORDER BY guild_name"
             ), {'uid': int(discord_id)}).fetchall()
             discord_owned = [{'guild_id': str(r[0]), 'guild_name': r[1] or str(r[0])} for r in rows]
 
@@ -6071,7 +6073,7 @@ def discord_guild_live_alerts(request, guild_id):
     from django.contrib import messages as _msgs
     from django.contrib.auth.decorators import login_required as _lr
 
-    if not request.user.is_authenticated:
+    if not request.session.get('discord_user'):
         from django.shortcuts import redirect
         return redirect('discord_login')
 
@@ -6172,7 +6174,7 @@ def api_discord_guild_streamer_subs(request, guild_id):
     POST - add a new streamer subscription
     Must be called by an admin of the guild.
     """
-    if not request.user.is_authenticated:
+    if not request.session.get('discord_user'):
         return JsonResponse({'error': 'Forbidden'}, status=403)
     admin_guilds = request.session.get('discord_admin_guilds', [])
     guild = next((g for g in admin_guilds if str(g.get('id')) == str(guild_id)), None)
@@ -6268,7 +6270,7 @@ def api_discord_guild_streamer_sub_detail(request, guild_id, sub_id):
     PATCH  - update channel/message/active state for a Discord streamer sub
     DELETE - remove a Discord streamer subscription
     """
-    if not request.user.is_authenticated:
+    if not request.session.get('discord_user'):
         return JsonResponse({'error': 'Forbidden'}, status=403)
     admin_guilds = request.session.get('discord_admin_guilds', [])
     guild = next((g for g in admin_guilds if str(g.get('id')) == str(guild_id)), None)

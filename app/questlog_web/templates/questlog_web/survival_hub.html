@@ -3,6 +3,12 @@
 {% block title %}Survival & Hosted Games - QuestLog{% endblock %}
 {% block og_title %}Survival & Hosted Games - QuestLog{% endblock %}
 {% block og_description %}Find Casual Heroes survival servers, live status, players, communities, and game tools.{% endblock %}
+{% block lcp_preload %}
+<link rel="preload" as="image"
+      href="{% static 'img/games/survivalgames/survival-hub-1920.webp' %}"
+      imagesrcset="{% static 'img/games/survivalgames/survival-hub-1280.webp' %} 1280w, {% static 'img/games/survivalgames/survival-hub-1920.webp' %} 1920w"
+      imagesizes="100vw" type="image/webp" fetchpriority="high">
+{% endblock %}
 {% block extra_css %}
 <style nonce="{{ request.csp_nonce }}">
   .survival-hub-hero { height: 320px; }
@@ -14,8 +20,14 @@
 
 <!-- Hero -->
 <div class="survival-hub-hero relative w-full overflow-hidden">
-  <img src="{% static 'img/games/survivalgames/survival games.jpg' %}" alt="Survival Hub"
-       class="w-full h-full object-cover object-center">
+  <picture class="block h-full w-full">
+    <source type="image/webp"
+            srcset="{% static 'img/games/survivalgames/survival-hub-1280.webp' %} 1280w, {% static 'img/games/survivalgames/survival-hub-1920.webp' %} 1920w"
+            sizes="100vw">
+    <img src="{% static 'img/games/survivalgames/survival games.jpg' %}" alt="Survival Hub"
+         width="1920" height="799" fetchpriority="high"
+         class="w-full h-full object-cover object-center">
+  </picture>
   <div class="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/60 to-neutral-950/20"></div>
   <div class="absolute inset-0 flex items-end">
     <div class="p-8 sm:p-12 max-w-5xl mx-auto w-full">
@@ -51,7 +63,7 @@
     <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
       <div>
         <span class="text-xs text-emerald-400 uppercase tracking-widest font-bold">Play on our servers</span>
-        <h2 class="mt-1 text-2xl font-black text-white">Hosted now</h2>
+        <h2 class="mt-1 text-2xl font-black text-white">Hosted games</h2>
       </div>
       <a href="{% url 'questlog_web_gameservers' %}" class="text-sm font-semibold text-emerald-400 hover:text-emerald-300 transition">
         All server details <i class="fas fa-arrow-right ml-1 text-[10px]"></i>
@@ -61,27 +73,28 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       {% for game in hosted_games %}
       <a href="{% url 'questlog_web_gameservers' %}"
+         data-survival-server="{{ game.id }}"
          class="group flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-900 p-3 transition hover:border-emerald-600/50 hover:bg-neutral-900/80">
         <div class="h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg bg-neutral-800">
           {% if game.custom_img %}
-          <img src="{{ game.custom_img }}" alt="{{ game.name }}" class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
+          <img src="{{ game.custom_img }}" alt="{{ game.name }}" loading="lazy" decoding="async" class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
           {% elif game.steam_header_url %}
-          <img src="{{ game.steam_header_url }}" alt="{{ game.name }}" class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
+          <img src="{{ game.steam_header_url }}" alt="{{ game.name }}" loading="lazy" decoding="async" class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
           {% elif game.steam_appid %}
           <img src="https://shared.steamstatic.com/store_item_assets/steam/apps/{{ game.steam_appid }}/header.jpg"
-               alt="{{ game.name }}" class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
+               alt="{{ game.name }}" loading="lazy" decoding="async" class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
           {% else %}
           <div class="flex h-full items-center justify-center text-lg text-neutral-600"><i class="fas fa-server"></i></div>
           {% endif %}
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2">
-            <span class="h-2 w-2 flex-shrink-0 rounded-full bg-emerald-400"></span>
+            <span data-server-dot class="h-2 w-2 flex-shrink-0 rounded-full {% if game.live_now %}bg-emerald-400{% else %}bg-neutral-600{% endif %}"></span>
             <p class="truncate font-bold text-white transition group-hover:text-emerald-300">{{ game.name }}</p>
           </div>
-          <p class="mt-0.5 text-xs text-gray-500">
-            Online
-            {% if game.online != '-' %}
+          <p data-server-status class="mt-0.5 text-xs text-gray-500">
+            {{ game.status_label }}
+            {% if game.live_now and game.online != '-' %}
             <span class="mx-1 text-neutral-700">|</span>
             {{ game.online }}{% if game.max != '-' %}/{{ game.max }}{% endif %} players
             {% endif %}
@@ -129,6 +142,60 @@
     </div>
   </div>
 
+  {% include "questlog_web/partials/contextual_activity.html" with activity_title="Around the campfire" activity_copy="Server stories, survival questions, discoveries, and posts from the games in this hub." activity_primary_game="Palworld" activity_share_url=request.path %}
+
 </div>
 
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const cards = new Map(
+    Array.from(document.querySelectorAll('[data-survival-server]')).map(card => [
+      card.dataset.survivalServer,
+      card,
+    ])
+  );
+  if (!cards.size) return;
+
+  const refreshServerStatus = async () => {
+    try {
+      const response = await fetch('{% url "api_gameservers_status" %}', {
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) return;
+      const payload = await response.json();
+      for (const server of payload.servers || []) {
+        const card = cards.get(String(server.id || ''));
+        if (!card) continue;
+        const dot = card.querySelector('[data-server-dot]');
+        const status = card.querySelector('[data-server-status]');
+        const live = Boolean(server.live_now);
+        if (dot) {
+          dot.classList.toggle('bg-emerald-400', live);
+          dot.classList.toggle('bg-neutral-600', !live);
+        }
+        if (status) {
+          let label = server.status_label || (live ? 'Online' : 'Offline');
+          if (live && server.online !== '-' && server.online != null) {
+            const capacity = server.max !== '-' && server.max != null
+              ? `/${server.max}`
+              : '';
+            label += ` | ${server.online}${capacity} players`;
+          }
+          status.textContent = label;
+        }
+      }
+    } catch (error) {
+      // Cached or placeholder state remains honest when live status is unavailable.
+    }
+  };
+
+  window.addEventListener('load', () => {
+    window.setTimeout(refreshServerStatus, 0);
+  }, { once: true });
+})();
+</script>
 {% endblock %}

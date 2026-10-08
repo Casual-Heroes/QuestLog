@@ -25,7 +25,7 @@
   root.dataset.mode = mode;
   root.dataset.layout = layout;
   root.dataset.persistent = query.get("persistent") === "0" ? "false" : "true";
-  root.style.setProperty("--scale", String(scale));
+  window.cspSetStyle(root, "--scale", String(scale));
 
   let cursor = null;
   let stopped = false;
@@ -49,7 +49,7 @@
     const currentText = String(meter.current_points_text || Math.round(current).toLocaleString());
     const thresholdText = String(meter.threshold_points_text || Math.round(threshold).toLocaleString());
     value.textContent = `${currentText} / ${thresholdText}`;
-    fill.style.width = `${percent}%`;
+    window.cspSetStyle(fill, "width", `${percent}%`);
     chaos.classList.toggle("triggered", meter.status === "triggered");
     ready.textContent = meter.status === "triggered" && meter.wheel
       ? String(meter.wheel.outcome_label || "Wheel ready")

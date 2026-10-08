@@ -2252,7 +2252,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (preloaded.length) renderChannelFields('{{ bot.slug }}', preloaded, preloadedRoles);
     else {
       const cf = document.getElementById('{{ bot.slug }}-channel-fields');
-      if (cf) cf.innerHTML = '<div class="col-span-full text-neutral-500 text-sm text-center py-4">No channels found. Make sure the bot (WardenBot or QuestLogFluxer) has synced this server\'s channels.</div>';
+      if (cf) cf.innerHTML = '<div class="col-span-full text-neutral-500 text-sm text-center py-4">No channels found. Make sure the QuestLog bot for this platform has synced the server\'s channels.</div>';
     }
   } catch(e) { console.error('channel init {{ bot.slug }}:', e); }
   try { _renderLiveLogAndUpdateChannelPickers('{{ bot.slug }}'); } catch(e) { console.error('_renderLiveLogAndUpdateChannelPickers {{ bot.slug }}:', e); }

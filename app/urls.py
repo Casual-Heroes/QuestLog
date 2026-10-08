@@ -187,7 +187,7 @@ urlpatterns = [
     path('mockup/game-library/', lambda r: redirect('/library/', permanent=False)),
     path('features/', lambda r: redirect('/blog/', permanent=True), name='features'),
     path('features/<slug:slug>/', lambda r, slug: redirect(f'/blog/{slug}/', permanent=True), name='features_detail'),
-    path('guides/', views.guides, name='guides'),
+    path('guides/', RedirectView.as_view(url='/getting-started/', permanent=True), name='guides'),
     path('content/', views.content, name='content'),
     path('aboutus/', views.aboutus, name='aboutus'),
     path('bot/discord/', views.bot_discord, name='bot_discord'),
@@ -199,7 +199,7 @@ urlpatterns = [
     path('privacy/', views.privacy, name='privacy'),
     path('terms/', views.terms, name='terms'),
     path('contactus/', views.contactus, name='contactus'),
-    path('faq/', views.faq, name='faq'),
+    path('faq/', RedirectView.as_view(url='/getting-started/', permanent=True), name='faq'),
     path('security/', views.security_policy, name='security_policy'),
     path('security/hall-of-fame/', views.security_hof, name='security_hof'),
     # =========================================================================

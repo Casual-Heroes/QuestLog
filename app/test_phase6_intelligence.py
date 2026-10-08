@@ -857,7 +857,7 @@ class Phase6ComparisonSurfaceTests(SimpleTestCase):
         self.assertIn("requested_game == 'nrftw'", view)
         self.assertIn("requested_game == 'mortal_shell_2'", view)
         self.assertIn(
-            "game IN ('elden_ring', 'nrftw', 'mortal_shell_2')", view,
+            "game IN ('elden_ring', 'nrftw', 'mortal_shell_2', 'crimson_desert')", view,
         )
         self.assertIn("CASE WHEN ended_at IS NULL THEN 0 ELSE 1 END", view)
         self.assertIn("preferred.get('resolved_mode')", view)
@@ -901,7 +901,7 @@ class Phase6RunBuildSnapshotTests(SimpleTestCase):
     def test_web_and_desktop_creation_pin_the_build(self):
         source = VIEWS.read_text(encoding="utf-8")
 
-        self.assertEqual(source.count("capture_run_build_snapshot("), 2)
+        self.assertEqual(source.count("capture_run_build_snapshot("), 3)
         self.assertIn("captured_at=now", source)
 
     def test_backfill_uses_only_history_that_predates_run(self):

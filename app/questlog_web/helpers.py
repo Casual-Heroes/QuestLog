@@ -18,6 +18,7 @@ from django.urls import reverse
 from django.http import JsonResponse
 from django.contrib import messages
 from django.conf import settings as django_settings
+from django.core.cache import cache
 from sqlalchemy import and_, func, or_, text
 
 from .models import (
@@ -837,6 +838,30 @@ def matrix_space_required(view_func):
     return wrapper
 
 
+_WEB_USER_NAV_CACHE_TTL_SECONDS = 60
+_WEB_USER_NAV_CACHE_ATTRIBUTES = (
+    'has_community',
+    'primary_community_name',
+    'primary_community_icon',
+    'primary_community_platform',
+    'owned_fluxer_guilds',
+    'member_fluxer_guilds',
+    'owned_discord_guilds',
+    'member_discord_guilds',
+)
+
+
+def _apply_cached_web_user_navigation(web_user, cached_navigation):
+    if not isinstance(cached_navigation, dict):
+        return False
+    for attribute in _WEB_USER_NAV_CACHE_ATTRIBUTES:
+        if attribute not in cached_navigation:
+            return False
+    for attribute in _WEB_USER_NAV_CACHE_ATTRIBUTES:
+        setattr(web_user, attribute, cached_navigation[attribute])
+    return True
+
+
 def add_web_user_context(view_func):
     @wraps(view_func)
     def wrapper(request, *args, **kwargs):
@@ -853,6 +878,16 @@ def add_web_user_context(view_func):
             if not request.session.get('hp_visit_last') == today_str:
                 award_hero_points(request.web_user.id, 'daily_visit', ref_id=today_str)
                 request.session['hp_visit_last'] = today_str
+            # The navigation shell previously repeated community and connected
+            # server lookups on every page. Cache only display-safe navigation
+            # metadata, with a user-scoped key and a deliberately short TTL.
+            _navigation_cache_key = (
+                f'questlog:web-user-navigation:v1:{request.web_user.id}'
+            )
+            if _apply_cached_web_user_navigation(
+                request.web_user, cache.get(_navigation_cache_key)
+            ):
+                return view_func(request, *args, **kwargs)
             # Community owner check for sidebar Community Admin section
             try:
                 from sqlalchemy import text as sa_text
@@ -1077,6 +1112,15 @@ def add_web_user_context(view_func):
             except Exception:
                 request.web_user.owned_discord_guilds = []
                 request.web_user.member_discord_guilds = []
+
+            cache.set(
+                _navigation_cache_key,
+                {
+                    attribute: getattr(request.web_user, attribute, None)
+                    for attribute in _WEB_USER_NAV_CACHE_ATTRIBUTES
+                },
+                _WEB_USER_NAV_CACHE_TTL_SECONDS,
+            )
 
         return view_func(request, *args, **kwargs)
     return wrapper
@@ -2639,6 +2683,12 @@ def serialize_user_brief(user):
         'username': user.username,
         'display_name': user.display_name or user.username,
         'avatar_url': user.avatar_url or user.steam_avatar,
+        'avatar_identity': {
+            'border': getattr(user, 'profile_avatar_border', None),
+            'glow': getattr(user, 'profile_avatar_glow', None),
+            'border_width': getattr(user, 'profile_avatar_border_width', None),
+            'glow_strength': getattr(user, 'profile_avatar_glow_strength', None),
+        } if getattr(user, 'profile_avatar_border', None) else None,
         'is_banned': user.is_banned,
         'is_vip': bool(user.is_vip),
         'is_ffxiv_member': bool(getattr(user, 'is_ffxiv_member', False)),

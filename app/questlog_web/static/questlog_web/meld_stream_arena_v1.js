@@ -380,7 +380,7 @@
     const valueLabel = String(action.value_label || payload.value_label || "").trim().slice(0, 80);
     const layer = document.createElement("div");
     layer.className = `ql-reward-effect ql-effect-${effectName} ql-rarity-${rarityClass} ql-layout-${config.rewardLayout} ql-anchor-${config.rewardAnchor} ql-orientation-${config.rewardOrientation}`;
-    layer.style.setProperty("--ql-duration", `${duration}ms`);
+    window.cspSetStyle(layer, "--ql-duration", `${duration}ms`);
     layer.setAttribute("role", "status");
     layer.setAttribute("aria-label", `${displayName} ${invocationVerb} ${abilityName}`);
     const stage = document.createElement("div");
@@ -451,12 +451,12 @@
     const spec = particleSpecs[effectName] || particleSpecs.emberwake;
     for (let index = 0; index < spec.count; index += 1) {
       const particle = makeSpan(`ql-reward-particle ql-particle-${spec.motion}`, spec.glyphs[index % spec.glyphs.length]);
-      particle.style.setProperty("--x", `${(index * 37 + 11) % 100}%`);
-      particle.style.setProperty("--y", `${8 + ((index * 29) % 62)}%`);
-      particle.style.setProperty("--delay", `${(index % 11) * -0.47}s`);
-      particle.style.setProperty("--travel", `${3.6 + (index % 7) * 0.48}s`);
-      particle.style.setProperty("--size", `${12 + (index % 5) * 5}px`);
-      particle.style.setProperty("--drift", `${-18 + ((index * 13) % 42)}vw`);
+      window.cspSetStyle(particle, "--x", `${(index * 37 + 11) % 100}%`);
+      window.cspSetStyle(particle, "--y", `${8 + ((index * 29) % 62)}%`);
+      window.cspSetStyle(particle, "--delay", `${(index % 11) * -0.47}s`);
+      window.cspSetStyle(particle, "--travel", `${3.6 + (index % 7) * 0.48}s`);
+      window.cspSetStyle(particle, "--size", `${12 + (index % 5) * 5}px`);
+      window.cspSetStyle(particle, "--drift", `${-18 + ((index * 13) % 42)}vw`);
       stage.appendChild(particle);
     }
     document.body.appendChild(layer);
@@ -511,7 +511,7 @@
     const actionName = String(payload.action_name || "THE NIGHTMARE STIRS").trim().slice(0, 100) || "THE NIGHTMARE STIRS";
     const layer = document.createElement("div");
     layer.className = `ql-horror-effect ql-horror-effect-${effect}`;
-    layer.style.setProperty("--ql-duration", `${duration}ms`);
+    window.cspSetStyle(layer, "--ql-duration", `${duration}ms`);
     layer.setAttribute("role", "status");
     layer.setAttribute("aria-label", `${displayName} triggered ${actionName}`);
     const flash = document.createElement("div");
@@ -611,8 +611,8 @@
     const currentHp = Math.max(0, Number(current || 0));
     const percent = Math.max(0, Math.min(100, (currentHp / maxHp) * 100));
     if (hpText) hpText.textContent = `${currentHp} / ${maxHp}`;
-    if (hpFill) hpFill.style.width = `${percent}%`;
-    if (hpLag) hpLag.style.width = `${percent}%`;
+    if (hpFill) window.cspSetStyle(hpFill, "width", `${percent}%`);
+    if (hpLag) window.cspSetStyle(hpLag, "width", `${percent}%`);
   }
 
   function startClock(expiresAt) {

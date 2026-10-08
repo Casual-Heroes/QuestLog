@@ -4,8 +4,10 @@ import time
 import asyncio
 import logging
 import re
+import hashlib
 
-from django.http import JsonResponse
+from django.core.cache import cache
+from django.http import JsonResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
@@ -15,7 +17,12 @@ from app.utils.secure_http import steam_api_get
 from sqlalchemy import text, or_, func
 from .models import PlatformType, WebUserGame, WebUser, WebNotification, WebCommunity, WebSteamAchievement, WebSteamAchievementShowcase, WebFollow
 from .helpers import web_login_required, add_web_user_context, api_login_required, safe_int
-from .game_artwork import normalize_game_artwork_url, steam_portrait_url
+from .game_artwork import (
+    _IGDB_CACHE_MAX_AGE,
+    cache_igdb_artwork,
+    normalize_game_artwork_url,
+    steam_portrait_url,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -1243,6 +1250,33 @@ _cover_fallback_cache = {}  # simple in-memory cache: name -> url
 _GENERIC_COVER_FALLBACK = (
     '/static/questlog_web/img/game-cover-placeholder.svg'
 )
+_COVER_LOOKUP_CACHE_SECONDS = 60 * 60 * 24 * 30
+_COVER_MISS_CACHE_SECONDS = 60 * 15
+
+
+def _cover_lookup_cache_key(name, steam_app_id=None):
+    identity = f'{str(name or "").strip().casefold()}:{steam_app_id or ""}'
+    digest = hashlib.sha256(identity.encode('utf-8')).hexdigest()
+    return f'questlog:igdb-cover:v1:{digest}'
+
+
+def _cover_redirect(url, *, max_age):
+    response = HttpResponseRedirect(url or _GENERIC_COVER_FALLBACK)
+    response['Cache-Control'] = f'public, max-age={max_age}'
+    return response
+
+
+@ratelimit(key='ip', rate='240/h', method='GET', block=True)
+@require_http_methods(["GET"])
+def api_igdb_artwork(request, variant, image_id, extension):
+    """Cache a constrained IGDB image once, then use QuestLog media storage."""
+    local_url = cache_igdb_artwork(variant, image_id, extension)
+    response = HttpResponseRedirect(local_url or _GENERIC_COVER_FALLBACK)
+    response['Cache-Control'] = (
+        f'public, max-age={_IGDB_CACHE_MAX_AGE}, immutable'
+        if local_url else 'public, max-age=300'
+    )
+    return response
 
 
 def _cover_search_names(name):
@@ -1294,7 +1328,6 @@ def api_cover_fallback(request):
     Called by the frontend when a stored cover URL 404s.
     Fetches from IGDB, caches in memory, updates the DB row, returns redirect to cover URL.
     """
-    from django.http import HttpResponseRedirect
     name = (request.GET.get('name') or '').strip()[:200]
     steam_app_id = safe_int(request.GET.get('sid'), None)
     if not name:
@@ -1303,9 +1336,26 @@ def api_cover_fallback(request):
     cache_key = f'{name.casefold()}:{steam_app_id or ""}'
     if cache_key in _cover_fallback_cache:
         url = _cover_fallback_cache[cache_key]
-        if url:
-            return HttpResponseRedirect(url)
-        return HttpResponseRedirect(_GENERIC_COVER_FALLBACK)
+        return _cover_redirect(
+            url,
+            max_age=(
+                _COVER_LOOKUP_CACHE_SECONDS
+                if url else _COVER_MISS_CACHE_SECONDS
+            ),
+        )
+
+    persistent_key = _cover_lookup_cache_key(name, steam_app_id)
+    persistent_result = cache.get(persistent_key)
+    if isinstance(persistent_result, dict) and 'url' in persistent_result:
+        url = persistent_result.get('url') or None
+        _cover_fallback_cache[cache_key] = url
+        return _cover_redirect(
+            url,
+            max_age=(
+                _COVER_LOOKUP_CACHE_SECONDS
+                if url else _COVER_MISS_CACHE_SECONDS
+            ),
+        )
 
     url = None
     try:
@@ -1330,6 +1380,11 @@ def api_cover_fallback(request):
         pass
 
     _cover_fallback_cache[cache_key] = url
+    cache.set(
+        persistent_key,
+        {'url': url or ''},
+        _COVER_LOOKUP_CACHE_SECONDS if url else _COVER_MISS_CACHE_SECONDS,
+    )
 
     if url:
         # Backfill the DB so this game won't need a proxy call next time
@@ -1341,9 +1396,9 @@ def api_cover_fallback(request):
                 db.commit()
         except Exception:
             pass
-        return HttpResponseRedirect(url)
+        return _cover_redirect(url, max_age=_COVER_LOOKUP_CACHE_SECONDS)
 
-    return HttpResponseRedirect(_GENERIC_COVER_FALLBACK)
+    return _cover_redirect('', max_age=_COVER_MISS_CACHE_SECONDS)
 
 
 def _emit_ticker(user_id, name, status, steam_app_id):
