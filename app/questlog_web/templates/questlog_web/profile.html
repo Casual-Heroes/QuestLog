@@ -1,18 +1,19 @@
 {% extends "questlog_web/base_web.html" %}
-{% load static %}
+{% load static profile_identity %}
 
 {% block title %}My Profile - QuestLog{% endblock %}
 
 {% block web_content %}
 {% include "questlog_web/partials/profile_mobile_styles.html" %}
 {% include "questlog_web/partials/connected_account_styles.html" %}
+{% include "questlog_web/partials/profile_theme.html" with profile_subject=web_user %}
 <!-- csp-static-style-migration -->
 <style nonce="{{ request.csp_nonce }}">
 [data-csp-style-5225e5b7d763] { width:0% }
 [data-csp-style-a13003aa01d9] { height:4.5rem }
 </style>
 
-<div x-data="{ tab: window.location.hash === '#library' ? 'library' : window.location.hash === '#connected' ? 'connected' : window.location.hash === '#edit' ? 'edit' : window.location.hash === '#content' ? 'content' : window.location.hash === '#achievements' ? 'achievements' : window.location.hash === '#dev' ? 'dev' : 'overview' }" class="ql-profile-page max-w-4xl mx-auto px-4 pb-10">
+<div id="profile-page" class="ql-profile-page ql-custom-profile max-w-4xl mx-auto px-4 pb-10">
 
   <!-- ── Profile Header ─────────────────────────────────────────── -->
   <!-- Banner -->
@@ -28,9 +29,10 @@
       <!-- Avatar -->
       {% if web_user.avatar_url %}
       <img src="{{ web_user.avatar_url }}" alt="{{ web_user.username }}"
+           {% profile_avatar_attrs web_user %}
            class="ql-profile-avatar w-20 h-20 rounded-xl object-cover ring-4 {% if web_user.is_live %}ring-rose-500 shadow-[0_0_14px_#f43f5e]{% elif web_user.show_playing_status and web_user.current_game %}ring-cyan-400 shadow-[0_0_14px_#22d3ee]{% else %}ring-neutral-900{% endif %} flex-shrink-0">
       {% else %}
-      <div class="ql-profile-avatar w-20 h-20 rounded-xl ring-4 {% if web_user.is_live %}ring-rose-500 shadow-[0_0_14px_#f43f5e]{% elif web_user.show_playing_status and web_user.current_game %}ring-cyan-400 shadow-[0_0_14px_#22d3ee]{% else %}ring-neutral-900{% endif %} flex-shrink-0 bg-indigo-600 flex items-center justify-center">
+      <div {% profile_avatar_attrs web_user %} class="ql-profile-avatar w-20 h-20 rounded-xl ring-4 {% if web_user.is_live %}ring-rose-500 shadow-[0_0_14px_#f43f5e]{% elif web_user.show_playing_status and web_user.current_game %}ring-cyan-400 shadow-[0_0_14px_#22d3ee]{% else %}ring-neutral-900{% endif %} flex-shrink-0 bg-indigo-600 flex items-center justify-center">
         <span class="text-2xl font-bold text-white">{{ web_user.username|slice:":2"|upper }}</span>
       </div>
       {% endif %}
@@ -78,35 +80,28 @@
   </div>
 
   <!-- Tab bar -->
-  <div class="ql-profile-tabs flex gap-1 mb-5 overflow-x-auto bg-neutral-900/50 border border-neutral-800 rounded-xl p-1">
-    <button @click="tab='overview'; history.replaceState(null,'',location.pathname)"
-            :class="tab==='overview' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
-            class="flex-1 py-2 rounded-lg text-sm font-semibold transition">
+  <div class="ql-profile-tabs flex gap-1 mb-5 overflow-x-auto bg-neutral-900/50 border border-neutral-800 rounded-xl p-1" role="tablist" aria-label="Profile sections">
+    <button type="button" data-profile-tab="overview" role="tab" aria-controls="profile-panel-overview" aria-selected="true"
+            class="flex-1 py-2 rounded-lg text-sm font-semibold transition bg-white text-neutral-900">
       <i class="fas fa-user mr-1.5"></i>Overview</button>
-    <button @click="tab='edit'; history.replaceState(null,'',location.pathname+'#edit')"
-            :class="tab==='edit' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
-            class="flex-1 py-2 rounded-lg text-sm font-semibold transition">
+    <button type="button" data-profile-tab="edit" role="tab" aria-controls="profile-panel-edit" aria-selected="false" tabindex="-1"
+            class="flex-1 py-2 rounded-lg text-sm font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-edit mr-1.5"></i>Edit</button>
-    <button @click="tab='library'; history.replaceState(null,'',location.pathname+'#library')"
-            :class="tab==='library' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
-            class="flex-1 py-2 rounded-lg text-sm font-semibold transition">
+    <button type="button" data-profile-tab="library" role="tab" aria-controls="profile-panel-library" aria-selected="false" tabindex="-1"
+            class="flex-1 py-2 rounded-lg text-sm font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-layer-group mr-1.5"></i>Library</button>
-    <button @click="tab='connected'; history.replaceState(null,'',location.pathname+'#connected')"
-            :class="tab==='connected' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
-            class="flex-1 min-w-24 py-2 rounded-lg text-sm font-semibold transition">
+    <button type="button" data-profile-tab="connected" role="tab" aria-controls="profile-panel-connected" aria-selected="false" tabindex="-1"
+            class="flex-1 min-w-24 py-2 rounded-lg text-sm font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-link mr-1.5"></i>Connected</button>
-    <button @click="tab='content'; history.replaceState(null,'',location.pathname+'#content')"
-            :class="tab==='content' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
-            class="flex-1 min-w-24 py-2 rounded-lg text-sm font-semibold transition">
+    <button type="button" data-profile-tab="content" role="tab" aria-controls="profile-panel-content" aria-selected="false" tabindex="-1"
+            class="flex-1 min-w-24 py-2 rounded-lg text-sm font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-folder-open mr-1.5"></i>My Content</button>
-    <button @click="tab='achievements'; history.replaceState(null,'',location.pathname+'#achievements')"
-            :class="tab==='achievements' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
-            class="flex-1 py-2 rounded-lg text-sm font-semibold transition">
+    <button type="button" data-profile-tab="achievements" role="tab" aria-controls="profile-panel-achievements" aria-selected="false" tabindex="-1"
+            class="flex-1 py-2 rounded-lg text-sm font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-trophy mr-1.5"></i>Achievements</button>
     {% if indie_games or indie_pending %}
-    <button @click="tab='dev'; history.replaceState(null,'',location.pathname+'#dev')"
-            :class="tab==='dev' ? 'bg-white text-neutral-900' : 'text-gray-400 hover:text-white'"
-            class="flex-1 py-2 rounded-lg text-sm font-semibold transition">
+    <button type="button" data-profile-tab="dev" role="tab" aria-controls="profile-panel-dev" aria-selected="false" tabindex="-1"
+            class="flex-1 py-2 rounded-lg text-sm font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-rocket mr-1.5"></i>Dev</button>
     {% endif %}
   </div>
@@ -114,7 +109,7 @@
   <!-- ══════════════════════════════════════════════════════════════ -->
   <!-- OVERVIEW TAB                                                   -->
   <!-- ══════════════════════════════════════════════════════════════ -->
-  <div x-show="tab==='overview'" class="space-y-5">
+  <div id="profile-panel-overview" data-profile-panel="overview" role="tabpanel" class="space-y-5">
 
     <!-- XP bar -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-5">
@@ -171,7 +166,7 @@
       </div>
       {% endif %}
       {% if not web_user.bio and not playstyle_list and not gaming_platforms_list and not favorite_genres_list %}
-      <p class="text-gray-600 text-sm italic">Nothing here yet. <button @click="tab='edit'" class="text-indigo-400 hover:underline">Edit your profile</button></p>
+      <p class="text-gray-600 text-sm italic">Nothing here yet. <button type="button" data-profile-tab-target="edit" class="text-indigo-400 hover:underline">Edit your profile</button></p>
       {% endif %}
     </div>
 
@@ -191,7 +186,7 @@
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-5">
       <div class="flex items-center justify-between mb-3">
         <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider"><i class="fas fa-link text-indigo-400 mr-1"></i>Connected Accounts</h3>
-        <button @click="tab='connected'; history.replaceState(null,'',location.pathname+'#connected')"
+        <button type="button" data-profile-tab-target="connected"
                 class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg transition">Manage</button>
       </div>
       <div class="ql-profile-links flex flex-wrap gap-2">
@@ -200,7 +195,7 @@
           {% if account.icon_class %}<i class="{{ account.icon_class }}"></i>{% else %}<strong>{{ account.icon_text }}</strong>{% endif %}{{ account.name }}
         </span>
         {% empty %}
-        <p class="text-gray-600 text-xs">No accounts connected yet. <button @click="tab='connected'" class="text-indigo-400 hover:underline">Connect one</button></p>
+        <p class="text-gray-600 text-xs">No accounts connected yet. <button type="button" data-profile-tab-target="connected" class="text-indigo-400 hover:underline">Connect one</button></p>
         {% endfor %}
       </div>
     </div>
@@ -231,7 +226,7 @@
   <!-- ══════════════════════════════════════════════════════════════ -->
   <!-- EDIT PROFILE TAB                                               -->
   <!-- ══════════════════════════════════════════════════════════════ -->
-  <div x-show="tab==='edit'" class="space-y-5">
+  <div id="profile-panel-edit" data-profile-panel="edit" role="tabpanel" class="space-y-5 hidden">
 
     <!-- Identity -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
@@ -312,6 +307,65 @@
       </div>
     </div>
 
+    <!-- Profile Studio -->
+    <div class="bg-neutral-900/50 rounded-lg border border-violet-500/25 p-6">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div><p class="text-[10px] font-black uppercase tracking-[.16em] text-violet-300">Free for everyone</p><h2 class="mt-1 text-lg font-black text-white"><i class="fas fa-palette mr-2 text-violet-400"></i>Profile Studio</h2><p class="mt-1 text-xs leading-5 text-gray-500">Animated avatars and banners, custom colors, framing, typography, effects, density, and public-section controls. No subscription required.</p></div>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <span id="ps-save-status" class="text-[11px] text-gray-500" aria-live="polite">Changes save automatically</span>
+          <a href="/u/{{ web_user.username }}/" target="_blank" rel="noopener" class="rounded-lg border border-violet-500/40 px-3 py-2 text-xs font-bold text-violet-300 hover:bg-violet-500/10">View public profile</a>
+          <button type="button" data-csp-click="resetProfileStudio()" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-300 hover:bg-neutral-800">Reset defaults</button>
+        </div>
+      </div>
+
+      <div class="mt-5 grid gap-4 md:grid-cols-2">
+        <label class="block"><span class="mb-1 block text-xs text-gray-400">Theme preset</span><select id="ps-theme" data-profile-style="theme" class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white"><option value="custom">Custom</option>{% for key, preset in profile_theme_presets.items %}<option value="{{ key }}"{% if profile_style.theme == key %} selected{% endif %}>{{ preset.label }}</option>{% endfor %}</select></label>
+        <label class="block"><span class="mb-1 block text-xs text-gray-400">Typography</span><select id="ps-font" data-profile-style="font" class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white"><option value="system">QuestLog</option><option value="rounded">Rounded</option><option value="serif">Storybook serif</option><option value="mono">Terminal mono</option></select></label>
+      </div>
+
+      <p class="mt-5 text-xs font-black uppercase tracking-wider text-gray-500">Profile colors</p>
+      <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <label class="text-xs text-gray-400">Accent<input id="ps-accent" data-profile-style="accent" type="color" value="{{ profile_style.accent }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
+        <label class="text-xs text-gray-400">Secondary<input id="ps-secondary" data-profile-style="secondary" type="color" value="{{ profile_style.secondary }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
+        <label class="text-xs text-gray-400">Background<input id="ps-page_background" data-profile-style="page_background" type="color" value="{{ profile_style.page_background }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
+        <label class="text-xs text-gray-400">Cards<input id="ps-surface" data-profile-style="surface" type="color" value="{{ profile_style.surface }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
+        <label class="text-xs text-gray-400">Main text<input id="ps-text" data-profile-style="text" type="color" value="{{ profile_style.text }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
+        <label class="text-xs text-gray-400">Muted text<input id="ps-muted" data-profile-style="muted" type="color" value="{{ profile_style.muted }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
+        <label class="text-xs text-gray-400">Avatar border<input id="ps-avatar_border" data-profile-style="avatar_border" type="color" value="{{ profile_style.avatar_border }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
+        <label class="text-xs text-gray-400">Avatar glow<input id="ps-avatar_glow" data-profile-style="avatar_glow" type="color" value="{{ profile_style.avatar_glow }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
+        <label class="text-xs text-gray-400">Avatar background<input id="ps-avatar_background" data-profile-style="avatar_background" type="color" value="{{ profile_style.avatar_background }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
+      </div>
+
+      <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <label class="block"><span class="mb-1 block text-xs text-gray-400">Avatar shape</span><select id="ps-avatar_shape" data-profile-style="avatar_shape" class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white"><option value="square">Square</option><option value="rounded">Rounded</option><option value="squircle">Squircle</option><option value="circle">Circle</option></select></label>
+        <label class="block"><span class="mb-1 block text-xs text-gray-400">Page background</span><select id="ps-background_style" data-profile-style="background_style" class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white"><option value="solid">Solid color</option><option value="gradient">Accent gradient</option><option value="banner">Banner backdrop</option></select></label>
+        <label class="block"><span class="mb-1 block text-xs text-gray-400">Background effect</span><select id="ps-effect" data-profile-style="effect" class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white"><option value="none">None</option><option value="glow">Ambient glow</option><option value="grid">Grid</option><option value="stars">Stars</option></select></label>
+        <label class="block"><span class="mb-1 block text-xs text-gray-400">Card opacity</span><input id="ps-card_opacity" data-profile-style="card_opacity" type="range" min="55" max="100" value="{{ profile_style.card_opacity }}" class="w-full accent-violet-500"><span class="profile-range-value text-[10px] text-gray-600"></span></label>
+      </div>
+
+      <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <label class="block text-xs text-gray-400">Avatar size<input id="ps-avatar_size" data-profile-style="avatar_size" type="range" min="64" max="128" value="{{ profile_style.avatar_size }}" class="mt-2 w-full accent-violet-500"><span class="profile-range-value text-[10px] text-gray-600"></span></label>
+        <label class="block text-xs text-gray-400">Border width<input id="ps-avatar_border_width" data-profile-style="avatar_border_width" type="range" min="0" max="8" value="{{ profile_style.avatar_border_width }}" class="mt-2 w-full accent-violet-500"><span class="profile-range-value text-[10px] text-gray-600"></span></label>
+        <label class="block text-xs text-gray-400">Glow strength<input id="ps-avatar_glow_strength" data-profile-style="avatar_glow_strength" type="range" min="0" max="32" value="{{ profile_style.avatar_glow_strength }}" class="mt-2 w-full accent-violet-500"><span class="profile-range-value text-[10px] text-gray-600"></span></label>
+        <label class="block text-xs text-gray-400">Card corners<input id="ps-card_radius" data-profile-style="card_radius" type="range" min="0" max="28" value="{{ profile_style.card_radius }}" class="mt-2 w-full accent-violet-500"><span class="profile-range-value text-[10px] text-gray-600"></span></label>
+        <label class="block text-xs text-gray-400">Banner height<input id="ps-banner_height" data-profile-style="banner_height" type="range" min="112" max="320" value="{{ profile_style.banner_height }}" class="mt-2 w-full accent-violet-500"><span class="profile-range-value text-[10px] text-gray-600"></span></label>
+        <label class="block text-xs text-gray-400">Banner focus<input id="ps-banner_position" data-profile-style="banner_position" type="range" min="0" max="100" value="{{ profile_style.banner_position }}" class="mt-2 w-full accent-violet-500"><span class="profile-range-value text-[10px] text-gray-600"></span></label>
+        <label class="block text-xs text-gray-400">Banner darkening<input id="ps-banner_overlay" data-profile-style="banner_overlay" type="range" min="0" max="80" value="{{ profile_style.banner_overlay }}" class="mt-2 w-full accent-violet-500"><span class="profile-range-value text-[10px] text-gray-600"></span></label>
+        <label class="block text-xs text-gray-400">Banner blur<input id="ps-banner_blur" data-profile-style="banner_blur" type="range" min="0" max="12" value="{{ profile_style.banner_blur }}" class="mt-2 w-full accent-violet-500"><span class="profile-range-value text-[10px] text-gray-600"></span></label>
+      </div>
+
+      <div class="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <label class="flex items-center gap-2 rounded-lg bg-black/20 p-3 text-xs text-gray-300"><input id="ps-motion" data-profile-style="motion" type="checkbox" {% if profile_style.motion %}checked{% endif %} class="accent-violet-500">Profile motion</label>
+        <label class="flex items-center gap-2 rounded-lg bg-black/20 p-3 text-xs text-gray-300"><input id="ps-compact" data-profile-style="compact" type="checkbox" {% if profile_style.compact %}checked{% endif %} class="accent-violet-500">Compact cards</label>
+        <label class="flex items-center gap-2 rounded-lg bg-black/20 p-3 text-xs text-gray-300"><input id="ps-show_stats" data-profile-style="show_stats" type="checkbox" {% if profile_style.show_stats %}checked{% endif %} class="accent-violet-500">Show profile stats</label>
+        <label class="flex items-center gap-2 rounded-lg bg-black/20 p-3 text-xs text-gray-300"><input id="ps-show_hero_points" data-profile-style="show_hero_points" type="checkbox" {% if profile_style.show_hero_points %}checked{% endif %} class="accent-violet-500">Show Hero Points</label>
+        <label class="flex items-center gap-2 rounded-lg bg-black/20 p-3 text-xs text-gray-300"><input id="ps-show_legacy" data-profile-style="show_legacy" type="checkbox" {% if profile_style.show_legacy %}checked{% endif %} class="accent-violet-500">Show Legacy rank</label>
+        <label class="flex items-center gap-2 rounded-lg bg-black/20 p-3 text-xs text-gray-300"><input id="ps-show_activity" data-profile-style="show_activity" type="checkbox" {% if profile_style.show_activity %}checked{% endif %} class="accent-violet-500">Show activity tab</label>
+        <label class="flex items-center gap-2 rounded-lg bg-black/20 p-3 text-xs text-gray-300"><input id="ps-show_library" data-profile-style="show_library" type="checkbox" {% if profile_style.show_library %}checked{% endif %} class="accent-violet-500">Show library tab</label>
+        <label class="flex items-center gap-2 rounded-lg bg-black/20 p-3 text-xs text-gray-300"><input id="ps-show_achievements" data-profile-style="show_achievements" type="checkbox" {% if profile_style.show_achievements %}checked{% endif %} class="accent-violet-500">Show achievements tab</label>
+      </div>
+    </div>
+
     <!-- About -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
       <h2 class="text-base font-semibold text-white mb-4"><i class="fas fa-comment text-green-400 mr-2"></i>About</h2>
@@ -347,7 +401,7 @@
         <div class="flex-1">
           <h2 class="text-base font-semibold text-white mb-1">Game Library</h2>
           <p class="text-gray-400 text-xs mb-3">Your game library is your master list. Add games, set status (Playing, Backlog, Play Together), and they appear as quick-pick pills when you create an LFG group.</p>
-          <button @click="tab='library'; history.replaceState(null,'',location.pathname+'#library')"
+          <button type="button" data-profile-tab-target="library"
                   class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg transition">
             <i class="fas fa-book mr-1"></i>Manage Library
           </button>
@@ -545,14 +599,14 @@
   <!-- ══════════════════════════════════════════════════════════════ -->
   <!-- LIBRARY TAB                                                     -->
   <!-- ══════════════════════════════════════════════════════════════ -->
-  <div x-show="tab==='library'">
+  <div id="profile-panel-library" data-profile-panel="library" role="tabpanel" class="hidden">
     {% include "questlog_web/partials/library_content.html" %}
   </div><!-- /library -->
 
   <!-- ══════════════════════════════════════════════════════════════ -->
   <!-- CONNECTED TAB                                                   -->
   <!-- ══════════════════════════════════════════════════════════════ -->
-  <div x-show="tab==='connected'" class="space-y-5">
+  <div id="profile-panel-connected" data-profile-panel="connected" role="tabpanel" class="space-y-5 hidden">
 
     <!-- Connected Accounts -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-5">
@@ -899,11 +953,11 @@
   <!-- ══════════════════════════════════════════════════════════════ -->
   <!-- ACHIEVEMENTS TAB                                               -->
   <!-- ══════════════════════════════════════════════════════════════ -->
-  <div x-show="tab==='content'" class="space-y-5">
+  <div id="profile-panel-content" data-profile-panel="content" role="tabpanel" class="space-y-5 hidden">
     {% include "questlog_web/partials/profile_activity.html" with activity_prefix="owner-profile-activity" manage_mode=True %}
   </div>
 
-  <div x-show="tab==='achievements'" class="space-y-5">
+  <div id="profile-panel-achievements" data-profile-panel="achievements" role="tabpanel" class="space-y-5 hidden">
 
     <!-- Site Achievements -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-5">
@@ -1089,7 +1143,7 @@
 
   {% if indie_games or indie_pending %}
   <!-- DEV TAB -->
-  <div x-show="tab==='dev'" class="space-y-5">
+  <div id="profile-panel-dev" data-profile-panel="dev" role="tabpanel" class="space-y-5 hidden">
 
     <!-- Live games -->
     {% for game in indie_games %}
@@ -1245,7 +1299,7 @@
   </div>
   {% endif %}
 
-</div><!-- /x-data -->
+</div><!-- /profile-page -->
 
 <!-- Delete modal -->
 <div id="deleteModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
@@ -1277,9 +1331,55 @@
 {{ playstyle_list|default:"[]"|json_script:"profile-playstyle-data" }}
 {{ gaming_platforms_list|default:"[]"|json_script:"profile-platforms-data" }}
 {{ favorite_genres_list|default:"[]"|json_script:"profile-genres-data" }}
+{{ profile_style|json_script:"profile-style-data" }}
+{{ profile_style_defaults|json_script:"profile-style-defaults" }}
+{{ profile_theme_presets|json_script:"profile-theme-presets" }}
 {% include "questlog/partials/custom_select.html" %}
 <script nonce="{{ request.csp_nonce }}">
 (function() {
+  // Profile navigation must not depend on Alpine expressions. The site uses
+  // Alpine's CSP build, and an unsupported expression must never blank every
+  // profile panel again. Overview is visible in the HTML as a no-JS fallback.
+  const profileTabs = Array.from(document.querySelectorAll('[data-profile-tab]'));
+  const profilePanels = Array.from(document.querySelectorAll('[data-profile-panel]'));
+
+  function profileTabFromHash() {
+    const requested = window.location.hash.replace(/^#/, '');
+    return profilePanels.some((panel) => panel.dataset.profilePanel === requested)
+      ? requested
+      : 'overview';
+  }
+
+  function showProfileTab(tabName, updateUrl) {
+    profileTabs.forEach((button) => {
+      const isActive = button.dataset.profileTab === tabName;
+      button.classList.toggle('bg-white', isActive);
+      button.classList.toggle('text-neutral-900', isActive);
+      button.classList.toggle('text-gray-400', !isActive);
+      button.classList.toggle('hover:text-white', !isActive);
+      button.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      button.tabIndex = isActive ? 0 : -1;
+    });
+    profilePanels.forEach((panel) => {
+      panel.classList.toggle('hidden', panel.dataset.profilePanel !== tabName);
+    });
+    if (updateUrl) {
+      const nextUrl = tabName === 'overview'
+        ? window.location.pathname + window.location.search
+        : window.location.pathname + window.location.search + '#' + tabName;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }
+
+  profileTabs.forEach((button) => {
+    button.addEventListener('click', () => showProfileTab(button.dataset.profileTab, true));
+  });
+  document.querySelectorAll('[data-profile-tab-target]').forEach((button) => {
+    button.addEventListener('click', () => showProfileTab(button.dataset.profileTabTarget, true));
+  });
+  window.addEventListener('hashchange', () => showProfileTab(profileTabFromHash(), false));
+  showProfileTab(profileTabFromHash(), false);
+
   // ── XP bar ────────────────────────────────────────────────────
   const currentXp  = {{ web_user.web_xp|default:0 }};
   const currentLvl = {{ web_user.web_level|default:1 }};
@@ -1414,6 +1514,155 @@
     multiSelect:  true,
   });
 
+  // ── Free Profile Studio ──────────────────────────────────────
+  const profileStyleInitial = JSON.parse(document.getElementById('profile-style-data').textContent);
+  const profileStyleDefaults = JSON.parse(document.getElementById('profile-style-defaults').textContent);
+  const profileThemePresets = JSON.parse(document.getElementById('profile-theme-presets').textContent);
+  const profileStyleInputs = Array.from(document.querySelectorAll('[data-profile-style]'));
+  let profileStyleSaveTimer = null;
+  let profileStyleSaveSequence = 0;
+
+  function scheduleProfileStudioSave() {
+    const status = document.getElementById('ps-save-status');
+    if (status) status.textContent = 'Saving appearance...';
+    if (profileStyleSaveTimer) clearTimeout(profileStyleSaveTimer);
+    profileStyleSaveTimer = setTimeout(saveProfileStudioAppearance, 650);
+  }
+
+  async function saveProfileStudioAppearance() {
+    const status = document.getElementById('ps-save-status');
+    const sequence = ++profileStyleSaveSequence;
+    try {
+      const response = await csrfFetch('/api/profile/update/', {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({profile_customization: collectProfileStudioValues()}),
+      });
+      const data = await response.json();
+      if (sequence !== profileStyleSaveSequence) return;
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to save appearance');
+      if (status) status.textContent = 'Saved - live on your public profile';
+    } catch (error) {
+      if (sequence === profileStyleSaveSequence && status) {
+        status.textContent = 'Appearance was not saved - try again';
+      }
+    }
+  }
+
+  function setProfileStudioValues(config) {
+    profileStyleInputs.forEach((input) => {
+      const key = input.dataset.profileStyle;
+      if (!(key in config)) return;
+      if (input.type === 'checkbox') input.checked = config[key] === true;
+      else input.value = config[key];
+      const value = input.parentElement.querySelector('.profile-range-value');
+      if (value) value.textContent = input.value + (
+        key.includes('opacity') || key.includes('position') || key.includes('overlay') ? '%' : ''
+      );
+    });
+  }
+
+  function collectProfileStudioValues() {
+    const config = {};
+    profileStyleInputs.forEach((input) => {
+      const key = input.dataset.profileStyle;
+      config[key] = input.type === 'checkbox' ? input.checked
+        : input.type === 'range' ? Number(input.value)
+        : input.value;
+    });
+    return config;
+  }
+
+  function avatarRadius(shape) {
+    return shape === 'circle' ? '9999px' : shape === 'square' ? '0'
+      : shape === 'rounded' ? '8px' : '22%';
+  }
+
+  function previewProfileStudio() {
+    const config = collectProfileStudioValues();
+    const root = document.getElementById('profile-page');
+    cspSetStyle(root, '--ql-profile-accent', config.accent);
+    cspSetStyle(root, '--ql-profile-secondary', config.secondary);
+    cspSetStyle(root, '--ql-profile-bg', config.page_background);
+    cspSetStyle(root, '--ql-profile-surface', config.surface);
+    cspSetStyle(root, '--ql-profile-text', config.text);
+    cspSetStyle(root, '--ql-profile-muted', config.muted);
+    cspSetStyle(root, '--ql-profile-radius', config.card_radius + 'px');
+    cspSetStyle(root, 'background', config.page_background);
+    document.querySelectorAll(
+      '#profile-page .ql-profile-card, '
+      + '#profile-page [class~="bg-neutral-900/50"], '
+      + '#profile-page [class~="bg-neutral-900/80"], '
+      + '#profile-page label[class~="bg-black/20"], '
+      + '#profile-page .custom-select-trigger, '
+      + '#profile-page .custom-select-dropdown, '
+      + '#profile-page .custom-select-options, '
+      + '#profile-page .custom-select-search'
+    ).forEach((surface) => {
+      cspSetStyle(surface, 'background', config.surface);
+      cspSetStyle(surface, 'borderColor', config.accent);
+      cspSetStyle(surface, 'color', config.text);
+    });
+    document.querySelectorAll(
+      '#profile-page .custom-select-label, '
+      + '#profile-page .custom-select-option, '
+      + '#profile-page .custom-select-option span'
+    ).forEach((text) => cspSetStyle(text, 'color', config.text));
+    document.querySelectorAll(
+      '#profile-page input:not([type="color"]):not([type="range"]):not([type="checkbox"]):not([type="file"]):not([type="hidden"]), '
+      + '#profile-page textarea, #profile-page select'
+    ).forEach((control) => {
+      cspSetStyle(control, 'background', config.surface);
+      cspSetStyle(control, 'color', config.text);
+      cspSetStyle(control, 'borderColor', config.accent);
+    });
+    document.querySelectorAll('.ql-profile-avatar').forEach((avatar) => {
+      cspSetStyle(avatar, 'width', config.avatar_size + 'px');
+      cspSetStyle(avatar, 'height', config.avatar_size + 'px');
+      cspSetStyle(avatar, 'border', config.avatar_border_width + 'px solid ' + config.avatar_border);
+      cspSetStyle(avatar, 'borderRadius', avatarRadius(config.avatar_shape));
+      cspSetStyle(avatar, 'boxShadow', '0 0 ' + config.avatar_glow_strength + 'px ' + config.avatar_glow);
+      cspSetStyle(avatar, 'background', config.avatar_background);
+    });
+    document.querySelectorAll('.ql-profile-banner').forEach((banner) => {
+      cspSetStyle(banner, 'height', config.banner_height + 'px');
+      const image = banner.querySelector('img');
+      if (image) {
+        cspSetStyle(image, 'objectPosition', 'center ' + config.banner_position + '%');
+        cspSetStyle(image, 'filter', 'blur(' + config.banner_blur + 'px)');
+      }
+    });
+    profileStyleInputs.filter((input) => input.type === 'range').forEach((input) => {
+      const value = input.parentElement.querySelector('.profile-range-value');
+      if (value) value.textContent = input.value + (
+        input.dataset.profileStyle.includes('opacity') ||
+        input.dataset.profileStyle.includes('position') ||
+        input.dataset.profileStyle.includes('overlay') ? '%' : ''
+      );
+    });
+  }
+
+  window.resetProfileStudio = function() {
+    setProfileStudioValues(profileStyleDefaults);
+    previewProfileStudio();
+    scheduleProfileStudioSave();
+  };
+
+  setProfileStudioValues(profileStyleInitial);
+  profileStyleInputs.forEach((input) => {
+    input.addEventListener('input', () => {
+      if (input.dataset.profileStyle === 'theme') {
+        const preset = profileThemePresets[input.value];
+        if (preset) setProfileStudioValues({...collectProfileStudioValues(), ...preset});
+      } else {
+        const theme = document.getElementById('ps-theme');
+        if (theme) theme.value = 'custom';
+      }
+      previewProfileStudio();
+      scheduleProfileStudioSave();
+    });
+  });
+
   // ── Avatar preview ─────────────────────────────────────────────
   window.previewAvatar = function(url) {
     const el = document.getElementById('avatarPreview');
@@ -1446,6 +1695,7 @@
       gaming_platforms: platformSelect.getValue(),
       favorite_genres:  genreSelect.getValue(),
       allow_discovery:  document.getElementById('pe-discovery').checked,
+      profile_customization: collectProfileStudioValues(),
     };
 
     try {

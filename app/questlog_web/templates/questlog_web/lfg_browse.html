@@ -8,48 +8,57 @@
 {% block web_content %}
 {% include 'questlog/partials/custom_select.html' %}
 
+<style nonce="{{ request.csp_nonce }}">
+  .ql-lfg-card-grid {
+    display: grid;
+    gap: 1rem;
+  }
+  .ql-lfg-card-layout {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    gap: 1rem;
+    padding: 1.125rem;
+  }
+  .ql-lfg-card-art {
+    aspect-ratio: 3 / 4;
+    align-self: start;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid rgb(64 64 64);
+    border-radius: 0.75rem;
+  }
+  .ql-lfg-card-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  @media (min-width: 48rem) {
+    .ql-lfg-card-layout {
+      grid-template-columns: 6.5rem minmax(0, 1fr);
+    }
+  }
+  @media (min-width: 64rem) {
+    .ql-lfg-card-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>
+
 <script nonce="{{ request.csp_nonce }}">
   // CSRF setup
   const CSRF_TOKEN = '{{ csrf_token }}';
   // XSS Protection
 </script>
 
-<!-- Header -->
-<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-6 mb-6">
-  <div class="max-w-7xl mx-auto">
-    <div class="flex items-center justify-between">
-      <div>
-        <h1 class="text-3xl font-bold text-white flex items-center gap-3">
-          <i class="fas fa-users text-green-400"></i>
-          Find Groups
-        </h1>
-        <p class="text-gray-400 mt-1">Browse and join LFG groups across all games</p>
-      </div>
-      <div class="flex flex-wrap justify-end gap-2">
-        {% if web_user %}
-        <a href="{% url 'questlog_web_lfg_my_groups' %}" class="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-200 px-4 py-2 rounded-lg font-medium transition text-sm">
-          <i class="fas fa-user-friends mr-2 text-blue-400"></i>My Groups
-        </a>
-        {% endif %}
-        <a href="{% url 'questlog_web_lfg_calendar' %}" class="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-200 px-4 py-2 rounded-lg font-medium transition text-sm">
-          <i class="fas fa-calendar-alt mr-2 text-purple-400"></i>Calendar
-        </a>
-        {% if web_user %}
-        <a href="{% url 'questlog_web_lfg_create' %}" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
-          <i class="fas fa-plus mr-2"></i>Create Group
-        </a>
-        {% else %}
-        <a href="{% url 'questlog_web_login' %}" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
-          <i class="fas fa-gamepad mr-2"></i>Login to Create
-        </a>
-        {% endif %}
-      </div>
-    </div>
-  </div>
+{% include 'questlog_web/partials/play_together_nav.html' %}
+
+<div class="mx-auto max-w-7xl px-4 pb-2 pt-8 sm:px-6">
+  <p class="text-[11px] font-black uppercase tracking-[0.18em] text-emerald-400">Groups</p>
+  <h2 class="mt-2 text-3xl font-black text-white">Find the right group for what comes next.</h2>
+  <p class="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Start with your games, then widen the search when you want to discover something new.</p>
 </div>
 
 <!-- Filters -->
-<div class="max-w-7xl mx-auto px-4">
+<div class="max-w-7xl mx-auto px-4 sm:px-6">
   <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-4 mb-4">
     <!-- Game search filter (full width) -->
     <div class="mb-4">
@@ -116,14 +125,21 @@
   </div>
 
   <!-- Groups List -->
-  <div id="groupsList" class="space-y-4 mb-8">
+  <p id="groupsStatus" class="sr-only" role="status" aria-live="polite">Loading groups.</p>
+  <div id="groupsList" class="space-y-4 mb-8" aria-busy="true">
     <div class="text-center text-gray-500 py-12">
       <i class="fas fa-spinner fa-spin text-4xl mb-2"></i>
       <p>Loading groups...</p>
     </div>
   </div>
+  <div class="mb-10 flex justify-center">
+    <button type="button" id="loadMoreGroups" class="hidden rounded-lg border border-neutral-700 bg-neutral-900 px-5 py-2.5 text-sm font-black text-neutral-200 transition hover:border-emerald-500/50 hover:text-white">Load more groups</button>
+  </div>
 
 </div>
+
+{{ play_together_games|json_script:"play-together-games-data" }}
+{{ member_community_ids|json_script:"play-together-communities-data" }}
 
 <!-- Join Group Modal -->
 <!-- Fluxer LFG Edit Modal -->
@@ -249,11 +265,17 @@ const currentUserId = {{ web_user.id|default:"null" }};
 let statusFilterSelect, timeFilterSelect, sortFilterSelect, communityFilterSelect;
 let selectedGameFilter = null; // { name, game_id, cover_url }
 const initialGameFilter = new URLSearchParams(window.location.search).get('game');
-let selectedGuildFilter = null; // guild_id string or null
+const personalGameNames = new Set((JSON.parse(document.getElementById('play-together-games-data').textContent) || []).map(normalizedGameName));
+const memberCommunityIds = new Set((JSON.parse(document.getElementById('play-together-communities-data').textContent) || []).map(String));
+let selectedGuildFilter = null; // canonical community id or null
 let joinBrowseMode = 'join'; // 'join' or 'update'
 let gameFilterDebounce;
 let joinTemplates = [];
 const joinSelects = {}; // registry: field name → custom_select API
+let groupsPage = 1;
+let groupsHasNext = false;
+let groupsLoading = false;
+let groupsRequestController = null;
 
 function normalizedGameName(name) {
   return String(name || '').trim().toLowerCase();
@@ -481,7 +503,7 @@ function selectGameFilter(index) {
   document.getElementById('filterSummary').classList.remove('hidden');
   document.getElementById('filterSummaryGame').textContent = game.name;
 
-  filterGroups();
+  loadGroups(true);
 }
 
 function clearGameFilter() {
@@ -498,7 +520,7 @@ function clearGameFilter() {
     c.classList.add('border-neutral-700', 'text-gray-300');
   });
 
-  filterGroups();
+  loadGroups(true);
 }
 
 function selectGameChipFromEl(el) {
@@ -542,7 +564,7 @@ function selectGameChip(name, game_id, cover_url, chipEl) {
   chipEl.classList.remove('border-neutral-700', 'text-gray-300');
   chipEl.classList.add('border-green-500', 'bg-green-900/30', 'text-green-300');
 
-  filterGroups();
+  loadGroups(true);
 }
 
 // ─── Other filters ─────────────────────────────────────────────────────────
@@ -558,7 +580,7 @@ statusFilterSelect = createCustomSelect({
   ],
   selected: '',
   color: 'green',
-  onSelect: function() { filterGroups(); }
+  onSelect: function() { loadGroups(true); }
 });
 
 timeFilterSelect = createCustomSelect({
@@ -568,26 +590,27 @@ timeFilterSelect = createCustomSelect({
   items: [
     { value: '', label: 'Any Time' },
     { value: 'now', label: 'Playing Now' },
-    { value: 'today', label: 'Today' },
+    { value: 'today', label: 'Next 24 Hours' },
     { value: 'week', label: 'This Week' }
   ],
   selected: '',
   color: 'green',
-  onSelect: function() { filterGroups(); }
+  onSelect: function() { loadGroups(true); }
 });
 
 sortFilterSelect = createCustomSelect({
   container: '#sortFilterContainer',
   name: 'sortFilter',
-  placeholder: 'Newest First',
+  placeholder: 'Best Match',
   items: [
+    { value: 'relevance', label: 'Best Match' },
     { value: 'created', label: 'Newest First' },
     { value: 'scheduled', label: 'Starting Soon' },
     { value: 'slots', label: 'Most Slots Available' }
   ],
-  selected: 'created',
+  selected: 'relevance',
   color: 'green',
-  onSelect: function() { filterGroups(); }
+  onSelect: function() { loadGroups(true); }
 });
 
 communityFilterSelect = createCustomSelect({
@@ -599,48 +622,76 @@ communityFilterSelect = createCustomSelect({
   color: 'green',
   onSelect: function(val) {
     selectedGuildFilter = val || null;
-    filterGroups();
+    loadGroups(true);
   }
 });
-
-async function loadCommunityGuilds() {
-  try {
-    const res = await fetch('/api/lfg/community-guilds/');
-    const data = await res.json();
-    const guilds = data.guilds || [];
-    if (!guilds.length) return;
-    const items = [
-      { value: '', label: 'All Communities' },
-      ...guilds.map(g => ({ value: g.guild_id, label: g.guild_name }))
-    ];
-    communityFilterSelect.destroy();
-    communityFilterSelect = createCustomSelect({
-      container: '#communityFilterContainer',
-      name: 'communityFilter',
-      placeholder: 'All Communities',
-      items,
-      selected: '',
-      color: 'green',
-      onSelect: function(val) {
-        selectedGuildFilter = val || null;
-        filterGroups();
-      }
-    });
-  } catch (e) { /* silently skip */ }
-}
 
 // ─── Load groups ────────────────────────────────────────────────────────────
 
 document.addEventListener('DOMContentLoaded', () => {
-  loadGroups();
-  loadCommunityGuilds();
+  loadGroups(true);
+  document.getElementById('loadMoreGroups').addEventListener('click', () => loadGroups(false));
 });
 
-async function loadGroups() {
+function discoveryRequestUrl(page) {
+  const params = new URLSearchParams({browse: 'true', page: String(page), page_size: '24'});
+  if (selectedGameFilter?.name) params.set('game', selectedGameFilter.name);
+  if (selectedGuildFilter) params.set('community_id', selectedGuildFilter);
+  const status = statusFilterSelect?.getValue() || '';
+  const time = timeFilterSelect?.getValue() || '';
+  const sort = sortFilterSelect?.getValue() || 'relevance';
+  if (status) params.set('status', status);
+  if (time) params.set('time', time);
+  if (sort) params.set('sort', sort);
+  return `{% url "questlog_web_api_lfg" %}?${params.toString()}`;
+}
+
+function applyCommunityFacets(communities) {
+  const current = selectedGuildFilter || '';
+  const items = [
+    { value: '', label: 'All Communities' },
+    ...(communities || []).map(item => ({value: String(item.id), label: item.name})),
+  ];
+  communityFilterSelect.destroy();
+  communityFilterSelect = createCustomSelect({
+    container: '#communityFilterContainer',
+    name: 'communityFilter',
+    placeholder: 'All Communities',
+    items,
+    selected: current,
+    color: 'green',
+    onSelect: function(value) {
+      selectedGuildFilter = value || null;
+      loadGroups(true);
+    },
+  });
+}
+
+async function loadGroups(reset = true) {
+  if (groupsLoading && !reset) return;
+  if (reset && groupsRequestController) groupsRequestController.abort();
+  const controller = new AbortController();
+  groupsRequestController = controller;
+  groupsLoading = true;
+  if (reset) {
+    groupsPage = 1;
+    allGroups = [];
+    document.getElementById('groupsList').setAttribute('aria-busy', 'true');
+    document.getElementById('groupsStatus').textContent = 'Loading groups.';
+  }
   try {
-    const response = await fetch('{% url "questlog_web_api_lfg" %}');
+    const response = await fetch(discoveryRequestUrl(groupsPage), {signal: controller.signal});
+    if (!response.ok) throw new Error('Group discovery request failed');
     const data = await response.json();
-    allGroups = data.groups || [];
+    const received = data.groups || [];
+    allGroups = reset ? received : [...allGroups, ...received];
+    groupsHasNext = Boolean(data.pagination?.has_next);
+    groupsPage = Number(data.pagination?.page || groupsPage) + 1;
+    document.getElementById('groupsList').setAttribute('aria-busy', 'false');
+    const loadMore = document.getElementById('loadMoreGroups');
+    loadMore.classList.toggle('hidden', !groupsHasNext);
+    loadMore.disabled = false;
+    if (reset) applyCommunityFacets(data.facets?.communities || []);
 
     // Build quick game chips from active groups
     buildGameChips();
@@ -662,19 +713,27 @@ async function loadGroups() {
         }
         selectedGameFilter = resolved;
         showSelectedGameFilter(resolved);
-        filterGroups();
+        loadGroups(true);
       });
     }
 
-    filterGroups();
+    renderGroups(allGroups);
   } catch (error) {
+    if (error.name === 'AbortError') return;
     console.error('Failed to load groups:', error);
+    document.getElementById('groupsList').setAttribute('aria-busy', 'false');
+    document.getElementById('groupsStatus').textContent = 'Groups could not be loaded.';
     document.getElementById('groupsList').innerHTML = `
       <div class="text-center text-red-400 py-12">
         <i class="fas fa-exclamation-circle text-4xl mb-2"></i>
         <p>Failed to load groups. Please try again later.</p>
       </div>
     `;
+  } finally {
+    if (groupsRequestController === controller) {
+      groupsRequestController = null;
+      groupsLoading = false;
+    }
   }
 }
 
@@ -714,61 +773,145 @@ function buildGameChips() {
 
 // ─── Filter & render ────────────────────────────────────────────────────────
 
-function filterGroups() {
-  const statusFilter = statusFilterSelect ? statusFilterSelect.getValue() : '';
-  const timeFilter   = timeFilterSelect   ? timeFilterSelect.getValue()   : '';
-  const sortFilter   = sortFilterSelect   ? sortFilterSelect.getValue()   : 'created';
-
-  let filtered = [...allGroups];
-
-  // Game filter: match on game_id if available, fall back to name
-  if (selectedGameFilter) {
-    filtered = filtered.filter(g => {
-      if (selectedGameFilter.game_id && g.game_id) {
-        if (String(g.game_id) === String(selectedGameFilter.game_id)) return true;
-      }
-      return gameNamesShareCatalog(selectedGameFilter.name, g.game_name);
-    });
+function compactGroupActivity(group) {
+  if (group.card && group.card.description) return group.card.description;
+  const members = group.members || [];
+  for (const member of members) {
+    const selections = member.selections || {};
+    const activity = selections.Activity || selections.activity;
+    if (Array.isArray(activity) && activity.length) return String(activity[0]);
+    if (activity) return String(activity);
   }
+  return group.description || 'Open group';
+}
 
-  if (selectedGuildFilter) {
-    filtered = filtered.filter(g => g.platform === 'fluxer' && g.fluxer_guild_id === selectedGuildFilter);
+function compactGroupPlatform(group) {
+  if (group.card && group.card.gaming_platform) return group.card.gaming_platform;
+  if (group.gaming_platform_label) return group.gaming_platform_label;
+  const members = group.members || [];
+  for (const member of members) {
+    const selections = member.selections || {};
+    const value = selections.Platform || selections.platform || selections.MemberPlatform || selections.memberplatform;
+    if (Array.isArray(value) && value.length) return String(value[0]);
+    if (value) return String(value);
   }
+  return 'Platform not specified';
+}
 
-  if (statusFilter) {
-    filtered = filtered.filter(g => g.status === statusFilter);
+function compactCommunication(group) {
+  if (group.card) {
+    const preference = group.card.communication || 'No preference';
+    return group.card.voice_service ? `${preference} via ${group.card.voice_service}` : preference;
   }
+  const preference = group.communication_label || 'No preference';
+  const service = group.voice_service || group.voice_platform || '';
+  return service ? `${preference} via ${service}` : preference;
+}
 
-  if (timeFilter) {
-    const now = Date.now() / 1000;
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
-    const endOfDay  = today.getTime() / 1000;
-    const endOfWeek = endOfDay + (7 * 24 * 60 * 60);
-    // Only apply time filter to numeric timestamps (web groups); Fluxer groups use text
-    const numericSched = g => typeof g.scheduled_time === 'number' ? g.scheduled_time : null;
-    if (timeFilter === 'now') {
-      filtered = filtered.filter(g => { const s = numericSched(g); return s == null || s <= now; });
-    } else if (timeFilter === 'today') {
-      filtered = filtered.filter(g => { const s = numericSched(g); return s == null || s <= endOfDay; });
-    } else if (timeFilter === 'week') {
-      filtered = filtered.filter(g => { const s = numericSched(g); return s == null || s <= endOfWeek; });
-    }
+function compactGroupTime(group) {
+  const card = group.card || group;
+  const duration = card.duration_hours ? ` · ${card.duration_hours}h` : '';
+  if (!card.scheduled_time) return 'Playing now or flexible' + duration;
+  if (typeof card.scheduled_time !== 'number') return String(card.scheduled_time) + duration;
+  return new Date(card.scheduled_time * 1000).toLocaleString([], {
+    weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+  }) + duration;
+}
+
+function renderCanonicalGroupAttributes(group) {
+  const card = group.card;
+  if (!card) return '';
+  const tags = (card.tags || []).map(tag => `
+    <span class="inline-flex max-w-full items-center gap-1 rounded-full border border-neutral-700 bg-neutral-950/70 px-2 py-1 text-[10px] text-neutral-300">
+      <strong class="text-neutral-500">${escapeHtml(tag.label)}:</strong>
+      <span class="truncate">${escapeHtml(tag.value)}</span>
+    </span>`).join('');
+  const roles = (card.role_needs || []).map(role => `
+    <span class="inline-flex items-center rounded-full border border-amber-500/25 bg-amber-950/20 px-2 py-1 text-[10px] text-amber-200">${escapeHtml(role.count)} ${escapeHtml(role.label)}</span>`).join('');
+  return tags || roles
+    ? `<div class="mt-3 flex flex-wrap gap-1.5" data-lfg-card-attributes>${tags}${roles}</div>`
+    : '';
+}
+
+function renderCompactGroup(group) {
+  const card = group.card || {};
+  const members = group.members || [];
+  const isMember = isLoggedIn && currentUserId != null && members.some(member => member.user_id === currentUserId);
+  const isCreator = isLoggedIn && group.creator_id === currentUserId;
+  const isFull = group.current_size >= group.group_size;
+  const currentSize = Number(card.current_size ?? group.current_size ?? 0);
+  const groupSize = Number(card.group_size ?? group.group_size ?? 0);
+  const seats = Number.isFinite(Number(card.openings))
+    ? Number(card.openings)
+    : Math.max(0, groupSize - currentSize);
+  const groupHref = group.platform === 'fluxer_guild'
+    ? `/fluxer/${encodeURIComponent(group.guild_id)}/lfg/browse/`
+    : group.platform === 'guild_lfg' || group.platform === 'fluxer'
+      ? '#'
+      : `/lfg/${group.share_token || group.id}/`;
+  let primaryAction = `<a href="${groupHref}" class="rounded-lg bg-neutral-800 px-3 py-2 text-center text-[11px] font-black text-white transition hover:bg-neutral-700">Open Group</a>`;
+  if (group.platform === 'web' && !isMember && !isFull) {
+    primaryAction = isLoggedIn
+      ? `<button type="button" data-lfg-action="open-join" data-group-id="${group.id}" class="rounded-lg bg-emerald-500 px-3 py-2 text-[11px] font-black text-neutral-950 transition hover:bg-emerald-400">Join Group</button>`
+      : `<a href="{% url 'questlog_web_login' %}?next=${encodeURIComponent(groupHref)}" class="rounded-lg bg-indigo-600 px-3 py-2 text-center text-[11px] font-black text-white transition hover:bg-indigo-500">Sign In to Join</a>`;
+  } else if (isCreator) {
+    primaryAction = `<a href="${groupHref}" class="rounded-lg bg-amber-500 px-3 py-2 text-center text-[11px] font-black text-neutral-950 transition hover:bg-amber-400">Manage Group</a>`;
+  } else if (isFull && !isMember) {
+    primaryAction = `<span class="rounded-lg border border-neutral-700 px-3 py-2 text-center text-[11px] font-black text-neutral-500">Group Full</span>`;
   }
-
-  if (sortFilter === 'created') {
-    filtered.sort((a, b) => b.created_at - a.created_at);
-  } else if (sortFilter === 'scheduled') {
-    filtered.sort((a, b) => (a.scheduled_time || Infinity) - (b.scheduled_time || Infinity));
-  } else if (sortFilter === 'slots') {
-    filtered.sort((a, b) => (b.group_size - b.current_size) - (a.group_size - a.current_size));
+  if (group.platform === 'fluxer') {
+    primaryAction = `<span class="rounded-lg border border-purple-500/30 bg-purple-950/20 px-3 py-2 text-center text-[11px] font-black text-purple-200">Join in Fluxer: !lfgjoin ${escapeHtml(String(group.fluxer_post_id || ''))}</span>`;
+  } else if (group.platform === 'guild_lfg') {
+    primaryAction = `<span class="rounded-lg border border-indigo-500/30 bg-indigo-950/20 px-3 py-2 text-center text-[11px] font-black text-indigo-200">Join through Discord</span>`;
   }
+  const sourceLabel = card.community?.name || group.origin_guild_name || group.guild_name || group.community_name || group.creator_name || 'QuestLog';
+  const repostAction = isCreator && (card.can_repost_to_feed || group.can_repost_to_feed)
+    ? `<button type="button" data-lfg-action="repost-feed" data-group-id="${group.id}" class="rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-3 py-2 text-[11px] font-black text-indigo-200 transition hover:bg-indigo-500/20"><i class="fas fa-rotate mr-1"></i>Repost to Feed</button>`
+    : '';
+  return `
+    <article class="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900/70 transition hover:border-emerald-500/35">
+      <div class="ql-lfg-card-layout">
+        <div class="ql-game-art ql-lfg-card-art bg-black">
+          ${card.image_url || group.game_image_url ? `<img src="${escapeHtml(card.image_url || group.game_image_url)}" alt="${escapeHtml(card.game_name || group.game_name)} cover" loading="lazy" decoding="async" class="ql-game-art-cover" data-hide-on-error>` : `<span class="flex h-full items-center justify-center text-3xl text-neutral-700"><i class="fas fa-gamepad"></i></span>`}
+        </div>
+        <div class="flex min-w-0 flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0"><p class="truncate text-[9px] font-black uppercase tracking-[0.14em] text-emerald-400">${escapeHtml(card.game_name || group.game_name)}</p><h3 class="mt-1 truncate text-base font-black text-white">${escapeHtml(card.title || group.title)}</h3></div>
+            <span class="rounded-full border ${isFull ? 'border-amber-500/30 text-amber-300' : 'border-emerald-500/30 text-emerald-300'} px-2.5 py-1 text-[9px] font-black uppercase tracking-wider">${isFull ? 'Full' : 'Open'}</span>
+          </div>
+          <p class="ql-player-description mt-2 text-xs leading-5 text-neutral-300">${escapeHtml(compactGroupActivity(group))}</p>
+          <div class="ql-lfg-card-meta mt-3 gap-1.5 text-[10px] text-neutral-400">
+            <span><i class="far fa-clock mr-2 text-violet-300"></i>${escapeHtml(compactGroupTime(group))}</span>
+            <span><i class="fas fa-display mr-2 text-indigo-300"></i>${escapeHtml(compactGroupPlatform(group))}</span>
+            <span><i class="fas fa-user-group mr-2 text-emerald-300"></i>${isFull ? `${currentSize}/${groupSize} players` : `${seats} opening${seats === 1 ? '' : 's'}`}</span>
+            <span class="truncate"><i class="fas fa-headset mr-2 text-cyan-300"></i>${escapeHtml(compactCommunication(group))}</span>
+            <span class="truncate"><i class="fas fa-shield-halved mr-2 text-amber-300"></i>${escapeHtml(sourceLabel)}</span>
+          </div>
+          ${renderCanonicalGroupAttributes(group)}
+          <div class="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-neutral-800 pt-3">
+            ${isMember && !isCreator ? '<span class="mr-auto text-[10px] font-black uppercase tracking-wider text-emerald-300">You joined</span>' : ''}
+            ${repostAction}
+            ${primaryAction}
+            ${!isCreator && !['guild_lfg', 'fluxer'].includes(group.platform) ? `<a href="${groupHref}" class="rounded-lg border border-neutral-700 px-3 py-2 text-center text-[11px] font-black text-neutral-300 transition hover:border-neutral-500 hover:text-white">Details</a>` : ''}
+          </div>
+        </div>
+      </div>
+    </article>`;
+}
 
-  renderGroups(filtered);
+function renderGroupLane(container, title, copy, groups, accent) {
+  if (!groups.length) return;
+  const section = document.createElement('section');
+  section.className = 'space-y-3';
+  section.innerHTML = `<div><p class="text-[10px] font-black uppercase tracking-[0.16em] ${accent}">${escapeHtml(title)}</p><p class="mt-1 text-xs text-neutral-500">${escapeHtml(copy)}</p></div><div class="ql-lfg-card-grid">${groups.map(renderCompactGroup).join('')}</div>`;
+  container.appendChild(section);
 }
 
 function renderGroups(groups) {
   const container = document.getElementById('groupsList');
+  document.getElementById('groupsStatus').textContent = groups && groups.length
+    ? `${groups.length} group${groups.length === 1 ? '' : 's'} shown.`
+    : 'No groups found.';
 
   if (!groups || !groups.length) {
     container.innerHTML = `
@@ -784,7 +927,23 @@ function renderGroups(groups) {
     return;
   }
 
-  container.innerHTML = groups.map(renderGroup).join('');
+  container.replaceChildren();
+  const hasFocusedFilter = Boolean(selectedGameFilter || selectedGuildFilter || (statusFilterSelect && statusFilterSelect.getValue()) || (timeFilterSelect && timeFilterSelect.getValue()));
+  if (hasFocusedFilter) {
+    renderGroupLane(container, 'Results', 'Groups matching the filters you selected.', groups, 'text-emerald-400');
+    return;
+  }
+  const lane = key => groups.filter(group => group.discovery_lane === key);
+  const forGames = lane('for_your_games');
+  const startingSoon = lane('starting_soon');
+  const activeNow = lane('active_now');
+  const communities = lane('your_communities');
+  const remaining = lane('all_groups');
+  renderGroupLane(container, 'For Your Games', 'Based on games you marked as a favorite or want to play together.', forGames, 'text-amber-400');
+  renderGroupLane(container, 'Starting Soon', 'Scheduled groups beginning within the next seven days.', startingSoon, 'text-violet-400');
+  renderGroupLane(container, 'Active Now', 'Groups playing now or keeping the start time flexible.', activeNow, 'text-emerald-400');
+  renderGroupLane(container, 'Your Communities', 'Groups connected to communities you joined.', communities, 'text-indigo-400');
+  renderGroupLane(container, 'All Groups', 'Broader group discovery across QuestLog.', remaining, 'text-neutral-400');
 }
 
 // ─── Helper: time display ────────────────────────────────────────────────────
@@ -2006,6 +2165,27 @@ async function deleteGroupFromBrowse(groupId) {
   }
 }
 
+async function repostGroupToFeed(groupId, button) {
+  if (button.disabled) return;
+  button.disabled = true;
+  const original = button.innerHTML;
+  button.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Reposting';
+  try {
+    const res = await csrfFetch(`/api/lfg/${groupId}/repost-feed/`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not repost this group');
+    showToast('Group reposted to the feed for seven days.');
+    loadGroups();
+  } catch (error) {
+    button.disabled = false;
+    button.innerHTML = original;
+    showToast(error.message || 'Could not repost this group', 'error');
+  }
+}
+
 async function submitJoin(groupId) {
   const selections = collectJoinSelections();
   delete selections['__role'];
@@ -2258,6 +2438,7 @@ document.addEventListener('click', event => {
   if (action === 'leave-group') leaveGroup(groupId);
   if (action === 'open-join') openJoinModal(groupId);
   if (action === 'delete-group') deleteGroupFromBrowse(groupId);
+  if (action === 'repost-feed') repostGroupToFeed(groupId, button);
   if (action === 'submit-join') submitJoin(groupId);
 });
 

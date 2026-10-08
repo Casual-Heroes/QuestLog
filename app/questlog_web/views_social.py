@@ -4,7 +4,6 @@ import re
 import json
 import time
 import random
-import hashlib
 import logging
 
 from django.http import JsonResponse
@@ -20,7 +19,7 @@ from .models import (
     WebFoundGame, WebCreatorProfile,
     WebGiveaway, WebGiveawayEntry,
     WebLFGGroup, WebLFGMember, WebCommunity, WebCommunityMember,
-    WebCommunityPost, WebCommunityEvent,
+    WebCommunityPost, WebCommunityPostImage, WebCommunityEvent,
 )
 from app.db import get_db_session
 from .game_artwork import normalize_game_artwork_url
@@ -47,48 +46,251 @@ from .legacy_rewards import post_character_limit, post_image_limit
 
 logger = logging.getLogger(__name__)
 
+_FEED_PREFERENCE_FIELDS = (
+    'feed_show_posts',
+    'feed_show_lfg',
+    'feed_show_community',
+)
+_LFG_FEED_WINDOW_SECONDS = 7 * 86400
 
-def _stable_feed_score(seed, value):
-    """Return a deterministic shuffle key for one feed rotation."""
-    return hashlib.sha256(f'{seed}:{value}'.encode('utf-8')).digest()
+
+def _active_lfg_feed_group_ids(db):
+    cutoff = int(time.time()) - _LFG_FEED_WINDOW_SECONDS
+    return db.query(WebLFGGroup.id).filter(
+        WebLFGGroup.status.in_(['open', 'full', 'started']),
+        func.coalesce(
+            WebLFGGroup.feed_published_at,
+            WebLFGGroup.created_at,
+        ) >= cutoff,
+    )
 
 
-def _fair_recent_post_order(posts, seed):
-    """Shuffle posts while giving each author one slot per round."""
-    posts_by_author = {}
-    for post in posts:
-        posts_by_author.setdefault(post.author_id, []).append(post)
+def _apply_lfg_feed_visibility(query, db, model):
+    if model is WebPost:
+        return query.filter(or_(
+            WebPost.post_type != 'lfg_group',
+            WebPost.lfg_group_id.in_(_active_lfg_feed_group_ids(db)),
+        ))
+    return query.filter(or_(
+        model.lfg_group_id.is_(None),
+        model.lfg_group_id.in_(_active_lfg_feed_group_ids(db)),
+    ))
 
-    for author_id, author_posts in posts_by_author.items():
-        author_posts.sort(
-            key=lambda post: _stable_feed_score(
-                seed,
-                f'author:{author_id}:post:{post.id}',
-            )
-        )
 
-    ordered = []
-    round_number = 0
-    while True:
-        round_authors = [
-            author_id
-            for author_id, author_posts in posts_by_author.items()
-            if len(author_posts) > round_number
-        ]
-        if not round_authors:
+def _feed_preferences(user):
+    """Return the durable feed-type preferences, defaulting safely to all on."""
+    return {
+        field: getattr(user, field, None) is not False
+        for field in _FEED_PREFERENCE_FIELDS
+    }
+
+
+def _filter_regular_feed_query(query, preferences):
+    """Apply the member-post/LFG split to a WebPost query."""
+    show_posts = preferences['feed_show_posts']
+    show_lfg = preferences['feed_show_lfg']
+    if show_posts and show_lfg:
+        return query
+    if show_lfg:
+        return query.filter(WebPost.post_type == 'lfg_group')
+    if show_posts:
+        return query.filter(WebPost.post_type != 'lfg_group')
+    return query.filter(WebPost.id.is_(None))
+
+
+def _chronological_post_order(posts):
+    """Order regular and community posts as one newest-first feed."""
+    return sorted(
+        posts,
+        key=lambda post: (
+            post.created_at or 0,
+            type(post).__name__,
+            post.id,
+        ),
+        reverse=True,
+    )
+
+
+def _community_feed_slug(name):
+    return re.sub(r'[^a-z0-9]+', '-', (name or '').lower()).strip('-')
+
+
+def _community_feed_excerpt(content, limit=360):
+    """Return a compact wall preview without shipping the complete long post."""
+    compact = re.sub(r'\s+', ' ', (content or '')).strip()
+    if len(compact) <= limit:
+        return compact, False
+    excerpt = compact[:limit].rsplit(' ', 1)[0].rstrip('.,;:!? ')
+    return f'{excerpt or compact[:limit].rstrip()}…', True
+
+
+def _community_feed_links(content):
+    """Extract safe links from the full wall post, including links after its excerpt."""
+    links = []
+    for match in re.findall(r'https?://[^\s<>"\']+', content or ''):
+        link = match.rstrip('.,;:!?)\]}')
+        if link and link not in links:
+            links.append(link[:1000])
+    return links
+
+
+def _community_feed_image_map(db, posts):
+    post_ids = [post.id for post in posts]
+    if not post_ids:
+        return {}
+    image_map = {}
+    rows = db.query(WebCommunityPostImage).filter(
+        WebCommunityPostImage.post_id.in_(post_ids),
+    ).order_by(
+        WebCommunityPostImage.post_id,
+        WebCommunityPostImage.sort_order,
+    ).all()
+    for image in rows:
+        image_map.setdefault(image.post_id, []).append({
+            'id': image.id,
+            'image_url': image.image_url,
+            'thumbnail_url': image.thumbnail_url or image.image_url,
+            'sort_order': image.sort_order or 0,
+            'width': image.width,
+            'height': image.height,
+        })
+    return image_map
+
+
+def _serialize_community_feed_post(
+    post, community, current_user_id=None, *, image_map=None,
+    following_ids=None, lfg_group=None,
+):
+    """Adapt a canonical wall post for the shared feed card renderer."""
+    excerpt, excerpt_truncated = _community_feed_excerpt(post.content)
+    links = _community_feed_links(post.content)
+    embed_platform = None
+    embed_id = None
+    embed_url = None
+    for link in links:
+        embed_platform, embed_id = parse_embed_url(link)
+        if embed_platform and embed_id:
+            embed_url = reconstruct_embed_url(embed_platform, embed_id)
             break
-        round_authors.sort(
-            key=lambda author_id: _stable_feed_score(
-                seed,
-                f'round:{round_number}:author:{author_id}',
-            )
+
+    author_data = serialize_user_brief(post.author) if post.author else None
+    if author_data:
+        author_data['_following'] = bool(
+            following_ids is not None
+            and post.author_id in following_ids
         )
-        ordered.extend(
-            posts_by_author[author_id][round_number]
-            for author_id in round_authors
-        )
-        round_number += 1
-    return ordered
+
+    images = list((image_map or {}).get(post.id, []))
+    if post.media_type == 'image' and post.media_url and not images:
+        images = [{
+            'id': None,
+            'image_url': post.media_url,
+            'thumbnail_url': post.media_url,
+            'sort_order': 0,
+            'width': None,
+            'height': None,
+        }]
+
+    community_url = f'/communities/{_community_feed_slug(community.name)}/'
+    wall_url = f'{community_url}#post-{post.id}'
+    return {
+        'id': f'community-{post.id}',
+        'source_id': post.id,
+        'source_type': 'community_wall',
+        'public_id': None,
+        'author': author_data,
+        'content': excerpt,
+        'excerpt_truncated': excerpt_truncated,
+        'post_type': post.media_type or 'text',
+        'media_url': (
+            post.media_url if post.media_type == 'gif' else embed_url
+        ),
+        'thumbnail_url': None,
+        'embed_platform': embed_platform,
+        'embed_id': embed_id,
+        'external_links': links,
+        'game_tag_id': None,
+        'game_tag_name': post.game_tag_name,
+        'game_tag_steam_id': post.game_tag_steam_id,
+        'game_tag_cover_url': (
+            'https://cdn.cloudflare.steamstatic.com/steam/apps/'
+            f'{post.game_tag_steam_id}/library_600x900.jpg'
+            if post.game_tag_steam_id else None
+        ),
+        'is_pinned': False,
+        'edited_at': None,
+        'edit_count': 0,
+        'link_preview': None,
+        'like_count': post.like_count or 0,
+        'comment_count': post.reply_count or 0,
+        'repost_count': 0,
+        'created_at': post.created_at,
+        'updated_at': post.updated_at,
+        'images': images,
+        'liked_by_me': False,
+        'community': {
+            'id': community.id,
+            'name': community.name,
+            'icon_url': community.icon_url or '',
+            'url': community_url,
+            'overview_url': community_url,
+        },
+        'wall_url': wall_url,
+        'lfg_group': lfg_group,
+    }
+
+
+def _community_lfg_feed_map(db, posts, viewer=None):
+    group_ids = {
+        post.lfg_group_id for post in posts if post.lfg_group_id
+    }
+    if not group_ids:
+        return {}
+    from .lfg_service import build_group_post_payload_map
+    groups = db.query(WebLFGGroup).filter(WebLFGGroup.id.in_(group_ids)).all()
+    return build_group_post_payload_map(db, groups, viewer=viewer)
+
+
+def _regular_lfg_feed_map(db, posts, viewer=None):
+    group_ids = {post.lfg_group_id for post in posts if post.lfg_group_id}
+    if not group_ids:
+        return {}
+    from .lfg_service import build_group_post_payload_map
+    groups = db.query(WebLFGGroup).filter(WebLFGGroup.id.in_(group_ids)).all()
+    return build_group_post_payload_map(db, groups, viewer=viewer)
+
+
+def _visible_community_feed_query(
+    db, *, blocked_ids=None, author_ids=None, game_filters=None,
+):
+    """Canonical top-level wall posts safe to surface in public feeds."""
+    query = db.query(WebCommunityPost, WebCommunity).join(
+        WebCommunity,
+        WebCommunity.id == WebCommunityPost.community_id,
+    ).join(
+        WebUser,
+        WebUser.id == WebCommunityPost.author_id,
+    ).filter(
+        WebCommunityPost.is_deleted == False,
+        WebCommunityPost.parent_id == None,
+        WebCommunity.is_active == True,
+        WebCommunity.is_banned == False,
+        WebCommunity.allow_discovery == True,
+        WebUser.is_banned == False,
+        WebUser.is_disabled == False,
+        WebUser.is_hidden == False,
+        WebUser.allow_discovery == True,
+    )
+    query = _apply_lfg_feed_visibility(query, db, WebCommunityPost)
+    if blocked_ids:
+        query = query.filter(~WebCommunityPost.author_id.in_(blocked_ids))
+    if author_ids is not None:
+        query = query.filter(WebCommunityPost.author_id.in_(author_ids))
+    if game_filters:
+        query = query.filter(func.lower(WebCommunityPost.game_tag_name).in_(
+            [name.casefold() for name in game_filters]
+        ))
+    return query
 
 
 # =============================================================================
@@ -456,6 +658,10 @@ def api_posts(request):
     embed_url = data.get('embed_url', '')
     gif_url = data.get('gif_url', '')
     game_tag_id = data.get('game_tag_id')
+    game_tag_name_input = sanitize_text(
+        data.get('game_tag_name', ''), max_length=100
+    ).strip()
+    game_tag_steam_id = data.get('game_tag_steam_id')
 
     if not content and not media_urls and not embed_url and not gif_url:
         return JsonResponse({'error': 'Post must have content or media'}, status=400)
@@ -515,8 +721,6 @@ def api_posts(request):
 
             # Handle game tag (supports both WebFoundGame IDs and IGDB IDs)
             if game_tag_id:
-                game_tag_name_input = data.get('game_tag_name', '').strip()
-                game_tag_steam_id = data.get('game_tag_steam_id')
                 # game_tag_id from frontend is an IGDB ID - ONLY look up by igdb_id
                 # Never fall back to internal DB id - IGDB IDs collide with our auto-increment IDs
                 game = db.query(WebFoundGame).filter_by(igdb_id=int(game_tag_id)).first()
@@ -530,6 +734,18 @@ def api_posts(request):
                     if game_tag_steam_id:
                         post.game_tag_steam_id = safe_int(game_tag_steam_id, default=None)
                 if post.game_tag_name and (not post_type or post_type == 'text'):
+                    post.post_type = 'game_tag'
+            elif game_tag_name_input:
+                # Product surfaces can open the shared composer with a known
+                # game context even when that game has no IGDB row yet. This
+                # keeps new QuestLog-supported games from needing social-only
+                # database plumbing before players can post about them.
+                post.game_tag_name = game_tag_name_input
+                if game_tag_steam_id:
+                    post.game_tag_steam_id = safe_int(
+                        game_tag_steam_id, default=None
+                    )
+                if not post_type or post_type == 'text':
                     post.post_type = 'game_tag'
 
             db.add(post)
@@ -594,12 +810,13 @@ def api_posts(request):
 
 
 def _get_feed_posts(request):
-    """Get feed posts for current user (posts from followed users + own)."""
+    """Get followed-user posts plus their discoverable community wall posts."""
     page = safe_int(request.GET.get('page', 1), default=1, min_val=1)
     per_page = safe_int(request.GET.get('per_page', 20), default=20, min_val=1, max_val=50)
     offset = (page - 1) * per_page
 
     with get_db_session() as db:
+        preferences = _feed_preferences(request.web_user)
         following = db.query(WebFollow.following_id).filter_by(
             follower_id=request.web_user.id
         ).all()
@@ -623,18 +840,113 @@ def _get_feed_posts(request):
             WebPost.is_hidden == False,
             WebPost.post_type != 'member_joined',
         )
+        query = _apply_lfg_feed_visibility(query, db, WebPost)
+        query = _filter_regular_feed_query(query, preferences)
         if blocked_ids:
             query = query.filter(~WebPost.author_id.in_(blocked_ids))
 
-        total = query.count()
-        posts = query.order_by(WebPost.is_pinned.desc(), WebPost.created_at.desc()).offset(offset).limit(per_page).all()
-
-        data = [serialize_post(p, request.web_user.id, db, following_ids=following_ids_set) for p in posts]
+        community_query = None
+        if preferences['feed_show_community']:
+            community_query = _visible_community_feed_query(
+                db,
+                blocked_ids=blocked_ids,
+                author_ids=following_ids,
+            )
+        total = query.count() + (community_query.count() if community_query is not None else 0)
+        candidate_limit = offset + per_page
+        posts = query.order_by(
+            WebPost.is_pinned.desc(),
+            WebPost.created_at.desc(),
+        ).limit(candidate_limit).all()
+        community_rows = []
+        if community_query is not None:
+            community_rows = community_query.order_by(
+                WebCommunityPost.created_at.desc(),
+            ).limit(candidate_limit).all()
+        community_by_post_id = {
+            post.id: community for post, community in community_rows
+        }
+        combined = list(posts) + [post for post, _ in community_rows]
+        combined.sort(
+            key=lambda post: (
+                1 if isinstance(post, WebPost) and post.is_pinned else 0,
+                post.created_at or 0,
+                type(post).__name__,
+                post.id,
+            ),
+            reverse=True,
+        )
+        selected = combined[offset:offset + per_page]
+        community_posts = [
+            post for post in selected
+            if isinstance(post, WebCommunityPost)
+        ]
+        image_map = _community_feed_image_map(db, community_posts)
+        lfg_map = _community_lfg_feed_map(db, community_posts, request.web_user)
+        regular_lfg_map = _regular_lfg_feed_map(db, posts, request.web_user)
+        data = []
+        for post in selected:
+            if isinstance(post, WebCommunityPost):
+                data.append(_serialize_community_feed_post(
+                    post,
+                    community_by_post_id[post.id],
+                    request.web_user.id,
+                    image_map=image_map,
+                    following_ids=following_ids_set,
+                    lfg_group=lfg_map.get(post.lfg_group_id),
+                ))
+            else:
+                serialized = serialize_post(
+                    post,
+                    request.web_user.id,
+                    db,
+                    following_ids=following_ids_set,
+                )
+                if post.lfg_group_id in regular_lfg_map:
+                    serialized['link_preview'] = regular_lfg_map[post.lfg_group_id]
+                data.append(serialized)
 
     return JsonResponse({
         'posts': data, 'total': total, 'page': page,
         'has_more': (offset + per_page) < total,
+        'preferences': preferences,
     })
+
+
+@web_login_required
+@require_http_methods(["GET", "PUT"])
+@ratelimit(key='user', rate='60/m', method='PUT', block=True)
+def api_feed_preferences(request):
+    """Read or update the signed-in member's durable feed composition."""
+    if request.method == 'GET':
+        return JsonResponse({'preferences': _feed_preferences(request.web_user)})
+
+    try:
+        data = json.loads(request.body or b'{}')
+    except (json.JSONDecodeError, ValueError):
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+    supplied = {key: data[key] for key in _FEED_PREFERENCE_FIELDS if key in data}
+    if not supplied:
+        return JsonResponse({'error': 'Choose at least one feed setting to update.'}, status=400)
+    if any(type(value) is not bool for value in supplied.values()):
+        return JsonResponse({'error': 'Feed settings must be true or false.'}, status=400)
+
+    current = _feed_preferences(request.web_user)
+    current.update(supplied)
+    if not any(current.values()):
+        return JsonResponse({'error': 'Keep at least one feed type turned on.'}, status=400)
+
+    with get_db_session() as db:
+        user = db.query(WebUser).filter_by(id=request.web_user.id).first()
+        if not user:
+            return JsonResponse({'error': 'User not found'}, status=404)
+        for field, value in current.items():
+            setattr(user, field, value)
+        user.updated_at = int(time.time())
+        db.commit()
+
+    return JsonResponse({'success': True, 'preferences': current})
 
 
 @web_verified_required
@@ -765,11 +1077,18 @@ def api_user_posts(request, user_id):
             WebPost.is_hidden == False,
             WebPost.post_type != 'member_joined',
         )
+        query = _apply_lfg_feed_visibility(query, db, WebPost)
         total = query.count()
         posts = query.order_by(WebPost.is_pinned.desc(), WebPost.created_at.desc()).offset(offset).limit(per_page).all()
 
         current_uid = request.web_user.id if request.web_user else None
-        data = [serialize_post(p, current_uid, db) for p in posts]
+        lfg_map = _regular_lfg_feed_map(db, posts, request.web_user)
+        data = []
+        for post in posts:
+            serialized = serialize_post(post, current_uid, db)
+            if post.lfg_group_id in lfg_map:
+                serialized['link_preview'] = lfg_map[post.lfg_group_id]
+            data.append(serialized)
 
     return JsonResponse({
         'posts': data, 'total': total, 'page': page,
@@ -787,10 +1106,22 @@ def api_global_posts(request):
     page = safe_int(request.GET.get('page', 1), default=1, min_val=1)
     per_page = safe_int(request.GET.get('per_page', 20), default=20, min_val=1, max_val=50)
     offset = (page - 1) * per_page
-    game_filter = (request.GET.get('game') or '').strip()[:200]
+    game_filters = []
+    for raw_game in request.GET.getlist('game'):
+        game_name = sanitize_text(raw_game, max_length=100).strip()
+        if game_name and game_name.casefold() not in {
+            name.casefold() for name in game_filters
+        }:
+            game_filters.append(game_name)
+        if len(game_filters) >= 30:
+            break
+    game_filter = game_filters[0] if len(game_filters) == 1 else ''
     feed_mode = (request.GET.get('mode') or 'for_you').strip().lower()
 
     with get_db_session() as db:
+        preferences = _feed_preferences(request.web_user) if request.web_user else {
+            field: True for field in _FEED_PREFERENCE_FIELDS
+        }
         # Always exclude posts from banned, disabled, hidden, or
         # non-discoverable authors. Keep this aligned with trending counts.
         hidden_ids = [u.id for u in db.query(WebUser.id).filter(
@@ -805,8 +1136,10 @@ def api_global_posts(request):
         )
         if hidden_ids:
             query = query.filter(~WebPost.author_id.in_(hidden_ids))
-        if game_filter:
-            query = query.filter(func.lower(WebPost.game_tag_name) == game_filter.casefold())
+        if game_filters:
+            query = query.filter(func.lower(WebPost.game_tag_name).in_(
+                [name.casefold() for name in game_filters]
+            ))
         if feed_mode in ('new_players', 'newcomers'):
             query = query.join(WebUser, WebUser.id == WebPost.author_id).filter(
                 WebPost.post_type == 'member_joined',
@@ -818,10 +1151,12 @@ def api_global_posts(request):
             )
         else:
             query = query.filter(WebPost.post_type != 'member_joined')
+            query = _filter_regular_feed_query(query, preferences)
+            query = _apply_lfg_feed_visibility(query, db, WebPost)
 
         following_id_values = []
+        blocked_ids = set()
         if request.web_user:
-            blocked_ids = set()
             blocks = db.query(WebUserBlock).filter(
                 or_(
                     WebUserBlock.blocker_id == request.web_user.id,
@@ -838,64 +1173,95 @@ def api_global_posts(request):
                 ).all()
             ]
 
-        # A game-filtered feed is the game's full visible post archive. The
-        # rotating 14-day For You window only applies to the unfiltered feed.
-        if feed_mode == 'for_you' and not game_filter:
-            now = int(time.time())
-            recent_cutoff = now - (3 * 86400)
-            backfill_cutoff = now - (14 * 86400)
-            pinned_posts = query.filter(
-                WebPost.is_pinned == True
-            ).order_by(WebPost.created_at.desc()).all()
-            candidates = query.filter(
-                WebPost.created_at >= backfill_cutoff,
-                or_(
-                    WebPost.is_pinned == False,
-                    WebPost.is_pinned.is_(None),
-                ),
-            ).all()
-            recent_posts = [
-                post for post in candidates
-                if (post.created_at or 0) >= recent_cutoff
-            ]
-            backfill_posts = [
-                post for post in candidates
-                if (post.created_at or 0) < recent_cutoff
-            ]
-            viewer_key = request.web_user.id if request.web_user else 'guest'
-            rotation = now // (6 * 3600)
-            seed = f'{rotation}:{viewer_key}:{game_filter.casefold()}'
-            ordered_posts = list(pinned_posts)
-            ordered_posts.extend(
-                _fair_recent_post_order(
-                    recent_posts,
-                    f'{seed}:recent',
-                )
+        include_community_posts = (
+            feed_mode not in ('new_players', 'newcomers')
+            and preferences['feed_show_community']
+        )
+        community_query = None
+        if include_community_posts:
+            community_query = _visible_community_feed_query(
+                db,
+                blocked_ids=blocked_ids,
+                game_filters=game_filters,
             )
-            ordered_posts.extend(
-                _fair_recent_post_order(
-                    backfill_posts,
-                    f'{seed}:backfill',
-                )
-            )
-            total = len(ordered_posts)
-            posts = ordered_posts[offset:offset + per_page]
-        else:
+        community_by_post_id = {}
+
+        # Every mode pages through the complete visible archive. Fetch only
+        # enough candidates to merge the requested page; never load the full
+        # history into memory merely to support continuous scrolling.
+        if not include_community_posts:
             total = query.count()
             posts = query.order_by(
                 WebPost.is_pinned.desc(),
                 WebPost.created_at.desc(),
             ).offset(offset).limit(per_page).all()
+        else:
+            total = query.count() + community_query.count()
+            candidate_limit = offset + per_page
+            regular_posts = query.order_by(
+                WebPost.is_pinned.desc(),
+                WebPost.created_at.desc(),
+            ).limit(candidate_limit).all()
+            community_rows = community_query.order_by(
+                WebCommunityPost.created_at.desc(),
+            ).limit(candidate_limit).all()
+            community_by_post_id = {
+                post.id: community for post, community in community_rows
+            }
+            combined = regular_posts + [
+                post for post, _ in community_rows
+            ]
+            combined.sort(
+                key=lambda post: (
+                    1 if (
+                        isinstance(post, WebPost) and post.is_pinned
+                    ) else 0,
+                    post.created_at or 0,
+                    type(post).__name__,
+                    post.id,
+                ),
+                reverse=True,
+            )
+            posts = combined[offset:offset + per_page]
 
         current_uid = request.web_user.id if request.web_user else None
         global_following_ids = None
         if request.web_user:
             global_following_ids = frozenset(following_id_values) | {request.web_user.id}
-        data = [serialize_post(p, current_uid, db, following_ids=global_following_ids) for p in posts]
+        community_posts = [
+            post for post in posts
+            if isinstance(post, WebCommunityPost)
+        ]
+        image_map = _community_feed_image_map(db, community_posts)
+        lfg_map = _community_lfg_feed_map(db, community_posts, request.web_user)
+        regular_posts = [post for post in posts if isinstance(post, WebPost)]
+        regular_lfg_map = _regular_lfg_feed_map(db, regular_posts, request.web_user)
+        data = []
+        for post in posts:
+            if isinstance(post, WebCommunityPost):
+                data.append(_serialize_community_feed_post(
+                    post,
+                    community_by_post_id[post.id],
+                    current_uid,
+                    image_map=image_map,
+                    following_ids=global_following_ids,
+                    lfg_group=lfg_map.get(post.lfg_group_id),
+                ))
+            else:
+                serialized = serialize_post(
+                    post,
+                    current_uid,
+                    db,
+                    following_ids=global_following_ids,
+                )
+                if post.lfg_group_id in regular_lfg_map:
+                    serialized['link_preview'] = regular_lfg_map[post.lfg_group_id]
+                data.append(serialized)
 
     return JsonResponse({
         'posts': data, 'total': total, 'page': page,
         'has_more': (offset + per_page) < total,
+        'preferences': preferences,
     })
 
 

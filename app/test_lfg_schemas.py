@@ -120,11 +120,14 @@ class LFGSchemaPreservationTests(SimpleTestCase):
             duplicates = sorted(key for key, count in Counter(keys).items() if count > 1)
             self.assertEqual(duplicates, [], f"{filename} repeats {duplicates}")
 
-    def test_groups_forming_is_before_secondary_home_destinations(self):
+    def test_play_together_follows_the_personal_work_sections(self):
         source = (self.template_root / "partials" / "member_home.html").read_text(encoding="utf-8")
-        include = "{% include 'questlog_web/partials/member_home_groups.html' %}"
-        self.assertEqual(source.count(include), 1)
-        self.assertLess(source.index(include), source.index("Built around what you play"))
+        section = 'aria-labelledby="together-heading"'
+        self.assertEqual(source.count(section), 1)
+        self.assertGreater(
+            source.index(section),
+            source.index('Since You Were Here'),
+        )
 
     def test_invalid_conditional_choice_is_rejected(self):
         with self.assertRaises(LFGSchemaError):

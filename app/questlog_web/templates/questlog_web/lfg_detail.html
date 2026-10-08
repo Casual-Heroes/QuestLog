@@ -1,12 +1,11 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Group Details - QuestLog{% endblock %}
+{% block title %}Group | Play Together | QuestLog{% endblock %}
 
 {% block web_content %}
 <!-- csp-static-style-migration -->
 <style nonce="{{ request.csp_nonce }}">
-[data-csp-style-81534aac04d7] { height:88px }
 [data-csp-style-44ef92906bbb] { vertical-align:-3px }
 </style>
 
@@ -16,18 +15,13 @@
   const CSRF_TOKEN = '{{ csrf_token }}';
 </script>
 
-<!-- Header -->
-<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-6 mb-6">
-  <div class="max-w-4xl mx-auto">
-    <a href="{% url 'questlog_web_lfg_browse' %}" class="text-gray-400 hover:text-white transition text-sm mb-2 inline-block">
-      <i class="fas fa-arrow-left mr-1"></i>Back to Browse
-    </a>
-    <h1 class="text-3xl font-bold text-white flex items-center gap-3">
-      <i class="fas fa-users text-green-400"></i>
-      <span id="groupTitle">Loading...</span>
-    </h1>
-    <p class="text-gray-400 mt-1" id="groupGame"></p>
-  </div>
+{% include 'questlog_web/partials/play_together_nav.html' %}
+
+<div class="mx-auto max-w-4xl px-4 pb-2 pt-8">
+  <a href="{% url 'questlog_web_lfg_browse' %}" class="text-xs font-bold text-neutral-500 hover:text-white"><i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>Back to Groups</a>
+  <p class="mt-5 text-[11px] font-black uppercase tracking-[0.18em] text-emerald-400">Group</p>
+  <h2 class="mt-2 flex items-center gap-3 text-3xl font-black text-white"><span id="groupTitle">Loading...</span></h2>
+  <p class="mt-2 text-sm text-neutral-400" id="groupGame"></p>
 </div>
 
 <div class="max-w-4xl mx-auto px-4 pb-8">
@@ -37,15 +31,17 @@
   </div>
 
   <div id="groupContent" class="hidden space-y-6">
-    <!-- Info Card -->
+    <!-- Group decision card -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
       <div class="flex items-start gap-4 mb-4">
         <div id="gameCoverWrap" class="hidden flex-shrink-0">
-          <img id="gameCover" src="" alt="" class="w-16 rounded object-cover" data-csp-style-81534aac04d7>
+          <img id="gameCover" src="" alt="" class="h-32 w-24 rounded-lg border border-neutral-700 object-cover">
         </div>
         <div class="flex-1">
-          <p id="groupDescription" class="text-gray-300 mb-4 hidden"></p>
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <p class="text-[10px] font-black uppercase tracking-[0.16em] text-neutral-500">What this group is doing</p>
+          <p id="groupDescription" class="ql-player-description mb-4 mt-2 leading-7 text-gray-200"></p>
+          <p id="groupOrigin" class="mb-4 hidden text-xs text-neutral-500"></p>
+          <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
             <div class="text-center p-3 bg-neutral-800/50 rounded-lg">
               <p class="text-xl font-bold text-white" id="groupSlots">-</p>
               <p class="text-xs text-gray-400">Players</p>
@@ -55,12 +51,17 @@
               <p class="text-xs text-gray-400">Status</p>
             </div>
             <div class="text-center p-3 bg-neutral-800/50 rounded-lg">
-              <p class="text-xl font-bold text-white" id="groupTime">-</p>
+              <p class="text-base font-bold text-white" id="groupTime">-</p>
+              <p class="mt-1 text-[10px] text-neutral-500" id="groupDuration"></p>
               <p class="text-xs text-gray-400">When</p>
             </div>
             <div class="text-center p-3 bg-neutral-800/50 rounded-lg">
+              <p class="text-base font-bold text-white" id="groupGamingPlatform">-</p>
+              <p class="text-xs text-gray-400">Platform</p>
+            </div>
+            <div class="text-center p-3 bg-neutral-800/50 rounded-lg">
               <p class="text-xl font-bold text-white" id="groupVoiceLabel">-</p>
-              <p class="text-xs text-gray-400">Voice</p>
+              <p class="text-xs text-gray-400">Communication</p>
             </div>
           </div>
         </div>
@@ -340,7 +341,17 @@ function renderGroup() {
   const descEl = document.getElementById('groupDescription');
   if (g.description) {
     descEl.textContent = g.description;
-    descEl.classList.remove('hidden');
+  } else {
+    descEl.textContent = 'Play ' + g.game_name + ' together.';
+  }
+
+  const originEl = document.getElementById('groupOrigin');
+  const originParts = [];
+  if (g.creator_name) originParts.push('Created by ' + g.creator_name);
+  if (g.community_name) originParts.push('Hosted by ' + g.community_name);
+  if (originParts.length) {
+    originEl.textContent = originParts.join(' · ');
+    originEl.classList.remove('hidden');
   }
 
   document.getElementById('groupSlots').textContent = `${g.current_size}/${g.group_size}`;
@@ -358,6 +369,15 @@ function renderGroup() {
   } else {
     document.getElementById('groupTime').innerHTML = '<span class="text-green-400">Now</span>';
   }
+  const durationEl = document.getElementById('groupDuration');
+  const timeDetails = [];
+  if (g.duration_hours) {
+    const duration = Number(g.duration_hours);
+    timeDetails.push(duration + (duration === 1 ? ' hour' : ' hours'));
+  }
+  if (g.timezone) timeDetails.push(String(g.timezone).replaceAll('_', ' '));
+  durationEl.textContent = timeDetails.join(' · ');
+  document.getElementById('groupGamingPlatform').textContent = g.gaming_platform_label || 'Not specified';
 
   const voiceSection = document.getElementById('voiceSection');
   const voiceLink = document.getElementById('voiceLink');
@@ -365,16 +385,18 @@ function renderGroup() {
   voiceLink.classList.add('hidden');
   voiceLink.href = '#';
 
-  if (g.voice_platform) {
-    document.getElementById('groupVoiceLabel').textContent = g.voice_platform;
-    document.getElementById('voicePlatform').textContent = g.voice_platform;
-    if (g.voice_link && g.voice_platform !== 'In-game') {
+  const communicationLabel = g.communication_label || 'No preference';
+  const voiceService = g.voice_service || g.voice_platform || '';
+  document.getElementById('groupVoiceLabel').textContent = communicationLabel;
+  if (voiceService) {
+    document.getElementById('voicePlatform').textContent = `${communicationLabel} via ${voiceService}`;
+    if (g.voice_link && voiceService !== 'In-game') {
       voiceLink.href = g.voice_link;
       voiceLink.classList.remove('hidden');
     }
     voiceSection.classList.remove('hidden');
   } else {
-    document.getElementById('groupVoiceLabel').innerHTML = '<span class="text-gray-400 text-xs font-normal">Voice Not Required</span>';
+    document.getElementById('voicePlatform').textContent = communicationLabel;
   }
 
   renderActions();

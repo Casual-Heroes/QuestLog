@@ -1,5 +1,5 @@
 {% extends "questlog_web/base_web.html" %}
-{% load static %}
+{% load static profile_identity %}
 
 {% block title %}Feed | QuestLog{% endblock %}
 {% block og_title %}Community Feed | QuestLog{% endblock %}
@@ -71,9 +71,9 @@
       <div class="flex items-center gap-3">
         {% if web_user %}
         {% if web_user.avatar_url %}
-        <img src="{{ web_user.avatar_url }}" class="w-11 h-11 rounded-full object-cover ring-2 ring-indigo-500/40" alt="">
+        <img src="{{ web_user.avatar_url }}" class="w-11 h-11 rounded-full object-cover" alt="" {% profile_avatar_attrs web_user %}>
         {% else %}
-        <div class="w-11 h-11 bg-indigo-900 rounded-full flex items-center justify-center ring-2 ring-indigo-500/40">
+        <div class="w-11 h-11 bg-indigo-900 rounded-full flex items-center justify-center" {% profile_avatar_attrs web_user %}>
           <span class="font-bold text-indigo-200">{{ web_user.username|slice:":2"|upper }}</span>
         </div>
         {% endif %}
@@ -122,7 +122,7 @@
     <div class="lg:col-span-2 space-y-4">
 
       <!-- Feed Tab Switcher (hidden when game filter active) -->
-      {% if not game_filter %}
+      {% if not game_filters %}
       <div class="flex flex-wrap items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-2">
         <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
           <button data-csp-click="switchTab('global')" id="tab-global" data-feed-tab="global"
@@ -141,6 +141,25 @@
           {% endif %}
         </div>
         {% if web_user %}
+        <div id="feed-preference-panel"
+             class="order-3 flex basis-full flex-wrap items-center gap-1.5 border-t border-neutral-800/70 px-2 pt-2"
+             role="group" aria-label="Show in your feed">
+          <span class="mr-1 text-[11px] font-semibold text-gray-500"><i class="fas fa-filter mr-1" aria-hidden="true"></i>Show:</span>
+          <button type="button" data-feed-preference="feed_show_posts" aria-pressed="true"
+                  class="feed-preference-toggle inline-flex items-center gap-1.5 rounded-full border border-indigo-500/60 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-semibold text-indigo-200 transition">
+            <i class="fas fa-align-left" aria-hidden="true"></i>Posts
+          </button>
+          <button type="button" data-feed-preference="feed_show_lfg" aria-pressed="true"
+                  class="feed-preference-toggle inline-flex items-center gap-1.5 rounded-full border border-emerald-500/60 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 transition">
+            <i class="fas fa-user-group" aria-hidden="true"></i>LFG
+          </button>
+          <button type="button" data-feed-preference="feed_show_community" aria-pressed="true"
+                  title="Community wall posts, events, and community groups"
+                  class="feed-preference-toggle inline-flex items-center gap-1.5 rounded-full border border-cyan-500/60 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 transition">
+            <i class="fas fa-people-group" aria-hidden="true"></i>Community Posts
+          </button>
+          <p id="feed-preference-status" class="hidden text-xs" role="status" aria-live="polite"></p>
+        </div>
         <button type="button" data-csp-click="openQuestlogCreate()"
                 class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-indigo-500">
           <i class="fas fa-plus-circle text-xs"></i>Create
@@ -160,9 +179,9 @@
         <div class="bg-gradient-to-r from-indigo-950/40 to-transparent px-4 pt-4 pb-3 rounded-t-xl">
           <div class="flex gap-3 items-start">
             {% if web_user.avatar_url %}
-            <img src="{{ web_user.avatar_url }}" alt="" class="w-9 h-9 rounded-full object-cover flex-shrink-0 ring-1 ring-indigo-500/30">
+            <img src="{{ web_user.avatar_url }}" alt="" class="w-9 h-9 rounded-full object-cover flex-shrink-0" {% profile_avatar_attrs web_user %}>
             {% else %}
-            <div class="w-9 h-9 bg-indigo-900/60 rounded-full flex items-center justify-center flex-shrink-0 ring-1 ring-indigo-500/30">
+            <div class="w-9 h-9 bg-indigo-900/60 rounded-full flex items-center justify-center flex-shrink-0" {% profile_avatar_attrs web_user %}>
               <span class="text-xs font-bold text-indigo-300">{{ web_user.username|slice:":2"|upper }}</span>
             </div>
             {% endif %}
@@ -246,14 +265,14 @@
       {% endif %}
 
       <!-- Game Filter Dropdown -->
-      <div id="game-filter-bar" class="{% if game_filter %}block{% else %}hidden{% endif %} relative">
+      <div id="game-filter-bar" class="{% if game_filters %}block{% else %}hidden{% endif %} relative">
         <button id="game-filter-btn"
           class="flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition w-full
-                 {% if game_filter %}bg-indigo-600 border-indigo-500 text-white{% else %}bg-neutral-800 border-neutral-700 text-gray-300 hover:border-indigo-500/60 hover:text-indigo-300{% endif %}"
+                 {% if game_filters %}bg-indigo-600 border-indigo-500 text-white{% else %}bg-neutral-800 border-neutral-700 text-gray-300 hover:border-indigo-500/60 hover:text-indigo-300{% endif %}"
           data-csp-click="toggleGameFilterDropdown(event)">
           <i class="fas fa-gamepad text-[11px]"></i>
-          <span id="game-filter-btn-label">{% if game_filter %}{{ game_filter }}{% else %}Filter by game{% endif %}</span>
-          {% if game_filter %}
+          <span id="game-filter-btn-label">{% if game_filters %}{{ game_filter_label }}{% else %}Filter by game{% endif %}</span>
+          {% if game_filters %}
           <a href="/feed/" data-stop-propagation class="ml-auto text-indigo-300 hover:text-white"><i class="fas fa-times text-[10px]"></i></a>
           {% else %}
           <i class="fas fa-chevron-down text-[10px] ml-auto opacity-50" id="game-filter-chevron"></i>
@@ -320,6 +339,7 @@
           class="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-white px-8 py-2.5 rounded-xl text-sm font-medium transition">
           Load More
         </button>
+        <p class="mt-2 text-[11px] text-neutral-600" aria-live="polite" data-feed-load-status></p>
       </div>
 
       <!-- Empty State: Following -->
@@ -475,6 +495,8 @@
   </div>
 </div>
 
+{{ game_filters|json_script:"feed-game-filters" }}
+{{ feed_preferences|json_script:"saved-feed-preferences" }}
 <script nonce="{{ request.csp_nonce }}">
 const CURRENT_USER_ID = {% if web_user %}{{ web_user.id }}{% else %}null{% endif %};
 function gameCoverErr(img) {
@@ -482,14 +504,21 @@ function gameCoverErr(img) {
 }
 const CURRENT_USER_IS_ADMIN = {% if web_user %}{{ web_user.is_admin|default:"false"|lower }}{% else %}false{% endif %};
 const GAME_FILTER = "{{ game_filter|escapejs }}";
+const GAME_FILTERS = JSON.parse(document.getElementById('feed-game-filters').textContent || '[]');
 let currentPage = 1;
 let hasMore = true;
+let feedLoading = false;
+let feedRequestController = null;
+let feedInfiniteObserver = null;
 let currentTab = 'global';
 let uploadedImages = [];
 let selectedGif = null;
 let selectedGameTag = null;
 let gifSearchTimeout = null;
 let gameSearchTimeout = null;
+let feedPreferences = JSON.parse(
+  document.getElementById('saved-feed-preferences').textContent
+);
 
 const EMOJIS = {
   gaming: ['🎮','🕹️','🎯','🏆','⚔️','🛡️','🎲','👾','🤖','💀','🔥','⭐','💎','🗡️','🏹','🧙','🐉','💣','🎪','🧩','🎰','🃏','♟️','🏅','🥇','🎖️','🏴‍☠️','👑','💪','🦾'],
@@ -499,8 +528,11 @@ const EMOJIS = {
   objects: ['⚡','🔫','💰','🍕','🍺','🎵','🎧','📱','💻','🖥️','⌨️','🖱️','🕐','📸','🎬','📺','🔧','⚙️','🧪','🗺️','🌍','🌙','☀️','🌈','❄️','🔑','🏠','🚗','✈️','🛸']
 };
 
-document.addEventListener('DOMContentLoaded', () => {
+async function initializeFeedPage() {
   bindComposerPickerButtons();
+  bindFeedPreferenceButtons();
+  renderFeedPreferences();
+  setupFeedInfiniteScroll();
   loadFeedPosts();
   loadSidebarData();
   loadGameFilterBar();
@@ -515,7 +547,87 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     gfSearch.addEventListener('keydown', function(e) { if (e.key === 'Escape') { document.getElementById('game-filter-dropdown').classList.add('hidden'); } });
   }
-});
+}
+
+function bindFeedPreferenceButtons() {
+  document.querySelectorAll('[data-feed-preference]').forEach(button => {
+    if (button.dataset.preferenceBound === 'true') return;
+    button.dataset.preferenceBound = 'true';
+    button.addEventListener('click', () => updateFeedPreference(button.dataset.feedPreference));
+  });
+}
+
+function renderFeedPreferences() {
+  const colors = {
+    feed_show_posts: 'indigo',
+    feed_show_lfg: 'emerald',
+    feed_show_community: 'cyan',
+  };
+  document.querySelectorAll('[data-feed-preference]').forEach(button => {
+    const key = button.dataset.feedPreference;
+    const enabled = feedPreferences[key] !== false;
+    const color = colors[key];
+    button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    button.className = 'feed-preference-toggle inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ' + (
+      enabled
+        ? `border-${color}-500/60 bg-${color}-500/15 text-${color}-200`
+        : 'border-neutral-700 bg-neutral-950 text-gray-500 hover:border-neutral-600 hover:text-gray-300'
+    );
+  });
+}
+
+function setFeedPreferenceStatus(message, isError = false) {
+  const status = document.getElementById('feed-preference-status');
+  if (!status) return;
+  status.textContent = message;
+  status.className = !message
+    ? 'hidden'
+    : (isError ? 'basis-full pt-1 text-xs text-red-400' : 'sr-only');
+}
+
+async function updateFeedPreference(key) {
+  if (!Object.prototype.hasOwnProperty.call(feedPreferences, key)) return;
+  const previous = {...feedPreferences};
+  feedPreferences[key] = !feedPreferences[key];
+  if (!Object.values(feedPreferences).some(Boolean)) {
+    feedPreferences = previous;
+    setFeedPreferenceStatus('Keep at least one feed type turned on.', true);
+    return;
+  }
+
+  renderFeedPreferences();
+  setFeedPreferenceStatus('Saving feed choices.');
+  document.querySelectorAll('[data-feed-preference]').forEach(button => { button.disabled = true; });
+  try {
+    const response = await csrfFetch('/api/feed/preferences/', {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(feedPreferences),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not save feed settings');
+    feedPreferences = {...feedPreferences, ...(data.preferences || {})};
+    renderFeedPreferences();
+    setFeedPreferenceStatus('Feed choices saved.');
+    if (currentTab !== 'new_players') {
+      resetFeedPagination();
+      document.getElementById('feed-container').innerHTML = skeletonCards(2);
+      await loadFeedPosts();
+    }
+  } catch (error) {
+    feedPreferences = previous;
+    renderFeedPreferences();
+    setFeedPreferenceStatus(error.message || 'Could not save feed settings.', true);
+  } finally {
+    document.querySelectorAll('[data-feed-preference]').forEach(button => { button.disabled = false; });
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initializeFeedPage, {once: true});
+} else {
+  initializeFeedPage();
+}
 
 function bindComposerPickerButtons() {
   const composer = document.getElementById('composer-card');
@@ -547,7 +659,7 @@ function bindComposerPickerButtons() {
   }
 
   composer.querySelectorAll('[data-feed-format]').forEach(button => {
-    button.addEventListener('mousedown', event => {
+    button.addEventListener('click', event => {
       event.preventDefault();
       feedFmt(button.dataset.feedFormat);
     });
@@ -649,8 +761,7 @@ function syncComposerPickerButtons(openPanelId = '') {
 }
 
 window.addEventListener('questlog:post-created', () => {
-  currentPage = 1;
-  hasMore = true;
+  resetFeedPagination();
   document.getElementById('empty-state').classList.add('hidden');
   document.getElementById('empty-global').classList.add('hidden');
   document.getElementById('feed-container').classList.remove('hidden');
@@ -722,8 +833,9 @@ document.addEventListener('click', function(e) {
 function switchTab(tab) {
   if (tab === currentTab) return;
   currentTab = tab;
-  currentPage = 1;
-  hasMore = true;
+  const preferencePanel = document.getElementById('feed-preference-panel');
+  if (preferencePanel) preferencePanel.classList.toggle('hidden', tab === 'new_players');
+  resetFeedPagination();
 
   document.querySelectorAll('[data-feed-tab]').forEach(button => {
     const active = button.dataset.feedTab === tab;
@@ -758,11 +870,35 @@ function skeletonCards(n) {
 }
 
 // ── Feed loading ──
+function resetFeedPagination() {
+  feedRequestController?.abort();
+  feedRequestController = null;
+  feedLoading = false;
+  currentPage = 1;
+  hasMore = true;
+}
+
 async function loadFeedPosts() {
+  if (feedLoading) return;
+  if (currentPage > 1 && !hasMore) return;
+  feedLoading = true;
+  const requestedPage = currentPage;
+  const loadMore = document.getElementById('load-more');
+  const loadButton = loadMore?.querySelector('button');
+  const loadStatus = loadMore?.querySelector('[data-feed-load-status]');
+  if (loadButton) {
+    loadButton.disabled = true;
+    loadButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Loading';
+  }
+  if (loadStatus) loadStatus.textContent = requestedPage > 1 ? 'Loading more posts…' : '';
+  const controller = new AbortController();
+  feedRequestController = controller;
   try {
     let url;
-    if (GAME_FILTER) {
-      url = `/api/posts/global/?page=${currentPage}&per_page=20&game=${encodeURIComponent(GAME_FILTER)}`;
+    if (GAME_FILTERS.length) {
+      const params = new URLSearchParams({page: String(currentPage), per_page: '20'});
+      GAME_FILTERS.forEach(game => params.append('game', game));
+      url = `/api/posts/global/?${params.toString()}`;
     } else if (currentTab === 'new_players') {
       url = `/api/posts/global/?page=${currentPage}&per_page=20&mode=new_players`;
     } else {
@@ -771,17 +907,24 @@ async function loadFeedPosts() {
         : `/api/posts/global/?page=${currentPage}&per_page=20`;
     }
 
-    const res = await fetch(url);
+    const res = await fetch(url, {signal: controller.signal});
+    const responseType = res.headers.get('content-type') || '';
+    if (!responseType.includes('application/json')) {
+      throw new Error(`Feed returned HTTP ${res.status} instead of JSON.`);
+    }
     const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Feed request failed (HTTP ${res.status}).`);
+    if (controller !== feedRequestController) return;
     const container = document.getElementById('feed-container');
 
     if (currentPage === 1) container.innerHTML = '';
 
     if (data.posts.length === 0 && currentPage === 1) {
       container.classList.add('hidden');
-      if (GAME_FILTER) {
+      if (GAME_FILTERS.length) {
         container.classList.remove('hidden');
-        container.innerHTML = `<div class="bg-neutral-900 rounded-xl border border-neutral-800 p-8 text-center text-gray-500 text-sm"><i class="fas fa-gamepad text-2xl mb-3 block text-gray-700"></i>No posts tagged with <span class="text-white font-semibold">${esc(GAME_FILTER)}</span> yet.<br><span class="text-xs mt-2 block">Be the first to post about it!</span></div>`;
+        const filterLabel = GAME_FILTERS.length === 1 ? GAME_FILTERS[0] : 'these games';
+        container.innerHTML = `<div class="bg-neutral-900 rounded-xl border border-neutral-800 p-8 text-center text-gray-500 text-sm"><i class="fas fa-gamepad text-2xl mb-3 block text-gray-700"></i>No posts tagged with <span class="text-white font-semibold">${esc(filterLabel)}</span> yet.<br><span class="text-xs mt-2 block">Be the first to post about it!</span></div>`;
       } else if (currentTab === 'following') {
         document.getElementById('empty-state').classList.remove('hidden');
       } else {
@@ -811,15 +954,48 @@ async function loadFeedPosts() {
     hasMore = data.has_more;
     document.getElementById('load-more').classList.toggle('hidden', !hasMore);
   } catch(e) {
+    if (e.name === 'AbortError') return;
     console.error('Feed load error:', e);
-    document.getElementById('feed-container').innerHTML =
-      '<div class="bg-neutral-900 rounded-xl border border-neutral-800 p-8 text-center text-red-400 text-sm"><i class="fas fa-exclamation-triangle mr-2"></i>Failed to load feed</div>';
+    if (requestedPage === 1) {
+      document.getElementById('feed-container').innerHTML =
+        '<div class="bg-neutral-900 rounded-xl border border-neutral-800 p-8 text-center text-red-400 text-sm"><i class="fas fa-exclamation-triangle mr-2"></i>Failed to load feed</div>';
+    } else {
+      currentPage = Math.max(1, requestedPage - 1);
+      hasMore = true;
+      loadMore?.classList.remove('hidden');
+      if (loadStatus) loadStatus.textContent = 'More posts could not be loaded. Select Retry.';
+    }
+  } finally {
+    if (controller === feedRequestController) {
+      feedRequestController = null;
+      feedLoading = false;
+      if (loadButton) {
+        loadButton.disabled = false;
+        loadButton.textContent = loadStatus?.textContent.includes('could not')
+          ? 'Retry'
+          : 'Load More';
+      }
+      if (loadStatus && !loadStatus.textContent.includes('could not')) loadStatus.textContent = '';
+    }
   }
 }
 
 function loadMorePosts() {
+  if (feedLoading || !hasMore) return;
   currentPage++;
   loadFeedPosts();
+}
+
+function setupFeedInfiniteScroll() {
+  const sentinel = document.getElementById('load-more');
+  if (!sentinel || !('IntersectionObserver' in window)) return;
+  feedInfiniteObserver?.disconnect();
+  feedInfiniteObserver = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting) && hasMore && !feedLoading) {
+      loadMorePosts();
+    }
+  }, {rootMargin: '600px 0px'});
+  feedInfiniteObserver.observe(sentinel);
 }
 
 // ── Sidebar data ──
@@ -850,7 +1026,7 @@ async function loadSidebarData() {
     container.innerHTML = data.entries.map((u, i) => `
       <a href="/u/${esc(u.username)}/" class="flex items-center gap-2.5 py-1 hover:bg-neutral-800/50 rounded-lg px-1.5 transition group">
         <span class="w-5 text-center flex-shrink-0">${i < 3 ? `<span class="text-sm">${medals[i]}</span>` : `<span class="text-gray-600 text-xs">#${i+1}</span>`}</span>
-        ${u.avatar_url ? `<img src="${esc(u.avatar_url)}" class="w-7 h-7 rounded-full object-cover flex-shrink-0">` : `<div class="w-7 h-7 rounded-full bg-indigo-900/60 flex items-center justify-center flex-shrink-0 text-xs font-bold text-indigo-300">${esc(u.username.slice(0,2).toUpperCase())}</div>`}
+        ${u.avatar_url ? `<img src="${esc(u.avatar_url)}" ${qlAvatarAttrs(u)} class="w-7 h-7 rounded-full object-cover flex-shrink-0">` : `<div ${qlAvatarAttrs(u)} class="w-7 h-7 rounded-full bg-indigo-900/60 flex items-center justify-center flex-shrink-0 text-xs font-bold text-indigo-300">${esc(u.username.slice(0,2).toUpperCase())}</div>`}
         <div class="flex-1 min-w-0">
           <p class="text-xs font-semibold text-gray-300 truncate group-hover:text-white">${esc(u.username)}</p>
           <p class="text-[10px] text-gray-600">Lv.${u.level||1}</p>
@@ -916,8 +1092,8 @@ function renderSuggestedUsers(users) {
   }
   container.innerHTML = users.slice(0, 3).map(u => {
     const avatar = u.avatar_url
-      ? `<img src="${esc(u.avatar_url)}" class="w-9 h-9 rounded-full object-cover flex-shrink-0" alt="">`
-      : `<div class="w-9 h-9 bg-indigo-700 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold text-white">${esc((u.display_name || u.username || '?').slice(0,2).toUpperCase())}</div>`;
+      ? `<img src="${esc(u.avatar_url)}" ${qlAvatarAttrs(u)} class="w-9 h-9 rounded-full object-cover flex-shrink-0" alt="">`
+      : `<div ${qlAvatarAttrs(u)} class="w-9 h-9 bg-indigo-700 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold text-white">${esc((u.display_name || u.username || '?').slice(0,2).toUpperCase())}</div>`;
     const meta = [
       u.follower_count ? `${u.follower_count} follower${u.follower_count !== 1 ? 's' : ''}` : null,
       (u.favorite_genres || [])[0] || null,

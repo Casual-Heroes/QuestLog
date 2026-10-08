@@ -1,0 +1,21 @@
+[Unit]
+Description=Archive stale QuestLog Play Together groups
+After=network-online.target mariadb.service mysql.service
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/ch-webserver
+Environment=DJANGO_SETTINGS_MODULE=casualsite.settings
+Environment=PATH=/srv/ch-webserver/chwebsiteprj/bin
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/python manage.py archive_stale_lfg
+Nice=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/ch-webserver/logs /srv/ch-webserver/cache
+
+[Install]
+WantedBy=multi-user.target

@@ -142,7 +142,7 @@ const CURRENT_USERNAME = "{{ web_user.username|default:''|escapejs }}";
       <div class="relative bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-lg shadow-2xl my-8">
         <!-- Banner -->
         <div id="modalBanner" class="h-28 overflow-hidden bg-gradient-to-br from-neutral-800 to-neutral-950 rounded-t-xl relative">
-          <img id="modalBannerImage" src="" alt="" class="hidden absolute inset-0 h-full w-full object-cover">
+          <img id="modalBannerImage" src="" alt="" class="hidden absolute inset-0 h-full w-full object-cover" data-hide-on-error>
           <button type="button" data-close-creator-modal class="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full bg-black/60 text-gray-300 hover:text-white hover:bg-black/80 transition">
             <i class="fas fa-times text-sm"></i>
           </button>
@@ -218,6 +218,15 @@ let allCreators = [];
 let platformFilterSelect, sortFilterSelect;
 let liveFilterActive = false;
 let sharedGamesFilterActive = false;
+
+function avatarHtml(username, avatarUrl, classes, user) {
+  const initials = String(username || '?').trim().slice(0, 2).toUpperCase() || '?';
+  const fallback = `<span class="creator-avatar-fallback hidden flex w-full h-full items-center justify-center bg-neutral-700 text-sm font-bold text-white">${escapeHtml(initials)}</span>`;
+  const image = avatarUrl
+    ? `<img src="${escapeHtml(avatarUrl)}" alt="" class="w-full h-full object-cover" data-fallback-on-error data-error-show-selector=".creator-avatar-fallback">${fallback}`
+    : `<span class="flex w-full h-full items-center justify-center bg-neutral-700 text-sm font-bold text-white">${escapeHtml(initials)}</span>`;
+  return `<span ${qlAvatarAttrs(user || {})} class="inline-flex overflow-hidden rounded-full bg-neutral-800 ${classes}">${image}</span>`;
+}
 
 function activateLiveFilter() {
   if (!liveFilterActive) toggleLiveFilter();
@@ -344,10 +353,7 @@ function renderSpotlight() {
     const kickHref = (creator.is_live && creator.live_platform === 'kick' && creator.live_url) ? creator.live_url : creator.kick_url;
     return `
     <div class="bg-gradient-to-br from-${color}-900/30 to-neutral-900 border ${creator.is_live ? 'border-rose-500/50' : 'border-' + color + '-500/40'} rounded-xl p-5 flex items-center gap-4">
-      ${creator.avatar_url
-        ? `<img src="${escapeHtml(creator.avatar_url)}" class="w-16 h-16 rounded-full object-cover ${avatarRing}">`
-        : avatarHtml(creator.username, null, `w-16 h-16 ${avatarRing}`)
-      }
+      ${avatarHtml(creator.username, creator.avatar_url, `w-16 h-16 ${avatarRing}`, creator)}
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 mb-1">
           <i class="${icon} text-${color}-400 text-sm"></i>
@@ -489,7 +495,7 @@ function creatorCard(creator) {
 
   // Banner section
   const bannerMedia = creator.banner_url
-    ? `<img src="${escapeHtml(creator.banner_url)}" alt="" class="absolute inset-0 h-full w-full object-cover">`
+    ? `<img src="${escapeHtml(creator.banner_url)}" alt="" class="absolute inset-0 h-full w-full object-cover" data-hide-on-error>`
     : '';
 
   // Live overlay on banner
@@ -566,7 +572,7 @@ function creatorCard(creator) {
         ${liveOverlay}
         <!-- Avatar overlapping banner -->
         <div class="absolute -bottom-7 left-4">
-          ${avatarHtml(creator.username, creator.avatar_url, `w-14 h-14 flex-shrink-0 ring-2 ring-neutral-900 ${avatarGlow}`)}
+          ${avatarHtml(creator.username, creator.avatar_url, `w-14 h-14 flex-shrink-0 ring-2 ring-neutral-900 ${avatarGlow}`, creator)}
         </div>
       </div>
 
@@ -652,13 +658,11 @@ function openCreatorModal(id) {
   // Avatar
   const avatarEl = document.getElementById('modalAvatar');
   avatarEl.className = `flex-shrink-0 rounded-full overflow-hidden border-4 border-neutral-900 w-20 h-20${creator.is_live ? ' ring-2 ring-rose-500 shadow-[0_0_12px_#f43f5e]' : ''}`;
-  if (creator.avatar_url) {
-    avatarEl.innerHTML = `<img src="${escapeHtml(creator.avatar_url)}" class="w-full h-full object-cover" alt="${escapeHtml(creator.display_name)}">`;
-  } else {
-    // Initials fallback
-    const initials = (creator.display_name || creator.username || '?').slice(0, 2).toUpperCase();
-    avatarEl.innerHTML = `<div class="w-full h-full bg-neutral-700 flex items-center justify-center text-white text-2xl font-bold">${escapeHtml(initials)}</div>`;
-  }
+  avatarEl.innerHTML = avatarHtml(
+    creator.display_name || creator.username,
+    creator.avatar_url,
+    'w-full h-full'
+  );
 
   // Name + badges
   document.getElementById('modalName').textContent = creator.display_name;

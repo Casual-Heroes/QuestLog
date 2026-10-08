@@ -431,8 +431,16 @@ def api_dm_inbox(request):
                 c.last_message_at,
                 ua.username  AS username_a,
                 ua.avatar_url AS avatar_a,
+                ua.profile_avatar_border AS avatar_border_a,
+                ua.profile_avatar_glow AS avatar_glow_a,
+                ua.profile_avatar_border_width AS avatar_border_width_a,
+                ua.profile_avatar_glow_strength AS avatar_glow_strength_a,
                 ub.username  AS username_b,
                 ub.avatar_url AS avatar_b,
+                ub.profile_avatar_border AS avatar_border_b,
+                ub.profile_avatar_glow AS avatar_glow_b,
+                ub.profile_avatar_border_width AS avatar_border_width_b,
+                ub.profile_avatar_glow_strength AS avatar_glow_strength_b,
                 (
                     SELECT COUNT(*) FROM web_dm_messages m2
                     LEFT JOIN web_dm_read_state rs ON rs.conversation_id = m2.conversation_id AND rs.user_id = :uid
@@ -454,11 +462,19 @@ def api_dm_inbox(request):
             other_id   = row.user_b_id if row.user_a_id == user_id else row.user_a_id
             other_name = row.username_b if row.user_a_id == user_id else row.username_a
             other_ava  = row.avatar_b if row.user_a_id == user_id else row.avatar_a
+            side = 'b' if row.user_a_id == user_id else 'a'
+            avatar_border = getattr(row, f'avatar_border_{side}')
             convos.append({
                 'id': row.id,
                 'other_user_id': other_id,
                 'other_username': other_name,
                 'other_avatar': other_ava or '',
+                'avatar_identity': {
+                    'border': avatar_border,
+                    'glow': getattr(row, f'avatar_glow_{side}'),
+                    'border_width': getattr(row, f'avatar_border_width_{side}'),
+                    'glow_strength': getattr(row, f'avatar_glow_strength_{side}'),
+                } if avatar_border else None,
                 'last_message_at': row.last_message_at,
                 'unread_count': int(row.unread_count),
             })

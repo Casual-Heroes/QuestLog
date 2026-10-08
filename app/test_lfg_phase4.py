@@ -12,10 +12,16 @@ from app.questlog_web.lfg_delivery import (
 from app.questlog_web.lfg_service import (
     LFGError,
     LFGMutation,
+    _group_experience_payload,
+    archive_stale_groups,
+    group_archive_window_days,
+    group_experience,
+    repost_group_to_feed,
     transition_group,
     update_group,
 )
 from app.questlog_web.views_discovery import (
+    _lfg_attention_reasons,
     _community_event_has_ended,
     _discord_api_error,
     _discord_event_payload,
@@ -78,8 +84,60 @@ class LFGPhase4ContractTests(SimpleTestCase):
         self.assertIn("network_requested = bool(data.pop('broadcast_network', False))", create_operation)
         self.assertIn('if network_requested:', create_operation)
 
+    def test_platform_voice_and_communication_are_distinct(self):
+        experience = _group_experience_payload({
+            'gaming_platform': 'cross-platform',
+            'voice_service': 'Discord',
+            'communication_preference': 'voice_optional',
+        })
+        self.assertEqual(experience['gaming_platform'], 'cross-platform')
+        self.assertEqual(experience['voice_service'], 'Discord')
+        self.assertEqual(
+            experience['communication_preference'], 'voice_optional',
+        )
+        group = SimpleNamespace(voice_platform='Discord')
+        stored = group_experience(group, {
+            'group_values': {'_questlog_play_together': experience},
+        })
+        self.assertEqual(stored['gaming_platform_label'], 'Cross-platform')
+        self.assertEqual(stored['communication_label'], 'Voice optional')
+
+    def test_required_voice_requires_a_service(self):
+        with self.assertRaises(LFGError) as raised:
+            _group_experience_payload({
+                'gaming_platform': 'pc',
+                'communication_preference': 'voice_required',
+            })
+        self.assertEqual(raised.exception.details['field'], 'voice_service')
+
+    def test_action_needed_has_concrete_creator_reasons(self):
+        group = SimpleNamespace(
+            status='open',
+            scheduled_time=10_000,
+            duration_hours=2,
+            group_size=4,
+            current_size=2,
+            started_at=None,
+        )
+        reasons = _lfg_attention_reasons(group, 9_000)
+        self.assertIn('Group starts within two hours', reasons)
+        self.assertIn('2 open seats before start', reasons)
+
+        flexible = SimpleNamespace(
+            status='open',
+            scheduled_time=None,
+            duration_hours=2,
+            group_size=4,
+            current_size=1,
+            started_at=None,
+        )
+        self.assertEqual(_lfg_attention_reasons(flexible, 9_000), [])
+
     def test_community_create_flow_carries_canonical_community_id(self):
-        self.assertIn('community_id:   document.getElementById(\'communityId\')', self.create)
+        self.assertIn(
+            "community_id:   lockedCommunityId || document.getElementById('communityId')?.value || null",
+            self.create,
+        )
         self.assertIn('community_id={{ community_id }}', self.community)
         self.assertIn('community_id=community.id if community else None', self.service)
 
@@ -361,6 +419,38 @@ class LFGPhase4ContractTests(SimpleTestCase):
         self.assertIn('archive_stale_groups(', command)
         self.assertNotIn('UPDATE web_lfg_groups', command)
 
+    def test_archive_timer_and_owner_archive_controls_are_shipped(self):
+        root = Path(__file__).resolve().parents[1]
+        timer = root / 'deploy/systemd/questlog-lfg-archive.timer'
+        service = root / 'deploy/systemd/questlog-lfg-archive.service'
+        command = root / 'app/management/commands/archive_stale_lfg.py'
+        delivery_command = (
+            root / 'app/management/commands/process_lfg_delivery_jobs.py'
+        ).read_text(encoding='utf-8')
+        activity = (
+            root / 'app/questlog_web/templates/questlog_web/lfg_my_groups.html'
+        ).read_text(encoding='utf-8')
+        self.assertTrue(timer.exists())
+        self.assertTrue(service.exists())
+        self.assertTrue(command.exists())
+        self.assertIn('OnUnitActiveSec=1h', timer.read_text(encoding='utf-8'))
+        self.assertIn('manage.py archive_stale_lfg', service.read_text(encoding='utf-8'))
+        self.assertIn('_run_archive_maintenance_if_due()', delivery_command)
+        self.assertIn('ARCHIVE_INTERVAL_SECONDS = 3600', delivery_command)
+        self.assertIn("data-activity-lane=\"archived\"", activity)
+        self.assertIn('repostArchivedGroup(groupId)', activity)
+        self.assertIn('deleteArchivedGroup(groupId)', activity)
+
+    def test_schedule_remains_calendar_data_not_an_archive_deadline(self):
+        self.assertIn('type="datetime-local" id="scheduledTime"', self.create)
+        self.assertIn('Group &amp; Raid Planner calendar', self.create)
+        self.assertIn('formData.scheduled_time =', self.create)
+        archive_start = self.service.index('def archive_stale_groups(')
+        archive_end = self.service.index('\n\ndef list_groups(', archive_start)
+        archive_flow = self.service[archive_start:archive_end]
+        self.assertNotIn('scheduled_has_ended', archive_flow)
+        self.assertIn('group_archive_window_days(', archive_flow)
+
     def test_root_is_deferred_without_porting_domain_logic(self):
         self.assertIn('Root is explicitly deferred', self.phase_review)
         self.assertIn('future TypeScript client will call this API', self.phase_review)
@@ -407,6 +497,67 @@ class LFGDomainServiceTests(SimpleTestCase):
             with self.assertRaises(LFGError) as raised:
                 update_group(MagicMock(), self.actor, group.id, {'group_size': 3})
         self.assertEqual(raised.exception.code, 'group_size_too_small')
+
+    def test_open_group_archives_after_seven_days(self):
+        now = 1_800_000_000
+        group = self._group(
+            created_at=now - (7 * 86400),
+            feed_published_at=None,
+            duration_hours=2,
+            scheduled_time=None,
+        )
+        db = MagicMock()
+        db.query.return_value.filter.return_value.all.return_value = [group]
+        with patch('app.questlog_web.lfg_service.hide_group_activity_posts') as hide:
+            archived = archive_stale_groups(db, now=now)
+        self.assertEqual(archived, [group])
+        self.assertEqual(group.status, 'archived')
+        self.assertEqual(group.updated_at, now)
+        hide.assert_called_once_with(db, group.id, now=now)
+
+    def test_long_session_uses_fourteen_day_archive_window(self):
+        now = 1_800_000_000
+        group = self._group(
+            created_at=now - (7 * 86400),
+            feed_published_at=None,
+            duration_hours=6,
+            scheduled_time=now - 86400,
+        )
+        db = MagicMock()
+        db.query.return_value.filter.return_value.all.return_value = [group]
+        with patch('app.questlog_web.lfg_service.hide_group_activity_posts') as hide:
+            archived = archive_stale_groups(db, now=now)
+        self.assertEqual(group_archive_window_days(group), 14)
+        self.assertEqual(archived, [])
+        self.assertEqual(group.status, 'open')
+        hide.assert_not_called()
+
+        group.created_at = now - (14 * 86400)
+        with patch('app.questlog_web.lfg_service.hide_group_activity_posts') as hide:
+            archived = archive_stale_groups(db, now=now)
+        self.assertEqual(archived, [group])
+        self.assertEqual(group.status, 'archived')
+        hide.assert_called_once_with(db, group.id, now=now)
+
+    def test_archived_group_repost_reactivates_and_restarts_window(self):
+        now = 1_800_000_000
+        group = self._group(
+            status='archived',
+            current_size=2,
+            group_size=4,
+            created_at=1_700_000_000,
+            feed_published_at=1_700_000_000,
+        )
+        db = MagicMock()
+        db.query.return_value.filter.return_value.update.return_value = 1
+        with patch('app.questlog_web.lfg_service.get_group', return_value=group), patch(
+            'app.questlog_web.lfg_service.build_group_post_payload', return_value={}
+        ):
+            result = repost_group_to_feed(db, self.actor, group.id, now=now)
+        self.assertIs(result, group)
+        self.assertEqual(group.status, 'open')
+        self.assertEqual(group.feed_published_at, now)
+        self.assertEqual(group.created_at, 1_700_000_000)
 
 
 class LFGStatusApiTests(SimpleTestCase):

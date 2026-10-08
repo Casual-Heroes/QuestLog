@@ -21,13 +21,16 @@ from .helpers import generate_post_public_id, sanitize_text, safe_int
 from .models import (
     WebCommunity,
     WebCommunityMember,
+    WebCommunityPost,
     WebLFGGroup,
     WebLFGMember,
+    WebPost,
     WebUser,
 )
 from .lfg_schema import (
     LFGSchemaError,
     load_group_schema_snapshot,
+    load_group_schema_snapshots,
     resolve_lfg_schema,
     save_group_schema_snapshot,
     validate_field_values,
@@ -35,7 +38,7 @@ from .lfg_schema import (
 
 
 ACTIVE_STATUSES = {"open", "full", "started"}
-TERMINAL_STATUSES = {"completed", "cancelled", "closed"}
+TERMINAL_STATUSES = {"completed", "cancelled", "closed", "archived"}
 PUBLIC_STATUSES = {"open", "full"}
 VALID_TRANSITIONS = {
     "open": {"started", "completed", "cancelled"},
@@ -50,6 +53,44 @@ INVITE_DOMAINS = {
     "rootapp.gg",
     "teamspeak.com",
 }
+GAMING_PLATFORMS = {
+    "pc": "PC",
+    "playstation": "PlayStation",
+    "xbox": "Xbox",
+    "switch": "Nintendo Switch",
+    "mobile": "Mobile",
+    "cross-platform": "Cross-platform",
+    "other": "Other",
+}
+COMMUNICATION_PREFERENCES = {
+    "voice_required": "Voice required",
+    "voice_optional": "Voice optional",
+    "text_only": "Text only",
+    "no_preference": "No preference",
+}
+LFG_FEED_WINDOW_SECONDS = 7 * 86400
+
+
+def lfg_feed_expires_at(group):
+    published_at = int(
+        getattr(group, "feed_published_at", None)
+        or getattr(group, "created_at", 0)
+        or 0
+    )
+    return published_at + LFG_FEED_WINDOW_SECONDS
+
+
+def lfg_feed_is_active(group, *, now=None):
+    now = int(now or time.time())
+    return bool(
+        group.status in ACTIVE_STATUSES
+        and int(
+            getattr(group, "feed_published_at", None)
+            or getattr(group, "created_at", 0)
+            or 0
+        )
+        and lfg_feed_expires_at(group) > now
+    )
 
 
 class LFGError(Exception):
@@ -149,6 +190,306 @@ def _clean_link(value):
     return value
 
 
+def _choice(value, choices, *, field, default=None):
+    normalized = str(value or "").strip().casefold()
+    if not normalized:
+        return default
+    if normalized not in choices:
+        raise LFGError(
+            "validation_error",
+            f"Choose a valid {field.replace('_', ' ')}",
+            400,
+            {"field": field},
+        )
+    return normalized
+
+
+def _group_experience_payload(payload):
+    """Validate player-facing platform and communication expectations."""
+    gaming_platform = _choice(
+        payload.get("gaming_platform"),
+        GAMING_PLATFORMS,
+        field="gaming_platform",
+    )
+    communication = _choice(
+        payload.get("communication_preference"),
+        COMMUNICATION_PREFERENCES,
+        field="communication_preference",
+        default="no_preference",
+    )
+    voice_service = _clean_text(
+        payload.get("voice_service") or payload.get("voice_platform"),
+        50,
+    )
+    if communication == "voice_required" and not voice_service:
+        raise LFGError(
+            "validation_error",
+            "Choose the voice service players are required to use",
+            400,
+            {"field": "voice_service"},
+        )
+    return {
+        "gaming_platform": gaming_platform,
+        "voice_service": voice_service,
+        "communication_preference": communication,
+    }
+
+
+def group_experience(group, snapshot=None):
+    """Read canonical expectations with a legacy voice-field fallback."""
+    values = (snapshot or {}).get("group_values") or {}
+    stored = values.get("_questlog_play_together") or {}
+    if not isinstance(stored, dict):
+        stored = {}
+    gaming_key = str(stored.get("gaming_platform") or "").casefold()
+    communication_key = str(
+        stored.get("communication_preference") or "no_preference"
+    ).casefold()
+    voice_service = (
+        stored.get("voice_service") or group.voice_platform or None
+    )
+    return {
+        "gaming_platform": gaming_key or None,
+        "gaming_platform_label": GAMING_PLATFORMS.get(gaming_key),
+        "voice_service": voice_service,
+        "communication_preference": communication_key,
+        "communication_label": COMMUNICATION_PREFERENCES.get(
+            communication_key,
+            COMMUNICATION_PREFERENCES["no_preference"],
+        ),
+    }
+
+
+def group_experience_map(db, groups):
+    """Resolve experience metadata for a list without per-group queries."""
+    groups = list(groups)
+    snapshots = load_group_schema_snapshots(db, [group.id for group in groups])
+    return {
+        group.id: group_experience(group, snapshots.get(group.id))
+        for group in groups
+    }
+
+
+def _group_post_value(value):
+    if isinstance(value, list):
+        return ", ".join(str(item) for item in value if item not in (None, ""))
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    return str(value or "").strip()
+
+
+def build_group_post_payload(db, group, *, snapshot=None, member_selections=None,
+                             community=None, viewer=None, now=None):
+    """Build the single player-facing representation used by feed and wall cards."""
+    snapshot = snapshot or load_group_schema_snapshot(db, group.id) or {}
+    schema = snapshot.get("schema") or {}
+    group_values = dict(snapshot.get("group_values") or {})
+    group_values.pop("_questlog_play_together", None)
+    label_by_key = {}
+    for field in list(schema.get("group_fields") or []) + list(schema.get("member_fields") or []):
+        key = str(field.get("key") or "").strip()
+        if key:
+            label_by_key[key] = str(field.get("label") or key).strip()
+
+    tags = []
+    seen = set()
+    for values in (group_values, member_selections or {}):
+        for key, value in values.items():
+            rendered = _group_post_value(value)
+            if not rendered:
+                continue
+            label = label_by_key.get(str(key), str(key).replace("-", " ").replace("_", " ").title())
+            identity = (label.casefold(), rendered.casefold())
+            if identity in seen:
+                continue
+            seen.add(identity)
+            tags.append({"label": label[:80], "value": rendered[:200]})
+
+    experience = group_experience(group, snapshot)
+    role_needs = []
+    for label, value in (
+        ("Tank", group.tanks_needed),
+        ("Healer", group.healers_needed),
+        ("DPS", group.dps_needed),
+        ("Support", group.support_needed),
+    ):
+        if group.use_roles and value:
+            role_needs.append({"label": label, "count": int(value)})
+
+    community = community or getattr(group, "community", None)
+    group_url = f"/lfg/{group.share_token or group.id}/"
+    now = int(now or time.time())
+    feed_active = lfg_feed_is_active(group, now=now)
+    return {
+        "type": "lfg_group",
+        "group_id": group.id,
+        "url": group_url,
+        "title": group.title,
+        "description": group.description or "",
+        "game_name": group.game_name,
+        "image_url": normalize_game_artwork_url(group.game_image_url) or "",
+        "status": group.status or "open",
+        "scheduled_time": group.scheduled_time,
+        "duration_hours": group.duration_hours,
+        "timezone": group.timezone or "",
+        "current_size": int(group.current_size or 1),
+        "group_size": int(group.group_size or 1),
+        "openings": max(0, int(group.group_size or 1) - int(group.current_size or 1)),
+        "gaming_platform": experience.get("gaming_platform_label") or "Platform not specified",
+        "communication": experience.get("communication_label") or "No preference",
+        "voice_service": experience.get("voice_service") or "",
+        "tags": tags,
+        "role_needs": role_needs,
+        "community": {
+            "id": community.id,
+            "name": community.name,
+        } if community else None,
+        "feed_published_at": int(
+            getattr(group, "feed_published_at", None)
+            or getattr(group, "created_at", 0)
+            or 0
+        ),
+        "feed_expires_at": lfg_feed_expires_at(group),
+        "feed_is_active": feed_active,
+        "can_repost_to_feed": bool(
+            not feed_active
+            and group.status in ACTIVE_STATUSES
+            and _actor_can_manage(viewer, group)
+        ),
+    }
+
+
+def build_group_post_payload_map(db, groups, *, viewer=None, now=None):
+    """Build identical LFG cards for every list surface without N+1 reads."""
+    groups = list(groups)
+    if not groups:
+        return {}
+    group_ids = [group.id for group in groups]
+    snapshots = load_group_schema_snapshots(db, group_ids)
+    community_ids = {
+        group.community_id for group in groups
+        if getattr(group, "community_id", None)
+    }
+    communities = {
+        community.id: community
+        for community in db.query(WebCommunity).filter(
+            WebCommunity.id.in_(community_ids),
+        ).all()
+    } if community_ids else {}
+    creator_rows = db.query(
+        WebLFGMember.group_id,
+        WebLFGMember.selections,
+    ).filter(
+        WebLFGMember.group_id.in_(group_ids),
+        WebLFGMember.is_creator == True,
+        WebLFGMember.status == "joined",
+    ).all()
+    creator_selections = {}
+    for group_id, raw in creator_rows:
+        value = _safe_json(raw, {})
+        creator_selections[group_id] = value if isinstance(value, dict) else {}
+    return {
+        group.id: build_group_post_payload(
+            db,
+            group,
+            snapshot=snapshots.get(group.id) or {
+                "schema": {},
+                "group_values": {},
+            },
+            member_selections=creator_selections.get(group.id),
+            community=communities.get(getattr(group, "community_id", None)),
+            viewer=viewer,
+            now=now,
+        )
+        for group in groups
+    }
+
+
+def _group_post_content(group_payload):
+    """Keep wall posts useful even in clients that do not render the rich card."""
+    lines = [
+        f"Started a Play Together group: {group_payload['title']}",
+        group_payload["game_name"],
+    ]
+    if group_payload.get("description"):
+        lines.extend(("", group_payload["description"]))
+    if group_payload.get("scheduled_time"):
+        from datetime import datetime, timezone
+        starts = datetime.fromtimestamp(
+            int(group_payload["scheduled_time"]), tz=timezone.utc,
+        ).strftime("%a, %b %-d at %-I:%M %p UTC")
+    else:
+        starts = "Playing now or flexible"
+    if group_payload.get("duration_hours"):
+        starts += f" ({group_payload['duration_hours']}h)"
+    lines.extend((
+        "",
+        f"When: {starts}",
+        f"Platform: {group_payload['gaming_platform']}",
+        f"Openings: {group_payload['openings']}",
+        f"Communication: {group_payload['communication']}"
+        + (f" via {group_payload['voice_service']}" if group_payload.get("voice_service") else ""),
+    ))
+    for tag in group_payload.get("tags") or []:
+        lines.append(f"{tag['label']}: {tag['value']}")
+    if group_payload.get("role_needs"):
+        roles = ", ".join(
+            f"{role['count']} {role['label']}" for role in group_payload["role_needs"]
+        )
+        lines.append(f"Roles needed: {roles}")
+    lines.extend(("", f"Open group: https://questlog.casual-heroes.com{group_payload['url']}"))
+    return "\n".join(lines)[:2000]
+
+
+def publish_group_creation_post(db, actor, group, *, snapshot=None,
+                                member_selections=None, community=None):
+    """Publish exactly one creation post to the appropriate QuestLog surface."""
+    if not getattr(group, "feed_published_at", None):
+        group.feed_published_at = group.created_at
+    payload = build_group_post_payload(
+        db,
+        group,
+        snapshot=snapshot,
+        member_selections=member_selections,
+        community=community,
+    )
+    content = _group_post_content(payload)
+    if community:
+        post = WebCommunityPost(
+            community_id=community.id,
+            author_id=actor.id,
+            content=content,
+            game_tag_name=group.game_name,
+            lfg_group_id=group.id,
+            is_pinned=False,
+            is_deleted=False,
+            like_count=0,
+            reply_count=0,
+            created_at=group.created_at,
+            updated_at=group.created_at,
+        )
+    else:
+        post = WebPost(
+            author_id=actor.id,
+            public_id=generate_post_public_id(),
+            content=content,
+            post_type="lfg_group",
+            lfg_group_id=group.id,
+            game_tag_name=group.game_name,
+            link_preview=json.dumps(payload, separators=(",", ":")),
+            is_pinned=False,
+            is_deleted=False,
+            is_hidden=False,
+            like_count=0,
+            comment_count=0,
+            repost_count=0,
+            created_at=group.created_at,
+            updated_at=group.created_at,
+        )
+    db.add(post)
+    return post
+
+
 def _actor_can_manage(actor, group):
     return bool(
         actor
@@ -158,6 +499,73 @@ def _actor_can_manage(actor, group):
             or getattr(actor, "is_mod", False)
         )
     )
+
+
+def hide_group_activity_posts(db, group_id, *, now=None):
+    """Remove terminal groups from social/community activity surfaces."""
+    now = int(now or time.time())
+    db.query(WebPost).filter(
+        WebPost.lfg_group_id == group_id,
+        WebPost.post_type == "lfg_group",
+    ).update({WebPost.is_deleted: True, WebPost.updated_at: now}, synchronize_session=False)
+    db.query(WebCommunityPost).filter(
+        WebCommunityPost.lfg_group_id == group_id,
+        WebCommunityPost.community_id.is_not(None),
+        WebCommunityPost.parent_id.is_(None),
+    ).update({
+        WebCommunityPost.is_deleted: True,
+        WebCommunityPost.updated_at: now,
+    }, synchronize_session=False)
+
+
+def repost_group_to_feed(db, actor, identifier, *, now=None):
+    """Reactivate an archive or restart an active group's promotion window."""
+    group = get_group(db, identifier, lock=True)
+    if not _actor_can_manage(actor, group):
+        raise LFGError("not_group_manager", "Only the group creator can repost it", 403)
+    archived = group.status in {"archived", "closed"}
+    if group.status not in ACTIVE_STATUSES and not archived:
+        raise LFGError("lfg_closed", "Completed or cancelled groups cannot be reposted", 409)
+    now = int(now or time.time())
+    if lfg_feed_is_active(group, now=now):
+        raise LFGError("feed_promotion_active", "This group is already active in the feed", 409)
+    if archived:
+        group.status = (
+            "full"
+            if int(group.current_size or 0) >= int(group.group_size or 1)
+            else "open"
+        )
+    group.feed_published_at = now
+    group.updated_at = now
+    payload = build_group_post_payload(db, group, viewer=actor, now=now)
+    regular_updated = db.query(WebPost).filter(
+        WebPost.lfg_group_id == group.id,
+        WebPost.post_type == "lfg_group",
+    ).update({
+        WebPost.is_deleted: False,
+        WebPost.link_preview: json.dumps(payload, separators=(",", ":")),
+        WebPost.created_at: now,
+        WebPost.updated_at: now,
+    }, synchronize_session=False)
+    community_updated = db.query(WebCommunityPost).filter(
+        WebCommunityPost.lfg_group_id == group.id,
+        WebCommunityPost.community_id.is_not(None),
+        WebCommunityPost.parent_id.is_(None),
+    ).update({
+        WebCommunityPost.is_deleted: False,
+        WebCommunityPost.created_at: now,
+        WebCommunityPost.updated_at: now,
+    }, synchronize_session=False)
+    if not regular_updated and not community_updated:
+        activity_post = publish_group_creation_post(
+            db,
+            actor,
+            group,
+            community=getattr(group, "community", None),
+        )
+        activity_post.created_at = now
+        activity_post.updated_at = now
+    return group
 
 
 def _community_ids(db, community):
@@ -205,7 +613,7 @@ def _new_share_token(db):
     return token
 
 
-def create_group(db, actor, payload, *, origin=None):
+def create_group(db, actor, payload, *, origin=None, publish_activity=False):
     """Create one canonical LFG and its creator membership row."""
     if not actor:
         raise LFGError("authentication_required", "Login required", 401)
@@ -229,6 +637,8 @@ def create_group(db, actor, payload, *, origin=None):
         )
     except LFGSchemaError as error:
         raise LFGError("invalid_lfg_setup", str(error), 400, {"field": "selections"})
+    experience = _group_experience_payload(payload)
+    group_values["_questlog_play_together"] = experience
     now = int(time.time())
     origin = origin or {}
     group = WebLFGGroup(
@@ -252,7 +662,7 @@ def create_group(db, actor, payload, *, origin=None):
         ),
         duration_hours=safe_int(payload.get("duration_hours"), default=None, min_val=1, max_val=24),
         timezone=_clean_text(payload.get("timezone"), 50),
-        voice_platform=_clean_text(payload.get("voice_platform"), 50),
+        voice_platform=experience["voice_service"],
         voice_link=_clean_link(payload.get("voice_link")),
         server_invite_link=_clean_link(payload.get("server_invite_link")),
         status="open",
@@ -267,7 +677,21 @@ def create_group(db, actor, payload, *, origin=None):
     )
     db.add(group)
     db.flush()
-    save_group_schema_snapshot(db, group.id, resolved_schema, group_values)
+    snapshot_saved = save_group_schema_snapshot(
+        db, group.id, resolved_schema, group_values,
+    )
+    experience_requested = any(
+        field in payload
+        for field in (
+            "gaming_platform", "communication_preference", "voice_service",
+        )
+    )
+    if not snapshot_saved and experience_requested:
+        raise LFGError(
+            "lfg_configuration_unavailable",
+            "Group configuration storage is temporarily unavailable",
+            503,
+        )
     db.add(WebLFGMember(
         group_id=group.id,
         user_id=actor.id,
@@ -278,6 +702,18 @@ def create_group(db, actor, payload, *, origin=None):
         status="joined",
         joined_at=now,
     ))
+    if publish_activity:
+        publish_group_creation_post(
+            db,
+            actor,
+            group,
+            snapshot={
+                "schema": resolved_schema.schema,
+                "group_values": group_values,
+            },
+            member_selections=member_selections,
+            community=community,
+        )
     return group
 
 
@@ -568,6 +1004,8 @@ def transition_group(db, actor, identifier, target):
                 occurred_at=now,
                 is_public=bool(group.allow_network_discovery),
             )
+    if target in TERMINAL_STATUSES:
+        hide_group_activity_posts(db, group.id, now=now)
     return LFGMutation(
         group,
         previous_status=current,
@@ -575,26 +1013,42 @@ def transition_group(db, actor, identifier, target):
     )
 
 
-def archive_stale_groups(db, *, now=None, stale_days=7, scheduled_grace_seconds=7200):
-    """Close stale canonical groups through the shared domain layer."""
+def group_archive_window_days(group, *, standard_days=7, long_session_days=14):
+    """Return the retention window selected through Expected Duration."""
+    try:
+        duration_hours = int(getattr(group, "duration_hours", 0) or 0)
+    except (TypeError, ValueError):
+        duration_hours = 0
+    return int(long_session_days) if duration_hours >= 6 else int(standard_days)
+
+
+def archive_stale_groups(db, *, now=None, stale_days=7, long_session_days=14):
+    """Archive open/full groups after their duration-based retention window."""
     now = int(now or time.time())
-    stale_cutoff = now - (int(stale_days) * 86400)
     groups = db.query(WebLFGGroup).filter(
-        WebLFGGroup.status.in_(["open", "full"]),
-        or_(WebLFGGroup.recurrence.is_(None), WebLFGGroup.recurrence == "none"),
+        WebLFGGroup.status.in_(["open", "full", "closed"]),
     ).all()
     archived = []
     for group in groups:
-        scheduled_has_ended = bool(
-            group.scheduled_time
-            and group.scheduled_time + int(scheduled_grace_seconds) < now
+        activity_started_at = int(
+            getattr(group, "feed_published_at", None)
+            or getattr(group, "created_at", 0)
+            or 0
         )
-        flexible_is_stale = bool(
-            not group.scheduled_time and (group.updated_at or 0) < stale_cutoff
+        retention_days = group_archive_window_days(
+            group,
+            standard_days=max(1, int(stale_days)),
+            long_session_days=max(1, int(long_session_days)),
         )
-        if scheduled_has_ended or flexible_is_stale:
-            group.status = "closed"
+        stale_before = now - (retention_days * 86400)
+        creation_window_expired = bool(
+            activity_started_at and activity_started_at <= stale_before
+        )
+        legacy_closed = group.status == "closed"
+        if creation_window_expired or legacy_closed:
+            group.status = "archived"
             group.updated_at = now
+            hide_group_activity_posts(db, group.id, now=now)
             archived.append(group)
     return archived
 
@@ -671,6 +1125,7 @@ def serialize_group(db, group, *, viewer=None, include_members=True):
             "group_values": {},
             "frozen": False,
         }
+    experience = group_experience(group, snapshot)
     return {
         "id": group.id,
         "share_token": group.share_token,
@@ -689,6 +1144,11 @@ def serialize_group(db, group, *, viewer=None, include_members=True):
         "community_id": group.community_id,
         "network_visible": bool(group.allow_network_discovery),
         "voice": {"platform": group.voice_platform, "link": group.voice_link},
+        "gaming_platform": experience["gaming_platform"],
+        "gaming_platform_label": experience["gaming_platform_label"],
+        "voice_service": experience["voice_service"],
+        "communication_preference": experience["communication_preference"],
+        "communication_label": experience["communication_label"],
         "roles": {
             "enabled": bool(group.use_roles),
             "tanks_needed": group.tanks_needed or 0,
@@ -715,4 +1175,16 @@ def serialize_group(db, group, *, viewer=None, include_members=True):
         "updated_at": group.updated_at,
         "started_at": group.started_at,
         "completed_at": group.completed_at,
+        "feed_published_at": int(
+            getattr(group, "feed_published_at", None)
+            or getattr(group, "created_at", 0)
+            or 0
+        ),
+        "feed_expires_at": lfg_feed_expires_at(group),
+        "feed_is_active": lfg_feed_is_active(group),
+        "can_repost_to_feed": bool(
+            _actor_can_manage(viewer, group)
+            and not lfg_feed_is_active(group)
+            and group.status in ACTIVE_STATUSES
+        ),
     }

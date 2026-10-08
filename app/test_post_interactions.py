@@ -1,30 +1,109 @@
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from app.questlog_web.views_social import _fair_recent_post_order
+from app.questlog_web.views_social import (
+    _chronological_post_order,
+    _community_feed_excerpt,
+    _community_feed_links,
+    _serialize_community_feed_post,
+)
 
 
-class FairFeedOrderingTests(SimpleTestCase):
-    def test_each_author_gets_one_slot_before_repeat_posts(self):
+class FeedOrderingTests(SimpleTestCase):
+    def test_regular_and_community_posts_share_newest_first_order(self):
         posts = [
-            SimpleNamespace(id=1, author_id=10),
-            SimpleNamespace(id=2, author_id=10),
-            SimpleNamespace(id=3, author_id=20),
-            SimpleNamespace(id=4, author_id=20),
-            SimpleNamespace(id=5, author_id=30),
+            SimpleNamespace(id=1, author_id=10, created_at=100),
+            SimpleNamespace(id=2, author_id=20, created_at=86400),
+            SimpleNamespace(id=3, author_id=30, created_at=200),
         ]
 
-        first = _fair_recent_post_order(posts, 'rotation-seed')
-        second = _fair_recent_post_order(posts, 'rotation-seed')
+        ordered = _chronological_post_order(posts)
 
-        self.assertEqual(
-            [post.id for post in first],
-            [post.id for post in second],
+        self.assertEqual([post.id for post in ordered], [2, 3, 1])
+
+    def test_community_excerpt_is_short_but_links_use_full_post(self):
+        content = (
+            ('A long community update with useful details. ' * 15)
+            + ' https://example.com/full-update'
         )
-        self.assertEqual(len({post.author_id for post in first[:3]}), 3)
-        self.assertEqual({post.id for post in first}, {1, 2, 3, 4, 5})
+
+        excerpt, truncated = _community_feed_excerpt(content)
+        links = _community_feed_links(content)
+
+        self.assertTrue(truncated)
+        self.assertLessEqual(len(excerpt), 361)
+        self.assertNotIn('example.com', excerpt)
+        self.assertEqual(links, ['https://example.com/full-update'])
+
+    @patch(
+        'app.questlog_web.views_social.serialize_user_brief',
+        return_value={'id': 7, 'username': 'ryven', 'display_name': 'Ryven'},
+    )
+    def test_community_wall_post_is_adapted_for_the_feed(self, _serialize):
+        post = SimpleNamespace(
+            id=44,
+            author_id=7,
+            author=SimpleNamespace(id=7),
+            content=(
+                'Watch our update https://www.youtube.com/watch?v=dQw4w9WgXcQ '
+                + ('more details ' * 40)
+            ),
+            media_type='image',
+            media_url='/media/uploads/first.webp',
+            game_tag_name='HELLDIVERS 2',
+            game_tag_steam_id=553850,
+            like_count=3,
+            reply_count=2,
+            created_at=100,
+            updated_at=101,
+        )
+        community = SimpleNamespace(
+            id=13,
+            name='13th Heavy Infantry Division',
+            icon_url='/media/community.webp',
+        )
+        image_map = {44: [{
+            'id': 1,
+            'image_url': '/media/uploads/first.webp',
+            'thumbnail_url': '/media/uploads/first-thumb.webp',
+            'sort_order': 0,
+            'width': 1200,
+            'height': 800,
+        }]}
+
+        data = _serialize_community_feed_post(
+            post,
+            community,
+            current_user_id=8,
+            image_map=image_map,
+            following_ids=frozenset({7}),
+        )
+
+        self.assertEqual(data['source_type'], 'community_wall')
+        self.assertEqual(
+            data['wall_url'],
+            '/communities/13th-heavy-infantry-division/#post-44',
+        )
+        self.assertEqual(
+            data['community']['overview_url'],
+            '/communities/13th-heavy-infantry-division/',
+        )
+        self.assertEqual(
+            data['community']['url'],
+            '/communities/13th-heavy-infantry-division/',
+        )
+        self.assertNotEqual(
+            data['community']['overview_url'],
+            data['wall_url'],
+        )
+        self.assertEqual(data['embed_platform'], 'youtube')
+        self.assertEqual(data['embed_id'], 'dQw4w9WgXcQ')
+        self.assertTrue(data['excerpt_truncated'])
+        self.assertEqual(data['images'], image_map[44])
+        self.assertTrue(data['author']['_following'])
 
 
 class PostInteractionTemplateTests(SimpleTestCase):
@@ -186,43 +265,64 @@ class PostInteractionTemplateTests(SimpleTestCase):
             self.csp_bindings,
         )
 
-    def test_for_you_feed_uses_stable_author_fair_rotation(self):
+    def test_for_you_feed_pages_the_complete_regular_and_community_archive(self):
         self.assertIn(
-            'def _fair_recent_post_order(posts, seed):',
+            'def _chronological_post_order(posts):',
             self.social_views,
         )
-        self.assertIn(
-            'recent_cutoff = now - (3 * 86400)',
-            self.social_views,
-        )
-        self.assertIn(
-            'backfill_cutoff = now - (14 * 86400)',
-            self.social_views,
-        )
-        self.assertIn(
-            "rotation = now // (6 * 3600)",
-            self.social_views,
-        )
-        self.assertIn(
-            'pinned_posts = query.filter(',
-            self.social_views,
-        )
-        self.assertIn(
-            'WebPost.is_pinned.is_(None)',
-            self.social_views,
-        )
-        self.assertIn(
-            'ordered_posts = list(pinned_posts)',
-            self.social_views,
-        )
+        self.assertNotIn('backfill_cutoff = now - (14 * 86400)', self.social_views)
+        self.assertIn('candidate_limit = offset + per_page', self.social_views)
+        self.assertIn('posts = combined[offset:offset + per_page]', self.social_views)
+        self.assertNotIn('_fair_recent_post_order', self.social_views)
         self.assertNotIn('personalized_rank = case(', self.social_views)
+
+    def test_feed_continues_loading_as_the_reader_scrolls(self):
+        feed = (
+            Path(__file__).resolve().parent
+            / 'questlog_web/templates/questlog_web/feed.html'
+        ).read_text(encoding='utf-8')
+        self.assertIn('function setupFeedInfiniteScroll()', feed)
+        self.assertIn("new IntersectionObserver(entries =>", feed)
+        self.assertIn("{rootMargin: '600px 0px'}", feed)
+        self.assertIn('if (feedLoading || !hasMore) return;', feed)
+        self.assertIn("responseType.includes('application/json')", feed)
 
     def test_following_feed_keeps_pinned_posts_first(self):
         self.assertIn(
-            'posts = query.order_by(WebPost.is_pinned.desc(), '
-            'WebPost.created_at.desc())',
+            'WebPost.is_pinned.desc(),',
             self.social_views,
         )
+
+    def test_feed_includes_discoverable_community_wall_posts(self):
+        self.assertIn(
+            'def _visible_community_feed_query(',
+            self.social_views,
+        )
+        self.assertIn(
+            'WebCommunity.allow_discovery == True',
+            self.social_views,
+        )
+        self.assertIn(
+            'WebCommunityPost.parent_id == None',
+            self.social_views,
+        )
+        self.assertIn(
+            "'source_type': 'community_wall'",
+            self.social_views,
+        )
+        self.assertIn(
+            "if (post.source_type === 'community_wall')",
+            self.template,
+        )
+        self.assertIn('posted in', self.template)
+        self.assertIn('View on community wall', self.template)
+        self.assertIn('Read the full post', self.template)
+        self.assertIn(
+            'community.overview_url || community.url',
+            self.template,
+        )
+        self.assertIn('href="${communityUrl}"', self.template)
+        self.assertIn('href="${wallUrl}"', self.template)
 
     def test_feed_composer_uses_direct_picker_listeners(self):
         self.assertIn(

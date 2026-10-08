@@ -1,0 +1,27 @@
+<section class="rounded-2xl border border-neutral-800 bg-neutral-900/45 p-5 sm:p-6"
+         data-context-activity
+         data-activity-games="{% if activity_game_names %}{{ activity_game_names|join:'||' }}{% else %}{{ activity_primary_game }}{% endif %}">
+  <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <div>
+      <p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-300">Player activity</p>
+      <h2 class="mt-1 text-2xl font-black text-white">{{ activity_title|default:"What players are sharing" }}</h2>
+      <p class="mt-2 max-w-2xl text-sm leading-6 text-neutral-300">{{ activity_copy|default:"Posts live beside the game, builds, and journeys they are about, not in a disconnected corner of QuestLog." }}</p>
+    </div>
+    <div class="flex shrink-0 flex-wrap gap-2">
+      {% if web_user %}
+      <button type="button"
+              data-context-post-game="{{ activity_primary_game }}"
+              data-context-post-url="{{ activity_share_url|default:request.path }}"
+              class="rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-black text-white transition hover:bg-indigo-500">
+        <i class="fas fa-pen mr-1" aria-hidden="true"></i>Start a post
+      </button>
+      {% else %}
+      <a href="{% url 'questlog_web_register' %}?next={{ request.get_full_path|urlencode }}" class="rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-black text-white transition hover:bg-indigo-500">Join to post</a>
+      {% endif %}
+      <a href="{% if activity_feed_url %}{{ activity_feed_url }}{% elif activity_primary_game %}{% url 'questlog_web_feed' %}?game={{ activity_primary_game|urlencode }}{% else %}{% url 'questlog_web_feed' %}{% endif %}" class="rounded-lg border border-neutral-700 px-4 py-2.5 text-xs font-black text-neutral-200 transition hover:border-indigo-500 hover:text-white">View all posts</a>
+    </div>
+  </div>
+  <div class="mt-5 grid gap-3 md:grid-cols-2" data-context-activity-posts>
+    <p class="col-span-full rounded-xl border border-neutral-800 bg-black/20 px-4 py-6 text-center text-sm text-neutral-500">Loading player activity…</p>
+  </div>
+</section>

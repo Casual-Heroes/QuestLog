@@ -1,3 +1,4 @@
+{% load profile_identity %}
 <div id="member-people-suggestions" class="space-y-5">
   <section>
     <div class="mb-3 flex items-center justify-between gap-3">
@@ -35,6 +36,7 @@
       {% for gamer in member_people.newcomers|slice:":3" %}
       <div class="flex items-center gap-2.5 rounded-xl bg-neutral-950/60 p-2">
         <a href="/u/{{ gamer.username }}/"
+           {% profile_avatar_attrs gamer %}
            aria-label="View {{ gamer.display_name }}'s profile"
            class="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-indigo-800 text-[10px] font-bold text-white">
           <span aria-hidden="true">{{ gamer.username|slice:":2"|upper }}</span>

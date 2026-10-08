@@ -1,48 +1,30 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}My Groups - QuestLog{% endblock %}
+{% block title %}My Activity | Play Together | QuestLog{% endblock %}
 
 {% block web_content %}
 <script nonce="{{ request.csp_nonce }}">
   const CSRF_TOKEN = '{{ csrf_token }}';
 </script>
 
-<!-- Header -->
-<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-6 mb-6">
-  <div class="max-w-7xl mx-auto">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h1 class="text-3xl font-bold text-white flex items-center gap-3">
-          <i class="fas fa-user-friends text-blue-400"></i>
-          My Groups
-        </h1>
-        <p class="text-gray-400 mt-1">Groups you've created or joined</p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <a href="{% url 'questlog_web_lfg_browse' %}" class="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-200 px-4 py-2 rounded-lg font-medium transition text-sm">
-          <i class="fas fa-users mr-2 text-emerald-400"></i>Browse Groups
-        </a>
-        <a href="{% url 'questlog_web_lfg_calendar' %}" class="bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-200 px-4 py-2 rounded-lg font-medium transition text-sm">
-          <i class="fas fa-calendar-alt mr-2 text-purple-400"></i>Calendar
-        </a>
-        <a href="{% url 'questlog_web_lfg_create' %}" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
-          <i class="fas fa-plus mr-2"></i>Create Group
-        </a>
-      </div>
-    </div>
-  </div>
+{% include 'questlog_web/partials/play_together_nav.html' %}
+
+<div class="mx-auto max-w-7xl px-4 pb-2 pt-8">
+  <p class="text-[11px] font-black uppercase tracking-[0.18em] text-amber-400">My Activity</p>
+  <h2 class="mt-2 text-3xl font-black text-white">Know which group needs you next.</h2>
+  <p class="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Upcoming, active, and past groups stay together whether you created them or joined them.</p>
 </div>
 
 <div class="max-w-7xl mx-auto px-4">
-  <!-- Tabs -->
-  <div class="flex gap-4 mb-5 border-b border-neutral-800">
-    <button id="tabCreated" data-csp-click="switchTab('created')" class="pb-3 px-1 text-sm font-medium border-b-2 border-green-500 text-white transition">
-      <i class="fas fa-crown mr-1 text-yellow-400"></i>Groups I Created
-    </button>
-    <button id="tabJoined" data-csp-click="switchTab('joined')" class="pb-3 px-1 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-white transition">
-      <i class="fas fa-sign-in-alt mr-1"></i>Groups I Joined
-    </button>
+  <!-- Activity lanes -->
+  <div class="mb-5 flex gap-2 overflow-x-auto border-b border-neutral-800 pb-3" role="tablist" aria-label="My group activity">
+    <button type="button" role="tab" aria-selected="true" data-activity-lane="attention" data-csp-click="switchTab('attention')" class="activity-tab whitespace-nowrap rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-black text-amber-300 transition">Action Needed</button>
+    <button type="button" role="tab" aria-selected="false" data-activity-lane="now" data-csp-click="switchTab('now')" class="activity-tab whitespace-nowrap rounded-lg border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-black text-neutral-400 transition hover:text-white">Playing Now</button>
+    <button type="button" role="tab" aria-selected="false" data-activity-lane="upcoming" data-csp-click="switchTab('upcoming')" class="activity-tab whitespace-nowrap rounded-lg border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-black text-neutral-400 transition hover:text-white">Upcoming</button>
+    <button type="button" role="tab" aria-selected="false" data-activity-lane="created" data-csp-click="switchTab('created')" class="activity-tab whitespace-nowrap rounded-lg border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-black text-neutral-400 transition hover:text-white">Created by You</button>
+    <button type="button" role="tab" aria-selected="false" data-activity-lane="archived" data-csp-click="switchTab('archived')" class="activity-tab whitespace-nowrap rounded-lg border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-black text-neutral-400 transition hover:text-white">Archived</button>
+    <button type="button" role="tab" aria-selected="false" data-activity-lane="history" data-csp-click="switchTab('history')" class="activity-tab whitespace-nowrap rounded-lg border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-black text-neutral-400 transition hover:text-white">History</button>
   </div>
 
   <!-- Filters -->
@@ -56,8 +38,17 @@
       <button data-csp-click="setFilter('status', 'full')" id="fStatus_full" class="filter-btn text-xs px-3 py-1.5 rounded-full border border-neutral-700 bg-neutral-900 text-gray-400 hover:text-white transition">
         <span class="inline-block w-2 h-2 rounded-full bg-yellow-400 mr-1"></span>Full
       </button>
+      <button data-csp-click="setFilter('status', 'started')" id="fStatus_started" class="filter-btn text-xs px-3 py-1.5 rounded-full border border-neutral-700 bg-neutral-900 text-gray-400 hover:text-white transition">
+        <span class="inline-block w-2 h-2 rounded-full bg-indigo-400 mr-1"></span>Started
+      </button>
+      <button data-csp-click="setFilter('status', 'completed')" id="fStatus_completed" class="filter-btn text-xs px-3 py-1.5 rounded-full border border-neutral-700 bg-neutral-900 text-gray-400 hover:text-white transition">
+        <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1"></span>Completed
+      </button>
       <button data-csp-click="setFilter('status', 'cancelled')" id="fStatus_cancelled" class="filter-btn text-xs px-3 py-1.5 rounded-full border border-neutral-700 bg-neutral-900 text-gray-400 hover:text-white transition">
         <span class="inline-block w-2 h-2 rounded-full bg-gray-500 mr-1"></span>Cancelled
+      </button>
+      <button data-csp-click="setFilter('status', 'archived')" id="fStatus_archived" class="filter-btn text-xs px-3 py-1.5 rounded-full border border-neutral-700 bg-neutral-900 text-gray-400 hover:text-white transition">
+        <span class="inline-block w-2 h-2 rounded-full bg-slate-500 mr-1"></span>Archived
       </button>
     </div>
 
@@ -89,7 +80,8 @@
   </div>
 
   <!-- Groups List -->
-  <div id="myGroupsList" class="space-y-3 mb-8">
+  <p id="myGroupsStatus" class="sr-only" role="status" aria-live="polite">Loading your groups.</p>
+  <div id="myGroupsList" class="space-y-3 mb-8" aria-busy="true">
     <div class="text-center text-gray-500 py-12">
       <i class="fas fa-spinner fa-spin text-4xl mb-2"></i>
       <p>Loading your groups...</p>
@@ -100,7 +92,7 @@
 <script nonce="{{ request.csp_nonce }}">
 let myCreatedGroups = [];
 let myJoinedGroups = [];
-let activeTab = 'created';
+let activeTab = 'attention';
 let filters = { status: '', game: '', date: '', activity: '' };
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -109,14 +101,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function switchTab(tab) {
   activeTab = tab;
-  document.getElementById('tabCreated').classList.toggle('border-green-500', tab === 'created');
-  document.getElementById('tabCreated').classList.toggle('text-white', tab === 'created');
-  document.getElementById('tabCreated').classList.toggle('border-transparent', tab !== 'created');
-  document.getElementById('tabCreated').classList.toggle('text-gray-400', tab !== 'created');
-  document.getElementById('tabJoined').classList.toggle('border-green-500', tab === 'joined');
-  document.getElementById('tabJoined').classList.toggle('text-white', tab === 'joined');
-  document.getElementById('tabJoined').classList.toggle('border-transparent', tab !== 'joined');
-  document.getElementById('tabJoined').classList.toggle('text-gray-400', tab !== 'joined');
+  document.querySelectorAll('.activity-tab').forEach(button => {
+    const active = button.dataset.activityLane === tab;
+    button.setAttribute('aria-selected', active ? 'true' : 'false');
+    button.classList.toggle('border-amber-500/40', active);
+    button.classList.toggle('bg-amber-500/10', active);
+    button.classList.toggle('text-amber-300', active);
+    button.classList.toggle('border-neutral-800', !active);
+    button.classList.toggle('bg-neutral-900', !active);
+    button.classList.toggle('text-neutral-400', !active);
+  });
   populateFilterOptions();
   applyFilters();
 }
@@ -157,8 +151,23 @@ function applyFilters() {
   renderMyGroups();
 }
 
+function getLaneGroups() {
+  const combined = [...myCreatedGroups, ...myJoinedGroups].filter((group, index, rows) => rows.findIndex(item => item.id === group.id && item.platform === group.platform) === index);
+  const now = Date.now() / 1000;
+  return combined.filter(group => {
+    const active = ['open', 'full', 'started'].includes(group.status);
+    if (activeTab === 'attention') return group.is_creator && active && (group.attention_reasons || []).length > 0;
+    if (activeTab === 'now') return group.status === 'started' || (active && !group.scheduled_time);
+    if (activeTab === 'upcoming') return active && group.scheduled_time && group.scheduled_time > now;
+    if (activeTab === 'created') return group.is_creator;
+    if (activeTab === 'archived') return group.is_creator && ['archived', 'closed'].includes(group.status);
+    if (activeTab === 'history') return ['completed', 'cancelled'].includes(group.status);
+    return true;
+  });
+}
+
 function getFilteredGroups() {
-  const groups = activeTab === 'created' ? myCreatedGroups : myJoinedGroups;
+  const groups = getLaneGroups();
   const now = Date.now() / 1000;
   const todayStart = new Date(); todayStart.setHours(0,0,0,0);
   const weekEnd = new Date(); weekEnd.setDate(weekEnd.getDate() + 7);
@@ -187,7 +196,7 @@ function getFilteredGroups() {
 }
 
 function populateFilterOptions() {
-  const groups = activeTab === 'created' ? myCreatedGroups : myJoinedGroups;
+  const groups = getLaneGroups();
 
   // Games
   const games = [...new Set(groups.map(g => g.game_name).filter(Boolean))].sort();
@@ -220,6 +229,7 @@ async function loadMyGroups() {
     const response = await fetch('/api/lfg/?mine=true');
     const data = await response.json();
     const allGroups = data.groups || [];
+    document.getElementById('myGroupsList').setAttribute('aria-busy', 'false');
     const userId = {{ web_user.id }};
     myCreatedGroups = allGroups.filter(g => g.is_creator === true || g.creator_id === userId);
     myJoinedGroups  = allGroups.filter(g => !(g.is_creator === true || g.creator_id === userId));
@@ -227,6 +237,8 @@ async function loadMyGroups() {
     renderMyGroups();
   } catch (error) {
     console.error('Failed to load groups:', error);
+    document.getElementById('myGroupsList').setAttribute('aria-busy', 'false');
+    document.getElementById('myGroupsStatus').textContent = 'Your groups could not be loaded.';
     document.getElementById('myGroupsList').innerHTML = `
       <div class="text-center text-red-400 py-12">
         <i class="fas fa-exclamation-circle text-4xl mb-2"></i>
@@ -239,20 +251,31 @@ async function loadMyGroups() {
 function renderMyGroups() {
   const container = document.getElementById('myGroupsList');
   const groups = getFilteredGroups();
-  const total = (activeTab === 'created' ? myCreatedGroups : myJoinedGroups).length;
+  const total = getLaneGroups().length;
   const hasFilters = filters.status || filters.game || filters.date || filters.activity;
 
   document.getElementById('resultCount').textContent = hasFilters
     ? `${groups.length} of ${total} groups`
     : `${total} group${total !== 1 ? 's' : ''}`;
+  document.getElementById('myGroupsStatus').textContent = hasFilters
+    ? `${groups.length} of ${total} groups shown.`
+    : `${total} group${total === 1 ? '' : 's'} shown.`;
 
   if (!groups.length) {
     const isFiltered = hasFilters;
     const emptyMsg = isFiltered
       ? 'No groups match your filters.'
-      : activeTab === 'created'
-        ? "You haven't created any groups yet."
-        : "You haven't joined any groups yet.";
+      : activeTab === 'attention'
+        ? 'Nothing needs your attention right now.'
+        : activeTab === 'now'
+          ? 'You have no groups playing now.'
+          : activeTab === 'upcoming'
+            ? 'You have no upcoming groups.'
+            : activeTab === 'created'
+              ? "You haven't created any groups yet."
+              : activeTab === 'archived'
+                ? 'You have no archived groups.'
+                : 'No completed or cancelled groups yet.';
     container.innerHTML = `
       <div class="text-center text-gray-500 py-12">
         <i class="fas fa-users text-6xl mb-4 opacity-50"></i>
@@ -262,7 +285,7 @@ function renderMyGroups() {
             <button data-csp-click="clearFilters()" class="bg-neutral-700 hover:bg-neutral-600 text-white px-6 py-2 rounded-lg font-medium transition">
               <i class="fas fa-times mr-2"></i>Clear Filters
             </button>
-          ` : activeTab === 'created' ? `
+          ` : activeTab === 'created' || activeTab === 'attention' ? `
             <a href="{% url 'questlog_web_lfg_create' %}" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium transition">
               <i class="fas fa-plus mr-2"></i>Create Group
             </a>
@@ -278,13 +301,17 @@ function renderMyGroups() {
   }
 
   container.innerHTML = groups.map(group => {
-    const statusColor = {open:'text-green-400', full:'text-yellow-400', cancelled:'text-gray-500', closed:'text-gray-500'}[group.status] || 'text-gray-400';
+    const normalizedStatus = group.status === 'closed' ? 'archived' : group.status;
+    const statusColor = {open:'text-green-400', full:'text-yellow-400', cancelled:'text-gray-500', archived:'text-slate-300'}[normalizedStatus] || 'text-gray-400';
     const timeStr = group.scheduled_time
       ? new Date(group.scheduled_time * 1000).toLocaleDateString()
       : 'Now';
     const groupUrl = group.platform === 'fluxer_guild'
       ? `/fluxer/${encodeURIComponent(group.guild_id)}/lfg/browse/`
       : `/lfg/${group.share_token || group.id}/`;
+    const attentionReasons = activeTab === 'attention'
+      ? (group.attention_reasons || []).map(reason => `<li>${escapeHtml(reason)}</li>`).join('')
+      : '';
 
     // Extract activity for display
     let activityBadge = '';
@@ -303,13 +330,16 @@ function renderMyGroups() {
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 mb-1 flex-wrap">
               <span class="text-sm font-medium text-green-400">${escapeHtml(group.game_name)}</span>
-              <span class="text-xs px-2 py-0.5 rounded-full bg-neutral-800 ${statusColor} capitalize">${group.status}</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-neutral-800 ${statusColor} capitalize">${normalizedStatus}</span>
               ${activityBadge}
             </div>
             <h3 class="text-white font-semibold">${escapeHtml(group.title)}</h3>
+            ${group.description ? `<p class="ql-player-description mt-2 text-sm leading-6 text-neutral-300">${escapeHtml(group.description)}</p>` : ''}
+            ${attentionReasons ? `<ul class="mt-2 list-disc space-y-1 pl-5 text-xs text-amber-200">${attentionReasons}</ul>` : ''}
             <div class="flex items-center gap-4 text-sm text-gray-400 mt-2">
               <span><i class="fas fa-users mr-1"></i>${group.current_size}/${group.group_size}</span>
               <span><i class="fas fa-clock mr-1"></i>${timeStr}</span>
+              <span><i class="fas fa-calendar-plus mr-1"></i>Created ${new Date(group.created_at * 1000).toLocaleDateString()}</span>
               <span class="text-gray-600 text-xs">#${group.platform === 'fluxer_guild' ? group.guild_lfg_id : group.id}</span>
             </div>
           </div>
@@ -317,7 +347,15 @@ function renderMyGroups() {
             <a href="${groupUrl}" class="bg-neutral-700 hover:bg-neutral-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
               <i class="fas fa-eye mr-1"></i>View
             </a>
-            ${activeTab === 'joined' && group.platform !== 'fluxer_guild' ? `
+            ${group.is_creator && normalizedStatus === 'archived' ? `
+              <button type="button" data-csp-click="repostArchivedGroup(${group.id})" class="bg-emerald-500 hover:bg-emerald-400 text-neutral-950 px-4 py-2 rounded-lg text-sm font-black transition">
+                <i class="fas fa-rotate mr-1"></i>Repost
+              </button>
+              <button type="button" data-csp-click="deleteArchivedGroup(${group.id})" class="bg-red-600/20 hover:bg-red-600/30 text-red-400 px-4 py-2 rounded-lg text-sm font-medium transition">
+                <i class="fas fa-trash mr-1"></i>Delete
+              </button>
+            ` : ''}
+            ${!group.is_creator && group.platform !== 'fluxer_guild' ? `
               <button data-csp-click="leaveGroup(${group.id})" class="bg-red-600/20 hover:bg-red-600/30 text-red-400 px-4 py-2 rounded-lg text-sm font-medium transition">
                 <i class="fas fa-sign-out-alt mr-1"></i>Leave
               </button>
@@ -344,6 +382,36 @@ async function leaveGroup(groupId) {
     }
   } catch (error) {
     alert('Failed to leave group. Please try again.');
+  }
+}
+
+async function repostArchivedGroup(groupId) {
+  if (!confirm('Repost this group? It will return to Play Together and remain active for seven days.')) return;
+  try {
+    const response = await csrfFetch(`/api/lfg/${groupId}/repost-feed/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not repost this group.');
+    await loadMyGroups();
+  } catch (error) {
+    alert(error.message || 'Could not repost this group.');
+  }
+}
+
+async function deleteArchivedGroup(groupId) {
+  if (!confirm('Permanently delete this archived group? This cannot be undone.')) return;
+  try {
+    const response = await csrfFetch(`/lfg/${groupId}/delete/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || 'Could not delete this group.');
+    await loadMyGroups();
+  } catch (error) {
+    alert(error.message || 'Could not delete this group.');
   }
 }
 </script>

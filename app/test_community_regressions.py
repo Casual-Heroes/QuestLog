@@ -7,7 +7,12 @@ from django.test import RequestFactory, SimpleTestCase, override_settings
 
 from app.questlog_web.models import WebCommunity, WebUser
 from app.questlog_web.helpers import community_creation_access
-from app.questlog_web.views_discovery import api_communities, api_community_detail
+from app.questlog_web.views_discovery import (
+    _discord_invite_code,
+    _resolve_discord_invite,
+    api_communities,
+    api_community_detail,
+)
 
 
 class CommunityRegressionTests(SimpleTestCase):
@@ -86,6 +91,24 @@ class CommunityRegressionTests(SimpleTestCase):
                 f'duplicate DOM id: {element_id}',
             )
 
+    def test_community_lfg_tab_uses_the_canonical_card_renderer(self):
+        start = self.community_template.index('window.loadLFG = async function()')
+        end = self.community_template.index('// ---- Members ----', start)
+        lfg_tab_loader = self.community_template[start:end]
+        self.assertIn('renderQuestLogLfgGroupCard(g.card || {', lfg_tab_loader)
+        self.assertNotIn("(g.max_size || '?')", lfg_tab_loader)
+        self.assertIn("'card': card_map[group.id]", self.views)
+        self.assertIn('lfg_group_map = build_group_post_payload_map(', self.views)
+
+    def test_community_lfg_creation_keeps_its_wall_origin(self):
+        self.assertIn('/lfg/create/?community_id={{ community_id }}', self.community_template)
+        self.assertIn('Groups created here live on this community', self.community_template)
+        self.assertIn('const lockedCommunityId =', self.lfg_template)
+        self.assertIn(
+            "community_id:   lockedCommunityId || document.getElementById('communityId')?.value || null",
+            self.lfg_template,
+        )
+
     def test_community_tabs_do_not_depend_on_alpine_expression_evaluation(self):
         self.assertNotIn('x-data=', self.community_template)
         self.assertNotIn('x-show=', self.community_template)
@@ -95,6 +118,40 @@ class CommunityRegressionTests(SimpleTestCase):
             self.assertIn(f'data-community-tab="{tab}"', self.community_template)
             self.assertIn(f'data-community-panel="{tab}"', self.community_template)
         self.assertIn('window.selectCommunityTab = function', self.community_template)
+
+    def test_wall_format_controls_use_touch_safe_click_events(self):
+        for action in ('bold', 'italic', 'underline'):
+            self.assertIn(
+                f'data-csp-click="wallFmt(\'{action}\')"',
+                self.community_template,
+            )
+            self.assertIn(
+                f'data-csp-click="replyFmt(\\\'{action}\\\',',
+                self.community_template,
+            )
+        self.assertNotIn('data-csp-mousedown="wallFmt(', self.community_template)
+        self.assertNotIn('data-csp-mousedown="replyFmt(', self.community_template)
+
+    def test_wall_picker_triggers_survive_the_outside_click_handler(self):
+        for action in ('wallToggleGif()', 'wallToggleEmoji()', 'wallToggleGame()'):
+            with self.subTest(action=action):
+                self.assertIn(
+                    f'data-wall-picker-trigger data-csp-click="{action}"',
+                    self.community_template,
+                )
+        self.assertIn(
+            "e.target.closest('[data-wall-picker-trigger]')",
+            self.community_template,
+        )
+        self.assertNotIn(
+            "e.target.closest('[onclick*=\"wallToggle\"]')",
+            self.community_template,
+        )
+        self.assertIn(
+            'data-prevent-mousedown-default '
+            'data-csp-click="wallFmt(\'bold\')"',
+            self.community_template,
+        )
 
     def test_integrations_save_across_logical_community(self):
         self.assertIn('siblings = _community_group_rows(db, community)', self.views)
@@ -155,6 +212,39 @@ class CommunityRegressionTests(SimpleTestCase):
         self.assertIn('Create a Community', self.legacy_template)
         self.assertIn('community_creation_access.required', self.legacy_template)
         self.assertIn('community_creation_access.needed', self.legacy_template)
+
+    def test_discord_invite_urls_are_normalized_to_guild_ids(self):
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            'guild': {
+                'id': '1524429301460762704',
+                'name': '13th Heavy Infantry Division',
+                'icon': 'abc123',
+            },
+            'approximate_member_count': 58,
+            'approximate_presence_count': 20,
+        }
+
+        resolved = _resolve_discord_invite(
+            'https://discord.gg/fHcJdwawQh',
+            http_get=MagicMock(return_value=response),
+        )
+
+        self.assertEqual(resolved['guild_id'], '1524429301460762704')
+        self.assertEqual(resolved['invite_url'], 'https://discord.gg/fHcJdwawQh')
+        self.assertEqual(resolved['member_count'], 58)
+        self.assertNotIn('discord.gg', resolved['guild_id'])
+
+    def test_discord_invite_parser_rejects_non_discord_and_extra_paths(self):
+        self.assertEqual(
+            _discord_invite_code('https://discord.com/invite/fHcJdwawQh'),
+            'fHcJdwawQh',
+        )
+        self.assertIsNone(_discord_invite_code('https://example.com/fHcJdwawQh'))
+        self.assertIsNone(
+            _discord_invite_code('https://discord.gg/fHcJdwawQh/extra')
+        )
 
 
 class CommunityRemovalApiTests(SimpleTestCase):

@@ -116,6 +116,17 @@ def revision_segment(run, build, *, segment_id, deaths, tracked=3600, bosses=1):
 
 
 class Phase6ComparisonContractTests(SimpleTestCase):
+    def test_revision_evidence_uses_batched_catalog_and_indexed_deaths(self):
+        source = INTELLIGENCE.read_text(encoding='utf-8')
+        start = source.index('def _load_run_build_segments(')
+        end = source.index('\ndef _load_run(', start)
+        adapter = source[start:end]
+
+        self.assertIn('snapshot_summaries(', adapter)
+        self.assertIn('deaths_by_key = Counter(', adapter)
+        self.assertIn('deaths_by_name = Counter(', adapter)
+        self.assertNotIn('recorded_deaths = sum(', adapter)
+
     def test_run_deaths_do_not_reset_with_the_current_sitting(self):
         self.assertEqual(_session_deaths({
             "death_count": 1319,
@@ -368,6 +379,14 @@ class Phase6ComparisonContractTests(SimpleTestCase):
         self.assertEqual(result["versions"][0]["signal"], "improving")
         self.assertEqual(result["conclusion"]["status"], "improving")
         self.assertEqual(result["transitions"][0]["death_change"], -2)
+        self.assertEqual(
+            result["transitions"][0]["story"]["title"],
+            "You did better with Version 2",
+        )
+        self.assertTrue(any(
+            point["label"] == "Death rate"
+            for point in result["transitions"][0]["story"]["points"]
+        ))
         self.assertTrue(any(
             change["field"] == "strength"
             for change in result["transitions"][0]["changes"]
@@ -448,8 +467,44 @@ class Phase6ComparisonContractTests(SimpleTestCase):
         self.assertEqual(result["transitions"][0]["direction"], "insufficient")
         self.assertEqual(result["conclusion"]["status"], "insufficient")
         self.assertEqual(
-            result["conclusion"]["title"], "Build change captured - keep playing",
+            result["conclusion"]["title"],
+            "The latest revision is too early to judge",
         )
+
+    def test_brief_revision_is_not_compared_to_long_history(self):
+        run = completed_run("active", 100)
+        before = {
+            "build_id": 77,
+            "snapshot_version": 1,
+            "snapshot_fingerprint": "before",
+            "name": "Long-running build",
+            "stats": {},
+        }
+        after = {
+            "build_id": 77,
+            "snapshot_version": 2,
+            "snapshot_fingerprint": "after",
+            "name": "New test build",
+            "stats": {},
+        }
+        run["build_segments"] = [
+            revision_segment(
+                run, before, segment_id=1, deaths=100, tracked=36000, bosses=5,
+            ),
+            revision_segment(
+                run, after, segment_id=2, deaths=0, tracked=17 * 60, bosses=0,
+            ),
+        ]
+
+        result = _build_version_performance([run])
+
+        self.assertEqual(result["transitions"][0]["direction"], "insufficient")
+        self.assertFalse(
+            result["transitions"][0]["comparison_evidence_ready"]
+        )
+        self.assertEqual(result["conclusion"]["status"], "insufficient")
+        self.assertEqual(result["played_version_count"], 2)
+        self.assertEqual(result["unplayed_version_count"], 0)
 
     def test_boss_evidence_stays_on_each_side_of_the_respec(self):
         before = {
@@ -777,15 +832,17 @@ class Phase6ComparisonSurfaceTests(SimpleTestCase):
         self.assertIn("Boss clears per tracked hour", source)
         self.assertIn("Observed attempts per major clear", source)
         self.assertIn("Early correlations", source)
-        self.assertIn("Build revision performance", source)
-        self.assertIn("Did the respec help inside this run?", source)
+        self.assertIn("Build revision timeline", source)
+        self.assertIn("What changed, and did you play it?", source)
         self.assertIn("Journey against journey", source)
         self.assertIn("Revision against revision", source)
         self.assertIn('view=journey#run-progress', source)
         self.assertIn('view=revisions#build-revisions', source)
         self.assertIn('id="build-revisions"', source)
         self.assertIn('selected_intelligence_view', source)
-        self.assertIn('Bosses around this respec', source)
+        self.assertIn('Boss activity around this change', source)
+        self.assertIn('The story', source)
+        self.assertIn('Compare full loadouts', source)
         self.assertIn('sl_build_revision_spec.html', source)
         self.assertIn("associations, not causes", source)
         self.assertIn("Coverage check", source)

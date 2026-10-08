@@ -1,5 +1,5 @@
 {% extends "questlog_web/base_web.html" %}
-{% load static %}
+{% load static profile_identity %}
 
 {% block title %}{{ article.title }} - QuestLog Blog{% endblock %}
 
@@ -67,7 +67,7 @@
     <div class="flex items-center gap-3">
       {% if article.author %}
       {% if article.author.avatar_url %}
-      <img src="{{ article.author.avatar_url }}" alt="{{ article.author.username }}" class="w-10 h-10 rounded-full object-cover">
+      <img src="{{ article.author.avatar_url }}" alt="{{ article.author.username }}" {% profile_avatar_attrs article.author %} class="w-10 h-10 rounded-full object-cover">
       {% else %}
       <div class="w-10 h-10 rounded-full bg-violet-700 flex items-center justify-center">
         <span class="text-sm font-bold text-white">{{ article.author.username|slice:":1"|upper }}</span>
@@ -144,7 +144,7 @@
     <!-- Comment compose box -->
     <div class="flex gap-3 mb-8">
       {% if web_user.avatar_url %}
-      <img src="{{ web_user.avatar_url }}" class="w-9 h-9 rounded-full object-cover flex-shrink-0 mt-0.5">
+      <img src="{{ web_user.avatar_url }}" {% profile_avatar_attrs web_user %} class="w-9 h-9 rounded-full object-cover flex-shrink-0 mt-0.5">
       {% else %}
       <div class="w-9 h-9 rounded-full bg-violet-700 flex items-center justify-center flex-shrink-0 mt-0.5">
         <span class="text-xs font-bold text-white">{{ web_user.username|slice:":1"|upper }}</span>
@@ -402,8 +402,8 @@ function appendComment(comment, parentId) {
 function buildCommentHtml(c, depth) {
   const author = c.author || {};
   const avatarHtml = author.avatar_url
-    ? `<img src="${_esc(author.avatar_url)}" class="w-8 h-8 rounded-full object-cover flex-shrink-0">`
-    : `<div class="w-8 h-8 rounded-full bg-violet-700 flex items-center justify-center flex-shrink-0"><span class="text-xs font-bold text-white">${_esc((author.display_name || '?').charAt(0).toUpperCase())}</span></div>`;
+    ? `<img src="${_esc(author.avatar_url)}" ${qlAvatarAttrs(author)} class="w-8 h-8 rounded-full object-cover flex-shrink-0">`
+    : `<div ${qlAvatarAttrs(author)} class="w-8 h-8 rounded-full bg-violet-700 flex items-center justify-center flex-shrink-0"><span class="text-xs font-bold text-white">${_esc((author.display_name || '?').charAt(0).toUpperCase())}</span></div>`;
   const isDeleted = c.is_deleted;
   const bodyHtml = isDeleted
     ? '<span class="text-gray-600 italic">[deleted]</span>'

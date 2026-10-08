@@ -1,4 +1,4 @@
-{% load static %}
+{% load static profile_identity %}
 {# Renders a single blog article comment. Used both in blog_detail.html initial render #}
 {# and as a reference for the JS buildCommentHtml() function for dynamically appended comments. #}
 {# Variables: comment (dict from _serialize_comment), depth (0=top-level, 1=reply) #}
@@ -6,7 +6,7 @@
   {# Avatar #}
   {% if not comment.is_deleted and comment.author %}
     {% if comment.author.avatar_url %}
-    <img src="{{ comment.author.avatar_url }}" alt="{{ comment.author.username }}"
+    <img src="{{ comment.author.avatar_url }}" alt="{{ comment.author.username }}" {% profile_avatar_attrs comment.author %}
          class="w-8 h-8 rounded-full object-cover flex-shrink-0">
     {% else %}
     <div class="w-8 h-8 rounded-full bg-violet-700 flex items-center justify-center flex-shrink-0">

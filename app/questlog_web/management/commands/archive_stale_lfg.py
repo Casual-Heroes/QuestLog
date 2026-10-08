@@ -2,10 +2,11 @@
 Management command: archive stale LFG groups.
 
 Rules:
-  - Non-recurring groups: close if scheduled_time + 2h has passed,
-    OR if no join activity in 7 days (updated_at < now - 7d) AND status is 'open'
-  - Recurring groups: never auto-archive
-  - On archive: set status='closed', queue embed unpin to all stored channels
+  - Standard open/full groups archive seven days after creation/latest repost,
+  - Groups created with Expected Duration = Long session archive after 14 days,
+  - Scheduled time is not treated as a hard end date,
+  - Legacy closed rows are normalized to the archived status,
+  - On archive: hide feed/wall activity and unpin platform embeds.
 
 Run via cron every hour:
     chwebsiteprj/bin/python3 manage.py archive_stale_lfg
@@ -25,11 +26,11 @@ from app.questlog_web.lfg_service import archive_stale_groups
 logger = logging.getLogger(__name__)
 
 STALE_DAYS = 7
-SCHEDULED_GRACE_SECONDS = 2 * 3600  # 2 hours after scheduled time
+LONG_SESSION_DAYS = 14
 
 
 class Command(BaseCommand):
-    help = 'Archive stale non-recurring LFG groups'
+    help = 'Archive stale Play Together groups'
 
     def handle(self, *args, **options):
         archived = []
@@ -38,7 +39,7 @@ class Command(BaseCommand):
             groups = archive_stale_groups(
                 db,
                 stale_days=STALE_DAYS,
-                scheduled_grace_seconds=SCHEDULED_GRACE_SECONDS,
+                long_session_days=LONG_SESSION_DAYS,
             )
             archived = [group.id for group in groups]
             for group in groups:

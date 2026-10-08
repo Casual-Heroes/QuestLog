@@ -4,6 +4,7 @@
 {% block title %}Community - QuestLog{% endblock %}
 
 {% block web_content %}
+{% include "questlog_web/partials/post_card.html" %}
 <!-- csp-static-style-migration -->
 <style nonce="{{ request.csp_nonce }}">
 [data-csp-style-44ef92906bbb] { vertical-align:-3px }
@@ -439,26 +440,26 @@
         <div class="px-4 py-2.5 border-t border-neutral-800">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-0.5">
-              <button type="button" data-prevent-mousedown-default data-csp-mousedown="wallFmt('bold')" title="Bold" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">B</button>
-              <button type="button" data-prevent-mousedown-default data-csp-mousedown="wallFmt('italic')" title="Italic" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">I</button>
-              <button type="button" data-prevent-mousedown-default data-csp-mousedown="wallFmt('underline')" title="Underline" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">U</button>
+              <button type="button" data-prevent-mousedown-default data-csp-click="wallFmt('bold')" title="Bold" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">B</button>
+              <button type="button" data-prevent-mousedown-default data-csp-click="wallFmt('italic')" title="Italic" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">I</button>
+              <button type="button" data-prevent-mousedown-default data-csp-click="wallFmt('underline')" title="Underline" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">U</button>
               <div class="w-px h-4 bg-neutral-700 mx-1"></div>
               <label class="cursor-pointer flex items-center gap-1.5 text-gray-500 hover:text-green-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-medium transition" title="Photo">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                 <span class="hidden sm:inline">Photo</span>
                 <input type="file" id="wallImageInput" accept="image/jpeg,image/png,image/gif,image/webp" multiple class="hidden" data-csp-change="wallHandleImage(this)">
               </label>
-              <button data-csp-click="wallToggleGif()" class="flex items-center gap-1.5 text-gray-500 hover:text-purple-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-bold transition" title="GIF">GIF</button>
-              <button data-csp-click="wallToggleEmoji()" class="flex items-center gap-1.5 text-gray-500 hover:text-yellow-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Emoji">
+              <button type="button" data-wall-picker-trigger data-csp-click="wallToggleGif()" class="flex items-center gap-1.5 text-gray-500 hover:text-purple-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs font-bold transition" title="GIF">GIF</button>
+              <button type="button" data-wall-picker-trigger data-csp-click="wallToggleEmoji()" class="flex items-center gap-1.5 text-gray-500 hover:text-yellow-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Emoji">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <span class="hidden sm:inline ml-0.5">Emoji</span>
               </button>
-              <button data-csp-click="wallToggleGame()" class="flex items-center gap-1.5 text-gray-500 hover:text-indigo-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Tag a game">
+              <button type="button" data-wall-picker-trigger data-csp-click="wallToggleGame()" class="flex items-center gap-1.5 text-gray-500 hover:text-indigo-400 px-2.5 py-1.5 rounded-lg hover:bg-neutral-800 text-xs transition" title="Tag a game">
                 <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg>
                 <span class="hidden sm:inline ml-0.5">Game</span>
               </button>
             </div>
-            <button id="wallPostBtn" data-csp-click="submitWallPost()" disabled
+            <button id="wallPostBtn" type="button" data-csp-click="submitWallPost()" disabled
               class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg transition">
               Post
             </button>
@@ -520,13 +521,16 @@
 
     <!-- LFG TAB -->
     <div id="communityPanelLfg" data-community-panel="lfg" role="tabpanel" aria-labelledby="communityTabLfg" class="hidden space-y-3">
+      <div class="flex items-center justify-between gap-3">
+        <div><p class="text-sm font-bold text-white">Community groups</p><p class="mt-0.5 text-xs text-gray-500">Groups created here live on this community's wall.</p></div>
+        <a href="/lfg/create/?community_id={{ community_id }}" class="flex-shrink-0 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-black text-neutral-950 transition hover:bg-emerald-400"><i class="fas fa-plus mr-1.5" aria-hidden="true"></i>Start a Group</a>
+      </div>
       <div id="lfgLoading" class="text-center py-8 text-gray-600">
         <svg class="w-6 h-6 mx-auto animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 12 0 12 12h4z"></path></svg>
       </div>
       <div id="lfgList" class="space-y-3"></div>
       <div id="lfgEmpty" class="hidden text-center py-10">
         <p class="text-gray-500 text-sm">No active LFG groups for this community.</p>
-        <a href="/lfg/create/?community_id={{ community_id }}" class="mt-2 inline-block px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Create LFG Post</a>
       </div>
     </div>
 
@@ -1276,6 +1280,9 @@ document.addEventListener('DOMContentLoaded', function() {
         + rsvpBtns
       + '</div>';
     }
+    const lfgHeader = !isReply && p.lfg_group
+      ? renderQuestLogLfgGroupCard(p.lfg_group)
+      : '';
 
     const likeBtn = (liked, postId, size) =>
       '<button id="like-btn-' + postId + '" data-csp-click="postAction(' + postId + ',\'' + (liked ? 'unlike' : 'like') + '\')" class="flex items-center gap-1 text-xs ' + (liked ? 'text-indigo-400' : 'text-gray-600 hover:text-indigo-400') + ' transition">'
@@ -1306,7 +1313,7 @@ document.addEventListener('DOMContentLoaded', function() {
       + '<div id="replies-' + p.id + '" class="mt-2 ' + indent + ' space-y-2">' + childrenHtml + '</div>'
       + buildReplyComposerHtml(p.id);
     } else {
-      inner = eventHeader
+      inner = eventHeader + lfgHeader
         + '<div class="flex items-start gap-3">'
         + avatarHtml(p.author_avatar, p.author_display_name, avatarSize)
         + '<div class="flex-1 min-w-0">'
@@ -1315,7 +1322,7 @@ document.addEventListener('DOMContentLoaded', function() {
             + '<span class="text-xs text-gray-600">' + timeAgo(p.created_at) + '</span>'
             + pinBadge
           + '</div>'
-          + (p.event ? '' : renderWallContent(p))
+          + (p.event || p.lfg_group ? '' : renderWallContent(p))
           + '<div class="flex items-center gap-4 mt-3">'
             + likeBtn(p.liked, p.id, 'w-3.5 h-3.5')
             + replyBtn + pinBtn + delBtn
@@ -1350,9 +1357,9 @@ document.addEventListener('DOMContentLoaded', function() {
         + '<div class="px-3 py-2 border-t border-neutral-700">'
           + '<div class="flex items-center justify-between">'
             + '<div class="flex items-center gap-0">'
-              + '<button type="button" data-prevent-mousedown-default data-csp-mousedown="replyFmt(\'bold\',' + postId + ')" title="Bold" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">B</button>'
-              + '<button type="button" data-prevent-mousedown-default data-csp-mousedown="replyFmt(\'italic\',' + postId + ')" title="Italic" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">I</button>'
-              + '<button type="button" data-prevent-mousedown-default data-csp-mousedown="replyFmt(\'underline\',' + postId + ')" title="Underline" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">U</button>'
+              + '<button type="button" data-csp-click="replyFmt(\'bold\',' + postId + ')" title="Bold" class="px-2 py-1 text-xs font-bold text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">B</button>'
+              + '<button type="button" data-csp-click="replyFmt(\'italic\',' + postId + ')" title="Italic" class="px-2 py-1 text-xs italic text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">I</button>'
+              + '<button type="button" data-csp-click="replyFmt(\'underline\',' + postId + ')" title="Underline" class="px-2 py-1 text-xs underline text-gray-500 hover:text-white hover:bg-neutral-800 rounded transition">U</button>'
               + '<div class="w-px h-4 bg-neutral-700 mx-1"></div>'
               + '<label class="cursor-pointer flex items-center text-gray-500 hover:text-green-400 p-1.5 rounded-lg hover:bg-neutral-700 transition" title="Photo">'
                 + '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>'
@@ -1692,15 +1699,25 @@ document.addEventListener('DOMContentLoaded', function() {
       const container = document.getElementById('lfgList');
       groups.forEach(function(g) {
         const el = document.createElement('div');
-        el.className = 'bg-neutral-900 border border-neutral-800 rounded-2xl p-4';
-        el.innerHTML = '<div class="flex items-start justify-between gap-3">'
-          + '<div class="flex-1 min-w-0">'
-            + '<p class="text-sm font-semibold text-white truncate">' + escapeHtml(g.title || g.game_name || 'LFG') + '</p>'
-            + '<p class="text-xs text-gray-500 mt-0.5">' + escapeHtml(g.game_name || '') + ' - ' + (g.current_size || 1) + '/' + (g.max_size || '?') + ' players</p>'
-            + (g.description ? '<p class="text-xs text-gray-400 mt-1.5 line-clamp-2">' + escapeHtml(g.description) + '</p>' : '')
-          + '</div>'
-          + '<a href="/lfg/' + (g.public_id || g.id) + '/" class="flex-shrink-0 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition">View</a>'
-        + '</div>';
+        el.innerHTML = renderQuestLogLfgGroupCard(g.card || {
+          group_id: g.id,
+          url: '/lfg/' + (g.share_token || g.public_id || g.id) + '/',
+          title: g.title || g.game_name || 'Open group',
+          description: g.description || '',
+          game_name: g.game_name || 'Play Together',
+          image_url: g.game_image_url || '',
+          status: g.status || 'open',
+          scheduled_time: g.scheduled_time || null,
+          duration_hours: g.duration_hours || null,
+          openings: Math.max(0, Number(g.group_size || 1) - Number(g.current_size || 1)),
+          gaming_platform: g.gaming_platform_label || g.gaming_platform || 'Platform not specified',
+          communication: g.communication_label || 'No preference',
+          voice_service: g.voice_service || '',
+          tags: [],
+          role_needs: [],
+          community: g.community_name ? {name: g.community_name} : null,
+          can_repost_to_feed: false
+        });
         container.appendChild(el);
       });
     } catch(e) {
@@ -3158,7 +3175,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     ['wallEmojiPicker', 'wallGifPicker', 'wallGameSearch', 'wallGameResults'].forEach(function(id) {
       const el = document.getElementById(id);
-      if (el && !el.classList.contains('hidden') && !el.contains(e.target) && !e.target.closest('[onclick*="wallToggle"]') && !e.target.closest('[onclick*="wallShow"]')) {
+      if (el && !el.classList.contains('hidden') && !el.contains(e.target) && !e.target.closest('[data-wall-picker-trigger]')) {
         el.classList.add('hidden');
       }
     });

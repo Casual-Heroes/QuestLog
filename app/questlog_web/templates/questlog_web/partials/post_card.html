@@ -4,6 +4,12 @@
 [data-csp-style-09bf8decd7b8] { padding-bottom:56.25% }
 [data-csp-style-5eb730f2fb27] { max-height:14rem;overflow:hidden;mask-image:linear-gradient(to bottom,black 60%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,black 60%,transparent 100%); }
 [data-csp-style-7e4b71aeb99e] { vertical-align:-2px }
+.ql-feed-lfg-layout { display:grid;grid-template-columns:4.75rem minmax(0,1fr);gap:.75rem;padding:.75rem }
+.ql-feed-lfg-art { align-self:start;height:6.75rem;width:4.75rem }
+@media (min-width:640px) {
+  .ql-feed-lfg-layout { grid-template-columns:5.25rem minmax(0,1fr) }
+  .ql-feed-lfg-art { height:7.5rem;width:5.25rem }
+}
 </style>
 <!-- Post Card Partial - Renders a single post in the feed -->
 <!-- Used by: feed.html, public_profile.html -->
@@ -76,6 +82,66 @@ function postTimeAgo(timestamp) {
   if (seconds < 86400) return Math.floor(seconds / 3600) + 'h ago';
   if (seconds < 604800) return Math.floor(seconds / 86400) + 'd ago';
   return new Date(timestamp * 1000).toLocaleDateString();
+}
+
+function qlEscapeCardValue(value) {
+  if (value === null || value === undefined) return '';
+  const div = document.createElement('div');
+  div.textContent = String(value);
+  return div.innerHTML;
+}
+
+// Canonical Play Together activity card. Every surface calls this renderer.
+function renderQuestLogLfgGroupCard(group) {
+  if (!group || !group.url) return '';
+  const openings = Number(group.openings || 0);
+  const when = group.scheduled_time
+    ? new Date(Number(group.scheduled_time) * 1000).toLocaleString([], {
+        weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+      })
+    : 'Playing now or flexible';
+  const duration = group.duration_hours ? ` · ${qlEscapeCardValue(group.duration_hours)}h` : '';
+  const communication = group.voice_service
+    ? `${group.communication || 'No preference'} via ${group.voice_service}`
+    : (group.communication || 'No preference');
+  const tags = (group.tags || []).map(tag => `
+    <span class="inline-flex max-w-full items-center gap-1 rounded-full border border-neutral-700 bg-neutral-950/70 px-2 py-1 text-[10px] text-neutral-300">
+      <strong class="text-neutral-500">${qlEscapeCardValue(tag.label)}:</strong>
+      <span class="truncate">${qlEscapeCardValue(tag.value)}</span>
+    </span>`).join('');
+  const roles = (group.role_needs || []).map(role => `
+    <span class="inline-flex items-center rounded-full border border-amber-500/25 bg-amber-950/20 px-2 py-1 text-[10px] text-amber-200">${qlEscapeCardValue(role.count)} ${qlEscapeCardValue(role.label)}</span>`).join('');
+  const artwork = group.image_url
+    ? `<img src="${qlEscapeCardValue(group.image_url)}" alt="" class="ql-game-art-cover" loading="lazy" data-hide-on-error>`
+    : '<i class="fas fa-gamepad text-2xl text-neutral-700"></i>';
+  const community = group.community && group.community.name
+    ? `<span><i class="fas fa-shield-halved mr-1.5 text-amber-300"></i>${qlEscapeCardValue(group.community.name)}</span>`
+    : '';
+  const repostAction = group.can_repost_to_feed
+    ? `<button type="button" data-questlog-lfg-repost="${qlEscapeCardValue(group.group_id)}" class="rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-3 py-2 text-[11px] font-black text-indigo-200 transition hover:bg-indigo-500/20"><i class="fas fa-rotate mr-1.5"></i>Repost to Feed</button>`
+    : '';
+  return `
+    <section class="mb-3 overflow-hidden rounded-xl border border-emerald-500/25 bg-neutral-950/55">
+      <div class="ql-feed-lfg-layout">
+        <div class="ql-game-art ql-feed-lfg-art flex items-center justify-center overflow-hidden rounded-lg bg-black">${artwork}</div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0"><p class="truncate text-[10px] font-black uppercase tracking-[0.12em] text-emerald-400">${qlEscapeCardValue(group.game_name || 'Play Together')}</p><h3 class="mt-1 text-base font-black text-white">${qlEscapeCardValue(group.title || 'Open group')}</h3></div>
+            <span class="rounded-full border border-emerald-500/30 px-2 py-1 text-[9px] font-black uppercase text-emerald-300">${qlEscapeCardValue(group.status || 'open')}</span>
+          </div>
+          ${group.description ? `<p class="ql-player-description mt-2 text-xs leading-5 text-neutral-300">${qlEscapeCardValue(group.description)}</p>` : ''}
+          <div class="mt-3 grid gap-1.5 text-[10px] text-neutral-400 sm:grid-cols-2">
+            <span><i class="far fa-clock mr-1.5 text-violet-300"></i>${qlEscapeCardValue(when)}${duration}</span>
+            <span><i class="fas fa-display mr-1.5 text-indigo-300"></i>${qlEscapeCardValue(group.gaming_platform || 'Platform not specified')}</span>
+            <span><i class="fas fa-user-group mr-1.5 text-emerald-300"></i>${openings} opening${openings === 1 ? '' : 's'}</span>
+            <span><i class="fas fa-headset mr-1.5 text-cyan-300"></i>${qlEscapeCardValue(communication)}</span>
+            ${community}
+          </div>
+          ${(tags || roles) ? `<div class="mt-3 flex flex-wrap gap-1.5">${tags}${roles}</div>` : ''}
+          <div class="mt-3 flex flex-wrap justify-end gap-2 border-t border-neutral-800 pt-3">${repostAction}<a href="${qlEscapeCardValue(group.url)}" data-stop-propagation class="rounded-lg bg-emerald-500 px-3 py-2 text-[11px] font-black text-neutral-950 transition hover:bg-emerald-400">Open Group</a></div>
+        </div>
+      </div>
+    </section>`;
 }
 
 function renderPostCard(post, options = {}) {
@@ -170,6 +236,67 @@ function renderPostCard(post, options = {}) {
   }
 
   // formatContent is defined at module scope above
+  function renderCommunityWallPost(post) {
+    const author = post.author || {};
+    const community = post.community || {};
+    const wallUrl = escapePost(post.wall_url || community.url || '/communities/');
+    const communityUrl = escapePost(community.overview_url || community.url || '/communities/');
+    const authorName = escapePost(author.display_name || author.username || 'QuestLog member');
+    const authorUrl = author.username
+      ? `/u/${encodeURIComponent(author.username)}/`
+      : '#';
+    const authorAvatar = author.avatar_url
+      ? `<img src="${escapePost(author.avatar_url)}" alt="" class="h-10 w-10 flex-shrink-0 rounded-full object-cover">`
+      : `<span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-indigo-700 text-sm font-bold text-white">${authorName.charAt(0).toUpperCase()}</span>`;
+    const communityIcon = community.icon_url
+      ? `<img src="${escapePost(community.icon_url)}" alt="" class="h-5 w-5 rounded object-cover">`
+      : '<i class="fas fa-users text-emerald-400"></i>';
+
+    const lfgCard = post.lfg_group ? renderLfgGroupPostCard(post.lfg_group) : '';
+    const wallMedia = !lfgCard && post.post_type === 'gif' && post.media_url
+      ? `<img src="${escapePost(post.media_url)}" alt="GIF" class="max-h-80 w-auto rounded-lg cursor-pointer transition hover:opacity-90" loading="lazy" data-csp-click="openLightbox('${escapePost(post.media_url)}')">`
+      : (post.embed_platform && post.embed_id
+        ? renderEmbed(post)
+        : renderImages(post.images || []));
+
+    const linkButtons = (post.external_links || []).map((url) => {
+      let label = 'Open link';
+      try { label = new URL(url).hostname.replace(/^www\./, ''); } catch (error) {}
+      return `<a href="${escapePost(url)}" target="_blank" rel="noopener noreferrer" data-stop-propagation class="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-neutral-700 bg-neutral-950/60 px-2.5 py-1.5 text-xs text-indigo-300 transition hover:border-indigo-500/50 hover:text-indigo-200"><i class="fas fa-link text-[10px]"></i><span class="truncate">${escapePost(label)}</span></a>`;
+    }).join('');
+
+    return `
+      <article class="community-wall-feed-card rounded-xl border border-emerald-500/20 bg-neutral-900 p-4" data-community-post-id="${escapePost(String(post.source_id || ''))}">
+        <div class="mb-3 flex items-center gap-3">
+          <a href="${authorUrl}" class="flex-shrink-0">${authorAvatar}</a>
+          <div class="min-w-0 flex-1">
+            <p class="flex flex-wrap items-center gap-x-1.5 text-sm">
+              <a href="${authorUrl}" class="font-semibold text-white hover:underline">${authorName}</a>
+              <span class="text-gray-500">posted in</span>
+              <a href="${communityUrl}" class="inline-flex min-w-0 items-center gap-1.5 font-semibold text-emerald-300 hover:text-emerald-200 hover:underline">${communityIcon}<span class="truncate">${escapePost(community.name || 'Community')}</span></a>
+            </p>
+            <p class="mt-0.5 text-xs text-gray-600">${postTimeAgo(post.created_at)}</p>
+          </div>
+        </div>
+        ${buildGameTagHtml(post.game_tag_name, post.game_tag_steam_id, post.game_tag_cover_url)}
+        ${lfgCard || (post.content ? `<div class="mb-3 text-sm leading-6 text-gray-200">${formatContent(post.content)}</div>` : '')}
+        ${wallMedia ? `<div class="mb-3">${wallMedia}</div>` : ''}
+        ${!lfgCard && linkButtons ? `<div class="mb-3 flex flex-wrap gap-2">${linkButtons}</div>` : ''}
+        <div class="flex flex-wrap items-center gap-4 border-t border-neutral-800/70 pt-3 text-xs text-gray-500">
+          ${post.like_count ? `<span><i class="far fa-heart mr-1"></i>${post.like_count}</span>` : ''}
+          ${post.comment_count ? `<span><i class="far fa-comment mr-1"></i>${post.comment_count}</span>` : ''}
+          <a href="${wallUrl}" class="ml-auto inline-flex items-center gap-1.5 font-semibold text-emerald-300 hover:text-emerald-200"><span>${post.excerpt_truncated ? 'Read the full post' : 'View on community wall'}</span><i class="fas fa-arrow-right text-[10px]"></i></a>
+        </div>
+      </article>`;
+  }
+
+  function renderLfgGroupPostCard(group) {
+    return renderQuestLogLfgGroupCard(group);
+  }
+
+  if (post.source_type === 'community_wall') {
+    return renderCommunityWallPost(post);
+  }
 
   // Follow button: show on global feed for users you don't follow (and not yourself)
   const showFollowBtn = showAuthor && post.author && currentUserId
@@ -208,8 +335,8 @@ function renderPostCard(post, options = {}) {
       ? `<a href="${escapePost(a.live_url || '#')}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[10px] text-rose-500 font-semibold mt-0.5 hover:text-rose-400"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse flex-shrink-0"></span>Live on ${escapePost(livePlatformLabel)}</a>`
       : '';
     const avatarEl = a.avatar_url
-      ? `<img src="${escapePost(a.avatar_url)}" alt="" class="w-10 h-10 rounded-full object-cover flex-shrink-0 ${avatarGlow}">`
-      : `<div class="w-10 h-10 rounded-full bg-indigo-700 flex items-center justify-center text-white font-bold text-sm flex-shrink-0 select-none ${avatarGlow}">${escapePost((a.display_name || a.username || '?').charAt(0).toUpperCase())}</div>`;
+      ? `<img src="${escapePost(a.avatar_url)}" alt="" ${qlAvatarAttrs(a)} class="w-10 h-10 rounded-full object-cover flex-shrink-0 ${avatarGlow}">`
+      : `<div ${qlAvatarAttrs(a)} class="w-10 h-10 rounded-full bg-indigo-700 flex items-center justify-center text-white font-bold text-sm flex-shrink-0 select-none ${avatarGlow}">${escapePost((a.display_name || a.username || '?').charAt(0).toUpperCase())}</div>`;
     const joinedLabel = post.post_type === 'member_joined'
       ? '<span class="text-gray-300 text-sm font-medium">just joined QuestLog</span>'
       : `${flairBadge}${rankBadge}${vipBadge}${ffxivBadge}`;
@@ -304,6 +431,9 @@ function renderPostCard(post, options = {}) {
   const linkPreviewHtml = (!mediaHtml && !_embedSource && post.link_preview)
     ? renderLinkPreview(post.link_preview)
     : '';
+  const lfgGroupHtml = post.post_type === 'lfg_group' && post.link_preview?.type === 'lfg_group'
+    ? renderLfgGroupPostCard(post.link_preview)
+    : '';
 
   const likedClass = post.liked_by_me ? 'text-red-400' : 'text-gray-500 hover:text-red-400';
   const likeIcon = post.liked_by_me ? 'fas fa-heart' : 'far fa-heart';
@@ -324,9 +454,9 @@ function renderPostCard(post, options = {}) {
       ${authorHtml}
       <div class="post-game-tag-wrap" data-post-id="${post.id}">${gameTagHtml}</div>
       <div class="post-content-wrap">
-        ${contentHtml}
-        ${linkPreviewHtml}
-        ${mediaHtml ? `<div class="mb-3">${mediaHtml}</div>` : ''}
+        ${lfgGroupHtml || contentHtml}
+        ${lfgGroupHtml ? '' : linkPreviewHtml}
+        ${!lfgGroupHtml && mediaHtml ? `<div class="mb-3">${mediaHtml}</div>` : ''}
       </div>
       <div id="edit-area-${post.id}" class="hidden mb-3">
         <textarea id="edit-textarea-${post.id}"
@@ -1041,8 +1171,8 @@ function renderComment(comment, isReply = false) {
     ? `<span class="inline-flex items-center gap-0.5 text-xs text-blue-300 ml-0.5" title="Casual Heroes FC Member"><img src="/static/img/games/guilds/ffxiv_logo.png" class="w-3 h-3 object-contain inline-block"> Casual Heroes</span>`
     : '';
   const cmtAvatarEl = author.avatar_url
-    ? `<img src="${esc(author.avatar_url)}" alt="" class="w-7 h-7 rounded-full object-cover flex-shrink-0 mt-0.5">`
-    : `<div class="w-7 h-7 rounded-full bg-indigo-700 flex items-center justify-center text-white font-bold text-xs flex-shrink-0 mt-0.5 select-none">${esc((author.display_name || author.username || '?').charAt(0).toUpperCase())}</div>`;
+    ? `<img src="${esc(author.avatar_url)}" alt="" ${qlAvatarAttrs(author)} class="w-7 h-7 rounded-full object-cover flex-shrink-0 mt-0.5">`
+    : `<div ${qlAvatarAttrs(author)} class="w-7 h-7 rounded-full bg-indigo-700 flex items-center justify-center text-white font-bold text-xs flex-shrink-0 mt-0.5 select-none">${esc((author.display_name || author.username || '?').charAt(0).toUpperCase())}</div>`;
 
   const cmtMediaHtml = comment.gif_url
     ? `<img src="${esc(comment.gif_url)}" alt="GIF" class="mt-2 max-h-48 rounded-lg object-contain">`
@@ -1625,4 +1755,34 @@ function showToast(message) {
   document.body.appendChild(toast);
   setTimeout(() => { cspSetStyle(toast, 'opacity', '0'); setTimeout(() => toast.remove(), 300); }, 2500);
 }
+
+async function repostQuestLogGroupToFeed(button) {
+  const groupId = Number(button.dataset.questlogLfgRepost);
+  if (!groupId || button.disabled) return;
+  button.disabled = true;
+  const original = button.innerHTML;
+  button.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i>Reposting';
+  try {
+    const response = await csrfFetch(`/api/lfg/${groupId}/repost-feed/`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not repost this group');
+    showToast('Group reposted to the feed for seven days.');
+    window.location.reload();
+  } catch (error) {
+    button.disabled = false;
+    button.innerHTML = original;
+    showToast(error.message || 'Could not repost this group');
+  }
+}
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-questlog-lfg-repost]');
+  if (!button) return;
+  event.preventDefault();
+  event.stopPropagation();
+  repostQuestLogGroupToFeed(button);
+});
 </script>

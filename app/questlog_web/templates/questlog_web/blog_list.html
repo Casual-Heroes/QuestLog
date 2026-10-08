@@ -1,5 +1,5 @@
 {% extends "questlog_web/base_web.html" %}
-{% load static %}
+{% load static profile_identity %}
 
 {% block title %}Blog | QuestLog{% endblock %}
 {% block og_title %}Community Blog | QuestLog{% endblock %}
@@ -134,7 +134,7 @@
           <div class="flex items-center gap-2 min-w-0">
             {% if art.author %}
             {% if art.author.avatar_url %}
-            <img src="{{ art.author.avatar_url }}" alt="{{ art.author.username }}" class="w-6 h-6 rounded-full object-cover flex-shrink-0">
+            <img src="{{ art.author.avatar_url }}" alt="{{ art.author.username }}" {% profile_avatar_attrs art.author %} class="w-6 h-6 rounded-full object-cover flex-shrink-0">
             {% else %}
             <div class="w-6 h-6 rounded-full bg-violet-700 flex items-center justify-center flex-shrink-0">
               <span class="text-xs text-white font-bold">{{ art.author.username|slice:":1"|upper }}</span>

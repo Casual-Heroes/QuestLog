@@ -13,7 +13,7 @@
           <i class="fas fa-gem text-purple-400"></i>
           Hero Shop
         </h1>
-        <p class="text-gray-400 mt-1">Spend your Hero Points on flairs displayed beside your name</p>
+        <p class="text-gray-400 mt-1">Spend Hero Points on Stream Arena gear, live effects, and profile flairs</p>
       </div>
       <!-- HP Balance -->
       <div class="flex items-center gap-4">
@@ -32,6 +32,96 @@
 
 <div class="max-w-5xl mx-auto px-4 pb-10">
 
+  <nav class="sticky top-16 z-30 mb-6 overflow-x-auto rounded-2xl border border-neutral-800 bg-neutral-950/95 p-2 shadow-xl shadow-black/20 backdrop-blur" aria-label="Shop departments">
+    <div class="flex min-w-max gap-2" role="tablist" aria-label="Hero Shop departments">
+      <button type="button" id="shop-tab-armory" class="shop-department-tab rounded-xl bg-purple-600 px-4 py-3 text-left text-white transition" role="tab" aria-selected="true" aria-controls="shop-panel-armory" data-csp-click="switchShopPanel('armory')">
+        <span class="block text-xs font-black"><i class="fas fa-shield-alt mr-2" aria-hidden="true"></i>Armory</span>
+        <span class="mt-0.5 block text-[9px] opacity-70">{{ arena_items|length }} permanent items</span>
+      </button>
+      <button type="button" id="shop-tab-rewards" class="shop-department-tab rounded-xl bg-neutral-900 px-4 py-3 text-left text-gray-400 transition hover:bg-neutral-800 hover:text-white" role="tab" aria-selected="false" aria-controls="shop-panel-rewards" data-csp-click="switchShopPanel('rewards')">
+        <span class="block text-xs font-black"><i class="fas fa-fire-alt mr-2" aria-hidden="true"></i>Live Rewards</span>
+        <span class="mt-0.5 block text-[9px] opacity-70">{{ stream_rewards|length }} stream moments</span>
+      </button>
+      <button type="button" id="shop-tab-flairs" class="shop-department-tab rounded-xl bg-neutral-900 px-4 py-3 text-left text-gray-400 transition hover:bg-neutral-800 hover:text-white" role="tab" aria-selected="false" aria-controls="shop-panel-flairs" data-csp-click="switchShopPanel('flairs')">
+        <span class="block text-xs font-black"><i class="fas fa-award mr-2" aria-hidden="true"></i>Profile Flairs</span>
+        <span id="shop-flair-count" class="mt-0.5 block text-[9px] opacity-70">Loading collection…</span>
+      </button>
+      <button type="button" id="shop-tab-earn" class="shop-department-tab rounded-xl bg-neutral-900 px-4 py-3 text-left text-gray-400 transition hover:bg-neutral-800 hover:text-white" role="tab" aria-selected="false" aria-controls="shop-panel-earn" data-csp-click="switchShopPanel('earn')">
+        <span class="block text-xs font-black"><i class="fas fa-bolt mr-2" aria-hidden="true"></i>Earn Points</span>
+        <span class="mt-0.5 block text-[9px] opacity-70">How Hero Points work</span>
+      </button>
+    </div>
+  </nav>
+
+  <div id="shop-panel-armory" class="shop-department-panel" role="tabpanel" aria-labelledby="shop-tab-armory">
+
+  <section class="mb-8 rounded-2xl border border-amber-500/20 bg-amber-950/10 p-5 sm:p-6">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-[0.15em] text-amber-400">Stream Arena Armory</p>
+        <h2 class="mt-1 text-2xl font-black text-white">Weapons, spells, armor, and talismans</h2>
+        <p class="mt-2 text-sm text-gray-400">Purchased gear is permanent and can be equipped from your Stream Arena loadout.</p>
+      </div>
+      <a href="{% url 'questlog_web_stream_arena_loadout' %}" class="rounded-xl border border-purple-500/30 bg-purple-500/10 px-4 py-2.5 text-sm font-bold text-purple-200 hover:bg-purple-500/20">Open loadout</a>
+    </div>
+    <div id="arena-shop-grid" class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {% for item in arena_items %}
+      <article class="arena-shop-item rounded-2xl border {% if item.owned %}border-emerald-500/30 bg-emerald-950/10{% else %}border-neutral-800 bg-neutral-950/70{% endif %} p-5" data-item-key="{{ item.key }}" data-cost="{{ item.cost }}">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-[10px] font-black uppercase tracking-wider text-amber-300">{{ item.type }}</p>
+            <h3 class="mt-1 font-black text-white">{{ item.name }}</h3>
+          </div>
+          <span class="arena-item-state rounded-full px-2.5 py-1 text-[9px] font-black uppercase tracking-wider {% if item.owned %}bg-emerald-500/10 text-emerald-300{% else %}bg-purple-500/10 text-purple-200{% endif %}">{% if item.owned %}Owned{% else %}{{ item.cost }} HP{% endif %}</span>
+        </div>
+        <p class="mt-3 min-h-[2.5rem] text-xs leading-relaxed text-gray-500">{{ item.description }}</p>
+        {% if item.owned %}
+        <a href="{% url 'questlog_web_stream_arena_loadout' %}" class="mt-4 block w-full rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-2.5 text-center text-xs font-black text-emerald-200">Equip in loadout</a>
+        {% else %}
+        <button type="button" class="buy-arena-item mt-4 w-full rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 hover:bg-amber-400">Buy for {{ item.cost }} HP</button>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  </div>
+
+  <div id="shop-panel-rewards" class="shop-department-panel hidden" role="tabpanel" aria-labelledby="shop-tab-rewards">
+  <section class="mb-8 rounded-2xl border border-fuchsia-500/20 bg-fuchsia-950/10 p-5 sm:p-6">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-[0.15em] text-fuchsia-400">Live Hero Invocations</p>
+        <h2 class="mt-1 text-2xl font-black text-white">Put your name in the legend</h2>
+        <p class="mt-2 max-w-3xl text-sm text-gray-400">Spend Hero Points during a live Arena to claim a named cinematic entrance. Your identity, not only the effect, becomes the moment everyone sees.</p>
+      </div>
+      {% if arena_reward_session %}
+      <a href="{% url 'questlog_web_stream_arena_play' arena_reward_session.public_id %}" class="rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-4 py-2.5 text-sm font-bold text-fuchsia-200 hover:bg-fuchsia-500/20">Open live rewards</a>
+      {% else %}
+      <span class="rounded-xl border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-xs font-bold text-gray-500">Join a live Arena to redeem</span>
+      {% endif %}
+    </div>
+    <div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {% for reward in stream_rewards %}
+      <article class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-4">
+        <div class="flex items-start justify-between gap-3">
+          <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-fuchsia-500/10 text-fuchsia-300"><i class="fas {{ reward.icon }}" aria-hidden="true"></i></span>
+          <span class="rounded-full bg-neutral-800 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-fuchsia-200">{{ reward.cost }} HP</span>
+        </div>
+        <h3 class="mt-3 font-black text-white">{{ reward.name }}</h3>
+        <p class="mt-2 text-xs leading-relaxed text-gray-500">{{ reward.description }}</p>
+        <p class="mt-3 border-t border-white/5 pt-3 text-[9px] font-black uppercase tracking-wider text-fuchsia-200">Your name {{ reward.invocation_verb|lower }} this invocation</p>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  </div>
+
+  <div id="shop-panel-flairs" class="shop-department-panel hidden" role="tabpanel" aria-labelledby="shop-tab-flairs">
+  <section class="mb-5 rounded-2xl border border-indigo-500/20 bg-indigo-950/10 p-5 sm:p-6">
+    <p class="text-[10px] font-bold uppercase tracking-[0.15em] text-indigo-400">Profile collection</p>
+    <h2 class="mt-1 text-2xl font-black text-white">Flairs and badges</h2>
+    <p class="mt-2 text-sm text-gray-400">Collect profile decorations, then equip them to your community posts.</p>
+  </section>
   <!-- Currently Equipped -->
   <div id="equipped-banner" class="hidden mb-3 bg-yellow-900/20 border border-yellow-700/40 rounded-xl p-4 flex items-center gap-4">
     <span id="equipped-emoji" class="text-4xl"></span>
@@ -89,42 +179,46 @@
   </div>
   <div id="shop-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4 hidden"></div>
   <p id="shop-empty" class="hidden text-center text-gray-500 py-16">No flairs in this category yet.</p>
+  </div>
 
   <!-- Feedback toast -->
   <div id="shop-feedback" class="hidden fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl text-sm font-medium shadow-xl transition-all"></div>
 
   <!-- How to earn HP -->
-  <div class="mt-10 bg-neutral-900/50 border border-neutral-800 rounded-xl p-6">
-    <h3 class="text-white font-semibold text-lg mb-4 flex items-center gap-2">
-      <i class="fas fa-bolt text-yellow-400"></i>How to Earn Hero Points
-    </h3>
-    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-      <div class="flex items-center gap-3 bg-neutral-800/50 rounded-lg p-3">
-        <i class="fas fa-pen text-indigo-400 text-lg w-6 text-center"></i>
-        <div><p class="text-white font-medium">Post in the Feed</p><p class="text-gray-500">+5 XP per post</p></div>
-      </div>
-      <div class="flex items-center gap-3 bg-neutral-800/50 rounded-lg p-3">
-        <i class="fas fa-comment text-green-400 text-lg w-6 text-center"></i>
-        <div><p class="text-white font-medium">Leave a Comment</p><p class="text-gray-500">+2 XP per comment</p></div>
-      </div>
-      <div class="flex items-center gap-3 bg-neutral-800/50 rounded-lg p-3">
-        <i class="fas fa-heart text-red-400 text-lg w-6 text-center"></i>
-        <div><p class="text-white font-medium">Receive a Like</p><p class="text-gray-500">+1 XP per like</p></div>
-      </div>
-      <div class="flex items-center gap-3 bg-neutral-800/50 rounded-lg p-3">
-        <i class="fas fa-user-plus text-blue-400 text-lg w-6 text-center"></i>
-        <div><p class="text-white font-medium">Follow Someone</p><p class="text-gray-500">+3 XP per follow</p></div>
-      </div>
-      <div class="flex items-center gap-3 bg-neutral-800/50 rounded-lg p-3">
-        <i class="fab fa-steam text-blue-400 text-lg w-6 text-center"></i>
-        <div><p class="text-white font-medium">Connect Steam</p><p class="text-gray-500">+50 XP one-time</p></div>
-      </div>
-      <div class="flex items-center gap-3 bg-neutral-800/50 rounded-lg p-3">
-        <i class="fas fa-level-up-alt text-yellow-400 text-lg w-6 text-center"></i>
-        <div><p class="text-white font-medium">Level Up</p><p class="text-gray-500">+5 HP per level gained</p></div>
-      </div>
+  <div id="shop-panel-earn" class="shop-department-panel hidden bg-neutral-900/50 border border-neutral-800 rounded-xl p-6" role="tabpanel" aria-labelledby="shop-tab-earn">
+    <div class="flex items-start gap-3">
+      <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-yellow-500/10 text-yellow-300"><i class="fas fa-bolt" aria-hidden="true"></i></span>
+      <div><h2 class="text-xl font-black text-white">How to earn Hero Points</h2><p class="mt-1 text-sm leading-6 text-gray-400">Most activities award QuestLog XP. XP automatically becomes spendable Hero Points, while Arena victories and major milestones award Hero Points directly.</p></div>
     </div>
-    <p class="text-xs text-gray-600 mt-4">Every 50 XP automatically converts to 10 Hero Points.</p>
+
+    <div class="mt-5 grid gap-3 md:grid-cols-3">
+      <article class="rounded-xl border border-purple-500/25 bg-purple-950/20 p-4"><p class="text-[9px] font-black uppercase tracking-wider text-purple-300">XP conversion</p><strong class="mt-2 block text-xl text-white">{{ earning_guide.xp_threshold }} XP → {{ earning_guide.hp_per_threshold }} HP</strong><p class="mt-1 text-xs leading-5 text-gray-400">Automatic whenever your lifetime XP crosses another {{ earning_guide.xp_threshold }}-XP threshold.</p></article>
+      <article class="rounded-xl border border-amber-500/25 bg-amber-950/20 p-4"><p class="text-[9px] font-black uppercase tracking-wider text-amber-300">Level rewards</p><strong class="mt-2 block text-xl text-white">+{{ earning_guide.hp_per_level }} HP per level</strong><p class="mt-1 text-xs leading-5 text-gray-400">Level milestones also grant larger one-time bonuses listed below.</p></article>
+      <article class="rounded-xl border border-emerald-500/25 bg-emerald-950/20 p-4"><p class="text-[9px] font-black uppercase tracking-wider text-emerald-300">Stream Arena victories</p><strong class="mt-2 block text-xl text-white">{{ earning_guide.stream_arena.participation }} HP + {{ earning_guide.stream_arena.mvp_bonus }} MVP</strong><p class="mt-1 text-xs leading-5 text-gray-400">Up to {{ earning_guide.stream_arena.encounter_max }} HP per victory and {{ earning_guide.stream_arena.daily_max }} HP per UTC day.</p></article>
+    </div>
+
+    <div class="mt-6 space-y-3">
+      {% for group in earning_guide.groups %}
+      <details class="group rounded-xl border border-neutral-800 bg-neutral-950/55"{% if forloop.first %} open{% endif %}>
+        <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-4"><span><strong class="block text-sm text-white">{{ group.title }}</strong><span class="mt-1 block text-xs text-gray-500">{{ group.description }}</span></span><i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180" aria-hidden="true"></i></summary>
+        <div class="grid gap-2 border-t border-neutral-800 p-3 md:grid-cols-2">
+          {% for action in group.actions %}
+          <article class="rounded-lg bg-neutral-900/80 p-3"><div class="flex items-start justify-between gap-3"><strong class="text-sm text-gray-100">{{ action.label }}</strong><span class="shrink-0 rounded-full bg-indigo-500/10 px-2 py-1 text-[10px] font-black text-indigo-200">+{{ action.xp }} XP</span></div><p class="mt-1 text-xs leading-5 text-gray-500">{{ action.description }}</p><p class="mt-2 text-[9px] font-bold uppercase tracking-wide text-gray-600">{{ action.limit }}</p></article>
+          {% endfor %}
+        </div>
+      </details>
+      {% endfor %}
+
+      <details class="group rounded-xl border border-amber-500/20 bg-amber-950/10">
+        <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-4"><span><strong class="block text-sm text-white">One-time milestone bonuses</strong><span class="mt-1 block text-xs text-gray-500">Extra Hero Points for reaching QuestLog level and Legacy milestones.</span></span><i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180" aria-hidden="true"></i></summary>
+        <div class="grid gap-4 border-t border-amber-500/15 p-4 md:grid-cols-2">
+          <div><h3 class="text-xs font-black uppercase tracking-wider text-amber-300">QuestLog levels</h3><div class="mt-2 flex flex-wrap gap-2">{% for reward in earning_guide.level_milestones %}<span class="rounded-lg bg-black/30 px-3 py-2 text-xs text-gray-300">Level {{ reward.threshold }} <strong class="ml-1 text-purple-300">+{{ reward.hero_points }} HP</strong></span>{% endfor %}</div></div>
+          <div><h3 class="text-xs font-black uppercase tracking-wider text-emerald-300">Legacy score</h3><div class="mt-2 flex flex-wrap gap-2">{% for reward in earning_guide.legacy_milestones %}<span class="rounded-lg bg-black/30 px-3 py-2 text-xs text-gray-300">{{ reward.threshold }} Legacy <strong class="ml-1 text-purple-300">+{{ reward.hero_points }} HP</strong></span>{% endfor %}</div></div>
+        </div>
+      </details>
+    </div>
+
+    <p class="mt-5 text-xs leading-5 text-gray-600">Daily limits reset at 00:00 UTC. Duplicate activity does not pay twice, and connected services must successfully verify an event before QuestLog awards XP.</p>
   </div>
 
 </div>
@@ -138,12 +232,54 @@
   let currentFilter = 'all';
   let currentHp = {{ web_user.hero_points|default:0 }};
   const isChampion = {{ web_user.is_hero|yesno:"true,false" }};
+  const shopPanels = ['armory', 'rewards', 'flairs', 'earn'];
+
+  window.switchShopPanel = function(panel, updateLocation) {
+    if (!shopPanels.includes(panel)) panel = 'armory';
+    document.querySelectorAll('.shop-department-panel').forEach(function(element) {
+      element.classList.toggle('hidden', element.id !== 'shop-panel-' + panel);
+    });
+    document.querySelectorAll('.shop-department-tab').forEach(function(button) {
+      const active = button.id === 'shop-tab-' + panel;
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+      button.setAttribute('tabindex', active ? '0' : '-1');
+      button.classList.toggle('bg-purple-600', active);
+      button.classList.toggle('text-white', active);
+      button.classList.toggle('bg-neutral-900', !active);
+      button.classList.toggle('text-gray-400', !active);
+    });
+    if (updateLocation !== false) history.replaceState(null, '', '#' + panel);
+  };
+
+  document.querySelectorAll('.shop-department-tab').forEach(function(button, index, buttons) {
+    button.addEventListener('keydown', function(event) {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      let next = index;
+      if (event.key === 'ArrowLeft') next = (index - 1 + buttons.length) % buttons.length;
+      if (event.key === 'ArrowRight') next = (index + 1) % buttons.length;
+      if (event.key === 'Home') next = 0;
+      if (event.key === 'End') next = buttons.length - 1;
+      buttons[next].focus();
+      window.switchShopPanel(shopPanels[next]);
+    });
+  });
+
+  const initialPanel = window.location.hash.replace('#', '');
+  window.switchShopPanel(shopPanels.includes(initialPanel) ? initialPanel : 'armory', false);
+  window.addEventListener('hashchange', function() {
+    const panel = window.location.hash.replace('#', '');
+    if (shopPanels.includes(panel)) window.switchShopPanel(panel, false);
+  });
 
   async function loadShop() {
     try {
       const res = await csrfFetch('/api/flairs/');
       const data = await res.json();
       document.getElementById('shop-loading').classList.add('hidden');
+      const flairCount = document.getElementById('shop-flair-count');
+      const flairTotal = data.flairs ? data.flairs.length : 0;
+      if (flairCount) flairCount.textContent = flairTotal + (flairTotal === 1 ? ' flair' : ' flairs');
 
       if (!data.flairs || data.flairs.length === 0) {
         document.getElementById('shop-empty').classList.remove('hidden');
@@ -180,6 +316,8 @@
       renderGrid(allFlairs);
     } catch(e) {
       document.getElementById('shop-loading').textContent = 'Failed to load shop.';
+      const flairCount = document.getElementById('shop-flair-count');
+      if (flairCount) flairCount.textContent = 'Collection unavailable';
     }
   }
 
@@ -346,6 +484,33 @@
 
   // alias used by the unequip button in the equipped banner
   window.unequipFlair = window.doUnequip;
+
+  document.querySelectorAll('.buy-arena-item').forEach(function(button) {
+    button.addEventListener('click', async function() {
+      const card = button.closest('.arena-shop-item');
+      const cost = Number(card.dataset.cost || 0);
+      if (!window.confirm('Purchase this Arena item for ' + cost + ' Hero Points?')) return;
+      button.disabled = true;
+      button.textContent = 'Purchasing…';
+      try {
+        const response = await csrfFetch('{% url "questlog_web_api_stream_arena_purchase" %}', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: JSON.stringify({item_key: card.dataset.itemKey})
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || 'Could not purchase that item.');
+        currentHp = Number(data.hero_points);
+        document.getElementById('hp-balance').textContent = currentHp;
+        showToast(data.already_owned ? 'You already own this item.' : data.item_name + ' purchased!', true);
+        window.setTimeout(function() { window.location.reload(); }, 700);
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = 'Buy for ' + cost + ' HP';
+        showToast(error.message || 'Could not purchase that item.', false);
+      }
+    });
+  });
 
   loadShop();
 })();

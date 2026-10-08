@@ -1,5 +1,5 @@
 {% extends "questlog_web/base_web.html" %}
-{% load static %}
+{% load static profile_identity %}
 
 {% block title %}Messages - {{ other_user.display_name }} | QuestLog{% endblock %}
 
@@ -82,7 +82,7 @@
       </svg>
     </a>
     {% if other_user.avatar_url %}
-    <img src="{{ other_user.avatar_url }}" class="w-9 h-9 rounded-full object-cover flex-shrink-0" alt="">
+    <img src="{{ other_user.avatar_url }}" {% profile_avatar_attrs other_user %} class="w-9 h-9 rounded-full object-cover flex-shrink-0" alt="">
     {% else %}
     <div class="w-9 h-9 rounded-full bg-neutral-700 flex items-center justify-center text-gray-300 text-sm font-bold flex-shrink-0">{{ other_user.display_name|first|upper }}</div>
     {% endif %}

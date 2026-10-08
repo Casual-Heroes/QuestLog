@@ -7,6 +7,8 @@ import time
 import asyncio
 import logging
 
+from app.security_logging import safe_exception_summary
+
 
 def _community_slug(name):
     return re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
@@ -14,6 +16,52 @@ def _community_slug(name):
 
 def _normalized_discovery_game_name(value):
     return re.sub(r'\s+', ' ', (value or '').strip()).casefold()
+
+
+def _discovery_rating(
+    review_score=None, review_count=0, *, playing_count=0,
+    play_together_count=0, member_count=0, lfg_count=0,
+    community_count=0, hosted_server_count=0, is_featured=False,
+    is_fresh_find=False,
+):
+    """Return an honest, always-present rating and identify its source.
+
+    External review percentages take priority. Until one is available, the
+    card receives a QuestLog activity score. That fallback is deliberately
+    labeled as QuestLog, not presented as player reviews, and is based only on
+    observable catalog and community signals.
+    """
+    try:
+        external_score = int(round(float(review_score)))
+    except (TypeError, ValueError):
+        external_score = None
+    if external_score is not None and 0 <= external_score <= 100:
+        count = max(0, int(review_count or 0))
+        return {
+            'rating_score': external_score,
+            # Legacy catalog rows did not persist provider provenance. Keep
+            # that label neutral until the lazy Steam summary confirms it.
+            'rating_source': 'External rating',
+            'rating_count': count,
+            'rating_method': 'external',
+        }
+
+    activity_points = (
+        min(max(0, int(member_count or 0)), 10)
+        + min(max(0, int(playing_count or 0)) * 2, 10)
+        + min(max(0, int(play_together_count or 0)) * 3, 12)
+        + min(max(0, int(lfg_count or 0)) * 5, 10)
+        + min(max(0, int(community_count or 0)) * 4, 8)
+        + min(max(0, int(hosted_server_count or 0)) * 5, 5)
+        + (3 if is_featured else 0)
+        + (2 if is_fresh_find else 0)
+    )
+    return {
+        'rating_score': min(95, 50 + activity_points),
+        'rating_source': 'QuestLog activity',
+        'rating_count': 0,
+        'rating_method': 'questlog',
+    }
 
 
 _DISCOVERY_EXPANSION_SEPARATORS = (':', ' - ', ' – ', '  -  ', ' (')
@@ -71,7 +119,7 @@ from django.http import JsonResponse
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
-from sqlalchemy import bindparam, func, or_, text
+from sqlalchemy import and_, bindparam, case, func, or_, text
 
 from .models import (
     WebLFGGroup, WebLFGMember, WebCommunity, WebCreatorProfile,
@@ -99,8 +147,14 @@ from .lfg_delivery import (
 from .lfg_service import (
     LFGError,
     create_group as create_canonical_lfg,
+    build_group_post_payload_map,
+    group_experience,
+    group_experience_map,
     join_group as join_canonical_lfg,
     leave_group as leave_canonical_lfg,
+    lfg_feed_expires_at,
+    lfg_feed_is_active,
+    repost_group_to_feed,
     transition_group as transition_canonical_lfg,
 )
 from .lfg_schema import (
@@ -110,6 +164,7 @@ from .lfg_schema import (
     schema_checksum as lfg_schema_checksum,
     validate_schema as validate_lfg_schema,
     resolve_lfg_schema,
+    load_group_schema_snapshot,
 )
 from .game_artwork import (
     is_legacy_steam_header_url,
@@ -208,10 +263,16 @@ def _local_game_search(query, limit):
         if not clean_name or key in seen or normalized not in key or len(results) >= limit:
             return
         seen.add(key)
+        normalized_cover = normalize_game_artwork_url(cover_url, steam_id)
         results.append({
             'id': igdb_id,
             'name': clean_name,
-            'cover_url': normalize_game_artwork_url(cover_url, steam_id),
+            'cover_url': normalized_cover,
+            'banner_url': (
+                'https://shared.cloudflare.steamstatic.com/store_item_assets/'
+                f'steam/apps/{steam_id}/library_hero.jpg'
+                if steam_id else normalized_cover
+            ),
             'platforms': platforms or '',
             'release_year': None,
             'steam_id': steam_id,
@@ -959,6 +1020,75 @@ def _validate_invite_url(url):
     return url
 
 
+def _discord_invite_code(url):
+    """Return a validated Discord invite code without accepting arbitrary URLs."""
+    validated = _validate_invite_url(url)
+    if not validated:
+        return None
+
+    from urllib.parse import urlparse
+
+    parsed = urlparse(validated)
+    host = parsed.netloc.lower().split(':', 1)[0].lstrip('www.')
+    parts = [part for part in parsed.path.split('/') if part]
+    if host == 'discord.gg' and len(parts) == 1:
+        code = parts[0]
+    elif host == 'discord.com' and len(parts) == 2 and parts[0].lower() == 'invite':
+        code = parts[1]
+    else:
+        return None
+
+    if not re.fullmatch(r'[A-Za-z0-9_-]{2,64}', code):
+        return None
+    return code
+
+
+def _resolve_discord_invite(url, *, http_get=None):
+    """Resolve a public Discord invite to its canonical guild identity.
+
+    Manual community listings do not require Warden to be installed, but the
+    platform identity must still be a Discord snowflake rather than a URL.
+    """
+    code = _discord_invite_code(url)
+    if not code:
+        raise ValueError('Enter a valid Discord invite URL.')
+
+    if http_get is None:
+        import requests as _requests
+        http_get = _requests.get
+
+    response = http_get(
+        f'https://discord.com/api/v10/invites/{code}',
+        params={'with_counts': 'true', 'with_expiration': 'true'},
+        timeout=8,
+    )
+    if response.status_code in (404, 410):
+        raise ValueError('That Discord invite is invalid or expired.')
+    response.raise_for_status()
+    payload = response.json()
+    guild = payload.get('guild') or {}
+    guild_id = str(guild.get('id') or payload.get('guild_id') or '')
+    if not re.fullmatch(r'\d{15,22}', guild_id):
+        raise ValueError('Discord did not return a valid server for that invite.')
+
+    return {
+        'guild_id': guild_id,
+        'guild_name': str(guild.get('name') or '').strip()[:200],
+        'invite_url': f'https://discord.gg/{code}',
+        'member_count': safe_int(
+            payload.get('approximate_member_count'),
+            default=0,
+            min_val=0,
+        ),
+        'online_count': safe_int(
+            payload.get('approximate_presence_count'),
+            default=0,
+            min_val=0,
+        ),
+        'icon_hash': str(guild.get('icon') or '').strip(),
+    }
+
+
 def _validate_social_url(url):
     """Social links must be https:// AND from a known social platform domain."""
     if not url or not isinstance(url, str):
@@ -999,6 +1129,299 @@ def _validate_creator_url(value, allowed_domains=None, allow_media=False):
     return value
 
 
+def _lfg_personal_context(db, web_user):
+    if not web_user:
+        return [], []
+    game_rows = db.query(WebUserGame.name).filter(
+        WebUserGame.web_user_id == web_user.id,
+        WebUserGame.status.in_(['favorite', 'play_together']),
+    ).order_by(WebUserGame.updated_at.desc()).limit(50).all()
+    games = [row[0] for row in game_rows if row[0]]
+    current_game = getattr(web_user, 'current_game', '')
+    if current_game:
+        games.insert(0, current_game)
+    communities = [
+        row[0] for row in db.query(WebCommunityMember.community_id).filter_by(
+            user_id=web_user.id,
+        ).all()
+    ]
+    return list(dict.fromkeys(games)), communities
+
+
+def _lfg_game_condition(game_names):
+    conditions = []
+    normalized_group_name = func.lower(WebLFGGroup.game_name)
+    for game_name in game_names:
+        normalized = _normalized_discovery_game_name(game_name)
+        if not normalized:
+            continue
+        escaped = normalized.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+        conditions.extend((
+            normalized_group_name == normalized,
+            normalized_group_name.like(f'{escaped}:%', escape='\\'),
+            normalized_group_name.like(f'{escaped} - %', escape='\\'),
+            normalized_group_name.like(f'{escaped} – %', escape='\\'),
+            normalized_group_name.like(f'{escaped} (%', escape='\\'),
+        ))
+    return or_(*conditions) if conditions else None
+
+
+def _lfg_attention_reasons(group, now):
+    """Return concrete creator actions, never ownership alone."""
+    if group.status not in {'open', 'full', 'started'}:
+        return []
+    reasons = []
+    scheduled = int(group.scheduled_time or 0)
+    duration = max(1, int(group.duration_hours or 2)) * 3600
+    openings = max(0, int(group.group_size or 0) - int(group.current_size or 0))
+    if scheduled and scheduled + duration < now:
+        reasons.append('Mark this group complete or cancel it')
+    elif scheduled and scheduled <= now + 7200:
+        reasons.append('Group starts within two hours')
+    if group.status == 'full' and not group.started_at:
+        reasons.append('Roster is full and ready to start')
+    elif openings and scheduled and scheduled <= now + 86400:
+        reasons.append(
+            f'{openings} open seat' + ('' if openings == 1 else 's') + ' before start'
+        )
+    return reasons
+
+
+def _canonical_lfg_browse_response(request, db):
+    """Server-filtered, relevance-ranked, paginated canonical discovery."""
+    now = int(time.time())
+    page = safe_int(request.GET.get('page'), default=1, min_val=1, max_val=500)
+    page_size = safe_int(
+        request.GET.get('page_size'), default=24, min_val=6, max_val=48,
+    )
+    game_filter = re.sub(
+        r'\s+', ' ', (request.GET.get('game') or '').strip(),
+    )[:200]
+    status_filter = request.GET.get('status', '').strip().casefold()
+    time_filter = request.GET.get('time', '').strip().casefold()
+    sort_filter = request.GET.get('sort', 'relevance').strip().casefold()
+    community_filter = safe_int(
+        request.GET.get('community_id'), default=None, min_val=1,
+    )
+    personal_games, member_community_ids = _lfg_personal_context(
+        db, request.web_user,
+    )
+
+    query = db.query(WebLFGGroup).filter(
+        WebLFGGroup.status.in_(['open', 'full']),
+    )
+    if game_filter:
+        condition = _lfg_game_condition([game_filter])
+        if condition is not None:
+            query = query.filter(condition)
+    if status_filter in {'open', 'full'}:
+        query = query.filter(WebLFGGroup.status == status_filter)
+    if community_filter:
+        query = query.filter(WebLFGGroup.community_id == community_filter)
+    if time_filter == 'now':
+        query = query.filter(or_(
+            WebLFGGroup.scheduled_time.is_(None),
+            and_(
+                WebLFGGroup.scheduled_time <= now,
+                WebLFGGroup.scheduled_time
+                + (func.coalesce(WebLFGGroup.duration_hours, 4) * 3600) >= now,
+            ),
+        ))
+    elif time_filter == 'today':
+        end_of_day = now + 86400
+        query = query.filter(
+            WebLFGGroup.scheduled_time.between(now, end_of_day),
+        )
+    elif time_filter == 'week':
+        query = query.filter(
+            WebLFGGroup.scheduled_time.between(now, now + (7 * 86400)),
+        )
+
+    total = int(query.count())
+    community_rows = query.join(
+        WebCommunity, WebLFGGroup.community_id == WebCommunity.id,
+    ).with_entities(
+        WebCommunity.id, WebCommunity.name,
+    ).order_by(None).distinct().limit(100).all()
+    personal_condition = _lfg_game_condition(personal_games)
+    starting_condition = and_(
+        WebLFGGroup.scheduled_time > now,
+        WebLFGGroup.scheduled_time <= now + (7 * 86400),
+    )
+    active_condition = or_(
+        WebLFGGroup.scheduled_time.is_(None),
+        and_(
+            WebLFGGroup.scheduled_time <= now,
+            WebLFGGroup.scheduled_time
+            + (func.coalesce(WebLFGGroup.duration_hours, 4) * 3600) >= now,
+        ),
+    )
+    community_condition = (
+        WebLFGGroup.community_id.in_(member_community_ids)
+        if member_community_ids else None
+    )
+    lane_cases = []
+    if personal_condition is not None:
+        lane_cases.append((personal_condition, 0))
+    lane_cases.extend(((starting_condition, 1), (active_condition, 2)))
+    if community_condition is not None:
+        lane_cases.append((community_condition, 3))
+    relevance = case(*lane_cases, else_=4)
+    if sort_filter == 'scheduled':
+        ordering = (
+            WebLFGGroup.scheduled_time.is_(None),
+            WebLFGGroup.scheduled_time.asc(),
+            WebLFGGroup.id.desc(),
+        )
+    elif sort_filter == 'slots':
+        ordering = (
+            (WebLFGGroup.group_size - WebLFGGroup.current_size).desc(),
+            WebLFGGroup.created_at.desc(),
+            WebLFGGroup.id.desc(),
+        )
+    elif sort_filter == 'created':
+        ordering = (WebLFGGroup.created_at.desc(), WebLFGGroup.id.desc())
+    else:
+        ordering = (
+            relevance.asc(),
+            WebLFGGroup.created_at.desc(),
+            WebLFGGroup.id.desc(),
+        )
+    groups = query.order_by(*ordering).offset(
+        (page - 1) * page_size,
+    ).limit(page_size).all()
+
+    experiences = group_experience_map(db, groups)
+
+    group_ids = [group.id for group in groups]
+    member_rows = db.query(WebLFGMember, WebUser).join(
+        WebUser, WebLFGMember.user_id == WebUser.id,
+    ).filter(
+        WebLFGMember.group_id.in_(group_ids),
+        WebLFGMember.status == 'joined',
+    ).all() if group_ids else []
+    from collections import defaultdict
+    members_by_group = defaultdict(list)
+    creator_names = {}
+    for member, user in member_rows:
+        serialized = {
+            'user_id': member.user_id,
+            'username': user.username,
+            'display_name': user.display_name or user.username,
+            'role': member.role,
+            'selections': json.loads(member.selections) if member.selections else {},
+            'is_creator': bool(member.is_creator),
+            'is_co_leader': bool(member.is_co_leader),
+        }
+        members_by_group[member.group_id].append(serialized)
+        if member.is_creator:
+            creator_names[member.group_id] = serialized['display_name']
+
+    personal_normalized = {
+        _normalized_discovery_game_name(name) for name in personal_games
+    }
+    member_communities = set(member_community_ids)
+    community_names = {row[0]: row[1] for row in community_rows}
+    viewer_id = request.web_user.id if request.web_user else None
+    card_map = build_group_post_payload_map(
+        db,
+        groups,
+        viewer=request.web_user,
+        now=now,
+    )
+    data = []
+    for group in groups:
+        normalized_game = _normalized_discovery_game_name(group.game_name)
+        if any(
+            _discovery_game_name_matches(name, normalized_game)
+            for name in personal_normalized
+        ):
+            lane = 'for_your_games'
+        elif group.scheduled_time and now < group.scheduled_time <= now + (7 * 86400):
+            lane = 'starting_soon'
+        elif (
+            not group.scheduled_time
+            or group.scheduled_time <= now <= group.scheduled_time
+            + max(1, int(group.duration_hours or 4)) * 3600
+        ):
+            lane = 'active_now'
+        elif group.community_id in member_communities:
+            lane = 'your_communities'
+        else:
+            lane = 'all_groups'
+        experience = experiences[group.id]
+        data.append({
+            'id': group.id,
+            'share_token': group.share_token,
+            'title': group.title,
+            'description': group.description,
+            'game_name': group.game_name,
+            'game_id': group.game_id,
+            'game_image_url': normalize_game_artwork_url(group.game_image_url) or None,
+            'group_size': group.group_size,
+            'current_size': group.current_size,
+            'scheduled_time': group.scheduled_time,
+            'duration_hours': group.duration_hours,
+            'timezone': group.timezone,
+            'status': group.status,
+            'created_at': group.created_at,
+            'gaming_platform': experience['gaming_platform'],
+            'gaming_platform_label': experience['gaming_platform_label'],
+            'voice_service': experience['voice_service'],
+            'communication_preference': experience['communication_preference'],
+            'communication_label': experience['communication_label'],
+            'voice_platform': group.voice_platform,
+            'voice_link': group.voice_link,
+            'creator_id': group.creator_id,
+            'creator_name': creator_names.get(group.id),
+            'community_id': group.community_id,
+            'community_name': community_names.get(group.community_id, ''),
+            'is_creator': group.creator_id == viewer_id,
+            'has_role_composition': bool(group.use_roles),
+            'tanks_needed': group.tanks_needed or 0,
+            'healers_needed': group.healers_needed or 0,
+            'dps_needed': group.dps_needed or 0,
+            'support_needed': group.support_needed or 0,
+            'role_schema': _parse_role_schema(group.role_schema),
+            'members': members_by_group[group.id],
+            'platform': 'web',
+            'origin_platform': group.origin_platform,
+            'origin_group_id': group.origin_group_id,
+            'origin_guild_id': group.origin_guild_id,
+            'origin_guild_name': group.origin_guild_name,
+            'discovery_lane': lane,
+            'feed_expires_at': lfg_feed_expires_at(group),
+            'feed_is_active': lfg_feed_is_active(group, now=now),
+            'can_repost_to_feed': bool(
+                group.creator_id == viewer_id
+                and not lfg_feed_is_active(group, now=now)
+            ),
+            # The same canonical presentation contract powers Play Together,
+            # community LFG, wall posts, and feed posts. Do not reconstruct
+            # tags independently in a list surface.
+            'card': card_map[group.id],
+        })
+    communities = sorted(
+        {(row[0], row[1]) for row in community_rows if row[0] and row[1]},
+        key=lambda item: item[1].casefold(),
+    )
+    return JsonResponse({
+        'groups': data,
+        'pagination': {
+            'page': page,
+            'page_size': page_size,
+            'total': total,
+            'has_next': page * page_size < total,
+        },
+        'facets': {
+            'communities': [
+                {'id': community_id, 'name': name}
+                for community_id, name in communities
+            ],
+        },
+    })
+
+
 @ratelimit(key='user_or_ip', rate='20/h', method='POST', block=True)
 @add_web_user_context
 @require_http_methods(["GET", "POST"])
@@ -1024,10 +1447,19 @@ def api_lfg_list(request):
         data['allow_network_discovery'] = False
         try:
             with get_db_session() as db:
-                group = create_canonical_lfg(db, request.web_user, data)
+                group = create_canonical_lfg(
+                    db,
+                    request.web_user,
+                    data,
+                    publish_activity=True,
+                )
                 db.commit()
         except LFGError as error:
-            return JsonResponse({'error': error.message, 'code': error.code}, status=error.status)
+            return JsonResponse({
+                'error': error.message,
+                'code': error.code,
+                'details': error.details,
+            }, status=error.status)
 
         game_name = group.game_name
         now = group.created_at
@@ -1086,6 +1518,8 @@ def api_lfg_list(request):
     game_filter = re.sub(r'\s+', ' ', (request.GET.get('game') or '').strip())[:200]
     limit = safe_int(request.GET.get('limit'), default=50, min_val=1, max_val=100)
     with get_db_session() as db:
+        if request.GET.get('browse') == 'true' and not mine:
+            return _canonical_lfg_browse_response(request, db)
         if community_id_filter:
             # Phase 4 groups carry an explicit community association. Keep the
             # creator-membership lookup as a compatibility bridge for older rows.
@@ -1213,6 +1647,8 @@ def api_lfg_list(request):
             'group_size': g.group_size,
             'current_size': g.current_size,
             'scheduled_time': g.scheduled_time,
+            'duration_hours': g.duration_hours,
+            'timezone': g.timezone,
             'status': g.status,
             'created_at': g.created_at,
             'voice_platform': g.voice_platform,
@@ -1220,6 +1656,8 @@ def api_lfg_list(request):
             'creator_id': g.creator_id,
             'creator_name': creator_name_by_group.get(g.id),
             'creator_platform': creator_platform_by_group.get(g.id, 'web'),
+            'community_id': g.community_id,
+            'community_name': g.community.name if g.community else '',
             'is_creator': g.creator_id == viewer_id,
             'has_role_composition': bool(g.use_roles),
             'tanks_needed': g.tanks_needed or 0,
@@ -1234,6 +1672,24 @@ def api_lfg_list(request):
             'origin_guild_id': g.origin_guild_id,
             'origin_guild_name': g.origin_guild_name,
         } for g in groups]
+        experiences = group_experience_map(db, groups)
+        card_map = build_group_post_payload_map(
+            db, groups, viewer=request.web_user,
+        )
+        for group, item in zip(groups, data):
+            experience = experiences[group.id]
+            item.update({
+                'gaming_platform': experience['gaming_platform'],
+                'gaming_platform_label': experience['gaming_platform_label'],
+                'voice_service': experience['voice_service'],
+                'communication_preference': experience['communication_preference'],
+                'communication_label': experience['communication_label'],
+                'attention_reasons': (
+                    _lfg_attention_reasons(group, int(time.time()))
+                    if mine and group.creator_id == viewer_id else []
+                ),
+                'card': card_map[group.id],
+            })
 
         # Merge active Fluxer LFG posts (bot-created) when not in ?mine mode
         if not mine:
@@ -1507,6 +1963,9 @@ def api_lfg_detail(request, group_id):
                 'joined_at': m.joined_at,
             })
 
+        experience = group_experience(
+            group, load_group_schema_snapshot(db, group.id),
+        )
         data = {
             'id': group.id,
             'share_token': group.share_token,
@@ -1520,6 +1979,8 @@ def api_lfg_detail(request, group_id):
             'group_size': group.group_size,
             'current_size': group.current_size,
             'scheduled_time': group.scheduled_time,
+            'duration_hours': group.duration_hours,
+            'timezone': group.timezone,
             'status': group.status,
             'use_roles': group.use_roles,
             'tanks_needed': group.tanks_needed,
@@ -1528,9 +1989,20 @@ def api_lfg_detail(request, group_id):
             'support_needed': group.support_needed,
             'role_schema': _parse_role_schema(group.role_schema),
             'voice_platform': group.voice_platform,
+            'gaming_platform': experience['gaming_platform'],
+            'gaming_platform_label': experience['gaming_platform_label'],
+            'voice_service': experience['voice_service'],
+            'communication_preference': experience['communication_preference'],
+            'communication_label': experience['communication_label'],
             'voice_link': group.voice_link,
             'created_at': group.created_at,
             'creator_id': group.creator_id,
+            'creator_name': next((
+                member['display_name'] for member in members
+                if member['is_creator']
+            ), ''),
+            'community_id': group.community_id,
+            'community_name': group.community.name if group.community else '',
             'members': members,
             'viewer_is_member': viewer_is_member,
             'viewer_is_creator': viewer_is_creator,
@@ -1591,6 +2063,24 @@ def api_lfg_status(request, group_id):
         'success': True,
         'status': target,
         'completion_reward_eligible': award_completion,
+    })
+
+
+@ratelimit(key='user_or_ip', rate='10/h', method='POST', block=True)
+@web_verified_required
+@require_http_methods(["POST"])
+def api_lfg_repost_feed(request, group_id):
+    """Restart an expired active group's seven-day feed promotion window."""
+    try:
+        with get_db_session() as db:
+            group = repost_group_to_feed(db, request.web_user, group_id)
+            expires_at = lfg_feed_expires_at(group)
+            db.commit()
+    except LFGError as error:
+        return JsonResponse({'error': error.message, 'code': error.code}, status=error.status)
+    return JsonResponse({
+        'success': True,
+        'feed_expires_at': expires_at,
     })
 
 
@@ -1780,33 +2270,56 @@ def api_communities(request):
                     logger.debug(f'community_register: Fluxer member count fetch failed: {_e}')
 
             elif ptype == PlatformType.DISCORD:
-                # If pid isn't a numeric guild ID it's a manual invite URL - skip ownership check
-                try:
+                manual_invite = not re.fullmatch(r'\d{15,22}', pid)
+                if manual_invite:
+                    # Invite-only listings are permitted without Warden, but
+                    # Discord's API must resolve the URL to a canonical guild.
+                    try:
+                        invite = _resolve_discord_invite(pid)
+                    except ValueError as exc:
+                        return JsonResponse({'error': str(exc)}, status=400)
+                    except Exception as exc:
+                        logger.warning(
+                            'community_register: Discord invite resolution failed: %s',
+                            safe_exception_summary(exc),
+                        )
+                        return JsonResponse({
+                            'error': 'Discord could not verify that invite. Please try again.'
+                        }, status=502)
+                    pid = invite['guild_id']
+                    p_invite_url = invite['invite_url']
+                    p_member_count = invite['member_count']
+                else:
                     discord_guild_id = int(pid)
-                except (ValueError, TypeError):
-                    resolved_platforms.append((ptype, pid, p_invite_url, p_member_count))
-                    continue
-                if not discord_id:
-                    return JsonResponse({'error': 'Connect your Discord account to link a Discord server'}, status=403)
-                with get_db_session() as db:
-                    row = db.execute(
-                        text("SELECT guild_id FROM guilds WHERE guild_id=:gid AND owner_id=:oid AND bot_present=1 LIMIT 1"),
-                        {'gid': discord_guild_id, 'oid': int(discord_id)},
-                    ).fetchone()
-                if not row:
-                    return JsonResponse({'error': 'You are not the owner of that Discord server'}, status=403)
-
-                # Use live member count from guilds table (WardenBot keeps this current)
-                try:
+                    if not discord_id:
+                        return JsonResponse({'error': 'Connect your Discord account to link a Discord server'}, status=403)
                     with get_db_session() as db:
-                        _gc = db.execute(
-                            text("SELECT member_count FROM guilds WHERE guild_id=:gid LIMIT 1"),
-                            {'gid': discord_guild_id},
+                        row = db.execute(
+                            text("SELECT guild_id FROM guilds WHERE guild_id=:gid AND owner_id=:oid AND bot_present=1 LIMIT 1"),
+                            {'gid': discord_guild_id, 'oid': int(discord_id)},
                         ).fetchone()
-                        if _gc and _gc[0]:
-                            p_member_count = int(_gc[0])
-                except Exception:
-                    pass
+                    if not row:
+                        return JsonResponse({'error': 'You are not the owner of that Discord server'}, status=403)
+
+                    # A bot-linked Discord entry may include a join link, but
+                    # never persist a cross-platform or malformed URL.
+                    invite_code = _discord_invite_code(p_invite_url) if p_invite_url else None
+                    if p_invite_url and not invite_code:
+                        return JsonResponse({'error': 'Enter a valid Discord invite URL.'}, status=400)
+                    if invite_code:
+                        p_invite_url = f'https://discord.gg/{invite_code}'
+
+                    # Use live member count from guilds table (WardenBot keeps this current)
+                    try:
+                        with get_db_session() as db:
+                            _gc = db.execute(
+                                text("SELECT member_count FROM guilds WHERE guild_id=:gid LIMIT 1"),
+                                {'gid': discord_guild_id},
+                            ).fetchone()
+                            if _gc and _gc[0]:
+                                p_member_count = int(_gc[0])
+                    except Exception:
+                        pass
 
             resolved_platforms.append((ptype, pid, p_invite_url, p_member_count))
 
@@ -2792,6 +3305,16 @@ def api_community_wall(request, community_id):
             ).all()
             event_map = {e.id: e for e in events}
 
+        lfg_group_ids = [p.lfg_group_id for p in all_top if p.lfg_group_id]
+        lfg_group_map = {}
+        if lfg_group_ids:
+            groups = db.query(WebLFGGroup).filter(
+                WebLFGGroup.id.in_(lfg_group_ids),
+            ).all()
+            lfg_group_map = build_group_post_payload_map(
+                db, groups, viewer=request.web_user,
+            )
+
         # Fetch user RSVPs for those events
         rsvp_map = {}
         if user_id and event_ids:
@@ -2827,6 +3350,8 @@ def api_community_wall(request, community_id):
                 'parent_id': p.parent_id,
                 'event_id': p.event_id,
                 'event': event_data,
+                'lfg_group_id': p.lfg_group_id,
+                'lfg_group': lfg_group_map.get(p.lfg_group_id),
                 'content': p.content or '',
                 'media_url': p.media_url or '',
                 'media_urls': media_by_post.get(p.id) or (
@@ -4957,6 +5482,20 @@ def api_creators(request):
                 return user_avatar
             return None
 
+        def _resolve_banner(banner_url):
+            """Do not send known hotlink-blocked Fluxer attachments to browsers."""
+            banner_url = _validate_creator_url(banner_url, allow_media=True)
+            if not banner_url or banner_url.startswith('/media/'):
+                return banner_url
+            try:
+                from urllib.parse import urlparse
+                host = (urlparse(banner_url).hostname or '').lower()
+            except (TypeError, ValueError):
+                return None
+            if host == 'fluxerusercontent.com' or host.endswith('.fluxerusercontent.com'):
+                return None
+            return banner_url
+
         data = []
         for c, u, comm in rows:
             try:
@@ -4981,7 +5520,13 @@ def api_creators(request):
             'display_name': c.display_name,
             'bio': c.bio,
             'avatar_url': _resolve_avatar(c.avatar_url, u.avatar_url),
-            'banner_url': _validate_creator_url(c.banner_url, allow_media=True),
+            'avatar_identity': {
+                'border': u.profile_avatar_border,
+                'glow': u.profile_avatar_glow,
+                'border_width': u.profile_avatar_border_width,
+                'glow_strength': u.profile_avatar_glow_strength,
+            } if u.profile_avatar_border else None,
+            'banner_url': _resolve_banner(c.banner_url),
             'twitch_url': _validate_creator_url(c.twitch_url, ('twitch.tv',)),
             'youtube_url': _validate_creator_url(c.youtube_url, ('youtube.com', 'youtu.be')),
             'kick_url': _validate_creator_url(c.kick_url, ('kick.com',)),
@@ -5416,6 +5961,25 @@ def api_games(request):
                     game.get('steam_app_id'), game.get('name'),
                 ),
             })
+            game.update(_discovery_rating(
+                game.get('review_score'),
+                game.get('review_count'),
+                playing_count=game['playing_count'],
+                play_together_count=game['play_together_count'],
+                member_count=game['questlog_member_count'],
+                lfg_count=game['lfg_count'],
+                community_count=game['community_count'],
+                hosted_server_count=game['hosted_server_count'],
+                is_featured=game.get('is_featured'),
+                is_fresh_find=game.get('is_fresh_find'),
+            ))
+            game['metadata_needs_refresh'] = bool(
+                game.get('steam_app_id')
+                and (
+                    game.get('artwork_needs_refresh')
+                    or game.get('review_score') is None
+                )
+            )
             data.append(game)
 
         data.sort(
@@ -5460,6 +6024,7 @@ def api_steam_game_search(request):
     Returns: [{appid, name, header_url, tiny_image}]
     """
     import requests as _requests
+
     q = request.GET.get('q', '').strip()
     if len(q) < 2:
         return JsonResponse({'results': []})
@@ -5504,7 +6069,7 @@ def api_steam_app_details(request):
     appid = safe_int(request.GET.get('appid', 0) or 0, default=0)
     if not appid:
         return JsonResponse({'error': 'appid required'}, status=400)
-    cache_key = f'questlog_steam_store_details_v2_{appid}'
+    cache_key = f'questlog_steam_store_details_v3_{appid}'
     cached = cache.get(cache_key)
     if isinstance(cached, dict):
         return JsonResponse(cached)
@@ -5519,6 +6084,33 @@ def api_steam_app_details(request):
         if not data.get('success'):
             return JsonResponse({'error': 'not found'}, status=404)
         d = data.get('data', {})
+        steam_review_score = None
+        steam_review_count = 0
+        try:
+            reviews_response = _requests.get(
+                f'https://store.steampowered.com/appreviews/{appid}',
+                params={
+                    'json': 1,
+                    'filter': 'summary',
+                    'language': 'all',
+                    'purchase_type': 'all',
+                },
+                timeout=5,
+            )
+            reviews_response.raise_for_status()
+            review_summary = reviews_response.json().get('query_summary') or {}
+            steam_review_count = int(review_summary.get('total_reviews') or 0)
+            positive_reviews = int(review_summary.get('total_positive') or 0)
+            if steam_review_count > 0:
+                steam_review_score = round(
+                    positive_reviews * 100 / steam_review_count
+                )
+        except Exception as review_error:
+            logger.info(
+                'Steam review summary unavailable for %s: %s',
+                appid,
+                safe_exception_summary(review_error),
+            )
         movies = d.get('movies') or []
         trailer_thumb = movies[0].get('thumbnail') if movies else None
         genres = [g['description'] for g in (d.get('genres') or [])]
@@ -5537,6 +6129,11 @@ def api_steam_app_details(request):
             'categories': categories,
             'recommendations': recs,
             'metacritic': meta,
+            'review_score': steam_review_score,
+            'review_count': steam_review_count,
+            'rating_source': (
+                'Steam reviews' if steam_review_score is not None else None
+            ),
             'trailer_thumbnail': trailer_thumb,
             'header_url': header_url,
             'cover_url': steam_portrait_url(appid),
@@ -5590,8 +6187,11 @@ def api_steam_app_details(request):
                         steam_tags=json.dumps(genres),
                         genres=json.dumps(genres),
                         platforms=json.dumps(platforms),
-                        review_score=meta,
-                        review_count=recs or 0,
+                        review_score=(
+                            steam_review_score
+                            if steam_review_score is not None else meta
+                        ),
+                        review_count=steam_review_count,
                         is_nsfw=bool(descriptor_ids & {1, 4}),
                         search_config_id=None,
                         console_platforms='[]',
@@ -5612,8 +6212,11 @@ def api_steam_app_details(request):
                     game.steam_tags = json.dumps(genres)
                     game.genres = json.dumps(genres)
                     game.platforms = json.dumps(platforms)
-                    game.review_score = meta if meta is not None else game.review_score
-                    game.review_count = recs if recs is not None else game.review_count
+                    if steam_review_score is not None:
+                        game.review_score = steam_review_score
+                        game.review_count = steam_review_count
+                    elif game.review_score is None and meta is not None:
+                        game.review_score = meta
                     game.is_nsfw = bool(descriptor_ids & {1, 4})
                     game.updated_at = now
         except Exception as persist_error:
@@ -5638,7 +6241,9 @@ def api_igdb_search(request):
     ?q=<query>  (min 2 chars)
     ?limit=<n>  (max 10)
     """
-    q = request.GET.get('q', '').strip()
+    from app.utils.igdb import normalize_igdb_search_query
+
+    q = normalize_igdb_search_query(request.GET.get('q', ''))
     if len(q) < 2:
         return JsonResponse({'games': []})
 
@@ -5720,6 +6325,17 @@ def api_igdb_search(request):
                 g.cover_url,
                 g.steam_id or steam_id_by_name.get(g.name),
             ),
+            'banner_url': normalize_game_artwork_url(
+                getattr(g, 'banner_url', None) or (
+                    'https://shared.cloudflare.steamstatic.com/'
+                    'store_item_assets/steam/apps/'
+                    f'{g.steam_id or steam_id_by_name.get(g.name)}/library_hero.jpg'
+                    if g.steam_id or steam_id_by_name.get(g.name) else None
+                )
+                or g.cover_url,
+                g.steam_id or steam_id_by_name.get(g.name),
+                landscape=True,
+            ),
             'platforms': ', '.join(g.platforms[:3]) if g.platforms else '',
             'release_year': g.release_year,
             'steam_id': g.steam_id or steam_id_by_name.get(g.name),
@@ -5729,7 +6345,7 @@ def api_igdb_search(request):
         return JsonResponse({'games': data})
 
     except Exception as e:
-        logger.error(f"IGDB search error: {e}", exc_info=True)
+        logger.error("IGDB search error: %s", safe_exception_summary(e))
         return JsonResponse({'games': _local_game_search(q, limit)})
 
 

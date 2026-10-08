@@ -71,10 +71,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const sz = size || 'w-10 h-10';
     if (user.avatar_url || user.other_avatar) {
       const src = escapeHtml(user.avatar_url || user.other_avatar);
-      return '<img src="' + src + '" class="' + sz + ' rounded-full object-cover flex-shrink-0" alt="">';
+      return '<img src="' + src + '"' + qlAvatarAttrs(user) + ' class="' + sz + ' rounded-full object-cover flex-shrink-0" alt="">';
     }
     const name = user.display_name || user.username || user.other_username || '?';
-    return '<div class="' + sz + ' rounded-full bg-neutral-700 flex items-center justify-center text-gray-400 text-sm font-bold flex-shrink-0">' + escapeHtml(name[0].toUpperCase()) + '</div>';
+    return '<div' + qlAvatarAttrs(user) + ' class="' + sz + ' rounded-full bg-neutral-700 flex items-center justify-center text-gray-400 text-sm font-bold flex-shrink-0">' + escapeHtml(name[0].toUpperCase()) + '</div>';
   }
 
   window.showNotSetupHint = function(name) {

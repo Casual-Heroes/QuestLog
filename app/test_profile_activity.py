@@ -38,8 +38,8 @@ class ProfileActivityTests(SimpleTestCase):
     def test_public_and_owner_profiles_have_contribution_views(self):
         self.assertIn("pubTab('activity')", self.public_profile)
         self.assertIn('id="pub-panel-activity"', self.public_profile)
-        self.assertIn("window.location.hash === '#content'", self.owner_profile)
-        self.assertIn("tab==='content'", self.owner_profile)
+        self.assertIn('data-profile-tab="content"', self.owner_profile)
+        self.assertIn('data-profile-panel="content"', self.owner_profile)
         self.assertIn('manage_mode=True', self.owner_profile)
 
     def test_activity_filters_cover_each_contribution_family(self):

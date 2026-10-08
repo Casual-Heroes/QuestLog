@@ -293,6 +293,21 @@ def api_profile_update(request):
                 except (ValueError, TypeError):
                     pass
 
+        profile_style = None
+        if 'profile_customization' in data:
+            from .profile_customization import save_profile_style
+            try:
+                profile_style = save_profile_style(
+                    db, user.id, data.get('profile_customization')
+                )
+            except RuntimeError:
+                return JsonResponse({
+                    'error': (
+                        'Profile Studio storage is not installed yet. Run '
+                        'ensure_profile_customization and try again.'
+                    )
+                }, status=503)
+
         user.updated_at = int(time.time())
         db.commit()
 
@@ -309,6 +324,7 @@ def api_profile_update(request):
             'twitch_username': user.twitch_username or '',
             'youtube_channel_name': user.youtube_channel_name or '',
             'allow_discovery': user.allow_discovery,
+            'profile_customization': profile_style,
         }
 
     return JsonResponse({'success': True, 'user': user_data})
@@ -415,6 +431,9 @@ def public_profile(request, username):
             json.loads(raw_ps) if raw_ps.startswith('[')
             else ([raw_ps] if raw_ps else [])
         )
+
+        from .profile_customization import load_profile_style
+        profile_style = load_profile_style(db, profile_user.id)
 
         creator_profile = db.query(WebCreatorProfile).filter_by(user_id=profile_user.id).first()
         creator_categories = []
@@ -527,6 +546,7 @@ def public_profile(request, username):
         'flair_emoji': flair_emoji,
         'flair_name': flair_name,
         'rank_title': rank_title,
+        'profile_style': profile_style,
         'indie_games': indie_games_data,
         'profile_activity': profile_activity,
         'activity_visible': activity_visible,
@@ -536,7 +556,7 @@ def public_profile(request, username):
         'og_title': f"{og_name} on QuestLog",
         'og_desc': og_desc,
         'og_image': profile_user.avatar_url or None,
-        'og_url': f"https://casual-heroes.comu/{profile_user.username}/",
+        'og_url': f"https://casual-heroes.com/u/{profile_user.username}/",
     })
 
 
@@ -558,11 +578,35 @@ def public_profile_following(request, username):
 @add_web_user_context
 def social_feed(request):
     """Main social feed page."""
-    game_filter = request.GET.get('game', '').strip()[:200]
+    web_user = getattr(request, 'web_user', None)
+    feed_preferences = {
+        field: getattr(web_user, field, None) is not False
+        for field in (
+            'feed_show_posts',
+            'feed_show_lfg',
+            'feed_show_community',
+        )
+    }
+    game_filters = []
+    for raw_game in request.GET.getlist('game'):
+        game_name = sanitize_text(raw_game, max_length=100).strip()
+        if game_name and game_name.casefold() not in {
+            name.casefold() for name in game_filters
+        }:
+            game_filters.append(game_name)
+        if len(game_filters) >= 30:
+            break
+    game_filter = game_filters[0] if len(game_filters) == 1 else ''
     return render(request, 'questlog_web/feed.html', {
-        'web_user': getattr(request, 'web_user', None),
+        'web_user': web_user,
         'active_page': 'feed',
         'game_filter': game_filter,
+        'game_filters': game_filters,
+        'game_filter_label': (
+            game_filter if game_filter
+            else ('Selected games' if game_filters else '')
+        ),
+        'feed_preferences': feed_preferences,
     })
 
 
@@ -713,6 +757,8 @@ def api_privacy_export(request):
             FROM web_legacy_records WHERE user_id=:user_id
             ORDER BY occurred_at DESC, id DESC
         """), {'user_id': user.id}).mappings().all()
+        from .profile_customization import load_profile_style
+        profile_customization = load_profile_style(db, user.id)
 
         export_data = {
             'export_date': int(time.time()),
@@ -741,6 +787,7 @@ def api_privacy_export(request):
                 'created_at': user.created_at,
                 'last_login_at': user.last_login_at,
             },
+            'profile_customization': profile_customization,
             'posts': [{
                 'id': p.id,
                 'content': p.content,

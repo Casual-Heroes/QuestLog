@@ -1,40 +1,42 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Create Group - QuestLog{% endblock %}
+{% block title %}Start a Group | Play Together | QuestLog{% endblock %}
 
 {% block web_content %}
 {% include 'questlog/partials/custom_select.html' %}
+<style nonce="{{ request.csp_nonce }}">
+  #createGroupForm [data-create-step].ql-step-hidden { display: none !important; }
+</style>
 
 <script nonce="{{ request.csp_nonce }}">
   const CSRF_TOKEN = '{{ csrf_token }}';
   // XSS protection - was missing, causing silent autocomplete failure
 </script>
 
-<!-- Header -->
-<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-6 mb-6">
-  <div class="max-w-4xl mx-auto">
-    <div class="flex items-center gap-3">
-      <a href="{% url 'questlog_web_lfg_browse' %}" class="text-gray-400 hover:text-white transition">
-        <i class="fas fa-arrow-left"></i>
-      </a>
-      <div>
-        <h1 class="text-3xl font-bold text-white flex items-center gap-3">
-          <i class="fas fa-plus-circle text-green-400"></i>
-          Create Group
-        </h1>
-        <p class="text-gray-400 mt-1">Set up a new LFG group and find players</p>
-      </div>
-    </div>
-  </div>
+{% include 'questlog_web/partials/play_together_nav.html' %}
+
+<div class="mx-auto max-w-4xl px-4 pb-2 pt-8">
+  <a href="{% url 'questlog_web_lfg_browse' %}" class="text-xs font-bold text-neutral-500 hover:text-white"><i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>Back to Groups</a>
+  <p class="mt-5 text-[11px] font-black uppercase tracking-[0.18em] text-emerald-400">Start a Group</p>
+  <h2 class="mt-2 text-3xl font-black text-white">Turn the goal into a plan.</h2>
+  <p class="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Choose what you are doing first. QuestLog will show only the timing, group, and sharing choices that matter next.</p>
 </div>
 
 <!-- Form -->
 <div class="max-w-4xl mx-auto px-4 pb-8">
+  <ol id="createGroupProgress" class="mb-6 grid grid-cols-5 gap-2" aria-label="Create group progress">
+    <li data-create-progress="1" aria-current="step" class="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2 py-2 text-center text-[10px] font-black uppercase tracking-wider text-emerald-300">1 Goal</li>
+    <li data-create-progress="2" class="rounded-lg border border-neutral-800 bg-neutral-900 px-2 py-2 text-center text-[10px] font-black uppercase tracking-wider text-neutral-600">2 Time</li>
+    <li data-create-progress="3" class="rounded-lg border border-neutral-800 bg-neutral-900 px-2 py-2 text-center text-[10px] font-black uppercase tracking-wider text-neutral-600">3 Needs</li>
+    <li data-create-progress="4" class="rounded-lg border border-neutral-800 bg-neutral-900 px-2 py-2 text-center text-[10px] font-black uppercase tracking-wider text-neutral-600">4 Visibility</li>
+    <li data-create-progress="5" class="rounded-lg border border-neutral-800 bg-neutral-900 px-2 py-2 text-center text-[10px] font-black uppercase tracking-wider text-neutral-600">5 Review</li>
+  </ol>
   <form id="createGroupForm" class="space-y-6">
+    <div id="createFormMessage" class="hidden rounded-xl border px-4 py-3 text-sm" role="alert" aria-live="assertive" tabindex="-1"></div>
 
     <!-- ── Game & Title ─────────────────────────────────────────────────── -->
-    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <div data-create-step="1" class="rounded-2xl border border-emerald-500/20 bg-neutral-900/60 p-6">
       <h2 class="text-lg font-semibold text-white mb-4">
         <i class="fas fa-gamepad text-green-400 mr-2"></i>Game Info
       </h2>
@@ -51,6 +53,7 @@
             <div class="flex items-center bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 hover:bg-neutral-700/50 transition-colors focus-within:border-green-500">
               <i class="fas fa-search text-gray-500 mr-2 text-sm"></i>
               <input type="text" id="gameSearch" autocomplete="off"
+                     aria-describedby="gameSearchError"
                      placeholder="Search IGDB for a game..."
                      class="flex-1 bg-transparent text-white text-sm focus:outline-none placeholder-gray-500">
               <button type="button" id="gameSearchClear" data-csp-click="clearGameSelection()" class="hidden text-gray-500 hover:text-white transition ml-2">
@@ -60,6 +63,7 @@
             <!-- Search results dropdown -->
             <div id="gameSearchResults" class="hidden absolute z-20 w-full mt-1 bg-neutral-800 border border-neutral-700 rounded-lg shadow-xl overflow-hidden max-h-72 overflow-y-auto"></div>
           </div>
+          <p id="gameSearchError" class="mt-2 hidden text-xs font-semibold text-red-300"></p>
 
           <!-- Selected game preview -->
           <div id="gameSelectedPreview" class="hidden mt-2 flex items-center gap-3 bg-green-900/20 border border-green-800/40 rounded-lg px-3 py-2">
@@ -85,8 +89,10 @@
         <div>
           <label class="text-sm text-gray-300 mb-2 block">Group Title <span class="text-red-400">*</span></label>
           <input type="text" id="groupTitle" name="title" required
+                 aria-describedby="groupTitleError"
                  placeholder="e.g. Fatalis Hunt - Need Tank"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white text-sm focus:border-green-500 focus:outline-none hover:bg-neutral-700/50 transition-colors">
+          <p id="groupTitleError" class="mt-2 hidden text-xs font-semibold text-red-300"></p>
         </div>
       </div>
       <div class="mt-4">
@@ -95,10 +101,22 @@
                   placeholder="Describe what you're looking for, requirements, experience level, etc."
                   class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white text-sm focus:border-green-500 focus:outline-none hover:bg-neutral-700/50 transition-colors resize-none"></textarea>
       </div>
+      {% if journey_prefill %}
+      <aside class="mt-4 rounded-xl border border-violet-500/25 bg-violet-950/15 p-4">
+        <p class="text-[10px] font-black uppercase tracking-[0.15em] text-violet-300">From your Journey</p>
+        {% if journey_prefill.current_objective %}
+        <p class="mt-2 text-sm font-semibold text-white">{{ journey_prefill.current_objective }}</p>
+        <p class="mt-1 text-xs leading-5 text-neutral-500">This objective stays private unless you choose to copy it into the public group description.</p>
+        <button type="button" data-csp-click="useJourneyObjective()" class="mt-3 rounded-lg border border-violet-500/40 px-3 py-2 text-xs font-black text-violet-200 transition hover:border-violet-400 hover:text-white">Use this objective</button>
+        {% else %}
+        <p class="mt-2 text-xs leading-5 text-neutral-400">The game is selected from your Journey. Add the activity you want help with.</p>
+        {% endif %}
+      </aside>
+      {% endif %}
     </div>
 
     <!-- ── Game-specific options (shown after game is selected) ─────────── -->
-    <div id="gameSpecificOptionsSection" class="hidden bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <div id="gameSpecificOptionsSection" data-create-step="3" class="hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-6">
       <h2 class="text-lg font-semibold text-white mb-1">
         <i class="fas fa-list text-purple-400 mr-2"></i>Your Info
       </h2>
@@ -107,11 +125,11 @@
     </div>
 
     <!-- ── Group Size & Schedule ─────────────────────────────────────────── -->
-    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <div data-create-step="2" class="hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-6">
       <h2 class="text-lg font-semibold text-white mb-4">
         <i class="fas fa-users text-blue-400 mr-2"></i>Group Details
       </h2>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         <div>
           <label id="groupSizeLabel" class="text-sm text-gray-300 mb-2 block">Group Size <span class="text-red-400">*</span></label>
           <div id="groupSizeContainer"></div>
@@ -123,18 +141,57 @@
         <div id="scheduledTimeContainer" class="hidden">
           <label class="text-sm text-gray-300 mb-2 block">Scheduled Time</label>
           <input type="datetime-local" id="scheduledTime" name="scheduled_time"
+                 aria-describedby="scheduledTimeError"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white text-sm focus:border-green-500 focus:outline-none hover:bg-neutral-700/50 transition-colors">
+          <p id="scheduledTimeError" class="mt-2 hidden text-xs font-semibold text-red-300"></p>
           <p class="text-xs text-purple-400 mt-2 flex items-center gap-1">
             <i class="fas fa-calendar-alt"></i>
             Your session will appear on the
             <a href="{% url 'questlog_web_lfg_calendar' %}" target="_blank" class="underline hover:text-purple-300 transition">Group &amp; Raid Planner calendar</a>.
           </p>
         </div>
+        <div>
+          <label for="durationHours" class="text-sm text-gray-300 mb-2 block">Expected Duration</label>
+          <select id="durationHours" class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-4 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none">
+            <option value="1">About 1 hour</option>
+            <option value="2" selected>About 2 hours</option>
+            <option value="3">About 3 hours</option>
+            <option value="4">About 4 hours</option>
+            <option value="6">Long session</option>
+          </select>
+          <p id="createTimezoneLabel" class="mt-2 text-xs text-neutral-500"></p>
+        </div>
+      </div>
+      <div class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div>
+          <label for="gamingPlatform" class="mb-2 block text-sm text-gray-300">Gaming Platform <span class="text-red-400">*</span></label>
+          <select id="gamingPlatform" aria-describedby="gamingPlatformError" class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-4 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none">
+            <option value="">Choose where you will play</option>
+            <option value="pc">PC</option>
+            <option value="playstation">PlayStation</option>
+            <option value="xbox">Xbox</option>
+            <option value="switch">Nintendo Switch</option>
+            <option value="mobile">Mobile</option>
+            <option value="cross-platform">Cross-platform</option>
+            <option value="other">Other</option>
+          </select>
+          <p id="gamingPlatformError" class="mt-2 hidden text-xs font-semibold text-red-300"></p>
+        </div>
+        <div>
+          <label for="communicationPreference" class="mb-2 block text-sm text-gray-300">Communication</label>
+          <select id="communicationPreference" class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-4 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none">
+            <option value="no_preference">No preference</option>
+            <option value="voice_optional">Voice optional</option>
+            <option value="voice_required">Voice required</option>
+            <option value="text_only">Text only</option>
+          </select>
+          <p class="mt-2 text-xs text-neutral-500">This tells joiners whether voice is expected, optional, or not used.</p>
+        </div>
       </div>
     </div>
 
     <!-- ── Role Composition (Optional) ─────────────────────────────────── -->
-    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <div id="roleCompositionSection" data-create-step="3" class="hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-6">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-lg font-semibold text-white">
           <i class="fas fa-users-cog text-purple-400 mr-2"></i>Role Composition <span class="text-xs font-normal text-gray-500 ml-2">Optional</span>
@@ -152,14 +209,15 @@
     </div>
 
     <!-- ── Voice Chat (Optional) ─────────────────────────────────────────── -->
-    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <div data-create-step="2" class="hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-6">
       <h2 class="text-lg font-semibold text-white mb-4">
-        <i class="fas fa-headset text-cyan-400 mr-2"></i>Voice Chat <span class="text-xs font-normal text-gray-500 ml-2">Optional</span>
+        <i class="fas fa-headset text-cyan-400 mr-2"></i>Voice Service <span class="text-xs font-normal text-gray-500 ml-2">When voice is used</span>
       </h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label class="text-sm text-gray-300 mb-2 block">Voice Platform</label>
+          <label class="text-sm text-gray-300 mb-2 block">Voice Service</label>
           <div id="voicePlatformContainer"></div>
+          <p id="voiceServiceError" class="mt-2 hidden text-xs font-semibold text-red-300"></p>
         </div>
         <div id="voiceLinkWrapper">
           <label class="text-sm text-gray-300 mb-2 block">Voice Link/Info</label>
@@ -170,7 +228,7 @@
       </div>
     </div>
 
-    <div class="bg-neutral-800 border border-neutral-700 rounded-xl p-4">
+    <div data-create-step="4" class="hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
       <label class="text-sm text-gray-300 mb-2 block">Server Invite Link (optional)</label>
       <input type="url" id="serverInviteLink" name="server_invite_link"
              placeholder="https://discord.gg/... or https://fluxer.app/invite/..."
@@ -179,21 +237,28 @@
     </div>
 
     {% if lfg_communities %}
-    <div class="bg-neutral-900/50 border border-neutral-800 rounded-xl p-4">
-      <label for="communityId" class="text-sm text-gray-300 mb-2 block">Home community <span class="text-xs font-normal text-gray-500">Optional</span></label>
+    <div data-create-step="4" class="hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+      <label for="communityId" class="text-sm text-gray-300 mb-2 block">Home community {% if not selected_lfg_community %}<span class="text-xs font-normal text-gray-500">Optional</span>{% endif %}</label>
       <select id="communityId" name="community_id"
+              {% if selected_lfg_community %}disabled aria-describedby="communityOriginHelp"{% endif %}
               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2.5 text-white text-sm focus:border-green-500 focus:outline-none">
+        {% if not selected_lfg_community %}
         <option value="">No home community</option>
+        {% endif %}
         {% for community in lfg_communities %}
         <option value="{{ community.id }}" {% if community.selected %}selected{% endif %}>{{ community.name }} · {{ community.platform|title }}</option>
         {% endfor %}
       </select>
+      {% if selected_lfg_community %}
+      <p id="communityOriginHelp" class="mt-2 text-xs font-semibold text-emerald-300"><i class="fas fa-shield-halved mr-1.5" aria-hidden="true"></i>This group will live on {{ selected_lfg_community.name }}'s wall and appear in feeds as a Community post.</p>
+      {% else %}
       <p class="text-xs text-gray-500 mt-2">This chooses where the LFG lives. QuestLog uses that community's bot first, then its saved LFG webhook if needed.</p>
+      {% endif %}
     </div>
     {% endif %}
 
     <!-- QuestLog Network broadcast opt-in -->
-    <div class="bg-neutral-800 border border-purple-700/40 rounded-xl p-4">
+    <div data-create-step="4" class="hidden rounded-2xl border border-purple-700/40 bg-purple-950/15 p-5">
       <label class="flex items-start gap-3 cursor-pointer">
         <input type="checkbox" id="broadcastNetwork" name="broadcast_network"
                class="mt-0.5 rounded bg-neutral-700 border-neutral-600 text-purple-500 focus:ring-purple-500">
@@ -210,14 +275,17 @@
       </label>
     </div>
 
-    <!-- Submit -->
-    <div class="flex items-center justify-between">
-      <a href="{% url 'questlog_web_lfg_browse' %}" class="text-gray-400 hover:text-white transition">
-        <i class="fas fa-arrow-left mr-2"></i>Back to Browse
-      </a>
-      <button type="submit" id="submitBtn" class="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-lg font-semibold transition">
-        <i class="fas fa-rocket mr-2"></i>Create Group
-      </button>
+    <section data-create-step="5" class="hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-950/20 via-neutral-900 to-neutral-900 p-6" aria-labelledby="create-review-heading">
+      <p class="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-400">Review</p>
+      <h2 id="create-review-heading" class="mt-2 text-2xl font-black text-white">This is what players will see.</h2>
+      <div id="createGroupReview" class="mt-5 rounded-xl border border-neutral-800 bg-neutral-950/70 p-5"></div>
+      <p class="mt-4 text-xs leading-5 text-neutral-500">The group is created on QuestLog first. Community delivery and the optional QuestLog Network broadcast happen afterward and do not replace the QuestLog group.</p>
+    </section>
+
+    <div class="flex items-center justify-between border-t border-neutral-800 pt-5">
+      <button type="button" id="createStepBack" class="invisible rounded-lg border border-neutral-700 px-5 py-3 text-sm font-bold text-neutral-300 hover:text-white"><i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>Back</button>
+      <button type="button" id="createStepNext" class="rounded-lg bg-emerald-500 px-6 py-3 text-sm font-black text-neutral-950 hover:bg-emerald-400">Continue <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></button>
+      <button type="submit" id="submitBtn" class="hidden rounded-lg bg-emerald-500 px-8 py-3 text-sm font-black text-neutral-950 transition hover:bg-emerald-400"><i class="fas fa-check mr-2" aria-hidden="true"></i>Create Group</button>
     </div>
 
   </form>
@@ -226,6 +294,8 @@
 {{ profile_games|json_script:"profile-games-lfg-data" }}
 <script nonce="{{ request.csp_nonce }}">
 // ─────────────────────────────────────────────────────────────────────────────
+const lockedCommunityId = {{ selected_lfg_community.id|default:"null" }};
+
 // Built-in game templates (mirrors views.py _get_builtin_game_templates)
 // Used to show Class/Spec/Job options when a known game is selected.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -411,7 +481,7 @@ const ESO_ACTIVITY_CATEGORIES = [
   },
 ];
 
-// Flat list for fallback/WardenBot compat
+// Flat list for compatibility with bot delivery
 const ESO_ACTIVITY_CHOICES = ESO_ACTIVITY_CATEGORIES.flatMap(c => c.items.map(i => i.value));
 
 // ESO group size presets
@@ -561,45 +631,50 @@ const FFXIV_GROUP_SIZES = {
   'Treasure Hunt': 8,
 };
 
-// FFXIV job definitions with role grouping and XIVAPI icon slugs
+// FFXIV job definitions with role grouping and official game asset IDs.
 const FFXIV_JOBS = [
   { role: 'Tank',    color: 'blue',   jobs: [
-    { label: 'Paladin',    abbr: 'PLD', icon: 'paladin'    },
-    { label: 'Warrior',    abbr: 'WAR', icon: 'warrior'    },
-    { label: 'Dark Knight',abbr: 'DRK', icon: 'darkknight' },
-    { label: 'Gunbreaker', abbr: 'GNB', icon: 'gunbreaker' },
+    { label: 'Paladin',    abbr: 'PLD', iconId: '062019' },
+    { label: 'Warrior',    abbr: 'WAR', iconId: '062021' },
+    { label: 'Dark Knight',abbr: 'DRK', iconId: '062032' },
+    { label: 'Gunbreaker', abbr: 'GNB', iconId: '062037' },
   ]},
   { role: 'Healer',  color: 'green',  jobs: [
-    { label: 'White Mage',  abbr: 'WHM', icon: 'whitemage'   },
-    { label: 'Scholar',     abbr: 'SCH', icon: 'scholar'     },
-    { label: 'Astrologian', abbr: 'AST', icon: 'astrologian' },
-    { label: 'Sage',        abbr: 'SGE', icon: 'sage'        },
+    { label: 'White Mage',  abbr: 'WHM', iconId: '062024' },
+    { label: 'Scholar',     abbr: 'SCH', iconId: '062028' },
+    { label: 'Astrologian', abbr: 'AST', iconId: '062033' },
+    { label: 'Sage',        abbr: 'SGE', iconId: '062040' },
   ]},
   { role: 'Melee DPS',  color: 'red', jobs: [
-    { label: 'Monk',    abbr: 'MNK', icon: 'monk'    },
-    { label: 'Dragoon', abbr: 'DRG', icon: 'dragoon' },
-    { label: 'Ninja',   abbr: 'NIN', icon: 'ninja'   },
-    { label: 'Samurai', abbr: 'SAM', icon: 'samurai' },
-    { label: 'Reaper',  abbr: 'RPR', icon: 'reaper'  },
-    { label: 'Viper',   abbr: 'VPR', icon: 'viper'   },
+    { label: 'Monk',    abbr: 'MNK', iconId: '062020' },
+    { label: 'Dragoon', abbr: 'DRG', iconId: '062022' },
+    { label: 'Ninja',   abbr: 'NIN', iconId: '062030' },
+    { label: 'Samurai', abbr: 'SAM', iconId: '062034' },
+    { label: 'Reaper',  abbr: 'RPR', iconId: '062039' },
+    { label: 'Viper',   abbr: 'VPR', iconId: '062041' },
   ]},
   { role: 'Ranged DPS', color: 'yellow', jobs: [
-    { label: 'Bard',      abbr: 'BRD', icon: 'bard'      },
-    { label: 'Machinist', abbr: 'MCH', icon: 'machinist' },
-    { label: 'Dancer',    abbr: 'DNC', icon: 'dancer'    },
+    { label: 'Bard',      abbr: 'BRD', iconId: '062023' },
+    { label: 'Machinist', abbr: 'MCH', iconId: '062031' },
+    { label: 'Dancer',    abbr: 'DNC', iconId: '062038' },
   ]},
   { role: 'Caster DPS', color: 'purple', jobs: [
-    { label: 'Black Mage',  abbr: 'BLM', icon: 'blackmage'   },
-    { label: 'Summoner',    abbr: 'SMN', icon: 'summoner'     },
-    { label: 'Red Mage',    abbr: 'RDM', icon: 'redmage'      },
-    { label: 'Pictomancer', abbr: 'PCT', icon: 'pictomancer'  },
+    { label: 'Black Mage',  abbr: 'BLM', iconId: '062025' },
+    { label: 'Summoner',    abbr: 'SMN', iconId: '062027' },
+    { label: 'Red Mage',    abbr: 'RDM', iconId: '062035' },
+    { label: 'Pictomancer', abbr: 'PCT', iconId: '062042' },
   ]},
   { role: 'Limited', color: 'orange', jobs: [
-    { label: 'Blue Mage',   abbr: 'BLU', icon: 'bluemage'    },
-    { label: 'Beast Master',abbr: 'BST', icon: 'beastmaster'  },
+    { label: 'Blue Mage',   abbr: 'BLU', iconId: '062036' },
+    { label: 'Beast Master',abbr: 'BST', iconId: '062043' },
   ]},
 ];
-const XIVAPI_BASE = 'https://xivapi.com/cj/1/';
+const XIVAPI_ASSET_BASE = 'https://v2.xivapi.com/api/asset?format=png&path=';
+
+function ffxivJobIconUrl(iconId) {
+  return XIVAPI_ASSET_BASE
+    + encodeURIComponent(`ui/icon/062000/${iconId}_hr1.tex`);
+}
 
 // ── Game-aware role schemas ───────────────────────────────────────────────────
 // Overrides Tank/Healer/DPS/Support labels per game. Slot keys never change.
@@ -698,8 +773,17 @@ function _runOnReady(fn) {
   else { fn(); }
 }
 
+{% if journey_prefill.current_objective %}
+function useJourneyObjective() {
+  const description = document.getElementById('groupDescription');
+  if (!description) return;
+  description.value = "{{ journey_prefill.current_objective|escapejs }}";
+  description.focus();
+}
+{% endif %}
+
 _runOnReady(function() {
-  {% if prefill_game %}
+{% if prefill_game %}
   (async function() {
     const name = "{{ prefill_game|escapejs }}";
     const searchEl = document.getElementById('gameSearch');
@@ -708,7 +792,7 @@ _runOnReady(function() {
     const resolved = await resolvePrefilledGame(name);
     if (resolved) selectGame(resolved);
   })();
-  {% endif %}
+{% endif %}
   const bar = document.getElementById('profileGameButtons');
   if (!bar || !PROFILE_GAMES.length) return;
 
@@ -880,6 +964,8 @@ function selectGame(game) {
   showSelectedPreview(game.name, game.cover_url || '', game.platforms || '', game.steam_id || '');
   hideGameResults();
   updateGameSpecificOptions(game.name);
+  const titleField = document.getElementById('groupTitle');
+  if (titleField && !titleField.value.trim()) titleField.value = game.name + ' group';
   // Fetch community ownership count for selected game
   const ownersBadge = document.getElementById('gameSelectedOwners');
   ownersBadge.classList.add('hidden');
@@ -904,6 +990,8 @@ function setCustomGameName(name) {
   showSelectedPreview(name, '', '');
   hideGameResults();
   updateGameSpecificOptions(name);
+  const titleField = document.getElementById('groupTitle');
+  if (titleField && !titleField.value.trim()) titleField.value = name + ' group';
 }
 
 function showSelectedPreview(name, imgUrl, platforms, steamId) {
@@ -932,19 +1020,20 @@ function showSelectedPreview(name, imgUrl, platforms, steamId) {
 }
 
 function clearGameSelection() {
+  gameOptionsRequestId += 1;
   document.getElementById('gameName').value = '';
   document.getElementById('gameId').value = '';
   document.getElementById('gameImageUrl').value = '';
   document.getElementById('gameSearch').value = '';
   document.getElementById('gameSelectedPreview').classList.add('hidden');
   // Reset survival overrides
-  const _gsl = document.querySelector('#groupSizeContainer').closest('div').querySelector('label');
+  const _gsl = document.getElementById('groupSizeLabel');
   if (_gsl) _gsl.childNodes[0].textContent = 'Group Size ';
   const _whenCol = document.getElementById('groupWhenContainer') ? document.getElementById('groupWhenContainer').closest('div') : null;
   if (_whenCol) _whenCol.classList.remove('hidden');
   document.getElementById('gameSearchClear').classList.add('hidden');
   document.getElementById('gameSpecificOptionsSection').classList.add('hidden');
-  document.getElementById('useRoles').closest('.bg-neutral-900\\/50').classList.remove('hidden');
+  document.getElementById('roleCompositionSection')?.classList.remove('hidden');
   document.getElementById('useRoles').checked = false;
   document.getElementById('rolesContainer').classList.add('hidden');
   currentRoleSchema = DEFAULT_ROLE_SCHEMA;
@@ -1005,7 +1094,10 @@ function _ffxivSetSummary(fieldId, text) {
 
 // ─── Game-specific options ────────────────────────────────────────────────────
 
+let gameOptionsRequestId = 0;
+
 async function updateGameSpecificOptions(gameName) {
+  const requestId = ++gameOptionsRequestId;
   currentCanonicalSchema = null;
   currentCanonicalGameKey = null;
   const communityId = document.getElementById('communityId')?.value || '';
@@ -1013,13 +1105,16 @@ async function updateGameSpecificOptions(gameName) {
     const response = await fetch('/api/lfg/schema/?game_name=' + encodeURIComponent(gameName)
       + (communityId ? '&community_id=' + encodeURIComponent(communityId) : ''), {credentials: 'same-origin'});
     const data = await response.json();
+    if (requestId !== gameOptionsRequestId) return;
     if (response.ok && data.schema) {
       currentCanonicalSchema = data.schema;
       currentCanonicalGameKey = data.game_key;
     }
   } catch (error) {
+    if (requestId !== gameOptionsRequestId) return;
     console.warn('QuestLog LFG setup could not be loaded; using the legacy form fallback.', error);
   }
+  if (requestId !== gameOptionsRequestId) return;
   renderGameSpecificOptions(gameName);
 }
 
@@ -1052,6 +1147,14 @@ function _canonicalTemplates(schema) {
 function renderGameSpecificOptions(gameName) {
   const section = document.getElementById('gameSpecificOptionsSection');
   const container = document.getElementById('gameSpecificOptions');
+  const roleSection = document.getElementById('roleCompositionSection');
+  const useRoles = document.getElementById('useRoles');
+  const rolesContainer = document.getElementById('rolesContainer');
+  const groupSizeLabel = document.getElementById('groupSizeLabel');
+  if (!section || !container || !roleSection || !useRoles || !rolesContainer || !groupSizeLabel) {
+    console.error('The shared Play Together creation controls are unavailable.');
+    return;
+  }
   conditionalSelects = {};
   currentGameType = detectGameType(gameName);
 
@@ -1134,21 +1237,20 @@ function renderGameSpecificOptions(gameName) {
     : (currentGameType === 'palworld' ? SURVIVAL_ROLE_SCHEMA : DEFAULT_ROLE_SCHEMA);
   renderRoleSchemaInputs();
 
-  const roleSection = document.getElementById('useRoles').closest('.bg-neutral-900\\/50');
   if ((canonicalSlots && canonicalSlots.length === 0) || (!canonicalSlots && NO_ROLES.includes(currentGameType))) {
     // No-role ARPGs/FPS: hide role section entirely
     roleSection.classList.add('hidden');
-    document.getElementById('useRoles').checked = false;
-    document.getElementById('rolesContainer').classList.add('hidden');
-    document.getElementById('groupSizeLabel').childNodes[0].textContent = 'Group Size ';
+    useRoles.checked = false;
+    rolesContainer.classList.add('hidden');
+    groupSizeLabel.childNodes[0].textContent = 'Group Size ';
   } else if (canonicalSlots && canonicalSlots.length) {
     roleSection.classList.remove('hidden');
-    document.getElementById('useRoles').checked = true;
-    document.getElementById('rolesContainer').classList.remove('hidden');
-    document.getElementById('groupSizeLabel').childNodes[0].textContent = _isSurvivalGame ? 'Server Size ' : 'Group Size ';
+    useRoles.checked = true;
+    rolesContainer.classList.remove('hidden');
+    groupSizeLabel.childNodes[0].textContent = _isSurvivalGame ? 'Server Size ' : 'Group Size ';
   } else {
     roleSection.classList.remove('hidden');
-    document.getElementById('groupSizeLabel').childNodes[0].textContent = 'Group Size ';
+    groupSizeLabel.childNodes[0].textContent = 'Group Size ';
   }
 
   // Build all custom selects for static (non-conditional) fields
@@ -1216,7 +1318,7 @@ function renderFFXIVJobPicker(wrapper) {
       <div class="flex flex-wrap gap-2 p-2 bg-neutral-900/40">`;
 
     for (const job of group.jobs) {
-      const iconUrl = XIVAPI_BASE + job.icon + '.png';
+      const iconUrl = ffxivJobIconUrl(job.iconId);
       html += `<button type="button"
         class="ffxiv-job-btn flex flex-col items-center gap-1 w-16 py-2 px-1 rounded-lg border border-neutral-700 bg-neutral-800/60 hover:border-${group.color}-400 hover:bg-${group.color}-950/40 transition-all"
         data-job-value="${escapeHtml(job.label)}" data-job-color="${group.color}">
@@ -1788,6 +1890,166 @@ document.getElementById('useRoles').addEventListener('change', (e) => {
 // Render default role inputs on page load
 renderRoleSchemaInputs();
 
+// Progressive creation keeps advanced options available without presenting
+// the full configuration surface before the player has chosen a goal.
+let currentCreateStep = 1;
+const detectedTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'your local timezone';
+document.getElementById('createTimezoneLabel').textContent = 'Times will be saved with ' + detectedTimezone + '.';
+
+const createFieldErrors = {
+  game_name: ['gameSearch', 'gameSearchError'],
+  'game name': ['gameSearch', 'gameSearchError'],
+  title: ['groupTitle', 'groupTitleError'],
+  group_title: ['groupTitle', 'groupTitleError'],
+  'group title': ['groupTitle', 'groupTitleError'],
+  scheduled_time: ['scheduledTime', 'scheduledTimeError'],
+  gaming_platform: ['gamingPlatform', 'gamingPlatformError'],
+  voice_service: ['voicePlatformContainer', 'voiceServiceError'],
+};
+const createFieldSteps = {
+  game_name: 1,
+  'game name': 1,
+  title: 1,
+  group_title: 1,
+  'group title': 1,
+  scheduled_time: 2,
+  gaming_platform: 2,
+  voice_service: 2,
+};
+
+function clearCreateErrors() {
+  const message = document.getElementById('createFormMessage');
+  message.classList.add('hidden');
+  message.textContent = '';
+  Object.values(createFieldErrors).forEach(([fieldId, errorId]) => {
+    const field = document.getElementById(fieldId);
+    const error = document.getElementById(errorId);
+    field?.classList.remove('border-red-500');
+    field?.removeAttribute('aria-invalid');
+    if (error) {
+      error.textContent = '';
+      error.classList.add('hidden');
+    }
+  });
+}
+
+function showCreateError(message, fieldName) {
+  const safeMessage = message || 'Review the highlighted field and try again.';
+  const target = createFieldErrors[fieldName] || null;
+  const summary = document.getElementById('createFormMessage');
+  summary.textContent = safeMessage;
+  summary.className = 'rounded-xl border border-red-500/40 bg-red-950/30 px-4 py-3 text-sm text-red-200';
+  summary.setAttribute('role', 'alert');
+  if (target) {
+    showCreateStep(createFieldSteps[fieldName] || currentCreateStep, false);
+    const field = document.getElementById(target[0]);
+    const error = document.getElementById(target[1]);
+    field?.classList.add('border-red-500');
+    field?.setAttribute('aria-invalid', 'true');
+    if (error) {
+      error.textContent = safeMessage;
+      error.classList.remove('hidden');
+    }
+    const focusTarget = field?.matches('input, select, textarea, button, [tabindex]')
+      ? field
+      : field?.querySelector('button, input, select, textarea, [tabindex]');
+    focusTarget?.focus();
+  } else {
+    summary.focus();
+  }
+}
+
+function showCreateNotice(message) {
+  const summary = document.getElementById('createFormMessage');
+  summary.textContent = message;
+  summary.className = 'rounded-xl border border-amber-500/40 bg-amber-950/25 px-4 py-3 text-sm text-amber-100';
+  summary.setAttribute('role', 'status');
+  summary.focus();
+}
+
+function validateCreateStep(step) {
+  clearCreateErrors();
+  if (step === 1) {
+    const gameName = document.getElementById('gameName').value || document.getElementById('gameSearch').value.trim();
+    if (!gameName) {
+      showCreateError('Choose a game before continuing.', 'game_name');
+      return false;
+    }
+    if (!document.getElementById('groupTitle').value.trim()) {
+      showCreateError('Give the group a clear title.', 'title');
+      return false;
+    }
+  }
+  if (step === 2 && groupWhenSelect.getValue() === 'scheduled' && !document.getElementById('scheduledTime').value) {
+    showCreateError('Choose a scheduled time or switch to Playing Now.', 'scheduled_time');
+    return false;
+  }
+  if (step === 2 && !document.getElementById('gamingPlatform').value) {
+    showCreateError('Choose the gaming platform for this group.', 'gaming_platform');
+    return false;
+  }
+  if (step === 2 && document.getElementById('communicationPreference').value === 'voice_required' && !voicePlatformSelect.getValue()) {
+    showCreateError('Choose the voice service players are required to use.', 'voice_service');
+    return false;
+  }
+  return true;
+}
+
+function renderCreateReview() {
+  const game = document.getElementById('gameName').value || document.getElementById('gameSearch').value.trim();
+  const title = document.getElementById('groupTitle').value.trim();
+  const description = document.getElementById('groupDescription').value.trim() || 'No extra requirements added.';
+  const whenBase = groupWhenSelect.getValue() === 'scheduled' && document.getElementById('scheduledTime').value
+    ? new Date(document.getElementById('scheduledTime').value).toLocaleString()
+    : 'Playing now or flexible';
+  const when = whenBase + ' · about ' + document.getElementById('durationHours').value + ' hour' + (document.getElementById('durationHours').value === '1' ? '' : 's');
+  const gamingPlatform = document.getElementById('gamingPlatform').selectedOptions[0]?.textContent || 'Platform not specified';
+  const communication = document.getElementById('communicationPreference').selectedOptions[0]?.textContent || 'No preference';
+  const voiceService = voicePlatformSelect.getValue();
+  const communicationSummary = voiceService ? `${communication} via ${voiceService}` : communication;
+  const community = document.getElementById('communityId');
+  const visibility = community && community.value
+    ? `QuestLog and ${community.options[community.selectedIndex].textContent.split(' · ')[0]}`
+    : 'QuestLog';
+  const network = document.getElementById('broadcastNetwork')?.checked
+    ? 'Shared with QuestLog Network'
+    : 'Not broadcast to QuestLog Network';
+  document.getElementById('createGroupReview').innerHTML = `
+    <div class="flex flex-wrap items-start justify-between gap-3"><div><p class="text-[10px] font-black uppercase tracking-[0.15em] text-emerald-400">${escapeHtml(game)}</p><h3 class="mt-1 text-xl font-black text-white">${escapeHtml(title)}</h3></div><span class="rounded-full border border-emerald-500/30 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-emerald-300">Open</span></div>
+    <p class="mt-4 text-sm leading-6 text-neutral-300">${escapeHtml(description)}</p>
+    <div class="mt-4 grid gap-2 text-xs text-neutral-400 sm:grid-cols-2"><span><i class="far fa-clock mr-2 text-violet-300"></i>${escapeHtml(when)}</span><span><i class="fas fa-display mr-2 text-indigo-300"></i>${escapeHtml(gamingPlatform)}</span><span><i class="fas fa-headset mr-2 text-cyan-300"></i>${escapeHtml(communicationSummary)}</span><span><i class="fas fa-user-group mr-2 text-emerald-300"></i>${escapeHtml(groupSizeSelect.getValue())} players</span><span><i class="fas fa-house mr-2 text-amber-300"></i>${escapeHtml(visibility)}</span><span><i class="fas fa-satellite-dish mr-2 text-purple-300"></i>${escapeHtml(network)}</span></div>`;
+}
+
+function showCreateStep(step, shouldScroll) {
+  currentCreateStep = Math.max(1, Math.min(5, step));
+  document.querySelectorAll('[data-create-step]').forEach(section => {
+    section.classList.toggle('hidden', Number(section.dataset.createStep) !== currentCreateStep);
+    section.classList.toggle('ql-step-hidden', Number(section.dataset.createStep) !== currentCreateStep);
+  });
+  document.querySelectorAll('[data-create-progress]').forEach(item => {
+    const active = Number(item.dataset.createProgress) === currentCreateStep;
+    const complete = Number(item.dataset.createProgress) < currentCreateStep;
+    if (active) item.setAttribute('aria-current', 'step');
+    else item.removeAttribute('aria-current');
+    item.classList.toggle('border-emerald-500/40', active || complete);
+    item.classList.toggle('bg-emerald-500/10', active);
+    item.classList.toggle('text-emerald-300', active || complete);
+    item.classList.toggle('border-neutral-800', !active && !complete);
+    item.classList.toggle('text-neutral-600', !active && !complete);
+  });
+  document.getElementById('createStepBack').classList.toggle('invisible', currentCreateStep === 1);
+  document.getElementById('createStepNext').classList.toggle('hidden', currentCreateStep === 5);
+  document.getElementById('submitBtn').classList.toggle('hidden', currentCreateStep !== 5);
+  if (currentCreateStep === 5) renderCreateReview();
+  if (shouldScroll !== false) document.getElementById('createGroupProgress').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+document.getElementById('createStepBack').addEventListener('click', () => showCreateStep(currentCreateStep - 1));
+document.getElementById('createStepNext').addEventListener('click', () => {
+  if (validateCreateStep(currentCreateStep)) showCreateStep(currentCreateStep + 1);
+});
+showCreateStep(1, false);
+
 // ─── Form submission ──────────────────────────────────────────────────────────
 
 document.getElementById('createGroupForm').addEventListener('submit', async (e) => {
@@ -1795,10 +2057,10 @@ document.getElementById('createGroupForm').addEventListener('submit', async (e) 
 
   const gameNameVal = document.getElementById('gameName').value || document.getElementById('gameSearch').value.trim();
   if (!gameNameVal) {
-    alert('Please select or enter a game name.');
-    document.getElementById('gameSearch').focus();
+    showCreateError('Please select or enter a game name.', 'game_name');
     return;
   }
+  if (!validateCreateStep(1) || !validateCreateStep(2)) return;
 
   const btn = document.getElementById('submitBtn');
   btn.disabled = true;
@@ -1827,10 +2089,15 @@ document.getElementById('createGroupForm').addEventListener('submit', async (e) 
     title:          document.getElementById('groupTitle').value,
     description:    document.getElementById('groupDescription').value,
     group_size:     parseInt(groupSizeSelect.getValue()),
+    duration_hours: parseInt(document.getElementById('durationHours').value),
+    timezone:       Intl.DateTimeFormat().resolvedOptions().timeZone || null,
+    gaming_platform: document.getElementById('gamingPlatform').value,
+    communication_preference: document.getElementById('communicationPreference').value,
+    voice_service:  voicePlatformSelect.getValue() || null,
     voice_platform: voicePlatformSelect.getValue() || null,
     voice_link:     document.getElementById('voiceLink').value || null,
     server_invite_link: (document.getElementById('serverInviteLink').value || '').trim() || null,
-    community_id:   document.getElementById('communityId')?.value || null,
+    community_id:   lockedCommunityId || document.getElementById('communityId')?.value || null,
     broadcast_network: broadcastChecked,
     use_roles:      document.getElementById('useRoles').checked,
     selections:     selections,
@@ -1867,18 +2134,23 @@ document.getElementById('createGroupForm').addEventListener('submit', async (e) 
     if (data.success || data.id) {
       const newLfgId = data.id || (data.group && data.group.id);
       if (broadcastChecked && data.network_delivery && data.network_delivery.success === false) {
-        alert('Your group was created, but the QuestLog Network broadcast could not be queued.');
+        showCreateNotice('Your group was created, but the QuestLog Network broadcast could not be queued. Opening the group now.');
       }
       const detailSlug = data.share_token || newLfgId;
-      window.location.href = detailSlug ? `/lfg/${detailSlug}/` : '{% url "questlog_web_lfg_browse" %}';
+      const destination = detailSlug ? `/lfg/${detailSlug}/` : '{% url "questlog_web_lfg_browse" %}';
+      if (broadcastChecked && data.network_delivery && data.network_delivery.success === false) {
+        window.setTimeout(() => { window.location.href = destination; }, 1800);
+      } else {
+        window.location.href = destination;
+      }
     } else {
-      alert(data.error || 'Failed to create group');
+      showCreateError(data.error || 'Failed to create group.', data.details?.field || data.field);
       btn.disabled = false;
       btn.innerHTML = '<i class="fas fa-rocket mr-2"></i>Create Group';
     }
   } catch (error) {
     console.error('Failed to create group:', error);
-    alert('Failed to create group. Please try again.');
+    showCreateError('Failed to create group. Please try again.');
     btn.disabled = false;
     btn.innerHTML = '<i class="fas fa-rocket mr-2"></i>Create Group';
   }

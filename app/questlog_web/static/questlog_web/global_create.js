@@ -104,13 +104,42 @@
     window.setTimeout(function () { textarea.focus(); }, 50);
   }
 
-  window.openQuestlogCreate = function (view) {
+  function applyPostContext(context) {
+    context = context || {};
+    var gameName = String(context.gameName || '').trim().slice(0, 100);
+    if (gameName) {
+      selectedGame = {
+        id: context.gameId || null,
+        name: gameName,
+        steam_id: context.steamId || null
+      };
+      gameTagName.textContent = gameName;
+      gameTag.classList.remove('hidden');
+    }
+    var suggestedText = String(context.text || '').trim();
+    if (suggestedText && !textarea.value.trim()) {
+      textarea.value = suggestedText.slice(0, Number(textarea.maxLength) || 1000);
+      updateComposer();
+      autoExpand();
+    }
+  }
+
+  window.openQuestlogCreate = function (view, context) {
     lastFocus = document.activeElement;
     overlay.classList.remove('hidden');
     overlay.classList.add('flex');
     window.cspSetStyle(document.body, 'overflow', 'hidden');
-    if (view === 'post') showPost();
+    if (view === 'post') {
+      applyPostContext(context);
+      showPost();
+    }
     else showMenu();
+  };
+
+  window.openQuestlogPostForGame = function (gameName, options) {
+    options = options || {};
+    options.gameName = gameName;
+    window.openQuestlogCreate('post', options);
   };
 
   window.closeQuestlogCreate = function () {
@@ -482,7 +511,7 @@
     imageInput.value = '';
   });
   document.querySelectorAll('[data-global-format]').forEach(function (button) {
-    button.addEventListener('mousedown', function (event) {
+    button.addEventListener('click', function (event) {
       event.preventDefault();
       applyFormat(button.dataset.globalFormat);
     });

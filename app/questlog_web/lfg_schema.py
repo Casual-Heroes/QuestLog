@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlparse
 
-from sqlalchemy import inspect, text
+from sqlalchemy import bindparam, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 
 
@@ -611,6 +611,36 @@ def load_group_schema_snapshot(db, group_id: int):
         "checksum": row[3], "resolved_from": row[4], "source_schema_id": row[5],
         "group_values": json.loads(row[6] or "{}"), "frozen": True,
     }
+
+
+def load_group_schema_snapshots(db, group_ids):
+    """Load frozen group configuration in one query for list surfaces."""
+    ids = sorted({int(group_id) for group_id in group_ids if group_id})
+    if not ids or not _has_table(db, "web_lfg_group_schema_snapshots"):
+        return {}
+    statement = text(
+        "SELECT group_id,game_key,schema_version,schema_json,schema_checksum,"
+        "resolved_from,source_schema_id,group_values_json "
+        "FROM web_lfg_group_schema_snapshots WHERE group_id IN :group_ids"
+    ).bindparams(bindparam("group_ids", expanding=True))
+    try:
+        rows = db.execute(statement, {"group_ids": ids}).fetchall()
+    except SQLAlchemyError:
+        return {}
+    snapshots = {}
+    for row in rows:
+        try:
+            schema = validate_schema(json.loads(row[3]))
+            group_values = json.loads(row[7] or "{}")
+        except (TypeError, ValueError, json.JSONDecodeError, LFGSchemaError):
+            continue
+        snapshots[int(row[0])] = {
+            "game_key": row[1], "version": int(row[2]), "schema": schema,
+            "checksum": row[4], "resolved_from": row[5],
+            "source_schema_id": row[6], "group_values": group_values,
+            "frozen": True,
+        }
+    return snapshots
 
 
 def legacy_warden_schema(game_name: str, payload: dict) -> dict:
