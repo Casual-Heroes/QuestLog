@@ -3,7 +3,7 @@
 from sqlalchemy import text
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 8
 
 DDL = (
     """
@@ -37,6 +37,13 @@ DDL = (
         created_at BIGINT NOT NULL,
         rotated_at BIGINT NULL,
         last_seen_at BIGINT NULL,
+        last_runtime_at BIGINT NULL,
+        last_runtime_mode VARCHAR(20) NULL,
+        last_game_build VARCHAR(40) NULL,
+        last_adapter_version VARCHAR(80) NULL,
+        last_verified_capabilities_json MEDIUMTEXT NULL,
+        last_testable_capabilities_json MEDIUMTEXT NULL,
+        last_life_state_json MEDIUMTEXT NULL,
         revoked_at BIGINT NULL,
         PRIMARY KEY (id),
         UNIQUE KEY uq_web_questlink_device_owner (user_id, device_id),
@@ -44,6 +51,40 @@ DDL = (
         KEY idx_web_questlink_device_user (user_id, revoked_at),
         KEY idx_web_questlink_device_id (device_id, revoked_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    ALTER TABLE web_questlink_devices
+        ADD COLUMN IF NOT EXISTS last_runtime_at BIGINT NULL AFTER last_seen_at
+    """,
+    """
+    ALTER TABLE web_questlink_devices
+        ADD COLUMN IF NOT EXISTS last_runtime_mode VARCHAR(20)
+        NULL AFTER last_runtime_at
+    """,
+    """
+    ALTER TABLE web_questlink_devices
+        ADD COLUMN IF NOT EXISTS last_game_build VARCHAR(40)
+        NULL AFTER last_runtime_mode
+    """,
+    """
+    ALTER TABLE web_questlink_devices
+        ADD COLUMN IF NOT EXISTS last_adapter_version VARCHAR(80)
+        NULL AFTER last_game_build
+    """,
+    """
+    ALTER TABLE web_questlink_devices
+        ADD COLUMN IF NOT EXISTS last_verified_capabilities_json MEDIUMTEXT
+        NULL AFTER last_adapter_version
+    """,
+    """
+    ALTER TABLE web_questlink_devices
+        ADD COLUMN IF NOT EXISTS last_testable_capabilities_json MEDIUMTEXT
+        NULL AFTER last_verified_capabilities_json
+    """,
+    """
+    ALTER TABLE web_questlink_devices
+        ADD COLUMN IF NOT EXISTS last_life_state_json MEDIUMTEXT
+        NULL AFTER last_testable_capabilities_json
     """,
     """
     CREATE TABLE IF NOT EXISTS web_questlink_request_nonces (
@@ -66,10 +107,15 @@ DDL = (
         user_id INT NOT NULL,
         session_id VARCHAR(100) NOT NULL,
         capability_id VARCHAR(100) NOT NULL,
+        required_runtime_mode VARCHAR(20) NOT NULL DEFAULT 'simulator',
+        required_adapter_version VARCHAR(80) NOT NULL DEFAULT 'simulator-1',
+        required_capability_tier VARCHAR(20) NOT NULL DEFAULT 'verified',
         ticket_json MEDIUMTEXT NOT NULL,
         status VARCHAR(24) NOT NULL DEFAULT 'queued',
         hero_points_reserved INT NOT NULL DEFAULT 0,
         settlement_status VARCHAR(24) NOT NULL DEFAULT 'unreserved',
+        receipt_failure_count INT NOT NULL DEFAULT 0,
+        last_receipt_error VARCHAR(60) NULL,
         queued_at BIGINT NOT NULL,
         delivered_at BIGINT NULL,
         expires_at BIGINT NOT NULL,
@@ -82,6 +128,31 @@ DDL = (
             (device_record_id, status, queued_at),
         KEY idx_web_questlink_ticket_expiry (status, expires_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    ALTER TABLE web_questlink_tickets
+        ADD COLUMN IF NOT EXISTS required_runtime_mode VARCHAR(20)
+        NOT NULL DEFAULT 'simulator' AFTER capability_id
+    """,
+    """
+    ALTER TABLE web_questlink_tickets
+        ADD COLUMN IF NOT EXISTS required_adapter_version VARCHAR(80)
+        NOT NULL DEFAULT 'simulator-1' AFTER required_runtime_mode
+    """,
+    """
+    ALTER TABLE web_questlink_tickets
+        ADD COLUMN IF NOT EXISTS required_capability_tier VARCHAR(20)
+        NOT NULL DEFAULT 'verified' AFTER required_adapter_version
+    """,
+    """
+    ALTER TABLE web_questlink_tickets
+        ADD COLUMN IF NOT EXISTS receipt_failure_count INT
+        NOT NULL DEFAULT 0 AFTER settlement_status
+    """,
+    """
+    ALTER TABLE web_questlink_tickets
+        ADD COLUMN IF NOT EXISTS last_receipt_error VARCHAR(60)
+        NULL AFTER receipt_failure_count
     """,
     """
     CREATE TABLE IF NOT EXISTS web_questlink_receipts (

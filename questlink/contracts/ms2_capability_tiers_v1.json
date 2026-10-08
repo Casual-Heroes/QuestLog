@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "contract_id": "questlink.ms2.capability-tiers.v1",
+  "game_id": "mortal_shell_2",
+  "game_build": "25478144",
+  "adapter_id": "questlog.ms2.ue4ss",
+  "adapter_version": "native-last-stand-1",
+  "validated_capabilities": [
+    "ms2.gloom_annihilation",
+    "ms2.gloom_tax",
+    "ms2.harden_lock",
+    "ms2.heavy_feet",
+    "ms2.instant_fate",
+    "ms2.iron_skin",
+    "ms2.lock_on_block",
+    "ms2.poise_drought",
+    "ms2.seal_silence",
+    "ms2.second_wind",
+    "ms2.shell_eject",
+    "ms2.shell_silence",
+    "ms2.sidearm_lockdown",
+    "ms2.sprint_lock"
+  ],
+  "testable_capabilities_source": "ms2_r24_server_heartbeat_allowlist.json",
+  "site_rules": {
+    "production_mode_enable_from": "verified_capabilities",
+    "test_economy_enable_from": "testable_capabilities",
+    "test_economy_hero_point_cost": 0,
+    "test_economy_uses_live_adapter": true,
+    "request_time_binding_check_required": true,
+    "failed_capability_does_not_disable_other_capabilities": true,
+    "performance_trip_keeps_validated_capabilities_available": true,
+    "performance_trip_hides_testable_candidates_until_restart": true
+  }
+}

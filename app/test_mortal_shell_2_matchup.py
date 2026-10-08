@@ -167,7 +167,8 @@ class MortalShell2AnonymousAccessTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Mortal Shell II Build Planner')
-        self.assertContains(response, 'Save to an Account')
+        self.assertContains(response, 'Save on This Device')
+        self.assertContains(response, 'Private builds on this device')
 
     @patch('app.questlog_web.helpers.get_web_user', return_value=None)
     def test_anonymous_cloud_save_redirects_to_login(self, _get_web_user):

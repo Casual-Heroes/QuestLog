@@ -1,0 +1,269 @@
+{
+  "schema_version": 1,
+  "contract_id": "questlink.ms2.production-native-actions.v1",
+  "game_id": "mortal_shell_2",
+  "game_build": "25478144",
+  "adapter_id": "questlog.ms2.ue4ss",
+  "frozen_adapter_version": "native-last-stand-1",
+  "site_rules": {
+    "build_buttons_from": "questlink/contracts/ms2_actions_v1.json",
+    "ticket_fields": "canonical_17_field_ticket_v1",
+    "live_enable_rule": "production_uses_verified_capabilities;test_economy_uses_testable_capabilities",
+    "charge_rule": "reserve_before_delivery_settle_only_applied",
+    "failure_rule": "rejected_indeterminate_expired_refund",
+    "unknown_capability_rule": "reject",
+    "unknown_parameter_rule": "reject",
+    "free_form_commands": false,
+    "settings_mayhem_contract": "questlink/contracts/ms2_settings_mayhem_v1.json"
+    ,"gloom_product_contract": "questlink/contracts/ms2_gloom_action_products_v1.json"
+  },
+  "runtime_availability": {
+    "production_verified": [
+      "ms2.gloom_annihilation",
+      "ms2.gloom_tax",
+      "ms2.heavy_feet",
+      "ms2.instant_fate",
+      "ms2.second_wind",
+      "ms2.shell_eject",
+      "ms2.sidearm_lockdown"
+    ],
+    "app_contract_ready_binding_gated": [
+      "ms2.gloom_rush",
+      "ms2.riposte_rally",
+      "ms2.shell_fury",
+      "ms2.hide_damage_numbers",
+      "ms2.shell_last_stand",
+      "ms2.bottomless_resolve",
+      "ms2.unbroken",
+      "ms2.sprint_lock",
+      "ms2.lock_on_block",
+      "ms2.seal_silence",
+      "ms2.poise_drought"
+    ],
+    "settings_mayhem_binding_gated": [
+      "ms2.shuffle_damage_numbers",
+      "ms2.hide_ability_prompts",
+      "ms2.hide_enemy_indicators",
+      "ms2.shuffle_language",
+      "ms2.flip_low_hp_vignette",
+      "ms2.shuffle_night_ambience",
+      "ms2.flip_camera_style",
+      "ms2.hide_hud",
+      "ms2.contextual_hud",
+      "ms2.shuffle_controller_icons",
+      "ms2.swap_switch_glyphs",
+      "ms2.flip_camera_auto_align",
+      "ms2.max_camera_shake",
+      "ms2.max_sprint_shake",
+      "ms2.invert_camera_y",
+      "ms2.invert_camera_x",
+      "ms2.invert_camera_xy",
+      "ms2.low_sensitivity",
+      "ms2.high_sensitivity",
+      "ms2.high_lock_on_sensitivity"
+    ],
+    "settings_property_write_only_not_runtime_ready": [],
+    "withdrawn_failed_runtime_binding": [],
+    "life_state_binding_gated": [],
+    "persistent_resource_binding_gated": []
+  },
+  "capabilities": [
+    {
+      "capability_id": "ms2.second_wind",
+      "parameters": {"health_percent": [15]},
+      "result_fields": ["health_before", "health_after", "maximum_health", "health_restored"],
+      "native_effects": ["BPFL_Player.HealShell"],
+      "live_status": "production_verified"
+    },
+    {
+      "capability_id": "ms2.bottomless_resolve",
+      "parameters": {"duration_seconds": [6]},
+      "result_fields": ["resolve_before", "resolve_after", "maximum_resolve", "duration_seconds", "active_until"],
+      "native_effects": ["GE_FillResolve"],
+      "live_status": "testable_request_binding_required"
+    },
+    {
+      "capability_id": "ms2.shell_last_stand",
+      "parameters": {"duration_seconds": [5, 8, 10]},
+      "result_fields": ["capability_id", "duration_seconds", "effect_count", "effect_level", "expires_at", "min_shell_health_after", "min_shell_health_before", "native_effects", "native_path", "state_prevent_shell_death_after", "state_prevent_shell_death_before"],
+      "native_effects": ["GE_PreventShellDeath"],
+      "live_status": "testable_request_binding_required",
+      "replacement_binding": {
+        "native_owner": "BP_InteractionInfinitySealPrologue.PreventShellDeath",
+        "asc_resolution": "AbilitySystemBlueprintLibrary.GetAbilitySystemComponent(player)",
+        "effect_level": 0,
+        "apply": "BP_ApplyGameplayEffectToSelf",
+        "cleanup": "RemoveActiveGameplayEffect(handle, -1)",
+        "required_readback": ["State.PreventShellDeath == true", "MinShellHealth == 1"]
+      },
+      "crash_evidence": {
+        "crash_guid": "UECC-Windows-CC5934F9439BA14413A4A0B4C87F3126_0000",
+        "exception": "EXCEPTION_ACCESS_VIOLATION reading address 0x00000273218e2a78",
+        "top_game_frame": "UAbilitySystemComponent::execBP_ApplyGameplayEffectToSelf",
+        "binding_rule": "Do not call BP_ApplyGameplayEffectToSelf with the raw GE_PreventShellDeath class."
+      }
+    },
+    {
+      "capability_id": "ms2.unbroken",
+      "parameters": {"duration_seconds": [5, 8, 10]},
+      "result_fields": ["capability_id", "duration_seconds", "expires_at", "effect_count", "native_effects", "magnitude_percent"],
+      "native_effects": ["GE_PoiseImmunity"],
+      "live_status": "testable_request_binding_required"
+    },
+    {
+      "capability_id": "ms2.gloom_rush",
+      "parameters": {"gloom_gain_percent": [20], "duration_seconds": [60, 120, 180]},
+      "result_fields": ["capability_id", "duration_seconds", "expires_at", "effect_count", "native_effects", "magnitude_percent"],
+      "native_effects": ["GE_Support_GloomBoost"],
+      "set_by_caller": {"tag": "UpgradeStat.Tarstone.Support.GloomBoost.Percent", "value": 0.2},
+      "live_status": "binding_gated"
+    },
+    {
+      "capability_id": "ms2.riposte_rally",
+      "parameters": {"riposte_damage_percent": [10], "duration_seconds": [60, 120, 180]},
+      "result_fields": ["capability_id", "duration_seconds", "expires_at", "effect_count", "native_effects", "magnitude_percent"],
+      "native_effects": ["GE_Support_RiposteDamage"],
+      "set_by_caller": {"tag": "UpgradeStat.Tarstone.Support.Riposte.Multiplier", "value": 0.1},
+      "live_status": "binding_gated"
+    },
+    {
+      "capability_id": "ms2.shell_fury",
+      "parameters": {"ability_damage_percent": [10], "duration_seconds": [60, 120, 180]},
+      "result_fields": ["capability_id", "duration_seconds", "expires_at", "effect_count", "native_effects", "magnitude_percent"],
+      "native_effects": ["GE_Shell_Generic_Ability_Damage"],
+      "set_by_caller": {"tag": "UpgradeStat.Shell.Ability.Damage", "value": 1.1},
+      "live_status": "binding_gated"
+    },
+    {
+      "capability_id": "ms2.sprint_lock",
+      "parameters": {"duration_seconds": [15, 30, 45, 60]},
+      "result_fields": ["capability_id", "duration_seconds", "expires_at", "effect_count", "native_effects", "magnitude_percent"],
+      "native_effects": ["GE_Block_Sprint"],
+      "live_status": "testable_request_binding_required"
+    },
+    {
+      "capability_id": "ms2.heavy_feet",
+      "parameters": {"duration_seconds": [10, 20, 30]},
+      "result_fields": ["capability_id", "duration_seconds", "expires_at", "effect_count", "native_effects", "magnitude_percent"],
+      "native_effects": ["GE_Block_Dodge", "GE_Block_Roll"],
+      "required_runtime_readback": ["State.Block.Ability.Dodge", "State.Block.Ability.Roll"],
+      "verified_cleanup_paths": [
+        "expiry",
+        "emergency_stop",
+        "death",
+        "loading",
+        "world_travel",
+        "player_change",
+        "heartbeat_stale"
+      ],
+      "live_observation": "Streamer verified dodge/roll blocking, all cleanup paths, signed receipt, and FPS stability in build 25478144.",
+      "live_status": "production_verified"
+    },
+    {
+      "capability_id": "ms2.lock_on_block",
+      "parameters": {"duration_seconds": [15, 30, 45, 60]},
+      "result_fields": ["capability_id", "duration_seconds", "expires_at", "effect_count", "native_effects", "magnitude_percent"],
+      "native_effects": ["GE_Block_Camera_LockOn"],
+      "live_status": "testable_request_binding_required"
+    },
+    {
+      "capability_id": "ms2.sidearm_lockdown",
+      "parameters": {"duration_seconds": [15, 30, 45, 60]},
+      "result_fields": ["capability_id", "duration_seconds", "expires_at", "effect_count", "native_effects", "magnitude_percent"],
+      "native_effects": ["GE_BlockSidearmAttack"],
+      "live_status": "production_verified_user_tested"
+    },
+    {
+      "capability_id": "ms2.seal_silence",
+      "parameters": {"duration_seconds": [15, 30, 60]},
+      "result_fields": ["capability_id", "duration_seconds", "expires_at", "effect_count", "native_effects", "magnitude_percent"],
+      "native_effects": ["GE_Block_SealAbility"],
+      "live_status": "testable_request_binding_required"
+    },
+    {
+      "capability_id": "ms2.poise_drought",
+      "parameters": {"duration_seconds": [5]},
+      "result_fields": ["capability_id", "duration_seconds", "expires_at", "effect_count", "native_effects", "magnitude_percent"],
+      "native_effects": ["GE_BlockPoiseRegen"],
+      "live_status": "testable_request_binding_required"
+    },
+    {
+      "capability_id": "ms2.hide_damage_numbers",
+      "parameters": {"duration_seconds": [30, 60, 120]},
+      "result_fields": ["capability_id", "duration_seconds", "expires_at", "damage_numbers_mode_before", "damage_numbers_mode_after", "restore_mode"],
+      "native_effects": ["SpartaSettingsSaveObject.DamageNumbers", "GlobalEvent_Option_DamageNumbers"],
+      "rejected_legacy_effect": "GE_Block_DamageNumbers",
+      "mode_contract": {"off": 0, "classic": 1, "floating": 2},
+      "live_status": "binding_gated_visual_verification_required"
+    },
+    {
+      "capability_id": "ms2.shell_eject",
+      "parameters": {},
+      "result_fields": ["shell_severed_before", "shell_severed_after", "activation_accepted", "player_dead"],
+      "native_effects": ["Event.Shell.Severed", "State.Severed"],
+      "live_status": "production_verified_user_tested"
+    },
+    {
+      "capability_id": "ms2.instant_fate",
+      "parameters": {},
+      "result_fields": [
+        "activation_accepted",
+        "death_event",
+        "death_state_after",
+        "death_state_before",
+        "health_after",
+        "health_before",
+        "is_dead_or_dying",
+        "shell_severed_before"
+      ],
+      "native_effects": ["Event.Death.Instant", "State.Death"],
+      "rejected_legacy_effect": "USpartaHealthComponent.StartDeath",
+      "live_status": "production_verified_user_tested"
+    },
+    {
+      "capability_id": "ms2.gloom_tax",
+      "parameters": {"current_gloom_percent": [10, 25, 50]},
+      "rounding": "floor",
+      "minimum_removed": 1,
+      "never_negative": true,
+      "result_fields": [
+        "current_gloom_percent",
+        "gloom_before",
+        "gloom_after",
+        "gloom_removed",
+        "rounding"
+      ],
+      "native_effects": [
+        "ID_Gloom_C",
+        "USpartaItemManagerComponent.GetItemStacksByClass",
+        "USpartaItemManagerComponent.RemoveItemStacksByClass",
+        "BPFL_SaveLoad.SaveGame"
+      ],
+      "live_status": "production_verified_user_tested"
+    },
+    {
+      "capability_id": "ms2.gloom_annihilation",
+      "parameters": {},
+      "result_fields": ["gloom_before", "gloom_after", "gloom_removed"],
+      "native_effects": [
+        "ID_Gloom_C",
+        "USpartaItemManagerComponent.GetItemStacksByClass",
+        "USpartaItemManagerComponent.RemoveItemStacksByClass",
+        "BPFL_SaveLoad.SaveGame"
+      ],
+      "live_status": "production_verified_user_tested"
+    }
+  ],
+  "timed_effect_cleanup": {
+    "remove_exact_active_effect_handles": true,
+    "heartbeat_file": "ms2-ipc/client_heartbeat.json",
+    "clear_on": ["expiry", "emergency_stop", "death", "loading", "world_travel", "player_change", "questlink_heartbeat_stale"],
+    "never_restore_raw_stat_snapshot": true,
+    "hud_option_exception": {
+      "capability_id": "ms2.hide_damage_numbers",
+      "capture_prior_mode": true,
+      "restore_exact_prior_mode": true,
+      "crash_recovery_marker": "ms2-ipc/damage_numbers_restore.json"
+    }
+  }
+}

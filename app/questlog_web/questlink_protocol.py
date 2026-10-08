@@ -14,9 +14,13 @@ import hashlib
 import hmac
 import json
 import math
+from pathlib import Path
 import re
 import time
 from typing import Any, Mapping
+
+from .ms2_settings_mayhem import SETTINGS_BY_ID
+from .ms2_action_catalog import load_ms2_action_catalog
 
 
 ACTION_TICKET_SCHEMA_VERSION = 1
@@ -29,6 +33,302 @@ DEVICE_REQUEST_CLOCK_SKEW_SECONDS = 30
 
 MORTAL_SHELL_2_GAME_ID = "mortal_shell_2"
 MORTAL_SHELL_2_ADAPTER_ID = "questlog.ms2.ue4ss"
+MORTAL_SHELL_2_SIMULATOR_ADAPTER_VERSION = "simulator-1"
+MORTAL_SHELL_2_LIVE_ADAPTER_VERSION = "native-last-stand-1"
+# Legacy desktop builds may still send retired IDs until they are upgraded.
+# This denylist exists only to erase those IDs at the server boundary; entries
+# are never part of a catalog, allowlist, entitlement, ticket, or receipt path.
+MORTAL_SHELL_2_RETIRED_CAPABILITY_IDS = frozenset({"ms2.harden_refresh"})
+MORTAL_SHELL_2_SERVER_ALLOWLIST_PATH = (
+    Path(__file__).resolve().parents[2]
+    / "questlink/contracts/ms2_full_70_server_allowlist_v1.json"
+)
+MORTAL_SHELL_2_CAPABILITY_TIERS_PATH = (
+    Path(__file__).resolve().parents[2]
+    / "questlink/contracts/ms2_capability_tiers_v1.json"
+)
+MORTAL_SHELL_2_FULL_LIVE_TEST_CONTRACT_PATH = (
+    Path(__file__).resolve().parents[2]
+    / "questlink/contracts/ms2_full_70_live_test_contract.json"
+)
+MORTAL_SHELL_2_SIGNED_BATCH_CONTRACT_PATH = (
+    Path(__file__).resolve().parents[2]
+    / "questlink/contracts/ms2_signed_batch_live_verification_v1.json"
+)
+
+
+def _load_ms2_server_allowlist():
+    document = json.loads(
+        MORTAL_SHELL_2_SERVER_ALLOWLIST_PATH.read_text(encoding="utf-8")
+    )
+    expected_metadata = {
+        "schema_version": 2,
+        "contract_id": "questlink.ms2.full-70-server-allowlist.v1",
+        "adapter_version": MORTAL_SHELL_2_LIVE_ADAPTER_VERSION,
+        "capability_count": 70,
+    }
+    if any(document.get(key) != value for key, value in expected_metadata.items()):
+        raise RuntimeError("Invalid Mortal Shell II full-70 server allowlist metadata")
+    capabilities = document.get("capabilities")
+    if (
+        not isinstance(capabilities, dict)
+        or len(capabilities) != 70
+        or any(
+            not isinstance(capability_id, str)
+            or not capability_id.startswith("ms2.")
+            for capability_id in capabilities
+        )
+        or any(
+            not isinstance(parameters, dict)
+            or any(
+                not isinstance(name, str)
+                or not isinstance(allowed, list)
+                or not allowed
+                or len(allowed) != len({(type(value).__name__, repr(value)) for value in allowed})
+                for name, allowed in parameters.items()
+            )
+            for parameters in capabilities.values()
+        )
+    ):
+        raise RuntimeError("Invalid Mortal Shell II full-70 server capability map")
+    choices = {
+        capability_id: {
+            name: tuple(allowed) for name, allowed in parameters.items()
+        }
+        for capability_id, parameters in capabilities.items()
+    }
+    return document, choices
+
+
+MORTAL_SHELL_2_SERVER_ALLOWLIST, MORTAL_SHELL_2_LIVE_PARAMETER_CHOICES = (
+    _load_ms2_server_allowlist()
+)
+MORTAL_SHELL_2_HEARTBEAT_CAPABILITY_IDS = frozenset(
+    MORTAL_SHELL_2_LIVE_PARAMETER_CHOICES
+)
+
+
+def _load_ms2_validated_capabilities() -> frozenset[str]:
+    document = json.loads(
+        MORTAL_SHELL_2_CAPABILITY_TIERS_PATH.read_text(encoding="utf-8")
+    )
+    expected_metadata = {
+        "schema_version": 1,
+        "contract_id": "questlink.ms2.capability-tiers.v1",
+        "game_id": MORTAL_SHELL_2_GAME_ID,
+        "game_build": "25478144",
+        "adapter_id": MORTAL_SHELL_2_ADAPTER_ID,
+        "adapter_version": MORTAL_SHELL_2_LIVE_ADAPTER_VERSION,
+    }
+    capabilities = document.get("validated_capabilities")
+    expected_capabilities = {
+        "ms2.gloom_annihilation", "ms2.gloom_tax", "ms2.harden_lock",
+        "ms2.heavy_feet", "ms2.instant_fate", "ms2.iron_skin",
+        "ms2.lock_on_block", "ms2.poise_drought", "ms2.seal_silence",
+        "ms2.second_wind", "ms2.shell_eject", "ms2.shell_silence",
+        "ms2.sidearm_lockdown", "ms2.sprint_lock",
+    }
+    if (
+        any(document.get(key) != value for key, value in expected_metadata.items())
+        or not isinstance(capabilities, list)
+        or set(capabilities) != expected_capabilities
+        or len(set(capabilities)) != len(capabilities)
+        or any(
+            capability_id not in MORTAL_SHELL_2_HEARTBEAT_CAPABILITY_IDS
+            for capability_id in capabilities
+        )
+    ):
+        raise RuntimeError("Invalid Mortal Shell II validated capability tier")
+    return frozenset(capabilities)
+
+
+MORTAL_SHELL_2_VALIDATED_CAPABILITY_IDS = _load_ms2_validated_capabilities()
+
+
+# The current roster makes all 70 allowlisted bindings available for zero-cost
+# live testing. The retired Harden refresh product is not part of any roster.
+# Applied receipts remain fail-closed through the per-action validators below.
+MORTAL_SHELL_2_LIVE_TEST_CAPABILITY_IDS = MORTAL_SHELL_2_HEARTBEAT_CAPABILITY_IDS
+_MS2_SITE_ACTIONS = load_ms2_action_catalog()["actions"]
+MORTAL_SHELL_2_NATIVE_ACTION_PARAMETERS = {
+    action["capability_id"]: dict(action["parameters"])
+    for action in _MS2_SITE_ACTIONS
+    if action["capability_id"] not in SETTINGS_BY_ID
+}
+MORTAL_SHELL_2_PRODUCTION_CAPABILITY_IDS = frozenset(
+    action["capability_id"] for action in _MS2_SITE_ACTIONS
+)
+
+
+def _load_ms2_full_live_test_contract():
+    document = json.loads(
+        MORTAL_SHELL_2_FULL_LIVE_TEST_CONTRACT_PATH.read_text(encoding="utf-8")
+    )
+    expected_metadata = {
+        "schema_version": 1,
+        "contract_id": "questlink.ms2.full-70-live-test.v1",
+        "game_id": MORTAL_SHELL_2_GAME_ID,
+        "game_build": "25478144",
+        "adapter_id": MORTAL_SHELL_2_ADAPTER_ID,
+        "adapter_version": MORTAL_SHELL_2_LIVE_ADAPTER_VERSION,
+        "test_economy_uses_live_execution": True,
+        "test_economy_hero_point_cost": 0,
+        "production_economy_uses_live_execution": True,
+        "production_economy_charges_configured_price": True,
+        "capability_count": 70,
+    }
+    actions = document.get("actions")
+    if (
+        any(document.get(key) != value for key, value in expected_metadata.items())
+        or not isinstance(actions, list)
+        or len(actions) != 70
+    ):
+        raise RuntimeError("Invalid Mortal Shell II full-70 live-test contract")
+    by_id = {}
+    receipt_fields = {
+        "bottomless_resolve": {
+            "resolve_before", "resolve_after", "maximum_resolve",
+            "duration_seconds", "active_until",
+        },
+        "gloom_annihilation": {
+            "gloom_before", "gloom_after", "gloom_removed",
+        },
+        "gloom_tax": {
+            "current_gloom_percent", "gloom_before", "gloom_after",
+            "gloom_removed", "rounding",
+        },
+        "health": {
+            "health_before", "health_after", "maximum_health", "health_restored",
+        },
+        "instant_effect": {"capability_id", "effect_count", "native_effects"},
+        "instant_fate": {
+            "activation_accepted", "death_event", "death_state_after",
+            "death_state_before", "health_after", "health_before",
+            "is_dead_or_dying", "shell_severed_before",
+        },
+        "last_stand": {
+            "capability_id", "duration_seconds", "effect_count", "effect_level",
+            "expires_at", "min_shell_health_after", "min_shell_health_before",
+            "native_effects", "native_path", "state_prevent_shell_death_after",
+            "state_prevent_shell_death_before",
+        },
+        "recover_lost_gloom": {
+            "loss_scope", "gloom_before", "gloom_after", "gloom_restored",
+        },
+        "resource": {
+            "capability_id", "maximum", "resource_after", "resource_before",
+            "resource_changed",
+        },
+        "settings_lease": {
+            "capability_id", "duration_seconds", "expires_at", "lease_id",
+            "setting_group", "previous_values", "applied_values", "restore_values",
+        },
+        "shell_eject": {
+            "shell_severed_before", "shell_severed_after", "activation_accepted",
+            "player_dead",
+        },
+        "shell_ability_refresh": {
+            "ability", "cooldown_count_before", "cooldown_count_after",
+            "native_effect",
+        },
+        "timed_effect": {
+            "capability_id", "duration_seconds", "expires_at", "effect_count",
+            "native_effects", "magnitude_percent",
+        },
+    }
+    for action in actions:
+        capability_id = action.get("capability_id") if isinstance(action, dict) else None
+        fields = action.get("receipt_result_exact_fields") if isinstance(action, dict) else None
+        if (
+            not isinstance(capability_id, str)
+            or capability_id in by_id
+            or capability_id not in MORTAL_SHELL_2_HEARTBEAT_CAPABILITY_IDS
+            or not isinstance(action.get("parameters"), dict)
+            or action.get("receipt_contract") not in receipt_fields
+            or not isinstance(fields, list)
+            or len(fields) != len(set(fields))
+            or set(fields) != receipt_fields.get(action.get("receipt_contract"))
+            or action.get("expected_rejection_code") is not None
+            or action.get("parameters") != {
+                name: list(allowed)
+                for name, allowed in MORTAL_SHELL_2_LIVE_PARAMETER_CHOICES.get(
+                    capability_id, {}
+                ).items()
+            }
+        ):
+            raise RuntimeError("Invalid Mortal Shell II full-70 action contract")
+        by_id[capability_id] = action
+    if set(by_id) != set(MORTAL_SHELL_2_PRODUCTION_CAPABILITY_IDS):
+        raise RuntimeError("Mortal Shell II site catalog and full-70 roster differ")
+    return document, by_id
+
+
+MORTAL_SHELL_2_FULL_LIVE_TEST_CONTRACT, MORTAL_SHELL_2_LIVE_ACTION_CONTRACTS = (
+    _load_ms2_full_live_test_contract()
+)
+
+
+def _load_ms2_signed_batch_contract():
+    document = json.loads(
+        MORTAL_SHELL_2_SIGNED_BATCH_CONTRACT_PATH.read_text(encoding="utf-8")
+    )
+    expected_metadata = {
+        "schema_version": 1,
+        "contract_id": "questlink.ms2.signed-batch-live-verification.v1",
+        "economy_mode": "test",
+        "hero_point_cost": 0,
+        "execution_mode": "live_game",
+        "capability_count": 70,
+    }
+    policy = document.get("queue_policy")
+    phases = document.get("phases")
+    expected_phase_names = [
+        "frozen_working_roster", "non_destructive_candidates",
+        "settings_leases", "destructive_native_flows",
+    ]
+    phase_capabilities = []
+    if isinstance(phases, list):
+        for phase in phases:
+            if isinstance(phase, dict) and isinstance(phase.get("capabilities"), list):
+                phase_capabilities.extend(phase["capabilities"])
+    if (
+        any(document.get(key) != value for key, value in expected_metadata.items())
+        or not isinstance(policy, dict)
+        or policy.get("maximum_in_flight") != 1
+        or policy.get("require_fresh_heartbeat_before_each_ticket") is not True
+        or policy.get("require_capability_in_testable_roster") is not True
+        or policy.get("wait_for_terminal_signed_receipt") is not True
+        or policy.get("never_retry_same_ticket") is not True
+        or policy.get("continue_after_binding_rejection") is not True
+        or policy.get("wait_for_lease_cleanup_before_same_group") is not True
+        or policy.get("emit_meld_only_for_applied_receipts") is not True
+        or set(policy.get("abort_immediately_on", [])) != {
+            "performance_budget_exceeded", "emergency_stop", "game_closed",
+            "player_unavailable", "loading", "world_travel",
+        }
+        or not isinstance(phases, list)
+        or [phase.get("name") for phase in phases if isinstance(phase, dict)]
+        != expected_phase_names
+        or len(phase_capabilities) != 70
+        or len(set(phase_capabilities)) != 70
+        or set(phase_capabilities) != set(MORTAL_SHELL_2_LIVE_ACTION_CONTRACTS)
+        or set(phases[-1].get("capabilities", []))
+        != {"ms2.sheep_shift", "ms2.shell_eject", "ms2.instant_fate"}
+        or not isinstance(document.get("preconditions"), dict)
+        or any(
+            capability_id not in MORTAL_SHELL_2_LIVE_ACTION_CONTRACTS
+            or not isinstance(description, str)
+            or not description
+            for capability_id, description in document["preconditions"].items()
+        )
+    ):
+        raise RuntimeError("Invalid Mortal Shell II signed batch verification contract")
+    return document
+
+
+MORTAL_SHELL_2_SIGNED_BATCH_CONTRACT = _load_ms2_signed_batch_contract()
+
+
 MORTAL_SHELL_2_PILOT_RUNTIME_TARGET = {
     "steam_app_id": "2584270",
     "steam_build_id": "25478144",
@@ -86,7 +386,61 @@ MORTAL_SHELL_2_CAPABILITIES = {
             "duration_seconds": {"type": int, "minimum": 10, "maximum": 30},
         },
     },
+    "ms2.hide_damage_numbers": {
+        "category": "challenge",
+        "parameters": {
+            "duration_seconds": {"type": int, "minimum": 30, "maximum": 30},
+        },
+    },
 }
+for _capability_id, _parameters in MORTAL_SHELL_2_NATIVE_ACTION_PARAMETERS.items():
+    MORTAL_SHELL_2_CAPABILITIES[_capability_id] = {
+        "category": "native_gameplay_effect",
+        "parameters": {
+            key: {
+                "type": type(value), "minimum": value, "maximum": value,
+                "allowed": (value,),
+            }
+            for key, value in _parameters.items()
+        },
+    }
+for _capability_id, _definition in SETTINGS_BY_ID.items():
+    MORTAL_SHELL_2_CAPABILITIES[_capability_id] = {
+        "category": "settings_mayhem",
+        "parameters": {
+            "duration_seconds": {
+                "type": int,
+                "minimum": min(_definition["allowed_durations"]),
+                "maximum": max(_definition["allowed_durations"]),
+                "allowed": _definition["allowed_durations"],
+            },
+        },
+    }
+
+
+def validate_mortal_shell_2_live_capability(
+    capability_id: Any, parameters: Any,
+) -> dict[str, Any]:
+    """Enforce the deliberately narrow first live-game capability contract."""
+    rules = MORTAL_SHELL_2_LIVE_PARAMETER_CHOICES.get(capability_id)
+    if rules is None:
+        raise QuestLinkValidationError(
+            "capability_not_allowed",
+            "That capability is not enabled for live Mortal Shell II execution.",
+        )
+    if not isinstance(parameters, Mapping) or set(parameters) != set(rules):
+        raise QuestLinkValidationError(
+            "invalid_capability_parameters",
+            "The capability parameters do not match the verified live contract.",
+        )
+    for name, allowed in rules.items():
+        value = parameters[name]
+        if not any(type(value) is type(choice) and value == choice for choice in allowed):
+            raise QuestLinkValidationError(
+                "invalid_capability_parameters",
+                "The capability parameters do not match the verified live contract.",
+            )
+    return dict(parameters)
 
 
 class QuestLinkValidationError(ValueError):
@@ -379,6 +733,10 @@ def validate_capability_parameters(
         if value < rule["minimum"] or value > rule["maximum"]:
             raise QuestLinkValidationError(
                 "invalid_parameters", f"{key} is outside its safe range."
+            )
+        if "allowed" in rule and value not in rule["allowed"]:
+            raise QuestLinkValidationError(
+                "invalid_parameters", f"{key} is not an approved fixed value."
             )
         validated[key] = value
     return validated

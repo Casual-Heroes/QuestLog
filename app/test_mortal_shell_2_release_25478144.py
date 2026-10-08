@@ -1,4 +1,5 @@
 from unittest.mock import patch
+from pathlib import Path
 
 from django.test import RequestFactory, SimpleTestCase
 
@@ -141,3 +142,16 @@ class MortalShell2Build25478144Tests(SimpleTestCase):
             group["label"] == "Harbinger leveling"
             for group in history["groups"]
         ))
+
+    def test_weapon_stats_stay_inside_their_weapon_cards(self):
+        source = (
+            Path(__file__).resolve().parent
+            / "questlog_web/templates/questlog_web/mortal_shell_2_builder.html"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("ms2-weapon-card-primary", source)
+        self.assertIn("ms2-weapon-card-sidearm", source)
+        self.assertIn('id="primary-metrics" class="ms2-weapon-metrics"', source)
+        self.assertIn('id="sidearm-metrics" class="ms2-weapon-metrics"', source)
+        self.assertIn("Stats for '+weapon.name", source)
+        self.assertNotIn("#ms2-panel-armament>:nth-child", source)

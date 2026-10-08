@@ -8,9 +8,177 @@ from typing import Any, Mapping
 
 from sqlalchemy import text
 
+from .ms2_action_catalog import ms2_actions_by_id
+from .ms2_invocation_copy import MS2_INVOCATION_COPY
+
 
 TERMINAL_SETTLEMENTS = frozenset({"charged", "refunded", "unreserved"})
 REFUND_OUTCOMES = frozenset({"rejected", "indeterminate"})
+MS2_ACTIONS = ms2_actions_by_id()
+if set(MS2_INVOCATION_COPY) != set(MS2_ACTIONS):
+    missing = sorted(set(MS2_ACTIONS) - set(MS2_INVOCATION_COPY))
+    extra = sorted(set(MS2_INVOCATION_COPY) - set(MS2_ACTIONS))
+    raise RuntimeError(
+        f"Incomplete MS2 invocation copy; missing={missing}, extra={extra}"
+    )
+OVERLAY_ANIMATION_DURATION_MS = 6500
+# Meld browser layers can be suspended while hidden or briefly lose network
+# access. Keep applied presentation events replayable for five minutes; the
+# execution result remains immutable and execution_id deduplication prevents
+# duplicate alerts in a healthy renderer.
+OVERLAY_DELIVERY_TTL_SECONDS = 5 * 60
+
+
+def _display_number(value: Any) -> str:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return ""
+    rounded = round(float(value), 2)
+    return str(int(rounded)) if rounded.is_integer() else str(rounded).rstrip("0").rstrip(".")
+
+
+def _invocation_value_label(capability_id: str, result: Mapping[str, Any]) -> str:
+    if capability_id == "ms2.second_wind":
+        restored = _display_number(result.get("health_restored"))
+        return f"+{restored} HP RESTORED" if restored else "HEALTH RESTORED"
+    if capability_id == "ms2.frost_infusion":
+        return "NEXT 4 MELEE STRIKES"
+    duration = _display_number(result.get("duration_seconds"))
+    if duration:
+        return f"{duration} SECONDS"
+    if result.get("shell_severed_after") is True:
+        return "SHELL SEVERED"
+    if result.get("is_dead_or_dying") is True:
+        return "FATE CLAIMED"
+    return "APPLIED"
+
+
+def _dynamic_invocation_copy(
+    capability_id: str,
+    ability_name: str,
+    category: str,
+    helpful: bool,
+    result: Mapping[str, Any],
+) -> tuple[str, str]:
+    """Build bounded receipt-driven copy without free-form model output."""
+    if capability_id == "ms2.second_wind":
+        restored = _display_number(result.get("health_restored"))
+        before = _display_number(result.get("health_before"))
+        after = _display_number(result.get("health_after"))
+        if restored and float(result.get("health_restored") or 0) > 0:
+            return (
+                "RESTORED THE SHELL WITH",
+                f"The Shell recovered {restored} health, rising from {before} to {after}.",
+            )
+        return (
+            "ANSWERED THE CALL WITH",
+            "The invocation landed, but the Shell was already at maximum health.",
+        )
+    if capability_id == "ms2.frost_infusion":
+        return (
+            "ANOINTED MARTYR'S EDGE WITH",
+            "Warden's Stone empowers the next four connected melee strikes with native Frost buildup at no Resolve cost.",
+        )
+    if "gloom_removed" in result:
+        removed = _display_number(result.get("gloom_removed")) or "0"
+        remaining = _display_number(result.get("gloom_after")) or "0"
+        return (
+            "TORE THROUGH THE GLOOM WITH",
+            f"The rite removed {removed} Gloom and left {remaining} behind.",
+        )
+    if result.get("shell_severed_after") is True:
+        return (
+            "TORE YOU FROM THE SHELL WITH",
+            "The severing rite took hold; the Foundling survived outside the Shell.",
+        )
+    if result.get("is_dead_or_dying") is True:
+        return (
+            "SEALED YOUR FATE WITH",
+            "The native death rite was accepted and the normal return now awaits.",
+        )
+    duration = _display_number(result.get("duration_seconds"))
+    if duration:
+        return (
+            (
+                "FORTIFIED THE SHELL WITH"
+                if helpful else "AFFLICTED THE SHELL WITH"
+            ),
+            f"{ability_name} took hold for {duration} seconds in the live game.",
+        )
+    if category == "settings":
+        return (
+            "TWISTED REALITY WITH",
+            f"{ability_name} altered the live presentation until its verified cleanup.",
+        )
+    return (
+        "TURNED THE TIDE WITH" if helpful else "UNLEASHED",
+        f"QuestLink verified {ability_name} against the live game and applied it.",
+    )
+
+
+def _game_invocation_presentation(
+    capability_id: str,
+    result: Mapping[str, Any],
+    requested_mode: str,
+) -> dict[str, Any]:
+    definition = MS2_ACTIONS.get(capability_id, {})
+    alignment = str(definition.get("alignment") or "help")
+    helpful = alignment == "help"
+    ability_name = str(definition.get("label") or "QuestLink Invocation")[:120]
+    category = str(definition.get("category") or "gameplay")[:60]
+    description = str(
+        definition.get("description") or "A viewer changed the course of the game."
+    )[:240]
+    curated_headline, curated_flavor = MS2_INVOCATION_COPY.get(
+        capability_id,
+        ("TURNED THE TIDE WITH" if helpful else "UNLEASHED", description),
+    )
+    fallback = {
+        "headline": curated_headline[:120],
+        "ability_name": ability_name,
+        "category": category,
+        "description": description,
+        "flavor_text": curated_flavor[:240],
+        "value_label": _invocation_value_label(capability_id, result),
+        "theme_color": "#10b981" if helpful else "#dc2626",
+        "secondary_color": "#67e8f9" if helpful else "#fb7185",
+        "sigil_icon": "tree_life" if category == "health" else (
+            "broken_shell" if category == "life_state" else
+            "hero_boon" if helpful else "harbinger_curse"
+        ),
+        "sound_effect": "holy_radiance" if helpful else "dark_impact",
+    }
+    mode = "dynamic" if requested_mode == "dynamic" else "premade"
+    if mode == "premade":
+        return {
+            "requested_mode": mode,
+            "render_mode": "premade",
+            "fallback_used": False,
+            "action": dict(fallback),
+            "fallback_action": dict(fallback),
+        }
+    if not definition:
+        return {
+            "requested_mode": mode,
+            "render_mode": "premade",
+            "fallback_used": True,
+            "action": dict(fallback),
+            "fallback_action": dict(fallback),
+        }
+    headline, flavor_text = _dynamic_invocation_copy(
+        capability_id, ability_name, category, helpful, result,
+    )
+    dynamic_action = {
+        **fallback,
+        "headline": headline,
+        "flavor_text": flavor_text[:240],
+    }
+    return {
+        "requested_mode": mode,
+        "render_mode": "dynamic",
+        "fallback_used": False,
+        "action": dynamic_action,
+        "fallback_action": dict(fallback),
+    }
 
 
 class QuestLinkEconomyError(Exception):
@@ -19,6 +187,42 @@ class QuestLinkEconomyError(Exception):
         self.code = code
         self.message = message
         self.status = status
+
+
+def _viewer_overlay_identity(db, web_user_id: int, session: Mapping[str, Any]) -> dict[str, str]:
+    """Resolve a platform label and stored profile image for a QuestLink invocation."""
+    viewer = db.execute(text(
+        "SELECT wu.avatar_url, wu.twitch_id, wu.youtube_channel_id, "
+        "cp.avatar_url AS creator_avatar_url, cp.twitch_avatar_url, "
+        "cp.youtube_avatar_url, cp.twitch_user_id, "
+        "cp.youtube_channel_id AS creator_youtube_channel_id "
+        "FROM web_users wu LEFT JOIN web_creator_profiles cp ON cp.user_id=wu.id "
+        "WHERE wu.id=:user_id LIMIT 1"
+    ), {"user_id": int(web_user_id)}).mappings().first()
+    if not viewer:
+        return {"platform": "QuestLog", "avatar_url": ""}
+    youtube_linked = bool(
+        viewer.get("youtube_channel_id") or viewer.get("creator_youtube_channel_id")
+    )
+    twitch_linked = bool(viewer.get("twitch_id") or viewer.get("twitch_user_id"))
+    if bool(session.get("allow_youtube_actions")) and youtube_linked:
+        platform = "YouTube"
+    elif bool(session.get("allow_twitch_actions")) and twitch_linked:
+        platform = "Twitch"
+    else:
+        platform = "QuestLog"
+    platform_avatar = (
+        viewer.get("youtube_avatar_url") if platform == "YouTube"
+        else viewer.get("twitch_avatar_url") if platform == "Twitch"
+        else None
+    )
+    return {
+        "platform": platform,
+        "avatar_url": str(
+            platform_avatar or viewer.get("creator_avatar_url")
+            or viewer.get("avatar_url") or ""
+        )[:1000],
+    }
 
 
 def _validated_amount(value: Any) -> int:
@@ -186,10 +390,11 @@ def settle_ticket_receipt(
             "The ticket reservation does not match its settlement.",
         )
     if settlement["status"] == "refunded" and receipt["outcome"] == "applied":
-        raise QuestLinkEconomyError(
-            "settlement_already_refunded",
-            "This ticket expired or was rejected and its Hero Points were refunded.",
-        )
+        return {
+            "status": "refunded",
+            "hero_points_refunded": reserved,
+            "reconciled": True,
+        }
     if settlement["status"] in TERMINAL_SETTLEMENTS and not (
         settlement["status"] == "unreserved" and receipt["outcome"] == "applied"
         and settlement["stream_session_id"] and not settlement["overlay_event_id"]
@@ -215,9 +420,14 @@ def settle_ticket_receipt(
     overlay_event_id = settlement["overlay_event_id"]
     if settlement["stream_session_id"] and not overlay_event_id:
         session = db.execute(text(
-            "SELECT id, status FROM web_stream_sessions WHERE id=:session_id LIMIT 1"
+            "SELECT id, status, allow_twitch_actions, allow_youtube_actions, "
+            "invocation_presentation_mode "
+            "FROM web_stream_sessions WHERE id=:session_id LIMIT 1"
         ), {"session_id": settlement["stream_session_id"]}).mappings().first()
         if session:
+            viewer_identity = _viewer_overlay_identity(
+                db, int(settlement["web_user_id"]), session,
+            )
             presentation = {
                 "ms2.second_wind": {
                     "reward_name": "Second Wind",
@@ -226,6 +436,7 @@ def settle_ticket_receipt(
                     "tagline": "The veil answers. Life surges back into the fight.",
                     "sound_cue": "worldtree",
                     "invocation_verb": "TURNED THE TIDE WITH",
+                    "viewer_title": "QuestLog Hero",
                 },
                 "ms2.cruel_fate": {
                     "reward_name": "Cruel Fate",
@@ -234,6 +445,7 @@ def settle_ticket_receipt(
                     "tagline": "Mercy is sealed. The next moments belong to fate.",
                     "sound_cue": "scarlet_moon",
                     "invocation_verb": "UNLEASHED",
+                    "viewer_title": "QuestLog Harbinger",
                 },
             }.get(str(ticket["capability_id"]), {
                 "reward_name": "QuestLink Invocation",
@@ -242,27 +454,60 @@ def settle_ticket_receipt(
                 "tagline": "A viewer changed the course of the game.",
                 "sound_cue": "hero_summoning",
                 "invocation_verb": "INVOKED",
+                "viewer_title": "QuestLog Hero",
             })
+            invocation = _game_invocation_presentation(
+                str(ticket["capability_id"]),
+                receipt["result"],
+                str(session.get("invocation_presentation_mode") or "premade"),
+            )
+            invocation_action = invocation["action"]
+            display_name = ticket.get("viewer_display_name") or "Viewer"
             payload = {
+                "schema_version": 1,
                 "source": "questlink",
+                "status": "applied",
+                "execution_id": ticket["ticket_id"],
+                "game": "mortal_shell_2",
+                "mode": "souls",
                 **presentation,
                 "ticket_id": ticket["ticket_id"],
                 "capability_id": ticket["capability_id"],
-                "viewer_display_name": ticket.get("viewer_display_name") or "Viewer",
-                "display_name": ticket.get("viewer_display_name") or "Viewer",
-                "platform": "QuestLog",
-                "duration_ms": 6500,
+                "viewer_display_name": display_name,
+                "display_name": display_name,
+                "platform": viewer_identity["platform"],
+                "avatar_url": viewer_identity["avatar_url"],
+                # Rendering lasts only a few seconds, but delivery remains
+                # valid long enough to survive a brief Meld/network outage.
+                "duration_ms": OVERLAY_ANIMATION_DURATION_MS,
+                "expires_at": current + OVERLAY_DELIVERY_TTL_SECONDS,
                 "outcome": "applied",
                 "result_code": receipt["code"],
                 "result": dict(receipt["result"]),
                 "hero_points_cost": reserved,
                 "settlement": final_status,
                 "test_only": session["status"] == "testing",
+                "presentation_mode": invocation["requested_mode"],
+                "render_mode": invocation["render_mode"],
+                "fallback_used": invocation["fallback_used"],
+                "hero": {
+                    "display_name": display_name,
+                    "avatar_url": viewer_identity["avatar_url"],
+                    "badge": presentation["viewer_title"],
+                    "platform": viewer_identity["platform"],
+                },
+                "action": invocation_action,
+                "fallback_action": invocation["fallback_action"],
+                "ability_name": invocation_action["ability_name"],
+                "headline": invocation_action["headline"],
+                "flavor_text": invocation_action["flavor_text"],
+                "value_label": invocation_action["value_label"],
+                "theme_color": invocation_action["theme_color"],
             }
             inserted = db.execute(text(
                 "INSERT INTO web_stream_overlay_events "
                 "(session_id, encounter_id, event_type, payload_json, created_at) "
-                "VALUES (:session_id, :encounter_id, 'stream_reward_redeemed', "
+                "VALUES (:session_id, :encounter_id, 'game_invocation', "
                 ":payload_json, :now)"
             ), {
                 "session_id": settlement["stream_session_id"],

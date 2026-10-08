@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "contract_id": "questlink.ms2.gloom-receipts.v1",
+  "game_id": "mortal_shell_2",
+  "game_build": "25478144",
+  "adapter_id": "questlog.ms2.ue4ss",
+  "adapter_version": "native-last-stand-1",
+  "applied_results": {
+    "ms2.gloom_tax": {
+      "exact_fields": [
+        "current_gloom_percent",
+        "gloom_after",
+        "gloom_before",
+        "gloom_removed",
+        "rounding"
+      ],
+      "types": {
+        "current_gloom_percent": "integer",
+        "gloom_after": "integer",
+        "gloom_before": "integer",
+        "gloom_removed": "integer",
+        "rounding": "string"
+      },
+      "validation": {
+        "current_gloom_percent_allowed": [10, 25, 50],
+        "gloom_before_minimum": 1,
+        "gloom_after_minimum": 0,
+        "gloom_removed_minimum": 1,
+        "rounding_exact": "floor",
+        "gloom_removed_formula": "floor(gloom_before * current_gloom_percent / 100)",
+        "gloom_after_formula": "gloom_before - gloom_removed"
+      },
+      "example": {
+        "current_gloom_percent": 25,
+        "gloom_after": 2943,
+        "gloom_before": 3924,
+        "gloom_removed": 981,
+        "rounding": "floor"
+      }
+    },
+    "ms2.gloom_annihilation": {
+      "exact_fields": ["gloom_after", "gloom_before", "gloom_removed"],
+      "types": {
+        "gloom_after": "integer",
+        "gloom_before": "integer",
+        "gloom_removed": "integer"
+      },
+      "validation": {
+        "gloom_before_minimum": 1,
+        "gloom_after_exact": 0,
+        "gloom_removed_formula": "gloom_before"
+      },
+      "example": {
+        "gloom_after": 0,
+        "gloom_before": 3924,
+        "gloom_removed": 3924
+      }
+    }
+  },
+  "settlement_rule": "Only outcome=applied and code=ok with an exact valid result settles HP; every other terminal outcome refunds.",
+  "native_proof": "QuestLink reads Gloom before removal, invokes RemoveItemStacksByClass, reads it again, validates the exact arithmetic and non-negative result, then invokes SaveGame before returning success.",
+  "rejected_result": {}
+}

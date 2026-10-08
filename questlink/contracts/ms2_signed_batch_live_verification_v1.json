@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "contract_id": "questlink.ms2.signed-batch-live-verification.v1",
+  "purpose": "Replace manual button-by-button testing with a signed, receipt-gated admin audit",
+  "economy_mode": "test",
+  "hero_point_cost": 0,
+  "execution_mode": "live_game",
+  "capability_count": 70,
+  "queue_policy": {
+    "maximum_in_flight": 1,
+    "require_fresh_heartbeat_before_each_ticket": true,
+    "require_capability_in_testable_roster": true,
+    "wait_for_terminal_signed_receipt": true,
+    "never_retry_same_ticket": true,
+    "continue_after_binding_rejection": true,
+    "abort_immediately_on": [
+      "performance_budget_exceeded",
+      "emergency_stop",
+      "game_closed",
+      "player_unavailable",
+      "loading",
+      "world_travel"
+    ],
+    "wait_for_lease_cleanup_before_same_group": true,
+    "emit_meld_only_for_applied_receipts": true
+  },
+  "result_requirements": {
+    "record_ticket_id": true,
+    "record_receipt_outcome_and_code": true,
+    "record_exact_result_object": true,
+    "record_heartbeat_before_and_after": true,
+    "record_adapter_log_budget_lines": true,
+    "pass_requires_applied_receipt_and_contract_readback": true,
+    "visual_confirmation_is_separate_from_binding_pass": true
+  },
+  "phases": [
+    {
+      "name": "frozen_working_roster",
+      "capabilities": [
+        "ms2.gloom_annihilation",
+        "ms2.gloom_tax",
+        "ms2.harden_lock",
+        "ms2.heavy_feet",
+        "ms2.iron_skin",
+        "ms2.lock_on_block",
+        "ms2.poise_drought",
+        "ms2.seal_silence",
+        "ms2.second_wind",
+        "ms2.shell_silence",
+        "ms2.sidearm_lockdown",
+        "ms2.sprint_lock"
+      ],
+      "reason": "regression gate; failure stops promotion"
+    },
+    {
+      "name": "non_destructive_candidates",
+      "capabilities": [
+        "ms2.active_pickup_lock",
+        "ms2.bleed_infusion",
+        "ms2.bloodcurse_affliction",
+        "ms2.bottomless_resolve",
+        "ms2.burn_affliction",
+        "ms2.cleanse",
+        "ms2.cruel_fate",
+        "ms2.curse_affliction",
+        "ms2.curse_infusion",
+        "ms2.damage_blessing",
+        "ms2.fragile",
+        "ms2.frost_affliction",
+        "ms2.frost_infusion",
+        "ms2.gloom_guard",
+        "ms2.gloom_rush",
+        "ms2.greater_second_wind",
+        "ms2.mothers_pulse",
+        "ms2.poison_affliction",
+        "ms2.recover_lost_gloom",
+        "ms2.refill_mothers_pulse",
+        "ms2.refresh_active_pickup",
+        "ms2.resolve_drain",
+        "ms2.resolve_drought",
+        "ms2.resolve_surge",
+        "ms2.resolve_well",
+        "ms2.riposte_rally",
+        "ms2.shell_ability_refresh",
+        "ms2.shell_fury",
+        "ms2.shell_last_stand",
+        "ms2.shock_affliction",
+        "ms2.sidearm_recharge",
+        "ms2.stagger_blessing",
+        "ms2.unbroken",
+        "ms2.weakened"
+      ]
+    },
+    {
+      "name": "settings_leases",
+      "capabilities": [
+        "ms2.contextual_hud",
+        "ms2.flip_camera_auto_align",
+        "ms2.flip_camera_style",
+        "ms2.flip_low_hp_vignette",
+        "ms2.hide_ability_prompts",
+        "ms2.hide_damage_numbers",
+        "ms2.hide_enemy_indicators",
+        "ms2.hide_hud",
+        "ms2.high_lock_on_sensitivity",
+        "ms2.high_sensitivity",
+        "ms2.invert_camera_x",
+        "ms2.invert_camera_xy",
+        "ms2.invert_camera_y",
+        "ms2.low_sensitivity",
+        "ms2.max_camera_shake",
+        "ms2.max_sprint_shake",
+        "ms2.shuffle_controller_icons",
+        "ms2.shuffle_damage_numbers",
+        "ms2.shuffle_language",
+        "ms2.shuffle_night_ambience",
+        "ms2.swap_switch_glyphs"
+      ],
+      "reason": "capture, apply, read back, expire, restore exact prior value"
+    },
+    {
+      "name": "destructive_native_flows",
+      "capabilities": [
+        "ms2.sheep_shift",
+        "ms2.shell_eject",
+        "ms2.instant_fate"
+      ],
+      "reason": "run last; shell eject and death require native recovery flow"
+    }
+  ],
+  "preconditions": {
+    "ms2.second_wind": "health below maximum",
+    "ms2.greater_second_wind": "health below maximum",
+    "ms2.mothers_pulse": "at least one healing charge missing",
+    "ms2.refill_mothers_pulse": "at least one healing charge missing",
+    "ms2.recover_lost_gloom": "unclaimed most-recent death loss exists",
+    "ms2.resolve_surge": "Resolve below maximum",
+    "ms2.resolve_drain": "Resolve above zero",
+    "ms2.shell_ability_refresh": "equipped Shell ability cooldown active"
+  }
+}

@@ -16,6 +16,7 @@ from app.questlog_web.questlink_protocol import (
     verify_action_ticket,
     verify_device_request_signature,
     verify_execution_receipt,
+    validate_mortal_shell_2_live_capability,
 )
 
 
@@ -31,6 +32,46 @@ class QuestLinkProtocolTests(SimpleTestCase):
             MORTAL_SHELL_2_PILOT_RUNTIME_TARGET["unreal_engine_version"]
         )
         self.assertEqual(len(MORTAL_SHELL_2_PILOT_RUNTIME_TARGET["executable_sha256"]), 64)
+
+    def test_live_contract_allows_only_fixed_canonical_parameters(self):
+        self.assertEqual(
+            validate_mortal_shell_2_live_capability(
+                "ms2.second_wind", {"health_percent": 15},
+            ),
+            {"health_percent": 15},
+        )
+        self.assertEqual(
+            validate_mortal_shell_2_live_capability(
+                "ms2.shell_last_stand", {"duration_seconds": 8},
+            ),
+            {"duration_seconds": 8},
+        )
+        self.assertEqual(
+            validate_mortal_shell_2_live_capability(
+                "ms2.gloom_rush",
+                {"gloom_gain_percent": 20, "duration_seconds": 120},
+            ),
+            {"gloom_gain_percent": 20, "duration_seconds": 120},
+        )
+        for capability_id in ("ms2.shell_eject", "ms2.instant_fate"):
+            self.assertEqual(
+                validate_mortal_shell_2_live_capability(capability_id, {}),
+                {},
+            )
+        for capability_id, parameters in (
+            ("ms2.second_wind", {"health_percent": 14}),
+            ("ms2.bottomless_resolve", {"duration_seconds": 7}),
+            ("ms2.shell_last_stand", {"duration_seconds": 7}),
+            ("ms2.gloom_rush", {"gloom_gain_percent": 25, "duration_seconds": 120}),
+            ("ms2.shell_eject", {"duration_seconds": 1}),
+            ("ms2.instant_fate", {"force": True}),
+            ("ms2.cruel_fate", {"duration_seconds": 15}),
+        ):
+            with self.subTest(capability_id=capability_id):
+                with self.assertRaises(QuestLinkValidationError):
+                    validate_mortal_shell_2_live_capability(
+                        capability_id, parameters,
+                    )
 
     def test_pkce_and_device_request_signature_contract(self):
         verifier = "A" * 43
@@ -154,7 +195,7 @@ class QuestLinkProtocolTests(SimpleTestCase):
             "game_id": MORTAL_SHELL_2_GAME_ID,
             "game_build": MORTAL_SHELL_2_PILOT_RUNTIME_TARGET["steam_build_id"],
             "capability_id": capability_id,
-            "parameters": parameters or {"health_percent": 15},
+            "parameters": {"health_percent": 15} if parameters is None else parameters,
             "viewer_identity_id": "viewer-99",
             "viewer_display_name": "Ryven Test",
             "hero_points_reserved": 25,
@@ -279,32 +320,22 @@ class QuestLinkProtocolTests(SimpleTestCase):
         simulator = self.simulator()
         simulator.execute(self.ticket(), secret=self.secret, now=self.now)
         collision = self.ticket(
-            "ms2.cruel_fate",
-            {"duration_seconds": 20},
+            "ms2.shell_eject",
+            {},
             ticket_id="ticket-002",
         )
         with self.assertRaises(QuestLinkValidationError) as raised:
             simulator.execute(collision, secret=self.secret, now=self.now + 1)
         self.assertEqual(raised.exception.code, "idempotency_collision")
 
-    def test_cruel_fate_disables_healing_for_a_bounded_window(self):
-        simulator = self.simulator()
-        cruel_fate = self.ticket(
-            "ms2.cruel_fate",
-            {"duration_seconds": 30},
-            ticket_id="ticket-002",
-            idempotency_key="redeem-002",
-        )
-        challenge = simulator.execute(cruel_fate, secret=self.secret, now=self.now)
-        second_wind = simulator.execute(
-            self.ticket(), secret=self.secret, now=self.now + 1
-        )
-
-        self.assertEqual(challenge["outcome"], "applied")
-        self.assertEqual(challenge["result"]["ends_at"], self.now + 30)
-        self.assertEqual(second_wind["outcome"], "rejected")
-        self.assertEqual(second_wind["code"], "healing_disabled")
-        self.assertEqual(simulator.current_health, 500)
+    def test_retired_cruel_fate_simulator_parameters_fail_closed(self):
+        with self.assertRaises(QuestLinkValidationError):
+            self.ticket(
+                "ms2.cruel_fate",
+                {"duration_seconds": 30},
+                ticket_id="ticket-002",
+                idempotency_key="redeem-002",
+            )
 
     def test_adapter_fails_closed_outside_safe_single_player_state(self):
         for simulator in (

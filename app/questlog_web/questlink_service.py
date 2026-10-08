@@ -22,12 +22,15 @@ from .questlink_economy import (
 from .questlink_protocol import (
     MORTAL_SHELL_2_ADAPTER_ID,
     MORTAL_SHELL_2_GAME_ID,
+    MORTAL_SHELL_2_LIVE_ADAPTER_VERSION,
     MORTAL_SHELL_2_PILOT_RUNTIME_TARGET,
+    MORTAL_SHELL_2_SIMULATOR_ADAPTER_VERSION,
     QuestLinkValidationError,
     base64url_encode,
     build_action_ticket,
     pkce_s256_challenge,
     validate_device_id,
+    validate_mortal_shell_2_live_capability,
     verify_device_request_signature,
 )
 
@@ -396,7 +399,9 @@ def queue_simulator_ticket(
     current_time = int(time.time()) if now is None else int(now)
     normalized_device_id = validate_device_id(device_id)
     device = db.execute(text(
-        "SELECT d.id, d.user_id, d.device_id, d.signing_secret_encrypted "
+        "SELECT d.id, d.user_id, d.device_id, d.signing_secret_encrypted, "
+        "d.last_runtime_at, d.last_runtime_mode, d.last_game_build, "
+        "d.last_adapter_version, d.last_verified_capabilities_json "
         "FROM web_questlink_devices d JOIN web_users u ON u.id=d.user_id "
         "WHERE d.device_id=:device_id AND d.revoked_at IS NULL "
         "AND u.is_banned=0 AND u.is_disabled=0 LIMIT 1"
@@ -430,10 +435,12 @@ def queue_simulator_ticket(
     db.execute(text(
         "INSERT INTO web_questlink_tickets "
         "(ticket_id, idempotency_key, device_record_id, user_id, session_id, "
-        "capability_id, ticket_json, status, hero_points_reserved, "
+        "capability_id, required_runtime_mode, required_adapter_version, "
+        "ticket_json, status, hero_points_reserved, "
         "settlement_status, queued_at, delivered_at, expires_at, completed_at) "
         "VALUES (:ticket_id, :idempotency_key, :device_record_id, :user_id, "
-        ":session_id, :capability_id, :ticket_json, 'queued', 0, 'unreserved', "
+        ":session_id, :capability_id, 'simulator', :adapter_version, "
+        ":ticket_json, 'queued', 0, 'unreserved', "
         ":queued_at, NULL, :expires_at, NULL)"
     ), {
         "ticket_id": ticket_id,
@@ -442,6 +449,7 @@ def queue_simulator_ticket(
         "user_id": device["user_id"],
         "session_id": session_id,
         "capability_id": capability_id,
+        "adapter_version": MORTAL_SHELL_2_SIMULATOR_ADAPTER_VERSION,
         "ticket_json": canonical_json(ticket),
         "queued_at": current_time,
         "expires_at": ticket["expires_at"],
@@ -461,6 +469,10 @@ def queue_stream_hero_point_ticket(
     hero_points_cost: int,
     viewer_display_name: str,
     viewer_identity_id: str | None = None,
+    charge_during_testing: bool = False,
+    required_runtime_mode: str = "simulator",
+    required_adapter_version: str | None = None,
+    required_capability_tier: str = "verified",
     now: int | None = None,
 ) -> dict[str, Any]:
     """Queue one idempotent, stream-bound ticket with an atomic HP reserve."""
@@ -483,9 +495,51 @@ def queue_stream_hero_point_ticket(
         raise QuestLinkServiceError(
             "invalid_hero_point_cost", "The Hero Point cost is outside its safe range."
         )
+    runtime_mode = str(required_runtime_mode or "").strip().lower()
+    if runtime_mode not in {"simulator", "live"}:
+        raise QuestLinkServiceError(
+            "invalid_runtime_mode", "The QuestLink execution mode is invalid."
+        )
+    capability_tier = str(required_capability_tier or "").strip().lower()
+    if capability_tier not in {"verified", "testable"}:
+        raise QuestLinkServiceError(
+            "invalid_capability_tier",
+            "The QuestLink capability tier is invalid.",
+        )
+    if runtime_mode != "live" and capability_tier != "verified":
+        raise QuestLinkServiceError(
+            "invalid_capability_tier",
+            "Simulator tickets cannot use the live testable tier.",
+        )
+    adapter_version = str(required_adapter_version or (
+        MORTAL_SHELL_2_LIVE_ADAPTER_VERSION
+        if runtime_mode == "live"
+        else MORTAL_SHELL_2_SIMULATOR_ADAPTER_VERSION
+    )).strip()
+    expected_version = (
+        MORTAL_SHELL_2_LIVE_ADAPTER_VERSION
+        if runtime_mode == "live"
+        else MORTAL_SHELL_2_SIMULATOR_ADAPTER_VERSION
+    )
+    if adapter_version != expected_version:
+        raise QuestLinkServiceError(
+            "adapter_version_mismatch",
+            "The QuestLink adapter version does not match the execution mode.",
+            409,
+        )
+    if runtime_mode == "live":
+        try:
+            parameters = validate_mortal_shell_2_live_capability(
+                capability_id, parameters,
+            )
+        except QuestLinkValidationError as exc:
+            raise QuestLinkServiceError(exc.code, exc.message, 409) from exc
 
     device = db.execute(text(
-        "SELECT d.id, d.user_id, d.device_id, d.signing_secret_encrypted "
+        "SELECT d.id, d.user_id, d.device_id, d.signing_secret_encrypted, "
+        "d.last_runtime_at, d.last_runtime_mode, d.last_game_build, "
+        "d.last_adapter_version, d.last_verified_capabilities_json, "
+        "d.last_testable_capabilities_json, d.last_life_state_json "
         "FROM web_questlink_devices d JOIN web_users u ON u.id=d.user_id "
         "WHERE d.device_id=:device_id AND d.revoked_at IS NULL "
         "AND u.is_banned=0 AND u.is_disabled=0 LIMIT 1 FOR UPDATE"
@@ -494,6 +548,56 @@ def queue_stream_hero_point_ticket(
         raise QuestLinkServiceError(
             "device_not_found", "An active QuestLink device was not found.", 404
         )
+    if runtime_mode == "live":
+        try:
+            roster_column = (
+                "last_testable_capabilities_json"
+                if capability_tier == "testable"
+                else "last_verified_capabilities_json"
+            )
+            advertised_capabilities = set(json.loads(
+                device.get(roster_column) or "[]"
+            ))
+        except (TypeError, ValueError):
+            advertised_capabilities = set()
+        try:
+            life_state = json.loads(device.get("last_life_state_json") or "null")
+        except (TypeError, ValueError):
+            life_state = None
+        current_game_state = (
+            life_state.get("game_state")
+            if isinstance(life_state, dict)
+            else None
+        )
+        if (
+            not device["last_runtime_at"]
+            or current_time - int(device["last_runtime_at"]) > 20
+            or str(device.get("last_runtime_mode") or "") != "live"
+            or str(device.get("last_game_build") or "")
+            != MORTAL_SHELL_2_PILOT_RUNTIME_TARGET["steam_build_id"]
+            or str(device.get("last_adapter_version") or "")
+            != MORTAL_SHELL_2_LIVE_ADAPTER_VERSION
+            or capability_id not in advertised_capabilities
+        ):
+            raise QuestLinkServiceError(
+                "capability_not_verified",
+                f"The live adapter is not currently advertising {capability_id} in the required {capability_tier} roster.",
+                409,
+            )
+        if current_game_state and current_game_state not in {
+            "playing", "severed",
+        }:
+            raise QuestLinkServiceError(
+                "invalid_game_state",
+                f"QuestLink cannot execute actions while the game state is {current_game_state}.",
+                409,
+            )
+        if capability_id == "ms2.shell_eject" and current_game_state == "severed":
+            raise QuestLinkServiceError(
+                "invalid_game_state",
+                "Shell ejection cannot run while the player is already severed.",
+                409,
+            )
     expire_and_refund_tickets(
         db, device_record_id=int(device["id"]), now=current_time
     )
@@ -530,36 +634,47 @@ def queue_stream_hero_point_ticket(
             409,
         )
 
-    reserved = 0 if session["status"] == "testing" else hero_points_cost
+    reserved = (
+        hero_points_cost
+        if session["status"] == "active" or charge_during_testing
+        else 0
+    )
     secret = decrypt_signing_secret(device["signing_secret_encrypted"])
     ticket_id = "ticket-" + secrets.token_hex(16)
-    ticket = build_action_ticket(
-        secret=secret,
-        ticket_id=ticket_id,
-        creator_id=f"user-{int(device['user_id'])}",
-        session_id=f"stream-{session['public_id']}",
-        device_id=normalized_device_id,
-        adapter_id=MORTAL_SHELL_2_ADAPTER_ID,
-        game_id=MORTAL_SHELL_2_GAME_ID,
-        game_build=MORTAL_SHELL_2_PILOT_RUNTIME_TARGET["steam_build_id"],
-        capability_id=capability_id,
-        parameters=parameters,
-        viewer_identity_id=(
-            str(viewer_identity_id or "").strip() or f"user-{web_user_id}"
-        ),
-        viewer_display_name=viewer_display_name,
-        hero_points_reserved=reserved,
-        idempotency_key=normalized_request_id,
-        now=current_time,
-        ttl_seconds=60,
-    )
+    try:
+        ticket = build_action_ticket(
+            secret=secret,
+            ticket_id=ticket_id,
+            creator_id=f"user-{int(device['user_id'])}",
+            session_id=f"stream-{session['public_id']}",
+            device_id=normalized_device_id,
+            adapter_id=MORTAL_SHELL_2_ADAPTER_ID,
+            game_id=MORTAL_SHELL_2_GAME_ID,
+            game_build=MORTAL_SHELL_2_PILOT_RUNTIME_TARGET["steam_build_id"],
+            capability_id=capability_id,
+            parameters=parameters,
+            viewer_identity_id=(
+                str(viewer_identity_id or "").strip() or f"user-{web_user_id}"
+            ),
+            viewer_display_name=viewer_display_name,
+            hero_points_reserved=reserved,
+            idempotency_key=normalized_request_id,
+            now=current_time,
+            ttl_seconds=60,
+        )
+    except QuestLinkValidationError as exc:
+        raise QuestLinkServiceError(exc.code, exc.message, 409) from exc
     inserted = db.execute(text(
         "INSERT INTO web_questlink_tickets "
         "(ticket_id, idempotency_key, device_record_id, user_id, session_id, "
-        "capability_id, ticket_json, status, hero_points_reserved, "
+        "capability_id, required_runtime_mode, required_adapter_version, "
+        "required_capability_tier, "
+        "ticket_json, status, hero_points_reserved, "
         "settlement_status, queued_at, delivered_at, expires_at, completed_at) "
         "VALUES (:ticket_id, :idempotency_key, :device_record_id, :user_id, "
-        ":session_id, :capability_id, :ticket_json, 'queued', :reserved, "
+        ":session_id, :capability_id, :runtime_mode, :adapter_version, "
+        ":capability_tier, "
+        ":ticket_json, 'queued', :reserved, "
         "'unreserved', :queued_at, NULL, :expires_at, NULL)"
     ), {
         "ticket_id": ticket_id,
@@ -568,6 +683,9 @@ def queue_stream_hero_point_ticket(
         "user_id": web_user_id,
         "session_id": ticket["session_id"],
         "capability_id": capability_id,
+        "runtime_mode": runtime_mode,
+        "adapter_version": adapter_version,
+        "capability_tier": capability_tier,
         "ticket_json": canonical_json(ticket),
         "reserved": reserved,
         "queued_at": current_time,

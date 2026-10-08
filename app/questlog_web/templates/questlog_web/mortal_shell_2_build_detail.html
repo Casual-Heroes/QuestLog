@@ -64,12 +64,14 @@ function startMs2BuildRun(){
   const error=document.getElementById('ms2-build-run-error');
   const payload=JSON.parse(document.getElementById('ms2-run-payload').textContent);
   button.disabled=true;button.innerHTML='<i class="fas fa-spinner fa-spin mr-2"></i>Starting...';error.classList.add('hidden');
-  csrfFetch('/api/soulslike/session/create/',{method:'POST',body:JSON.stringify(payload)})
+  window.csrfFetch('/api/soulslike/session/create/',{method:'POST',body:JSON.stringify(payload)})
     .then(response=>response.json().then(data=>({ok:response.ok,data})))
     .then(result=>{if(!result.ok||!result.data.ok)throw new Error(result.data.error||'Could not start this run.');window.location.href=result.data.manage_url;})
     .catch(problem=>{error.textContent=problem.message||'Could not start this run.';error.classList.remove('hidden');button.disabled=false;button.innerHTML='<i class="fas fa-play mr-2"></i>Start run';});
 }
-{% if autostart %}startMs2BuildRun();{% endif %}
+{% if autostart %}
+window.addEventListener('DOMContentLoaded',startMs2BuildRun,{once:true});
+{% endif %}
 </script>
 {% endif %}
 {% endblock %}

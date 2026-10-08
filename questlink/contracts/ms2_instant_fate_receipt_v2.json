@@ -1,0 +1,40 @@
+{
+  "schema_version": 2,
+  "contract_id": "questlink.ms2.instant-fate-receipt.v2",
+  "game_id": "mortal_shell_2",
+  "game_build": "25478144",
+  "adapter_id": "questlog.ms2.ue4ss",
+  "adapter_version": "native-last-stand-1",
+  "capability_id": "ms2.instant_fate",
+  "exact_result_fields": [
+    "activation_accepted",
+    "death_event",
+    "death_state_after",
+    "death_state_before",
+    "health_after",
+    "health_before",
+    "is_dead_or_dying",
+    "shell_severed_before"
+  ],
+  "types": {
+    "activation_accepted": "boolean",
+    "death_event": "string",
+    "death_state_after": "boolean",
+    "death_state_before": "boolean",
+    "health_after": "number",
+    "health_before": "number",
+    "is_dead_or_dying": "boolean",
+    "shell_severed_before": "boolean"
+  },
+  "applied_invariants": {
+    "activation_accepted": true,
+    "death_event": "Event.Death.Instant",
+    "death_state_before": false,
+    "death_state_after": true,
+    "is_dead_or_dying": true,
+    "health_before_minimum_exclusive": 0,
+    "health_after_minimum": 0
+  },
+  "settlement_rule": "Settle only outcome=applied and code=ok with every invariant satisfied. Reject the legacy death_started receipt shape.",
+  "legacy_receipt_invalid": ["death_started", "shell_severed_before", "is_dead_or_dying"]
+}

@@ -1,4 +1,5 @@
 {% extends "questlog_web/soulslike_builder.html" %}
+{% load static %}
 {% block title %}{% if is_editing %}Edit {{ snapshot.name }}{% else %}Mortal Shell II Build Planner{% endif %} | QuestLog{% endblock %}
 {% block og_description %}Plan a Mortal Shell II build with the same QuestLog builder used across supported SoulsLike games.{% endblock %}
 
@@ -12,14 +13,15 @@
     #ms2-builder-shell{grid-template-columns:minmax(0,.9fr) minmax(24rem,1.1fr);align-items:start;gap:1rem}
     #ms2-col-equipment{grid-column:1;grid-row:1}
     #ms2-col-summary{grid-column:2;grid-row:1}
-    #ms2-panel-armament:not(.hidden){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto 1fr;column-gap:1rem;row-gap:.5rem;padding:1rem}
-    #ms2-panel-armament>:nth-child(1){grid-column:1;grid-row:1}
-    #ms2-panel-armament>:nth-child(2){grid-column:1;grid-row:2}
-    #ms2-panel-armament>:nth-child(3){grid-column:1;grid-row:3}
-    #ms2-panel-armament>:nth-child(4){grid-column:2;grid-row:1;margin-top:0}
-    #ms2-panel-armament>:nth-child(5){grid-column:2;grid-row:2}
-    #ms2-panel-armament>:nth-child(6){grid-column:2;grid-row:3}
+    #ms2-panel-armament:not(.hidden){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;padding:1rem}
+    #ms2-panel-armament>.ms2-tab-intro{grid-column:1/-1}
   }
+  .ms2-weapon-card{min-width:0;overflow:visible;border:1px solid rgba(63,63,70,.8);border-radius:.625rem;background:rgba(3,3,3,.28)}
+  .ms2-weapon-card-primary{border-color:rgba(146,95,22,.48)}.ms2-weapon-card-sidearm{border-color:rgba(76,29,149,.45)}
+  .ms2-weapon-card-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;border-bottom:1px solid rgba(255,255,255,.06);padding:.7rem .8rem}
+  .ms2-weapon-card-body{padding:.7rem}.ms2-weapon-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:.65rem}
+  .ms2-weapon-stat-head{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:.5rem;color:#71717a;font-size:.5625rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+  @media(max-width:540px){.ms2-weapon-metrics{grid-template-columns:1fr}}
   .ms2-progress{appearance:none;width:100%;height:.375rem;border:0;border-radius:999px;overflow:hidden;background:#262626}
   .ms2-progress::-webkit-progress-bar{background:#262626}.ms2-progress::-webkit-progress-value{background:#b48c3c}.ms2-progress::-moz-progress-bar{background:#b48c3c}
   .ms2-progress-violet::-webkit-progress-value{background:#8b5cf6}.ms2-progress-violet::-moz-progress-bar{background:#8b5cf6}
@@ -39,6 +41,8 @@
 
   <form method="post" id="ms2-builder-form">
     {% csrf_token %}<input type="hidden" name="game" value="mortal_shell_2">{% if build_id %}<input type="hidden" name="build_id" value="{{ build_id }}">{% endif %}
+
+    <div id="ms2-shared-banner" class="sl-panel mb-4 hidden border-cyan-800 px-4 py-3 text-sm text-cyan-100"></div>
 
     <section class="sl-panel mb-4" aria-labelledby="ms2-build-progress-title">
       <div class="sl-panel-title" id="ms2-build-progress-title">Build Progress</div>
@@ -76,14 +80,16 @@
             <section id="ms2-shell-upgrade-section" class="mt-3 hidden border-t border-neutral-800 pt-3"><div class="mb-2 flex items-center justify-between gap-3"><strong id="ms2-shell-point-heading" class="text-xs text-violet-200">Assign Shell Points</strong><span id="ms2-shell-path-count" class="text-[9px] font-bold uppercase tracking-wider text-gray-500">12 paths available</span></div><div id="ms2-shell-upgrade-list" class="grid gap-2 xl:grid-cols-2"></div></section>
           </div>
           <div id="ms2-panel-seal" class="hidden p-3"><div class="grid gap-3 lg:grid-cols-[minmax(15rem,.7fr)_minmax(0,1.3fr)]"><label><span class="block text-[10px] font-black uppercase tracking-wider text-violet-300">Equipped Seal</span><select name="seal_id" id="ms2-seal" class="ms2-field mt-1.5"><option value="">Not equipped</option>{% for seal in builder_data.seals %}<option value="{{ seal.seal_id }}" {% if builder_data.selectedSeal == seal.seal_id %}selected{% endif %}>{{ seal.name }} · {{ seal.ability_name }}</option>{% endfor %}</select><p class="mt-1.5 text-[9px] leading-4 text-gray-500">A Seal is optional and can always be unequipped.</p></label><div id="ms2-seal-detail" class="rounded-lg border border-violet-900/40 bg-violet-950/15 p-3 text-[10px] leading-5 text-gray-300"></div></div></div>
-          <div id="ms2-panel-armament" class="hidden space-y-3 p-2">
-            <div class="rounded-lg border border-sky-900/40 bg-sky-950/15 px-3 py-2 text-[10px] leading-5 text-sky-100/90"><strong class="text-sky-300">Plan upgrades without spending materials.</strong> The +0 to +20 selectors use each weapon’s exact handoff curves for damage, guard, poise, critical, energy, and other enabled stats. Ventrium and Coin are Tarforge costs in-game, but inventory costs are intentionally not required in the builder.</div>
-            <div class="px-1 text-[10px] uppercase tracking-widest text-gray-600"><i class="fas fa-hand-fist mr-1"></i>Primary weapon</div>
-            <div class="overflow-visible rounded-lg border border-dashed border-amber-900/30"><div id="primary-slot" class="sl-equip-slot border-0"><div class="flex h-9 w-7 flex-shrink-0 items-center justify-center rounded bg-neutral-800"><i class="fas fa-gavel text-xs text-gray-600"></i></div><div class="min-w-0 flex-1"><div class="sl-slot-name">Primary</div><select name="primary_weapon_id" id="primary-weapon" class="ms2-equipment-source" data-ms2-combobox-label="Primary weapons" data-ms2-combobox-placeholder="Choose or search weapons…"><option value="">Empty</option>{% for weapon in melee_weapons %}<option value="{{ weapon.source_id }}" {% if snapshot.primary_weapon_id == weapon.source_id %}selected{% endif %}>{{ weapon.name }}</option>{% endfor %}</select></div></div><div class="flex items-center gap-2 border-t border-neutral-700/30 bg-neutral-950/50 px-2 py-1"><i class="fas fa-hammer text-[10px] text-sky-700"></i><label for="primary-level" class="flex-1 text-[10px] uppercase tracking-wider text-gray-500">Upgrade</label><select name="primary_weapon_level" id="primary-level" class="w-20 rounded border border-neutral-700 bg-neutral-900 px-1 py-0.5 text-[11px] text-sky-400 outline-none">{% for level in "012345678901234567890" %}<option value="{{ forloop.counter0 }}" {% if snapshot.primary_weapon_level == forloop.counter0 %}selected{% endif %}>+{{ forloop.counter0 }}</option>{% endfor %}</select></div></div>
-            <div id="primary-metrics" class="grid gap-2 sm:grid-cols-2"></div>
-            <div class="mt-4 px-1 text-[10px] uppercase tracking-widest text-gray-600"><i class="fas fa-crosshairs mr-1"></i>Second weapon</div>
-            <div class="overflow-visible rounded-lg border border-dashed border-neutral-700/40"><div id="sidearm-slot" class="sl-equip-slot border-0"><div class="flex h-9 w-7 flex-shrink-0 items-center justify-center rounded bg-neutral-800"><i class="fas fa-gun text-xs text-gray-600"></i></div><div class="min-w-0 flex-1"><div class="sl-slot-name">Second weapon</div><select name="sidearm_weapon_id" id="sidearm-weapon" class="ms2-equipment-source" data-ms2-combobox-label="Second weapons" data-ms2-combobox-placeholder="Choose or search weapons…"><option value="">Empty</option>{% for weapon in sidearm_weapons %}<option value="{{ weapon.source_id }}" {% if snapshot.sidearm_weapon_id == weapon.source_id %}selected{% endif %}>{{ weapon.name }}</option>{% endfor %}</select></div></div><div class="flex items-center gap-2 border-t border-neutral-700/30 bg-neutral-950/50 px-2 py-1"><i class="fas fa-hammer text-[10px] text-sky-700"></i><label for="sidearm-level" class="flex-1 text-[10px] uppercase tracking-wider text-gray-500">Upgrade</label><select name="sidearm_weapon_level" id="sidearm-level" class="w-20 rounded border border-neutral-700 bg-neutral-900 px-1 py-0.5 text-[11px] text-sky-400 outline-none">{% for level in "012345678901234567890" %}<option value="{{ forloop.counter0 }}" {% if snapshot.sidearm_weapon_level == forloop.counter0 %}selected{% endif %}>+{{ forloop.counter0 }}</option>{% endfor %}</select></div></div>
-            <div id="sidearm-metrics" class="grid gap-2 sm:grid-cols-2"></div>
+          <div id="ms2-panel-armament" class="hidden p-2">
+            <div class="ms2-tab-intro rounded-lg border border-sky-900/40 bg-sky-950/15 px-3 py-2 text-[10px] leading-5 text-sky-100/90"><strong class="text-sky-300">Preview every upgrade level.</strong> Pick a weapon and its +0 to +20 level. The stats shown directly beneath it update for that weapon only.</div>
+            <section class="ms2-weapon-card ms2-weapon-card-primary" aria-labelledby="ms2-primary-weapon-title">
+              <header class="ms2-weapon-card-head"><div><span class="block text-[8px] font-black uppercase tracking-widest text-amber-500">Main hand</span><h3 id="ms2-primary-weapon-title" class="mt-0.5 text-xs font-black text-white"><i class="fas fa-hand-fist mr-1 text-amber-700" aria-hidden="true"></i>Primary weapon</h3></div><span class="rounded-full border border-amber-900/60 bg-amber-950/25 px-2 py-1 text-[8px] font-black uppercase text-amber-300">Melee</span></header>
+              <div class="ms2-weapon-card-body"><div class="overflow-visible rounded-lg border border-dashed border-amber-900/30"><div id="primary-slot" class="sl-equip-slot border-0"><div class="flex h-9 w-7 flex-shrink-0 items-center justify-center rounded bg-neutral-800"><i class="fas fa-gavel text-xs text-gray-600"></i></div><div class="min-w-0 flex-1"><div class="sl-slot-name">Primary</div><select name="primary_weapon_id" id="primary-weapon" class="ms2-equipment-source" data-ms2-combobox-label="Primary weapons" data-ms2-combobox-placeholder="Choose or search weapons…"><option value="">Empty</option>{% for weapon in melee_weapons %}<option value="{{ weapon.source_id }}" {% if snapshot.primary_weapon_id == weapon.source_id %}selected{% endif %}>{{ weapon.name }}</option>{% endfor %}</select></div></div><div class="flex items-center gap-2 border-t border-neutral-700/30 bg-neutral-950/50 px-2 py-1"><i class="fas fa-hammer text-[10px] text-sky-700"></i><label for="primary-level" class="flex-1 text-[10px] uppercase tracking-wider text-gray-500">Upgrade</label><select name="primary_weapon_level" id="primary-level" class="w-20 rounded border border-neutral-700 bg-neutral-900 px-1 py-0.5 text-[11px] text-sky-400 outline-none">{% for level in "012345678901234567890" %}<option value="{{ forloop.counter0 }}" {% if snapshot.primary_weapon_level == forloop.counter0 %}selected{% endif %}>+{{ forloop.counter0 }}</option>{% endfor %}</select></div></div><div id="primary-metrics" class="ms2-weapon-metrics"></div></div>
+            </section>
+            <section class="ms2-weapon-card ms2-weapon-card-sidearm" aria-labelledby="ms2-sidearm-weapon-title">
+              <header class="ms2-weapon-card-head"><div><span class="block text-[8px] font-black uppercase tracking-widest text-violet-500">Second slot</span><h3 id="ms2-sidearm-weapon-title" class="mt-0.5 text-xs font-black text-white"><i class="fas fa-crosshairs mr-1 text-violet-700" aria-hidden="true"></i>Second weapon</h3></div><span class="rounded-full border border-violet-900/60 bg-violet-950/25 px-2 py-1 text-[8px] font-black uppercase text-violet-300">Ranged / support</span></header>
+              <div class="ms2-weapon-card-body"><div class="overflow-visible rounded-lg border border-dashed border-violet-900/40"><div id="sidearm-slot" class="sl-equip-slot border-0"><div class="flex h-9 w-7 flex-shrink-0 items-center justify-center rounded bg-neutral-800"><i class="fas fa-gun text-xs text-gray-600"></i></div><div class="min-w-0 flex-1"><div class="sl-slot-name">Second weapon</div><select name="sidearm_weapon_id" id="sidearm-weapon" class="ms2-equipment-source" data-ms2-combobox-label="Second weapons" data-ms2-combobox-placeholder="Choose or search weapons…"><option value="">Empty</option>{% for weapon in sidearm_weapons %}<option value="{{ weapon.source_id }}" {% if snapshot.sidearm_weapon_id == weapon.source_id %}selected{% endif %}>{{ weapon.name }}</option>{% endfor %}</select></div></div><div class="flex items-center gap-2 border-t border-neutral-700/30 bg-neutral-950/50 px-2 py-1"><i class="fas fa-hammer text-[10px] text-sky-700"></i><label for="sidearm-level" class="flex-1 text-[10px] uppercase tracking-wider text-gray-500">Upgrade</label><select name="sidearm_weapon_level" id="sidearm-level" class="w-20 rounded border border-neutral-700 bg-neutral-900 px-1 py-0.5 text-[11px] text-sky-400 outline-none">{% for level in "012345678901234567890" %}<option value="{{ forloop.counter0 }}" {% if snapshot.sidearm_weapon_level == forloop.counter0 %}selected{% endif %}>+{{ forloop.counter0 }}</option>{% endfor %}</select></div></div><div id="sidearm-metrics" class="ms2-weapon-metrics"></div></div>
+            </section>
           </div>
           <div id="ms2-panel-tarstones" class="hidden p-3">
             <div class="ms2-tab-intro rounded-lg border border-amber-900/40 bg-amber-950/15 px-3 py-2 text-[10px] leading-5 text-amber-100/90"><strong class="block text-xs text-amber-300">Combat · Ability · Infusion</strong>Each weapon has one slot for each Tarstone class. Equipped Tarstones earn experience from slain foes and become eligible for tempering at the Tarforge. Choose the planned tempered rank directly here - this builder does not spend Tarcores, Coin, or inventory materials. Exact XP thresholds and tempering costs are not present in the handoff.</div>
@@ -105,14 +111,28 @@
         <section class="sl-panel">
           <div class="sl-panel-title">Build &amp; Saves</div>
           <div class="space-y-4 p-3">
+            {% if web_user %}
             {% include "questlog_web/partials/builder_saved_builds.html" %}
+            {% else %}
+            <div class="overflow-hidden rounded-lg border border-neutral-800 bg-black/20">
+              <div class="flex items-center justify-between gap-3 border-b border-neutral-800 px-3 py-2"><strong class="text-xs text-gray-300">Private builds on this device</strong><span class="flex gap-3"><button type="button" id="ms2-device-import-button" class="text-[10px] text-gray-400">Restore</button><button type="button" id="ms2-device-export" class="text-[10px] text-amber-300">Download backup</button></span><input id="ms2-device-import" type="file" accept="application/json,.json" class="hidden"></div>
+              <div id="ms2-device-builds" class="max-h-48 space-y-1 overflow-y-auto p-2"><div class="py-3 text-center text-xs text-gray-600">No builds saved on this device yet</div></div>
+            </div>
+            {% endif %}
+            {% include "questlog_web/partials/builder_journey_connection.html" %}
             <label class="block text-[10px] font-bold uppercase tracking-wider text-gray-500">Description<textarea name="description" maxlength="1200" rows="4" placeholder="What is this setup trying to do?" class="ms2-field mt-1.5 resize-y normal-case tracking-normal">{{ snapshot.description|default:'' }}</textarea></label>
-            <label class="flex cursor-pointer items-start gap-2 text-xs text-gray-400"><input type="checkbox" name="is_public" value="1" class="mt-0.5 accent-amber-600" {% if snapshot.is_public %}checked{% endif %}><span><strong class="block text-gray-200">Share With QuestLog</strong><span class="mt-1 block text-[10px] leading-4 text-gray-600">Let other players discover your build and include it in community leaderboards. Private builds are visible only to you.</span></span></label>
+            {% if web_user %}
+            <input type="hidden" name="is_public" value="{% if snapshot.is_public %}1{% else %}0{% endif %}">
+            <div class="rounded-lg border border-neutral-800 bg-black/20 p-3"><strong class="block text-xs text-gray-200">Choose visibility when you save</strong><p class="mt-1 text-[11px] leading-5 text-gray-500">Save privately for only you, or publish the build so other players can discover it on QuestLog. You can make it private again later.</p><div class="mt-3 grid gap-2 sm:grid-cols-2"><button type="submit" name="publish_action" value="private" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-gray-200 hover:border-gray-500"><i class="fas fa-lock mr-1" aria-hidden="true"></i>Save privately</button><button type="submit" name="publish_action" value="publish" class="rounded-lg border border-amber-700 bg-amber-950/30 px-3 py-2 text-xs font-black text-amber-200 hover:border-amber-500"><i class="fas fa-globe mr-1" aria-hidden="true"></i>Save &amp; Publish</button></div></div>
+            {% else %}<input type="hidden" name="is_public" value="0">{% endif %}
+            {% include "questlog_web/partials/unlisted_build_share.html" %}
             <div class="border-t border-neutral-800 pt-3">
+              {% if web_user %}
               <p class="mb-3 text-[10px] leading-5 text-gray-600"><i class="fas fa-clock-rotate-left mr-2 text-cyan-500"></i>Saving a changed setup creates a new revision. The earlier setup stays in history.</p>
               <div class="space-y-2">
-                <button type="submit" class="w-full rounded bg-amber-700 px-4 py-2.5 text-xs font-black text-white transition hover:bg-amber-600"><i class="fas fa-save mr-2"></i>{% if is_editing %}Save new revision{% else %}Save build{% endif %}</button>
+                <p class="text-[11px] leading-5 text-gray-500">Use one of the visibility actions above to save this {% if is_editing %}revision{% else %}build{% endif %}.</p>
               </div>
+              {% else %}<button type="button" id="ms2-device-save-panel" class="w-full rounded bg-amber-700 px-4 py-2.5 text-xs font-black text-white hover:bg-amber-600"><i class="fas fa-hard-drive mr-2"></i>Save privately on this device</button>{% endif %}
             </div>
           </div>
         </section>
@@ -122,6 +142,13 @@
 {{ builder_data|json_script:"ms2-builder-data" }}
 <script nonce="{{ request.csp_nonce }}">
 (function(){
+  document.getElementById('ms2-delete-current-build')?.addEventListener('click',function(){
+    if(!window.confirm('Delete this Mortal Shell II build? This cannot be undone.'))return;
+    csrfFetch('/api/soulslike/mortal-shell-2/builds/{{ build_id|default:0 }}/delete/',{method:'DELETE'})
+      .then(function(response){return response.json().then(function(data){return {ok:response.ok,data:data};});})
+      .then(function(result){if(!result.ok||!result.data.ok)throw new Error(result.data.error||'Delete failed');window.location.assign('/soulslike/my-builds/');})
+      .catch(function(error){window.alert(error.message||'Delete failed');});
+  });
   document.getElementById('ms2-reset-build')?.addEventListener('click',()=>{
     if(!window.confirm('Start a blank Mortal Shell II build? The saved build will not be deleted, but unsaved changes will be lost.'))return;
     window.location.assign('/soulslike/builder/?game=mortal_shell_2');
@@ -386,7 +413,53 @@
   function renderEquippedNeutralDamage(){
     const rows=['primary','sidearm'].map(slot=>{const weapon=weapons.get(document.getElementById(slot+'-weapon').value);if(!weapon)return '';const level=Number(document.getElementById(slot+'-level').value||0);const baseHit=weapon.baseHit;const multiplier=baseHit&&baseHit.levelMultipliers[Math.min(level,baseHit.levelMultipliers.length-1)];const strongest=baseHit&&multiplier!==undefined?(baseHit.components||[]).map(component=>({label:component.label,value:Number(component.baseDamage)*Number(multiplier)+characterStats().baseDamageBonus})).sort((a,b)=>b.value-a.value)[0]:null;return '<article class="grid grid-cols-[1fr_auto] gap-3 p-3"><span class="min-w-0"><small class="block text-[8px] font-black uppercase tracking-wider text-gray-600">'+(slot==='primary'?'Primary weapon':'Second weapon')+'</small><strong class="mt-1 block truncate text-xs text-white">'+escapeHtml(weapon.name)+' · +'+level+'</strong><small class="mt-1 block text-[9px] text-gray-500">'+(strongest?escapeHtml(strongest.label):'No verified hit payload')+'</small></span><span class="text-right"><strong class="block text-lg text-amber-300">'+(strongest?formatNumber(strongest.value):' - ')+'</strong><small class="text-[8px] uppercase text-gray-600">neutral base hit</small></span></article>';}).join('');equippedDamage.innerHTML=rows||'<p class="p-4 text-center text-xs text-gray-600">Choose a Primary weapon to calculate equipped damage.</p>';
   }
-  function renderMetrics(slot){const select=document.getElementById(slot+'-weapon');const levelSelect=document.getElementById(slot+'-level');const weapon=weapons.get(select.value);if(!weapon)levelSelect.value='0';levelSelect.disabled=!weapon;const level=Math.max(0,Math.min(20,Number(levelSelect.value||0)));const target=document.getElementById(slot+'-metrics');target.replaceChildren();document.getElementById(slot+'-slot').classList.toggle('filled',Boolean(weapon));document.getElementById('ms2-'+slot+'-bar').value=weapon?percent(level):0;text('ms2-'+slot+'-status',weapon?'+'+level:'Open');if(weapon){const baseHit=weapon.baseHit;const multiplier=baseHit&&baseHit.levelMultipliers[Math.min(level,baseHit.levelMultipliers.length-1)];if(baseHit&&multiplier!==undefined)baseHit.components.forEach(component=>{const card=document.createElement('div');card.className='rounded border border-cyan-900/50 bg-cyan-950/10 p-2.5';card.innerHTML='<div class="flex items-center justify-between gap-2"><span class="text-[9px] font-black uppercase tracking-wider text-cyan-600">Neutral base hit</span><strong class="text-xs text-cyan-200">'+formatNumber(Number(component.baseDamage)*Number(multiplier)+characterStats().baseDamageBonus)+'</strong></div><p class="mt-1.5 text-[9px] text-gray-600">'+escapeHtml(component.label)+' · includes Harbinger Base Damage · before target defenses</p>';target.append(card);});weapon.metrics.forEach(metric=>{if(!metric.levels.length)return;const current=metric.levels[Math.min(level,metric.levels.length-1)];const start=metric.levels[0];const gain=typeof start==='number'&&start!==0?((current/start-1)*100):null;const card=document.createElement('div');card.className='rounded border border-neutral-800 bg-black/30 p-2.5';const top=document.createElement('div');top.className='flex items-center justify-between gap-2';const label=document.createElement('span');label.className='text-[9px] font-black uppercase tracking-wider text-gray-600';label.textContent=metric.label;const value=document.createElement('strong');value.className='text-xs text-white';value.textContent=metric.mode==='percent_of_base'?Number(current).toFixed(0)+'% of base cost':Number(current).toFixed(3)+'×';const bar=document.createElement('progress');bar.className='ms2-progress mt-2 block';bar.max=100;bar.value=percent(level);bar.setAttribute('aria-label',metric.label+' upgrade progress');const note=document.createElement('p');note.className='mt-1.5 text-[9px] text-gray-600';note.textContent=gain===null?'Level '+level:(gain>=0?'+':'')+gain.toFixed(1)+'% from +0';top.append(label,value);card.append(top,bar,note);target.append(card);});}renderWeaponTarstones(slot);text('summary-'+slot,weapon?weapon.name+' · +'+level:'Not chosen');renderCalculationSummary();renderEquippedNeutralDamage();updateTarstones();}
+  function renderMetrics(slot){
+    const select=document.getElementById(slot+'-weapon');
+    const levelSelect=document.getElementById(slot+'-level');
+    const weapon=weapons.get(select.value);
+    if(!weapon)levelSelect.value='0';
+    levelSelect.disabled=!weapon;
+    const level=Math.max(0,Math.min(20,Number(levelSelect.value||0)));
+    const target=document.getElementById(slot+'-metrics');
+    target.replaceChildren();
+    document.getElementById(slot+'-slot').classList.toggle('filled',Boolean(weapon));
+    document.getElementById('ms2-'+slot+'-bar').value=weapon?percent(level):0;
+    text('ms2-'+slot+'-status',weapon?'+'+level:'Open');
+    if(!weapon){
+      const empty=document.createElement('p');
+      empty.className='col-span-full rounded border border-dashed border-neutral-800 px-3 py-4 text-center text-[10px] text-gray-600';
+      empty.textContent=slot==='primary'?'Choose a primary weapon to see its stats.':'Choose a second weapon to see its stats.';
+      target.append(empty);
+    }else{
+      const heading=document.createElement('div');
+      heading.className='ms2-weapon-stat-head';
+      const title=document.createElement('span');title.textContent='Stats for '+weapon.name;
+      const badge=document.createElement('strong');badge.className=slot==='primary'?'text-amber-300':'text-violet-300';badge.textContent='+'+level;
+      heading.append(title,badge);target.append(heading);
+      const baseHit=weapon.baseHit;
+      const multiplier=baseHit&&baseHit.levelMultipliers[Math.min(level,baseHit.levelMultipliers.length-1)];
+      if(baseHit&&multiplier!==undefined)baseHit.components.forEach(component=>{
+        const card=document.createElement('div');card.className='rounded border border-cyan-900/50 bg-cyan-950/10 p-2.5';
+        const top=document.createElement('div');top.className='flex items-start justify-between gap-2';
+        const label=document.createElement('span');label.className='text-[9px] font-black uppercase leading-4 tracking-wider text-cyan-500';label.textContent=component.label;
+        const value=document.createElement('strong');value.className='shrink-0 text-sm text-cyan-200';value.textContent=formatNumber(Number(component.baseDamage)*Number(multiplier)+characterStats().baseDamageBonus);
+        const note=document.createElement('p');note.className='mt-1.5 text-[9px] leading-4 text-gray-500';note.textContent='Neutral base hit · before target defenses'+(characterStats().baseDamageBonus?' · Harbinger bonus included':'');
+        top.append(label,value);card.append(top,note);target.append(card);
+      });
+      weapon.metrics.forEach(metric=>{
+        if(!metric.levels.length)return;
+        const current=metric.levels[Math.min(level,metric.levels.length-1)];const start=metric.levels[0];const gain=typeof start==='number'&&start!==0?((current/start-1)*100):null;
+        const card=document.createElement('div');card.className='rounded border border-neutral-800 bg-black/30 p-2.5';
+        const top=document.createElement('div');top.className='flex items-center justify-between gap-2';
+        const label=document.createElement('span');label.className='text-[9px] font-black uppercase tracking-wider text-gray-500';label.textContent=metric.label;
+        const value=document.createElement('strong');value.className='text-xs text-white';value.textContent=metric.mode==='percent_of_base'?Number(current).toFixed(0)+'% of base cost':Number(current).toFixed(3)+'×';
+        const bar=document.createElement('progress');bar.className='ms2-progress mt-2 block';bar.max=100;bar.value=percent(level);bar.setAttribute('aria-label',metric.label+' upgrade progress');
+        const note=document.createElement('p');note.className='mt-1.5 text-[9px] text-gray-600';note.textContent=gain===null?'At +'+level:(gain>=0?'+':'')+gain.toFixed(1)+'% from +0';
+        top.append(label,value);card.append(top,bar,note);target.append(card);
+      });
+    }
+    renderWeaponTarstones(slot);text('summary-'+slot,weapon?weapon.name+' · +'+level:'Not chosen');renderCalculationSummary();renderEquippedNeutralDamage();updateTarstones();
+  }
   function renderShell(){
     const select=document.getElementById('ms2-shell');const shell=shells.get(select.value);const chosen=Boolean(shell);const profile=document.getElementById('ms2-shell-profile');
     text('summary-shell',select.options[select.selectedIndex].text);text('ms2-shell-status',chosen?'Set':'Open');document.getElementById('ms2-shell-bar').value=chosen?100:0;profile.classList.toggle('hidden',!chosen);const hasProgression=Boolean(shell&&shell.progressionSupported);document.getElementById('ms2-shell-bond').classList.toggle('hidden',!chosen||!hasProgression);bondTierSelect.closest('label').classList.toggle('hidden',Boolean(shell&&!hasProgression));characterLevelInput.disabled=!hasProgression;if(shell&&!hasProgression){bondTierSelect.value='0';characterLevelInput.value='1';}
@@ -422,6 +495,54 @@
   let previousBondTier=selectedBondTier();
   bondTierSelect.addEventListener('change',()=>{const shell=shells.get(document.getElementById('ms2-shell').value);const required=requiredBondTier(shell);const error=document.getElementById('ms2-shell-upgrade-error');if(selectedBondTier()<required){bondTierSelect.value=String(previousBondTier);error.textContent='Your selected abilities require Bond Tier '+['','I','II','III','IV'][required]+'. Remove them before lowering the Bond Tier.';error.classList.remove('hidden');return;}previousBondTier=selectedBondTier();renderedShellUpgradeId='';syncShellUpgradePanels(shell);renderCalculationSummary();});
   characterLevelInput.addEventListener('input',()=>{renderShell();queueInlineMatchup();});document.getElementById('ms2-temporary-leech-stacks').addEventListener('input',()=>{renderShell();queueInlineMatchup();});document.getElementById('ms2-shell').addEventListener('change',renderShell);renderPermanentPickups();renderShell();renderSupportTarstones();updateTarstones();if(bossSelect.value)queueInlineMatchup();form.addEventListener('reset',()=>window.setTimeout(()=>{shellUpgradeDraft={...initialShellUpgradeLevels};bondTierSelect.value=String(initialBondTier);characterLevelInput.value=String(initialCharacterLevel);document.getElementById('ms2-temporary-leech-stacks').value='0';previousBondTier=initialBondTier;renderedShellUpgradeId='';tarstoneDraft.primary=[...(data.selectedTarstones.primary||[])];tarstoneDraft.sidearm=[...(data.selectedTarstones.sidearm||[])];tarstoneDraft.support=[...(data.selectedTarstones.support||[])];permanentPickupState=JSON.parse(JSON.stringify(initialPermanentPickupState));renderPermanentPickups();renderSeal();renderShell();renderMetrics('primary');renderMetrics('sidearm');renderSupportTarstones();updateTarstones();enhancedEquipmentSelects.forEach(api=>api.sync());},0));
+
+  let activeDeviceBuildId=null;
+  function devicePayload(){
+    const values={};
+    new FormData(form).forEach((value,key)=>{
+      if(['csrfmiddlewaretoken','build_id','boss'].includes(key))return;
+      if(!values[key])values[key]=[];
+      values[key].push(String(value));
+    });
+    values.is_public=['0'];
+    return values;
+  }
+  function renderDeviceBuilds(){
+    const host=document.getElementById('ms2-device-builds');
+    const vault=window.QuestLogDeviceBuildVault;
+    if(!host||!vault)return;
+    const records=vault.list('mortal_shell_2');
+    host.replaceChildren();
+    if(!records.length){const empty=document.createElement('div');empty.className='py-3 text-center text-xs text-gray-600';empty.textContent='No builds saved on this device yet';host.append(empty);return;}
+    records.forEach(record=>{const row=document.createElement('div');row.className='flex items-center justify-between gap-2 rounded px-2 py-1.5 hover:bg-white/5';const load=document.createElement('button');load.type='button';load.className='min-w-0 flex-1 text-left';load.innerHTML='<span class="block truncate text-xs font-medium text-gray-200"></span><span class="block text-[10px] text-gray-500">Private on this device</span>';load.querySelector('span').textContent=record.name;load.addEventListener('click',()=>loadDeviceBuild(record));const remove=document.createElement('button');remove.type='button';remove.className='px-1 text-xs text-gray-600 hover:text-red-400';remove.innerHTML='<i class="fas fa-trash"></i>';remove.setAttribute('aria-label','Delete '+record.name);remove.addEventListener('click',()=>{if(window.confirm('Delete "'+record.name+'" from this device?')){vault.remove(record.id,'mortal_shell_2');if(activeDeviceBuildId===record.id)activeDeviceBuildId=null;renderDeviceBuilds();}});row.append(load,remove);host.append(row);});
+  }
+  function applyDeviceValues(values){
+    Object.entries(values||{}).forEach(([name,saved])=>{
+      const fields=Array.from(form.elements).filter(field=>field.name===name);
+      fields.forEach((field,index)=>{const choices=Array.isArray(saved)?saved:[saved];if(field.type==='checkbox'||field.type==='radio')field.checked=choices.includes(field.value);else if(choices[index]!==undefined)field.value=choices[index];field.dispatchEvent(new Event('change',{bubbles:true}));});
+    });
+    enhancedEquipmentSelects.forEach(api=>api.sync());
+  }
+  function loadDeviceBuild(record){activeDeviceBuildId=record.id;applyDeviceValues(record.snapshot);window.setTimeout(()=>applyDeviceValues(record.snapshot),0);}
+  function saveDeviceBuild(){try{if(!window.QuestLogDeviceBuildVault)throw new Error('Private device storage is unavailable. Refresh the page and try again.');const payload=devicePayload();const name=(payload.name||[])[0]||'Untitled Build';const record=window.QuestLogDeviceBuildVault.save('mortal_shell_2',name,payload,payload,activeDeviceBuildId);activeDeviceBuildId=record.id;renderDeviceBuilds();window.alert('Build saved privately on this device.');}catch(error){window.alert(error.message||'This build could not be saved on this device.');}}
+  document.getElementById('ms2-device-save')?.addEventListener('click',saveDeviceBuild);
+  document.getElementById('ms2-device-save-panel')?.addEventListener('click',saveDeviceBuild);
+  document.getElementById('ms2-device-export')?.addEventListener('click',()=>window.QuestLogDeviceBuildVault?.exportFile('mortal_shell_2'));
+  document.getElementById('ms2-device-import-button')?.addEventListener('click',()=>document.getElementById('ms2-device-import')?.click());
+  document.getElementById('ms2-device-import')?.addEventListener('change',async event=>{try{const count=await window.QuestLogDeviceBuildVault.importFile(event.target.files?.[0]);renderDeviceBuilds();window.alert(count+' private build'+(count===1?'':'s')+' restored.');}catch(error){window.alert(error.message||'Backup restore failed.');}finally{event.target.value='';}});
+  document.getElementById('unlisted-share-create')?.addEventListener('click',()=>{try{const snapshot=devicePayload();const link=window.QuestLogBuildShare.createLink('mortal_shell_2',document.getElementById('unlisted-share-creator').value,snapshot,'{{ integration.steam_build_id|escapejs }}');document.getElementById('unlisted-share-url').value=link;document.getElementById('unlisted-share-result').classList.remove('hidden');}catch(error){window.alert(error.message||'The share link could not be created.');}});
+  document.getElementById('unlisted-share-copy')?.addEventListener('click',()=>{const output=document.getElementById('unlisted-share-url');if(!output?.value)return;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(output.value).catch(()=>{output.select();document.execCommand('copy');});else{output.select();document.execCommand('copy');}});
+  let shared=null;
+  try{
+    shared=window.QuestLogBuildShare?.readLink(window.location.href)||null;
+    if(shared){
+      const banner=document.getElementById('ms2-shared-banner');
+      if(shared.game!=='mortal_shell_2'){banner.textContent='The shared build does not match Mortal Shell II.';banner.classList.remove('hidden');}
+      else{applyDeviceValues(shared.build);window.setTimeout(()=>applyDeviceValues(shared.build),0);Array.from(form.elements).forEach(field=>field.disabled=true);banner.replaceChildren();const label=document.createElement('span');label.textContent='Viewing '+((shared.build.name||[])[0]||'Shared build')+(shared.creator?' by '+shared.creator:'')+' · data '+shared.dataVersion;const copy=document.createElement('button');copy.type='button';copy.className='ml-3 rounded bg-cyan-800 px-3 py-1.5 text-xs font-bold text-white';copy.textContent='Copy to this device';copy.addEventListener('click',()=>{try{const name=(shared.build.name||[])[0]||'Shared build';const record=window.QuestLogDeviceBuildVault.save('mortal_shell_2',name,shared.build,shared.build);window.location.assign('/soulslike/builder/?game=mortal_shell_2&device_build='+encodeURIComponent(record.id));}catch(error){window.alert(error.message);}});banner.append(label,copy);banner.classList.remove('hidden');}
+    }
+  }catch(error){const banner=document.getElementById('ms2-shared-banner');banner.textContent=error.message;banner.classList.remove('hidden');}
+  if(!shared){const deviceId=new URLSearchParams(window.location.search).get('device_build');const record=deviceId?window.QuestLogDeviceBuildVault?.get(deviceId,'mortal_shell_2'):null;if(record)loadDeviceBuild(record);}
+  {% if not web_user %}renderDeviceBuilds();{% endif %}
 })();
 </script>
 {% endblock %}
