@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "build": "1.0.0.2976",
+  "id_policy": "Preserve integer IDs; localization IDs must not pass through JavaScript Number.",
+  "authoritative": {
+    "identity": [
+      "key",
+      "string_key"
+    ],
+    "classification": "equip_type_info joined to live equiptypeinfo",
+    "enhancement": "stats_by_tier and source_path",
+    "stores": "normalized/store-stock-2976.jsonl: all decoded stores and polymorphic stock rows",
+    "text": "English strings are embedded in normalized domain records; standalone localization feeds are excluded",
+    "media": "item-icon-manifest.jsonl SHA-256 fields"
+  },
+  "null_policy": "Null means absent or not validated; it must not be coerced to zero.",
+  "opaque_policy": "prefix_only records have verified identity/classification but no claim of decoded deep fields.",
+  "formula_policy": {
+    "profile": "verified_totals_only_no_community_estimates",
+    "contract": "site/verified-builder-calculation-contract.json",
+    "verified": [
+      "enhancement tier selection",
+      "refinement recipe and material foreign-key joins",
+      "status progression Q40.24 decode",
+      "DDD and DPV display = raw / 1000",
+      "per-level stats display raw level",
+      "flat socket Attack adds after conversion",
+      "flat DDD active-weapon changes aggregate one-for-one",
+      "AttackSpeedRate active-weapon levels aggregate one-for-one",
+      "Spirit consumption = abs(raw) / 1000 for stat 1000027"
+    ],
+    "raw_only": [
+      "conditional or percentage buffs",
+      "cooldown values",
+      "non-Spirit resource values"
+    ],
+    "out_of_scope": [
+      "community estimate formulas",
+      "accessory doubling unless independently verified",
+      "motion or skill damage coefficients",
+      "critical chance and critical combat simulation",
+      "damage after defense",
+      "DPS",
+      "enemy matchup damage",
+      "status proc simulation"
+    ]
+  },
+  "research_policy": "Runtime combat traces, action charts, enemy combat profiles and standalone localization are excluded from this catalog/loadout release."
+}

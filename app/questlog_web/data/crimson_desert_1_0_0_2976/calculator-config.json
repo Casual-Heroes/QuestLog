@@ -1,0 +1,39 @@
+{
+  "schema_version": 2,
+  "status": "partially_validated",
+  "raw_unit": "change_mb",
+  "display_formulas": {
+    "DDD_flat": "raw_change_mb / 1000",
+    "DPV_flat": "raw_change_mb / 1000",
+    "per_level": "raw_change_mb"
+  },
+  "resource_formulas": {
+    "Spirit_consumption": "abs(raw_value) / 1000 when stat_id=1000027 and raw_value<0"
+  },
+  "aggregation_formula": {
+    "flat_socket_bonus": "add to converted item display value",
+    "DDD_active_weapon_swap": "sheet DDD changes one-for-one with converted active-weapon DDD while the rest of the loadout is unchanged",
+    "AttackSpeedRate_active_weapon_swap": "sheet level changes one-for-one with active-weapon level while the rest of the loadout is unchanged",
+    "scope": "validated by Hwando Attack 18 + socket Attack 1 = 19 and consecutive Rake 8 -> sheet 16 / Crude Club 11 -> sheet 19 swaps"
+  },
+  "proven_operations": {
+    "enhancement": "select the tier's stored value; it is not an increment",
+    "status_progression": "decode rate-stat level values as uint64 / 2^24"
+  },
+  "candidate_operations": {
+    "item_cooldown": "raw value appears to be milliseconds",
+    "non_Spirit_skill_resource_cost": "signed raw value may use milli-units"
+  },
+  "safe_operations": [
+    "select the exact enhancement tier",
+    "join stat_id to live statusinfo",
+    "sum converted flat DDD contributions for loadouts covered by additive stat sources",
+    "sum AttackSpeedRate levels for loadouts covered by additive stat sources"
+  ],
+  "prohibited_until_validated": [
+    "apply unknown conditional or percentage buffs to a loadout total",
+    "calculate damage after target defense",
+    "claim cooldown, non-Spirit resource, critical probability, DPS, or status-effect formulas"
+  ],
+  "source": "0008/gamedata/iteminfo + statusinfo"
+}

@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "product": "Crimson Desert",
+  "build": "1.0.0.2976",
+  "from_build": "1.0.0.2760",
+  "artifacts": [
+    {
+      "path": "normalized/items.jsonl",
+      "bytes": 36335620,
+      "sha256": "9f1f4e05aa48c298f27c0e136082d085f8e92f3a532a08df98717c77ba0cfcc5",
+      "records": 6816
+    },
+    {
+      "path": "normalized/equipment.jsonl",
+      "bytes": 17864580,
+      "sha256": "c1864474b81a81dfddaf4245a6afacec37360b13303c138f6c02a0a789dbf23b",
+      "records": 3157
+    },
+    {
+      "path": "normalized/weapons.jsonl",
+      "bytes": 2530537,
+      "sha256": "54ea2f1b632e7c9485bfda7fb65e4ac6e49d5470795cde40d80afb534043228a",
+      "records": 575
+    },
+    {
+      "path": "normalized/armor.jsonl",
+      "bytes": 13360216,
+      "sha256": "2b929d0013713dc53037d55d58c709df269f9dbebd2807bbd1b5c564de759342",
+      "records": 2224
+    },
+    {
+      "path": "normalized/accessories.jsonl",
+      "bytes": 739371,
+      "sha256": "a5da717dc9ff1048e2c364d243000e9a4d15357e33370e8ba3278d0e858d410c",
+      "records": 99
+    },
+    {
+      "path": "normalized/consumables.jsonl",
+      "bytes": 13386537,
+      "sha256": "34422654ff31af3b214ec6c6b92dc5bb8868877b887ba9d7a7190373baf6bed5",
+      "records": 2500
+    },
+    {
+      "path": "normalized/materials.jsonl",
+      "bytes": 5426528,
+      "sha256": "616d7569930fab5ade7cb6fe64928bb893ce9fbe42e0b4cdc793313ffda0e22b",
+      "records": 1159
+    },
+    {
+      "path": "normalized/tools.jsonl",
+      "bytes": 233510,
+      "sha256": "895a191765e1fadb12150e610f75d981f93e439b043368dbf59551033bbfc17e",
+      "records": 37
+    },
+    {
+      "path": "normalized/skills.jsonl",
+      "bytes": 6475019,
+      "sha256": "cff51467c2a4e812c838c59e29663ecaf5b175bc4d5e063d655da27cb11f309d",
+      "records": 2069
+    },
+    {
+      "path": "normalized/buffs.jsonl",
+      "bytes": 1682055,
+      "sha256": "acbec1c577f652fbb85204d8a56e5e54bf78cad3f4b7437808f17f97a9b5a2d8",
+      "records": 292
+    },
+    {
+      "path": "normalized/calculation-inputs.jsonl",
+      "bytes": 9248636,
+      "sha256": "ca8391e2df49e6b472b460aee4b4a35425988f0cec32b250d1084834d1270991",
+      "records": 20593
+    },
+    {
+      "path": "normalized/skill-calculation-inputs.jsonl",
+      "bytes": 104592,
+      "sha256": "aac69608570856a4e6fe8f0f33e774e55582697abcf061f96c022e956e1c1616",
+      "records": 398
+    },
+    {
+      "path": "normalized/status-progression.jsonl",
+      "bytes": 1356,
+      "sha256": "3f45006b547f7d7d1af1806ba06a666e3f67ba7b10ba9ef0181d6356c58f7a19",
+      "records": 4
+    },
+    {
+      "path": "normalized/characters.jsonl",
+      "bytes": 6508264,
+      "sha256": "8ad51421e6ff6e6e86a7a7f3383e2d714e877233ea22cf3479350847f38b17ce",
+      "records": 7250
+    },
+    {
+      "path": "normalized/equipment-slots.jsonl",
+      "bytes": 20888,
+      "sha256": "864be14d722c84be7b92626186d375b17c05dbf266664dacaf2a2da078d65eaa",
+      "records": 17
+    },
+    {
+      "path": "normalized/drop-sets.jsonl",
+      "bytes": 11404596,
+      "sha256": "905fcdda5d29f50e3a05e20443d2abd05e10ed06c53671827fcc2a44831aed63",
+      "records": 14725
+    },
+    {
+      "path": "normalized/special-drop-rewards.jsonl",
+      "bytes": 8146,
+      "sha256": "50ff972774f74d7ee0857db720ccbc96de6afa1256be92b06718f5add1923c6e",
+      "records": 22
+    },
+    {
+      "path": "normalized/multi-change-materials.jsonl",
+      "bytes": 7915790,
+      "sha256": "730c5c4918373356b88fe5e6f8f16d8428beb011f337f93fc8508d4544b2a185",
+      "records": 18516
+    },
+    {
+      "path": "normalized/refinement-recipes.jsonl",
+      "bytes": 7207058,
+      "sha256": "31a8c8b36a2668f145e35beca1bc5a587430e84f20e58348f54420e8dd987594",
+      "records": 12469
+    },
+    {
+      "path": "normalized/stores.jsonl",
+      "bytes": 8495289,
+      "sha256": "75d0b73fcf8ad3f2feac77a467082ca276dc4f6b3351faa4fe01eeb004d8a2c4",
+      "records": 436
+    },
+    {
+      "path": "normalized/store-stock-2976.jsonl",
+      "bytes": 8417976,
+      "sha256": "810c8153bc17152ce3024e1a61829327692b21f0a4e49f2207dd770bcfd7ce99",
+      "records": 436
+    },
+    {
+      "path": "normalized/status-groups.jsonl",
+      "bytes": 15439,
+      "sha256": "9e06a2683607a7a2b0ea0deb17c668a0665690eaf476d9bcd85b5434c509f93f",
+      "records": 8
+    },
+    {
+      "path": "normalized/status-slot-map.json",
+      "bytes": 1022,
+      "sha256": "bb5954e23dacf529cf339858dc5bc46f38d17e0c884aab95c74b0a1ec92539af",
+      "records": null
+    },
+    {
+      "path": "normalized/domain-extraction-report.json",
+      "bytes": 2797,
+      "sha256": "8a0da9cec670dc3585f0b12b27d501e5941190051b6197ee0862038a280d250d",
+      "records": null
+    },
+    {
+      "path": "normalized/calculator-config.json",
+      "bytes": 1834,
+      "sha256": "92a0ab8e02b1f24297741435544d5e1b15230db2217d70379c37bc32d9d8728f",
+      "records": null
+    },
+    {
+      "path": "normalized/equipment-classification-audit.json",
+      "bytes": 168,
+      "sha256": "443f8a5cc2223c12c85ca91faf442f16617965f7b2704cda3ac9cd072472515d",
+      "records": null
+    },
+    {
+      "path": "normalized/normalization-report.json",
+      "bytes": 23674,
+      "sha256": "fd2de7d55ccce0b964cc0415f231442c7208aeeb8f0ab176f559d09f64027dea",
+      "records": null
+    },
+    {
+      "path": "site/builder-equipment.jsonl",
+      "bytes": 23393717,
+      "sha256": "0417e39a61801e465a5e41caf3008e6926cae589236dc0511ab3860682972f56",
+      "records": 3157
+    },
+    {
+      "path": "site/builder-candidates.jsonl",
+      "bytes": 22504854,
+      "sha256": "0871f5e1e97ac90e2c24f6b9143357558634352922b70e9c74a7d1d9ccbfe6e1",
+      "records": 2696
+    },
+    {
+      "path": "site/catalog-audit.json",
+      "bytes": 913,
+      "sha256": "04e3920c48a5a35022290882bd43a5682993c21a0761436cf2d0313dedae831a",
+      "records": null
+    },
+    {
+      "path": "site/release-readiness.json",
+      "bytes": 1185,
+      "sha256": "a4160bbf49b5ddfc947938f68542e8a7c926d6d708b6fda18daa6082d48c3f22",
+      "records": null
+    },
+    {
+      "path": "site/verified-builder-calculation-contract.json",
+      "bytes": 2655,
+      "sha256": "919538b0eaf3b533dacbecfaee29e0901438c976a13ffc9e62281d90ffba8a40",
+      "records": null
+    },
+    {
+      "path": "site/remaining-gates.json",
+      "bytes": 1560,
+      "sha256": "b184b4097b2ae1036a98f61e00e29bdda2ac3607e159ab0a34c3f331962c1662",
+      "records": null
+    },
+    {
+      "path": "media/item-icon-manifest.jsonl",
+      "bytes": 5263678,
+      "sha256": "cc898a315d28383918b25585dd4c2a645f9e296389bc02f57ee24818021c160e",
+      "records": 4603
+    },
+    {
+      "path": "media/media-report.json",
+      "bytes": 374,
+      "sha256": "4dce217e826ad6d48b3534b8ecb0099314fde7294314fd1d49a2ba121d235fcf",
+      "records": null
+    },
+    {
+      "path": "crimson-desert-probe.json",
+      "bytes": 9462,
+      "sha256": "ac9df790ccf14c05e826d291e72857fb8d258886e50d131381d18edd8ffdb904",
+      "records": null
+    },
+    {
+      "path": "build-delta-2760-to-2976.json",
+      "bytes": 40723,
+      "sha256": "658f089a57004bdc365f7cb4f5a98a33e0a1f8e96dc8aa64f56a8f5ae0b19c67",
+      "records": null
+    },
+    {
+      "path": "offline-mechanics-audit.json",
+      "bytes": 8775,
+      "sha256": "479e14df3eb9b8b504906cf1ff4b3dc240c2ce4ecba3f26b3bb304980b8046d9",
+      "records": null
+    },
+    {
+      "path": "english-carry-forward-report.json",
+      "bytes": 1839,
+      "sha256": "c8fb8c4c71b80168d6bb987f8ef20d5beb4e70db7bf39a683d2321c8bbed6632",
+      "records": null
+    }
+  ],
+  "artifact_count": 39,
+  "total_bytes": 208641233,
+  "status": "site_ingest_ready_catalog_and_loadout_scope"
+}

@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "product": "Crimson Desert",
+  "build": "1.0.0.2976",
+  "source_archive": "CrimsonDesert-Catalog-Builder-English-1.0.0.2976.zip",
+  "source_manifest_status": "site_ingest_ready_catalog_and_loadout_scope",
+  "publication_profile": "verified_totals_only_no_community_estimates",
+  "equipment_schema": "source structured records preserved",
+  "outputs": {
+    "builder-candidates.jsonl": {
+      "records": 2696,
+      "sha256": "0871f5e1e97ac90e2c24f6b9143357558634352922b70e9c74a7d1d9ccbfe6e1"
+    },
+    "normalized/consumables.jsonl": {
+      "records": 2500,
+      "sha256": "d04d3c51f197bd331c1a7a0cca1e40f31186deae4abe35dc79cba83855ac541f"
+    },
+    "normalized/materials.jsonl": {
+      "records": 1159,
+      "sha256": "b1f9635b4d6189144b021b4f82f5028347ef6eff411d74b7c657308a9240b66d"
+    },
+    "normalized/tools.jsonl": {
+      "records": 37,
+      "sha256": "6f27443716fd69b89cac9d25f5c5d6ddae4750f1655d9a50eed6776162824c09"
+    },
+    "item-icon-manifest.jsonl": {
+      "records": 4603,
+      "sha256": "ce1e66e19f24a52319ffd8c24b8b6ddb45c3029c24bb6b5035652becb4a254a2"
+    },
+    "release-readiness.json": {
+      "sha256": "a4160bbf49b5ddfc947938f68542e8a7c926d6d708b6fda18daa6082d48c3f22"
+    },
+    "ingest-contract.json": {
+      "sha256": "4757a08124517556f0082d7686dab28c666a09985b4c43f25b5e8105e7a8931c"
+    },
+    "verified-builder-calculation-contract.json": {
+      "sha256": "919538b0eaf3b533dacbecfaee29e0901438c976a13ffc9e62281d90ffba8a40"
+    },
+    "catalog-audit.json": {
+      "sha256": "04e3920c48a5a35022290882bd43a5682993c21a0761436cf2d0313dedae831a"
+    },
+    "remaining-gates.json": {
+      "sha256": "b184b4097b2ae1036a98f61e00e29bdda2ac3607e159ab0a34c3f331962c1662"
+    },
+    "site-manifest.json": {
+      "sha256": "bedf56ded02681a180cd8afc6fb2d1e6630bd2da54842c85202a7147b0e94d67"
+    },
+    "build-delta-2760-to-2976.json": {
+      "sha256": "658f089a57004bdc365f7cb4f5a98a33e0a1f8e96dc8aa64f56a8f5ae0b19c67"
+    },
+    "calculator-config.json": {
+      "sha256": "92a0ab8e02b1f24297741435544d5e1b15230db2217d70379c37bc32d9d8728f"
+    },
+    "domain-extraction-report.json": {
+      "sha256": "8a0da9cec670dc3585f0b12b27d501e5941190051b6197ee0862038a280d250d"
+    }
+  },
+  "reused_icons": {
+    "unique_files": 4584,
+    "manifest_references": 4601,
+    "static_root": "/srv/ch-webserver/app/questlog_web/static/questlog_web/crimson_desert/1_0_0_2760",
+    "validation": "all SHA-256 checks passed"
+  }
+}

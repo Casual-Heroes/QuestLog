@@ -1,8 +1,8 @@
 """Version-pinned Crimson Desert catalog adapter.
 
-The 1.0.0.2760 handoff contains publication-ready catalog identity,
-classification, enhancement tiers, and item icons. Runtime combat formulae are
-still gated by the handoff, so this module never derives damage or defense.
+The 1.0.0.2976 handoff verifies catalog identity, classification, enhancement
+tier selection, additive display stats, acquisition data, and item icons.
+Combat damage, DPS, and enemy matchups remain explicitly out of scope.
 """
 
 from functools import lru_cache
@@ -13,15 +13,17 @@ from pathlib import Path
 import re
 
 
-BUILD = "1.0.0.2760"
-DATA_ROOT = Path(__file__).resolve().parent / "data" / "crimson_desert_1_0_0_2760"
+# Build 2976's 4,584 unique WebP files are byte-identical to the already
+# deployed media set, so only the versioned data feed changes.
+BUILD = "1.0.0.2976"
+DATA_ROOT = Path(__file__).resolve().parent / "data" / "crimson_desert_1_0_0_2976"
 STATIC_ROOT = (
     Path(__file__).resolve().parent
     / "static" / "questlog_web" / "crimson_desert" / "1_0_0_2760"
 )
 STATIC_URL = "/static/questlog_web/crimson_desert/1_0_0_2760/"
-EXPECTED_CANDIDATE_SHA256 = "42762c074d61d9320094c69c29cd477c617832d5ebf177a47fe58ca9f60286ee"
-EXPECTED_ICON_MANIFEST_SHA256 = "da69c51b3fc13565b399ed39d37f8cb3ddcecbbeccdfe95784742e2ec69475ab"
+EXPECTED_CANDIDATE_SHA256 = "0871f5e1e97ac90e2c24f6b9143357558634352922b70e9c74a7d1d9ccbfe6e1"
+EXPECTED_ICON_MANIFEST_SHA256 = "ce1e66e19f24a52319ffd8c24b8b6ddb45c3029c24bb6b5035652becb4a254a2"
 
 EQUIPMENT_CATEGORY_CLASSES = {
     "weapons": {"weapons"},
@@ -33,17 +35,51 @@ EQUIPMENT_CATEGORY_CLASSES = {
 FEED_CATEGORIES = {"items": ("consumables", "materials", "tools")}
 CATEGORY_CLASSES = {**EQUIPMENT_CATEGORY_CLASSES, **FEED_CATEGORIES}
 BUILDER_SLOTS = (
-    ("main_hand", "Main hand", "Choose the weapon that defines the build."),
-    ("off_hand", "Off hand", "Pair a shield, second weapon, or support item."),
-    ("head", "Head", "Helms and headwear."),
-    ("body", "Body", "Your main armor piece."),
-    ("hands", "Hands", "Gloves and hand armor."),
-    ("feet", "Feet", "Boots and leg armor."),
-    ("cloak", "Cloak", "Cloaks and back pieces."),
-    ("necklace", "Necklace", "One necklace slot."),
-    ("earring", "Earring", "One earring slot."),
-    ("ring", "Ring", "One ring slot."),
+    ("player", "main_hand", "Main hand", "Choose the weapon that defines the build."),
+    ("player", "off_hand", "Off hand", "Pair a shield, second weapon, or support item."),
+    ("player", "head", "Head", "Helms and headwear."),
+    ("player", "face", "Face", "Face-slot equipment."),
+    ("player", "body", "Body", "Your main armor piece."),
+    ("player", "hands", "Hands", "Gloves and hand armor."),
+    ("player", "feet", "Feet", "Boots and leg armor."),
+    ("player", "cloak", "Cloak", "Cloaks and back pieces."),
+    ("player", "backpack", "Backpack", "Back-mounted equipment and packs."),
+    ("player", "tool", "Tool", "Tools carried by the player."),
+    ("player", "necklace", "Necklace", "One necklace slot."),
+    ("player", "earring", "Earring", "One earring slot."),
+    ("player", "ring", "Ring", "One ring slot."),
+    ("mount", "mount_head", "Mount head", "Head protection for your mount."),
+    ("mount", "mount_armor", "Mount armor", "Body armor for your mount."),
+    ("mount", "mount_saddle", "Saddle", "Your mount's saddle."),
+    ("mount", "mount_stirrups", "Stirrups", "Your mount's stirrups."),
+    ("mount", "mount_shoes", "Mount shoes", "Foot protection for your mount."),
+    ("companion", "companion_head", "Companion head", "Headgear for a companion."),
+    ("companion", "companion_armor", "Companion armor", "Body armor for a companion."),
+    ("companion", "companion_accessory", "Companion accessory", "Accessory for a companion."),
+    ("robot", "robot_weapon", "Robot weapon", "Weapon fitted to a robot."),
+    ("robot", "robot_body", "Robot body", "Body equipment fitted to a robot."),
+    ("robot", "robot_backpack", "Robot backpack", "Back-mounted robot equipment."),
+    ("robot", "robot_feet", "Robot feet", "Movement equipment fitted to a robot."),
+    ("robot", "robot_tool", "Robot tool", "Tool fitted to a robot."),
+    ("special", "vehicle_armor", "Vehicle armor", "Armor fitted to a vehicle."),
+    ("special", "dragon_armor", "Dragon armor", "Armor fitted to a dragon."),
 )
+RARITY_LABELS = {
+    0: "Normal",
+    1: "High Quality",
+    2: "Rare",
+    3: "Boss",
+    4: "Ultimate",
+    5: "Mythical",
+}
+CURRENCY_LABELS = {
+    "1": "Copper",
+    "11": "Camp Funds",
+    "12": "Camp Food",
+    "13": "Camp Timber",
+    "14": "Camp Stone",
+    "15": "Camp Weapons",
+}
 
 
 def _read_json(name):
@@ -78,6 +114,7 @@ def _safe_icon_url(value):
 def release_status():
     readiness = _read_json("release-readiness.json")
     contract = _read_json("ingest-contract.json")
+    audit = _read_json("catalog-audit.json")
     candidate_path = DATA_ROOT / "builder-candidates.jsonl"
     icon_manifest_path = DATA_ROOT / "item-icon-manifest.jsonl"
     candidate_sha = _sha256(candidate_path)
@@ -92,6 +129,10 @@ def release_status():
         "icons_ready": icon_manifest_sha == EXPECTED_ICON_MANIFEST_SHA256,
         "icon_count": 4584,
         "formula_ready": readiness.get("combat_matchup_formula") == "verified",
+        "calculation_profile": readiness.get("calculation_profile"),
+        "verified_stat_count": int(audit.get("candidates_with_verified_display_stats") or 0),
+        "store_item_count": int(audit.get("candidates_with_store_availability") or 0),
+        "refinable_item_count": int(audit.get("candidates_with_refinement_recipes") or 0),
         "safe_for_site": tuple(readiness.get("safe_for_site") or ()),
         "must_label_unvalidated": tuple(readiness.get("must_label_unvalidated") or ()),
         "null_policy": contract.get("null_policy"),
@@ -110,24 +151,21 @@ def _stat_rows(stats_by_tier):
     for tier_name, values in (stats_by_tier or {}).items():
         stats = []
         for value in values or ():
-            raw = value.get("raw_change_mb")
             source_name = str(value.get("stat_name") or "")
             kind = str(value.get("kind") or "")
-            # The handoff validates displayed DDD/DPV and additive level stats.
-            # Other raw fields stay out of the player UI until their units are
-            # proven. Zero rows add noise without changing a loadout.
-            if raw in (None, 0) or not (
-                source_name in {"DDD", "DPV"} or kind == "per level"
-            ):
+            displayed = value.get("display_value")
+            # The promoted feed includes only handoff-validated components, but
+            # enforce the contract again at the presentation boundary. Zero
+            # rows are valid yet add no useful information to an item card.
+            if value.get("validated") is not True or displayed in (None, 0):
                 continue
-            displayed = float(raw) / 1000 if source_name in {"DDD", "DPV"} else raw
             if isinstance(displayed, float) and displayed.is_integer():
                 displayed = int(displayed)
             stats.append({
                 "id": str(value.get("stat_id") or ""),
                 "key": source_name,
                 "name": labels.get(source_name, source_name or "Stat"),
-                "raw_value": raw,
+                "raw_value": value.get("raw_change_mb"),
                 "value": displayed,
                 "display_value": f"{displayed:,}" if isinstance(displayed, (int, float)) else str(displayed),
                 "kind": kind,
@@ -145,34 +183,96 @@ def _pretty_internal(value, prefix=""):
 
 def _present_equipment(row, item_names=None):
     item_names = item_names or {}
-    slots = tuple(value for value in (row.get("slots") or ()) if isinstance(value, str))
+    slot_data = row.get("slots") or ()
+    if isinstance(slot_data, dict):
+        slots = tuple(
+            value for value in (slot_data.get("values") or ())
+            if isinstance(value, str)
+        )
+        slot_confidence = str(slot_data.get("confidence") or "")
+    else:
+        slots = tuple(value for value in slot_data if isinstance(value, str))
+        slot_confidence = str(row.get("slot_confidence") or "")
+    # Twenty greataxes carry an authoritative occupied-slot object whose hash
+    # has no exported player-facing label. Their verified TwoHandAxe equipment
+    # type still makes main-hand placement safe, but keep the UI caveat.
+    if not slots and row.get("class") == "weapons" and row.get("equip_type") == "TwoHandAxe":
+        slots = ("main_hand",)
+        slot_confidence = "inferred_requires_ui_validation"
     socket = row.get("socket") or {}
-    catalog_data = row.get("catalog") or {}
-    icon_url = _safe_icon_url(row.get("icon"))
+    catalog_data = row.get("catalog_data") or row.get("catalog") or {}
+    icon_data = row.get("icon") or ""
+    icon_url = _safe_icon_url(
+        icon_data.get("webp") if isinstance(icon_data, dict) else icon_data
+    )
     recipes = []
-    for recipe in row.get("recipes") or ():
+    recipe_rows = row.get("refinement_recipes")
+    if recipe_rows is None:
+        recipe_rows = row.get("recipes") or ()
+    for recipe in recipe_rows:
         materials = []
         for material in recipe.get("materials") or ():
-            item_id = str(material.get("item") or "")
+            item_id = str(material.get("item_key") or material.get("item") or "")
             if not item_id or item_id == "0" or not material.get("count"):
                 continue
             materials.append({
                 "id": item_id,
                 "name": item_names.get(item_id) or f"Item {item_id}",
                 "count": int(material.get("count") or 0),
-                "level": int(material.get("level") or 0),
+                "level": int(
+                    material.get("enchant_level")
+                    if material.get("enchant_level") is not None
+                    else material.get("level") or 0
+                ),
+            })
+        recipe_prices = []
+        for price_row in recipe.get("target_tier_prices") or recipe.get("prices") or ():
+            currency_id = price_row.get("key", price_row.get("currency"))
+            price_value = price_row.get("price")
+            amount = (
+                price_value.get("price")
+                if isinstance(price_value, dict)
+                else price_row.get("amount", price_value)
+            )
+            if currency_id is None or not isinstance(amount, (int, float)) or amount <= 0:
+                continue
+            recipe_prices.append({
+                "currency_id": str(currency_id),
+                "currency": CURRENCY_LABELS.get(str(currency_id), "Other currency"),
+                "amount": amount,
             })
         recipes.append({
-            "from": recipe.get("from"),
-            "to": recipe.get("to"),
+            "from": (
+                recipe.get("source_enchant_level")
+                if recipe.get("source_enchant_level") is not None
+                else recipe.get("from")
+            ),
+            "to": (
+                recipe.get("target_enchant_level")
+                if recipe.get("target_enchant_level") is not None
+                else recipe.get("to")
+            ),
             "materials": tuple(materials),
+            "prices": tuple(recipe_prices),
         })
+    store_rows = row.get("store_availability")
+    if store_rows is None:
+        store_rows = row.get("stores") or ()
     stores = tuple({
-        "id": str(value.get("id") or ""),
-        "name": _pretty_internal(value.get("name"), "Store_") or f'Store {value.get("id")}',
+        "id": str(value.get("store_key") or value.get("id") or ""),
+        "name": _pretty_internal(
+            value.get("store_name") or value.get("name"), "Store_"
+        ) or f'Store {value.get("store_key") or value.get("id")}',
         "buyable": bool(value.get("buyable")),
-        "refills": value.get("refills"),
-    } for value in row.get("stores") or () if value.get("buyable"))
+        "sellable": bool(value.get("sellable")),
+        "refills": (
+            value.get("max_refill_count")
+            if value.get("max_refill_count") is not None
+            else value.get("refills")
+        ),
+        "min_price_multiplier": value.get("min_price_multiplier"),
+        "max_price_multiplier": value.get("max_price_multiplier"),
+    } for value in store_rows if value.get("buyable"))
     stat_tiers = _stat_rows(row.get("stats_by_tier"))
     default_tier_index = next((
         index for index, value in enumerate(stat_tiers)
@@ -180,6 +280,30 @@ def _present_equipment(row, item_names=None):
     ), 0)
     has_stats = any(tier["stats"] for tier in stat_tiers)
     tier = int(row.get("tier") or 0)
+    base_prices = []
+    for price_row in catalog_data.get("prices") or ():
+        currency_id = price_row.get("key", price_row.get("currency"))
+        price_value = price_row.get("price")
+        amount = (
+            price_value.get("price")
+            if isinstance(price_value, dict)
+            else price_row.get("amount", price_value)
+        )
+        if currency_id is None or not isinstance(amount, (int, float)) or amount <= 0:
+            continue
+        base_prices.append({
+            "currency_id": str(currency_id),
+            "currency": CURRENCY_LABELS.get(str(currency_id), "Other currency"),
+            "amount": amount,
+        })
+    socket_defaults = tuple(
+        {
+            "id": str(value),
+            "name": item_names.get(str(value)) or f"Item {value}",
+        }
+        for value in socket.get("default_items", socket.get("defaults", ())) or ()
+        if value
+    )
     recommendation_score = (
         tier * 100 + (25 if has_stats else 0) + (12 if recipes else 0)
         + (8 if stores else 0) + (5 if row.get("description") else 0)
@@ -193,9 +317,10 @@ def _present_equipment(row, item_names=None):
         "item_class": str(row.get("class") or ""),
         "equip_type": _plain_text(row.get("equip_type")) or "Equipment",
         "tier": tier,
+        "rarity": RARITY_LABELS.get(tier, f"Tier {tier}"),
         "slots": slots,
-        "slot_confidence": str(row.get("slot_confidence") or ""),
-        "slot_is_verified": row.get("slot_confidence") == "authoritative",
+        "slot_confidence": slot_confidence,
+        "slot_is_verified": slot_confidence == "authoritative",
         "stats_by_tier": stat_tiers,
         "default_tier_index": default_tier_index,
         "default_stats_tier": stat_tiers[default_tier_index] if stat_tiers else None,
@@ -203,11 +328,13 @@ def _present_equipment(row, item_names=None):
             "skill": str(value.get("skill")), "level": value.get("level"),
         } for value in row.get("passive_skills") or ()),
         "socket_enabled": bool(socket.get("enabled")),
-        "socket_count": int(socket.get("count") or 0),
+        "socket_count": int(socket.get("valid_count", socket.get("count", 0)) or 0),
+        "socket_defaults": socket_defaults,
         "stores": stores,
         "recipes": tuple(recipes),
-        "important": bool(catalog_data.get("important")),
-        "dyeable": bool(catalog_data.get("dyeable")),
+        "prices": tuple(base_prices),
+        "important": bool(catalog_data.get("is_important_item", catalog_data.get("important"))),
+        "dyeable": bool(catalog_data.get("is_dyeable", catalog_data.get("dyeable"))),
         "recommendation_score": recommendation_score,
         "icon_url": icon_url,
         "icon_available": bool(icon_url),
@@ -260,6 +387,10 @@ def _present_item(row, feed):
         "item_class": feed,
         "equip_type": label,
         "tier": tier,
+        "rarity": (
+            RARITY_LABELS.get(tier, f"Tier {tier}")
+            if isinstance(tier, int) else "Unranked"
+        ),
         "slots": (),
         "slot_confidence": "",
         "slot_is_verified": False,
@@ -336,16 +467,19 @@ def _category_rows(category):
     return ()
 
 
-def catalog(category, *, query="", equip_type="", source="", slot=""):
+def catalog(category, *, query="", equip_type="", source="", slot="", tier=None):
     needle = str(query or "").strip().casefold()
     selected_type = str(equip_type or "").strip().casefold()
     selected_source = str(source or "").strip().casefold()
     selected_slot = str(slot or "").strip().casefold()
+    selected_tier = None if tier in (None, "") else int(tier)
     rows = []
     for row in _category_rows(str(category)):
         if selected_type and row["equip_type"].casefold() != selected_type:
             continue
         if selected_slot and selected_slot not in {value.casefold() for value in row["slots"]}:
+            continue
+        if selected_tier is not None and row.get("tier") != selected_tier:
             continue
         if selected_source == "store" and not row.get("stores"):
             continue
@@ -365,12 +499,15 @@ def equipment_by_id():
     return {row["id"]: row for row in builder_candidates()}
 
 
-def builder_search(*, slot="", query="", limit=24):
+def builder_search(*, slot="", query="", tier=None, limit=24):
     selected_slot = str(slot or "").strip().casefold()
     needle = str(query or "").strip().casefold()
+    selected_tier = None if tier in (None, "") else int(tier)
     rows = []
     for row in builder_candidates():
         if selected_slot and selected_slot not in {value.casefold() for value in row["slots"]}:
+            continue
+        if selected_tier is not None and row["tier"] != selected_tier:
             continue
         if needle and needle not in f'{row["name"]} {row["equip_type"]} {row["description"]}'.casefold():
             continue
