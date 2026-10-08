@@ -27,9 +27,9 @@ def build_with_armor(**armor):
 
 
 class SoulslikeArmorCombatTests(SimpleTestCase):
-    def test_err_2_3_4_1_patch_values_and_stance_policy_are_active(self):
+    def test_err_current_patch_values_and_stance_policy_are_active(self):
         regulation = _err_builder_regulation()
-        self.assertEqual(regulation['regulation_version'], '2.3.4.1')
+        self.assertEqual(regulation['regulation_version'], '2.3.5.3')
         self.assertEqual(
             regulation['weapons']['Inseparable Sword']['Standard'][
                 'calc_correct_graph_ids'
@@ -50,8 +50,46 @@ class SoulslikeArmorCombatTests(SimpleTestCase):
             regulation['weapons']['Milady']['Fated']['attack'],
             {'0': 80, '3': 80},
         )
+        self.assertEqual(
+            regulation['weapons']["Gargoyle's Greatsword"]['Standard'][
+                'scaling'
+            ],
+            {'dex': 0.275, 'str': 2.2},
+        )
+        self.assertEqual(
+            regulation['weapons']['Golem Fist']['Standard']['attack'],
+            {'0': 82},
+        )
+        self.assertEqual(
+            regulation['aec']['40000']['2'],
+            {'str': 0.4, 'dex': 0.4, 'int': 0.4, 'fai': 0.8},
+        )
+        self.assertEqual(
+            regulation['talismans']["Erdtree's Favor"]['max_hp_mult'],
+            1.0399999618530273,
+        )
+        self.assertEqual(
+            regulation['talismans']["Erdtree's Favor +2"][
+                'max_stamina_mult'
+            ],
+            1.100000023841858,
+        )
         stance = _soulslike_stance_moves()['games']['err']
-        self.assertEqual(stance['stance_source_release'], '2.3.4.1')
+        self.assertEqual(stance['stance_source_release'], '2.3.5.3')
+        self.assertEqual(
+            [mode['flat_stance'] for mode in stance['skills'][
+                "Hoarah Loux's Earthshaker"
+            ]['modes']],
+            [14.0, 18.0, 0.1, 0.1, 1.0, 0.0],
+        )
+        frenzy = stance['spells']['7300']
+        self.assertEqual(
+            [mode['flat_stance'] for mode in frenzy['modes']], [16.0, 16.0],
+        )
+        self.assertEqual(
+            [row['status']['madness'] for row in frenzy['status_contacts']],
+            [60.0, 60.0],
+        )
         self.assertEqual(
             stance['skill_stance_source']['counts'][
                 'site_usable_regulation_candidate_stance'
@@ -175,6 +213,73 @@ class SoulslikeArmorCombatTests(SimpleTestCase):
         self.assertEqual(
             context['per_slot']['rh1']['status_multipliers']['madness'], 1,
         )
+
+    def test_err_physick_applies_stance_and_arcane_status_math(self):
+        build = build_with_armor()
+        build.update({
+            'tear_1_name': 'Stonebarb Cracked Tear',
+            'tear_2_name': 'Arcane-knot Crystal Tear',
+        })
+        inactive = _saved_build_matchup_context('err', build)
+        active = _saved_build_matchup_context(
+            'err', build, physick_active=True,
+        )
+
+        self.assertEqual(inactive['stats']['arcane'], 30)
+        self.assertEqual(inactive['role_stance']['melee'], 1)
+        self.assertEqual(active['stats']['arcane'], 38)
+        self.assertEqual(active['role_stance']['melee'], 1.12)
+        arcane_tear = next(
+            effect for effect in active['effects']
+            if effect['name'] == 'Arcane-knot Crystal Tear'
+        )
+        self.assertTrue(arcane_tear['affects_status_buildup'])
+        self.assertTrue(any(
+            'global status buildup' in detail
+            for detail in arcane_tear['details']
+        ))
+
+    def test_err_stonebarb_and_flame_shrouding_apply_exact_effects(self):
+        build = build_with_armor()
+        build.update({
+            'tear_1_name': 'Stonebarb Cracked Tear',
+            'tear_2_name': 'Flame-Shrouding Cracked Tear',
+        })
+        inactive = _saved_build_matchup_context('err', build)
+        active = _saved_build_matchup_context(
+            'err', build, physick_active=True,
+        )
+
+        self.assertEqual(inactive['role_stance']['melee'], 1)
+        self.assertEqual(inactive['per_slot']['rh1']['attack']['2'], 1)
+        self.assertEqual(active['role_stance']['melee'], 1.12)
+        self.assertEqual(active['per_slot']['rh1']['attack']['2'], 1.12)
+        self.assertEqual(
+            active['combat_state']['stamina_damage_multiplier'], 1.24,
+        )
+        preview = {
+            row['name']: row for row in inactive['physick_preview']
+        }
+        self.assertTrue(preview['Stonebarb Cracked Tear']['calculation_ready'])
+        self.assertTrue(
+            preview['Flame-Shrouding Cracked Tear']['calculation_ready']
+        )
+        self.assertIn(
+            'Poise damage ×1.12',
+            preview['Stonebarb Cracked Tear']['effects'],
+        )
+        self.assertTrue(any(
+            'Fire' in effect
+            for effect in preview['Flame-Shrouding Cracked Tear']['effects']
+        ))
+
+    def test_all_calculation_ready_err_tears_have_modifiers(self):
+        tears = _err_builder_regulation()['crystal_tears']
+        broken = [
+            name for name, tear in tears.items()
+            if tear.get('calculation_ready') and not tear.get('modifiers')
+        ]
+        self.assertEqual(broken, [])
 
     def test_conditional_armor_damage_requires_its_toggle(self):
         build = build_with_armor(helm='White Mask')

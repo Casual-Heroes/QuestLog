@@ -1,5 +1,6 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import json
 
 from django.test import SimpleTestCase
 
@@ -65,6 +66,23 @@ class ErrRegulationRegionTests(SimpleTestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0].region, "Altus Plateau")
         self.assertEqual(rows[0].location, "Sage's Cave")
+
+    def test_supplemental_json_parser_uses_named_boss_areas(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "supplemental.json"
+            path.write_text(json.dumps({
+                "boss_areas": [{
+                    "param_id": 11050800,
+                    "area": "Leyndell Ashen Capital",
+                    "boss_name": "Hoarah Loux",
+                }],
+            }), encoding="utf-8")
+
+            rows = load_game_area_evidence(path)
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].boss_name, "Hoarah Loux")
+        self.assertEqual(rows[0].region, "Leyndell")
 
     def test_unique_name_corrects_a_conflicting_location(self):
         evidence = [BossRegionEvidence(

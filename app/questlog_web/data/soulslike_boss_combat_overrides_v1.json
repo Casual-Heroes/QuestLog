@@ -1,55 +1,455 @@
 {
-  "schema_version": 1,
-  "games": {
-    "elden_ring": {
-      "bosses": {
-        "Aging Untethered Ancient Dragon (Shadow of the Erdtree)": {
-          "base_defense": {"fire": 100, "holy": 100, "lightning": 100, "magic": 100, "physical": 100},
-          "damage_negation": {"fire": 40.0, "holy": 40.0, "lightning": 80.0, "magic": 40.0, "physical": 35.0, "pierce": 10.0, "slash": 35.0, "strike": 35.0},
-          "hp": 3128,
-          "hp_kind": "npc_base",
-          "join": {"equivalent_candidate_count": 1, "method": "Corrected catalog identity to stable NpcParam ID", "score": 120, "source_name": "Ancient Dragon Senessax (Boss)"},
-          "name": "Ancient Dragon Senessax",
-          "npc_param_id": 53701185,
-          "scope": "npc_base_profile",
-          "source_table": "NpcParam",
-          "stance": 120.0,
-          "status_resistance": {
-            "bleed": {"base_threshold": 252, "correction_param_id": 3004, "immune": false},
-            "death_blight": {"base_threshold": 999, "correction_param_id": -1, "immune": true},
-            "frost": {"base_threshold": 252, "correction_param_id": 5004, "immune": false},
-            "madness": {"base_threshold": 999, "correction_param_id": -1, "immune": true},
-            "poison": {"base_threshold": 252, "correction_param_id": 1004, "immune": false},
-            "scarlet_rot": {"base_threshold": 252, "correction_param_id": 2004, "immune": false},
-            "sleep": {"base_threshold": 999, "correction_param_id": -1, "immune": true}
-          }
+    "schema_version": 1,
+    "games": {
+        "elden_ring": {
+            "regulation_version": "1.17.1",
+            "verification": {
+                "status": "carried_forward_no_game_data_changes",
+                "source_release": "1.17",
+                "reason": "Elden Ring 1.17.1 changes multiplayer DLC-item eligibility only and contains no game-data or content changes."
+            },
+            "bosses": {
+                "Aging Untethered Ancient Dragon (Shadow of the Erdtree)": {
+                    "base_defense": {
+                        "fire": 100,
+                        "holy": 100,
+                        "lightning": 100,
+                        "magic": 100,
+                        "physical": 100
+                    },
+                    "damage_negation": {
+                        "fire": 40.0,
+                        "holy": 40.0,
+                        "lightning": 80.0,
+                        "magic": 40.0,
+                        "physical": 35.0,
+                        "pierce": 10.0,
+                        "slash": 35.0,
+                        "strike": 35.0
+                    },
+                    "hp": 3128,
+                    "hp_kind": "npc_base",
+                    "join": {
+                        "equivalent_candidate_count": 1,
+                        "method": "Corrected catalog identity to stable NpcParam ID",
+                        "score": 120,
+                        "source_name": "Ancient Dragon Senessax (Boss)"
+                    },
+                    "name": "Ancient Dragon Senessax",
+                    "npc_param_id": 53701185,
+                    "scope": "npc_base_profile",
+                    "source_table": "NpcParam",
+                    "stance": 120.0,
+                    "status_resistance": {
+                        "bleed": {
+                            "base_threshold": 252,
+                            "correction_param_id": 3004,
+                            "immune": false
+                        },
+                        "death_blight": {
+                            "base_threshold": 999,
+                            "correction_param_id": -1,
+                            "immune": true
+                        },
+                        "frost": {
+                            "base_threshold": 252,
+                            "correction_param_id": 5004,
+                            "immune": false
+                        },
+                        "madness": {
+                            "base_threshold": 999,
+                            "correction_param_id": -1,
+                            "immune": true
+                        },
+                        "poison": {
+                            "base_threshold": 252,
+                            "correction_param_id": 1004,
+                            "immune": false
+                        },
+                        "scarlet_rot": {
+                            "base_threshold": 252,
+                            "correction_param_id": 2004,
+                            "immune": false
+                        },
+                        "sleep": {
+                            "base_threshold": 999,
+                            "correction_param_id": -1,
+                            "immune": true
+                        }
+                    }
+                }
+            }
+        },
+        "err": {
+            "regulation_version": "2.3.5.3",
+            "verification": {
+                "status": "carried_forward_after_exact_source_row_audit",
+                "from_version": "2.3.5.0",
+                "to_version": "2.3.5.3",
+                "reason": "Existing published boss HP, defense, and area-scaling source rows carry forward because the complete 2.3.5.3 release audit shows NpcParam, AtkParam_Npc, and boss area-scaling rows unchanged.",
+                "release_delta_sha256": "8dee285e71d62c8a48feac49620a6dd8c20c64bdf9056645e8b518c7d7b674f6",
+                "site_handoff_manifest_sha256": "2692548d0ee08a93bb691141489e5b9ebf940351513b3681b00043d3bb18d7ed"
+            },
+            "bosses": {
+                "Gaping Jaw (Yelough Anix Tunnel)": {
+                    "area_scaling": {
+                        "area_scaled_hp": 38313,
+                        "defense_multipliers": {"fire": 4.2, "holy": 4.2, "lightning": 4.2, "magic": 4.2, "physical": 4.2},
+                        "final_encounter_hp": false,
+                        "hp_multiplier": 4.800000190734863,
+                        "scaled_defense": {"fire": 62.999997, "holy": 62.999997, "lightning": 62.999997, "magic": 62.999997, "physical": 62.999997},
+                        "scope": "resident_area_scaling",
+                        "source_name": "Area Scaling - Tier 17 (Consecrated Snowfield)",
+                        "source_sp_effect_id": 7160
+                    },
+                    "base_defense": {"fire": 15, "holy": 15, "lightning": 15, "magic": 15, "physical": 15},
+                    "base_npc_hp": 7982,
+                    "damage_negation": {"fire": 0, "holy": -10, "lightning": 50, "magic": 10, "physical": 0, "pierce": -10, "slash": 10, "strike": 0},
+                    "hp": 7982,
+                    "hp_kind": "npc_base",
+                    "join": {"equivalent_candidate_count": 1, "method": "ERR developer release identity to changed stable NpcParam ID", "score": 120, "source_name": "Gaping Jaw"},
+                    "name": "Gaping Jaw",
+                    "npc_param_id": 75100052,
+                    "scope": "npc_base_profile",
+                    "source_table": "NpcParam",
+                    "stance": 150,
+                    "status_resistance": {
+                        "bleed": {"base_threshold": 675, "correction_param_id": 15, "immune": false},
+                        "death_blight": {"base_threshold": 675, "correction_param_id": 104, "immune": false},
+                        "frost": {"base_threshold": 810, "correction_param_id": 10, "immune": false},
+                        "madness": {"base_threshold": 675, "correction_param_id": 14, "immune": false},
+                        "poison": {"base_threshold": 450, "correction_param_id": 11, "immune": false},
+                        "scarlet_rot": {"base_threshold": 450, "correction_param_id": 12, "immune": false},
+                        "sleep": {"base_threshold": 675, "correction_param_id": 13, "immune": false}
+                    },
+                    "verification": {"game_version": "2.3.5.3", "npc_param_sha256": "8fc75e86e2e118aba86080bc061f6652e27421f6f76ed3aa17a290ce39a44849", "sp_effect_param_sha256": "41a4ab8563d4205564408d80ed1a2050b978ca7d131b33089d87eabf2a985fa4", "release_delta_sha256": "8dee285e71d62c8a48feac49620a6dd8c20c64bdf9056645e8b518c7d7b674f6"}
+                },
+                "Aging Untethered Ancient Dragon (Shadow of the Erdtree)": {
+                    "base_defense": {
+                        "fire": 15,
+                        "holy": 15,
+                        "lightning": 15,
+                        "magic": 15,
+                        "physical": 15
+                    },
+                    "damage_negation": {
+                        "fire": 10.0,
+                        "holy": 0.0,
+                        "lightning": 50.0,
+                        "magic": 0.0,
+                        "physical": 0.0,
+                        "pierce": -15.0,
+                        "slash": 10.0,
+                        "strike": 5.0
+                    },
+                    "hp": 6552,
+                    "hp_kind": "npc_base",
+                    "join": {
+                        "equivalent_candidate_count": 1,
+                        "method": "Corrected catalog identity to stable NpcParam ID",
+                        "score": 120,
+                        "source_name": "Ancient Dragon Senessax (Boss)"
+                    },
+                    "name": "Ancient Dragon Senessax",
+                    "npc_param_id": 53701185,
+                    "scope": "npc_base_profile",
+                    "source_table": "NpcParam",
+                    "stance": 110.0,
+                    "status_resistance": {
+                        "bleed": {
+                            "base_threshold": 540,
+                            "correction_param_id": 15,
+                            "immune": false
+                        },
+                        "death_blight": {
+                            "base_threshold": 999,
+                            "correction_param_id": 110,
+                            "immune": false
+                        },
+                        "frost": {
+                            "base_threshold": 540,
+                            "correction_param_id": 10,
+                            "immune": false
+                        },
+                        "madness": {
+                            "base_threshold": 999,
+                            "correction_param_id": 14,
+                            "immune": false
+                        },
+                        "poison": {
+                            "base_threshold": 540,
+                            "correction_param_id": 11,
+                            "immune": false
+                        },
+                        "scarlet_rot": {
+                            "base_threshold": 540,
+                            "correction_param_id": 12,
+                            "immune": false
+                        },
+                        "sleep": {
+                            "base_threshold": 999,
+                            "correction_param_id": 13,
+                            "immune": false
+                        }
+                    }
+                },
+                "Asimi, the Sovereign Eternal (Eternal City of the Black Cradle)": {
+                    "area_scaling": {
+                        "scaled_defense": {
+                            "fire": 50,
+                            "holy": 50,
+                            "lightning": 50,
+                            "magic": 50,
+                            "physical": 50
+                        },
+                        "scope": "resident_encounter_effects",
+                        "source_name": "ERR SpEffectParam 7200 on both event-verified combat entities",
+                        "source_sp_effect_id": 7200,
+                        "status_resistance_multiplier": 1.5
+                    },
+                    "base_defense": {
+                        "fire": 10,
+                        "holy": 10,
+                        "lightning": 10,
+                        "magic": 10,
+                        "physical": 10
+                    },
+                    "combat_note": "Two-phase remembrance encounter. The selected phase controls stance, damage lanes, status thresholds, and conditional regeneration; 36,300 is the effective Normal NG solo damage required across both phases.",
+                    "damage_negation": {
+                        "fire": -15,
+                        "holy": 0,
+                        "lightning": 0,
+                        "magic": 15,
+                        "physical": 0,
+                        "pierce": 0,
+                        "slash": -15,
+                        "strike": 15
+                    },
+                    "default_phase": "nascent_lord",
+                    "encounter_effective_hp": 36300,
+                    "event_contract": {
+                        "completion_flag": 12020760,
+                        "defeat_event": 12023760,
+                        "phase_1_event": 12023761,
+                        "phase_2_event": 12023762,
+                        "transition_hp_ratio": 0.6
+                    },
+                    "hp": 36300,
+                    "hp_kind": "effective_two_phase_encounter",
+                    "identity": {
+                        "aliases": [
+                            "Asimi, Nascent Lord",
+                            "The Sovereign Eternal",
+                            "Asimi, the Sovereign Eternal"
+                        ],
+                        "location": "Eternal City of the Black Cradle",
+                        "map_id": "m12_02_00_00",
+                        "phase_1_name_id": 907580601,
+                        "phase_2_name_id": 907580600
+                    },
+                    "location": "Eternal City of the Black Cradle",
+                    "name": "Asimi, the Sovereign Eternal",
+                    "npc_param_id": 75800060,
+                    "region": "The Black Cradle",
+                    "phase_profiles": {
+                        "nascent_lord": {
+                            "base_hp": 3000,
+                            "area_scaled_hp": 16500,
+                            "base_defense": {
+                                "fire": 10,
+                                "holy": 10,
+                                "lightning": 10,
+                                "magic": 10,
+                                "physical": 10
+                            },
+                            "conditional_regeneration": {
+                                "condition_state": 601,
+                                "effect_id": 96013,
+                                "interval_seconds": 1.0,
+                                "maximum_hp_rate_per_tick": 0.1
+                            },
+                            "damage_negation": {
+                                "fire": -15,
+                                "holy": 0,
+                                "lightning": 0,
+                                "magic": 15,
+                                "physical": 0,
+                                "pierce": 0,
+                                "slash": -15,
+                                "strike": 15
+                            },
+                            "displayed_max_hp": 16500,
+                            "effective_damage": 6600,
+                            "entity_id": 12020761,
+                            "label": "Phase 1 · Asimi, Nascent Lord",
+                            "name": "Asimi, Nascent Lord",
+                            "npc_param_id": 75800060,
+                            "resident_sp_effect_ids": [5400, 5300, 5360, 7200, 90400, 90000, 96013],
+                            "stance": 90,
+                            "status_resistance": {
+                                "bleed": {"base_threshold": 999, "correction_param_id": 15, "immune": false},
+                                "death_blight": {"base_threshold": 999, "correction_param_id": 110, "immune": false},
+                                "frost": {"base_threshold": 540, "correction_param_id": 10, "immune": false},
+                                "madness": {"base_threshold": 450, "correction_param_id": 14, "immune": false},
+                                "poison": {"base_threshold": 999, "correction_param_id": 11, "immune": false},
+                                "scarlet_rot": {"base_threshold": 450, "correction_param_id": 12, "immune": false},
+                                "sleep": {"base_threshold": 450, "correction_param_id": 13, "immune": false}
+                            }
+                        },
+                        "sovereign_eternal": {
+                            "base_hp": 5400,
+                            "area_scaled_hp": 29700,
+                            "base_defense": {
+                                "fire": 10,
+                                "holy": 10,
+                                "lightning": 10,
+                                "magic": 10,
+                                "physical": 10
+                            },
+                            "conditional_regeneration": {
+                                "condition_state": 601,
+                                "effect_id": 96012,
+                                "interval_seconds": 1.0,
+                                "maximum_hp_rate_per_tick": 0.05
+                            },
+                            "damage_negation": {
+                                "fire": 15,
+                                "holy": 0,
+                                "lightning": -15,
+                                "magic": 15,
+                                "physical": 0,
+                                "pierce": -15,
+                                "slash": 15,
+                                "strike": 0
+                            },
+                            "displayed_max_hp": 29700,
+                            "effective_damage": 29700,
+                            "entity_id": 12020760,
+                            "label": "Phase 2 · The Sovereign Eternal",
+                            "name": "The Sovereign Eternal",
+                            "npc_param_id": 75802060,
+                            "resident_sp_effect_ids": [5402, 5300, 5360, 7200, 90400, 90000, 96012],
+                            "stance": 120,
+                            "status_resistance": {
+                                "bleed": {"base_threshold": 999, "correction_param_id": 15, "immune": false},
+                                "death_blight": {"base_threshold": 999, "correction_param_id": 110, "immune": false},
+                                "frost": {"base_threshold": 540, "correction_param_id": 10, "immune": false},
+                                "madness": {"base_threshold": 450, "correction_param_id": 14, "immune": false},
+                                "poison": {"base_threshold": 999, "correction_param_id": 11, "immune": false},
+                                "scarlet_rot": {"base_threshold": 450, "correction_param_id": 12, "immune": false},
+                                "sleep": {"base_threshold": 450, "correction_param_id": 13, "immune": false}
+                            }
+                        }
+                    },
+                    "post_defeat_grace": {
+                        "asset_entity_id": 12021960,
+                        "bonfire_id": 71228,
+                        "character_entity_id": 12020960,
+                        "name": "Font of Blackest Night",
+                        "unlock_flag": 12020760
+                    },
+                    "reward": {
+                        "item_lot_id": 10130,
+                        "remembrance_goods_id": 2965,
+                        "remembrance_name": "Remembrance of the Sovereign Eternal"
+                    },
+                    "scope": "verified_two_phase_encounter",
+                    "source_table": "NpcParam + SpEffectParam + MSB + EMEVD",
+                    "stance": 90,
+                    "stance_verified": true,
+                    "status_resistance": {
+                        "bleed": {"base_threshold": 999, "correction_param_id": 15, "immune": false},
+                        "death_blight": {"base_threshold": 999, "correction_param_id": 110, "immune": false},
+                        "frost": {"base_threshold": 540, "correction_param_id": 10, "immune": false},
+                        "madness": {"base_threshold": 450, "correction_param_id": 14, "immune": false},
+                        "poison": {"base_threshold": 999, "correction_param_id": 11, "immune": false},
+                        "scarlet_rot": {"base_threshold": 450, "correction_param_id": 12, "immune": false},
+                        "sleep": {"base_threshold": 450, "correction_param_id": 13, "immune": false}
+                    },
+                    "title": "Asimi, Nascent Lord → The Sovereign Eternal",
+                    "verification": {
+                        "game_version": "2.3.5.0",
+                        "handoff_archive_sha256": "2127fb6c758f17bfbd196a948e972e09e369d31403606a16e047a6c7fa55a506",
+                        "identity_grace_json_sha256": "f48eda11834619b56e9428a3c8d4f5bf37300188e6ca09893f75ef5bf7adff36",
+                        "map_id": "m12_02_00_00",
+                        "remembrance_json_sha256": "c825e598fa1c859ca6c9706aa2df60479390f1ddf41b532d46008194624a9161",
+                        "rejected_npc_param_id": 33209040,
+                        "rejected_reason": "Quest/hug transformation NPC; not the remembrance encounter"
+                    }
+                },
+                "Roundtable Knight Vyke (Mountaintops of the Giants)": {
+                    "name": "Roundtable Knight Vyke",
+                    "location": "Lord Contender's Evergaol",
+                    "region": "Mountaintops of the Giants",
+                    "scope": "player_style_source_profile",
+                    "damage_negation": {
+                        "physical": 0,
+                        "strike": 35.07746199684652,
+                        "slash": 35.07746199684652,
+                        "pierce": 35.07746199684652,
+                        "magic": 31.31999326397594,
+                        "fire": 36.202233671993255,
+                        "lightning": 26.655872654354475,
+                        "holy": 31.31999326397594
+                    },
+                    "damage_negation_verified": true,
+                    "flat_defense_verified": false,
+                    "stance_verified": false,
+                    "status_resistance_verified": false,
+                    "player_style_source": {
+                        "schema": "questlog.err.player_style_boss_patch.v1",
+                        "source_patch_sha256": "18c69b3d3fd6dfcf09bd8ffc41bd31a62ead266618fb659bc3fb9c7d0bc663e4",
+                        "full_profile_sha256": "1731f87318529bd20b476111f3dea6e8a4b4cf322fc444b5cb4e3fce61da1a15",
+                        "regulation_version": "2.3.4.1",
+                        "npc_param_id": 523040050,
+                        "chara_init_id": 23040,
+                        "chara_init_name": "Roundtable Knight Vyke",
+                        "level": 100,
+                        "stats": {
+                            "vigor": 70,
+                            "mind": 20,
+                            "endurance": 20,
+                            "strength": 40,
+                            "dexterity": 50,
+                            "intelligence": 20,
+                            "faith": 50,
+                            "arcane": 10
+                        },
+                        "armor": [
+                            "Fingerprint Helm",
+                            "Fingerprint Armor",
+                            "Fingerprint Gauntlets",
+                            "Fingerprint Greaves"
+                        ],
+                        "talismans": [
+                            "Dragoncrest Greatshield Talisman",
+                            "Pearldrake Talisman +2",
+                            "Erdtree's Favor +2",
+                            "Two Fingers Heirloom"
+                        ],
+                        "weapon_candidates": [
+                            "Vyke's War Spear",
+                            "Fingerprint Stone Shield",
+                            "[NPC] Frenzied Flame Seal"
+                        ],
+                        "spells": [
+                            "[NPC: Incantation] Lightning Strike",
+                            "[NPC: Incantation] Fortissax's Lightning Spear",
+                            "[NPC: Incantation] Vyke's Dragonbolt"
+                        ],
+                        "status_resistance_inputs": {
+                            "poison": 154,
+                            "scarlet_rot": 154,
+                            "bleed": 286,
+                            "frost": 286,
+                            "sleep": 54,
+                            "madness": 54,
+                            "death_blight": 110
+                        },
+                        "resolution": "damage_absorption_verified_flat_defense_stance_status_pending"
+                    }
+                }
+            }
         }
-      }
-    },
-    "err": {
-      "bosses": {
-        "Aging Untethered Ancient Dragon (Shadow of the Erdtree)": {
-          "base_defense": {"fire": 15, "holy": 15, "lightning": 15, "magic": 15, "physical": 15},
-          "damage_negation": {"fire": 10.0, "holy": 0.0, "lightning": 50.0, "magic": 0.0, "physical": 0.0, "pierce": -15.0, "slash": 10.0, "strike": 5.0},
-          "hp": 6552,
-          "hp_kind": "npc_base",
-          "join": {"equivalent_candidate_count": 1, "method": "Corrected catalog identity to stable NpcParam ID", "score": 120, "source_name": "Ancient Dragon Senessax (Boss)"},
-          "name": "Ancient Dragon Senessax",
-          "npc_param_id": 53701185,
-          "scope": "npc_base_profile",
-          "source_table": "NpcParam",
-          "stance": 110.0,
-          "status_resistance": {
-            "bleed": {"base_threshold": 540, "correction_param_id": 15, "immune": false},
-            "death_blight": {"base_threshold": 999, "correction_param_id": 110, "immune": false},
-            "frost": {"base_threshold": 540, "correction_param_id": 10, "immune": false},
-            "madness": {"base_threshold": 999, "correction_param_id": 14, "immune": false},
-            "poison": {"base_threshold": 540, "correction_param_id": 11, "immune": false},
-            "scarlet_rot": {"base_threshold": 540, "correction_param_id": 12, "immune": false},
-            "sleep": {"base_threshold": 999, "correction_param_id": 13, "immune": false}
-          }
-        }
-      }
     }
-  }
 }

@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from html import unescape
 from pathlib import Path
+import json
 import re
 import unicodedata
 from defusedxml import ElementTree as ET
@@ -218,25 +219,40 @@ def registry_key_location(boss_key: str, boss_name: str) -> str:
 
 
 def load_game_area_evidence(path: Path | str) -> list[BossRegionEvidence]:
-    """Parse named boss rows from a WitchyBND GameAreaParam XML export."""
-    root = ET.parse(Path(path)).getroot()
+    """Parse named boss rows from XML or the compact supplemental contract."""
+    source_path = Path(path)
     evidence = []
-    for row in root.iter("row"):
-        label = unescape(row.attrib.get("paramdexName", ""))
-        match = _AREA_ROW.match(label)
-        if not match:
-            continue
-        area, boss_name = (part.strip() for part in match.groups())
+    if source_path.suffix.casefold() == ".json":
+        payload = json.loads(source_path.read_text(encoding="utf-8"))
+        source_rows = (
+            payload.get("boss_areas", [])
+            if isinstance(payload, dict) else []
+        )
+        rows = (
+            (int(row["param_id"]), str(row.get("area") or ""),
+             str(row.get("boss_name") or ""))
+            for row in source_rows
+        )
+    else:
+        root = ET.parse(source_path).getroot()
+        parsed_rows = []
+        for row in root.iter("row"):
+            label = unescape(row.attrib.get("paramdexName", ""))
+            match = _AREA_ROW.match(label)
+            if match:
+                area, boss_name = (part.strip() for part in match.groups())
+                parsed_rows.append((int(row.attrib["id"]), area, boss_name))
+        rows = iter(parsed_rows)
+    for param_id, area, boss_name in rows:
         region = canonical_region(area)
-        if not region:
-            continue
-        evidence.append(BossRegionEvidence(
-            param_id=int(row.attrib["id"]),
-            boss_name=boss_name,
-            area=area,
-            location=canonical_location(area),
-            region=region,
-        ))
+        if region:
+            evidence.append(BossRegionEvidence(
+                param_id=param_id,
+                boss_name=boss_name,
+                area=area,
+                location=canonical_location(area),
+                region=region,
+            ))
     return evidence
 
 

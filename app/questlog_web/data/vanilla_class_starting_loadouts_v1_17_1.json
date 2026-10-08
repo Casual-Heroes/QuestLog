@@ -1,0 +1,43 @@
+{
+  "game": "elden_ring",
+  "regulation_version": "1.17.1",
+  "schema_version": 1,
+  "source": {
+    "handoff": "vanilla_1_17_1_full_regulation.zip",
+    "source_archive_sha256": "377ae1e10b0fb5c7e1c55237d685bb6f0fccde1893743c1b751bcb0c1b50464f",
+    "class_rows": [3010, 3011]
+  },
+  "classes": [
+    {
+      "class_key": "idus_knight",
+      "name": "Idus Knight",
+      "regulation_id": 3010,
+      "starting_equipment": [
+        {"kind": "weapon", "name": "Idus Sword", "regulation_id": 67530000, "save_item_id_hex": "04066D10", "slot": "right_hand_1"},
+        {"kind": "weapon", "name": "Silver Grooved Shield", "regulation_id": 31540000, "save_item_id_hex": "01E14320", "slot": "left_hand_1"},
+        {"kind": "armor", "name": "Silver Grooved Helm", "regulation_id": 5350000, "save_item_id_hex": "1051A270", "slot": "helm"},
+        {"kind": "armor", "name": "Silver Grooved Armor", "regulation_id": 5350100, "save_item_id_hex": "1051A2D4", "slot": "chest"},
+        {"kind": "armor", "name": "Silver Grooved Gauntlets", "regulation_id": 5350200, "save_item_id_hex": "1051A338", "slot": "gauntlets"},
+        {"kind": "armor", "name": "Silver Grooved Greaves", "regulation_id": 5350300, "save_item_id_hex": "1051A39C", "slot": "legs"}
+      ],
+      "starting_items": [
+        {"kind": "goods", "name": "Memory of Grace", "quantity": 1, "regulation_id": 115, "save_item_id_hex": "00000073", "slot": "secondary_item_1"}
+      ]
+    },
+    {
+      "class_key": "heavy_knight",
+      "name": "Heavy Knight",
+      "regulation_id": 3011,
+      "starting_equipment": [
+        {"kind": "weapon", "name": "Hefty Scimitar", "regulation_id": 8530000, "save_item_id_hex": "00822850", "slot": "right_hand_1"},
+        {"kind": "armor", "name": "Steel Helm", "regulation_id": 5370000, "save_item_id_hex": "1051F090", "slot": "helm"},
+        {"kind": "armor", "name": "Steel Armor", "regulation_id": 5370100, "save_item_id_hex": "1051F0F4", "slot": "chest"},
+        {"kind": "armor", "name": "Steel Gauntlets", "regulation_id": 5370200, "save_item_id_hex": "1051F158", "slot": "gauntlets"},
+        {"kind": "armor", "name": "Steel Greaves", "regulation_id": 5370300, "save_item_id_hex": "1051F1BC", "slot": "legs"}
+      ],
+      "starting_items": [
+        {"kind": "goods", "name": "Memory of Grace", "quantity": 1, "regulation_id": 115, "save_item_id_hex": "00000073", "slot": "secondary_item_1"}
+      ]
+    }
+  ]
+}
