@@ -15,6 +15,10 @@ from .ms2_settings_mayhem import SETTINGS_BY_ID
 
 
 CATALOG_PATH = Path(__file__).resolve().parents[2] / "questlink/contracts/ms2_actions_v1.json"
+HELP_ACTIONS_PATH = (
+    Path(__file__).resolve().parents[2]
+    / "questlink/contracts/ms2_help_actions_site_v1.json"
+)
 RARITIES = ("common", "rare", "epic", "legendary", "mythic")
 UNLOCK_TYPES = ("starter", "level_or_hp", "hp_only")
 
@@ -77,7 +81,7 @@ def _normalize_native_action(action, position):
         and duration.get("meaning") == "safety_cleanup_timeout_only"
     )
     effect_lifetime_label = (
-        "Next 4 connected melee strikes"
+        "Next 4 connected primary-weapon strikes"
         if capability_id == "ms2.frost_infusion" and duration_is_cleanup_only
         else f"{int(duration.get('default') or 0)}s duration"
         if isinstance(duration, dict) and int(duration.get("default") or 0) > 0
@@ -108,6 +112,24 @@ def load_ms2_action_catalog():
         _normalize_native_action(action, index)
         for index, action in enumerate(data.get("actions", []))
     ]
+    help_contract = json.loads(HELP_ACTIONS_PATH.read_text(encoding="utf-8"))
+    help_ids = {
+        action["capability_id"]
+        for action in native_actions
+        if action.get("alignment") == "help"
+    }
+    contracted_help_ids = set(help_contract.get("production_verified_now") or []) | set(
+        help_contract.get("binding_gated_or_future") or []
+    )
+    if (
+        help_contract.get("schema_version") != 1
+        or help_contract.get("contract_id")
+        != "questlink.ms2.help-actions-site.v1"
+        or help_contract.get("expected_catalog_count") != len(help_ids)
+        or help_contract.get("expected_rendered_count") != len(help_ids)
+        or contracted_help_ids != help_ids
+    ):
+        raise RuntimeError("Invalid Mortal Shell II Help-action site contract")
     if not any(action["capability_id"] == "ms2.shell_eject" for action in native_actions):
         native_actions.append(_normalize_native_action({
             "capability_id": "ms2.shell_eject",

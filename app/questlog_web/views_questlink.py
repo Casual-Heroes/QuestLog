@@ -31,6 +31,7 @@ from .questlink_protocol import (
     MORTAL_SHELL_2_PILOT_RUNTIME_TARGET,
     MORTAL_SHELL_2_PRODUCTION_CAPABILITY_IDS,
     MORTAL_SHELL_2_RETIRED_CAPABILITY_IDS,
+    MORTAL_SHELL_2_WITHDRAWN_CAPABILITY_IDS,
     MORTAL_SHELL_2_LIVE_TEST_CAPABILITY_IDS,
     MORTAL_SHELL_2_VALIDATED_CAPABILITY_IDS,
     MORTAL_SHELL_2_SIMULATOR_ADAPTER_VERSION,
@@ -71,6 +72,19 @@ _MS2_R26_3_SITE_DELTA_PATH = (
     Path(__file__).resolve().parents[2]
     / "questlink/contracts/ms2_r26_3_site_delta.json"
 )
+
+_MS2_TARSTONE_INFUSION_PROOFS = {
+    "ms2.bleed_infusion": ("melee", "bloodcurse", False, "Arbiter's Prize", 30, 4, "strikes", "GE_Unlock_Elemental_Weapon_Bleed"),
+    "ms2.poison_infusion": ("melee", "poison", False, "Serpent Stone", 15, 4, "strikes", "GE_Unlock_Elemental_Weapon_Poison"),
+    "ms2.frost_infusion": ("melee", "frost", False, "Warden's Stone", 30, 4, "strikes", "GE_Unlock_Elemental_Weapon_Frost"),
+    "ms2.curse_infusion": ("melee", "curse", False, "Curseblood Stone", 30, 4, "strikes", "GE_Unlock_Elemental_Weapon_Curse"),
+    "ms2.burn_infusion": ("melee", "burn", False, "Inflamed Clawstone", 30, 4, "strikes", "GE_Unlock_Elemental_Weapon_Burn"),
+    "ms2.sidearm_bleed_infusion": ("sidearm", "bloodcurse", True, "Viletongue Hedron", 20, 4, "shots", "GE_Unlock_Elemental_Sidearm_Bleed"),
+    "ms2.sidearm_poison_infusion": ("sidearm", "poison", True, "Hag Stone", 20, 15, "shots", "GE_Unlock_Elemental_Sidearm_Poison"),
+    "ms2.sidearm_frost_infusion": ("sidearm", "frost", True, "Frostshard Stone", 20, 40, "shots", "GE_Unlock_Elemental_Sidearm_Frost"),
+    "ms2.sidearm_curse_infusion": ("sidearm", "curse", True, "Accursed Stone", 20, 15, "shots", "GE_Unlock_Elemental_Sidearm_Curse"),
+    "ms2.sidearm_burn_infusion": ("sidearm", "burn", True, "Emberseed Stone", 20, 4, "shots", "GE_Unlock_Elemental_Sidearm_Burn"),
+}
 
 
 def _load_ms2_gloom_receipt_contract():
@@ -243,11 +257,10 @@ def _load_ms2_r26_3_site_delta():
         != "safety_cleanup_timeout_only"
         or frost.get("native_effects") != expected_frost_effects
         or set(frost.get("exact_result_fields", []))
-        != set(
-            MORTAL_SHELL_2_LIVE_ACTION_CONTRACTS["ms2.frost_infusion"][
-                "receipt_result_exact_fields"
-            ]
-        )
+        != {
+            "capability_id", "duration_seconds", "expires_at", "effect_count",
+            "native_effects", "magnitude_percent",
+        }
         or not isinstance(fps_guard, dict)
         or fps_guard.get("validated_roster_survives_experimental_latch") is not True
         or fps_guard.get("martyrs_edge_expensive_operations_are_staged") is not True
@@ -442,6 +455,17 @@ def _validated_runtime(payload):
             "shell_severed": shell_severed,
         }
     verified_capabilities = payload.get("verified_capabilities")
+    if (
+        isinstance(verified_capabilities, list)
+        and any(
+            capability_id in MORTAL_SHELL_2_WITHDRAWN_CAPABILITY_IDS
+            for capability_id in verified_capabilities
+        )
+    ):
+        raise QuestLinkServiceError(
+            "invalid_verified_capabilities",
+            "The verified capability list contains a withdrawn action.",
+        )
     if isinstance(verified_capabilities, list):
         verified_capabilities = [
             capability_id for capability_id in verified_capabilities
@@ -474,6 +498,17 @@ def _validated_runtime(payload):
             )
         verified_capabilities = sorted(verified_capabilities)
     testable_capabilities = payload.get("testable_capabilities")
+    if (
+        isinstance(testable_capabilities, list)
+        and any(
+            capability_id in MORTAL_SHELL_2_WITHDRAWN_CAPABILITY_IDS
+            for capability_id in testable_capabilities
+        )
+    ):
+        raise QuestLinkServiceError(
+            "invalid_testable_capabilities",
+            "The testable capability list contains a withdrawn action.",
+        )
     if isinstance(testable_capabilities, list):
         testable_capabilities = [
             capability_id for capability_id in testable_capabilities
@@ -815,6 +850,53 @@ def _validate_live_native_action_result(capability_id, result, ticket_parameters
                 "Martyr's Edge did not prove the exact four-strike Warden's Stone effect.",
                 409,
             )
+
+
+def _validate_live_tarstone_infusion_result(
+    capability_id, result, ticket_parameters,
+):
+    contract = MORTAL_SHELL_2_LIVE_ACTION_CONTRACTS[capability_id]
+    proof = _MS2_TARSTONE_INFUSION_PROOFS.get(capability_id)
+    if proof is None or not isinstance(result, dict):
+        raise QuestLinkServiceError(
+            "invalid_live_result",
+            "The Tarstone infusion proof does not match its ticket.",
+            409,
+        )
+    family, element, critical_only, tarstone, resolve_cost, uses, unit, effect = proof
+    ticket_element = "bleed" if element == "bloodcurse" else element
+    ability = (
+        "GA_Melee_InflictElemental"
+        if family == "melee" else "GA_Sidearm_InflictElemental"
+    )
+    unlock = "GE_Unlock_WeaponBuff" if family == "melee" else "GE_Unlock_SidearmBuff"
+    expected_effects = [effect, unlock, ability]
+    expires_at = result.get("expires_at")
+    if (
+        set(result) != set(contract["receipt_result_exact_fields"])
+        or set(ticket_parameters or {}) != {"element", "duration_seconds"}
+        or ticket_parameters["element"] != ticket_element
+        or result.get("capability_id") != capability_id
+        or result.get("critical_hits_only") is not critical_only
+        or result.get("duration_seconds") != ticket_parameters["duration_seconds"]
+        or result.get("element") != element
+        or isinstance(expires_at, bool)
+        or not isinstance(expires_at, (int, float))
+        or not math.isfinite(float(expires_at))
+        or float(expires_at) <= 0
+        or result.get("family") != family
+        or result.get("level") != 1
+        or result.get("native_effects") != expected_effects
+        or result.get("resolve_cost_bypassed") != resolve_cost
+        or result.get("tarstone_name") != tarstone
+        or result.get("use_unit") != unit
+        or result.get("uses") != uses
+    ):
+        raise QuestLinkServiceError(
+            "invalid_live_result",
+            "The Tarstone infusion did not prove its exact native level-one path.",
+            409,
+        )
 
 
 def _validate_live_instant_effect_result(capability_id, result):
@@ -1251,6 +1333,10 @@ def _validate_receipt(receipt, ticket, device, *, terminal_refund=False):
                 )
             elif receipt_contract in {"bottomless_resolve", "timed_effect"}:
                 _validate_live_native_action_result(
+                    capability_id, receipt["result"], ticket.get("parameters"),
+                )
+            elif receipt_contract == "tarstone_infusion":
+                _validate_live_tarstone_infusion_result(
                     capability_id, receipt["result"], ticket.get("parameters"),
                 )
             elif receipt_contract == "instant_effect":

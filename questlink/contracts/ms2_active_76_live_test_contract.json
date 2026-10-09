@@ -1,0 +1,1976 @@
+{
+  "schema_version": 1,
+  "contract_id": "questlink.ms2.active-76-live-test.v1",
+  "game_id": "mortal_shell_2",
+  "game_build": "25478144",
+  "adapter_id": "questlog.ms2.ue4ss",
+  "adapter_version": "native-last-stand-1",
+  "test_economy_uses_live_execution": true,
+  "test_economy_hero_point_cost": 0,
+  "production_economy_uses_live_execution": true,
+  "production_economy_charges_configured_price": true,
+  "capability_count": 76,
+  "actions": [
+    {
+      "capability_id": "ms2.second_wind",
+      "name": "Second Wind",
+      "alignment": "help",
+      "category": "health",
+      "parameters": {
+        "health_percent": [
+          15
+        ]
+      },
+      "test_status": "production_verified",
+      "receipt_contract": "health",
+      "receipt_result_exact_fields": [
+        "health_before",
+        "health_after",
+        "maximum_health",
+        "health_restored"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.greater_second_wind",
+      "name": "Greater Second Wind",
+      "alignment": "help",
+      "category": "health",
+      "parameters": {
+        "health_percent": [
+          25
+        ]
+      },
+      "test_status": "production_verified",
+      "receipt_contract": "health",
+      "receipt_result_exact_fields": [
+        "health_before",
+        "health_after",
+        "maximum_health",
+        "health_restored"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.mothers_pulse",
+      "name": "Mother's Pulse",
+      "alignment": "help",
+      "category": "healing_charge",
+      "parameters": {
+        "charges": [
+          1
+        ]
+      },
+      "test_status": "live_verified_2026-10-02",
+      "receipt_contract": "resource",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "maximum",
+        "resource_after",
+        "resource_before",
+        "resource_changed"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.refill_mothers_pulse",
+      "name": "Mother's Mercy",
+      "alignment": "help",
+      "category": "healing_charge",
+      "parameters": {},
+      "test_status": "live_verified_2026-10-02",
+      "receipt_contract": "resource",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "maximum",
+        "resource_after",
+        "resource_before",
+        "resource_changed"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.refresh_active_pickup",
+      "name": "Refresh Active Pickup",
+      "alignment": "help",
+      "category": "permanent_pickup",
+      "parameters": {
+        "slot": [
+          "active"
+        ]
+      },
+      "test_status": "production_verified_user_tested_2026-10-02",
+      "receipt_contract": "instant_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "effect_count",
+        "native_effects"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.bottomless_resolve",
+      "name": "Bottomless Resolve",
+      "alignment": "help",
+      "category": "resolve",
+      "parameters": {
+        "duration_seconds": [
+          6
+        ]
+      },
+      "test_status": "live_verified_2026-10-02",
+      "receipt_contract": "bottomless_resolve",
+      "receipt_result_exact_fields": [
+        "resolve_before",
+        "resolve_after",
+        "maximum_resolve",
+        "duration_seconds",
+        "active_until"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.recover_lost_gloom",
+      "name": "Call Back the Gloom",
+      "alignment": "help",
+      "category": "gloom",
+      "parameters": {
+        "loss_scope": [
+          "most_recent_death"
+        ]
+      },
+      "test_status": "tracking_and_binding_required",
+      "receipt_contract": "recover_lost_gloom",
+      "receipt_result_exact_fields": [
+        "loss_scope",
+        "gloom_before",
+        "gloom_after",
+        "gloom_restored"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.resolve_surge",
+      "name": "Resolve Surge",
+      "alignment": "help",
+      "category": "resolve",
+      "parameters": {
+        "resolve_percent": [
+          25,
+          50
+        ]
+      },
+      "test_status": "live_verified_2026-10-02",
+      "receipt_contract": "resource",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "maximum",
+        "resource_after",
+        "resource_before",
+        "resource_changed"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.resolve_well",
+      "name": "Resolve Well",
+      "alignment": "help",
+      "category": "resolve",
+      "parameters": {
+        "gain_percent": [
+          10,
+          15,
+          20
+        ],
+        "duration_seconds": [
+          30,
+          45,
+          60,
+          120
+        ]
+      },
+      "test_status": "effect_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.damage_blessing",
+      "name": "Executioner's Favor",
+      "alignment": "help",
+      "category": "damage",
+      "parameters": {
+        "damage_percent": [
+          5
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "effect_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.stagger_blessing",
+      "name": "Stonebreaker",
+      "alignment": "help",
+      "category": "poise",
+      "parameters": {
+        "poise_damage_percent": [
+          10
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "effect_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.iron_skin",
+      "name": "Iron Skin",
+      "alignment": "help",
+      "category": "defense",
+      "parameters": {
+        "damage_reduction_percent": [
+          5,
+          10
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "effect_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.shell_last_stand",
+      "name": "Shell's Last Stand",
+      "alignment": "help",
+      "category": "survival",
+      "parameters": {
+        "duration_seconds": [
+          5,
+          8,
+          10
+        ]
+      },
+      "test_status": "native_confirmed_binding_required",
+      "receipt_contract": "last_stand",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "effect_count",
+        "effect_level",
+        "expires_at",
+        "min_shell_health_after",
+        "min_shell_health_before",
+        "native_effects",
+        "native_path",
+        "state_prevent_shell_death_after",
+        "state_prevent_shell_death_before"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.unbroken",
+      "name": "Unbroken",
+      "alignment": "help",
+      "category": "poise",
+      "parameters": {
+        "duration_seconds": [
+          5,
+          8,
+          10
+        ]
+      },
+      "test_status": "native_confirmed_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.cleanse",
+      "name": "Cleanse the Revered",
+      "alignment": "help",
+      "category": "status",
+      "parameters": {
+        "statuses": [
+          "all_removable"
+        ]
+      },
+      "test_status": "status_binding_required",
+      "receipt_contract": "instant_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "effect_count",
+        "native_effects"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.bleed_infusion",
+      "name": "Arbiter's Prize Infusion",
+      "alignment": "help",
+      "category": "primary_tarstone_infusion",
+      "parameters": {
+        "element": [
+          "bleed"
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "production_verified_shared_native_path_2026-10-03",
+      "receipt_contract": "tarstone_infusion",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "critical_hits_only",
+        "duration_seconds",
+        "element",
+        "expires_at",
+        "family",
+        "level",
+        "native_effects",
+        "resolve_cost_bypassed",
+        "tarstone_name",
+        "use_unit",
+        "uses"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.poison_infusion",
+      "name": "Serpent Stone Infusion",
+      "alignment": "help",
+      "category": "primary_tarstone_infusion",
+      "parameters": {
+        "element": [
+          "poison"
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "production_verified_shared_native_path_2026-10-03",
+      "receipt_contract": "tarstone_infusion",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "critical_hits_only",
+        "duration_seconds",
+        "element",
+        "expires_at",
+        "family",
+        "level",
+        "native_effects",
+        "resolve_cost_bypassed",
+        "tarstone_name",
+        "use_unit",
+        "uses"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.frost_infusion",
+      "name": "Warden's Stone Infusion",
+      "alignment": "help",
+      "category": "primary_tarstone_infusion",
+      "parameters": {
+        "element": [
+          "frost"
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "production_verified_shared_native_path_2026-10-03",
+      "receipt_contract": "tarstone_infusion",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "critical_hits_only",
+        "duration_seconds",
+        "element",
+        "expires_at",
+        "family",
+        "level",
+        "native_effects",
+        "resolve_cost_bypassed",
+        "tarstone_name",
+        "use_unit",
+        "uses"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.curse_infusion",
+      "name": "Curseblood Stone Infusion",
+      "alignment": "help",
+      "category": "primary_tarstone_infusion",
+      "parameters": {
+        "element": [
+          "curse"
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "production_verified_shared_native_path_2026-10-03",
+      "receipt_contract": "tarstone_infusion",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "critical_hits_only",
+        "duration_seconds",
+        "element",
+        "expires_at",
+        "family",
+        "level",
+        "native_effects",
+        "resolve_cost_bypassed",
+        "tarstone_name",
+        "use_unit",
+        "uses"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.burn_infusion",
+      "name": "Inflamed Clawstone Infusion",
+      "alignment": "help",
+      "category": "primary_tarstone_infusion",
+      "parameters": {
+        "element": [
+          "burn"
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "production_verified_shared_native_path_2026-10-03",
+      "receipt_contract": "tarstone_infusion",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "critical_hits_only",
+        "duration_seconds",
+        "element",
+        "expires_at",
+        "family",
+        "level",
+        "native_effects",
+        "resolve_cost_bypassed",
+        "tarstone_name",
+        "use_unit",
+        "uses"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.sidearm_bleed_infusion",
+      "name": "Viletongue Hedron Infusion",
+      "alignment": "help",
+      "category": "sidearm_tarstone_infusion",
+      "parameters": {
+        "element": [
+          "bleed"
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "production_verified_shared_native_path_2026-10-03",
+      "receipt_contract": "tarstone_infusion",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "critical_hits_only",
+        "duration_seconds",
+        "element",
+        "expires_at",
+        "family",
+        "level",
+        "native_effects",
+        "resolve_cost_bypassed",
+        "tarstone_name",
+        "use_unit",
+        "uses"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.sidearm_poison_infusion",
+      "name": "Hag Stone Infusion",
+      "alignment": "help",
+      "category": "sidearm_tarstone_infusion",
+      "parameters": {
+        "element": [
+          "poison"
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "production_verified_shared_native_path_2026-10-03",
+      "receipt_contract": "tarstone_infusion",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "critical_hits_only",
+        "duration_seconds",
+        "element",
+        "expires_at",
+        "family",
+        "level",
+        "native_effects",
+        "resolve_cost_bypassed",
+        "tarstone_name",
+        "use_unit",
+        "uses"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.sidearm_frost_infusion",
+      "name": "Frostshard Stone Infusion",
+      "alignment": "help",
+      "category": "sidearm_tarstone_infusion",
+      "parameters": {
+        "element": [
+          "frost"
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "production_verified_shared_native_path_2026-10-03",
+      "receipt_contract": "tarstone_infusion",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "critical_hits_only",
+        "duration_seconds",
+        "element",
+        "expires_at",
+        "family",
+        "level",
+        "native_effects",
+        "resolve_cost_bypassed",
+        "tarstone_name",
+        "use_unit",
+        "uses"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.sidearm_curse_infusion",
+      "name": "Accursed Stone Infusion",
+      "alignment": "help",
+      "category": "sidearm_tarstone_infusion",
+      "parameters": {
+        "element": [
+          "curse"
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "production_verified_shared_native_path_2026-10-03",
+      "receipt_contract": "tarstone_infusion",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "critical_hits_only",
+        "duration_seconds",
+        "element",
+        "expires_at",
+        "family",
+        "level",
+        "native_effects",
+        "resolve_cost_bypassed",
+        "tarstone_name",
+        "use_unit",
+        "uses"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.sidearm_burn_infusion",
+      "name": "Emberseed Stone Infusion",
+      "alignment": "help",
+      "category": "sidearm_tarstone_infusion",
+      "parameters": {
+        "element": [
+          "burn"
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "production_verified_shared_native_path_2026-10-03",
+      "receipt_contract": "tarstone_infusion",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "critical_hits_only",
+        "duration_seconds",
+        "element",
+        "expires_at",
+        "family",
+        "level",
+        "native_effects",
+        "resolve_cost_bypassed",
+        "tarstone_name",
+        "use_unit",
+        "uses"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.gloom_rush",
+      "name": "Gloom Rush",
+      "alignment": "help",
+      "category": "gloom",
+      "parameters": {
+        "gloom_gain_percent": [
+          20
+        ],
+        "duration_seconds": [
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "native_confirmed_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.riposte_rally",
+      "name": "Riposte Rally",
+      "alignment": "help",
+      "category": "riposte",
+      "parameters": {
+        "riposte_damage_percent": [
+          10
+        ],
+        "duration_seconds": [
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "native_confirmed_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.shell_fury",
+      "name": "Shell Fury",
+      "alignment": "help",
+      "category": "shell_ability",
+      "parameters": {
+        "ability_damage_percent": [
+          10
+        ],
+        "duration_seconds": [
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "native_confirmed_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.sidearm_recharge",
+      "name": "Reload the Relic",
+      "alignment": "help",
+      "category": "sidearm",
+      "parameters": {},
+      "test_status": "live_verified_2026-10-02",
+      "receipt_contract": "resource",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "maximum",
+        "resource_after",
+        "resource_before",
+        "resource_changed"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.shell_ability_refresh",
+      "name": "Awaken the Shell",
+      "alignment": "help",
+      "category": "shell_ability",
+      "parameters": {
+        "ability": [
+          "equipped_primary"
+        ]
+      },
+      "test_status": "runtime_discovery_required",
+      "receipt_contract": "shell_ability_refresh",
+      "receipt_result_exact_fields": [
+        "ability",
+        "cooldown_count_before",
+        "cooldown_count_after",
+        "native_effect"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.cruel_fate",
+      "name": "Cruel Fate",
+      "alignment": "hinder",
+      "category": "healing",
+      "parameters": {
+        "duration_seconds": [
+          30,
+          60,
+          120
+        ]
+      },
+      "test_status": "effect_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.weakened",
+      "name": "Blunted Will",
+      "alignment": "hinder",
+      "category": "damage",
+      "parameters": {
+        "damage_percent": [
+          5
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "effect_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.fragile",
+      "name": "Fragile Flesh",
+      "alignment": "hinder",
+      "category": "defense",
+      "parameters": {
+        "incoming_damage_percent": [
+          5
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "effect_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.sprint_lock",
+      "name": "Cut the Sprint",
+      "alignment": "hinder",
+      "category": "movement",
+      "parameters": {
+        "duration_seconds": [
+          15,
+          30,
+          45,
+          60
+        ]
+      },
+      "test_status": "native_confirmed_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.resolve_drain",
+      "name": "Empty the Mind",
+      "alignment": "hinder",
+      "category": "resolve",
+      "parameters": {
+        "current_resolve_percent": [
+          25,
+          50
+        ]
+      },
+      "test_status": "live_verified_2026-10-02",
+      "receipt_contract": "resource",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "maximum",
+        "resource_after",
+        "resource_before",
+        "resource_changed"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.resolve_drought",
+      "name": "Resolve Drought",
+      "alignment": "hinder",
+      "category": "resolve",
+      "parameters": {
+        "duration_seconds": [
+          30,
+          60,
+          120
+        ]
+      },
+      "test_status": "effect_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.harden_lock",
+      "name": "Soft as Flesh",
+      "alignment": "hinder",
+      "category": "harden",
+      "parameters": {
+        "duration_seconds": [
+          15,
+          30,
+          60,
+          120
+        ]
+      },
+      "test_status": "runtime_discovery_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.shell_silence",
+      "name": "Silence the Shell",
+      "alignment": "hinder",
+      "category": "shell_ability",
+      "parameters": {
+        "duration_seconds": [
+          15,
+          30,
+          60,
+          120
+        ]
+      },
+      "test_status": "runtime_discovery_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.active_pickup_lock",
+      "name": "Seal the Active Pickup",
+      "alignment": "hinder",
+      "category": "permanent_pickup",
+      "parameters": {
+        "slot": [
+          "active"
+        ],
+        "duration_seconds": [
+          30,
+          60,
+          120,
+          180
+        ]
+      },
+      "test_status": "runtime_discovery_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.heavy_feet",
+      "name": "Heavy Feet",
+      "alignment": "hinder",
+      "category": "movement",
+      "parameters": {
+        "duration_seconds": [
+          10,
+          20,
+          30
+        ]
+      },
+      "test_status": "native_confirmed_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.lock_on_block",
+      "name": "Lost Lock-On",
+      "alignment": "hinder",
+      "category": "targeting",
+      "parameters": {
+        "duration_seconds": [
+          15,
+          30,
+          45,
+          60
+        ]
+      },
+      "test_status": "production_verified_user_tested",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.sidearm_lockdown",
+      "name": "Sidearm Lockdown",
+      "alignment": "hinder",
+      "category": "sidearm",
+      "parameters": {
+        "duration_seconds": [
+          15,
+          30,
+          45,
+          60
+        ]
+      },
+      "test_status": "native_confirmed_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.seal_silence",
+      "name": "Seal Silence",
+      "alignment": "hinder",
+      "category": "seal",
+      "parameters": {
+        "duration_seconds": [
+          15,
+          30,
+          60
+        ]
+      },
+      "test_status": "native_confirmed_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.poise_drought",
+      "name": "Poise Drought",
+      "alignment": "hinder",
+      "category": "poise",
+      "parameters": {
+        "duration_seconds": [
+          5
+        ]
+      },
+      "test_status": "native_confirmed_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.gloom_tax",
+      "name": "The Gloom Tax",
+      "alignment": "hinder",
+      "category": "gloom",
+      "parameters": {
+        "current_gloom_percent": [
+          10,
+          25,
+          50
+        ]
+      },
+      "test_status": "native_binding_live_verification_required",
+      "receipt_contract": "gloom_tax",
+      "receipt_result_exact_fields": [
+        "current_gloom_percent",
+        "gloom_before",
+        "gloom_after",
+        "gloom_removed",
+        "rounding"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.gloom_annihilation",
+      "name": "Devour All Gloom",
+      "alignment": "hinder",
+      "category": "gloom",
+      "parameters": {},
+      "test_status": "explicit_opt_in_and_binding_required",
+      "receipt_contract": "gloom_annihilation",
+      "receipt_result_exact_fields": [
+        "gloom_before",
+        "gloom_after",
+        "gloom_removed"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.bloodcurse_affliction",
+      "name": "Bloodcurse",
+      "alignment": "hinder",
+      "category": "status",
+      "parameters": {
+        "status": [
+          "bleed"
+        ],
+        "duration_seconds": [
+          15,
+          30,
+          60
+        ]
+      },
+      "test_status": "status_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.frost_affliction",
+      "name": "Frostbite",
+      "alignment": "hinder",
+      "category": "status",
+      "parameters": {
+        "status": [
+          "frost"
+        ],
+        "duration_seconds": [
+          15,
+          30,
+          60
+        ]
+      },
+      "test_status": "status_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.shock_affliction",
+      "name": "Galvanic Shock",
+      "alignment": "hinder",
+      "category": "status",
+      "parameters": {
+        "status": [
+          "shock"
+        ],
+        "duration_seconds": [
+          15,
+          30,
+          60
+        ]
+      },
+      "test_status": "status_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.curse_affliction",
+      "name": "Accursed",
+      "alignment": "hinder",
+      "category": "status",
+      "parameters": {
+        "status": [
+          "curse"
+        ],
+        "duration_seconds": [
+          15,
+          30,
+          60
+        ]
+      },
+      "test_status": "status_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.poison_affliction",
+      "name": "Tarspore Poison",
+      "alignment": "hinder",
+      "category": "status",
+      "parameters": {
+        "status": [
+          "poison"
+        ],
+        "duration_seconds": [
+          15,
+          30,
+          60
+        ]
+      },
+      "test_status": "status_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.burn_affliction",
+      "name": "Ashen Brand",
+      "alignment": "hinder",
+      "category": "status",
+      "parameters": {
+        "status": [
+          "burn"
+        ],
+        "duration_seconds": [
+          15,
+          30,
+          60
+        ]
+      },
+      "test_status": "status_binding_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.hide_damage_numbers",
+      "name": "Hide the Numbers",
+      "alignment": "hinder",
+      "category": "interface",
+      "parameters": {
+        "duration_seconds": [
+          30,
+          60,
+          120
+        ]
+      },
+      "test_status": "hud_binding_visual_verification_required",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.sheep_shift",
+      "name": "Sheephead's Joke",
+      "alignment": "hinder",
+      "category": "transformation",
+      "parameters": {
+        "duration_seconds": [
+          10,
+          20,
+          30,
+          60
+        ]
+      },
+      "test_status": "explicit_opt_in_and_runtime_proof_required",
+      "receipt_contract": "timed_effect",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.instant_fate",
+      "name": "The Unfound Claims You",
+      "alignment": "hinder",
+      "category": "death",
+      "parameters": {},
+      "test_status": "explicit_opt_in_and_runtime_proof_required",
+      "receipt_contract": "instant_fate",
+      "receipt_result_exact_fields": [
+        "activation_accepted",
+        "death_event",
+        "death_state_after",
+        "death_state_before",
+        "health_after",
+        "health_before",
+        "is_dead_or_dying",
+        "shell_severed_before"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.shell_eject",
+      "name": "Knocked From Your Shell",
+      "alignment": "hinder",
+      "category": "life_state",
+      "parameters": {},
+      "test_status": "production_verified_user_tested_2026-10-02",
+      "receipt_contract": "shell_eject",
+      "receipt_result_exact_fields": [
+        "shell_severed_before",
+        "shell_severed_after",
+        "activation_accepted",
+        "player_dead"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.contextual_hud",
+      "name": "Minimalist Mode",
+      "alignment": "settings",
+      "category": "hud_visibility",
+      "parameters": {
+        "duration_seconds": [
+          30,
+          60,
+          120
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.flip_camera_auto_align",
+      "name": "Camera Rebellion",
+      "alignment": "settings",
+      "category": "camera_align",
+      "parameters": {
+        "duration_seconds": [
+          10,
+          20,
+          30
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.flip_camera_style",
+      "name": "Cinematic Confusion",
+      "alignment": "settings",
+      "category": "camera_style",
+      "parameters": {
+        "duration_seconds": [
+          10,
+          20,
+          30
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.flip_low_hp_vignette",
+      "name": "Red Alert Roulette",
+      "alignment": "settings",
+      "category": "low_hp_vignette",
+      "parameters": {
+        "duration_seconds": [
+          30,
+          60,
+          120
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.hide_ability_prompts",
+      "name": "Forgotten Abilities",
+      "alignment": "settings",
+      "category": "ability_prompts",
+      "parameters": {
+        "duration_seconds": [
+          30,
+          45,
+          60
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.hide_enemy_indicators",
+      "name": "Blind Spot",
+      "alignment": "settings",
+      "category": "enemy_indicators",
+      "parameters": {
+        "duration_seconds": [
+          30,
+          45,
+          60
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.hide_hud",
+      "name": "Vanishing HUD",
+      "alignment": "settings",
+      "category": "hud_visibility",
+      "parameters": {
+        "duration_seconds": [
+          10,
+          20,
+          30
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.high_lock_on_sensitivity",
+      "name": "Lock-On Whiplash",
+      "alignment": "settings",
+      "category": "input_sensitivity",
+      "parameters": {
+        "duration_seconds": [
+          10,
+          20,
+          30
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.high_sensitivity",
+      "name": "Twitchy Aim",
+      "alignment": "settings",
+      "category": "input_sensitivity",
+      "parameters": {
+        "duration_seconds": [
+          10,
+          15,
+          20
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.invert_camera_x",
+      "name": "Mirror Controls",
+      "alignment": "settings",
+      "category": "camera_inversion",
+      "parameters": {
+        "duration_seconds": [
+          10,
+          15,
+          20
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.invert_camera_xy",
+      "name": "Total Confusion",
+      "alignment": "settings",
+      "category": "camera_inversion",
+      "parameters": {
+        "duration_seconds": [
+          5,
+          10,
+          15
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.invert_camera_y",
+      "name": "Wrong Way Up",
+      "alignment": "settings",
+      "category": "camera_inversion",
+      "parameters": {
+        "duration_seconds": [
+          10,
+          15,
+          20
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.low_sensitivity",
+      "name": "Sluggish Aim",
+      "alignment": "settings",
+      "category": "input_sensitivity",
+      "parameters": {
+        "duration_seconds": [
+          10,
+          15,
+          20
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.max_camera_shake",
+      "name": "Earthquake",
+      "alignment": "settings",
+      "category": "camera_shake",
+      "parameters": {
+        "duration_seconds": [
+          5,
+          10,
+          15
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.max_sprint_shake",
+      "name": "Sprintquake",
+      "alignment": "settings",
+      "category": "camera_shake",
+      "parameters": {
+        "duration_seconds": [
+          10,
+          15,
+          30
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.shuffle_controller_icons",
+      "name": "Wrong Controller",
+      "alignment": "settings",
+      "category": "controller_icons",
+      "parameters": {
+        "duration_seconds": [
+          30,
+          60,
+          120
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.shuffle_damage_numbers",
+      "name": "Numbers Roulette",
+      "alignment": "settings",
+      "category": "damage_numbers",
+      "parameters": {
+        "duration_seconds": [
+          30,
+          60,
+          120
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.shuffle_language",
+      "name": "Lost in Translation",
+      "alignment": "settings",
+      "category": "language",
+      "parameters": {
+        "duration_seconds": [
+          10,
+          20,
+          30
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.shuffle_night_ambience",
+      "name": "Mood Swing",
+      "alignment": "settings",
+      "category": "night_ambience",
+      "parameters": {
+        "duration_seconds": [
+          15,
+          30,
+          60
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    },
+    {
+      "capability_id": "ms2.swap_switch_glyphs",
+      "name": "Backwards Buttons",
+      "alignment": "settings",
+      "category": "controller_icons",
+      "parameters": {
+        "duration_seconds": [
+          30,
+          60,
+          120
+        ]
+      },
+      "test_status": "ready_for_live_retest",
+      "receipt_contract": "settings_lease",
+      "receipt_result_exact_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "lease_id",
+        "setting_group",
+        "previous_values",
+        "applied_values",
+        "restore_values"
+      ],
+      "expected_rejection_code": null
+    }
+  ]
+}

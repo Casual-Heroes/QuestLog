@@ -3,7 +3,7 @@
 from sqlalchemy import text
 
 
-SCHEMA_VERSION = 23
+SCHEMA_VERSION = 24
 
 DDL = (
     """
@@ -592,6 +592,18 @@ DDL = (
     """
     DELETE FROM web_stream_questlink_actions
     WHERE capability_id='ms2.harden_refresh'
+    """,
+    """
+    DELETE FROM web_stream_power_entitlements
+    WHERE capability_id='ms2.gloom_guard'
+    """,
+    """
+    DELETE FROM web_stream_power_unlocks
+    WHERE capability_id='ms2.gloom_guard'
+    """,
+    """
+    DELETE FROM web_stream_questlink_actions
+    WHERE capability_id='ms2.gloom_guard'
     """,
 )
 

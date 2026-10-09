@@ -217,24 +217,24 @@ class QuestLinkSiteFoundationTests(SimpleTestCase):
                 if capability_id != "ms2.harden_refresh"
             ),
         )
-        self.assertEqual(len(MORTAL_SHELL_2_HEARTBEAT_CAPABILITY_IDS), 70)
-        self.assertEqual(len(MORTAL_SHELL_2_LIVE_TEST_CAPABILITY_IDS), 70)
-        expected_r25_roster = frozenset(
+        self.assertEqual(len(MORTAL_SHELL_2_HEARTBEAT_CAPABILITY_IDS), 76)
+        self.assertEqual(len(MORTAL_SHELL_2_LIVE_TEST_CAPABILITY_IDS), 76)
+        expected_active_roster = frozenset(
             action["capability_id"]
             for action in json.loads(
                 (
                     Path(__file__).resolve().parents[1]
-                    / "questlink/contracts/ms2_full_70_live_test_contract.json"
+                    / "questlink/contracts/ms2_active_76_live_test_contract.json"
                 ).read_text(encoding="utf-8")
             )["actions"]
         )
         self.assertEqual(
             MORTAL_SHELL_2_HEARTBEAT_CAPABILITY_IDS,
-            expected_r25_roster,
+            expected_active_roster,
         )
         self.assertEqual(
             MORTAL_SHELL_2_LIVE_TEST_CAPABILITY_IDS,
-            expected_r25_roster,
+            expected_active_roster,
         )
         self.assertEqual(
             MORTAL_SHELL_2_HEARTBEAT_CAPABILITY_IDS
@@ -327,6 +327,7 @@ class QuestLinkSiteFoundationTests(SimpleTestCase):
             "ms2.bottomless_resolve",
             ["ms2.second_wind", "ms2.second_wind"],
             ["ms2.not_a_real_action"],
+            ["ms2.gloom_guard"],
         ):
             with self.subTest(invalid=invalid):
                 with self.assertRaises(QuestLinkServiceError) as raised:
@@ -337,7 +338,7 @@ class QuestLinkSiteFoundationTests(SimpleTestCase):
                     raised.exception.code, "invalid_testable_capabilities"
                 )
 
-    def test_r25_manifest_and_full_allowlist_are_installed(self):
+    def test_r26_12_active_heartbeat_allowlist_is_installed(self):
         contracts = Path(__file__).resolve().parents[1] / "questlink/contracts"
         manifest = json.loads(
             (contracts / "ms2-r25-release-manifest.json").read_text(
@@ -353,9 +354,10 @@ class QuestLinkSiteFoundationTests(SimpleTestCase):
         self.assertEqual(allowlist["adapter_version"], "native-last-stand-1")
         self.assertEqual(
             allowlist["contract_id"],
-            "questlink.ms2.full-70-server-heartbeat-allowlist.v1",
+            "questlink.ms2.active-76-server-heartbeat-allowlist.v1",
         )
-        self.assertEqual(len(allowlist["capabilities"]), 70)
+        self.assertEqual(len(allowlist["capabilities"]), 76)
+        self.assertNotIn("ms2.gloom_guard", allowlist["capabilities"])
 
     def test_r26_manifest_and_parameter_allowlist_are_installed(self):
         contracts = Path(__file__).resolve().parents[1] / "questlink/contracts"
@@ -481,8 +483,8 @@ class QuestLinkSiteFoundationTests(SimpleTestCase):
             for phase in phases
             for capability_id in phase["capabilities"]
         ]
-        self.assertEqual(len(capabilities), 70)
-        self.assertEqual(len(set(capabilities)), 70)
+        self.assertEqual(len(capabilities), 76)
+        self.assertEqual(len(set(capabilities)), 76)
         self.assertEqual(
             set(capabilities), set(MORTAL_SHELL_2_LIVE_ACTION_CONTRACTS)
         )
@@ -802,6 +804,7 @@ class QuestLinkSiteFoundationTests(SimpleTestCase):
             ["other.arbitrary_command"],
             ["ms2.arbitrary_command"],
             ["ms2.not_in_the_full_70_contract"],
+            ["ms2.gloom_guard"],
         ):
             with self.subTest(capabilities=capabilities):
                 with self.assertRaises(QuestLinkServiceError) as raised:
@@ -813,9 +816,9 @@ class QuestLinkSiteFoundationTests(SimpleTestCase):
                     raised.exception.code, "invalid_verified_capabilities"
                 )
 
-    def test_current_70_catalog_defaults_match_the_live_ticket_contract(self):
+    def test_current_76_catalog_defaults_match_the_live_ticket_contract(self):
         actions = load_ms2_action_catalog()["actions"]
-        self.assertEqual(len(actions), 70)
+        self.assertEqual(len(actions), 76)
         self.assertEqual(
             {action["capability_id"] for action in actions},
             set(MORTAL_SHELL_2_LIVE_ACTION_CONTRACTS),
@@ -838,6 +841,11 @@ class QuestLinkSiteFoundationTests(SimpleTestCase):
         with self.assertRaises(QuestLinkValidationError) as raised:
             validate_mortal_shell_2_live_capability(
                 "ms2.harden_refresh", {},
+            )
+        self.assertEqual(raised.exception.code, "capability_not_allowed")
+        with self.assertRaises(QuestLinkValidationError) as raised:
+            validate_mortal_shell_2_live_capability(
+                "ms2.gloom_guard", {"uses": 1, "duration_seconds": 300},
             )
         self.assertEqual(raised.exception.code, "capability_not_allowed")
 
@@ -1034,7 +1042,7 @@ class QuestLinkSiteFoundationTests(SimpleTestCase):
             },
         )
 
-    def test_r26_2_martyrs_edge_receipt_proves_exact_four_strike_native_flow(self):
+    def test_r26_12_warden_stone_receipt_proves_exact_four_strike_native_flow(self):
         ticket = {
             "ticket_id": "ticket-warden-frost",
             "idempotency_key": "warden-frost-1",
@@ -1044,15 +1052,21 @@ class QuestLinkSiteFoundationTests(SimpleTestCase):
         }
         result = {
             "capability_id": "ms2.frost_infusion",
+            "critical_hits_only": False,
             "duration_seconds": 120,
+            "element": "frost",
             "expires_at": 1_800_000_120,
-            "effect_count": 3,
+            "family": "melee",
+            "level": 1,
             "native_effects": [
                 "GE_Unlock_Elemental_Weapon_Frost",
                 "GE_Unlock_WeaponBuff",
-                "GA_Melee_InflictElemental_WardensStone_Level1_4Strikes",
+                "GA_Melee_InflictElemental",
             ],
-            "magnitude_percent": 4,
+            "resolve_cost_bypassed": 30,
+            "tarstone_name": "Warden's Stone",
+            "use_unit": "strikes",
+            "uses": 4,
         }
         receipt = {
             "schema_version": 1,
@@ -1075,8 +1089,9 @@ class QuestLinkSiteFoundationTests(SimpleTestCase):
         }
         _validate_receipt(receipt, ticket, {})
         for invalid in (
-            {**result, "magnitude_percent": 3},
-            {**result, "native_effects": result["native_effects"][:2], "effect_count": 2},
+            {**result, "uses": 3},
+            {**result, "resolve_cost_bypassed": 0},
+            {**result, "native_effects": result["native_effects"][:2]},
             {**result, "native_effects": list(reversed(result["native_effects"]))},
         ):
             with self.subTest(result=invalid):

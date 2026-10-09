@@ -27,7 +27,9 @@ class MortalShellPowerCatalogTests(unittest.TestCase):
             a["capability_id"] for a in self.actions
             if a["release_state"] == "production_verified"
         ]
-        self.assertEqual(live, ["ms2.second_wind"])
+        self.assertEqual(live, [
+            "ms2.second_wind", "ms2.greater_second_wind",
+        ])
 
     def test_instant_fate_remains_a_corrected_production_test(self):
         instant_fate = next(
@@ -44,7 +46,7 @@ class MortalShellPowerCatalogTests(unittest.TestCase):
             action["capability_id"] for action in self.actions
             if action["alignment"] == "help"
         }
-        self.assertEqual(len(helpful), 24)
+        self.assertEqual(len(helpful), 30)
         self.assertTrue({
             "ms2.second_wind", "ms2.greater_second_wind",
             "ms2.mothers_pulse", "ms2.bottomless_resolve",
@@ -70,10 +72,14 @@ class MortalShellPowerCatalogTests(unittest.TestCase):
         for forbidden in ("console_command", "lua", "memory_address", "object_path", "prompt"):
             self.assertNotIn(forbidden, catalog_keys)
 
-    def test_all_70_test_actions_have_user_facing_descriptions(self):
-        self.assertEqual(len(self.actions), 70)
+    def test_all_76_test_actions_have_user_facing_descriptions(self):
+        self.assertEqual(len(self.actions), 76)
         self.assertNotIn(
             "ms2.harden_refresh",
+            {action["capability_id"] for action in self.actions},
+        )
+        self.assertNotIn(
+            "ms2.gloom_guard",
             {action["capability_id"] for action in self.actions},
         )
         for action in self.actions:
@@ -88,9 +94,12 @@ class MortalShellPowerCatalogTests(unittest.TestCase):
         )
         self.assertTrue(action["duration_is_cleanup_only"])
         self.assertEqual(
-            action["effect_lifetime_label"], "Next 4 connected melee strikes"
+            action["effect_lifetime_label"],
+            "Next 4 connected primary-weapon strikes",
         )
-        self.assertIn("next four connected melee strikes", action["description"])
+        self.assertIn(
+            "next four connected primary-weapon strikes", action["description"]
+        )
         self.assertIn("without consuming Resolve", action["description"])
 
     def test_catalog_is_the_checked_in_contract(self):

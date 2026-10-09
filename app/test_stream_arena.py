@@ -598,6 +598,7 @@ class StreamArenaDomainTests(SimpleTestCase):
         self.assertIn("allow_stream_rewards", ddl)
         self.assertIn("web_stream_reward_redemptions", ddl)
         self.assertIn("uq_web_stream_reward_redemption_request", ddl)
+        self.assertEqual(ddl.count("WHERE capability_id='ms2.gloom_guard'"), 3)
         self.assertIn("active_mode VARCHAR(20) NOT NULL DEFAULT 'souls'", ddl)
         self.assertIn("scene_key_version INT NOT NULL DEFAULT 1", ddl)
         self.assertIn("action_mode VARCHAR(20) NOT NULL DEFAULT 'souls'", ddl)

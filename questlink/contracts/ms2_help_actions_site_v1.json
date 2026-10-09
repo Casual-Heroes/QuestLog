@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "contract_id": "questlink.ms2.help-actions-site.v1",
+  "source_catalog": "questlink/contracts/ms2_actions_v1.json",
+  "source_filter": {"alignment": "help"},
+  "expected_catalog_count": 30,
+  "expected_rendered_count": 30,
+  "site_rule": "Render product metadata from the source catalog; enable live redemption only when the server release flag is on and a fresh heartbeat advertises the exact capability.",
+  "production_verified_now": [
+    "ms2.second_wind",
+    "ms2.greater_second_wind",
+    "ms2.refresh_active_pickup",
+    "ms2.bleed_infusion",
+    "ms2.poison_infusion",
+    "ms2.frost_infusion",
+    "ms2.curse_infusion",
+    "ms2.burn_infusion",
+    "ms2.sidearm_bleed_infusion",
+    "ms2.sidearm_poison_infusion",
+    "ms2.sidearm_frost_infusion",
+    "ms2.sidearm_curse_infusion",
+    "ms2.sidearm_burn_infusion"
+  ],
+  "binding_gated_or_future": [
+    "ms2.mothers_pulse",
+    "ms2.refill_mothers_pulse",
+    "ms2.bottomless_resolve",
+    "ms2.recover_lost_gloom",
+    "ms2.resolve_surge",
+    "ms2.resolve_well",
+    "ms2.damage_blessing",
+    "ms2.stagger_blessing",
+    "ms2.iron_skin",
+    "ms2.shell_last_stand",
+    "ms2.unbroken",
+    "ms2.cleanse",
+    "ms2.gloom_rush",
+    "ms2.riposte_rally",
+    "ms2.shell_fury",
+    "ms2.sidearm_recharge",
+    "ms2.shell_ability_refresh"
+  ]
+}

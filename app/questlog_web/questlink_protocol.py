@@ -35,13 +35,51 @@ MORTAL_SHELL_2_GAME_ID = "mortal_shell_2"
 MORTAL_SHELL_2_ADAPTER_ID = "questlog.ms2.ue4ss"
 MORTAL_SHELL_2_SIMULATOR_ADAPTER_VERSION = "simulator-1"
 MORTAL_SHELL_2_LIVE_ADAPTER_VERSION = "native-last-stand-1"
+MORTAL_SHELL_2_WITHDRAWN_ACTIONS_PATH = (
+    Path(__file__).resolve().parents[2]
+    / "questlink/contracts/ms2_withdrawn_actions_v1.json"
+)
+
+
+def _load_ms2_withdrawn_capabilities() -> frozenset[str]:
+    document = json.loads(
+        MORTAL_SHELL_2_WITHDRAWN_ACTIONS_PATH.read_text(encoding="utf-8")
+    )
+    actions = document.get("actions")
+    if (
+        document.get("schema_version") != 1
+        or document.get("contract_id") != "questlink.ms2.withdrawn-actions.v1"
+        or document.get("game_id") != MORTAL_SHELL_2_GAME_ID
+        or not isinstance(actions, list)
+        or not actions
+        or any(
+            not isinstance(action, dict)
+            or not str(action.get("capability_id") or "").startswith("ms2.")
+            or action.get("status") != "withdrawn_failed"
+            for action in actions
+        )
+    ):
+        raise RuntimeError("Invalid Mortal Shell II withdrawn-action tombstone")
+    capability_ids = [action["capability_id"] for action in actions]
+    if len(capability_ids) != len(set(capability_ids)):
+        raise RuntimeError("Duplicate Mortal Shell II withdrawn-action tombstone")
+    return frozenset(capability_ids)
+
+
 # Legacy desktop builds may still send retired IDs until they are upgraded.
-# This denylist exists only to erase those IDs at the server boundary; entries
-# are never part of a catalog, allowlist, entitlement, ticket, or receipt path.
-MORTAL_SHELL_2_RETIRED_CAPABILITY_IDS = frozenset({"ms2.harden_refresh"})
+# Withdrawn failures are rejected; compatibility-only retirements are erased.
+# Neither kind may enter a catalog, entitlement, ticket, or receipt path.
+MORTAL_SHELL_2_WITHDRAWN_CAPABILITY_IDS = _load_ms2_withdrawn_capabilities()
+MORTAL_SHELL_2_RETIRED_CAPABILITY_IDS = frozenset({"ms2.harden_refresh"}) | (
+    MORTAL_SHELL_2_WITHDRAWN_CAPABILITY_IDS
+)
 MORTAL_SHELL_2_SERVER_ALLOWLIST_PATH = (
     Path(__file__).resolve().parents[2]
-    / "questlink/contracts/ms2_full_70_server_allowlist_v1.json"
+    / "questlink/contracts/ms2_active_76_server_allowlist_v1.json"
+)
+MORTAL_SHELL_2_HEARTBEAT_ALLOWLIST_PATH = (
+    Path(__file__).resolve().parents[2]
+    / "questlink/contracts/ms2_r24_server_heartbeat_allowlist.json"
 )
 MORTAL_SHELL_2_CAPABILITY_TIERS_PATH = (
     Path(__file__).resolve().parents[2]
@@ -49,11 +87,11 @@ MORTAL_SHELL_2_CAPABILITY_TIERS_PATH = (
 )
 MORTAL_SHELL_2_FULL_LIVE_TEST_CONTRACT_PATH = (
     Path(__file__).resolve().parents[2]
-    / "questlink/contracts/ms2_full_70_live_test_contract.json"
+    / "questlink/contracts/ms2_active_76_live_test_contract.json"
 )
 MORTAL_SHELL_2_SIGNED_BATCH_CONTRACT_PATH = (
     Path(__file__).resolve().parents[2]
-    / "questlink/contracts/ms2_signed_batch_live_verification_v1.json"
+    / "questlink/contracts/ms2_active_76_signed_batch_verification_v1.json"
 )
 
 
@@ -63,16 +101,24 @@ def _load_ms2_server_allowlist():
     )
     expected_metadata = {
         "schema_version": 2,
-        "contract_id": "questlink.ms2.full-70-server-allowlist.v1",
+        "contract_id": "questlink.ms2.active-76-server-allowlist.v1",
         "adapter_version": MORTAL_SHELL_2_LIVE_ADAPTER_VERSION,
-        "capability_count": 70,
+        "capability_count": 76,
     }
     if any(document.get(key) != value for key, value in expected_metadata.items()):
-        raise RuntimeError("Invalid Mortal Shell II full-70 server allowlist metadata")
+        raise RuntimeError("Invalid Mortal Shell II active server allowlist metadata")
     capabilities = document.get("capabilities")
+    heartbeat = json.loads(
+        MORTAL_SHELL_2_HEARTBEAT_ALLOWLIST_PATH.read_text(encoding="utf-8")
+    )
+    heartbeat_ids = heartbeat.get("capabilities")
     if (
         not isinstance(capabilities, dict)
-        or len(capabilities) != 70
+        or len(capabilities) != 76
+        or any(
+            capability_id in MORTAL_SHELL_2_RETIRED_CAPABILITY_IDS
+            for capability_id in capabilities
+        )
         or any(
             not isinstance(capability_id, str)
             or not capability_id.startswith("ms2.")
@@ -89,8 +135,18 @@ def _load_ms2_server_allowlist():
             )
             for parameters in capabilities.values()
         )
+        or heartbeat.get("contract_id")
+        != "questlink.ms2.active-76-server-heartbeat-allowlist.v1"
+        or heartbeat.get("release_roster_count") != 76
+        or not isinstance(heartbeat_ids, list)
+        or len(heartbeat_ids) != len(set(heartbeat_ids))
+        or set(heartbeat_ids) != set(capabilities)
+        or any(
+            capability_id in MORTAL_SHELL_2_RETIRED_CAPABILITY_IDS
+            for capability_id in heartbeat_ids
+        )
     ):
-        raise RuntimeError("Invalid Mortal Shell II full-70 server capability map")
+        raise RuntimeError("Invalid Mortal Shell II active server capability map")
     choices = {
         capability_id: {
             name: tuple(allowed) for name, allowed in parameters.items()
@@ -145,8 +201,8 @@ def _load_ms2_validated_capabilities() -> frozenset[str]:
 MORTAL_SHELL_2_VALIDATED_CAPABILITY_IDS = _load_ms2_validated_capabilities()
 
 
-# The current roster makes all 70 allowlisted bindings available for zero-cost
-# live testing. The retired Harden refresh product is not part of any roster.
+# The current roster makes all 76 allowlisted bindings available for zero-cost
+# live testing. Retired products are not part of any roster.
 # Applied receipts remain fail-closed through the per-action validators below.
 MORTAL_SHELL_2_LIVE_TEST_CAPABILITY_IDS = MORTAL_SHELL_2_HEARTBEAT_CAPABILITY_IDS
 _MS2_SITE_ACTIONS = load_ms2_action_catalog()["actions"]
@@ -166,7 +222,7 @@ def _load_ms2_full_live_test_contract():
     )
     expected_metadata = {
         "schema_version": 1,
-        "contract_id": "questlink.ms2.full-70-live-test.v1",
+        "contract_id": "questlink.ms2.active-76-live-test.v1",
         "game_id": MORTAL_SHELL_2_GAME_ID,
         "game_build": "25478144",
         "adapter_id": MORTAL_SHELL_2_ADAPTER_ID,
@@ -175,15 +231,15 @@ def _load_ms2_full_live_test_contract():
         "test_economy_hero_point_cost": 0,
         "production_economy_uses_live_execution": True,
         "production_economy_charges_configured_price": True,
-        "capability_count": 70,
+        "capability_count": 76,
     }
     actions = document.get("actions")
     if (
         any(document.get(key) != value for key, value in expected_metadata.items())
         or not isinstance(actions, list)
-        or len(actions) != 70
+        or len(actions) != 76
     ):
-        raise RuntimeError("Invalid Mortal Shell II full-70 live-test contract")
+        raise RuntimeError("Invalid Mortal Shell II active live-test contract")
     by_id = {}
     receipt_fields = {
         "bottomless_resolve": {
@@ -227,6 +283,11 @@ def _load_ms2_full_live_test_contract():
             "shell_severed_before", "shell_severed_after", "activation_accepted",
             "player_dead",
         },
+        "tarstone_infusion": {
+            "capability_id", "critical_hits_only", "duration_seconds",
+            "element", "expires_at", "family", "level", "native_effects",
+            "resolve_cost_bypassed", "tarstone_name", "use_unit", "uses",
+        },
         "shell_ability_refresh": {
             "ability", "cooldown_count_before", "cooldown_count_after",
             "native_effect",
@@ -256,10 +317,10 @@ def _load_ms2_full_live_test_contract():
                 ).items()
             }
         ):
-            raise RuntimeError("Invalid Mortal Shell II full-70 action contract")
+            raise RuntimeError("Invalid Mortal Shell II active action contract")
         by_id[capability_id] = action
     if set(by_id) != set(MORTAL_SHELL_2_PRODUCTION_CAPABILITY_IDS):
-        raise RuntimeError("Mortal Shell II site catalog and full-70 roster differ")
+        raise RuntimeError("Mortal Shell II site catalog and active roster differ")
     return document, by_id
 
 
@@ -274,11 +335,11 @@ def _load_ms2_signed_batch_contract():
     )
     expected_metadata = {
         "schema_version": 1,
-        "contract_id": "questlink.ms2.signed-batch-live-verification.v1",
+        "contract_id": "questlink.ms2.signed-batch-active-76-verification.v1",
         "economy_mode": "test",
         "hero_point_cost": 0,
         "execution_mode": "live_game",
-        "capability_count": 70,
+        "capability_count": 76,
     }
     policy = document.get("queue_policy")
     phases = document.get("phases")
@@ -309,8 +370,8 @@ def _load_ms2_signed_batch_contract():
         or not isinstance(phases, list)
         or [phase.get("name") for phase in phases if isinstance(phase, dict)]
         != expected_phase_names
-        or len(phase_capabilities) != 70
-        or len(set(phase_capabilities)) != 70
+        or len(phase_capabilities) != 76
+        or len(set(phase_capabilities)) != 76
         or set(phase_capabilities) != set(MORTAL_SHELL_2_LIVE_ACTION_CONTRACTS)
         or set(phases[-1].get("capabilities", []))
         != {"ms2.sheep_shift", "ms2.shell_eject", "ms2.instant_fate"}

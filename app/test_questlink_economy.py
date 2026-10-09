@@ -208,7 +208,9 @@ class QuestLinkEconomyTests(SimpleTestCase):
         self.assertEqual(payload["action"]["category"], "health")
         self.assertEqual(
             payload["action"]["description"],
-            "Restore 15% of maximum Shell health, capped at maximum.",
+            "Restore 15% of the active life state's maximum health, capped at "
+            "maximum; MS2's native HealPlayer dispatcher selects Shell or "
+            "Dark Form healing and presentation.",
         )
         self.assertEqual(payload["value_label"], "+150 HP RESTORED")
         self.assertEqual(payload["action"], payload["fallback_action"])

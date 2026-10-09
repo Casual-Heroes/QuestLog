@@ -60,14 +60,20 @@ QUESTLOG_TESTING_CHECKLIST.md
 !enshrouded-mods/mods/*/mod.json
 # Only datasets opened directly by deployed application code belong in Git.
 !questlink/contracts/ms2_actions_v1.json
+!questlink/contracts/ms2_active_76_live_test_contract.json
+!questlink/contracts/ms2_active_76_server_allowlist_v1.json
+!questlink/contracts/ms2_active_76_signed_batch_verification_v1.json
 !questlink/contracts/ms2_capability_tiers_v1.json
 !questlink/contracts/ms2_full_70_live_test_contract.json
 !questlink/contracts/ms2_full_70_server_allowlist_v1.json
 !questlink/contracts/ms2_gloom_receipts_v1.json
+!questlink/contracts/ms2_help_actions_site_v1.json
 !questlink/contracts/ms2_instant_fate_receipt_v2.json
 !questlink/contracts/ms2_production_native_actions_v1.json
+!questlink/contracts/ms2_r24_server_heartbeat_allowlist.json
 !questlink/contracts/ms2_r26_3_site_delta.json
 !questlink/contracts/ms2_signed_batch_live_verification_v1.json
+!questlink/contracts/ms2_withdrawn_actions_v1.json
 !app/questlog_web/data/err_builder_regulation_v2_3_3_2.json
 !app/questlog_web/data/err_builder_regulation_v2_3_4_0.json
 !app/questlog_web/data/err_builder_regulation_v2_3_4_1.json
