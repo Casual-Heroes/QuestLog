@@ -6,7 +6,8 @@ from django.urls import reverse
 
 from app.management.commands.ensure_game_wiki import DDL
 from app.questlog_web.dd2_wiki import (
-    RELEASE_ID, normalize_build_state, present_dd2_entity,
+    RELEASE_ID, _clean_public_content, _public_text,
+    normalize_build_state, present_dd2_entity,
 )
 from app.questlog_web.game_wiki_player import apply_player_record_action
 from app.questlog_web.views_game_wiki import (
@@ -15,6 +16,33 @@ from app.questlog_web.views_game_wiki import (
 
 
 class DD2RetentionContractTests(SimpleTestCase):
+    def test_internal_localization_names_never_reach_public_pages(self):
+        self.assertEqual(_public_text("<REF job03_skill_01_lv2>"), "")
+        self.assertEqual(
+            _public_text("<ICON JOB_ARCHER> Obelisk of Benediction"),
+            "Obelisk of Benediction",
+        )
+        self.assertEqual(_public_text("Map_Marker"), "")
+        self.assertEqual(
+            _clean_public_content({
+                "name": {"en": "<REF job03_skill_01_lv2>"},
+                "description": {"en": "A player-facing description."},
+            }),
+            {
+                "name": {"en": ""},
+                "description": {"en": "A player-facing description."},
+            },
+        )
+        entity = present_dd2_entity({
+            "entity_type": "skill",
+            "canonical_label": "<REF job03_skill_01_lv2>",
+            "label": "<REF job03_skill_01_lv2>",
+            "payload": {"description": {"en": "<REF job03_detail>"}},
+        })
+        self.assertFalse(entity["is_public_displayable"])
+        self.assertEqual(entity["label"], "Skill record")
+        self.assertEqual(entity["description"], "")
+
     def test_database_filters_cover_every_primary_category(self):
         for entity_type in (
             "item", "weapon", "armor", "ring", "vocation", "skill",

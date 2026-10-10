@@ -175,6 +175,8 @@ def entity_detail(game_id, entity_type, route_key, *, reveal=False):
     for relation in relation_rows:
         relation_type = relation["relation_type"]
         projected = project_entity(relation, adapter, reveal)
+        if projected.get("is_public_displayable") is False:
+            continue
         projected["relation_type"] = relation_type
         try:
             projected["relation_payload"] = json.loads(
@@ -183,7 +185,10 @@ def entity_detail(game_id, entity_type, route_key, *, reveal=False):
         except (TypeError, ValueError, json.JSONDecodeError):
             projected["relation_payload"] = {}
         relations.append(projected)
-    return release, project_entity(row, adapter, reveal), relations
+    entity = project_entity(row, adapter, reveal)
+    if entity.get("is_public_displayable") is False:
+        entity = None
+    return release, entity, relations
 
 
 def search_entities(
@@ -262,12 +267,16 @@ def search_entities(
     revealed_route_keys = {
         str(value or "")[:24] for value in revealed_route_keys if value
     }
-    return release, [
+    projected_rows = [
         project_entity(
             row, adapter,
             reveal or str(row.get("route_key") or "") in revealed_route_keys,
         )
         for row in rows
+    ]
+    return release, [
+        row for row in projected_rows
+        if row.get("is_public_displayable") is not False
     ]
 
 

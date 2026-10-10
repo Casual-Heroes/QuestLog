@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from sqlalchemy import text
 
@@ -43,10 +44,38 @@ THEME_TOKENS = {
 }
 
 
-def _text(value):
+_INTERNAL_REF_RE = re.compile(r"<\s*REF\b[^>]*>", re.IGNORECASE)
+_DISPLAY_ICON_RE = re.compile(r"<\s*ICON\b[^>]*>", re.IGNORECASE)
+_INTERNAL_LABELS = {"map_marker"}
+
+
+def _public_text(value):
+    """Return only player-facing text from localized DD2 catalog values."""
     if isinstance(value, dict):
         value = value.get("en") or ""
-    return " ".join(str(value or "").replace("\r", " ").replace("\n", " ").split())
+    text_value = " ".join(
+        str(value or "").replace("\r", " ").replace("\n", " ").split()
+    )
+    if _INTERNAL_REF_RE.search(text_value):
+        return ""
+    text_value = " ".join(_DISPLAY_ICON_RE.sub("", text_value).split())
+    if text_value.casefold() in _INTERNAL_LABELS:
+        return ""
+    return text_value
+
+
+def _clean_public_content(value):
+    if isinstance(value, dict):
+        return {key: _clean_public_content(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_clean_public_content(item) for item in value]
+    if isinstance(value, str):
+        return _public_text(value)
+    return value
+
+
+def _text(value):
+    return _public_text(value)
 
 
 def _quest_guide(log_entries):
@@ -77,7 +106,15 @@ def _quest_guide(log_entries):
 
 
 def present_dd2_entity(value, reveal=False):
-    payload = dict(value.get("payload") or {})
+    original_label = value.get("label") or value.get("canonical_label")
+    public_label = _public_text(original_label)
+    value["is_public_displayable"] = bool(public_label)
+    value["label"] = public_label or (
+        f"{str(value.get('entity_type') or 'Database').replace('_', ' ').title()} record"
+    )
+    value["canonical_label"] = _public_text(value.get("canonical_label"))
+    value["safe_label"] = _public_text(value.get("safe_label"))
+    payload = _clean_public_content(dict(value.get("payload") or {}))
     if not reveal and value.get("entity_type") == "npc":
         payload.pop("schedule_refs", None)
     if value.get("entity_type") == "merchant":
@@ -154,6 +191,12 @@ def _active_entity_rows(entity_types):
             item["payload"] = json.loads(item.pop("payload_json"))
         except (TypeError, ValueError, json.JSONDecodeError):
             item["payload"] = {}
+        public_label = _public_text(item.get("canonical_label"))
+        if not public_label:
+            continue
+        item["canonical_label"] = public_label
+        item["safe_label"] = _public_text(item.get("safe_label")) or public_label
+        item["payload"] = _clean_public_content(item["payload"])
         values.append(item)
     return release, values
 
