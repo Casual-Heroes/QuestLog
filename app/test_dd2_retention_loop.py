@@ -9,9 +9,39 @@ from app.questlog_web.dd2_wiki import (
     RELEASE_ID, normalize_build_state, present_dd2_entity,
 )
 from app.questlog_web.game_wiki_player import apply_player_record_action
+from app.questlog_web.views_game_wiki import (
+    _dd2_filter_groups, _dd2_filter_matches,
+)
 
 
 class DD2RetentionContractTests(SimpleTestCase):
+    def test_database_filters_cover_every_primary_category(self):
+        for entity_type in (
+            "item", "weapon", "armor", "ring", "vocation", "skill",
+            "quest", "npc", "enemy", "location", "merchant",
+            "augment", "enhancement", "boss", "area", "map_marker",
+        ):
+            self.assertTrue(_dd2_filter_groups(entity_type), entity_type)
+
+    def test_equipment_and_skill_filters_use_real_catalog_fields(self):
+        self.assertTrue(_dd2_filter_matches(
+            "weapon", {"kind": "weapon", "vocation_mask": 2},
+            {"subtype": "vocation:1"},
+        ))
+        self.assertFalse(_dd2_filter_matches(
+            "weapon", {"kind": "weapon", "vocation_mask": 4},
+            {"subtype": "vocation:1"},
+        ))
+        self.assertTrue(_dd2_filter_matches(
+            "armor", {"equipment_slot_id": 2}, {"slot": "2"},
+        ))
+        self.assertTrue(_dd2_filter_matches(
+            "skill", {
+                "skill_family": "core",
+                "vocation_refs": [{"entity_id": "dd2:vocation:6"}],
+            }, {"family": "core", "vocation": "6"},
+        ))
+
     def test_reusable_player_record_schema_is_journey_scoped(self):
         schema = "\n".join(DDL)
         self.assertIn("CREATE TABLE IF NOT EXISTS sl_wiki_player_records", schema)
@@ -80,6 +110,9 @@ class DD2RetentionContractTests(SimpleTestCase):
         detail = (root / "dd2_wiki_detail.html").read_text(encoding="utf-8")
         search = (root / "dd2_database_search.html").read_text(encoding="utf-8")
         builder = (root / "dd2_builder_shared.html").read_text(encoding="utf-8")
+        spoiler_control = (
+            root / "partials/dd2_spoiler_control.html"
+        ).read_text(encoding="utf-8")
         journey = (root / "sl_run_detail.html").read_text(encoding="utf-8")
         self.assertIn("Resume Journey", home)
         self.assertIn("Continue your Journey", home)
@@ -95,6 +128,8 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("planner_role", builder)
         self.assertIn("ddb-journey", builder)
         self.assertIn("journey_token", builder)
+        self.assertIn("Reveal spoilers", spoiler_control)
+        self.assertIn("Hide spoilers", spoiler_control)
         self.assertIn("dd2_plan_records", journey)
         self.assertIn("Saved objectives and upgrades", journey)
 

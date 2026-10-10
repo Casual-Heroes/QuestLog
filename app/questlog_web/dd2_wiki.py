@@ -140,7 +140,8 @@ def _active_entity_rows(entity_types):
     with get_db_session() as db:
         rows = db.execute(text(f"""
             SELECT stable_id, entity_type, canonical_label, safe_label,
-                   spoiler_hidden, route_key, payload_json
+                   content_scope, icon_stable_id, spoiler_hidden, route_key,
+                   payload_json
             FROM sl_wiki_entities
             WHERE release_row_id=:release_id AND is_public=1
               AND entity_type IN ({placeholders})

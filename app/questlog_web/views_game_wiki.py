@@ -23,7 +23,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.db import get_db_session
 from .dd2_wiki import (
     DD2_ADAPTER, GAME_ID, RELEASE_ID, THEME_TOKENS, _active_entity_rows,
-    builder_catalog,
+    builder_catalog, present_dd2_entity,
     normalize_build_state,
 )
 from .dd2_calculations import (
@@ -493,6 +493,7 @@ def game_wiki_search(request, game_slug):
         "recent_searches": recent_searches,
         "related_key": related_key if related_to else "",
         "wiki_theme": THEME_TOKENS,
+        "spoilers_revealed": reveal_requested(request),
         **_dd2_database_shell_context(active="search"),
     })
 
@@ -728,6 +729,231 @@ def dd2_equipment_compare(request):
     })
 
 
+_DD2_VOCATION_FILTERS = (
+    ("1", "Fighter"), ("2", "Archer"), ("3", "Mage"),
+    ("4", "Thief"), ("5", "Warrior"), ("6", "Sorcerer"),
+    ("7", "Mystic Spearhand"), ("8", "Magick Archer"),
+    ("9", "Trickster"),
+)
+
+
+def _dd2_filter_groups(entity_type):
+    """Player-facing filters backed by fields present in the DD2 authority."""
+    definitions = {
+        "item": (("availability", "Availability", (
+            ("buyable", "Available to buy"), ("sellable", "Can be sold"),
+        )),),
+        "weapon": (("subtype", "Weapon type", (
+            ("shield", "Shields"),
+            *((f"vocation:{key}", f"{label} weapons") for key, label in _DD2_VOCATION_FILTERS),
+        )),),
+        "armor": (("slot", "Armor slot", (
+            ("2", "Head armor"), ("3", "Body armor"),
+            ("4", "Leg armor"), ("5", "Cloaks"),
+            ("7", "Face equipment"),
+        )),),
+        "ring": (("availability", "Availability", (
+            ("buyable", "Available to buy"), ("sellable", "Can be sold"),
+        )),),
+        "vocation": (("pawn", "Character", (
+            ("pawn", "Pawn vocations"), ("arisen", "Arisen-only vocations"),
+        )),),
+        "skill": (
+            ("family", "Skill type", (
+                ("custom", "Weapon skills"), ("core", "Core skills"),
+            )),
+            ("vocation", "Vocation", _DD2_VOCATION_FILTERS),
+        ),
+        "quest": (("level", "Recommended level", (
+            ("unknown", "No level listed"), ("1-10", "Levels 1–10"),
+            ("11-20", "Levels 11–20"), ("21-30", "Levels 21–30"),
+            ("31+", "Level 31+"),
+        )),),
+        "npc": (("schedule", "Schedule", (
+            ("available", "Schedule available"),
+            ("unavailable", "No schedule listed"),
+        )),),
+        "enemy": (("encounter", "Encounter type", (
+            ("standard_enemy_or_special_variant", "Standard enemies"),
+            ("large_monster", "Large monsters"),
+            ("special_encounter_candidate", "Special encounters"),
+            ("unresolved", "Unclassified"),
+        )),),
+        "location": (("location", "Location type", (
+            ("dungeon", "Dungeons"), ("world", "World locations"),
+            ("unclassified", "Unclassified locations"),
+        )),),
+        "merchant": (("stock", "Inventory", (
+            ("restocks", "Has restocking items"),
+            ("one_time", "Has non-restocking items"),
+        )),),
+    }
+    groups = [
+        {"key": key, "label": label, "options": [
+            {"value": value, "label": option_label}
+            for value, option_label in options
+        ]}
+        for key, label, options in definitions.get(entity_type, ())
+    ]
+    groups.append({
+        "key": "details", "label": "Record details", "options": [
+            {"value": "description", "label": "Has a description"},
+            {"value": "image", "label": "Has an image"},
+        ],
+    })
+    return groups
+
+
+def _dd2_filter_matches(entity_type, payload, selected):
+    for key, value in selected.items():
+        if not value:
+            continue
+        if key == "details":
+            if value == "description" and not payload.get("description"):
+                return False
+            if value == "image" and not (
+                payload.get("icon") or payload.get("icon_ref")
+            ):
+                return False
+        elif key == "availability":
+            field = "buy_price" if value == "buyable" else "sell_price"
+            if not payload.get(field):
+                return False
+        elif entity_type == "weapon" and key == "subtype":
+            if value == "shield":
+                if payload.get("kind") != "shield":
+                    return False
+            elif value.startswith("vocation:"):
+                vocation_id = int(value.split(":", 1)[1])
+                if payload.get("kind") == "shield" or int(
+                    payload.get("vocation_mask") or 0
+                ) != 1 << vocation_id:
+                    return False
+        elif entity_type == "armor" and key == "slot":
+            if str(payload.get("equipment_slot_id") or "") != value:
+                return False
+        elif entity_type == "vocation" and key == "pawn":
+            pawn_eligible = bool(payload.get("pawn_eligible"))
+            if pawn_eligible != (value == "pawn"):
+                return False
+        elif entity_type == "skill" and key == "family":
+            if str(payload.get("skill_family") or "") != value:
+                return False
+        elif entity_type == "skill" and key == "vocation":
+            expected = f"dd2:vocation:{value}"
+            refs = payload.get("vocation_refs") or payload.get("relations") or []
+            if expected not in {str(row.get("entity_id")) for row in refs}:
+                return False
+        elif entity_type == "quest" and key == "level":
+            level = int(payload.get("recommended_level") or 0)
+            if value == "unknown" and level:
+                return False
+            if value == "1-10" and not 1 <= level <= 10:
+                return False
+            if value == "11-20" and not 11 <= level <= 20:
+                return False
+            if value == "21-30" and not 21 <= level <= 30:
+                return False
+            if value == "31+" and level < 31:
+                return False
+        elif entity_type == "npc" and key == "schedule":
+            available = payload.get("schedule_join_status") == "resolved"
+            if available != (value == "available"):
+                return False
+        elif entity_type == "enemy" and key == "encounter":
+            classification = payload.get("encounter_classification") or {}
+            if str(classification.get("class") or "unresolved") != value:
+                return False
+        elif entity_type == "location" and key == "location":
+            is_dungeon = payload.get("is_dungeon")
+            actual = "dungeon" if is_dungeon is True else (
+                "world" if is_dungeon is False else "unclassified"
+            )
+            if actual != value:
+                return False
+        elif entity_type == "merchant" and key == "stock":
+            inventory = (payload.get("merchant") or {}).get("inventory") or payload.get("inventory") or []
+            has_requested = any(
+                (int(row.get("restock_quantity") or 0) > 0)
+                == (value == "restocks")
+                for row in inventory
+            )
+            if not has_requested:
+                return False
+    return True
+
+
+def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
+    release, source_rows = _active_entity_rows((entity_type,))
+    groups = _dd2_filter_groups(entity_type)
+    allowed = {
+        group["key"]: {option["value"] for option in group["options"]}
+        for group in groups
+    }
+    selected = {
+        key: str(request.GET.get(key) or "")[:64]
+        for key in allowed
+    }
+    selected = {
+        key: value if value in allowed[key] else ""
+        for key, value in selected.items()
+    }
+    for group in groups:
+        group["selected"] = selected[group["key"]]
+        for option in group["options"]:
+            option["selected"] = option["value"] == group["selected"]
+    query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    sort = str(request.GET.get("sort") or "name_asc")
+    if sort not in {"name_asc", "name_desc"}:
+        sort = "name_asc"
+    values = []
+    filters_active = any(selected.values())
+    for row in source_rows:
+        hidden = bool(row["spoiler_hidden"]) and not reveal
+        payload = row["payload"]
+        label = row["safe_label"] if hidden else row["canonical_label"]
+        if query and query.casefold() not in str(label or "").casefold():
+            continue
+        if filters_active and hidden:
+            continue
+        if not hidden and not _dd2_filter_matches(entity_type, payload, selected):
+            continue
+        value = dict(row)
+        if hidden:
+            value.update({
+                "is_concealed": True,
+                "label": row["safe_label"] or "Undiscovered entry",
+                "canonical_label": "", "icon_stable_id": None,
+                "payload": {"spoiler": {"hidden": True}},
+            })
+        else:
+            value.update({
+                "is_concealed": False, "label": row["canonical_label"],
+            })
+        values.append(present_dd2_entity(value, reveal=reveal))
+    values.sort(
+        key=lambda row: str(row.get("label") or "").casefold(),
+        reverse=sort == "name_desc",
+    )
+    page = _safe_int(request.GET.get("page"), 1, 1, 10000)
+    start = (page - 1) * limit
+    page_rows = values[start:start + limit]
+
+    def page_url(number):
+        params = request.GET.copy()
+        params["page"] = str(number)
+        return f"?{params.urlencode()}"
+
+    return {
+        "release": release, "rows": page_rows, "query": query,
+        "filter_groups": groups, "selected_filters": selected,
+        "sort": sort, "result_count": len(values),
+        "previous_page_url": page_url(page - 1) if page > 1 else "",
+        "next_page_url": page_url(page + 1) if start + limit < len(values) else "",
+        "filters_active": filters_active,
+    }
+
+
 @ensure_csrf_cookie
 @add_web_user_context
 def game_wiki_entity_index(request, game_slug, entity_type):
@@ -739,7 +965,17 @@ def game_wiki_entity_index(request, game_slug, entity_type):
     if entity_type not in adapter.entity_types:
         raise Http404("Database section not found")
     query = " ".join(str(request.GET.get("q") or "").split())[:100]
-    if query:
+    dd2_filters = None
+    if adapter.game_id == GAME_ID:
+        dd2_filters = _dd2_filtered_entity_page(
+            request, entity_type, limit=limit,
+            reveal=reveal_requested(request),
+        )
+        release = dd2_filters["release"]
+        rows = dd2_filters["rows"]
+        query = dd2_filters["query"]
+        next_cursor = ""
+    elif query:
         release, rows = search_entities(
             adapter.game_id, query, entity_type=entity_type, limit=limit,
             reveal=reveal_requested(request),
@@ -773,6 +1009,10 @@ def game_wiki_entity_index(request, game_slug, entity_type):
         "search_query": query,
         "wiki_theme": THEME_TOKENS,
         "spoilers_revealed": reveal_requested(request),
+        "spoiler_settings_url": reverse(
+            "questlog_web_wiki_spoilers", kwargs={"game_slug": game_slug},
+        ),
+        **(dd2_filters or {}),
         **_dd2_database_shell_context(active=entity_type),
     })
 
