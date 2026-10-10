@@ -261,6 +261,28 @@ class DD2WikiContractTests(SimpleTestCase):
             ["visible", "hidden"],
         )
 
+    def test_monsters_are_fully_concealed_until_revealed(self):
+        value = {
+            "entity_type": "enemy",
+            "label": "Asp",
+            "canonical_label": "Asp",
+            "icon_stable_id": "dd2:icon:enemy:asp",
+            "payload": {"combat_modes": [{
+                "mode": "normal", "vitality": {"hp": 15000},
+            }]},
+        }
+
+        concealed = present_dd2_entity(value.copy(), reveal=False)
+        revealed = present_dd2_entity(value.copy(), reveal=True)
+
+        self.assertTrue(concealed["is_concealed"])
+        self.assertEqual(concealed["label"], "Undiscovered monster")
+        self.assertEqual(concealed["canonical_label"], "")
+        self.assertIsNone(concealed["icon_stable_id"])
+        self.assertEqual(concealed["enemy_page"], {})
+        self.assertEqual(revealed["label"], "Asp")
+        self.assertEqual(revealed["enemy_page"]["hp"], 15000)
+
     def test_enemy_projection_exposes_player_facing_fight_guide(self):
         entity = present_dd2_entity({
             "entity_type": "enemy",

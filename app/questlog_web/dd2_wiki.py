@@ -202,6 +202,14 @@ def _dd2_enemy_page(payload):
 
 
 def present_dd2_entity(value, reveal=False):
+    if value.get("entity_type") in {"enemy", "boss"} and not reveal:
+        value.update({
+            "is_concealed": True,
+            "label": "Undiscovered monster",
+            "canonical_label": "",
+            "icon_stable_id": None,
+            "payload": {"spoiler": {"hidden": True}},
+        })
     original_label = value.get("label") or value.get("canonical_label")
     public_label = _public_text(original_label)
     value["is_public_displayable"] = bool(public_label)

@@ -1,7 +1,7 @@
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase
 from django.urls import reverse
 
 from app.management.commands.ensure_game_wiki import DDL
@@ -12,10 +12,29 @@ from app.questlog_web.dd2_wiki import (
 from app.questlog_web.game_wiki_player import apply_player_record_action
 from app.questlog_web.views_game_wiki import (
     _dd2_filter_groups, _dd2_filter_matches,
+    game_wiki_spoiler_preference,
 )
 
 
 class DD2RetentionContractTests(SimpleTestCase):
+    def test_hiding_spoilers_clears_individual_reveals(self):
+        request = RequestFactory().post(
+            "/soulslike/database/dragons-dogma-2/spoilers/",
+            {"reveal": "false", "next": "/soulslike/database/dragons-dogma-2/enemy/"},
+        )
+        request.session = {
+            "soulslike_spoilers_revealed": True,
+            "soulslike_spoiler_entries": ["a" * 24, "b" * 24],
+        }
+
+        response = game_wiki_spoiler_preference(
+            request, "dragons-dogma-2",
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(request.session["soulslike_spoilers_revealed"])
+        self.assertEqual(request.session["soulslike_spoiler_entries"], [])
+
     def test_internal_localization_names_never_reach_public_pages(self):
         self.assertEqual(_public_text("<REF job03_skill_01_lv2>"), "")
         self.assertEqual(
@@ -188,6 +207,8 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("comparison_sections", compare)
         self.assertIn("Reveal spoilers", spoiler_control)
         self.assertIn("Hide spoilers", spoiler_control)
+        self.assertIn("gdb-spoiler-reveal", spoiler_control)
+        self.assertIn("Monster names, images, stats, locations, and drops are hidden", spoiler_control)
         self.assertIn("dd2_plan_records", journey)
         self.assertIn("Saved objectives and upgrades", journey)
 

@@ -960,9 +960,15 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
     filters_active = any(selected.values())
     for row in source_rows:
         row_revealed = reveal or reveal_requested(request, row["route_key"])
-        hidden = bool(row["spoiler_hidden"]) and not row_revealed
+        hidden = (
+            bool(row["spoiler_hidden"]) or entity_type in {"enemy", "boss"}
+        ) and not row_revealed
         payload = row["payload"]
-        label = row["safe_label"] if hidden else row["canonical_label"]
+        label = (
+            "Undiscovered monster"
+            if hidden and entity_type in {"enemy", "boss"}
+            else row["safe_label"] if hidden else row["canonical_label"]
+        )
         if query and query.casefold() not in str(label or "").casefold():
             continue
         if filters_active and hidden:
@@ -973,7 +979,11 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
         if hidden:
             value.update({
                 "is_concealed": True,
-                "label": row["safe_label"] or "Undiscovered entry",
+                "label": (
+                    "Undiscovered monster"
+                    if entity_type in {"enemy", "boss"}
+                    else row["safe_label"] or "Undiscovered entry"
+                ),
                 "canonical_label": "", "icon_stable_id": None,
                 "payload": {"spoiler": {"hidden": True}},
             })
@@ -1276,9 +1286,10 @@ def game_wiki_spoiler_preference(request, game_slug):
             entries.append(route_key)
         request.session["soulslike_spoiler_entries"] = entries[-100:]
     else:
-        request.session["soulslike_spoilers_revealed"] = (
-            str(request.POST.get("reveal") or "").casefold() == "true"
-        )
+        reveal = str(request.POST.get("reveal") or "").casefold() == "true"
+        request.session["soulslike_spoilers_revealed"] = reveal
+        if not reveal:
+            request.session["soulslike_spoiler_entries"] = []
     target = str(request.POST.get("next") or "")
     if not target.startswith("/soulslike/") or target.startswith("//"):
         target = reverse(
