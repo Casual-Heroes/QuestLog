@@ -163,6 +163,8 @@ class DD2RetentionContractTests(SimpleTestCase):
             self.assertIn("Reveal and open", source)
             self.assertIn('name="action" value="reveal_one"', source)
             self.assertIn("entity.reveal_url", source)
+            self.assertIn("entity.icon_fallback_class", source)
+        self.assertIn("entity.icon_fallback_class", detail)
         self.assertIn("Main Pawn", builder)
         self.assertIn("planner_role", builder)
         self.assertIn("ddb-journey", builder)

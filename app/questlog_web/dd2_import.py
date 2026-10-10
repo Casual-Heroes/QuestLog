@@ -817,12 +817,23 @@ def build_import_plan(authority):
             )
 
     icons = authority.json(datasets + "icon_manifest.json").get("icons") or []
+    pawn_badge_icons = {
+        str(row.get("sprite_id") or ""): row
+        for row in authority.json(
+            datasets + "pawn_badge_icons.json"
+        ).get("icons") or []
+    }
     assets = []
     for icon in icons:
         relative = str(icon.get("site_asset_path") or "")
         source_path = f"handoff/{relative}"
         mime = mimetypes.guess_type(relative)[0] or ""
-        usable = icon.get("asset_status") == "usable"
+        badge_icon = pawn_badge_icons.get(str(icon.get("sprite_id") or ""))
+        usable = icon.get("asset_status") == "usable" or bool(
+            badge_icon
+            and badge_icon.get("site_asset_path") == icon.get("site_asset_path")
+            and badge_icon.get("sha256") == icon.get("sha256")
+        )
         if not _safe_archive_name(source_path) or source_path not in authority.names:
             if usable:
                 raise ValueError(f"Usable icon is missing: {relative}")

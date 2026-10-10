@@ -130,7 +130,35 @@ def _entity_url(entity, adapter=DD2_ADAPTER):
     })
 
 
+def _usable_icon_keys(game_id, icon_keys):
+    keys = list(dict.fromkeys(
+        str(value or "")[:191] for value in icon_keys if value
+    ))
+    release = active_release(game_id)
+    if not release or not keys:
+        return set()
+    placeholders = ",".join(f":icon_{index}" for index, _key in enumerate(keys))
+    params = {"release_id": release["id"]}
+    params.update({f"icon_{index}": key for index, key in enumerate(keys)})
+    with get_db_session() as db:
+        rows = db.execute(text(f"""
+            SELECT stable_id FROM sl_wiki_assets
+            WHERE release_row_id=:release_id AND is_usable=1
+              AND stable_id IN ({placeholders})
+        """), params).mappings().all()
+    return {row["stable_id"] for row in rows}
+
+
+def _icon_fallback_class(entity_type):
+    return _DD2_HUB_SECTION_META.get(
+        entity_type, ("", "", "fa-book-open"),
+    )[2]
+
+
 def _decorate_entities(rows, adapter=DD2_ADAPTER):
+    usable_icons = _usable_icon_keys(
+        adapter.game_id, (row.get("icon_stable_id") for row in rows),
+    )
     for row in rows:
         row["entity_type_label"] = _DD2_HUB_SECTION_META.get(
             row.get("entity_type"),
@@ -143,7 +171,10 @@ def _decorate_entities(rows, adapter=DD2_ADAPTER):
             reverse("api_game_wiki_asset", kwargs={
                 "game_id": adapter.game_id,
                 "asset_key": row["icon_stable_id"],
-            }) if row.get("icon_stable_id") else None
+            }) if row.get("icon_stable_id") in usable_icons else None
+        )
+        row["icon_fallback_class"] = _icon_fallback_class(
+            row.get("entity_type"),
         )
     return rows
 
@@ -517,6 +548,9 @@ def dd2_equipment_compare(request):
         and (reveal or not row["spoiler_hidden"])
     }
     equipment = []
+    usable_icons = _usable_icon_keys(
+        GAME_ID, (row.get("icon_stable_id") for row in source_rows),
+    )
     for row in source_rows:
         if row["entity_type"] == "enhancement":
             continue
@@ -537,7 +571,8 @@ def dd2_equipment_compare(request):
             "description": str(payload.get("description") or ""),
             "icon_url": reverse("api_game_wiki_asset", kwargs={
                 "game_id": GAME_ID, "asset_key": icon_key,
-            }) if icon_key else "",
+            }) if icon_key in usable_icons else "",
+            "icon_fallback_class": _icon_fallback_class(row["entity_type"]),
             "detail_url": reverse(
                 "questlog_web_wiki_entity_detail", kwargs={
                     "game_slug": DD2_ADAPTER.route_slug,
@@ -1104,11 +1139,17 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
                 }) + (f"?vocation={job_id}" if job_id else "")
             ),
         }
+    entity_icon_is_usable = entity.get("icon_stable_id") in _usable_icon_keys(
+        adapter.game_id, (entity.get("icon_stable_id"),),
+    )
     entity["icon_url"] = (
         reverse("api_game_wiki_asset", kwargs={
             "game_id": adapter.game_id,
             "asset_key": entity["icon_stable_id"],
-        }) if entity.get("icon_stable_id") else None
+        }) if entity_icon_is_usable else None
+    )
+    entity["icon_fallback_class"] = _icon_fallback_class(
+        entity.get("entity_type"),
     )
     entity["entity_type_label"] = _DD2_HUB_SECTION_META.get(
         entity.get("entity_type"),
@@ -1255,6 +1296,9 @@ def api_game_wiki_search(request, game_id):
     )
     if not release:
         return JsonResponse({"error": "Game catalog unavailable"}, status=404)
+    usable_icons = _usable_icon_keys(
+        game_id, (row.get("icon_stable_id") for row in rows),
+    )
     results = [{
         "id": row["stable_id"], "type": row["entity_type"],
         "label": row["label"], "content_scope": row["content_scope"],
@@ -1262,7 +1306,7 @@ def api_game_wiki_search(request, game_id):
         "icon_url": (
             reverse("api_game_wiki_asset", kwargs={
                 "game_id": game_id, "asset_key": row["icon_stable_id"],
-            }) if row.get("icon_stable_id") else None
+            }) if row.get("icon_stable_id") in usable_icons else None
         ),
         "url": None if row.get("is_concealed") else _entity_url(
             row, wiki_adapter(game_id),
