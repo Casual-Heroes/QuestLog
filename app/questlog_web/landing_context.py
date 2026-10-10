@@ -130,6 +130,48 @@ _LANDING_GAME_CAPABILITIES = {
             {'href': '/soulslike/database/crimson-desert/', 'icon': 'book', 'title': 'Browse the Database', 'copy': 'Explore the available equipment data', 'color': 'violet', 'intent': 'tracker'},
         ],
     },
+    'dragons_dogma_2': {
+        'name': "Dragon's Dogma 2",
+        'aliases': ["dragon's dogma 2", 'dragons dogma 2', 'dd2'],
+        'hub_href': '/soulslike/database/dragons-dogma-2/',
+        'cover_url': 'https://shared.steamstatic.com/store_item_assets/steam/apps/2054970/library_600x900.jpg',
+        'badge': 'Journey + Build',
+        'capabilities': [
+            'Journeys', 'Arisen Builds', 'Pawn Builds', 'Game Database',
+        ],
+        'destination': 'soulslike',
+        'label': "Dragon's Dogma 2 Journey tools",
+        'copy': (
+            'Choose an objective, plan an Arisen or Pawn loadout, and keep '
+            'useful quests, equipment, and discoveries with your Journey.'
+        ),
+        'actions': [
+            {
+                'href': '/soulslike/runs/?game=dragons_dogma_2',
+                'icon': 'route',
+                'title': 'Start a Journey',
+                'copy': "Create or resume a Dragon's Dogma 2 Journey",
+                'color': 'amber',
+                'intent': 'tracker',
+            },
+            {
+                'href': '/soulslike/builder/?game=dragons_dogma_2',
+                'icon': 'shield-halved',
+                'title': 'Plan a Build',
+                'copy': 'Plan an Arisen, Main Pawn, or party loadout',
+                'color': 'amber',
+                'intent': 'build',
+            },
+            {
+                'href': '/soulslike/database/dragons-dogma-2/',
+                'icon': 'book',
+                'title': 'Browse the Database',
+                'copy': 'Find quests, NPCs, equipment, merchants, and more',
+                'color': 'violet',
+                'intent': 'tracker',
+            },
+        ],
+    },
 }
 
 _LANDING_PLANNED_GAMES = ({
@@ -223,6 +265,19 @@ _LANDING_JOURNEY_EXAMPLES = {
         'current_goal': 'Continue the current exploration goal',
         'next_action': 'Review equipment before moving on',
         'action_url': '/soulslike/crimson-desert/', 'concept_only': True,
+    },
+    'dragons_dogma_2': {
+        'name': "Dragon's Dogma 2 Journey",
+        'game_label': "Dragon's Dogma 2",
+        'deaths': 14,
+        'items_collected': 46,
+        'items_total': 82,
+        'bosses_defeated': 4,
+        'bosses_total': 12,
+        'last_boss': 'Most recently defeated monster',
+        'current_goal': 'Continue the current quest',
+        'next_action': 'Review the loadout before setting out',
+        'action_url': '/soulslike/database/dragons-dogma-2/',
     },
 }
 

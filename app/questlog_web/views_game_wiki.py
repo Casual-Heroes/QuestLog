@@ -656,7 +656,7 @@ def dd2_builder(request):
             raise Http404("Shared build is unavailable")
     from .views_soulslike import builder_journey_context
 
-    return render(request, "questlog_web/dd2_builder_v7.html", {
+    return render(request, "questlog_web/dd2_builder_integrated.html", {
         "web_user": request.web_user,
         "active_page": "soulslike_builder",
         "builder_game": GAME_ID,

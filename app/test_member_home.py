@@ -774,7 +774,7 @@ class MarketingLandingTests(SimpleTestCase):
         self.assertEqual(set(registry), {
             'elden_ring', 'elden_ring_reforged', 'mortal_shell_2',
             'remnant_2', 'nrftw', 'enshrouded', 'ffxiv',
-            'crimson_desert',
+            'crimson_desert', 'dragons_dogma_2',
         })
         self.assertEqual(registry['remnant_2']['destination'], 'soulslike')
         self.assertEqual(
@@ -810,6 +810,15 @@ class MarketingLandingTests(SimpleTestCase):
         for game_key in ('mortal_shell_2', 'remnant_2', 'nrftw'):
             self.assertEqual(registry[game_key]['badge'], 'Journey + Build')
         self.assertEqual(registry['crimson_desert']['badge'], 'Preview')
+        self.assertEqual(registry['dragons_dogma_2']['badge'], 'Journey + Build')
+        self.assertEqual(
+            registry['dragons_dogma_2']['hub_href'],
+            '/soulslike/database/dragons-dogma-2/',
+        )
+        self.assertEqual(
+            registry['dragons_dogma_2']['actions'][1]['href'],
+            '/soulslike/builder/?game=dragons_dogma_2',
+        )
         self.assertEqual(registry['enshrouded']['badge'], 'Community / Server')
         self.assertEqual(registry['ffxiv']['badge'], 'Utility Suite')
         self.assertEqual(
@@ -835,6 +844,7 @@ class MarketingLandingTests(SimpleTestCase):
         for game_key in (
             'elden_ring', 'elden_ring_reforged', 'mortal_shell_2',
             'remnant_2', 'nrftw', 'crimson_desert',
+            'dragons_dogma_2',
         ):
             with self.subTest(guest_journey_game=game_key):
                 journey_action = next(
