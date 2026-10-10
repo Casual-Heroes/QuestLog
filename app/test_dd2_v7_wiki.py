@@ -333,6 +333,7 @@ class DD2WikiContractTests(SimpleTestCase):
         )
         for template in (
             "questlog_web/game_wiki_home.html",
+            "questlog_web/dd2_game_hub.html",
             "questlog_web/game_wiki_index.html",
             "questlog_web/game_wiki_search.html",
             "questlog_web/game_wiki_detail.html",

@@ -41,6 +41,32 @@ from .journey_state import JourneyStateUnavailable, load_journey_state
 from .helpers import add_web_user_context, web_verified_required
 
 
+_DD2_HUB_SECTION_META = {
+    "item": ("Items and materials", "Materials, consumables, key items, and travel tools.", "fa-gem"),
+    "weapon": ("Weapons", "Find vocation-compatible weapons and their upgrade paths.", "fa-khanda"),
+    "armor": ("Armor", "Compare head, body, leg, cloak, and face equipment.", "fa-shield-halved"),
+    "ring": ("Rings", "Browse rings that complete an Arisen or Pawn loadout.", "fa-ring"),
+    "vocation": ("Vocations", "Plan roles, compatible equipment, and progression.", "fa-person-rays"),
+    "skill": ("Skills", "Find weapon skills and core skills for each vocation.", "fa-burst"),
+    "augment": ("Augments", "Choose passive bonuses for Arisen and Pawn builds.", "fa-sparkles"),
+    "enhancement": ("Enhancements", "Review smithing styles, ranks, and Wyrmfire paths.", "fa-hammer"),
+    "location": ("Locations", "Find settlements, caves, routes, and points of interest.", "fa-location-dot"),
+    "area": ("Regions", "Explore the larger areas that organize the world.", "fa-map"),
+    "map_marker": ("Map markers", "Browse exact placements for useful discoveries.", "fa-map-pin"),
+    "enemy": ("Monsters", "Prepare around weaknesses, resistances, drops, and habitats.", "fa-dragon"),
+    "boss": ("Bosses", "Find major encounters and the preparation tied to them.", "fa-skull"),
+    "acquisition_source": ("Where to find it", "Follow shops, drops, rewards, and other acquisition paths.", "fa-compass"),
+    "quest": ("Quests", "Follow objectives, connected NPCs, rewards, and questlines.", "fa-scroll"),
+    "quest_reward": ("Quest rewards", "See what completed quests grant your character.", "fa-gift"),
+    "npc": ("NPCs", "Find characters, quest involvement, affinity, and schedules.", "fa-user-group"),
+    "npc_schedule": ("NPC schedules", "Check where characters may be during the day.", "fa-clock"),
+    "affinity": ("Affinity", "Understand NPC and Main Pawn affinity systems.", "fa-heart"),
+    "affinity_action": ("Affinity actions", "See actions that change affinity or anger.", "fa-hand-holding-heart"),
+    "pawn_badge": ("Pawn badges", "Track knowledge earned from monsters and adventures.", "fa-medal"),
+    "merchant": ("Merchants", "Find inventories, availability, and restocking behavior.", "fa-store"),
+}
+
+
 def _safe_int(value, default, minimum, maximum):
     try:
         return max(minimum, min(int(value), maximum))
@@ -197,22 +223,41 @@ def game_wiki_home(request, game_slug):
     if not adapter:
         raise Http404("Game database not found")
     release = active_release(adapter.game_id)
+    section_counts = {}
+    if release:
+        try:
+            with get_db_session() as db:
+                section_counts = {
+                    row["entity_type"]: int(row["record_count"])
+                    for row in db.execute(text("""
+                        SELECT entity_type, COUNT(*) AS record_count
+                        FROM sl_wiki_entities
+                        WHERE release_row_id=:release_id AND is_public=1
+                        GROUP BY entity_type
+                    """), {"release_id": release["id"]}).mappings().all()
+                }
+        except SQLAlchemyError:
+            section_counts = {}
     sections = []
     for entity_type in adapter.entity_types:
         if entity_type in {"status_profile"}:
             continue
-        _active, rows, _cursor = entity_page(
-            adapter.game_id, entity_type, limit=1,
-            reveal=reveal_requested(request),
+        label, description, icon = _DD2_HUB_SECTION_META.get(
+            entity_type,
+            (entity_type.replace("_", " ").title(), "Browse game records.", "fa-book"),
         )
         sections.append({
             "key": entity_type,
-            "label": entity_type.replace("_", " ").title(),
-            "available": bool(rows),
+            "label": label,
+            "description": description,
+            "icon": icon,
+            "count": section_counts.get(entity_type, 0),
+            "available": section_counts.get(entity_type, 0) > 0,
             "url": reverse("questlog_web_wiki_entity_index", kwargs={
                 "game_slug": game_slug, "entity_type": entity_type,
             }),
         })
+    section_map = {section["key"]: section for section in sections}
     context = {
         "web_user": request.web_user,
         "active_page": "soulslike_database",
@@ -237,10 +282,64 @@ def game_wiki_home(request, game_slug):
             },
         ),
         "journeys_url": f"{reverse('questlog_web_sl_runs')}?game={adapter.game_id}",
-        "lfg_url": reverse("questlog_web_lfg_create"),
+        "lfg_url": (
+            f"{reverse('questlog_web_lfg_browse')}?game=Dragon%27s%20Dogma%202"
+        ),
     }
     if adapter.game_id == GAME_ID:
         context["retention"] = _dd2_retention_context(request)
+        context["hub_stats"] = [
+            {
+                "label": "Quests", "count": section_counts.get("quest", 0),
+                "url": section_map["quest"]["url"], "icon": "fa-scroll",
+            }, {
+                "label": "Equipment",
+                "count": sum(section_counts.get(key, 0) for key in ("weapon", "armor", "ring")),
+                "url": section_map["weapon"]["url"], "icon": "fa-shield-halved",
+            }, {
+                "label": "NPCs", "count": section_counts.get("npc", 0),
+                "url": section_map["npc"]["url"], "icon": "fa-user-group",
+            }, {
+                "label": "World markers", "count": section_counts.get("map_marker", 0),
+                "url": section_map["map_marker"]["url"], "icon": "fa-map-pin",
+            },
+        ]
+        context["hub_focus"] = [
+            {
+                "eyebrow": "Continue the story", "title": "Quests and decisions",
+                "copy": "Find questlines, connected NPCs, rewards, and the next objective worth saving.",
+                "url": section_map["quest"]["url"], "icon": "fa-scroll",
+            }, {
+                "eyebrow": "Shape the party", "title": "Arisen and Pawn builds",
+                "copy": "Choose vocations, compatible equipment, skills, augments, and enhancement paths.",
+                "url": context["builder_url"], "icon": "fa-shield-halved",
+            }, {
+                "eyebrow": "Prepare for the road", "title": "Equipment and upgrades",
+                "copy": "Compare gear, see how to improve it, and add missing pieces to your Journey.",
+                "url": context["compare_url"], "icon": "fa-hammer",
+            }, {
+                "eyebrow": "Know the people", "title": "NPCs and affinity",
+                "copy": "Connect characters to their quests, schedules, relationships, and affinity actions.",
+                "url": section_map["npc"]["url"], "icon": "fa-heart",
+            }, {
+                "eyebrow": "Plan the encounter", "title": "Monsters and bosses",
+                "copy": "Review weaknesses, resistances, drops, and locations before the next fight.",
+                "url": section_map["enemy"]["url"], "icon": "fa-dragon",
+            }, {
+                "eyebrow": "Find the route", "title": "Locations and discoveries",
+                "copy": "Browse regions, caves, settlements, routes, and exact map markers.",
+                "url": context["map_url"], "icon": "fa-map-location-dot",
+            }, {
+                "eyebrow": "Complete the plan", "title": "Merchants and sources",
+                "copy": "Find sellers, stock requirements, restocks, drops, rewards, and materials.",
+                "url": section_map["merchant"]["url"], "icon": "fa-store",
+            }, {
+                "eyebrow": "Play together", "title": "Pawns and players",
+                "copy": "Review Pawn knowledge and find other players when an objective needs help.",
+                "url": context["lfg_url"], "icon": "fa-users",
+            },
+        ]
+        return render(request, "questlog_web/dd2_game_hub.html", context)
     return render(request, "questlog_web/game_wiki_home.html", context)
 
 

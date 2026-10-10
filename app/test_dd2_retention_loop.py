@@ -74,13 +74,16 @@ class DD2RetentionContractTests(SimpleTestCase):
 
     def test_pages_expose_resume_and_record_continuation_actions(self):
         root = Path(__file__).resolve().parent / "questlog_web/templates/questlog_web"
-        home = (root / "game_wiki_home.html").read_text(encoding="utf-8")
+        home = (root / "dd2_game_hub.html").read_text(encoding="utf-8")
         detail = (root / "game_wiki_detail_v7.html").read_text(encoding="utf-8")
         search = (root / "game_wiki_search.html").read_text(encoding="utf-8")
         builder = (root / "dd2_builder_v7.html").read_text(encoding="utf-8")
         journey = (root / "sl_run_detail.html").read_text(encoding="utf-8")
         self.assertIn("Resume Journey", home)
         self.assertIn("Pick up where you left off", home)
+        self.assertIn("Move the Journey forward", home)
+        self.assertIn("contextual_activity.html", home)
+        self.assertIn("Dragon's Dogma 2 at a glance", home)
         self.assertIn("Make Current Objective", detail)
         self.assertIn("Add to Up Next", detail)
         self.assertIn("Why this matters", detail)
