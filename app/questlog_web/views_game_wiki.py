@@ -136,7 +136,9 @@ def _decorate_entities(rows, adapter=DD2_ADAPTER):
             row.get("entity_type"),
             (str(row.get("entity_type") or "Record").replace("_", " ").title(), "", ""),
         )[0]
-        row["url"] = None if row.get("is_concealed") else _entity_url(row, adapter)
+        detail_url = _entity_url(row, adapter)
+        row["reveal_url"] = detail_url
+        row["url"] = None if row.get("is_concealed") else detail_url
         row["icon_url"] = (
             reverse("api_game_wiki_asset", kwargs={
                 "game_id": adapter.game_id,
@@ -460,6 +462,9 @@ def game_wiki_search(request, game_slug):
         adapter.game_id, query, entity_type=entity_type,
         related_to=related_to, limit=50,
         reveal=reveal_requested(request),
+        revealed_route_keys=request.session.get(
+            "soulslike_spoiler_entries", (),
+        ),
     ) if query or related_to else (active_release(adapter.game_id), [])
     recent_searches = list(request.session.get(
         f"game_wiki_searches:{adapter.game_id}",
@@ -909,7 +914,8 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
     values = []
     filters_active = any(selected.values())
     for row in source_rows:
-        hidden = bool(row["spoiler_hidden"]) and not reveal
+        row_revealed = reveal or reveal_requested(request, row["route_key"])
+        hidden = bool(row["spoiler_hidden"]) and not row_revealed
         payload = row["payload"]
         label = row["safe_label"] if hidden else row["canonical_label"]
         if query and query.casefold() not in str(label or "").casefold():
@@ -930,7 +936,7 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
             value.update({
                 "is_concealed": False, "label": row["canonical_label"],
             })
-        values.append(present_dd2_entity(value, reveal=reveal))
+        values.append(present_dd2_entity(value, reveal=row_revealed))
     values.sort(
         key=lambda row: str(row.get("label") or "").casefold(),
         reverse=sort == "name_desc",

@@ -188,6 +188,7 @@ def entity_detail(game_id, entity_type, route_key, *, reveal=False):
 
 def search_entities(
     game_id, query, *, entity_type="", related_to="", limit=20, reveal=False,
+    revealed_route_keys=(),
 ):
     adapter = wiki_adapter(game_id)
     query = " ".join(str(query or "").split())[:100]
@@ -258,7 +259,16 @@ def search_entities(
                     ranked.append((score, candidate))
             ranked.sort(key=lambda value: (-value[0], value[1]["stable_id"]))
             rows = [value[1] for value in ranked[:params["limit"]]]
-    return release, [project_entity(row, adapter, reveal) for row in rows]
+    revealed_route_keys = {
+        str(value or "")[:24] for value in revealed_route_keys if value
+    }
+    return release, [
+        project_entity(
+            row, adapter,
+            reveal or str(row.get("route_key") or "") in revealed_route_keys,
+        )
+        for row in rows
+    ]
 
 
 def entities_by_route_keys(game_id, route_keys, *, reveal=False, limit=20):

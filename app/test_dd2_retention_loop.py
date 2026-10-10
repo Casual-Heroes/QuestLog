@@ -109,6 +109,7 @@ class DD2RetentionContractTests(SimpleTestCase):
         home = (root / "dd2_database_overview.html").read_text(encoding="utf-8")
         detail = (root / "dd2_wiki_detail.html").read_text(encoding="utf-8")
         search = (root / "dd2_database_search.html").read_text(encoding="utf-8")
+        index = (root / "dd2_database_index.html").read_text(encoding="utf-8")
         builder = (root / "dd2_builder_shared.html").read_text(encoding="utf-8")
         spoiler_control = (
             root / "partials/dd2_spoiler_control.html"
@@ -124,6 +125,10 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("What do you want to remember?", detail)
         self.assertIn("Community posts", detail)
         self.assertIn("Database categories", search)
+        for source in (index, search):
+            self.assertIn("Reveal and open", source)
+            self.assertIn('name="action" value="reveal_one"', source)
+            self.assertIn("entity.reveal_url", source)
         self.assertIn("Main Pawn", builder)
         self.assertIn("planner_role", builder)
         self.assertIn("ddb-journey", builder)
