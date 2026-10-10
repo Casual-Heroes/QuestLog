@@ -105,6 +105,102 @@ def _quest_guide(log_entries):
     }
 
 
+_DD2_STATUS_LABELS = {
+    "Sleep": "Sleep", "FireSpread": "Burning", "OilSpread": "Tarred",
+    "Wet": "Drenched", "Oil": "Tarred", "Frostbite": "Frostbite",
+    "Freeze": "Frozen", "Faint": "Unconscious", "Electric": "Shocked",
+    "VirulentPoison": "Blighted", "Stone": "Petrification",
+    "WetElectric": "Drenched shock", "Silence": "Silence", "Blind": "Blindness",
+}
+
+
+def _dd2_enemy_page(payload):
+    """Project combat authority fields into a compact player-facing guide."""
+    modes = payload.get("combat_modes") or []
+    normal = next(
+        (row for row in modes if row.get("mode") == "normal"),
+        modes[0] if modes else {},
+    )
+    stats = normal.get("combat_stats") or {}
+    vitality = normal.get("vitality") or {}
+    weakness_data = normal.get("weaknesses") or {}
+    weak = (weakness_data.get("weaknesses") or {}).get("elements") or []
+    resistant = (weakness_data.get("resistances") or {}).get("elements") or []
+
+    status_data = normal.get("status_buildup") or {}
+    status_inputs = status_data.get("status_matchup_inputs") or []
+    if not status_inputs:
+        status_profile = payload.get("status_profile") or {}
+        status_mode = next(
+            (
+                row for row in status_profile.get("combat_modes") or []
+                if row.get("mode") == "normal"
+            ),
+            {},
+        )
+        status_inputs = status_mode.get("status_matchup_inputs") or []
+    statuses = []
+    for row in status_inputs:
+        name = _DD2_STATUS_LABELS.get(str(row.get("status_name") or ""))
+        thresholds = [
+            entry.get("threshold")
+            for entry in row.get("buildup_endurance") or []
+            if entry.get("enabled") and isinstance(entry.get("threshold"), (int, float))
+            and 0 < entry["threshold"] < 99999
+        ]
+        if name and thresholds:
+            statuses.append({"name": name, "threshold": min(thresholds)})
+
+    areas = []
+    seen_areas = set()
+    for row in (payload.get("locations") or {}).get("player_facing_areas") or []:
+        name = _public_text(row.get("name"))
+        if name and name.casefold() not in seen_areas:
+            seen_areas.add(name.casefold())
+            areas.append(name)
+
+    drop_map = {}
+    for row in (payload.get("acquisition") or {}).get("drops") or []:
+        name = _public_text(row.get("item_name"))
+        if not name:
+            continue
+        drop = row.get("drop") or {}
+        rate = drop.get("rate") if isinstance(drop.get("rate"), (int, float)) else None
+        quantity = drop.get("quantity") if isinstance(drop.get("quantity"), int) else None
+        current = drop_map.get(name.casefold())
+        if not current or (rate or -1) > (current.get("rate") or -1):
+            drop_map[name.casefold()] = {
+                "name": name, "rate": rate, "quantity": quantity,
+            }
+
+    regions = []
+    for index, row in enumerate(vitality.get("regions") or []):
+        hp = row.get("max_hp")
+        if isinstance(hp, (int, float)) and hp > 0:
+            regions.append({"label": f"Region {index + 1}", "hp": hp})
+
+    has_data = bool(stats or vitality or weak or resistant or statuses or areas or drop_map)
+    if not has_data:
+        return {}
+    return {
+        "hp": vitality.get("hp"),
+        "health_gauges": vitality.get("health_gauge_count"),
+        "body_regions": vitality.get("body_region_count"),
+        "physical_attack": stats.get("attack"),
+        "magick_attack": stats.get("magick_attack"),
+        "physical_defense": stats.get("defense"),
+        "magick_defense": stats.get("magick_defense"),
+        "stagger_power": stats.get("reaction_attack"),
+        "stamina_damage": stats.get("stamina_attack"),
+        "weaknesses": [str(value).replace("_", " ").title() for value in weak],
+        "resistances": [str(value).replace("_", " ").title() for value in resistant],
+        "statuses": statuses,
+        "regions": regions,
+        "locations": areas,
+        "drops": sorted(drop_map.values(), key=lambda row: row["name"].casefold()),
+    }
+
+
 def present_dd2_entity(value, reveal=False):
     original_label = value.get("label") or value.get("canonical_label")
     public_label = _public_text(original_label)
@@ -153,6 +249,10 @@ def present_dd2_entity(value, reveal=False):
     value["affinity"] = payload.get("affinity") or {}
     value["badge"] = payload.get("badge") or {}
     value["merchant"] = payload.get("merchant") or {}
+    value["enemy_page"] = (
+        _dd2_enemy_page(payload)
+        if value.get("entity_type") in {"enemy", "boss"} else {}
+    )
     return value
 
 

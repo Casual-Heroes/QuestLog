@@ -261,6 +261,52 @@ class DD2WikiContractTests(SimpleTestCase):
             ["visible", "hidden"],
         )
 
+    def test_enemy_projection_exposes_player_facing_fight_guide(self):
+        entity = present_dd2_entity({
+            "entity_type": "enemy",
+            "payload": {
+                "combat_modes": [{
+                    "mode": "normal",
+                    "combat_stats": {
+                        "attack": 800, "magick_attack": 700,
+                        "defense": 100, "magick_defense": 90,
+                        "reaction_attack": 85, "stamina_attack": 20,
+                    },
+                    "vitality": {
+                        "hp": 15000, "health_gauge_count": 2,
+                        "body_region_count": 2,
+                        "regions": [{"max_hp": 15000}, {"max_hp": 5000}],
+                    },
+                    "weaknesses": {
+                        "weaknesses": {"elements": ["fire"]},
+                        "resistances": {"elements": ["ice"]},
+                    },
+                    "status_buildup": {"status_matchup_inputs": [{
+                        "status_name": "Stone",
+                        "buildup_endurance": [{"enabled": True, "threshold": 8000}],
+                    }]},
+                }],
+                "locations": {"player_facing_areas": [
+                    {"name": "Headwater Cavern"},
+                ]},
+                "acquisition": {"drops": [{
+                    "item_name": "Beast-Skin",
+                    "drop": {"rate": 60, "quantity": 1},
+                }]},
+            },
+        }, reveal=True)
+
+        guide = entity["enemy_page"]
+        self.assertEqual(guide["hp"], 15000)
+        self.assertEqual(guide["physical_defense"], 100)
+        self.assertEqual(guide["weaknesses"], ["Fire"])
+        self.assertEqual(guide["resistances"], ["Ice"])
+        self.assertEqual(guide["statuses"], [
+            {"name": "Petrification", "threshold": 8000},
+        ])
+        self.assertEqual(guide["locations"], ["Headwater Cavern"])
+        self.assertEqual(guide["drops"][0]["name"], "Beast-Skin")
+
     @patch("app.questlog_web.game_wiki.active_release", return_value={"id": 8})
     @patch("app.questlog_web.game_wiki.get_db_session")
     def test_detail_filters_hidden_relations_in_sql(
