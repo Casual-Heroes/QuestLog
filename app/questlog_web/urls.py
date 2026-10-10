@@ -217,6 +217,21 @@ from .views_crimson_desert import (
     crimson_desert_build_delete, crimson_desert_my_builds,
     crimson_desert_build_detail,
 )
+from .views_game_wiki import (
+    api_dd2_build_delete,
+    api_dd2_build_save,
+    api_dd2_builder_catalog,
+    api_dd2_matchup,
+    api_game_wiki_asset,
+    api_game_wiki_search,
+    game_wiki_entity_detail,
+    game_wiki_entity_index,
+    game_wiki_home,
+    game_wiki_search,
+    game_wiki_spoiler_preference,
+    dd2_equipment_compare,
+    dd2_matchup,
+)
 from .views_internal import api_internal_bot_config, api_internal_broadcast_lfg, api_internal_guild_names, api_internal_bridge_relay, api_internal_bridge_pending, api_internal_bridge_message_map, api_internal_bridge_thread_map, api_internal_bridge_reaction, api_internal_bridge_pending_reactions, api_internal_bridge_delete, api_internal_bridge_pending_deletions, api_internal_bridge_edit, api_internal_bridge_pending_edits, api_internal_bridge_typing, api_internal_guild_roles, api_internal_guild_sync, api_internal_guild_remove, api_internal_guild_actions_pending, api_internal_guild_action_done
 from .views_billing import hero_subscribe, hero_success, hero_return, api_hero_checkout, api_stripe_webhook, hero_portal
 try:
@@ -961,6 +976,20 @@ urlpatterns = [
     path('soulslike/database/remnant-2/<str:category>/<int:item_id>/', r2_database_detail, name='questlog_web_database_r2_detail'),
     path('soulslike/database/crimson-desert/', crimson_desert_database, name='questlog_web_database_crimson_desert'),
     path('soulslike/database/crimson-desert/<slug:category>/', crimson_desert_database, name='questlog_web_database_crimson_desert_category'),
+    path('soulslike/database/dragons-dogma-2/', game_wiki_home, {'game_slug': 'dragons-dogma-2'}, name='questlog_web_database_dragons_dogma_2'),
+    path('soulslike/database/dragons-dogma-2/compare/', dd2_equipment_compare, name='questlog_web_dd2_compare'),
+    path('soulslike/database/dragons-dogma-2/matchups/<str:route_key>/', dd2_matchup, name='questlog_web_dd2_matchup'),
+    path('soulslike/database/<slug:game_slug>/spoilers/', game_wiki_spoiler_preference, name='questlog_web_wiki_spoilers'),
+    path('soulslike/database/<slug:game_slug>/search/', game_wiki_search, name='questlog_web_wiki_search'),
+    path('soulslike/database/<slug:game_slug>/<slug:entity_type>/<str:route_key>/', game_wiki_entity_detail, name='questlog_web_wiki_entity_detail'),
+    path('soulslike/database/<slug:game_slug>/<slug:entity_type>/', game_wiki_entity_index, name='questlog_web_wiki_entity_index'),
+    path('soulslike/database/<slug:game_slug>/', game_wiki_home, name='questlog_web_wiki_home'),
+    path('api/soulslike/wiki/<str:game_id>/search/', api_game_wiki_search, name='api_game_wiki_search'),
+    path('api/soulslike/wiki/<str:game_id>/assets/<path:asset_key>/', api_game_wiki_asset, name='api_game_wiki_asset'),
+    path('api/soulslike/dragons-dogma-2/builder/catalog/', api_dd2_builder_catalog, name='api_dd2_builder_catalog'),
+    path('api/soulslike/dragons-dogma-2/matchup/', api_dd2_matchup, name='api_dd2_matchup'),
+    path('api/soulslike/dragons-dogma-2/builds/save/', api_dd2_build_save, name='api_dd2_build_save'),
+    path('api/soulslike/dragons-dogma-2/builds/<int:build_id>/delete/', api_dd2_build_delete, name='api_dd2_build_delete'),
     path('api/soulslike/crimson-desert/builder/catalog/', crimson_desert_builder_catalog, name='api_crimson_desert_builder_catalog'),
     path('api/soulslike/crimson-desert/builds/save/', crimson_desert_build_save, name='api_crimson_desert_build_save'),
     path('api/soulslike/crimson-desert/builds/<int:build_id>/delete/', crimson_desert_build_delete, name='api_crimson_desert_build_delete'),

@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from django.template.loader import get_template
 from django.test import RequestFactory, SimpleTestCase
+from django.utils.html import escape
 
 from app.questlog_web.soulslike_games import get_soulslike_community_games
 from app.questlog_web.views_pages import api_sl_hub_stats
@@ -35,7 +36,7 @@ class SoulslikeHubGameFilterTests(SimpleTestCase):
         for game in games:
             with self.subTest(game=game['key']):
                 self.assertIn(f'value="{game["key"]}"', content)
-                self.assertIn(game['name'], content)
+                self.assertIn(escape(game['name']), content)
 
     @patch('app.questlog_web.views_pages._load_soulslike_stats')
     def test_stats_api_accepts_every_supported_game(self, load_stats):
@@ -55,5 +56,5 @@ class SoulslikeHubGameFilterTests(SimpleTestCase):
         }
         self.assertEqual(community_keys, {
             'elden_ring', 'err', 'nrftw', 'mortal_shell_2',
-            'remnant_2', 'crimson_desert',
+            'remnant_2', 'crimson_desert', 'dragons_dogma_2',
         })

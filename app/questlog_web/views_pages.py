@@ -12146,6 +12146,9 @@ def soulslike_builder(request):
     if requested_game in {'crimson_desert', 'crimsondesert'}:
         from .views_crimson_desert import crimson_desert_builder
         return crimson_desert_builder(request)
+    if requested_game in {'dragons_dogma_2', 'dragonsdogma2', 'dd2'}:
+        from .views_game_wiki import dd2_builder
+        return dd2_builder(request)
     from .views_soulslike import builder_journey_context
     builder_game = (
         requested_game
@@ -12274,6 +12277,13 @@ def sl_my_builds(request):
             WHERE user_id=:uid
             ORDER BY updated_at DESC
         """, {'uid': uid}, 'Crimson Desert build', mappings=True)
+    dd2_rows = optional_rows("""
+            SELECT id, name, description, is_public, share_token,
+                   created_at, updated_at, state_json
+            FROM sl_wiki_builds
+            WHERE user_id=:uid AND game_id='dragons_dogma_2'
+            ORDER BY updated_at DESC
+        """, {'uid': uid}, "Dragon's Dogma 2 build", mappings=True)
 
     journey_rows = optional_rows("""
             SELECT build_id, build_name, session_token, ended_at, game,
@@ -12294,6 +12304,8 @@ def sl_my_builds(request):
             return 'remnant_2'
         if game == 'crimson_desert':
             return 'crimson_desert'
+        if game == 'dragons_dogma_2':
+            return 'dragons_dogma_2'
         return 'err' if game_mode == 'err' else 'elden_ring'
 
     journeys_by_id = {}
@@ -12369,6 +12381,7 @@ def sl_my_builds(request):
                 'mortal_shell_2': 'Mortal Shell II',
                 'remnant_2': 'Remnant 2',
                 'crimson_desert': 'Crimson Desert',
+                'dragons_dogma_2': "Dragon's Dogma 2",
             }[key],
             'game_short': {
                 'elden_ring': 'ER',
@@ -12377,6 +12390,7 @@ def sl_my_builds(request):
                 'mortal_shell_2': 'MS2',
                 'remnant_2': 'R2',
                 'crimson_desert': 'CD',
+                'dragons_dogma_2': 'DD2',
             }[key],
             'status': status,
             'status_label': status_label,
@@ -12384,8 +12398,8 @@ def sl_my_builds(request):
             'run_is_active': bool(active),
             'journey_count': len(journeys),
             'edit_url': (
-                f'/soulslike/builder/?game=crimson_desert&build={build_id}'
-                if key == 'crimson_desert'
+                f'/soulslike/builder/?game={key}&build={build_id}'
+                if key in {'crimson_desert', 'dragons_dogma_2'}
                 else f'/soulslike/builder/?load={share_token}&game={key}'
             ),
             'delete_url': (
@@ -12401,6 +12415,8 @@ def sl_my_builds(request):
                         else (
                         f'/api/soulslike/crimson-desert/builds/{build_id}/delete/'
                         if key == 'crimson_desert'
+                        else f'/api/soulslike/dragons-dogma-2/builds/{build_id}/delete/'
+                        if key == 'dragons_dogma_2'
                         else (
                         f'/api/soulslike/builds/{build_id}/delete/'
                         f'?game={"err" if key == "err" else "elden_ring"}'
@@ -12481,6 +12497,21 @@ def sl_my_builds(request):
             game_mode='preview',
         ))
 
+    for row in dd2_rows:
+        snapshot = safe_snapshot(row.get('state_json'))
+        builds.append(finalize_build(
+            build_id=row['id'],
+            name=row['name'],
+            level=snapshot.get('level'),
+            playstyle=row.get('description') or 'Vocation loadout',
+            is_public=row.get('is_public'),
+            share_token=row.get('share_token'),
+            updated_at=row.get('updated_at'),
+            key='dragons_dogma_2',
+            game='dragons_dogma_2',
+            game_mode='vanilla',
+        ))
+
     # R2 builds
     r2_rows = optional_rows("""
         SELECT b.id, b.name, b.share_token, b.is_public, b.playstyle,
@@ -12524,6 +12555,7 @@ def sl_my_builds(request):
     game_order = (
         'elden_ring', 'err', 'crimson_desert', 'nrftw',
         'mortal_shell_2', 'remnant_2',
+        'dragons_dogma_2',
     )
 
     def group_by_game(rows):

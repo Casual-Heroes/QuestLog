@@ -147,6 +147,24 @@ SOULSLIKE_GAMES = (
         ),
         is_available=True,
     ),
+    SoulslikeGameProfile(
+        key='dragons_dogma_2',
+        name="Dragon's Dogma 2",
+        short_name='Dragon\'s Dogma 2',
+        route_name='questlog_web_database_dragons_dogma_2',
+        status='Wiki and builder',
+        status_tone='live',
+        summary='Plan a vocation loadout, compare gear and enhancements, and find the skills, materials, shops, and locations you need.',
+        accent='bronze',
+        capabilities=('Wiki', 'Builds', 'Equipment', 'Skills', 'Enemies'),
+        steam_app_id=2054970,
+        discovery_aliases=("dragon's dogma 2", 'dragons dogma 2', 'dd2'),
+        tools=(
+            SoulslikeTool('Game database', 'questlog_web_database_dragons_dogma_2', icon='fa-table-list'),
+            SoulslikeTool('Build planner', 'questlog_web_soulslike_builder', '?game=dragons_dogma_2', 'fa-shield-halved'),
+        ),
+        is_available=True,
+    ),
 )
 
 
@@ -157,6 +175,7 @@ SOULSLIKE_COMMUNITY_GAMES = (
     {'key': 'mortal_shell_2', 'name': 'Mortal Shell II', 'short_name': 'MS2', 'accent': 'red', 'available': True},
     {'key': 'remnant_2', 'name': 'Remnant 2', 'short_name': 'REM2', 'accent': 'crimson', 'available': True},
     {'key': 'crimson_desert', 'name': 'Crimson Desert', 'short_name': 'CD', 'accent': 'brass', 'available': True},
+    {'key': 'dragons_dogma_2', 'name': "Dragon's Dogma 2", 'short_name': 'DD2', 'accent': 'bronze', 'available': True},
 )
 
 JOURNEY_GAME_LABELS = {
@@ -167,6 +186,7 @@ JOURNEY_GAME_LABELS = {
     'mortal_shell_2': 'Mortal Shell II',
     'remnant_2': 'Remnant II',
     'crimson_desert': 'Crimson Desert',
+    'dragons_dogma_2': "Dragon's Dogma 2",
 }
 
 

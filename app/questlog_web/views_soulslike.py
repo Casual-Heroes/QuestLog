@@ -447,6 +447,8 @@ def _normalize_session_game(raw_game, game_mode):
         return 'crimson_desert', 'retail'
     if raw_game in {'remnant_2', 'remnant2'}:
         return 'remnant_2', 'retail'
+    if raw_game in {'dragons_dogma_2', 'dragonsdogma2', 'dd2'}:
+        return 'dragons_dogma_2', 'vanilla'
     return (
         'elden_ring',
         game_mode if game_mode in {'vanilla', 'err'} else 'vanilla',
@@ -718,7 +720,7 @@ def api_sl_session_create(request):
     timing_mode  = str(data.get('timing_mode', 'listener'))[:10]
     if timing_mode not in ('listener', 'manual'):
         timing_mode = 'listener'
-    if game in {'mortal_shell_2', 'crimson_desert', 'remnant_2'}:
+    if game in {'mortal_shell_2', 'crimson_desert', 'remnant_2', 'dragons_dogma_2'}:
         # These games do not have a desktop listener yet. Persist honest
         # manual session boundaries instead of implying automatic detection.
         timing_mode = 'manual'
@@ -758,6 +760,7 @@ def api_sl_session_create(request):
         er_build = None
         r2_build = None
         nrftw_build = None
+        dd2_build = None
         if game == 'mortal_shell_2' and build_id:
             ms2_build = db.execute(text("""
                 SELECT id, name, snapshot_json, is_public
@@ -781,6 +784,18 @@ def api_sl_session_create(request):
                 return JsonResponse({
                     'ok': False,
                     'error': 'That Crimson Desert build is not available.',
+                }, status=404)
+        elif game == 'dragons_dogma_2' and build_id:
+            dd2_build = db.execute(text("""
+                SELECT id, name, is_public
+                FROM sl_wiki_builds
+                WHERE id=:bid AND user_id=:uid
+                  AND game_id='dragons_dogma_2' LIMIT 1
+            """), {'bid': build_id, 'uid': user_id}).mappings().first()
+            if not dd2_build:
+                return JsonResponse({
+                    'ok': False,
+                    'error': "That Dragon's Dogma 2 build is not available.",
                 }, status=404)
         elif game == 'elden_ring' and build_id:
             build_table = (
@@ -858,6 +873,8 @@ def api_sl_session_create(request):
             inherited_public = 1 if nrftw_build['is_public'] else 0
         elif r2_build:
             inherited_public = 1 if r2_build['is_public'] else 0
+        elif dd2_build:
+            inherited_public = 1 if dd2_build['is_public'] else 0
         is_public = _requested_run_visibility(data, inherited_public)
 
         if not bool(getattr(request.web_user, 'email_verified', False)):
@@ -6095,6 +6112,21 @@ def _linked_run_build_action(
         }).mappings().first()
         builder_path = '/soulslike/builder/'
         builder_game = 'crimson_desert'
+    elif game == 'dragons_dogma_2':
+        row = db.execute(text("""
+            SELECT id AS build_id, share_token, is_public,
+                   NULL AS total_level, NULL AS playstyle_tag
+            FROM sl_wiki_builds
+            WHERE user_id=:owner_user_id AND game_id='dragons_dogma_2'
+              AND (id=:build_id OR name=:build_name)
+            ORDER BY (id=:build_id) DESC, updated_at DESC LIMIT 1
+        """), {
+            'build_id': build_id,
+            'build_name': build_name,
+            'owner_user_id': owner_user_id,
+        }).mappings().first()
+        builder_path = '/soulslike/builder/'
+        builder_game = 'dragons_dogma_2'
     else:
         table_name = 'sl_err_builds' if game_mode == 'err' else 'sl_er_builds'
         row = db.execute(text(f"""
@@ -6121,10 +6153,12 @@ def _linked_run_build_action(
     suffix = '' if is_owner else '#build-community'
     return {
         'url': (
-            f"{builder_path}?game=crimson_desert&build={row['build_id']}"
-            if builder_game == 'crimson_desert' and is_owner
+            f"{builder_path}?game={builder_game}&build={row['build_id']}"
+            if builder_game in {'crimson_desert', 'dragons_dogma_2'} and is_owner
             else f"/soulslike/crimson-desert/builds/{row['share_token']}/{suffix}"
             if builder_game == 'crimson_desert'
+            else f"{builder_path}?game=dragons_dogma_2&view={row['share_token']}"
+            if builder_game == 'dragons_dogma_2'
             else f"{builder_path}?{mode}={row['share_token']}"
                  f"&game={builder_game}{suffix}"
         ),
@@ -6147,6 +6181,12 @@ def _owned_journey_build_choices(db, *, user_id, game, game_mode):
     elif game == 'crimson_desert':
         query, params = (
             "SELECT id, name FROM cd_builds WHERE user_id=:uid ORDER BY updated_at DESC LIMIT 100",
+            {'uid': user_id},
+        )
+    elif game == 'dragons_dogma_2':
+        query, params = (
+            "SELECT id, name FROM sl_wiki_builds WHERE user_id=:uid "
+            "AND game_id='dragons_dogma_2' ORDER BY updated_at DESC LIMIT 100",
             {'uid': user_id},
         )
     elif game == 'nrftw':
@@ -6196,6 +6236,7 @@ def builder_journey_context(request, game_key):
         'mortal_shell_2': 'Mortal Shell II',
         'crimson_desert': 'Crimson Desert',
         'remnant_2': 'Remnant II',
+        'dragons_dogma_2': "Dragon's Dogma 2",
     }
     empty = {
         'builder_journeys': [],
@@ -6212,6 +6253,7 @@ def builder_journey_context(request, game_key):
         'mortal_shell_2': ('mortal_shell_2', 'retail'),
         'crimson_desert': ('crimson_desert', 'retail'),
         'remnant_2': ('remnant_2', 'retail'),
+        'dragons_dogma_2': ('dragons_dogma_2', 'vanilla'),
     }
     scope = scopes.get(normalized_key)
     if not scope:
@@ -6263,6 +6305,15 @@ def builder_journey_context(request, game_key):
                 current_build_id = safe_int(db.execute(text(f"""
                     SELECT id FROM {table_name}
                     WHERE id=:build_id AND user_id=:uid LIMIT 1
+                """), {
+                    'build_id': load_id,
+                    'uid': request.web_user.id,
+                }).scalar(), None, 1)
+            elif normalized_key == 'dragons_dogma_2' and load_id:
+                current_build_id = safe_int(db.execute(text("""
+                    SELECT id FROM sl_wiki_builds
+                    WHERE id=:build_id AND user_id=:uid
+                      AND game_id='dragons_dogma_2' LIMIT 1
                 """), {
                     'build_id': load_id,
                     'uid': request.web_user.id,
@@ -7442,7 +7493,7 @@ def _sl_session_create_inner(request):
     timing_mode  = str(data.get('timing_mode', 'listener'))[:10]
     if timing_mode not in ('listener', 'manual'):
         timing_mode = 'listener'
-    if game in {'mortal_shell_2', 'crimson_desert'}:
+    if game in {'mortal_shell_2', 'crimson_desert', 'dragons_dogma_2'}:
         timing_mode = 'manual'
     is_hardcore  = 1 if data.get('is_hardcore') else 0
     items = data.get('items', [])
@@ -7476,6 +7527,17 @@ def _sl_session_create_inner(request):
                 WHERE id=:bid AND user_id=:uid
                 LIMIT 1
             """), {'bid': build_id, 'uid': user_id}).mappings().first()
+        elif game == 'dragons_dogma_2':
+            if not build_id:
+                return JsonResponse({
+                    'ok': False,
+                    'error': "Save this Dragon's Dogma 2 build before starting its journey.",
+                }, status=400)
+            owned_build = db.execute(text("""
+                SELECT id, name, is_public FROM sl_wiki_builds
+                WHERE id=:bid AND user_id=:uid
+                  AND game_id='dragons_dogma_2' LIMIT 1
+            """), {'bid': build_id, 'uid': user_id}).mappings().first()
         elif game == 'elden_ring':
             if not build_id:
                 return JsonResponse({
@@ -7491,7 +7553,10 @@ def _sl_session_create_inner(request):
                 WHERE id=:bid AND user_id=:uid
                 LIMIT 1
             """), {'bid': build_id, 'uid': user_id}).mappings().first()
-        if game in {'elden_ring', 'mortal_shell_2', 'crimson_desert'} and not owned_build:
+        if game in {
+            'elden_ring', 'mortal_shell_2', 'crimson_desert',
+            'dragons_dogma_2',
+        } and not owned_build:
             return JsonResponse({
                 'ok': False,
                 'error': 'That saved build is not available.',

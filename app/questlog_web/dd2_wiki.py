@@ -1,0 +1,277 @@
+"""Dragon's Dogma 2 adapter for the reusable Game Hub wiki."""
+
+from __future__ import annotations
+
+import json
+
+from sqlalchemy import text
+
+from app.db import get_db_session
+from .game_wiki import WikiGameAdapter, active_release, register_wiki_adapter
+
+
+GAME_ID = "dragons_dogma_2"
+STEAM_BUILD_ID = 25290080
+RELEASE_ID = "dd2-25290080-site-v7-master-join-corrected"
+MANIFEST_SHA256 = "207029fdf52fe34f9478708660826cdc3311e098059a22e959437219e6f0c984"
+
+ENTITY_TYPES = (
+    "item", "weapon", "armor", "ring", "vocation", "skill", "augment",
+    "enhancement", "location", "area", "map_marker", "enemy", "boss",
+    "acquisition_source", "status_profile",
+)
+
+BUILDER_SLOTS = (
+    ("primary_weapon", "Primary weapon"),
+    ("secondary_weapon", "Secondary weapon"),
+    ("head", "Head armor"),
+    ("body", "Body armor"),
+    ("legs", "Leg armor"),
+    ("cloak", "Cloak"),
+    ("face", "Face equipment"),
+    ("ring_1", "Ring 1"),
+    ("ring_2", "Ring 2"),
+)
+
+THEME_TOKENS = {
+    "canvas": "#11130F", "raised": "#1A1D17", "secondary": "#24271E",
+    "text": "#D3C7A3", "bronze": "#A57A3B", "gold": "#C8A85A",
+    "forest": "#65704B", "danger": "#8A493E", "magick": "#78939A",
+}
+
+
+def _text(value):
+    if isinstance(value, dict):
+        value = value.get("en") or ""
+    return " ".join(str(value or "").replace("\r", " ").replace("\n", " ").split())
+
+
+def present_dd2_entity(value, reveal=False):
+    payload = value.get("payload") or {}
+    value["description"] = _text(payload.get("description"))
+    value["kind"] = str(payload.get("kind") or value.get("entity_type") or "")
+    value["content_attribution"] = payload.get("content_attribution") or {}
+    value["game_item_id"] = payload.get("game_item_id")
+    value["weight_kg"] = payload.get("weight_kg")
+    value["buy_price"] = payload.get("buy_price")
+    value["sell_price"] = payload.get("sell_price")
+    value["combat"] = payload.get("combat") or {}
+    value["defenses"] = payload.get("defenses") or {}
+    value["resistances"] = payload.get("resistances") or {}
+    value["enhancement_steps"] = payload.get("steps") or []
+    value["publication_status"] = payload.get("publication_status") or "publishable"
+    return value
+
+
+DD2_ADAPTER = register_wiki_adapter(WikiGameAdapter(
+    game_id=GAME_ID,
+    display_name="Dragon's Dogma 2",
+    route_slug="dragons-dogma-2",
+    theme="dd2",
+    entity_types=ENTITY_TYPES,
+    builder_slots=BUILDER_SLOTS,
+    presenter=present_dd2_entity,
+))
+
+
+def _active_entity_rows(entity_types):
+    release = active_release(GAME_ID)
+    if not release:
+        return release, []
+    placeholders = ",".join(f":type_{index}" for index, _ in enumerate(entity_types))
+    params = {"release_id": release["id"]}
+    params.update({f"type_{index}": value for index, value in enumerate(entity_types)})
+    with get_db_session() as db:
+        rows = db.execute(text(f"""
+            SELECT stable_id, entity_type, canonical_label, safe_label,
+                   spoiler_hidden, route_key, payload_json
+            FROM sl_wiki_entities
+            WHERE release_row_id=:release_id AND is_public=1
+              AND entity_type IN ({placeholders})
+            ORDER BY canonical_label, stable_id
+        """), params).mappings().all()
+    values = []
+    for row in rows:
+        item = dict(row)
+        try:
+            item["payload"] = json.loads(item.pop("payload_json"))
+        except (TypeError, ValueError, json.JSONDecodeError):
+            item["payload"] = {}
+        values.append(item)
+    return release, values
+
+
+def builder_catalog(reveal=False):
+    release, rows = _active_entity_rows((
+        "vocation", "weapon", "armor", "ring", "skill", "augment",
+        "enhancement",
+    ))
+    if not release:
+        return None
+    grouped = {key: [] for key in (
+        "vocations", "weapons", "armor", "rings", "skills", "augments",
+        "enhancements",
+    )}
+    groups = {
+        "vocation": "vocations", "weapon": "weapons", "armor": "armor",
+        "ring": "rings", "skill": "skills", "augment": "augments",
+        "enhancement": "enhancements",
+    }
+    for row in rows:
+        payload = row["payload"]
+        hidden = bool(row["spoiler_hidden"]) and not reveal
+        # Concealed records stay out of selection controls entirely. A safe
+        # label alone is not sufficient here because slot, mask, and stat
+        # metadata can identify an otherwise hidden record.
+        if hidden:
+            continue
+        grouped[groups[row["entity_type"]]].append({
+            "id": row["stable_id"],
+            "route_key": row["route_key"],
+            "name": row["canonical_label"],
+            "icon": payload.get("icon") or payload.get("icon_ref"),
+            "game_item_id": payload.get("game_item_id"),
+            "vocation_mask": payload.get("vocation_mask"),
+            "equipment_slot_id": payload.get("equipment_slot_id"),
+            "kind": payload.get("kind") or row["entity_type"],
+            "skill_family": payload.get("skill_family"),
+            "vocation_refs": payload.get("vocation_refs") or [],
+            "enhancement_profile_id": payload.get("enhancement_profile_id"),
+            "equipment": payload.get("equipment") or {},
+            "steps": payload.get("steps") or [],
+        })
+    return {
+        "schema_version": 1,
+        "game_id": GAME_ID,
+        "steam_build_id": release["steam_build_id"],
+        "release_id": release["release_id"],
+        "slots": tuple({"key": key, "label": label} for key, label in BUILDER_SLOTS),
+        **grouped,
+    }
+
+
+def _catalog_index(catalog):
+    result = {}
+    for group in ("vocations", "weapons", "armor", "rings", "skills", "augments", "enhancements"):
+        for row in catalog.get(group) or ():
+            result[row["id"]] = (group, row)
+    return result
+
+
+def normalize_build_state(payload):
+    """Validate a complete DD2 state against the active build-pinned catalog."""
+    if not isinstance(payload, dict):
+        raise ValueError("The saved build is not valid.")
+    catalog = builder_catalog(reveal=True)
+    if not catalog:
+        raise ValueError("The Dragon's Dogma 2 catalog is not active.")
+    by_id = _catalog_index(catalog)
+    vocation_id = str(payload.get("vocation_id") or "")
+    vocation_group, vocation = by_id.get(vocation_id, (None, None))
+    if vocation_group != "vocations":
+        raise ValueError("Choose a valid vocation.")
+    job_id = int((vocation.get("id") or "0").rsplit(":", 1)[-1])
+    vocation_bit = 1 << job_id
+
+    raw_slots = payload.get("slots") or {}
+    if not isinstance(raw_slots, dict):
+        raise ValueError("Equipment slots are not valid.")
+    slot_keys = {key for key, _label in BUILDER_SLOTS}
+    armor_slot_ids = {"head": 2, "body": 3, "legs": 4, "cloak": 5, "face": 7}
+    slots = {}
+    for slot, stable_id in raw_slots.items():
+        if slot not in slot_keys or not stable_id:
+            continue
+        group, item = by_id.get(str(stable_id), (None, None))
+        expected = "weapons" if "weapon" in slot else "rings" if slot.startswith("ring") else "armor"
+        if group != expected:
+            raise ValueError("One selected item does not fit its equipment slot.")
+        if slot in armor_slot_ids and int(item.get("equipment_slot_id") or 0) != armor_slot_ids[slot]:
+            raise ValueError("One selected armor item does not fit its equipment slot.")
+        if slot.startswith("ring") and int(item.get("equipment_slot_id") or 0) != 6:
+            raise ValueError("One selected ring does not fit its equipment slot.")
+        mask = item.get("vocation_mask")
+        if mask not in (None, 0) and int(mask) & vocation_bit == 0 and job_id != 10:
+            raise ValueError("One selected item is incompatible with the vocation.")
+        slots[slot] = item["id"]
+
+    def selections(key, expected_group, maximum):
+        raw = payload.get(key) or []
+        if not isinstance(raw, list) or len(raw) > maximum:
+            raise ValueError(f"The selected {key.replace('_', ' ')} are not valid.")
+        result = []
+        for stable_id in raw:
+            group, item = by_id.get(str(stable_id), (None, None))
+            if group != expected_group:
+                raise ValueError(f"One selected {key.replace('_', ' ')} entry is invalid.")
+            if expected_group == "skills":
+                refs = {row.get("entity_id") for row in item.get("vocation_refs") or ()}
+                if refs and vocation_id not in refs and job_id != 10:
+                    raise ValueError("One selected skill is incompatible with the vocation.")
+            result.append(item["id"])
+        return list(dict.fromkeys(result))
+
+    raw_paths = payload.get("enhancements") or {}
+    if not isinstance(raw_paths, dict):
+        raise ValueError("Enhancement selections are not valid.")
+    enhancements = {}
+    equipped = set(slots.values())
+    for item_id, path in raw_paths.items():
+        if item_id not in equipped or not isinstance(path, list) or len(path) > 4:
+            raise ValueError("One enhancement path is not valid for this loadout.")
+        _group, item = by_id.get(item_id, (None, None))
+        profile_id = item.get("enhancement_profile_id") if item else None
+        profile_group, profile = by_id.get(str(profile_id), (None, None))
+        if profile_group != "enhancements":
+            raise ValueError("An enhancement profile is unavailable.")
+        valid_steps = {
+            (str(step.get("style_id")), int(step.get("rank") or 0))
+            for step in profile.get("steps") or []
+        }
+        normalized_path = []
+        for step in path:
+            value = (str(step.get("style_id") or ""), int(step.get("rank") or 0))
+            if value not in valid_steps:
+                raise ValueError("An enhancement rank is not valid.")
+            normalized_path.append({"style_id": value[0], "rank": value[1]})
+        ranks = [row["rank"] for row in normalized_path]
+        if ranks not in ([], [1], [1, 2], [1, 2, 3], [1, 2, 3, 4]):
+            raise ValueError("Enhancement ranks must follow their atomic order.")
+        if ranks and ranks[-1] == 4 and normalized_path[-1]["style_id"] != "wyrmfire":
+            raise ValueError("Rank 4 must use the Wyrmfire step.")
+        enhancements[item_id] = normalized_path
+
+    try:
+        level = max(1, min(int(payload.get("level") or 1), 999))
+        leveling_vocation_id = int(payload.get("leveling_vocation_id") or job_id)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("The level or growth vocation is invalid.") from exc
+    if leveling_vocation_id not in range(1, 11):
+        raise ValueError("The growth vocation is invalid.")
+    raw_leveling_path = payload.get("leveling_path")
+    leveling_path = None
+    if raw_leveling_path is not None:
+        if not isinstance(raw_leveling_path, list) or len(raw_leveling_path) != level - 1:
+            raise ValueError("The leveling path must contain one vocation per gained level.")
+        try:
+            leveling_path = [int(value) for value in raw_leveling_path]
+        except (TypeError, ValueError) as exc:
+            raise ValueError("The leveling path contains an invalid vocation.") from exc
+        if any(value not in range(1, 11) for value in leveling_path):
+            raise ValueError("The leveling path contains an invalid vocation.")
+
+    result = {
+        "schema_version": 1,
+        "game_id": GAME_ID,
+        "source_release_id": catalog["release_id"],
+        "vocation_id": vocation_id,
+        "level": level,
+        "leveling_vocation_id": leveling_vocation_id,
+        "slots": slots,
+        "skills": selections("skills", "skills", 8),
+        "augments": selections("augments", "augments", 6),
+        "enhancements": enhancements,
+    }
+    if leveling_path is not None:
+        result["leveling_path"] = leveling_path
+    return result

@@ -169,6 +169,10 @@ teststats.py
 !app/docs/security.md
 !app/docs/selfhost.md
 !app/docs/staging_environment.md
+!app/docs/dd2_v7_reusable_wiki_design.md
+!app/docs/dd2_v7_security_accessibility_evidence.md
+!app/docs/dd2_v7_implementation_receipt.md
+!app/docs/dd2_v7_sbom.cdx.json
 !deploy/warden-private-staging-checklist.md
 !THIRD_PARTY_NOTICES.md
 !ASSET_PROVENANCE.md

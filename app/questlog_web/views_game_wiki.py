@@ -1,0 +1,658 @@
+"""Shared wiki pages and Dragon's Dogma 2 builder/API endpoints."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import base64
+import binascii
+from pathlib import Path
+import secrets
+import time
+
+from django.conf import settings
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django_ratelimit.decorators import ratelimit
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.db import get_db_session
+from .dd2_wiki import (
+    DD2_ADAPTER, GAME_ID, RELEASE_ID, THEME_TOKENS, builder_catalog,
+    normalize_build_state,
+)
+from .dd2_calculations import (
+    build_attack_totals, calculation_documents, enemy_matchup_payload,
+    ordinary_damage,
+)
+from .game_wiki import (
+    active_release, entity_detail, entity_page, reveal_requested,
+    search_entities, wiki_adapter, wiki_adapter_for_slug,
+)
+from .helpers import add_web_user_context, web_verified_required
+
+
+def _safe_int(value, default, minimum, maximum):
+    try:
+        return max(minimum, min(int(value), maximum))
+    except (TypeError, ValueError):
+        return default
+
+
+def _entity_url(entity, adapter=DD2_ADAPTER):
+    return reverse("questlog_web_wiki_entity_detail", kwargs={
+        "game_slug": adapter.route_slug,
+        "entity_type": entity["entity_type"],
+        "route_key": entity["route_key"],
+    })
+
+
+def _decorate_entities(rows, adapter=DD2_ADAPTER):
+    for row in rows:
+        row["url"] = None if row.get("is_concealed") else _entity_url(row, adapter)
+    return rows
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def game_wiki_home(request, game_slug):
+    adapter = wiki_adapter_for_slug(game_slug)
+    if not adapter:
+        raise Http404("Game database not found")
+    release = active_release(adapter.game_id)
+    sections = []
+    for entity_type in adapter.entity_types:
+        if entity_type in {"status_profile"}:
+            continue
+        _active, rows, _cursor = entity_page(
+            adapter.game_id, entity_type, limit=1,
+            reveal=reveal_requested(request),
+        )
+        sections.append({
+            "key": entity_type,
+            "label": entity_type.replace("_", " ").title(),
+            "available": bool(rows),
+            "url": reverse("questlog_web_wiki_entity_index", kwargs={
+                "game_slug": game_slug, "entity_type": entity_type,
+            }),
+        })
+    return render(request, "questlog_web/game_wiki_home.html", {
+        "web_user": request.web_user,
+        "active_page": "soulslike_database",
+        "wiki_adapter": adapter,
+        "wiki_release": release,
+        "wiki_sections": sections,
+        "wiki_theme": THEME_TOKENS,
+        "spoilers_revealed": reveal_requested(request),
+        "builder_url": f"{reverse('questlog_web_soulslike_builder')}?game={adapter.game_id}",
+        "search_url": reverse(
+            "questlog_web_wiki_search", kwargs={"game_slug": game_slug},
+        ),
+        "compare_url": reverse("questlog_web_dd2_compare"),
+        "acquisition_url": reverse(
+            "questlog_web_wiki_entity_index", kwargs={
+                "game_slug": game_slug, "entity_type": "acquisition_source",
+            },
+        ),
+        "map_url": reverse(
+            "questlog_web_wiki_entity_index", kwargs={
+                "game_slug": game_slug, "entity_type": "map_marker",
+            },
+        ),
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def game_wiki_search(request, game_slug):
+    adapter = wiki_adapter_for_slug(game_slug)
+    if not adapter:
+        raise Http404("Game database not found")
+    query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    release, rows = search_entities(
+        adapter.game_id, query, limit=50,
+        reveal=reveal_requested(request),
+    ) if query else (active_release(adapter.game_id), [])
+    return render(request, "questlog_web/game_wiki_search.html", {
+        "web_user": request.web_user,
+        "active_page": "soulslike_database",
+        "wiki_adapter": adapter,
+        "wiki_release": release,
+        "entities": _decorate_entities(rows, adapter),
+        "search_query": query,
+        "wiki_theme": THEME_TOKENS,
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def dd2_equipment_compare(request):
+    reveal = reveal_requested(request)
+    catalog = builder_catalog(reveal=reveal)
+    equipment = []
+    if catalog:
+        equipment = [
+            *catalog.get("weapons", []), *catalog.get("armor", []),
+            *catalog.get("rings", []),
+        ]
+    by_id = {row["id"]: row for row in equipment}
+    selected_ids = list(dict.fromkeys(
+        str(value)[:191] for value in request.GET.getlist("item")
+    ))[:4]
+    selected = [by_id[value] for value in selected_ids if value in by_id]
+    query = " ".join(str(request.GET.get("q") or "").split())[:80].casefold()
+    choices = [
+        row for row in equipment
+        if not query or query in str(row.get("name") or "").casefold()
+    ][:100]
+    return render(request, "questlog_web/dd2_equipment_compare.html", {
+        "web_user": request.web_user,
+        "active_page": "soulslike_database",
+        "wiki_adapter": DD2_ADAPTER,
+        "wiki_release": active_release(GAME_ID),
+        "choices": choices,
+        "selected": selected,
+        "selected_ids": selected_ids,
+        "search_query": query,
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def game_wiki_entity_index(request, game_slug, entity_type):
+    adapter = wiki_adapter_for_slug(game_slug)
+    if not adapter:
+        raise Http404("Game database not found")
+    limit = _safe_int(request.GET.get("limit"), 48, 1, 100)
+    cursor = str(request.GET.get("cursor") or "")[:255]
+    if entity_type not in adapter.entity_types:
+        raise Http404("Database section not found")
+    query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    if query:
+        release, rows = search_entities(
+            adapter.game_id, query, entity_type=entity_type, limit=limit,
+            reveal=reveal_requested(request),
+        )
+        next_cursor = ""
+    else:
+        release, rows, next_cursor = entity_page(
+            adapter.game_id, entity_type, limit=limit, cursor=cursor,
+            reveal=reveal_requested(request),
+        )
+    return render(request, "questlog_web/game_wiki_index.html", {
+        "web_user": request.web_user,
+        "active_page": "soulslike_database",
+        "wiki_adapter": adapter,
+        "wiki_release": release,
+        "entity_type": entity_type,
+        "entities": _decorate_entities(rows, adapter),
+        "next_cursor": next_cursor,
+        "search_query": query,
+        "wiki_theme": THEME_TOKENS,
+        "spoilers_revealed": reveal_requested(request),
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
+    adapter = wiki_adapter_for_slug(game_slug)
+    if not adapter:
+        raise Http404("Game database not found")
+    reveal = reveal_requested(request, route_key)
+    release, entity, relations = entity_detail(
+        adapter.game_id, entity_type, route_key,
+        reveal=reveal,
+    )
+    if not entity:
+        raise Http404("Database entry not found")
+    relation_groups = {}
+    for relation in _decorate_entities(relations, adapter):
+        relation_groups.setdefault(relation["relation_type"], []).append(relation)
+        if relation["relation_type"] == "has_enhancement":
+            entity["enhancement_steps"] = relation.get("enhancement_steps") or []
+    entity["icon_url"] = (
+        reverse("api_game_wiki_asset", kwargs={
+            "game_id": adapter.game_id,
+            "asset_key": entity["icon_stable_id"],
+        }) if entity.get("icon_stable_id") else None
+    )
+    return render(request, "questlog_web/game_wiki_detail_v7.html", {
+        "web_user": request.web_user,
+        "active_page": "soulslike_database",
+        "wiki_adapter": adapter,
+        "wiki_release": release,
+        "entity": entity,
+        "relation_groups": relation_groups,
+        "wiki_theme": THEME_TOKENS,
+        "spoilers_revealed": reveal,
+    })
+
+
+@require_POST
+def game_wiki_spoiler_preference(request, game_slug):
+    adapter = wiki_adapter_for_slug(game_slug)
+    if not adapter:
+        raise Http404("Game database not found")
+    action = str(request.POST.get("action") or "").casefold()
+    if action == "reveal_one":
+        route_key = str(request.POST.get("route_key") or "")[:24]
+        if not all(character in "0123456789abcdef" for character in route_key) or len(route_key) != 24:
+            raise Http404("Spoiler entry not found")
+        entries = list(request.session.get("soulslike_spoiler_entries") or [])
+        if route_key not in entries:
+            entries.append(route_key)
+        request.session["soulslike_spoiler_entries"] = entries[-100:]
+    else:
+        request.session["soulslike_spoilers_revealed"] = (
+            str(request.POST.get("reveal") or "").casefold() == "true"
+        )
+    target = str(request.POST.get("next") or "")
+    if not target.startswith("/soulslike/") or target.startswith("//"):
+        target = reverse(
+            "questlog_web_wiki_home", kwargs={"game_slug": game_slug},
+        )
+    return redirect(target)
+
+
+@ratelimit(key="ip", rate="60/m", block=True)
+@require_GET
+def api_game_wiki_search(request, game_id):
+    query = str(request.GET.get("q") or "")[:100]
+    entity_type = str(request.GET.get("type") or "")[:64]
+    release, rows = search_entities(
+        game_id, query, entity_type=entity_type,
+        limit=_safe_int(request.GET.get("limit"), 20, 1, 50),
+        reveal=reveal_requested(request),
+    )
+    if not release:
+        return JsonResponse({"error": "Game catalog unavailable"}, status=404)
+    results = [{
+        "id": row["stable_id"], "type": row["entity_type"],
+        "label": row["label"], "content_scope": row["content_scope"],
+        "content_attribution": row.get("content_attribution") or {},
+        "icon_url": (
+            reverse("api_game_wiki_asset", kwargs={
+                "game_id": game_id, "asset_key": row["icon_stable_id"],
+            }) if row.get("icon_stable_id") else None
+        ),
+        "url": None if row.get("is_concealed") else _entity_url(
+            row, wiki_adapter(game_id),
+        ),
+    } for row in rows]
+    response = JsonResponse({
+        "game_id": game_id, "release_id": release["release_id"],
+        "steam_build_id": release["steam_build_id"], "results": results,
+    })
+    response["Cache-Control"] = "private, max-age=60"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@ratelimit(key="ip", rate="600/m", block=True)
+@require_GET
+def api_game_wiki_asset(request, game_id, asset_key):
+    release = active_release(game_id)
+    if not release or len(asset_key) > 191:
+        raise Http404("Asset not found")
+    with get_db_session() as db:
+        row = db.execute(text("""
+            SELECT relative_path, sha256, mime_type, byte_count
+            FROM sl_wiki_assets
+            WHERE release_row_id=:release_id AND stable_id=:asset_key
+              AND is_usable=1 LIMIT 1
+        """), {"release_id": release["id"], "asset_key": asset_key}).mappings().first()
+    if not row or row["mime_type"] != "image/png":
+        raise Http404("Asset not found")
+    root = (Path(getattr(
+        settings, "GAME_WIKI_ASSET_ROOT",
+        Path(settings.BASE_DIR) / "app" / "runtime_data" / "game_wiki",
+    )).resolve() / release["release_id"]).resolve()
+    path = (root / row["relative_path"]).resolve()
+    if root not in path.parents or not path.is_file():
+        raise Http404("Asset not found")
+    content = path.read_bytes()
+    if len(content) != row["byte_count"] or hashlib.sha256(content).hexdigest() != row["sha256"]:
+        raise Http404("Asset failed verification")
+    if request.headers.get("If-None-Match", "").strip('W/"') == row["sha256"]:
+        response = HttpResponse(status=304)
+    else:
+        response = FileResponse(path.open("rb"), content_type="image/png")
+    response["ETag"] = f'"{row["sha256"]}"'
+    response["Cache-Control"] = "public, max-age=31536000, immutable"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@ratelimit(key="ip", rate="60/m", block=True)
+@require_GET
+def api_dd2_builder_catalog(request):
+    catalog = builder_catalog(reveal=reveal_requested(request))
+    if not catalog:
+        return JsonResponse({"error": "Dragon's Dogma 2 catalog unavailable"}, status=503)
+    response = JsonResponse(catalog)
+    response["Cache-Control"] = "private, max-age=60"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def dd2_builder(request):
+    catalog = builder_catalog(reveal=reveal_requested(request))
+    saved_builds = []
+    initial_build = None
+    shared_token = str(request.GET.get("view") or "")[:64]
+    encoded_state = str(request.GET.get("state") or "")[:16000]
+    if encoded_state:
+        try:
+            padding = "=" * (-len(encoded_state) % 4)
+            decoded = base64.urlsafe_b64decode(encoded_state + padding)
+            initial_build = {
+                "id": 0, "name": "Draft build", "description": "",
+                "is_public": False,
+                "state": normalize_build_state(json.loads(decoded.decode("utf-8"))),
+            }
+        except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+            raise Http404("Invalid build state")
+    if request.web_user and not initial_build:
+        try:
+            with get_db_session() as db:
+                saved_builds = [dict(row) for row in db.execute(text("""
+                    SELECT id, name, is_public, share_token, updated_at
+                    FROM sl_wiki_builds
+                    WHERE user_id=:user_id AND game_id=:game_id
+                    ORDER BY updated_at DESC LIMIT 50
+                """), {"user_id": request.web_user.id, "game_id": GAME_ID}).mappings().all()]
+                build_id = _safe_int(request.GET.get("build"), 0, 0, 2 ** 63 - 1)
+                if build_id:
+                    row = db.execute(text("""
+                        SELECT id, name, description, state_json, is_public
+                        FROM sl_wiki_builds
+                        WHERE id=:build_id AND user_id=:user_id AND game_id=:game_id
+                        LIMIT 1
+                    """), {"build_id": build_id, "user_id": request.web_user.id, "game_id": GAME_ID}).mappings().first()
+                    if not row:
+                        raise Http404("Build not found")
+                    initial_build = dict(row)
+                    initial_build["state"] = json.loads(initial_build.pop("state_json"))
+        except Http404:
+            raise
+        except (SQLAlchemyError, json.JSONDecodeError):
+            saved_builds = []
+            initial_build = None
+    if shared_token and not initial_build:
+        try:
+            with get_db_session() as db:
+                row = db.execute(text("""
+                    SELECT name, description, state_json, is_public
+                    FROM sl_wiki_builds
+                    WHERE share_token=:token AND game_id=:game_id
+                      AND is_public=1 LIMIT 1
+                """), {"token": shared_token, "game_id": GAME_ID}).mappings().first()
+            if not row:
+                raise Http404("Shared build not found")
+            initial_build = dict(row)
+            initial_build["id"] = 0
+            initial_build["name"] = f"Copy of {initial_build['name']}"[:200]
+            initial_build["state"] = normalize_build_state(
+                json.loads(initial_build.pop("state_json"))
+            )
+        except Http404:
+            raise
+        except (SQLAlchemyError, json.JSONDecodeError, ValueError):
+            raise Http404("Shared build is unavailable")
+    return render(request, "questlog_web/dd2_builder_v7.html", {
+        "web_user": request.web_user,
+        "active_page": "soulslike_builder",
+        "builder_game": GAME_ID,
+        "wiki_adapter": DD2_ADAPTER,
+        "wiki_release": active_release(GAME_ID),
+        "builder_catalog": catalog,
+        "saved_builds": saved_builds,
+        "initial_build": initial_build,
+        "wiki_theme": THEME_TOKENS,
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def dd2_matchup(request, route_key):
+    release, enemy, _relations = entity_detail(
+        GAME_ID, "enemy", route_key, reveal=reveal_requested(request),
+    )
+    entity_type = "enemy"
+    if not enemy:
+        release, enemy, _relations = entity_detail(
+            GAME_ID, "boss", route_key, reveal=reveal_requested(request),
+        )
+        entity_type = "boss"
+    if not enemy:
+        raise Http404("Enemy or boss not found")
+    saved_builds = []
+    if request.web_user:
+        try:
+            with get_db_session() as db:
+                saved_builds = [dict(row) for row in db.execute(text("""
+                    SELECT id, name FROM sl_wiki_builds
+                    WHERE user_id=:user_id AND game_id=:game_id
+                    ORDER BY updated_at DESC LIMIT 50
+                """), {"user_id": request.web_user.id, "game_id": GAME_ID}).mappings().all()]
+        except SQLAlchemyError:
+            saved_builds = []
+    return render(request, "questlog_web/dd2_matchup.html", {
+        "web_user": request.web_user,
+        "active_page": "soulslike_database",
+        "wiki_adapter": DD2_ADAPTER,
+        "wiki_release": release,
+        "enemy": enemy,
+        "enemy_entity_type": entity_type,
+        "saved_builds": saved_builds,
+        "wiki_theme": THEME_TOKENS,
+    })
+
+
+@ratelimit(key="ip", rate="30/m", block=True)
+@require_POST
+@add_web_user_context
+def api_dd2_matchup(request):
+    if len(request.body) > 64 * 1024:
+        return JsonResponse({"error": "Matchup request is too large."}, status=413)
+    try:
+        data = json.loads(request.body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"error": "Invalid matchup request."}, status=400)
+    mode = str(data.get("input_mode") or "manual")
+    lane = str(data.get("lane") or "physical")
+    if mode not in {"manual", "saved_build"} or lane not in {"physical", "magick"}:
+        return JsonResponse({"error": "Unsupported matchup mode."}, status=400)
+    release = active_release(GAME_ID)
+    if not release:
+        return JsonResponse({"error": "Dragon's Dogma 2 catalog unavailable."}, status=503)
+    try:
+        with get_db_session() as db:
+            enemy = enemy_matchup_payload(
+                db, release["id"], str(data.get("enemy_id") or "")[:191],
+                str(data.get("combat_mode") or "normal")[:32],
+                reveal=reveal_requested(request),
+            )
+            player = None
+            if mode == "saved_build":
+                build_id = _safe_int(data.get("build_id"), 0, 1, 2 ** 63 - 1)
+                user_id = getattr(getattr(request, "web_user", None), "id", 0) or 0
+                row = db.execute(text("""
+                    SELECT state_json FROM sl_wiki_builds
+                    WHERE id=:build_id AND game_id=:game_id
+                      AND (user_id=:user_id OR is_public=1) LIMIT 1
+                """), {"build_id": build_id, "game_id": GAME_ID, "user_id": user_id}).mappings().first()
+                if not row:
+                    return JsonResponse({"error": "Saved build not found."}, status=404)
+                state = _json_object(row["state_json"])
+                documents = calculation_documents(db, release["id"])
+                progression = documents.get("player_stat_progression") or {}
+                formula = documents.get("player_stat_formula") or {}
+                if not progression:
+                    raise ValueError("Verified player progression is unavailable.")
+                totals = build_attack_totals(
+                    db, release["id"], state, progression, formula,
+                )
+                attack_base = totals["Attack" if lane == "physical" else "MagicAttack"]
+                player = {key: str(value) for key, value in totals.items()}
+            else:
+                attack_base = data.get("attack_base")
+            defense = enemy["physical_defense" if lane == "physical" else "magick_defense"]
+            result = ordinary_damage(
+                attack_base=attack_base, enemy_defense=defense,
+                action_rate=data.get("action_rate", 1),
+                damage_rate=data.get("damage_rate", 1),
+                damage_rate_action=data.get("damage_rate_action", 1),
+            )
+    except (ValueError, TypeError) as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    response = JsonResponse({
+        "schema_version": "questlog.dd2-matchup.v1",
+        "release_id": release["release_id"],
+        "input_mode": mode,
+        "lane": lane,
+        "enemy": enemy,
+        "player": player,
+        "ordinary_hit": result,
+        "unsupported": [
+            "guard and perfect guard", "fixed damage", "minimum damage",
+            "weak-point branches outside golden observations",
+            "full combat simulation",
+        ],
+    })
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def _json_object(value):
+    try:
+        result = json.loads(value or "{}")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return {}
+    return result if isinstance(result, dict) else {}
+
+
+def _canonical_state(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+@web_verified_required
+@ratelimit(key="user_or_ip", rate="30/m", block=True)
+@require_http_methods(["POST"])
+def api_dd2_build_save(request):
+    if len(request.body) > 128 * 1024:
+        return JsonResponse({"error": "Build request is too large."}, status=413)
+    try:
+        data = json.loads(request.body.decode("utf-8"))
+        state = normalize_build_state(data.get("state") or data)
+        build_id = _safe_int(data.get("build_id"), 0, 0, 2 ** 63 - 1)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        return JsonResponse({"error": str(exc) or "Invalid build request."}, status=400)
+    name = " ".join(str(data.get("name") or "Dragon's Dogma 2 Build").split())[:200]
+    description = str(data.get("description") or "").strip()[:2000]
+    is_public = 1 if data.get("is_public") else 0
+    now = int(time.time())
+    with get_db_session() as db:
+        if build_id:
+            existing = db.execute(text("""
+                SELECT id, share_token FROM sl_wiki_builds
+                WHERE id=:build_id AND user_id=:user_id AND game_id=:game_id
+                FOR UPDATE
+            """), {"build_id": build_id, "user_id": request.web_user.id, "game_id": GAME_ID}).mappings().first()
+            if not existing:
+                return JsonResponse({"error": "Build not found."}, status=404)
+            token = existing["share_token"]
+            db.execute(text("""
+                UPDATE sl_wiki_builds SET name=:name, description=:description,
+                    state_json=:state, is_public=:is_public,
+                    source_release_id=:release_id, updated_at=:updated_at
+                WHERE id=:build_id AND user_id=:user_id
+            """), {
+                "name": name, "description": description,
+                "state": _canonical_state(state), "is_public": is_public,
+                "release_id": RELEASE_ID, "updated_at": now,
+                "build_id": build_id, "user_id": request.web_user.id,
+            })
+        else:
+            count = db.execute(text("""
+                SELECT COUNT(*) FROM sl_wiki_builds
+                WHERE user_id=:user_id AND game_id=:game_id
+            """), {"user_id": request.web_user.id, "game_id": GAME_ID}).scalar() or 0
+            if int(count) >= 50:
+                return JsonResponse({"error": "You have reached the 50-build limit."}, status=400)
+            token = secrets.token_urlsafe(12)
+            result = db.execute(text("""
+                INSERT INTO sl_wiki_builds
+                    (user_id, game_id, source_release_id, name, description,
+                     state_json, is_public, share_token, created_at, updated_at)
+                VALUES
+                    (:user_id, :game_id, :release_id, :name, :description,
+                     :state, :is_public, :token, :created_at, :updated_at)
+            """), {
+                "user_id": request.web_user.id, "game_id": GAME_ID,
+                "release_id": RELEASE_ID, "name": name,
+                "description": description, "state": _canonical_state(state),
+                "is_public": is_public, "token": token,
+                "created_at": now, "updated_at": now,
+            })
+            build_id = result.lastrowid
+        latest = db.execute(text("""
+            SELECT version_number, state_json FROM sl_wiki_build_versions
+            WHERE build_id=:build_id ORDER BY version_number DESC LIMIT 1
+        """), {"build_id": build_id}).mappings().first()
+        state_json = _canonical_state(state)
+        if not latest or latest["state_json"] != state_json:
+            version = int(latest["version_number"] if latest else 0) + 1
+            db.execute(text("""
+                INSERT INTO sl_wiki_build_versions
+                    (build_id, version_number, state_json, changes_json,
+                     change_reason, created_at)
+                VALUES (:build_id, :version, :state, :changes, 'save', :created_at)
+            """), {
+                "build_id": build_id,
+                "version": version,
+                "state": state_json, "changes": '["Build saved"]',
+                "created_at": now,
+            })
+            db.execute(text("""
+                DELETE FROM sl_wiki_build_versions
+                WHERE build_id=:build_id AND version_number <= :cutoff
+            """), {
+                "build_id": build_id,
+                "cutoff": version - 100,
+            })
+        db.commit()
+    return JsonResponse({
+        "ok": True, "build_id": build_id, "share_token": token,
+        "url": f"{reverse('questlog_web_soulslike_builder')}?game={GAME_ID}&build={build_id}",
+    })
+
+
+@web_verified_required
+@ratelimit(key="user_or_ip", rate="30/m", block=True)
+@require_POST
+def api_dd2_build_delete(request, build_id):
+    with get_db_session() as db:
+        owned = db.execute(text("""
+            SELECT id FROM sl_wiki_builds
+            WHERE id=:build_id AND user_id=:user_id AND game_id=:game_id
+        """), {"build_id": build_id, "user_id": request.web_user.id, "game_id": GAME_ID}).scalar()
+        if not owned:
+            return JsonResponse({"error": "Build not found."}, status=404)
+        db.execute(text(
+            "DELETE FROM sl_wiki_build_versions WHERE build_id=:build_id"
+        ), {"build_id": build_id})
+        db.execute(text("""
+            DELETE FROM sl_wiki_builds
+            WHERE id=:build_id AND user_id=:user_id AND game_id=:game_id
+        """), {"build_id": build_id, "user_id": request.web_user.id, "game_id": GAME_ID})
+        db.commit()
+    return JsonResponse({"ok": True})

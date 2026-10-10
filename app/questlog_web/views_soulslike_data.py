@@ -417,6 +417,18 @@ def api_sl_data_manifest(request):
             'runeforging_err': request.build_absolute_uri(
                 '/api/soulslike/err/runeforging/'
             ),
+            'dd2_search': request.build_absolute_uri(
+                '/api/soulslike/wiki/dragons_dogma_2/search/'
+            ),
+            'dd2_builder_catalog': request.build_absolute_uri(
+                '/api/soulslike/dragons-dogma-2/builder/catalog/'
+            ),
+            'dd2_release': {
+                'game_id': 'dragons_dogma_2',
+                'steam_build_id': 25290080,
+                'release_id': 'dd2-25290080-site-v7-master-join-corrected',
+                'manifest_sha256': '207029fdf52fe34f9478708660826cdc3311e098059a22e959437219e6f0c984',
+            },
             'aow_skills_err': request.build_absolute_uri(
                 '/api/soulslike/err/aow-skills/'
             ),
