@@ -4445,6 +4445,7 @@ def sl_runs(request):
         ('remnant_2', 'Remnant II'),
         ('nrftw', 'No Rest for the Wicked'),
         ('crimson_desert', 'Crimson Desert'),
+        ('dragons_dogma_2', "Dragon's Dogma 2"),
     )
     allowed_games = {key for key, _label in journey_games}
     selected_game = str(request.GET.get('game') or 'elden_ring')[:32]
@@ -4577,6 +4578,25 @@ def sl_runs(request):
             ORDER BY b.updated_at DESC LIMIT 20
         """), {'uid': uid}).fetchall()
 
+        dd2_builds = db.execute(text("""
+            SELECT b.id, b.name, '' AS playstyle_tag, 1 AS total_level,
+                   b.is_public, b.share_token,
+                   'dragons_dogma_2' AS game, 'vanilla' AS game_mode
+            FROM sl_wiki_builds b
+            WHERE b.user_id=:uid AND b.game_id='dragons_dogma_2'
+              AND NOT EXISTS (
+                SELECT 1 FROM sl_collection_sessions s
+                WHERE s.user_id=:uid AND s.ended_at IS NULL
+                  AND s.game='dragons_dogma_2'
+                  AND (
+                    s.build_id=b.id
+                    OR s.build_name COLLATE utf8mb4_unicode_ci
+                       = b.name COLLATE utf8mb4_unicode_ci
+                  )
+              )
+            ORDER BY b.updated_at DESC LIMIT 20
+        """), {'uid': uid}).fetchall()
+
         build_scopes = {
             'elden_ring': ('elden_ring', 'vanilla'),
             'err': ('elden_ring', 'err'),
@@ -4584,6 +4604,7 @@ def sl_runs(request):
             'remnant_2': ('remnant_2', 'retail'),
             'nrftw': ('nrftw', 'early_access'),
             'crimson_desert': ('crimson_desert', 'retail'),
+            'dragons_dogma_2': ('dragons_dogma_2', 'vanilla'),
         }
         journey_build_choices = {
             game_key: _owned_journey_build_choices(
@@ -4620,6 +4641,7 @@ def sl_runs(request):
                     'mortal_shell_2': 'Mortal Shell II',
                     'crimson_desert': 'Crimson Desert',
                     'remnant_2': 'Remnant 2',
+                    'dragons_dogma_2': "Dragon's Dogma 2",
                 }.get(
                     str(r[2] or ''),
                     str(r[2] or 'SoulsLike').replace('_', ' ').title(),
@@ -4647,7 +4669,10 @@ def sl_runs(request):
                 else 'ERR' if r[7] == 'err' else 'ER'
             ),
         }
-        for r in (list(er_builds) + list(err_builds) + list(cd_builds))
+        for r in (
+            list(er_builds) + list(err_builds) + list(cd_builds)
+            + list(dd2_builds)
+        )
     ]
 
     active_runs = _featured_journey_first([

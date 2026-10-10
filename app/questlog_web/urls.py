@@ -129,6 +129,7 @@ from .views_pages import (
     game_servers_ql, api_gameservers_status, api_gameservers_discover_strip,
     soulslike_hub, soulslike_elden_ring, soulslike_err,
     soulslike_nrftw_home, soulslike_mortal_shell_2_home,
+    soulslike_dragons_dogma_2_home,
     soulslike_remnant_2_home,
     soulslike_mortal_shell_2, mortal_shell_2_weapons,
     mortal_shell_2_weapon_detail, mortal_shell_2_bosses,
@@ -881,6 +882,7 @@ urlpatterns = [
     path('soulslike/crimson-desert/builds/<str:share_token>/', crimson_desert_build_detail, name='questlog_web_crimson_desert_build_detail'),
     path('soulslike/elden-ring/',         soulslike_elden_ring,   name='questlog_web_soulslike_elden_ring'),
     path('soulslike/err/',                soulslike_err,          name='questlog_web_soulslike_err'),
+    path('soulslike/dragons-dogma-2/',    soulslike_dragons_dogma_2_home, name='questlog_web_soulslike_dragons_dogma_2'),
     path(
         'soulslike/mortal-shell-2/',
         soulslike_mortal_shell_2_home,

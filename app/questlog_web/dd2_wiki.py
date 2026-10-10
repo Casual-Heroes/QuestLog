@@ -181,7 +181,7 @@ def builder_catalog(reveal=False):
         # metadata can identify an otherwise hidden record.
         if hidden:
             continue
-        grouped[groups[row["entity_type"]]].append({
+        catalog_row = {
             "id": row["stable_id"],
             "route_key": row["route_key"],
             "name": row["canonical_label"],
@@ -195,7 +195,24 @@ def builder_catalog(reveal=False):
             "enhancement_profile_id": payload.get("enhancement_profile_id"),
             "equipment": payload.get("equipment") or {},
             "steps": payload.get("steps") or [],
-        })
+        }
+        # The full enhancement records include material icons, source metadata,
+        # and every stat delta. The planner only needs the valid rank/style
+        # pairs; keeping the full records here made the initial page about 10 MB.
+        if row["entity_type"] == "enhancement":
+            catalog_row = {
+                "id": row["stable_id"],
+                "name": row["canonical_label"],
+                "steps": [
+                    {
+                        "rank": step.get("rank"),
+                        "style_id": step.get("style_id"),
+                        "style_name": step.get("style_name"),
+                    }
+                    for step in payload.get("steps") or []
+                ],
+            }
+        grouped[groups[row["entity_type"]]].append(catalog_row)
     return {
         "schema_version": 1,
         "game_id": GAME_ID,

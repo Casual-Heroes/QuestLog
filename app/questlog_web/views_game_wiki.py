@@ -66,12 +66,59 @@ _DD2_HUB_SECTION_META = {
     "merchant": ("Merchants", "Find inventories, availability, and restocking behavior.", "fa-store"),
 }
 
+_DD2_DATABASE_GAME_OPTIONS = (
+    {"key": "elden_ring", "label": "Elden Ring"},
+    {"key": "err", "label": "Elden Ring Reforged"},
+    {"key": "nrftw", "label": "No Rest for the Wicked"},
+    {"key": "mortal_shell_2", "label": "Mortal Shell II"},
+    {"key": "remnant_2", "label": "Remnant 2"},
+    {"key": "crimson_desert", "label": "Crimson Desert"},
+    {"key": GAME_ID, "label": "Dragon's Dogma 2"},
+)
+
+_DD2_DATABASE_NAV_KEYS = (
+    "item", "weapon", "armor", "ring", "vocation", "skill", "quest",
+    "npc", "enemy", "location", "merchant",
+)
+
 
 def _safe_int(value, default, minimum, maximum):
     try:
         return max(minimum, min(int(value), maximum))
     except (TypeError, ValueError):
         return default
+
+
+def _dd2_database_shell_context(section_map=None, active="overview"):
+    section_map = section_map or {}
+    categories = [{
+        "key": "overview", "label": "Overview",
+        "href": reverse("questlog_web_database_dragons_dogma_2"),
+    }]
+    for key in _DD2_DATABASE_NAV_KEYS:
+        section = section_map.get(key)
+        categories.append({
+            "key": key,
+            "label": _DD2_HUB_SECTION_META[key][0],
+            "href": section["url"] if section else reverse(
+                "questlog_web_wiki_entity_index", kwargs={
+                    "game_slug": DD2_ADAPTER.route_slug,
+                    "entity_type": key,
+                },
+            ),
+        })
+    return {
+        "database_game": GAME_ID,
+        "database_game_label": DD2_ADAPTER.display_name,
+        "database_game_options": _DD2_DATABASE_GAME_OPTIONS,
+        "game_home_url": reverse("questlog_web_soulslike_dragons_dogma_2"),
+        "database_home_url": reverse("questlog_web_database_dragons_dogma_2"),
+        "database_builder_url": (
+            f"{reverse('questlog_web_soulslike_builder')}?game={GAME_ID}"
+        ),
+        "database_categories": categories,
+        "database_category": active,
+    }
 
 
 def _entity_url(entity, adapter=DD2_ADAPTER):
@@ -333,6 +380,7 @@ def game_wiki_home(request, game_slug):
         "lfg_url": (
             f"{reverse('questlog_web_lfg_browse')}?game=Dragon%27s%20Dogma%202"
         ),
+        **_dd2_database_shell_context(section_map),
     }
     if adapter.game_id == GAME_ID:
         context["retention"] = _dd2_retention_context(request)
@@ -387,7 +435,7 @@ def game_wiki_home(request, game_slug):
                 "url": context["lfg_url"], "icon": "fa-users",
             },
         ]
-        return render(request, "questlog_web/dd2_game_hub.html", context)
+        return render(request, "questlog_web/dd2_database_overview.html", context)
     return render(request, "questlog_web/game_wiki_home.html", context)
 
 
@@ -421,7 +469,7 @@ def game_wiki_search(request, game_slug):
         recent_searches = recent_searches[:8]
         request.session[f"game_wiki_searches:{adapter.game_id}"] = recent_searches
     search_template = (
-        "questlog_web/dd2_wiki_search.html"
+        "questlog_web/dd2_database_search.html"
         if adapter.game_id == GAME_ID else "questlog_web/game_wiki_search.html"
     )
     return render(request, search_template, {
@@ -444,6 +492,7 @@ def game_wiki_search(request, game_slug):
         "recent_searches": recent_searches,
         "related_key": related_key if related_to else "",
         "wiki_theme": THEME_TOKENS,
+        **_dd2_database_shell_context(active="search"),
     })
 
 
@@ -503,7 +552,7 @@ def game_wiki_entity_index(request, game_slug, entity_type):
             reveal=reveal_requested(request),
         )
     index_template = (
-        "questlog_web/dd2_wiki_index.html"
+        "questlog_web/dd2_database_index.html"
         if adapter.game_id == GAME_ID else "questlog_web/game_wiki_index.html"
     )
     return render(request, index_template, {
@@ -525,6 +574,7 @@ def game_wiki_entity_index(request, game_slug, entity_type):
         "search_query": query,
         "wiki_theme": THEME_TOKENS,
         "spoilers_revealed": reveal_requested(request),
+        **_dd2_database_shell_context(active=entity_type),
     })
 
 
@@ -595,6 +645,7 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
         "search_url": reverse(
             "questlog_web_wiki_search", kwargs={"game_slug": game_slug},
         ),
+        **_dd2_database_shell_context(active=entity_type),
     })
 
 
@@ -837,7 +888,7 @@ def dd2_builder(request):
             raise Http404("Shared build is unavailable")
     from .views_soulslike import builder_journey_context
 
-    return render(request, "questlog_web/dd2_builder_integrated.html", {
+    return render(request, "questlog_web/dd2_builder_shared.html", {
         "web_user": request.web_user,
         "active_page": "soulslike_builder",
         "builder_game": GAME_ID,

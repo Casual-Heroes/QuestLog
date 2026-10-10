@@ -3349,7 +3349,8 @@ _SOULSLIKE_DATABASE_GAME_OPTIONS = (
     {'key': 'nrftw', 'label': 'No Rest for the Wicked'},
     {'key': 'mortal_shell_2', 'label': 'Mortal Shell II'},
     {'key': 'remnant_2', 'label': 'Remnant 2'},
-    {'key': 'crimson_desert', 'label': 'Crimson Desert: extraction in progress'},
+    {'key': 'crimson_desert', 'label': 'Crimson Desert'},
+    {'key': 'dragons_dogma_2', 'label': "Dragon's Dogma 2"},
 )
 
 _PUBLIC_BUILD_TOKEN_RE = re.compile(r'\A[A-Za-z0-9_-]{6,128}\Z')
@@ -3855,6 +3856,8 @@ def soulslike_database(request, game_slug=None):
     }.get(game, game)
     if game == 'crimson_desert':
         return redirect('questlog_web_database_crimson_desert')
+    if game == 'dragons_dogma_2':
+        return redirect('questlog_web_database_dragons_dogma_2')
     if game not in {'elden_ring', 'err', 'nrftw', 'mortal_shell_2', 'remnant_2'}:
         game = 'elden_ring'
     database_base_url = (

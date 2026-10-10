@@ -318,6 +318,10 @@ class DD2WikiContractTests(SimpleTestCase):
             "/soulslike/database/dragons-dogma-2/",
         )
         self.assertEqual(
+            reverse("questlog_web_soulslike_dragons_dogma_2"),
+            "/soulslike/dragons-dogma-2/",
+        )
+        self.assertEqual(
             reverse("questlog_web_soulslike_builder") + "?game=dragons_dogma_2",
             "/soulslike/builder/?game=dragons_dogma_2",
         )
@@ -337,6 +341,9 @@ class DD2WikiContractTests(SimpleTestCase):
             "questlog_web/dd2_wiki_index.html",
             "questlog_web/dd2_wiki_search.html",
             "questlog_web/dd2_wiki_detail.html",
+            "questlog_web/dd2_database_overview.html",
+            "questlog_web/dd2_database_index.html",
+            "questlog_web/dd2_database_search.html",
             "questlog_web/game_wiki_index.html",
             "questlog_web/game_wiki_search.html",
             "questlog_web/game_wiki_detail.html",
@@ -345,6 +352,7 @@ class DD2WikiContractTests(SimpleTestCase):
             "questlog_web/dd2_builder.html",
             "questlog_web/dd2_builder_v7.html",
             "questlog_web/dd2_builder_integrated.html",
+            "questlog_web/dd2_builder_shared.html",
             "questlog_web/dd2_equipment_compare.html",
             "questlog_web/dd2_matchup.html",
         ):
@@ -353,17 +361,18 @@ class DD2WikiContractTests(SimpleTestCase):
     def test_builder_has_release_scoped_draft_and_account_save(self):
         source = (
             Path(__file__).resolve().parent
-            / "questlog_web/templates/questlog_web/dd2_builder_v7.html"
+            / "questlog_web/templates/questlog_web/dd2_builder_shared.html"
         ).read_text(encoding="utf-8")
         self.assertIn("questlog:dd2:build:", source)
         self.assertIn("api_dd2_build_save", source)
         self.assertIn("csrfFetch", source)
+        self.assertIn("data-enhance-item", source)
         self.assertNotIn("dangerouslySetInnerHTML", source)
 
     def test_builder_uses_the_canonical_game_selector(self):
         integrated = (
             Path(__file__).resolve().parent
-            / "questlog_web/templates/questlog_web/dd2_builder_integrated.html"
+            / "questlog_web/templates/questlog_web/dd2_builder_shared.html"
         ).read_text(encoding="utf-8")
         menu = (
             Path(__file__).resolve().parent
@@ -372,6 +381,7 @@ class DD2WikiContractTests(SimpleTestCase):
         ).read_text(encoding="utf-8")
 
         self.assertIn("soulslike_builder_game_menu.html", integrated)
-        self.assertIn("data-toggle-hidden=\"dd2-game-menu\"", integrated)
+        self.assertIn("sl-builder-frame", integrated)
+        self.assertIn("sl-workspace-heading", integrated)
         self.assertIn("?game=dragons_dogma_2", menu)
         self.assertIn("Dragon's Dogma 2", menu)

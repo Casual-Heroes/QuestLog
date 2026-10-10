@@ -9897,6 +9897,30 @@ _SOULSLIKE_LIVE_GAME_PAGES = {
             ('Find Players', 'Connect with Remnant 2 players through QuestLog’s shared group finder.', 'fa-user-group', 'lfg'),
         ),
     },
+    'dragons_dogma_2': {
+        'active_page': 'soulslike_dragons_dogma_2',
+        'mode': 'dragons_dogma_2',
+        'theme': 'dd2',
+        'hero_icon': 'fa-dragon',
+        'builder_enabled': True,
+        'show_community_stats': False,
+        'eyebrow': "Dragon's Dogma 2",
+        'headline': 'Every Arisen. Every Pawn. One journey.',
+        'intro': 'Plan an Arisen or Main Pawn build, follow quests and discoveries, and keep every objective connected to the journey you are playing.',
+        'dashboard_title': "Continue your Dragon's Dogma 2 journey",
+        'dashboard_items': (
+            ('Character', 'Build Planner', 'Vocations, equipment, skills, and augments'),
+            ('Explore', 'Game Database', 'Quests, characters, monsters, and locations'),
+            ('Progress', 'Journeys', 'Objectives, notes, and discoveries'),
+            ('Together', 'Community', 'Builds, posts, and other players'),
+        ),
+        'features': (
+            ('Build Planner', 'Plan an Arisen, Main Pawn, or party using vocation-compatible equipment, skills, augments, and upgrade paths.', 'fa-shield-halved', 'builder'),
+            ('Game Database', 'Search quests, equipment, characters, monsters, merchants, and locations from one connected database.', 'fa-table-list', 'database'),
+            ('My Journeys', 'Keep current objectives, next steps, saved records, notes, and builds attached to the playthrough.', 'fa-route', 'runs'),
+            ('Find Players', 'Share discoveries, browse community builds, and find other Dragon\'s Dogma 2 players.', 'fa-user-group', 'lfg'),
+        ),
+    },
 }
 
 
@@ -9911,6 +9935,7 @@ def _render_soulslike_live_game(request, game_key):
         'nrftw': '/soulslike/database/no-rest-for-the-wicked/',
         'mortal_shell_2': '/soulslike/database/mortal-shell-2/',
         'remnant_2': '/soulslike/database/remnant-2/',
+        'dragons_dogma_2': '/soulslike/database/dragons-dogma-2/',
     }
     return render(request, 'questlog_web/soulslike_game_home.html', {
         'web_user': request.web_user,
@@ -9962,6 +9987,13 @@ def soulslike_mortal_shell_2_home(request):
 def soulslike_remnant_2_home(request):
     """Remnant 2 destination using the shared game-home UI."""
     return _render_soulslike_live_game(request, 'remnant_2')
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def soulslike_dragons_dogma_2_home(request):
+    """Dragon's Dogma 2 destination using the shared game-home UI."""
+    return _render_soulslike_live_game(request, 'dragons_dogma_2')
 
 
 @ensure_csrf_cookie

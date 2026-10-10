@@ -76,21 +76,21 @@ class DD2RetentionContractTests(SimpleTestCase):
 
     def test_pages_expose_resume_and_record_continuation_actions(self):
         root = Path(__file__).resolve().parent / "questlog_web/templates/questlog_web"
-        home = (root / "dd2_game_hub.html").read_text(encoding="utf-8")
+        home = (root / "dd2_database_overview.html").read_text(encoding="utf-8")
         detail = (root / "dd2_wiki_detail.html").read_text(encoding="utf-8")
-        search = (root / "dd2_wiki_search.html").read_text(encoding="utf-8")
-        builder = (root / "dd2_builder_v7.html").read_text(encoding="utf-8")
+        search = (root / "dd2_database_search.html").read_text(encoding="utf-8")
+        builder = (root / "dd2_builder_shared.html").read_text(encoding="utf-8")
         journey = (root / "sl_run_detail.html").read_text(encoding="utf-8")
         self.assertIn("Resume Journey", home)
-        self.assertIn("Pick up where you left off", home)
-        self.assertIn("Move the Journey forward", home)
+        self.assertIn("Continue your Journey", home)
+        self.assertIn("save what matters to your Journey", home)
         self.assertIn("contextual_activity.html", home)
-        self.assertIn("Dragon's Dogma 2 at a glance", home)
+        self.assertIn("Dragon's Dogma 2 Database", home)
         self.assertIn("Make Current Objective", detail)
         self.assertIn("Add to Up Next", detail)
         self.assertIn("What do you want to remember?", detail)
         self.assertIn("Community posts", detail)
-        self.assertIn("recent_searches", search)
+        self.assertIn("Database categories", search)
         self.assertIn("Main Pawn", builder)
         self.assertIn("planner_role", builder)
         self.assertIn("ddb-journey", builder)
@@ -120,8 +120,9 @@ class DD2RetentionContractTests(SimpleTestCase):
     def test_dd2_public_templates_hide_internal_release_language(self):
         root = Path(__file__).resolve().parent / "questlog_web/templates/questlog_web"
         sources = "\n".join((root / name).read_text(encoding="utf-8") for name in (
-            "dd2_game_hub.html", "dd2_wiki_index.html", "dd2_wiki_search.html",
-            "dd2_wiki_detail.html", "dd2_builder_v7.html",
+            "dd2_database_overview.html", "dd2_database_index.html",
+            "dd2_database_search.html", "dd2_wiki_detail.html",
+            "dd2_builder_shared.html",
             "dd2_equipment_compare.html", "dd2_matchup.html",
         )).lower()
         for phrase in (
