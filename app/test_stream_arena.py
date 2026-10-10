@@ -47,7 +47,9 @@ from app.questlog_web.stream_arena_eventsub import (
 )
 from app.questlog_web.stream_arena_schema import DDL
 from app.questlog_web.stream_arena_scene import (
+    build_command_ingest_token,
     build_scene_bridge_token,
+    verify_command_ingest_token,
     verify_scene_bridge_token,
 )
 from app.questlog_web.stream_arena_rewards import bounded_stream_reward
@@ -85,6 +87,17 @@ from app.questlog_web.views_stream_arena_site import (
 
 
 class StreamArenaDomainTests(SimpleTestCase):
+    def test_command_ingest_token_is_scoped_and_revocable(self):
+        token = build_command_ingest_token("session-a", 3)
+        self.assertEqual(
+            verify_command_ingest_token(token, "session-a", 3)["scope"],
+            "command-ingest",
+        )
+        with self.assertRaises(StreamArenaValidationError):
+            verify_command_ingest_token(token, "session-b", 3)
+        with self.assertRaises(StreamArenaValidationError):
+            verify_command_ingest_token(token, "session-a", 4)
+
     def test_connection_status_exposes_the_latest_fps_breaker_failure(self):
         device_result = MagicMock()
         device_result.mappings.return_value.first.return_value = {
@@ -1057,6 +1070,27 @@ class StreamArenaTransportTests(SimpleTestCase):
         self.assertEqual(response.status_code, 503)
         body = json.loads(response.content)
         self.assertEqual(body["error"]["code"], "meld_ingest_disabled")
+
+    @patch("app.questlog_web.views_stream_arena._session_row")
+    @patch("app.questlog_web.views_stream_arena.get_db_session")
+    @patch.dict("os.environ", {"QUESTLOG_STREAM_ARENA_INGEST": "1"})
+    def test_enabled_command_ingest_rejects_missing_session_token(
+        self, get_session, session_row,
+    ):
+        db = MagicMock()
+        get_session.return_value.__enter__.return_value = db
+        session_row.return_value = {"scene_key_version": 4}
+        request = self.factory.post(
+            "/api/stream/v1/sessions/test/commands/",
+            data=json.dumps({"message_id": "msg-1", "message": "!attack"}),
+            content_type="application/json",
+        )
+        response = api_stream_arena_command(request, "test")
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(
+            json.loads(response.content)["error"]["code"],
+            "invalid_command_ingest_token",
+        )
 
     def test_preflight_is_available_without_enabling_ingest(self):
         request = self.factory.options(

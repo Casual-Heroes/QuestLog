@@ -21,8 +21,6 @@ class ConnectedAccountRegistryTests(TestCase):
             discord_username="RivenDiscord",
             fluxer_id=None,
             fluxer_username=None,
-            matrix_id=None,
-            matrix_username=None,
             twitch_username="old_twitch_name",
             youtube_channel_id=None,
             youtube_channel_name=None,

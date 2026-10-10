@@ -8,6 +8,7 @@ from app.db import get_db_session
 from sqlalchemy import text
 from .models import WebEsoApplication, WebUser, WebNotification
 from .helpers import web_login_required, add_web_user_context, web_admin_required, sanitize_text
+from .lfg_delivery import read_webhook_secret
 
 logger = logging.getLogger(__name__)
 
@@ -232,8 +233,9 @@ def _notify_application(username, character_name, main_class, subclass, role, ex
             cfg = db.query(WebFluxerWebhookConfig).filter_by(
                 event_type='eso_application', is_enabled=True
             ).first()
-            if cfg and cfg.discord_webhook_url:
-                _fire_discord_guide_webhook(cfg.discord_webhook_url, embed_data)
+            webhook_url = read_webhook_secret(cfg.discord_webhook_url) if cfg else None
+            if webhook_url:
+                _fire_discord_guide_webhook(webhook_url, embed_data)
     except Exception as e:
         logger.error(f"ESO application Discord webhook failed: {e}")
 

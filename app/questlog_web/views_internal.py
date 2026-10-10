@@ -8,10 +8,8 @@ import json
 import re
 import time
 import logging
-import urllib.request
-import urllib.error
 
-from django.http import JsonResponse, HttpResponse
+from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
 from django.conf import settings
@@ -19,11 +17,9 @@ from django.conf import settings
 from sqlalchemy import text as sa_text
 from app.db import get_db_session
 from .models import WebCommunityBotConfig, WebLFGGroup, WebBridgeConfig, WebBridgeRelayQueue, WebBridgeMessageMap, WebBridgePendingReaction, WebBridgePendingDeletion, WebBridgePendingEdit, WebFluxerGuildRole, WebFluxerGuildSettings, WebFluxerGuildAction, WebBridgeThreadMap, WebFluxerReactionRole
+from .lfg_delivery import read_webhook_secret, store_webhook_secret, validate_community_webhook_url
 
 logger = logging.getLogger(__name__)
-
-# Matches Matrix user IDs like @username:server.com
-_MATRIX_ID_RE = re.compile(r'@[\w.\-]+:[\w.\-]+')
 
 # Matches raw platform mention tokens we pass through from bots
 # Discord/Fluxer: <@123456789> or <@!123456789>
@@ -31,128 +27,45 @@ _DISCORD_MENTION_RE = re.compile(r'<@!?(\d+)>')
 
 
 def _resolve_mentions(content: str, mentions: list, source_platform: str, target_platform: str, db) -> str:
-    """
-    Resolve cross-platform user mentions in a bridged message.
-
-    mentions = list of {id: <source platform user ID>, display_name: <fallback>}
-
-    - discord/fluxer -> matrix: <@userid> -> Matrix pill HTML if user is linked
-    - matrix -> discord/fluxer: @user:server -> <@discord_id> or <@fluxer_id> if linked
-    - Falls back to @DisplayName text if user not linked
-    """
-    if not content:
+    """Translate linked Discord and Fluxer user mentions."""
+    if (
+        not content
+        or source_platform not in {"discord", "fluxer"}
+        or target_platform not in {"discord", "fluxer"}
+        or source_platform == target_platform
+        or not mentions
+    ):
         return content
-
-    if source_platform in ('discord', 'fluxer') and target_platform == 'matrix':
-        # Build lookup: source_id -> {matrix_id, display_name}
-        if not mentions:
-            return content
-        id_map = {str(m['id']): m for m in mentions if m.get('id')}
-        if not id_map:
-            return content
-
-        # Fetch matrix_ids for all mentioned users in one query
-        _PLATFORM_ID_COL = {'discord': 'discord_id', 'fluxer': 'fluxer_id'}
-        id_field = _PLATFORM_ID_COL.get(source_platform)
-        if not id_field:
-            return content
-        ids = list(id_map.keys())
-        placeholders = ','.join([':id' + str(i) for i in range(len(ids))])
-        params = {'id' + str(i): ids[i] for i in range(len(ids))}
-        # Column name comes from allowlist - not user input
-        if id_field == 'discord_id':
-            sql = sa_text(f"SELECT discord_id, matrix_id, username FROM web_users WHERE discord_id IN ({placeholders})")
-        else:
-            sql = sa_text(f"SELECT fluxer_id, matrix_id, username FROM web_users WHERE fluxer_id IN ({placeholders})")
-        rows = db.execute(sql, params).fetchall()
-        matrix_map = {str(r[0]): (r[1], r[2]) for r in rows}  # source_id -> (matrix_id, username)
-
-        def replace_mention(m):
-            uid = m.group(1)
-            info = id_map.get(uid, {})
-            display = info.get('display_name', uid)
-            if uid in matrix_map:
-                matrix_id, username = matrix_map[uid]
-                if matrix_id:
-                    # Matrix pill: <a href="https://matrix.to/#/@user:server">DisplayName</a>
-                    return f'<a href="https://matrix.to/#/{matrix_id}">{display}</a>'
-            return f'@{display}'
-
-        return _DISCORD_MENTION_RE.sub(replace_mention, content)
-
-    elif source_platform in ('discord', 'fluxer') and target_platform in ('discord', 'fluxer') and source_platform != target_platform:
-        # Translate broadcast mentions between platforms first
-        # @here and @everyone are native on both Discord and Fluxer - pass through as-is
-        # @room was a Matrix convention - no longer used
-
-        # Cross-platform between Discord and Fluxer: swap user IDs
-        if not mentions:
-            return content
-        id_map = {str(m['id']): m for m in mentions if m.get('id')}
-        if not id_map:
-            return content
-
-        ids = list(id_map.keys())
-        placeholders = ','.join([':id' + str(i) for i in range(len(ids))])
-        params = {'id' + str(i): ids[i] for i in range(len(ids))}
-        # Column names are determined by platform logic, not user input
-        if source_platform == 'discord':
-            sql = sa_text(f"SELECT discord_id, fluxer_id, username FROM web_users WHERE discord_id IN ({placeholders})")
-        else:
-            sql = sa_text(f"SELECT fluxer_id, discord_id, username FROM web_users WHERE fluxer_id IN ({placeholders})")
-        rows = db.execute(sql, params).fetchall()
-        swap_map = {str(r[0]): str(r[1]) if r[1] else None for r in rows}  # src_id -> tgt_id
-
-        def replace_cross_mention(m):
-            uid = m.group(1)
-            tgt_id = swap_map.get(uid)
-            if tgt_id:
-                return f'<@{tgt_id}>'
-            # Fallback: use display name from mentions list
-            info = id_map.get(uid, {})
-            display = info.get('display_name', uid)
-            return f'@{display}'
-
-        return _DISCORD_MENTION_RE.sub(replace_cross_mention, content)
-
-    elif source_platform == 'matrix' and target_platform in ('discord', 'fluxer'):
-        # Find all @user:server patterns and look up platform IDs
-        matrix_ids_raw = list(set(_MATRIX_ID_RE.findall(content)))
-        if not matrix_ids_raw:
-            return content
-
-        # Lowercase for case-insensitive lookup (Matrix IDs are lowercase in DB)
-        matrix_ids = [mid.lower() for mid in matrix_ids_raw]
-        # Map lowercase -> original so we can do string replacement on original content
-        lower_to_raw = {mid.lower(): mid for mid in matrix_ids_raw}
-
-        placeholders = ','.join([':mid' + str(i) for i in range(len(matrix_ids))])
-        params = {'mid' + str(i): matrix_ids[i] for i in range(len(matrix_ids))}
-        # Column name determined by platform logic, not user input
-        if target_platform == 'discord':
-            sql = sa_text(f"SELECT matrix_id, discord_id, username FROM web_users WHERE LOWER(matrix_id) IN ({placeholders})")
-        else:
-            sql = sa_text(f"SELECT matrix_id, fluxer_id, username FROM web_users WHERE LOWER(matrix_id) IN ({placeholders})")
-        rows = db.execute(sql, params).fetchall()
-        lookup = {r[0].lower(): (r[1], r[2]) for r in rows}  # lowercase matrix_id -> (platform_id, username)
-
-        def replace_matrix_mention(matrix_id_lower, original):
-            if matrix_id_lower in lookup:
-                platform_id, username = lookup[matrix_id_lower]
-                if platform_id:
-                    return f'<@{platform_id}>'
-            # Fallback: use localpart as display name
-            localpart = original.split(':')[0].lstrip('@')
-            return f'@{localpart}'
-
-        for lower_id in matrix_ids:
-            original = lower_to_raw[lower_id]
-            replacement = replace_matrix_mention(lower_id, original)
-            # Replace case-insensitively in content (body may have mixed case)
-            content = re.sub(re.escape(original), replacement, content, flags=re.IGNORECASE)
+    id_map = {str(item["id"]): item for item in mentions if item.get("id")}
+    if not id_map:
         return content
+    ids = list(id_map)
+    placeholders = ",".join(f":id{index}" for index in range(len(ids)))
+    params = {f"id{index}": value for index, value in enumerate(ids)}
+    if source_platform == "discord":
+        sql = sa_text(
+            f"SELECT discord_id, fluxer_id FROM web_users "
+            f"WHERE discord_id IN ({placeholders})"
+        )
+    else:
+        sql = sa_text(
+            f"SELECT fluxer_id, discord_id FROM web_users "
+            f"WHERE fluxer_id IN ({placeholders})"
+        )
+    swap_map = {
+        str(row[0]): str(row[1]) if row[1] else None
+        for row in db.execute(sql, params).fetchall()
+    }
 
-    return content
+    def replace_mention(match):
+        source_id = match.group(1)
+        target_id = swap_map.get(source_id)
+        if target_id:
+            return f"<@{target_id}>"
+        display = id_map.get(source_id, {}).get("display_name", source_id)
+        return f"@{display}"
+
+    return _DISCORD_MENTION_RE.sub(replace_mention, content)
 
 
 _INTERNAL_ALLOWED_IPS = {'127.0.0.1', '::1', ''}  # '' = Unix socket (always local)
@@ -231,14 +144,10 @@ def api_internal_bot_config(request):
     if event_type not in ('lfg_announce',):
         return JsonResponse({'error': 'Invalid event_type'}, status=400)
 
-    # Validate webhook_url if provided - must be HTTPS and a known Discord/Fluxer webhook host
+    # Validate webhook_url if provided against the platform allowlist.
     webhook_url = data.get('webhook_url') or ''
-    if webhook_url:
-        from urllib.parse import urlparse
-        _wh = urlparse(webhook_url)
-        _allowed_wh_hosts = {'discord.com', 'discordapp.com', 'fluxer.net'}
-        if _wh.scheme != 'https' or _wh.netloc not in _allowed_wh_hosts:
-            return JsonResponse({'error': 'Invalid webhook_url'}, status=400)
+    if webhook_url and not validate_community_webhook_url(webhook_url, platform):
+        return JsonResponse({'error': 'Invalid webhook_url'}, status=400)
 
     now = int(time.time())
     with get_db_session() as db:
@@ -249,7 +158,8 @@ def api_internal_bot_config(request):
         if cfg:
             cfg.channel_id = data.get('channel_id') or cfg.channel_id
             cfg.channel_name = data.get('channel_name') or cfg.channel_name
-            cfg.webhook_url = data.get('webhook_url') or cfg.webhook_url
+            if webhook_url:
+                cfg.webhook_url = store_webhook_secret(webhook_url)
             cfg.guild_name = data.get('guild_name') or cfg.guild_name
             cfg.is_enabled = True
             cfg.updated_at = now
@@ -260,7 +170,7 @@ def api_internal_bot_config(request):
                 guild_name=data.get('guild_name'),
                 channel_id=data.get('channel_id'),
                 channel_name=data.get('channel_name'),
-                webhook_url=data.get('webhook_url'),
+                webhook_url=store_webhook_secret(webhook_url) if webhook_url else None,
                 event_type=event_type,
                 is_enabled=True,
                 created_at=now,
@@ -295,7 +205,8 @@ def api_internal_broadcast_lfg(request, lfg_id):
             event_type='lfg_announce', is_enabled=True
         ).filter(WebCommunityBotConfig.webhook_url.isnot(None)).all()
 
-        webhook_urls = [c.webhook_url for c in configs]
+        webhook_urls = [read_webhook_secret(c.webhook_url) for c in configs]
+        webhook_urls = [url for url in webhook_urls if url]
         lfg_data = {
             'title': lfg.title,
             'game': lfg.game_name,
@@ -481,14 +392,14 @@ def api_internal_bridge_relay(request):
                 entry['discord_url'] = discord_url
             attachments.append(entry)
 
-    if source_platform not in ('discord', 'fluxer', 'matrix'):
-        return JsonResponse({'error': 'source_platform must be discord, fluxer, or matrix'}, status=400)
+    if source_platform not in ('discord', 'fluxer'):
+        return JsonResponse({'error': 'source_platform must be discord or fluxer'}, status=400)
     if not content and not attachments:
         return JsonResponse({'error': 'content or attachments required'}, status=400)
 
     attachments_json_str = json.dumps(attachments) if attachments else None
 
-    # Thread ID: source platform's thread channel ID (Discord) or root event ID (Matrix)
+    # Thread ID is the source platform's native thread/channel ID.
     thread_id = str(data.get('thread_id', '') or '')[:255] or None
 
     now = int(time.time())
@@ -523,24 +434,6 @@ def api_internal_bridge_relay(request):
                     mentions_json=mentions_json_str,
                     thread_id=thread_id,
                     target_platform='fluxer', target_channel_id=bridge.fluxer_channel_id,
-                    created_at=now,
-                )
-                db.add(row)
-                db.flush()
-                relay_row_ids.append(row.id)
-                queued += 1
-            # -> Matrix
-            if bridge.matrix_room_id and getattr(bridge, 'relay_matrix_inbound', 1):
-                row = WebBridgeRelayQueue(
-                    bridge_id=bridge.id, source_platform='discord',
-                    source_message_id=source_message_id,
-                    author_name=author_name, author_avatar=author_avatar,
-                    content=content, reply_quote=reply_quote,
-                    reply_to_source_message_id=reply_to_message_id,
-                    attachments_json=attachments_json_str,
-                    mentions_json=mentions_json_str,
-                    thread_id=thread_id,
-                    target_platform='matrix', target_channel_id=bridge.matrix_room_id,
                     created_at=now,
                 )
                 db.add(row)
@@ -593,24 +486,6 @@ def api_internal_bridge_relay(request):
                 db.flush()
                 relay_row_ids.append(row.id)
                 queued += 1
-            # -> Matrix
-            if bridge.matrix_room_id and getattr(bridge, 'relay_matrix_inbound', 1):
-                row = WebBridgeRelayQueue(
-                    bridge_id=bridge.id, source_platform='fluxer',
-                    source_message_id=source_message_id,
-                    author_name=author_name, author_avatar=author_avatar,
-                    content=content, reply_quote=reply_quote,
-                    reply_to_source_message_id=reply_to_message_id,
-                    attachments_json=attachments_json_str,
-                    mentions_json=mentions_json_str,
-                    thread_id=thread_id,
-                    target_platform='matrix', target_channel_id=bridge.matrix_room_id,
-                    created_at=now,
-                )
-                db.add(row)
-                db.flush()
-                relay_row_ids.append(row.id)
-                queued += 1
             if source_message_id:
                 for rid in relay_row_ids:
                     db.add(WebBridgeMessageMap(
@@ -619,69 +494,6 @@ def api_internal_bridge_relay(request):
                     ))
             db.commit()
         return JsonResponse({'queued': queued})
-
-    else:  # matrix
-        room_id = str(data.get('matrix_room_id', '')).strip()
-        if not room_id:
-            return JsonResponse({'error': 'matrix_room_id required'}, status=400)
-        with get_db_session() as db:
-            bridge = db.query(WebBridgeConfig).filter_by(
-                matrix_room_id=room_id, enabled=1
-            ).first()
-            if not bridge or not getattr(bridge, 'relay_matrix_outbound', 1):
-                return JsonResponse({'queued': 0, 'reason': 'No active bridge for this room'})
-
-            max_len = bridge.max_msg_len
-            if len(content) > max_len:
-                content = content[:max_len - 3] + '...'
-
-            queued = 0
-            relay_row_ids = []
-            # -> Discord
-            if bridge.discord_channel_id:
-                row = WebBridgeRelayQueue(
-                    bridge_id=bridge.id, source_platform='matrix',
-                    source_message_id=source_message_id,
-                    author_name=author_name, author_avatar=author_avatar,
-                    content=content, reply_quote=reply_quote,
-                    reply_to_source_message_id=reply_to_message_id,
-                    attachments_json=attachments_json_str,
-                    mentions_json=mentions_json_str,
-                    thread_id=thread_id,
-                    target_platform='discord', target_channel_id=bridge.discord_channel_id,
-                    created_at=now,
-                )
-                db.add(row)
-                db.flush()
-                relay_row_ids.append(row.id)
-                queued += 1
-            # -> Fluxer
-            if bridge.fluxer_channel_id:
-                row = WebBridgeRelayQueue(
-                    bridge_id=bridge.id, source_platform='matrix',
-                    source_message_id=source_message_id,
-                    author_name=author_name, author_avatar=author_avatar,
-                    content=content, reply_quote=reply_quote,
-                    reply_to_source_message_id=reply_to_message_id,
-                    attachments_json=attachments_json_str,
-                    mentions_json=mentions_json_str,
-                    thread_id=thread_id,
-                    target_platform='fluxer', target_channel_id=bridge.fluxer_channel_id,
-                    created_at=now,
-                )
-                db.add(row)
-                db.flush()
-                relay_row_ids.append(row.id)
-                queued += 1
-            if source_message_id:
-                for rid in relay_row_ids:
-                    db.add(WebBridgeMessageMap(
-                        relay_queue_id=rid, platform='matrix',
-                        message_id=source_message_id, channel_id=room_id, created_at=now,
-                    ))
-            db.commit()
-        return JsonResponse({'queued': queued})
-
 
 @csrf_exempt
 @require_http_methods(['GET'])
@@ -696,7 +508,7 @@ def api_internal_bridge_pending(request, platform):
     if not _check_bot_auth(request):
         return JsonResponse({'error': 'Unauthorized'}, status=401)
 
-    if platform not in ('discord', 'fluxer', 'matrix'):
+    if platform not in ('discord', 'fluxer'):
         return JsonResponse({'error': 'Invalid platform'}, status=400)
 
     now = int(time.time())
@@ -725,8 +537,7 @@ def api_internal_bridge_pending(request, platform):
         # so the receiving bot can create a proper threaded reply.
         #
         # The reply_to_source_message_id is the message ID on the ORIGINATING platform
-        # (e.g. a Matrix event ID if the original came from Matrix, a Discord message ID
-        # if it came from Discord, etc.).
+        # (for example, a Discord message ID if it came from Discord).
         #
         # Strategy:
         # 1. Direct: find a map entry where message_id=reply_to AND platform=target_platform
@@ -829,110 +640,8 @@ def api_internal_bridge_pending(request, platform):
             mentions = json.loads(r.mentions_json) if r.mentions_json else []
             content = _resolve_mentions(r.content, mentions, r.source_platform, platform, db)
 
-            # Thread resolution: look up mapped thread ID on target platform
-            target_thread_id = None
             source_thread_id = r.thread_id
-
-            if source_thread_id:
-                tmap = None
-                if r.source_platform == 'discord':
-                    tmap = db.query(WebBridgeThreadMap).filter_by(
-                        bridge_id=r.bridge_id, discord_thread_id=source_thread_id
-                    ).first()
-                    if tmap and platform == 'matrix':
-                        target_thread_id = tmap.matrix_thread_event_id
-                elif r.source_platform == 'matrix':
-                    tmap = db.query(WebBridgeThreadMap).filter_by(
-                        bridge_id=r.bridge_id, matrix_thread_event_id=source_thread_id
-                    ).first()
-                    if tmap and platform == 'discord':
-                        target_thread_id = tmap.discord_thread_id
-
-            # No explicit thread_id: check if this is a reply to a message that has a thread.
-            # Covers Fluxer (or any platform) replying to a bridged message that's part of a thread.
-            if not source_thread_id and r.reply_to_source_message_id and platform in ('discord', 'matrix'):
-                # Step 1: find relay row via message_map (handles cross-platform relay IDs)
-                replied_map = db.query(WebBridgeMessageMap).filter_by(
-                    message_id=r.reply_to_source_message_id,
-                ).first()
-                replied_relay_id = replied_map.relay_queue_id if replied_map else None
-
-                # Fallback: try direct source_message_id match (same-platform case)
-                if not replied_relay_id:
-                    replied_relay = db.query(WebBridgeRelayQueue).filter_by(
-                        bridge_id=r.bridge_id,
-                        source_message_id=r.reply_to_source_message_id,
-                    ).first()
-                    replied_relay_id = replied_relay.id if replied_relay else None
-
-                if replied_relay_id:
-                    if platform == 'discord':
-                        # Find the Discord delivery and look up by discord_parent_message_id
-                        plat_map = db.query(WebBridgeMessageMap).filter_by(
-                            relay_queue_id=replied_relay_id, platform='discord'
-                        ).first()
-                        tmap = None
-                        if plat_map:
-                            tmap = db.query(WebBridgeThreadMap).filter_by(
-                                bridge_id=r.bridge_id,
-                                discord_parent_message_id=plat_map.message_id,
-                            ).first()
-                        if tmap and tmap.discord_thread_id:
-                            source_thread_id = tmap.discord_thread_id
-                            target_thread_id = tmap.discord_thread_id
-                        else:
-                            # Fallback: the replied-to relay row may have thread_id = Matrix root event ID
-                            # (for Matrix-originated threads where discord_parent_message_id is NULL)
-                            replied_relay_row = db.query(WebBridgeRelayQueue).filter_by(
-                                id=replied_relay_id
-                            ).first()
-                            if replied_relay_row and replied_relay_row.thread_id:
-                                tmap2 = db.query(WebBridgeThreadMap).filter_by(
-                                    bridge_id=r.bridge_id,
-                                    matrix_thread_event_id=replied_relay_row.thread_id,
-                                ).first()
-                                if tmap2 and tmap2.discord_thread_id:
-                                    source_thread_id = tmap2.discord_thread_id
-                                    target_thread_id = tmap2.discord_thread_id
-                            elif replied_relay_row and replied_relay_row.source_platform == 'matrix':
-                                # The replied-to message itself might be the Matrix thread root
-                                tmap2 = db.query(WebBridgeThreadMap).filter_by(
-                                    bridge_id=r.bridge_id,
-                                    matrix_thread_event_id=replied_relay_row.source_message_id,
-                                ).first()
-                                if tmap2 and tmap2.discord_thread_id:
-                                    source_thread_id = tmap2.discord_thread_id
-                                    target_thread_id = tmap2.discord_thread_id
-
-                    elif platform == 'matrix':
-                        # Get the relay row for the replied-to message to find its thread_id
-                        replied_relay_row = db.query(WebBridgeRelayQueue).filter_by(
-                            id=replied_relay_id
-                        ).first()
-                        matrix_thread_root = None
-                        if replied_relay_row and replied_relay_row.thread_id:
-                            # The replied-to message was in a thread - look up the Matrix root
-                            tmap = db.query(WebBridgeThreadMap).filter_by(
-                                bridge_id=r.bridge_id,
-                                discord_thread_id=replied_relay_row.thread_id,
-                            ).first()
-                            if tmap and tmap.matrix_thread_event_id:
-                                matrix_thread_root = tmap.matrix_thread_event_id
-                        else:
-                            # The replied-to message may itself be the thread root on Discord
-                            discord_map = db.query(WebBridgeMessageMap).filter_by(
-                                relay_queue_id=replied_relay_id, platform='discord'
-                            ).first()
-                            if discord_map:
-                                tmap = db.query(WebBridgeThreadMap).filter_by(
-                                    bridge_id=r.bridge_id,
-                                    discord_parent_message_id=discord_map.message_id,
-                                ).first()
-                                if tmap and tmap.matrix_thread_event_id:
-                                    matrix_thread_root = tmap.matrix_thread_event_id
-                        if matrix_thread_root:
-                            source_thread_id = matrix_thread_root
-                            target_thread_id = matrix_thread_root
+            target_thread_id = None
 
             messages.append({
                 'id': r.id,
@@ -987,7 +696,7 @@ def api_internal_bridge_message_map(request):
     message_id = str(data.get('message_id', '') or '')[:255]
     channel_id = str(data.get('channel_id', '') or '')[:255]
 
-    if not relay_queue_id or platform not in ('discord', 'fluxer', 'matrix') or not message_id or not channel_id:
+    if not relay_queue_id or platform not in ('discord', 'fluxer') or not message_id or not channel_id:
         return JsonResponse({'error': 'relay_queue_id, platform, message_id, channel_id required'}, status=400)
 
     now = int(time.time())
@@ -1012,64 +721,34 @@ def api_internal_bridge_message_map(request):
 @csrf_exempt
 @require_http_methods(['POST'])
 def api_internal_bridge_thread_map(request):
-    """
-    POST /ql/internal/bridge/thread-map/
-    Called by a bot after it creates a thread on the target platform.
-    Records the mapping so future messages in the same thread go to the right place.
-
-    Body: {
-        "bridge_id": 1,
-        "discord_thread_id": "...",      // Discord thread channel ID (omit if Matrix-sourced)
-        "matrix_thread_event_id": "..."  // Matrix root event ID (omit if Discord-sourced)
-    }
-    """
+    """Record a Discord thread and its parent message for bridge replies."""
     if not _check_bot_auth(request):
-        return JsonResponse({'error': 'Unauthorized'}, status=401)
-
+        return JsonResponse({"error": "Unauthorized"}, status=401)
     try:
         data = json.loads(request.body)
     except (json.JSONDecodeError, AttributeError):
-        return JsonResponse({'error': 'Invalid JSON'}, status=400)
-
-    bridge_id = data.get('bridge_id')
-    discord_thread_id = str(data.get('discord_thread_id', '') or '')[:255] or None
-    discord_parent_message_id = str(data.get('discord_parent_message_id', '') or '')[:255] or None
-    matrix_thread_event_id = str(data.get('matrix_thread_event_id', '') or '')[:255] or None
-
-    if not bridge_id or not (discord_thread_id or matrix_thread_event_id):
-        return JsonResponse({'error': 'bridge_id and at least one thread ID required'}, status=400)
-
+        return JsonResponse({"error": "Invalid JSON"}, status=400)
+    bridge_id = data.get("bridge_id")
+    thread_id = str(data.get("discord_thread_id") or "")[:255] or None
+    parent_id = str(data.get("discord_parent_message_id") or "")[:255] or None
+    if not bridge_id or not thread_id:
+        return JsonResponse({"error": "bridge_id and discord_thread_id required"}, status=400)
     now = int(time.time())
     with get_db_session() as db:
-        # Look for existing entry to update rather than duplicate
-        existing = None
-        if discord_thread_id:
-            existing = db.query(WebBridgeThreadMap).filter_by(
-                bridge_id=bridge_id, discord_thread_id=discord_thread_id
-            ).first()
-        elif matrix_thread_event_id:
-            existing = db.query(WebBridgeThreadMap).filter_by(
-                bridge_id=bridge_id, matrix_thread_event_id=matrix_thread_event_id
-            ).first()
-
+        existing = db.query(WebBridgeThreadMap).filter_by(
+            bridge_id=bridge_id, discord_thread_id=thread_id,
+        ).first()
         if existing:
-            if discord_thread_id:
-                existing.discord_thread_id = discord_thread_id
-            if discord_parent_message_id:
-                existing.discord_parent_message_id = discord_parent_message_id
-            if matrix_thread_event_id:
-                existing.matrix_thread_event_id = matrix_thread_event_id
+            existing.discord_parent_message_id = parent_id or existing.discord_parent_message_id
         else:
             db.add(WebBridgeThreadMap(
                 bridge_id=bridge_id,
-                discord_thread_id=discord_thread_id,
-                discord_parent_message_id=discord_parent_message_id,
-                matrix_thread_event_id=matrix_thread_event_id,
+                discord_thread_id=thread_id,
+                discord_parent_message_id=parent_id,
                 created_at=now,
             ))
         db.commit()
-
-    return JsonResponse({'ok': True})
+    return JsonResponse({"ok": True})
 
 
 @csrf_exempt
@@ -1100,7 +779,7 @@ def api_internal_bridge_reaction(request):
     message_id = str(data.get('message_id', '') or '')[:255]
     emoji = str(data.get('emoji', '') or '')[:100]
 
-    if platform not in ('discord', 'fluxer', 'matrix') or not message_id or not emoji:
+    if platform not in ('discord', 'fluxer') or not message_id or not emoji:
         return JsonResponse({'error': 'platform, message_id, emoji required'}, status=400)
 
     now = int(time.time())
@@ -1116,9 +795,8 @@ def api_internal_bridge_reaction(request):
         relay_ids = [m.relay_queue_id for m in src_maps]
 
         # Expand to sibling relay rows: same bridge + source_message_id but different
-        # target platform. This handles the case where one source message fans out to
-        # multiple target relay rows (e.g. matrix->discord AND matrix->fluxer are two
-        # separate rows, but reactions on the discord delivery need to reach fluxer too).
+        # target platform. Multiple target relay rows are handled independently,
+        # so reactions on the Discord delivery can still reach Fluxer.
         sibling_rows = db.query(WebBridgeRelayQueue).filter(
             WebBridgeRelayQueue.id.in_(relay_ids)
         ).all()
@@ -1181,7 +859,7 @@ def api_internal_bridge_pending_reactions(request, platform):
     if not _check_bot_auth(request):
         return JsonResponse({'error': 'Unauthorized'}, status=401)
 
-    if platform not in ('discord', 'fluxer', 'matrix'):
+    if platform not in ('discord', 'fluxer'):
         return JsonResponse({'error': 'Invalid platform'}, status=400)
 
     now = int(time.time())
@@ -1249,7 +927,7 @@ def api_internal_bridge_delete(request):
     platform = (data.get('platform') or '').strip()
     message_id = str(data.get('message_id', '') or '')[:255]
 
-    if platform not in ('discord', 'fluxer', 'matrix') or not message_id:
+    if platform not in ('discord', 'fluxer') or not message_id:
         return JsonResponse({'error': 'platform and message_id required'}, status=400)
 
     now = int(time.time())
@@ -1300,12 +978,12 @@ def api_internal_bridge_pending_deletions(request, platform):
     Called by bots every 3s to pick up messages to delete on their platform.
     Returns up to 10 undelivered deletions and marks them delivered.
 
-    platform = 'discord', 'fluxer', or 'matrix'
+    platform = 'discord' or 'fluxer'
     """
     if not _check_bot_auth(request):
         return JsonResponse({'error': 'Unauthorized'}, status=401)
 
-    if platform not in ('discord', 'fluxer', 'matrix'):
+    if platform not in ('discord', 'fluxer'):
         return JsonResponse({'error': 'Invalid platform'}, status=400)
 
     now = int(time.time())
@@ -1374,7 +1052,7 @@ def api_internal_bridge_edit(request):
     message_id = str(data.get('message_id', '') or '')[:255]
     new_content = (data.get('new_content') or '').strip()
 
-    if platform not in ('discord', 'fluxer', 'matrix') or not message_id or not new_content:
+    if platform not in ('discord', 'fluxer') or not message_id or not new_content:
         return JsonResponse({'error': 'platform, message_id, and new_content required'}, status=400)
 
     now = int(time.time())
@@ -1395,7 +1073,7 @@ def api_internal_bridge_edit(request):
 
         # Get author prefix from the original relay row so the edit preserves formatting
         relay_row = db.query(WebBridgeRelayQueue).filter_by(id=src_map.relay_queue_id).first()
-        _TAG_MAP = {'discord': 'D', 'fluxer': 'F', 'matrix': 'M'}
+        _TAG_MAP = {'discord': 'D', 'fluxer': 'F'}
         tag = _TAG_MAP.get(platform, 'D')
         author = relay_row.author_name if relay_row else 'Unknown'
         # Keep the [D]/[F] prefix so recipients know who wrote it; no extra flair -
@@ -1439,7 +1117,7 @@ def api_internal_bridge_pending_edits(request, platform):
     if not _check_bot_auth(request):
         return JsonResponse({'error': 'Unauthorized'}, status=401)
 
-    if platform not in ('discord', 'fluxer', 'matrix'):
+    if platform not in ('discord', 'fluxer'):
         return JsonResponse({'error': 'Invalid platform'}, status=400)
 
     now = int(time.time())
@@ -1818,47 +1496,3 @@ def api_internal_guild_action_done(request, action_id):
             action.result_json = json.dumps({'error': str(data.get('error', 'Unknown error'))})
         action.processed_at = now
         db.commit()
-
-
-@require_http_methods(['GET'])
-def api_bridge_media_proxy(request):
-    """
-    GET /ql/internal/bridge/media-proxy/?server=casual-heroes.com&id=abc123&filename=image.png
-    Public proxy for Matrix media - downloads from Synapse with bot auth and streams to client.
-    Used so Fluxer (which can't authenticate against Matrix) can display inline images.
-    Rate-limited by nginx. Only serves matrix.casual-heroes.com media.
-    """
-    server = (request.GET.get('server') or '').strip()
-    media_id = (request.GET.get('id') or '').strip()
-    filename = (request.GET.get('filename') or 'file').strip()[:100]
-
-    # Only proxy our own homeserver's media
-    if not server or not media_id or server != 'casual-heroes.com':
-        return HttpResponse(status=400)
-
-    # Validate media_id is safe (alphanumeric + hyphens/underscores only)
-    import re
-    if not re.match(r'^[A-Za-z0-9_\-]+$', media_id):
-        return HttpResponse(status=400)
-
-    token = getattr(settings, 'MATRIX_ACCESS_TOKEN', '')
-    if not token:
-        return HttpResponse(status=503)
-
-    url = f"https://matrix.casual-heroes.com/_matrix/client/v1/media/download/{server}/{media_id}"
-    try:
-        req = urllib.request.Request(url, headers={'Authorization': f'Bearer {token}'})
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            content_type = resp.headers.get('Content-Type', 'application/octet-stream')
-            body = resp.read()
-    except urllib.error.HTTPError as e:
-        return HttpResponse(status=e.code)
-    except Exception:
-        return HttpResponse(status=502)
-
-    response = HttpResponse(body, content_type=content_type)
-    response['Content-Disposition'] = f'inline; filename="{filename}"'
-    response['Cache-Control'] = 'public, max-age=86400'
-    return response
-
-    return JsonResponse({'ok': True})

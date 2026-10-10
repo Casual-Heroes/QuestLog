@@ -52,6 +52,9 @@
         <p class="text-[10px] font-black uppercase tracking-[0.16em] text-cyan-400">Automatic MELD scene sync</p>
         <h2 class="mt-1 text-xl font-black text-white">Lock actions to the scene on air</h2>
         <p class="mt-2 max-w-3xl text-xs leading-relaxed text-gray-400">Enable <strong class="text-gray-200">Settings → Advanced → Allow remote connections</strong> in MELD. Add each URL as a tiny browser layer in its matching scene. The bridge reads MELD’s local current-scene state and can only activate its assigned QuestLog mode. Keep MELD’s WebSocket on localhost; do not expose port 13376 to your network.</p>
+        <label class="mt-3 block text-[10px] font-black uppercase tracking-wider text-gray-500" for="meld-command-ingest-token">Private command-ingest token</label>
+        <div class="mt-1 flex gap-2"><input id="meld-command-ingest-token" readonly value="{{ command_ingest_token }}" class="min-w-0 flex-1 rounded-lg border border-neutral-800 bg-black/40 px-3 py-2 font-mono text-[9px] text-gray-500"><button type="button" data-copy-chaos="meld-command-ingest-token" class="rounded-lg border border-cyan-500/30 px-3 text-[10px] font-black text-cyan-200">Copy token</button></div>
+        <p class="mt-1 text-[10px] text-gray-600">Set this as <code>ingestToken</code> in the private Meld adapter config. Rotating scene links revokes it.</p>
       </div>
       <button id="rotate-scene-bridge-key" type="button" class="shrink-0 rounded-xl border border-neutral-700 px-4 py-2.5 text-xs font-black text-gray-300 hover:bg-neutral-800">Rotate bridge links</button>
     </div>

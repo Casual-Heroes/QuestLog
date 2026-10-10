@@ -88,7 +88,6 @@ if IS_NON_PRODUCTION:
         'DISCORD_BOT_API_TOKEN',
         'WARDEN_BOT_API_TOKEN',
         'FLUXER_BOT_TOKEN',
-        'MATRIX_ACCESS_TOKEN',
         'STRIPE_SECRET_KEY',
         'STRIPE_WEBHOOK_SECRET',
         'GAME_SUGGESTION_WEBHOOK',
@@ -98,8 +97,6 @@ if IS_NON_PRODUCTION:
         'DISCORD_CLIENT_SECRET',
         'FLUXER_CLIENT_ID',
         'FLUXER_CLIENT_SECRET',
-        'MATRIX_OIDC_CLIENT_ID',
-        'MATRIX_OIDC_CLIENT_SECRET',
         'TWITCH_CLIENT_ID',
         'TWITCH_CLIENT_SECRET',
         'TWITCH_EVENTSUB_SECRET',
@@ -123,13 +120,6 @@ DEBUG = False
 # setting PUBLIC_ESO_ENABLED=true restores the existing routes and APIs.
 PUBLIC_ESO_ENABLED = os.getenv(
     'PUBLIC_ESO_ENABLED', 'false'
-).strip().lower() in {'1', 'true', 'yes', 'on'}
-
-# The Matrix-backed QuestChat identity was experimental and is now archived.
-# Preserve its tables and implementation so it can be recovered deliberately,
-# but keep every public page, API, and account-link flow unavailable by default.
-PUBLIC_MATRIX_ENABLED = os.getenv(
-    'PUBLIC_MATRIX_ENABLED', 'false'
 ).strip().lower() in {'1', 'true', 'yes', 'on'}
 
 # Creating a public community is a stewardship unlock, not a first-session
@@ -285,7 +275,9 @@ DATABASES = {
     'warden': {
         'ENGINE': 'django.db.backends.mysql',
         'NAME': os.getenv('WARDEN_DB_NAME', 'warden_db'),
-        'USER': os.getenv('WARDEN_DB_USER', 'root'),
+        # Never silently elevate to the MySQL superuser when deployment
+        # configuration is incomplete.
+        'USER': os.getenv('WARDEN_DB_USER', 'warden'),
         'PASSWORD': _WARDEN_DB_PASSWORD,
         'HOST': os.getenv('WARDEN_DB_HOST', 'localhost'),
         'PORT': os.getenv('WARDEN_DB_PORT', '3306'),
@@ -294,6 +286,11 @@ DATABASES = {
         },
     }
 }
+
+if str(DATABASES['warden']['USER']).strip().casefold() == 'root':
+    raise ImproperlyConfigured(
+        "WARDEN_DB_USER must be a least-privilege application account, never root."
+    )
 
 if IS_NON_PRODUCTION:
     for _alias, _config in DATABASES.items():
@@ -306,14 +303,6 @@ if IS_NON_PRODUCTION:
                 f"Refusing to start {QUESTLOG_ENVIRONMENT}: database "
                 f"{_alias!r} must contain dev, test, or staging in its name."
             )
-
-# =============================================================================
-# MATRIX OIDC (Primary Auth  -  via MAS at sso.casual-heroes.com)
-# =============================================================================
-MATRIX_OIDC_AUTHORITY    = os.getenv('MATRIX_OIDC_AUTHORITY', f'https://sso.{BASE_DOMAIN}')
-MATRIX_OIDC_CLIENT_ID    = os.getenv('MATRIX_OIDC_CLIENT_ID', '')
-MATRIX_OIDC_CLIENT_SECRET= os.getenv('MATRIX_OIDC_CLIENT_SECRET', '')
-MATRIX_OIDC_REDIRECT_URI = os.getenv('MATRIX_OIDC_REDIRECT_URI', f'https://{BASE_DOMAIN}/ql/auth/matrix/callback/')
 
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/ql/'
@@ -401,22 +390,17 @@ if not DEBUG:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
 
-# Rate limiting  -  Cloudflare sits in front, so the real client IP is the
-# first entry in X-Forwarded-For. Cloudflare's CF-Connecting-IP is also
-# available but not always present in test environments.
+# Nginx validates Cloudflare source ranges and rewrites REMOTE_ADDR. Client
+# forwarding headers are untrusted input and must never select a rate-limit key.
 def get_client_ip(group, request):
-    x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-    if x_forwarded_for:
-        return x_forwarded_for.split(',')[0].strip()
-    return request.META.get('REMOTE_ADDR', '')
+    return (
+        request.META.get('HTTP_X_QUESTLOG_CLIENT_IP')
+        or request.META.get('REMOTE_ADDR', '')
+    )
 
 RATELIMIT_KEY = get_client_ip
-# Callable fallback: CF-Connecting-IP → X-Forwarded-For → REMOTE_ADDR
-# Using a string header here would crash if the Cloudflare header is absent.
 RATELIMIT_IP_META_KEY = lambda r: (
-    r.META.get('HTTP_CF_CONNECTING_IP') or
-    (r.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()) or
-    r.META.get('REMOTE_ADDR', '')
+    r.META.get('HTTP_X_QUESTLOG_CLIENT_IP') or r.META.get('REMOTE_ADDR', '')
 )
 
 # Logging Configuration
@@ -582,15 +566,6 @@ DISCORD_CLIENT_SECRET      = os.getenv('DISCORD_CLIENT_SECRET', '')
 DISCORD_REDIRECT_URI_QL        = os.getenv('DISCORD_REDIRECT_URI_QL',        f'https://{BASE_DOMAIN}/ql/auth/discord/link/callback/')
 DISCORD_REDIRECT_URI_DASHBOARD = os.getenv('DISCORD_REDIRECT_URI_DASHBOARD', f'https://{BASE_DOMAIN}/ql/auth/discord/dashboard/callback/')
 
-# Matrix / MAS OAuth (account linking for QuestLog web)
-# ============================================================================
-MAS_CLIENT_ID       = os.getenv('MAS_CLIENT_ID', '')
-MAS_CLIENT_SECRET   = os.getenv('MAS_CLIENT_SECRET', '')
-MAS_REDIRECT_URI    = os.getenv('MAS_REDIRECT_URI', f'https://{BASE_DOMAIN}/ql/auth/matrix/callback/')
-MAS_ISSUER          = os.getenv('MAS_ISSUER', 'https://sso.casual-heroes.com')
-# Internal URL bypasses Cloudflare for server-to-server token/userinfo calls
-MAS_INTERNAL_URL    = os.getenv('MAS_INTERNAL_URL', 'http://localhost:8181')
-
 # Fluxer (account linking for QuestLog web)
 # ============================================================================
 FLUXER_CLIENT_ID           = os.getenv('FLUXER_CLIENT_ID', '')
@@ -652,7 +627,6 @@ if not BOT_INTERNAL_SECRET:
         "BOT_INTERNAL_SECRET is not set. Set it in /etc/casual-heroes/secrets.env."
     )
 FLUXER_BOT_TOKEN   = os.getenv('FLUXER_BOT_TOKEN', '')
-MATRIX_ACCESS_TOKEN = os.getenv('MATRIX_ACCESS_TOKEN', '')
 
 # Early access gate  -  set EARLY_ACCESS_ENABLED=1 in secrets.env to require invite codes at registration
 EARLY_ACCESS_ENABLED = os.getenv('EARLY_ACCESS_ENABLED', '') in ('1', 'true', 'yes', 'True')

@@ -18,7 +18,6 @@ _GROUPS = (
             ("follow", "Follow another member", "Each member can reward this only once."),
             ("share", "Share another member's post", "Your own posts do not qualify."),
             ("invite", "Invite a new member", "Awarded after the invited member verifies their account."),
-            ("qc_chat", "Participate in QuestChat", "Active chat can award XP once per 60-second cooldown."),
         ),
     ),
     (

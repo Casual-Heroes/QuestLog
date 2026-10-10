@@ -346,14 +346,14 @@ Go to **Dashboard > Flairs** to create server-specific flairs. Set a name, emoji
 
 ## Chat Bridge
 
-Relay messages between your Fluxer server and Discord or Matrix channels in real time.
+Relay messages between your Fluxer server and Discord channels in real time.
 
 ### Setup
 
 1. Go to **Dashboard > Bridge**
 2. Add a bridge configuration
 3. Select the Fluxer channel on your end
-4. The other side (Discord/Matrix) is set up by the respective bot
+4. The Discord side is set up by the Discord bot
 
 ### What Gets Relayed
 
@@ -369,7 +369,6 @@ Bridged messages appear prefixed with the platform source:
 
 - `**[D] Username:** message` - from Discord
 - `**[F] Username:** message` - from Fluxer
-- `**[M] Username:** message` - from Matrix
 
 The bridge will never relay its own messages to prevent loops.
 

@@ -2828,7 +2828,7 @@ def bot_fluxer(request):
         {'icon': '🔴', 'title': 'Live Alerts', 'desc': 'Post to a channel when a streamer goes live on Twitch, YouTube, or Kick. Per-streamer message templates.'},
         {'icon': '🎭', 'title': 'Welcome Messages', 'desc': 'Greet new members with a fully customizable welcome message. Supports user mention, avatar, join count, and server name variables.'},
         {'icon': '🏅', 'title': 'Flairs & Ranks', 'desc': 'Members earn flairs and rank titles as they level up. Synced with the QuestLog site flair shop.'},
-        {'icon': '🔗', 'title': 'Bridge', 'desc': 'Relay messages between Fluxer, Discord, and Matrix channels. One conversation, all platforms.'},
+        {'icon': '🔗', 'title': 'Bridge', 'desc': 'Relay messages between Fluxer and Discord channels. One conversation, both platforms.'},
         {'icon': '🖥️', 'title': 'Web Dashboard', 'desc': 'Every feature has a matching web UI at casual-heroes.com. Configure everything from the browser without slash commands.'},
         {'icon': '🌐', 'title': 'QuestLog Network', 'desc': 'Approve your server to the QuestLog Network. Members\' Fluxer XP flows into their unified QuestLog profile alongside Discord activity.'},
         {'icon': '📊', 'title': 'Member Stats', 'desc': 'Track message counts, voice minutes, reactions, and XP per member. Full leaderboard visible in the web dashboard.'},
@@ -2870,7 +2870,7 @@ def bot_fluxer(request):
         {'icon': '🔴', 'title': 'Live Alerts', 'desc': 'Post to a channel when a streamer goes live on Twitch, YouTube, or Kick. Per-streamer message templates.'},
         {'icon': '🎭', 'title': 'Welcome Messages', 'desc': 'Greet new members with a fully customizable welcome message. Supports user mention, avatar, join count, and server name variables.'},
         {'icon': '🏅', 'title': 'Flairs & Ranks', 'desc': 'Members earn flairs and rank titles as they level up. Synced with the QuestLog site flair shop.'},
-        {'icon': '🔗', 'title': 'Bridge', 'desc': 'Relay messages between Fluxer, Discord, and Matrix channels. One conversation, all platforms.'},
+        {'icon': '🔗', 'title': 'Bridge', 'desc': 'Relay messages between Fluxer and Discord channels. One conversation, both platforms.'},
         {'icon': '🖥️', 'title': 'Web Dashboard', 'desc': 'Every feature has a matching web UI at casual-heroes.com. Configure everything from the browser without slash commands.'},
         {'icon': '🌐', 'title': 'QuestLog Network', 'desc': 'Approve your server to the QuestLog Network. Members\' Fluxer XP flows into their unified QuestLog profile alongside Discord activity.'},
         {'icon': '📊', 'title': 'Member Stats', 'desc': 'Track message counts, voice minutes, reactions, and XP per member. Full leaderboard visible in the web dashboard.'},
@@ -2879,54 +2879,6 @@ def bot_fluxer(request):
     invite_url = 'https://web.fluxer.app/oauth2/authorize?client_id=1478501650237887115&scope=bot&permissions=6756638430588119'
     from app.questlog_web.helpers import get_web_user as _get_web_user
     return render(request, 'bot_fluxer.html', {'features': features, 'invite_url': invite_url, 'web_user': _get_web_user(request)})
-
-def questchat(request):
-    from app.questlog_web.helpers import get_web_user as _get_web_user
-    return render(request, 'questchat.html', {'web_user': _get_web_user(request)})
-
-def self_host(request):
-    import markdown
-    import bleach
-    import os
-
-    md_path = os.path.join(os.path.dirname(__file__), 'docs', 'selfhost.md')
-    with open(md_path, 'r', encoding='utf-8') as f:
-        content = f.read()
-
-    md = markdown.Markdown(extensions=['tables', 'fenced_code', 'toc'])
-    html_content = md.convert(content)
-    toc = md.toc
-
-    # Sanitize rendered HTML - allow standard markdown output tags only.
-    # Headings must keep their id attributes - the TOC extension generates
-    # id="slug" on every heading and the sidebar TOC links href="#slug" to them.
-    _ALLOWED_TAGS = [
-        'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-        'p', 'br', 'hr',
-        'ul', 'ol', 'li',
-        'strong', 'em', 'b', 'i', 'code', 'pre', 'blockquote',
-        'a', 'img',
-        'table', 'thead', 'tbody', 'tr', 'th', 'td',
-        'div', 'span',
-    ]
-    _heading_tags = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']
-    _ALLOWED_ATTRS = {
-        **{h: ['id'] for h in _heading_tags},   # TOC anchor targets
-        'a': ['href', 'title', 'rel'],
-        'img': ['src', 'alt', 'title', 'width', 'height'],
-        'th': ['align'], 'td': ['align'],
-        'code': ['class'],  # syntax highlight class
-        'div': ['class', 'id'],
-        'span': ['class'],
-        'li': ['class'],
-    }
-    html_content = bleach.clean(html_content, tags=_ALLOWED_TAGS, attributes=_ALLOWED_ATTRS, strip=True)
-    toc = bleach.clean(toc, tags=['a', 'ul', 'li', 'div'], attributes={'a': ['href'], 'div': ['class'], 'li': ['class']}, strip=True)
-
-    return render(request, 'selfhost.html', {
-        'content': html_content,
-        'toc': toc,
-    })
 
 def _render_md_doc(request, md_filename, template, extra_ctx=None):
     """Shared helper: load a markdown file from app/docs/, render it, return response."""
@@ -8593,7 +8545,6 @@ def guild_bridge(request, guild_id):
 
     guild_record = None
     fluxer_guilds_json = '[]'
-    matrix_spaces_json = '[]'
     try:
         import json as _json
         with get_db_session() as db:
@@ -8629,7 +8580,6 @@ def guild_bridge(request, guild_id):
         'is_admin': True,
         'active_page': 'bridge',
         'fluxer_guilds_json': fluxer_guilds_json,
-        'matrix_spaces_json': matrix_spaces_json,
         'user_network_status': _get_guild_network_status(guild_id),
     })
 
@@ -8667,12 +8617,8 @@ def _discord_bridge_dict(b):
         'discord_channel_id': b.discord_channel_id or '',
         'fluxer_guild_id': b.fluxer_guild_id or '',
         'fluxer_channel_id': b.fluxer_channel_id or '',
-        'matrix_space_id': (b.matrix_space_id or '') if settings.PUBLIC_MATRIX_ENABLED else '',
-        'matrix_room_id': (b.matrix_room_id or '') if settings.PUBLIC_MATRIX_ENABLED else '',
         'relay_discord_to_fluxer': bool(b.relay_discord_to_fluxer),
         'relay_fluxer_to_discord': bool(b.relay_fluxer_to_discord),
-        'relay_matrix_outbound': settings.PUBLIC_MATRIX_ENABLED and bool(getattr(b, 'relay_matrix_outbound', 1)),
-        'relay_matrix_inbound': settings.PUBLIC_MATRIX_ENABLED and bool(getattr(b, 'relay_matrix_inbound', 1)),
         'max_msg_len': b.max_msg_len,
         'enabled': bool(b.enabled),
         'created_at': b.created_at,
@@ -8707,8 +8653,6 @@ def api_discord_guild_bridges(request, guild_id):
     discord_channel_id = str(data.get('discord_channel_id', '') or '').strip()[:20]
     fluxer_guild_id = str(data.get('fluxer_guild_id', '') or '').strip()[:20]
     fluxer_channel_id = str(data.get('fluxer_channel_id', '') or '').strip()[:20]
-    matrix_space_id = ''
-    matrix_room_id = ''
 
     if not discord_channel_id:
         return JsonResponse({'error': 'discord_channel_id is required'}, status=400)
@@ -8722,12 +8666,8 @@ def api_discord_guild_bridges(request, guild_id):
             discord_channel_id=discord_channel_id,
             fluxer_guild_id=fluxer_guild_id or None,
             fluxer_channel_id=fluxer_channel_id or None,
-            matrix_space_id=matrix_space_id or None,
-            matrix_room_id=matrix_room_id or None,
             relay_discord_to_fluxer=1 if data.get('relay_discord_to_fluxer', True) else 0,
             relay_fluxer_to_discord=1 if data.get('relay_fluxer_to_discord', True) else 0,
-            relay_matrix_outbound=0,
-            relay_matrix_inbound=0,
             max_msg_len=max(50, min(2000, int(data.get('max_msg_len', 1000) or 1000))),
             enabled=1,
             created_at=now,
@@ -8788,14 +8728,6 @@ def api_discord_guild_bridge_detail(request, guild_id, bridge_id):
             bridge.fluxer_guild_id = str(data['fluxer_guild_id'] or '')[:20] or None
         if 'fluxer_channel_id' in data:
             bridge.fluxer_channel_id = str(data['fluxer_channel_id'] or '')[:20] or None
-        if settings.PUBLIC_MATRIX_ENABLED and 'matrix_space_id' in data:
-            bridge.matrix_space_id = str(data['matrix_space_id'] or '')[:255] or None
-        if settings.PUBLIC_MATRIX_ENABLED and 'matrix_room_id' in data:
-            bridge.matrix_room_id = str(data['matrix_room_id'] or '')[:255] or None
-        if settings.PUBLIC_MATRIX_ENABLED and 'relay_matrix_outbound' in data:
-            bridge.relay_matrix_outbound = 1 if data['relay_matrix_outbound'] else 0
-        if settings.PUBLIC_MATRIX_ENABLED and 'relay_matrix_inbound' in data:
-            bridge.relay_matrix_inbound = 1 if data['relay_matrix_inbound'] else 0
         db.commit()
         db.refresh(bridge)
         return JsonResponse({'success': True, 'bridge': _discord_bridge_dict(bridge)})

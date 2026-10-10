@@ -205,7 +205,6 @@ class CommunityRegressionTests(SimpleTestCase):
         resolver_end = self.helpers.index('if _pc_row:', resolver_start)
         resolver = self.helpers[resolver_start:resolver_end]
         self.assertIn('WHERE id = :id AND is_active = 1', resolver)
-        self.assertIn("platform <> 'matrix'", resolver)
         self.assertNotIn('JOIN web_communities c2', resolver)
 
     def test_legacy_page_explains_the_community_creation_unlock(self):

@@ -195,7 +195,7 @@ def _staging_demo_status():
 
 
 @require_GET
-@ratelimit(key='header:cf-connecting-ip', rate='120/m', block=True)
+@ratelimit(key='ip', rate='120/m', block=True)
 def api_stream_panel_data(request):
     """Public Twitch panel data, scoped to a linked channel and public run."""
     channel_id = (request.GET.get('channel_id') or '').strip()[:50]

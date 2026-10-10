@@ -37,7 +37,11 @@ def _mirror_cover_url(remote_url):
         ext = os.path.splitext(parsed.path)[1].lower() or '.jpg'
         if ext not in ('.jpg', '.jpeg', '.png', '.webp'):
             ext = '.jpg'
-        fname = hashlib.sha1(remote_url.encode()).hexdigest()[:16] + ext
+        # This digest only creates a stable cache filename; it is not a
+        # signature, credential, or integrity boundary.
+        fname = hashlib.sha1(
+            remote_url.encode(), usedforsecurity=False,
+        ).hexdigest()[:16] + ext
         local_path = os.path.join(_INDIE_COVER_DIR, fname)
         if os.path.exists(local_path):
             return f'/media/uploads/indie/{fname}'

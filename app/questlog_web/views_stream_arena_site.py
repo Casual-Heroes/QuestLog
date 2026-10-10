@@ -66,7 +66,7 @@ from .stream_arena_chaos import (
     record_chaos_event,
     reset_chaos_meter,
 )
-from .stream_arena_scene import build_scene_bridge_token
+from .stream_arena_scene import build_command_ingest_token, build_scene_bridge_token
 
 
 STARTER_ITEMS = (
@@ -727,7 +727,11 @@ def stream_arena_control(request):
         for key, definition in ARENA_EVENT_CATALOG.items()
     ]
     scene_bridge_urls = {}
+    command_ingest_token = ""
     if session:
+        command_ingest_token = build_command_ingest_token(
+            session["public_id"], session["scene_key_version"],
+        )
         for mode, scene_name in (("souls", "Souls Live"), ("horror", "Horror Live")):
             token = build_scene_bridge_token(
                 session["public_id"], mode, session["scene_key_version"],
@@ -752,6 +756,7 @@ def stream_arena_control(request):
         "arena_analytics": analytics,
         "broadcaster_feedback": broadcaster_feedback,
         "scene_bridge_urls": scene_bridge_urls,
+        "command_ingest_token": command_ingest_token,
         "questlink_actions": questlink_actions,
         "questlink_action_list": list(questlink_actions.values()),
         "horror_action_list": [

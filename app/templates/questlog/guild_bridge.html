@@ -91,31 +91,6 @@
         </div>
       </div>
 
-      <!-- Matrix -->
-      <div class="hidden" aria-hidden="true">
-        <p class="text-xs font-semibold text-cyan-400 uppercase mb-2"><span class="font-mono text-[11px]">[M]</span> Matrix (optional)</p>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-xs text-gray-500 mb-1">Space</label>
-            <div id="matrixSpaceSelect"></div>
-          </div>
-          <div>
-            <label class="block text-xs text-gray-500 mb-1">Room</label>
-            <div id="matrixRoomSelect"></div>
-          </div>
-        </div>
-        <div class="mt-2 space-y-1">
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input id="relayMout" type="checkbox" checked class="rounded border-neutral-600 bg-neutral-700 text-cyan-500">
-            <span class="text-xs text-gray-400"><i class="fas fa-arrow-right text-cyan-500 mr-1"></i>Matrix to Discord/Fluxer</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input id="relayMin" type="checkbox" checked class="rounded border-neutral-600 bg-neutral-700 text-cyan-500">
-            <span class="text-xs text-gray-400"><i class="fas fa-arrow-left text-cyan-400 mr-1"></i>Discord/Fluxer to Matrix</span>
-          </label>
-        </div>
-      </div>
-
       <div class="bg-neutral-800 rounded-lg p-3 space-y-2">
         <p class="text-xs text-gray-500 uppercase font-semibold mb-2">Relay Direction (Discord/Fluxer)</p>
         <label class="flex items-center gap-2 cursor-pointer">
@@ -150,13 +125,10 @@
 const GUILD_ID = '{{ guild.id }}';
 const BRIDGES_API = '/api/discord/' + GUILD_ID + '/bridges/';
 const FLUXER_GUILDS = JSON.parse('{{ fluxer_guilds_json|escapejs }}');
-const MATRIX_SPACES = JSON.parse('{{ matrix_spaces_json|escapejs }}');
 
 let discordChannelSelect = null;
 let fluxerGuildSelect = null;
 let fluxerChannelSelect = null;
-let matrixSpaceSelect = null;
-let matrixRoomSelect = null;
 let bridgesMap = {};
 
 // --- Helpers ---
@@ -165,13 +137,6 @@ function _fluxerChannelItems(guildId) {
   const g = FLUXER_GUILDS.find(x => x.id === guildId);
   if (!g || !g.channels || !g.channels.length) return [{ value: '', label: '-- No channels found --' }];
   return [{ value: '', label: '-- Select channel --' }].concat(g.channels.map(c => ({ value: c.value, label: '#' + c.label })));
-}
-
-function _matrixRoomItems(spaceId) {
-  if (!spaceId) return [{ value: '', label: '-- Select space first --' }];
-  const s = MATRIX_SPACES.find(x => x.id === spaceId);
-  if (!s || !s.channels || !s.channels.length) return [{ value: '', label: '-- No rooms found --' }];
-  return [{ value: '', label: '-- Select room --' }].concat(s.channels.map(r => ({ value: r.value, label: r.label })));
 }
 
 // --- Init selects ---
@@ -212,26 +177,6 @@ function initSelects() {
     selected: '', color: 'purple'
   });
 
-  // Matrix space
-  const spaceItems = [{ value: '', label: '-- None --' }].concat(
-    MATRIX_SPACES.map(s => ({ value: s.id, label: s.name || s.id }))
-  );
-  matrixSpaceSelect = createCustomSelect({
-    container: '#matrixSpaceSelect', name: 'matrix_space_id', id: 'matrix_space_id',
-    placeholder: 'Select space...', items: spaceItems, selected: '', color: 'cyan',
-    onSelect: function(val) {
-      if (matrixRoomSelect) matrixRoomSelect.destroy();
-      matrixRoomSelect = createCustomSelect({
-        container: '#matrixRoomSelect', name: 'matrix_room_id', id: 'matrix_room_id',
-        placeholder: 'Select room...', items: _matrixRoomItems(val), selected: '', color: 'cyan'
-      });
-    }
-  });
-  matrixRoomSelect = createCustomSelect({
-    container: '#matrixRoomSelect', name: 'matrix_room_id', id: 'matrix_room_id',
-    placeholder: 'Select room...', items: [{ value: '', label: '-- Select space first --' }],
-    selected: '', color: 'cyan'
-  });
 }
 
 function _resetFluxerPicker(guildId, channelId) {
@@ -254,29 +199,6 @@ function _resetFluxerPicker(guildId, channelId) {
   fluxerChannelSelect = createCustomSelect({
     container: '#fluxerChannelSelect', name: 'fluxer_channel_id', id: 'fluxer_channel_id',
     placeholder: 'Select channel...', items: _fluxerChannelItems(guildId), selected: channelId || '', color: 'purple'
-  });
-}
-
-function _resetMatrixPicker(spaceId, roomId) {
-  const spaceItems = [{ value: '', label: '-- None --' }].concat(
-    MATRIX_SPACES.map(s => ({ value: s.id, label: s.name || s.id }))
-  );
-  if (matrixSpaceSelect) matrixSpaceSelect.destroy();
-  matrixSpaceSelect = createCustomSelect({
-    container: '#matrixSpaceSelect', name: 'matrix_space_id', id: 'matrix_space_id',
-    placeholder: 'Select space...', items: spaceItems, selected: spaceId || '', color: 'cyan',
-    onSelect: function(val) {
-      if (matrixRoomSelect) matrixRoomSelect.destroy();
-      matrixRoomSelect = createCustomSelect({
-        container: '#matrixRoomSelect', name: 'matrix_room_id', id: 'matrix_room_id',
-        placeholder: 'Select room...', items: _matrixRoomItems(val), selected: '', color: 'cyan'
-      });
-    }
-  });
-  if (matrixRoomSelect) matrixRoomSelect.destroy();
-  matrixRoomSelect = createCustomSelect({
-    container: '#matrixRoomSelect', name: 'matrix_room_id', id: 'matrix_room_id',
-    placeholder: 'Select room...', items: _matrixRoomItems(spaceId), selected: roomId || '', color: 'cyan'
   });
 }
 
@@ -355,13 +277,10 @@ function openCreateModal() {
   document.getElementById('discordChannelId').value = '';
   document.getElementById('relayDtoF').checked = true;
   document.getElementById('relayFtoD').checked = true;
-  document.getElementById('relayMout').checked = true;
-  document.getElementById('relayMin').checked = true;
   document.getElementById('maxMsgLen').value = 1000;
   document.getElementById('formError').classList.add('hidden');
   if (discordChannelSelect) discordChannelSelect.setValue('');
   _resetFluxerPicker('', '');
-  _resetMatrixPicker('', '');
   document.getElementById('modalTitle').innerHTML = '<i class="fas fa-plus text-purple-400 mr-2"></i>New Bridge';
   document.getElementById('bridgeModal').classList.remove('hidden');
   document.getElementById('bridgeModal').classList.add('flex');
@@ -375,13 +294,10 @@ function openEditModal(id) {
   document.getElementById('discordChannelId').value = b.discord_channel_id || '';
   document.getElementById('relayDtoF').checked = !!b.relay_discord_to_fluxer;
   document.getElementById('relayFtoD').checked = !!b.relay_fluxer_to_discord;
-  document.getElementById('relayMout').checked = b.relay_matrix_outbound !== false;
-  document.getElementById('relayMin').checked = b.relay_matrix_inbound !== false;
   document.getElementById('maxMsgLen').value = b.max_msg_len || 1000;
   document.getElementById('formError').classList.add('hidden');
   if (discordChannelSelect) discordChannelSelect.setValue(b.discord_channel_id || '');
   _resetFluxerPicker(b.fluxer_guild_id || '', b.fluxer_channel_id || '');
-  _resetMatrixPicker(b.matrix_space_id || '', b.matrix_room_id || '');
   document.getElementById('modalTitle').innerHTML = '<i class="fas fa-edit text-purple-400 mr-2"></i>Edit Bridge';
   document.getElementById('bridgeModal').classList.remove('hidden');
   document.getElementById('bridgeModal').classList.add('flex');
@@ -402,8 +318,6 @@ async function saveBridge(e) {
                             document.getElementById('discordChannelId').value.trim();
   const fluxerGuildId = fluxerGuildSelect ? fluxerGuildSelect.getValue() : '';
   const fluxerChannelId = fluxerChannelSelect ? fluxerChannelSelect.getValue() : '';
-  const matrixSpaceId = matrixSpaceSelect ? matrixSpaceSelect.getValue() : '';
-  const matrixRoomId = matrixRoomSelect ? matrixRoomSelect.getValue() : '';
 
   if (!discordChannelId) {
     errEl.textContent = 'Discord Channel ID is required.';
@@ -416,12 +330,8 @@ async function saveBridge(e) {
     discord_channel_id: discordChannelId,
     fluxer_guild_id: fluxerGuildId,
     fluxer_channel_id: fluxerChannelId,
-    matrix_space_id: matrixSpaceId,
-    matrix_room_id: matrixRoomId,
     relay_discord_to_fluxer: document.getElementById('relayDtoF').checked,
     relay_fluxer_to_discord: document.getElementById('relayFtoD').checked,
-    relay_matrix_outbound: document.getElementById('relayMout').checked,
-    relay_matrix_inbound: document.getElementById('relayMin').checked,
     max_msg_len: parseInt(document.getElementById('maxMsgLen').value || '1000'),
   };
 

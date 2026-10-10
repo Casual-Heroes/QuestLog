@@ -504,6 +504,10 @@ async function openEditModal(communityId) {
   document.getElementById('editLfgDeliveryFluxerWebhook').value = c.lfg_fluxer_webhook_url || '';
   document.getElementById('editEventDeliveryDiscordWebhook').value = c.event_discord_webhook_url || c.discord_webhook_url || '';
   document.getElementById('editEventDeliveryFluxerWebhook').value = c.event_fluxer_webhook_url || c.fluxer_webhook_url || '';
+  document.getElementById('editLfgDeliveryDiscordWebhook').placeholder = c.lfg_discord_webhook_configured ? 'Configured - enter a new URL to replace' : '';
+  document.getElementById('editLfgDeliveryFluxerWebhook').placeholder = c.lfg_fluxer_webhook_configured ? 'Configured - enter a new URL to replace' : '';
+  document.getElementById('editEventDeliveryDiscordWebhook').placeholder = c.event_discord_webhook_configured ? 'Configured - enter a new URL to replace' : '';
+  document.getElementById('editEventDeliveryFluxerWebhook').placeholder = c.event_fluxer_webhook_configured ? 'Configured - enter a new URL to replace' : '';
   const nativeEventNote = document.getElementById('editNativeDiscordEventNote');
   nativeEventNote.textContent = c.discord_native_events_available
     ? 'QuestLog can also add scheduled activities to this server’s Discord Events panel.'

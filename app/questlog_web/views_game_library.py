@@ -781,7 +781,6 @@ def api_library_game_communities(request):
             WebCommunity.allow_discovery == True,
             WebCommunity.is_active == True,
             WebCommunity.is_banned == False,
-            WebCommunity.platform != PlatformType.MATRIX,
             WebCommunity.games != None,
             WebCommunity.games != '[]',
         ).all()

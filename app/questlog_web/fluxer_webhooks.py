@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from sqlalchemy import text
 from app.db import get_db_session
 from app.questlog_web.models import WebFluxerWebhookConfig, WebSiteConfig
+from app.questlog_web.lfg_delivery import read_webhook_secret
 
 logger = logging.getLogger(__name__)
 
@@ -821,10 +822,11 @@ def notify_new_member(username: str, profile_url: str):
                 })
 
             # Discord webhook broadcast
-            if cfg.discord_webhook_url:
+            webhook_url = read_webhook_secret(cfg.discord_webhook_url)
+            if webhook_url:
                 try:
                     _req.post(
-                        cfg.discord_webhook_url,
+                        webhook_url,
                         json={'embeds': [{
                             'title': embed_data['title'],
                             'description': embed_data['description'],
@@ -1049,7 +1051,9 @@ def _send_post_discord_webhook(username: str, game: str, content: str, post_url:
             ).first()
             if not cfg or not cfg.discord_webhook_url:
                 return
-            webhook_url = cfg.discord_webhook_url
+            webhook_url = read_webhook_secret(cfg.discord_webhook_url)
+            if not webhook_url:
+                return
             existing_msg_id = None
             if post_id:
                 row = db.execute(text(
@@ -1132,7 +1136,9 @@ def notify_new_comment_discord(username: str, post_author: str, comment: str, po
             ).first()
             if not cfg or not cfg.discord_webhook_url:
                 return
-            webhook_url = cfg.discord_webhook_url
+            webhook_url = read_webhook_secret(cfg.discord_webhook_url)
+            if not webhook_url:
+                return
 
         preview = comment[:200] + "..." if len(comment) > 200 else comment
         embed = {
@@ -1252,8 +1258,9 @@ def notify_new_job_guide(job_name: str, author: str, title: str, guide_url: str)
 
             # Discord - WardenBot picks up discord_pending_broadcasts
             # action=direct posts straight to channel without creating a thread
-            if cfg.discord_webhook_url:
-                _fire_discord_guide_webhook(cfg.discord_webhook_url, embed_data)
+            webhook_url = read_webhook_secret(cfg.discord_webhook_url)
+            if webhook_url:
+                _fire_discord_guide_webhook(webhook_url, embed_data)
 
             db.commit()
     except Exception as e:

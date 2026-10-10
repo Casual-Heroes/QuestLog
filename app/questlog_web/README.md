@@ -24,7 +24,7 @@ This is the public module extracted from the [Casual Heroes](https://casual-hero
 ### Communities (Discovery Network)
 - Create and join gaming communities
 - Admin approval workflow for new communities
-- Community directory with tags and platform types (Matrix, TeamSpeak, Discord, Mumble, Guilded, and more)
+- Community directory with tags and platform types (Discord, Fluxer, Stoat, Root, and more)
 
 ### XP + Flair + Level System
 - XP awarded for posts, comments, likes, follows, profile updates, and more

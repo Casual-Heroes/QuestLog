@@ -32,6 +32,7 @@ from .legacy_rewards import (
     earned_legacy_milestone_rewards,
 )
 from app.db import get_db_session
+from app.trusted_client_ip import trusted_client_ip
 
 logger = logging.getLogger(__name__)
 
@@ -109,14 +110,7 @@ def safe_redirect_url(next_url, default='/discover/'):
 
 
 def get_client_ip(request):
-    # Prefer CF-Connecting-IP (set by Cloudflare, not spoofable when behind CF)
-    cf_ip = request.META.get('HTTP_CF_CONNECTING_IP', '').strip()
-    if cf_ip:
-        return cf_ip
-    x_forwarded = request.META.get('HTTP_X_FORWARDED_FOR')
-    if x_forwarded:
-        return x_forwarded.split(',')[0].strip()
-    return request.META.get('REMOTE_ADDR', '0.0.0.0')
+    return trusted_client_ip(request, '0.0.0.0')
 
 
 def _hash_ip(ip_address):
@@ -752,92 +746,6 @@ def discord_guild_required(view_func):
     return wrapper
 
 
-def matrix_space_required(view_func):
-    """
-    Matrix bot dashboard access guard. Requires login plus one of:
-    - Django superuser (site admins always allowed), OR
-    - The user's matrix_id matches the space's owner_matrix_id in WebMatrixSpaceSettings, OR
-    - The user's matrix_id appears in the space's admin_matrix_ids JSON list.
-    If no space_id kwarg, falls back to superuser-only (for the space list page).
-    Returns JSON 403 for API requests (Accept: application/json).
-    """
-    @wraps(view_func)
-    def wrapper(request, *args, **kwargs):
-        from .models import WebMatrixSpaceSettings
-        import urllib.parse as _urlparse
-
-        # URL-decode space_id so DB lookups work regardless of whether the URL
-        # arrived encoded (%21room%3Aserver) or plain (!room:server).
-        if 'space_id' in kwargs:
-            kwargs['space_id'] = _urlparse.unquote(kwargs['space_id'])
-
-        web_user = get_web_user(request)
-        is_json = 'application/json' in request.headers.get('Accept', '')
-
-        if not web_user:
-            if is_json:
-                return JsonResponse({'error': 'Authentication required'}, status=401)
-            login_url = reverse('questlog_web_login')
-            return redirect(f'{login_url}?next={quote(request.get_full_path())}')
-
-        if web_user.is_banned:
-            if is_json:
-                return JsonResponse({'error': 'Account suspended'}, status=403)
-            messages.error(request, "Your account has been suspended.")
-            return redirect('questlog_web_home')
-
-        if not request.user.is_superuser:
-            space_id = kwargs.get('space_id', '').strip() if kwargs.get('space_id') else ''
-            if not space_id:
-                if is_json:
-                    return JsonResponse({'error': 'Access denied'}, status=403)
-                messages.error(request, "Access denied.")
-                return redirect('questlog_web_home')
-
-            user_matrix_id = str(getattr(web_user, 'matrix_id', None) or '')
-            if not user_matrix_id:
-                if is_json:
-                    return JsonResponse({'error': 'No Matrix account linked'}, status=403)
-                messages.error(request, "Link your Matrix account to access the bot dashboard.")
-                return redirect('questlog_web_matrix_link')
-
-            with get_db_session() as db:
-                s = db.query(WebMatrixSpaceSettings).filter_by(space_id=space_id).first()
-
-            if not s:
-                if is_json:
-                    return JsonResponse({'error': 'Access denied'}, status=403)
-                messages.error(request, "You don't have access to this space's dashboard.")
-                return redirect('questlog_web_home')
-
-            # Check 1: space owner
-            if str(s.owner_matrix_id or '') == user_matrix_id:
-                request.web_user = web_user
-                return view_func(request, *args, **kwargs)
-
-            # Check 2: in admin_matrix_ids list
-            granted = False
-            try:
-                admin_ids = json.loads(s.admin_matrix_ids) if s.admin_matrix_ids else []
-                granted = user_matrix_id in [str(a) for a in admin_ids]
-            except (json.JSONDecodeError, TypeError, AttributeError):
-                granted = False
-
-            if not granted:
-                logger.warning(
-                    f"MATRIX SPACE ACCESS DENIED: user={web_user.username} "
-                    f"matrix={user_matrix_id} space={space_id} owner={s.owner_matrix_id}"
-                )
-                if is_json:
-                    return JsonResponse({'error': 'Access denied'}, status=403)
-                messages.error(request, "You don't have access to this space's dashboard.")
-                return redirect('questlog_web_home')
-
-        request.web_user = web_user
-        return view_func(request, *args, **kwargs)
-    return wrapper
-
-
 _WEB_USER_NAV_CACHE_TTL_SECONDS = 60
 _WEB_USER_NAV_CACHE_ATTRIBUTES = (
     'has_community',
@@ -915,8 +823,7 @@ def add_web_user_context(view_func):
                                 "SELECT c.id FROM web_communities c "
                                 "JOIN web_community_members m ON m.community_id = c.id "
                                 "WHERE m.user_id = :uid AND c.is_active = 1 "
-                                "AND c.network_status = 'approved' "
-                                "AND c.platform <> 'matrix' LIMIT 2"
+                                "AND c.network_status = 'approved' LIMIT 2"
                             ),
                             {'uid': request.web_user.id}
                         ).fetchall()
@@ -926,8 +833,7 @@ def add_web_user_context(view_func):
                                 sa_text(
                                     "SELECT id FROM web_communities "
                                     "WHERE owner_id = :uid AND is_active = 1 "
-                                    "AND network_status = 'approved' "
-                                    "AND platform <> 'matrix' LIMIT 2"
+                                    "AND network_status = 'approved' LIMIT 2"
                                 ),
                                 {'uid': request.web_user.id}
                             ).fetchall()
@@ -981,9 +887,7 @@ def add_web_user_context(view_func):
                         _pc_row = _db.execute(
                             sa_text(
                                 "SELECT name, icon_url, platform FROM web_communities "
-                                "WHERE id = :id AND is_active = 1 "
-                                "AND platform <> 'matrix' "
-                                "LIMIT 1"
+                                "WHERE id = :id AND is_active = 1 LIMIT 1"
                             ),
                             {'id': _pc_id}
                         ).fetchone()
@@ -1143,8 +1047,6 @@ XP_ACTIONS = {
     'invite':            {'xp': 50, 'daily_max': None},
     # Kept for historical ledger compatibility. Subscriptions do not buy XP.
     'champion_sub':      {'xp': 0, 'daily_max': 1},
-    # QuestChat native activity - cooldown enforced by _award_chat_xp (60s), no daily cap
-    'qc_chat':           {'xp': 2,  'daily_max': None},
     # Fluxer bot activity - cooldowns enforced by bot, no daily caps
     'fluxer_message':    {'xp': 2,  'daily_max': None},
     'fluxer_reaction':   {'xp': 1,  'daily_max': None},
@@ -2518,7 +2420,12 @@ def process_uploaded_image(uploaded_file, dest_subdir='posts',
       4. Max pixel dimension - prevents decompression bomb attacks
       5. EXIF stripping - fresh Image object, never copies metadata
     """
+    import warnings
     from PIL import Image
+
+    max_gif_frames = 500
+    max_gif_decoded_bytes = 256 * 1024 * 1024
+    max_gif_duration_ms = 10 * 60 * 1000
 
     # 1. Content-type allowlist
     ALLOWED_TYPES = {'image/jpeg', 'image/png', 'image/gif', 'image/webp'}
@@ -2536,10 +2443,12 @@ def process_uploaded_image(uploaded_file, dest_subdir='posts',
 
     # 3. Pillow verify - confirms this is a real image, catches polyglot/malformed files
     try:
-        img = Image.open(uploaded_file)
-        img.verify()
-        uploaded_file.seek(0)
-        img = Image.open(uploaded_file)
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', Image.DecompressionBombWarning)
+            img = Image.open(uploaded_file)
+            img.verify()
+            uploaded_file.seek(0)
+            img = Image.open(uploaded_file)
     except Exception:
         raise ValueError('Invalid image file.')
 
@@ -2555,6 +2464,12 @@ def process_uploaded_image(uploaded_file, dest_subdir='posts',
     os.makedirs(base_dir, exist_ok=True)
 
     if is_gif and getattr(img, 'is_animated', False):
+        frame_count = int(getattr(img, 'n_frames', 1) or 1)
+        estimated_decoded_bytes = width * height * 4 * frame_count
+        if frame_count > max_gif_frames:
+            raise ValueError(f'Animated GIF has too many frames (maximum {max_gif_frames}).')
+        if estimated_decoded_bytes > max_gif_decoded_bytes:
+            raise ValueError('Animated GIF is too complex to process safely.')
         ext = '.gif'
         save_path = os.path.join(base_dir, f'{file_uuid}{ext}')
         # Re-encode through Pillow to strip embedded scripts/metadata rather than writing raw bytes
@@ -2565,10 +2480,14 @@ def process_uploaded_image(uploaded_file, dest_subdir='posts',
                 img.seek(frame_idx)
                 frames.append(img.copy().convert('RGBA'))
                 durations.append(img.info.get('duration', 100))
+                if sum(durations) > max_gif_duration_ms:
+                    raise ValueError('Animated GIF duration exceeds 10 minutes.')
             frames[0].save(
                 save_path, format='GIF', save_all=True, append_images=frames[1:],
                 loop=0, duration=durations, optimize=False,
             )
+        except ValueError:
+            raise
         except Exception as _gif_err:
             logger.error('GIF multi-frame save failed, rejecting upload: %s', _gif_err)
             raise ValueError('GIF processing failed - please try a different file.')

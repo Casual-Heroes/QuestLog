@@ -828,8 +828,7 @@ document.addEventListener('DOMContentLoaded', function() {
       isOwner = c.is_owner;
       communityHasDiscordBot = !!c.discord_native_events_available;
       communityHasEventWebhook = !!(
-        c.event_discord_webhook_url || c.discord_webhook_url ||
-        c.event_fluxer_webhook_url || c.fluxer_webhook_url
+        c.event_discord_webhook_configured || c.event_fluxer_webhook_configured
       );
 
       // Owner panel
@@ -855,6 +854,10 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('editLfgFluxerWebhook').value = c.lfg_fluxer_webhook_url || '';
         document.getElementById('editEventDiscordWebhook').value = c.event_discord_webhook_url || c.discord_webhook_url || '';
         document.getElementById('editEventFluxerWebhook').value = c.event_fluxer_webhook_url || c.fluxer_webhook_url || '';
+        document.getElementById('editLfgDiscordWebhook').placeholder = c.lfg_discord_webhook_configured ? 'Configured - enter a new URL to replace' : '';
+        document.getElementById('editLfgFluxerWebhook').placeholder = c.lfg_fluxer_webhook_configured ? 'Configured - enter a new URL to replace' : '';
+        document.getElementById('editEventDiscordWebhook').placeholder = c.event_discord_webhook_configured ? 'Configured - enter a new URL to replace' : '';
+        document.getElementById('editEventFluxerWebhook').placeholder = c.event_fluxer_webhook_configured ? 'Configured - enter a new URL to replace' : '';
         const nativeStatus = document.getElementById('nativeDiscordEventStatus');
         nativeStatus.textContent = communityHasDiscordBot
           ? 'Discord Events is available. Scheduled activities can be added to the server Events panel as well as announced in a channel.'

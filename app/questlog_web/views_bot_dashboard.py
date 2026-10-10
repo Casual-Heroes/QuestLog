@@ -55,6 +55,7 @@ from .lfg_service import (
     transition_group as transition_canonical_lfg,
     update_group as update_canonical_lfg,
 )
+from .lfg_delivery import store_webhook_secret, validate_community_webhook_url
 
 logger = logging.getLogger(__name__)
 
@@ -157,7 +158,8 @@ def _config_dict(cfg: WebCommunityBotConfig) -> dict:
         'guild_name': cfg.guild_name or '',
         'channel_id': cfg.channel_id or '',
         'channel_name': cfg.channel_name or '',
-        'webhook_url': cfg.webhook_url or '',
+        'webhook_url': '',
+        'webhook_configured': bool(cfg.webhook_url),
         'event_type': cfg.event_type,
         'is_enabled': cfg.is_enabled,
         'updated_at': cfg.updated_at,
@@ -802,8 +804,6 @@ def fluxer_guild_bridge(request, guild_id):
         ).all()
         channels_data = [{'value': c.channel_id, 'label': c.channel_name or c.channel_id} for c in channels]
 
-        matrix_spaces = []
-
         # Discord guilds: all guilds this user's discord_id is a member of (bot present)
         discord_guilds = []
         discord_id = getattr(request.web_user, 'discord_id', None)
@@ -836,7 +836,6 @@ def fluxer_guild_bridge(request, guild_id):
 
         return {
             'channels_json': json.dumps(channels_data),
-            'matrix_spaces_json': json.dumps(matrix_spaces),
             'discord_guilds_json': json.dumps(discord_guilds),
         }
 
@@ -2605,8 +2604,8 @@ def api_bot_dashboard_configs(request):
         return JsonResponse({'error': 'Invalid platform'}, status=400)
     if event_type not in EVENT_LABELS or not EVENT_LABELS[event_type]['available']:
         return JsonResponse({'error': 'Invalid or unavailable event_type'}, status=400)
-    if webhook_url and not webhook_url.startswith('https://'):
-        return JsonResponse({'error': 'Webhook URL must start with https://'}, status=400)
+    if webhook_url and not validate_community_webhook_url(webhook_url, platform):
+        return JsonResponse({'error': 'Invalid webhook URL for this platform'}, status=400)
 
     with get_db_session() as db:
         if community_id:
@@ -2630,7 +2629,10 @@ def api_bot_dashboard_configs(request):
             cfg.community_id = community_id or cfg.community_id
             cfg.guild_name = guild_name or cfg.guild_name
             cfg.channel_name = channel_name or cfg.channel_name
-            cfg.webhook_url = webhook_url or cfg.webhook_url
+            if webhook_url:
+                cfg.webhook_url = store_webhook_secret(webhook_url)
+            elif data.get('clear_webhook_url') is True:
+                cfg.webhook_url = None
             cfg.is_enabled = is_enabled
             cfg.updated_at = now
         else:
@@ -2640,7 +2642,7 @@ def api_bot_dashboard_configs(request):
                 guild_id=guild_id or f"manual_{user_id}_{now}",
                 guild_name=guild_name,
                 channel_name=channel_name,
-                webhook_url=webhook_url or None,
+                webhook_url=store_webhook_secret(webhook_url) if webhook_url else None,
                 event_type=event_type,
                 is_enabled=is_enabled and bool(webhook_url),
                 created_at=now,
@@ -2685,10 +2687,13 @@ def api_bot_dashboard_config_detail(request, config_id):
             return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
         webhook_url = data.get('webhook_url', '').strip()
-        if webhook_url and not webhook_url.startswith('https://'):
-            return JsonResponse({'error': 'Webhook URL must start with https://'}, status=400)
+        if webhook_url and not validate_community_webhook_url(webhook_url, cfg.platform):
+            return JsonResponse({'error': 'Invalid webhook URL for this platform'}, status=400)
 
-        cfg.webhook_url = webhook_url or cfg.webhook_url
+        if webhook_url:
+            cfg.webhook_url = store_webhook_secret(webhook_url)
+        elif data.get('clear_webhook_url') is True:
+            cfg.webhook_url = None
         cfg.channel_name = data.get('channel_name', cfg.channel_name)
         cfg.guild_name = data.get('guild_name', cfg.guild_name)
         cfg.is_enabled = bool(data.get('is_enabled', cfg.is_enabled)) and bool(cfg.webhook_url)
@@ -5736,12 +5741,8 @@ def _bridge_dict(b: WebBridgeConfig) -> dict:
         'discord_guild_id': b.discord_guild_id or '',
         'discord_channel_id': b.discord_channel_id or '',
         'fluxer_channel_id': b.fluxer_channel_id or '',
-        'matrix_space_id': (b.matrix_space_id or '') if settings.PUBLIC_MATRIX_ENABLED else '',
-        'matrix_room_id': (b.matrix_room_id or '') if settings.PUBLIC_MATRIX_ENABLED else '',
         'relay_discord_to_fluxer': bool(b.relay_discord_to_fluxer),
         'relay_fluxer_to_discord': bool(b.relay_fluxer_to_discord),
-        'relay_matrix_outbound': settings.PUBLIC_MATRIX_ENABLED and bool(getattr(b, 'relay_matrix_outbound', 1)),
-        'relay_matrix_inbound': settings.PUBLIC_MATRIX_ENABLED and bool(getattr(b, 'relay_matrix_inbound', 1)),
         'max_msg_len': b.max_msg_len,
         'enabled': bool(b.enabled),
         'created_at': b.created_at,
@@ -5771,9 +5772,6 @@ def api_fluxer_guild_bridges(request, guild_id):
     discord_guild_id = str(data.get('discord_guild_id', '') or '').strip()[:20]
     discord_channel_id = str(data.get('discord_channel_id', '') or '').strip()[:20]
     fluxer_channel_id = str(data.get('fluxer_channel_id', '') or '').strip()[:20]
-    matrix_space_id = ''
-    matrix_room_id = ''
-
     if not discord_channel_id:
         return JsonResponse({'error': 'discord_channel_id is required'}, status=400)
 
@@ -5795,12 +5793,8 @@ def api_fluxer_guild_bridges(request, guild_id):
             discord_channel_id=discord_channel_id or None,
             fluxer_guild_id=guild_id,
             fluxer_channel_id=fluxer_channel_id or None,
-            matrix_space_id=matrix_space_id or None,
-            matrix_room_id=matrix_room_id or None,
             relay_discord_to_fluxer=1 if data.get('relay_discord_to_fluxer', True) else 0,
             relay_fluxer_to_discord=1 if data.get('relay_fluxer_to_discord', True) else 0,
-            relay_matrix_outbound=0,
-            relay_matrix_inbound=0,
             max_msg_len=safe_int(data.get('max_msg_len', 1000), default=1000, min_val=50, max_val=2000),
             enabled=1,
             created_at=now,
@@ -5867,14 +5861,6 @@ def api_fluxer_guild_bridge_detail(request, guild_id, bridge_id):
                 if ch not in known:
                     return JsonResponse({'error': 'Unknown Fluxer channel'}, status=400)
             bridge.fluxer_channel_id = ch or None
-        if settings.PUBLIC_MATRIX_ENABLED and 'matrix_space_id' in data:
-            bridge.matrix_space_id = str(data['matrix_space_id'] or '')[:255] or None
-        if settings.PUBLIC_MATRIX_ENABLED and 'matrix_room_id' in data:
-            bridge.matrix_room_id = str(data['matrix_room_id'] or '')[:255] or None
-        if settings.PUBLIC_MATRIX_ENABLED and 'relay_matrix_outbound' in data:
-            bridge.relay_matrix_outbound = 1 if data['relay_matrix_outbound'] else 0
-        if settings.PUBLIC_MATRIX_ENABLED and 'relay_matrix_inbound' in data:
-            bridge.relay_matrix_inbound = 1 if data['relay_matrix_inbound'] else 0
         db.commit()
         db.refresh(bridge)
         return JsonResponse({'success': True, 'bridge': _bridge_dict(bridge)})

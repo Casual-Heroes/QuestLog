@@ -25,7 +25,7 @@ from .helpers import (
     web_login_required, web_verified_required, add_web_user_context,
     check_banned, is_blocked,
     sanitize_text, parse_embed_url,
-    serialize_post, award_hero_points, _sanitize_url,
+    serialize_post, award_hero_points, _sanitize_url, get_client_ip,
 )
 
 logger = logging.getLogger(__name__)
@@ -262,12 +262,7 @@ def api_profile_update(request):
                     community = db.query(WebCommunity).filter_by(
                         id=cid, is_active=True, network_status='approved'
                     ).first()
-                    community_platform = (
-                        community.platform.value
-                        if community and hasattr(community.platform, 'value')
-                        else (community.platform if community else None)
-                    )
-                    if community and community_platform != 'matrix':
+                    if community:
                         if db.query(WebCommunityMember).filter_by(user_id=user.id, community_id=cid).first():
                             allowed = True
                         elif db.query(WebCommunity).filter_by(id=cid, owner_id=user.id).first():
@@ -455,7 +450,7 @@ def public_profile(request, username):
             for field in (
                 'twitch_url', 'youtube_url', 'kick_url', 'twitter_url',
                 'bluesky_url', 'tiktok_url', 'instagram_url', 'facebook_url',
-                'website_url', 'discord_url', 'matrix_url', 'valor_url',
+                'website_url', 'discord_url', 'valor_url',
                 'fluxer_url', 'kloak_url', 'teamspeak_url', 'revolt_url',
                 'root_url',
             ):
@@ -855,8 +850,7 @@ def api_privacy_delete(request):
     user_id = request.web_user.id
     media_root = django_settings.MEDIA_ROOT
 
-    _xff = request.META.get('HTTP_CF_CONNECTING_IP') or request.META.get('HTTP_X_FORWARDED_FOR', '')
-    _ip = _xff.split(',')[0].strip() if _xff else request.META.get('REMOTE_ADDR', 'unknown')
+    _ip = get_client_ip(request)
     logger.warning("Account self-deletion initiated: user_id=%s ip=%s", user_id, _ip)
 
     with get_db_session() as db:

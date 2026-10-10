@@ -194,8 +194,6 @@ urlpatterns = [
     path('bot/discord/guide/', views.guide_discord, name='guide_discord'),
     path('bot/fluxer/', views.bot_fluxer, name='bot_fluxer'),
     path('bot/fluxer/guide/', views.guide_fluxer, name='guide_fluxer'),
-    path('questchat/', views.questchat, name='questchat'),
-    path('self-host/', views.self_host, name='self_host'),
     path('privacy/', views.privacy, name='privacy'),
     path('terms/', views.terms, name='terms'),
     path('contactus/', views.contactus, name='contactus'),
@@ -228,7 +226,6 @@ urlpatterns = [
     path('questlog/creatoroftheweek/', views.creator_of_the_week_page, name='creator_of_the_week'),
 
     # Discord auth - re-enabled for dashboard.casual-heroes.com (Discord bot dashboard)
-    # Matrix SSO runs separately for casual-heroes.com/ql
     path('auth/discord/login/', views.discord_login, name='discord_login'),
     path('auth/discord/callback/', views.discord_callback, name='discord_callback'),
     path('auth/discord/logout/', views.discord_logout, name='discord_logout'),

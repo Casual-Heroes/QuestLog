@@ -30,6 +30,7 @@ from django.middleware.csrf import get_token
 from sqlalchemy import text as sa_text
 from .models import WebUser, WebCreatorProfile, WebReferral, WebSiteConfig, WebFlair, WebUserFlair, WebEarlyAccessCode, WebXpEvent, WebHeroPointEvent, WebCommunityMember, WebUserTOTP, WebUserGame
 from app.db import get_db_session
+from app.trusted_client_ip import trusted_client_ip
 from app.utils.secure_http import require_secure_transport
 from .fluxer_webhooks import notify_member_signup_log as _log_new_member
 from .member_welcome import ensure_member_joined_post
@@ -152,9 +153,8 @@ def csrf_token_refresh(request):
 
 
 def _get_remote_ip(request):
-    """Return the real client IP, honouring Cloudflare headers."""
-    xff = request.META.get('HTTP_CF_CONNECTING_IP') or request.META.get('HTTP_X_FORWARDED_FOR')
-    return xff.split(',')[0].strip() if xff else request.META.get('REMOTE_ADDR', '')
+    """Return the client IP already validated and rewritten by nginx."""
+    return trusted_client_ip(request)
 
 
 def _verify_turnstile(token: str, remote_ip: str) -> bool:
@@ -1617,7 +1617,7 @@ def steam_link(request):
 
 @web_login_required
 def steam_link_callback(request):
-    """Verify Steam and attach the steam_id to the existing Matrix account."""
+    """Verify Steam and attach the Steam ID to the existing QuestLog account."""
     expected_state = request.session.pop('ql_steam_link_state', '')
     expected_return_to = request.session.pop('ql_steam_link_return_to', '')
     started_at = request.session.pop('ql_steam_link_started_at', 0)
@@ -3642,153 +3642,3 @@ def password_reset_confirm(request, token):
         'username': django_user.username,
         'error': error,
     })
-
-
-# =========================================================================
-# MATRIX ACCOUNT LINKING (MAS OAuth)
-# =========================================================================
-# Flow:
-#   1. User clicks "Connect" on profile page -> matrix_link_initiate
-#   2. Redirect to MAS authorize endpoint with PKCE state
-#   3. User logs in / authorizes on MAS
-#   4. MAS redirects to auth/matrix/callback/ with ?code=
-#   5. Exchange code for token, fetch userinfo, store matrix_id on web_users
-#   6. auth/matrix/unlink/ clears the fields
-
-_MAS_CLIENT_ID     = getattr(django_settings, 'MAS_CLIENT_ID', '')
-_MAS_CLIENT_SECRET = getattr(django_settings, 'MAS_CLIENT_SECRET', '')
-_MAS_REDIRECT_URI  = getattr(django_settings, 'MAS_REDIRECT_URI', '')
-_MAS_ISSUER        = getattr(django_settings, 'MAS_ISSUER', 'https://sso.casual-heroes.com')
-_MAS_INTERNAL_URL  = require_secure_transport(
-    getattr(django_settings, 'MAS_INTERNAL_URL', 'http://localhost:8181'),
-    allow_loopback_http=True,
-).rstrip('/')
-_MAS_AUTH_URL      = f'{_MAS_ISSUER}/authorize'
-# Token + userinfo use internal URL to bypass Cloudflare on server-to-server calls
-_MAS_TOKEN_URL     = f'{_MAS_INTERNAL_URL}/oauth2/token'
-_MAS_USERINFO_URL  = f'{_MAS_INTERNAL_URL}/oauth2/userinfo'
-
-
-@web_login_required
-def matrix_link_initiate(request):
-    """Redirect user to MAS OAuth authorize endpoint."""
-    if not _MAS_CLIENT_ID or not _MAS_CLIENT_SECRET:
-        messages.error(request, "Matrix linking is not configured on this server.")
-        return redirect('questlog_web_profile')
-
-    state = secrets.token_urlsafe(32)
-    request.session['ql_matrix_link_state'] = state
-    request.session['ql_matrix_link_ts']    = int(time.time())
-
-    from urllib.parse import urlencode
-    params = {
-        'client_id':     _MAS_CLIENT_ID,
-        'redirect_uri':  _MAS_REDIRECT_URI,
-        'response_type': 'code',
-        'scope':         'openid',
-        'state':         state,
-    }
-    return redirect(f"{_MAS_AUTH_URL}?{urlencode(params)}")
-
-
-@web_login_required
-@ratelimit(key='ip', rate='10/h', block=True)
-def matrix_link_verify(request):
-    """MAS redirects here after authorization. Save matrix_id to WebUser."""
-    error = request.GET.get('error')
-    if error:
-        messages.error(request, f"Matrix authorization failed: {error}")
-        return redirect('questlog_web_profile')
-
-    code  = request.GET.get('code', '')
-    state = request.GET.get('state', '')
-
-    stored_state = request.session.pop('ql_matrix_link_state', None)
-    stored_ts    = request.session.pop('ql_matrix_link_ts', 0)
-
-    if not state or not stored_state or not hmac.compare_digest(state, stored_state):
-        messages.error(request, "Invalid OAuth state. Please try again.")
-        return redirect('questlog_web_profile')
-
-    if int(time.time()) - stored_ts > 600:
-        messages.error(request, "OAuth session expired. Please try again.")
-        return redirect('questlog_web_profile')
-
-    if not code:
-        messages.error(request, "No authorization code received.")
-        return redirect('questlog_web_profile')
-
-    # Exchange code for token
-    try:
-        token_resp = _requests.post(_MAS_TOKEN_URL, data={
-            'grant_type':   'authorization_code',
-            'code':         code,
-            'redirect_uri': _MAS_REDIRECT_URI,
-        }, auth=(_MAS_CLIENT_ID, _MAS_CLIENT_SECRET),
-           headers={'Content-Type': 'application/x-www-form-urlencoded'}, timeout=10)
-        token_resp.raise_for_status()
-        access_token = token_resp.json().get('access_token')
-    except Exception as e:
-        logger.error(f"matrix_link_verify: token exchange failed: {e}")
-        messages.error(request, "Failed to connect to Matrix. Please try again.")
-        return redirect('questlog_web_profile')
-
-    # Fetch userinfo to get Matrix ID
-    try:
-        userinfo_resp = _requests.get(_MAS_USERINFO_URL,
-                                      headers={'Authorization': f'Bearer {access_token}'},
-                                      timeout=10)
-        userinfo_resp.raise_for_status()
-        userinfo = userinfo_resp.json()
-    except Exception as e:
-        logger.error(f"matrix_link_verify: userinfo fetch failed: {e}")
-        messages.error(request, "Failed to retrieve Matrix profile. Please try again.")
-        return redirect('questlog_web_profile')
-
-    logger.info(f"matrix_link_verify: userinfo fields: {list(userinfo.keys())} sub={userinfo.get('sub')} username={userinfo.get('username')} preferred_username={userinfo.get('preferred_username')}")
-    # MAS sub is internal user ID - construct Matrix ID from username + homeserver
-    mas_username = userinfo.get('username') or userinfo.get('preferred_username') or ''
-    matrix_id = userinfo.get('matrix_user_id') or (f'@{mas_username}:{_MAS_ISSUER.split("//")[-1].split("/")[0].replace("sso.", "")}' if mas_username else '')
-    matrix_username = mas_username
-
-    if not matrix_id:
-        messages.error(request, "Could not read Matrix ID. Please try again.")
-        return redirect('questlog_web_profile')
-
-    with get_db_session() as db:
-        from .models import WebUser as _WebUser
-        existing = db.query(_WebUser).filter(
-            _WebUser.matrix_id == matrix_id,
-            _WebUser.id != request.web_user.id,
-        ).first()
-        if existing:
-            messages.error(request, "That Matrix account is already linked to another QuestLog account.")
-            return redirect('questlog_web_profile')
-
-        u = db.query(_WebUser).filter_by(id=request.web_user.id).first()
-        if u:
-            u.matrix_id       = matrix_id
-            u.matrix_username = matrix_username
-            u.updated_at      = int(time.time())
-            db.commit()
-
-    logger.info(f"Matrix account linked: user={request.web_user.id} matrix_id={matrix_id}")
-    messages.success(request, f"Matrix account linked! Welcome, {matrix_username}.")
-    return redirect('questlog_web_profile')
-
-
-@require_http_methods(["POST"])
-@web_login_required
-def matrix_unlink(request):
-    """Unlink Matrix account."""
-    with get_db_session() as db:
-        from .models import WebUser as _WebUser
-        u = db.query(_WebUser).filter_by(id=request.web_user.id).first()
-        if u:
-            u.matrix_id       = None
-            u.matrix_username = None
-            u.updated_at      = int(time.time())
-            db.commit()
-    logger.info(f"Matrix account unlinked: user={request.web_user.id}")
-    messages.success(request, "Matrix account disconnected.")
-    return redirect('questlog_web_profile')

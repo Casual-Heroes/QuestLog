@@ -208,7 +208,9 @@ class LFGPhase4ContractTests(SimpleTestCase):
     def test_community_webhook_secrets_are_encrypted_at_rest(self):
         self.assertIn('store_webhook_secret(event_discord_url)', self.discovery)
         self.assertIn('store_webhook_secret(url)', self.discovery)
-        self.assertIn('read_webhook_secret(next(', self.discovery)
+        self.assertIn("'event_discord_webhook_url': '' if is_owner else None", self.discovery)
+        self.assertIn("'event_discord_webhook_configured':", self.discovery)
+        self.assertIn('url = read_webhook_secret(stored)', self.discovery)
         self.assertIn('_ENCRYPTED_PREFIX = "fernet:"', self.delivery)
 
     def test_owner_can_find_lfg_delivery_from_both_community_surfaces(self):

@@ -20,7 +20,8 @@
   const requestedDuration = Number(supplied.rewardDurationMs || 0);
   const config = {
     apiBase: String(supplied.apiBase || "https://questlog.casual-heroes.com").replace(/\/$/, ""),
-    sessionId: String(supplied.sessionId || "033aa14cff3dd850d44c0566f93644a6"),
+    sessionId: String(supplied.sessionId || ""),
+    ingestToken: String(supplied.ingestToken || ""),
     pollMs: Math.max(rewardsOnly ? 2000 : 1100, Number(supplied.pollMs || 900)),
     rewardsOnly,
     renderRewards: Boolean(supplied.renderRewards),
@@ -844,6 +845,7 @@
   }
 
   async function reportChat(msg) {
+    if (!config.sessionId || !config.ingestToken) return;
     const raw = String(msg && msg.raw || "").trim();
     if (!allowedCommands.test(raw)) return;
     const sender = msg.sender || {};
@@ -870,7 +872,11 @@
     try {
       await fetchJson(`${apiRoot}/commands/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "X-QuestLog-Arena-Token": config.ingestToken,
+        },
         body: JSON.stringify(payload),
       });
     } catch (error) {

@@ -8,6 +8,7 @@ from django.views.decorators.http import require_POST, require_GET
 from app.db import get_db_session
 from app.questlog_web.models import WebFfxivHuntReport, WebFfxivHuntSub, WebUser, WebNotification
 from app.questlog_web.helpers import get_web_user, web_login_required, add_web_user_context, sanitize_text
+from app.questlog_web.lfg_delivery import read_webhook_secret
 
 logger = logging.getLogger(__name__)
 
@@ -640,8 +641,9 @@ def _queue_hunt_with_mention(embed, color):
                 db.commit()
 
             # -- Discord webhook --
-            if cfg.discord_webhook_url:
-                _fire_discord_webhook(cfg.discord_webhook_url, embed)
+            webhook_url = read_webhook_secret(cfg.discord_webhook_url)
+            if webhook_url:
+                _fire_discord_webhook(webhook_url, embed)
 
     except Exception as e:
         logger.error('Hunt Fluxer queue error: %s', e)

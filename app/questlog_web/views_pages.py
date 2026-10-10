@@ -35,7 +35,7 @@ from app.utils.secure_http import steam_api_get
 from .helpers import (
     web_login_required, web_verified_required, api_login_required, require_verified, add_web_user_context, safe_int, EXCLUDED_USER_IDS,
     fluxer_login_required, create_notification, sanitize_text, get_web_user,
-    _is_valid_giphy_url, community_creation_access,
+    _is_valid_giphy_url, community_creation_access, get_client_ip,
 )
 from .fluxer_webhooks import queue_lfg_embed_edit_for_group as _queue_lfg_embed_edit
 from .community_identity import (
@@ -55,6 +55,16 @@ from .lfg_service import (
     update_member as update_canonical_lfg_member,
 )
 from .soulslike_boss_catalog import supplemental_bosses
+from .listener_credentials import (
+    consume_issued_api_key,
+    hash_listener_secret,
+    remember_issued_api_key,
+)
+from .lfg_delivery import (
+    read_webhook_secret,
+    store_webhook_secret,
+    validate_community_webhook_url,
+)
 from .soulslike_build_history import (
     HISTORY_TABLE as SL_BUILD_HISTORY_TABLE,
     canonical_snapshot as _canonical_sl_build_snapshot,
@@ -5056,7 +5066,6 @@ def community_register(request):
         with get_db_session() as db:
             rows = db.query(WebCommunity).filter(
                 WebCommunity.owner_id == request.web_user.id,
-                WebCommunity.platform != PlatformType.MATRIX,
                 WebCommunity.network_status.in_(['pending', 'approved', 'left']),
             ).order_by(WebCommunity.is_primary.desc(), WebCommunity.created_at.desc()).all()
             for r in rows:
@@ -5205,12 +5214,8 @@ def community_register(request):
     picker_context = {
         'fluxer_guilds_json': _json.dumps(fluxer_guilds_data),
         'discord_guilds_json': _json.dumps(discord_guilds_data),
-        # Retain empty template data while the archived implementation remains
-        # in place for rollback. There is no public Matrix picker.
-        'matrix_spaces_json': '[]',
         'registered_fluxer_ids_json': _json.dumps(list(registered_fluxer_ids)),
         'registered_discord_ids_json': _json.dumps(list(registered_discord_ids)),
-        'registered_matrix_ids_json': '[]',
     }
 
     u = request.web_user
@@ -5223,8 +5228,6 @@ def community_register(request):
         'active_page': 'community_register',
         'has_discord': bool(getattr(u, 'discord_id', None)),
         'has_fluxer': bool(getattr(u, 'fluxer_id', None)),
-        'has_matrix': False,
-        'matrix_integration_enabled': False,
         'existing_revolt_url': getattr(u, 'revolt_url', None) or '',
         'existing_root_url': getattr(u, 'root_url', None) or '',
         'community_creation_locked': not creation_access['allowed'],
@@ -5381,8 +5384,6 @@ def profile(request):
         # Communities for primary community picker: membership records, owned, and bot activity
         def _add_community(c):
             platform = c.platform.value if hasattr(c.platform, 'value') else c.platform
-            if platform == 'matrix':
-                return
             community_key = logical_community_key(c)
             if community_key not in seen_community_keys:
                 seen_community_keys.add(community_key)
@@ -5509,7 +5510,8 @@ def profile(request):
         'ffxiv_rewards': ffxiv_rewards,
         'steam_ach_events': steam_ach_events,
         'legacy_tier_names': {1: 'Wanderer', 2: 'Ranger', 3: 'Warden', 4: 'Champion', 5: 'Ascendant'},
-        'listener_api_key': wu.listener_api_key or '',
+        # Listener credentials are write-only and shown only at issuance.
+        'listener_api_key': '',
         'profile_style': profile_style,
     }
     from .profile_customization import normalize_profile_style, public_theme_presets
@@ -9047,7 +9049,9 @@ def api_submit_feedback(request):
         fluxer_channel_cfg = db.query(WebSiteConfig).filter_by(key='feedback_fluxer_channel_id').first()
         discord_webhook_cfg = db.query(WebSiteConfig).filter_by(key='feedback_discord_webhook_url').first()
         fluxer_channel_id = fluxer_channel_cfg.value if fluxer_channel_cfg else None
-        discord_webhook_url = discord_webhook_cfg.value if discord_webhook_cfg else None
+        discord_webhook_url = read_webhook_secret(
+            discord_webhook_cfg.value if discord_webhook_cfg else None
+        )
 
     author_name = request.web_user.display_name or request.web_user.username
 
@@ -9083,7 +9087,7 @@ def api_submit_feedback(request):
             pass
 
     # Send to Discord webhook
-    if discord_webhook_url and discord_webhook_url.startswith('https://discord.com/api/webhooks/'):
+    if validate_community_webhook_url(discord_webhook_url, 'discord'):
         try:
             _requests.post(discord_webhook_url, json={'embeds': [embed]}, timeout=5)
         except Exception:
@@ -9201,10 +9205,17 @@ def api_admin_feedback_settings(request):
             except (json.JSONDecodeError, ValueError):
                 return JsonResponse({'error': 'Invalid JSON'}, status=400)
             now = int(time.time())
-            for key, val in [
+            webhook_url = (data.get('discord_webhook_url') or '').strip()
+            if webhook_url and not validate_community_webhook_url(webhook_url, 'discord'):
+                return JsonResponse({'error': 'Invalid Discord webhook URL'}, status=400)
+            updates = [
                 ('feedback_fluxer_channel_id', data.get('fluxer_channel_id', '').strip()),
-                ('feedback_discord_webhook_url', data.get('discord_webhook_url', '').strip()),
-            ]:
+            ]
+            if webhook_url:
+                updates.append(('feedback_discord_webhook_url', store_webhook_secret(webhook_url)))
+            elif data.get('clear_discord_webhook_url') is True:
+                updates.append(('feedback_discord_webhook_url', None))
+            for key, val in updates:
                 cfg = db.query(WebSiteConfig).filter_by(key=key).first()
                 if cfg:
                     cfg.value = val or None
@@ -9218,7 +9229,10 @@ def api_admin_feedback_settings(request):
         discord_cfg = db.query(WebSiteConfig).filter_by(key='feedback_discord_webhook_url').first()
         return JsonResponse({
             'fluxer_channel_id': fluxer_cfg.value or '' if fluxer_cfg else '',
-            'discord_webhook_url': discord_cfg.value or '' if discord_cfg else '',
+            'discord_webhook_url': '',
+            'discord_webhook_configured': bool(read_webhook_secret(
+                discord_cfg.value if discord_cfg else None
+            )),
         })
 
 
@@ -11983,7 +11997,7 @@ def api_tracker_download(request):
     from sqlalchemy import text as _t
 
     platform = (request.POST.get('platform') or request.GET.get('platform') or 'windows')[:20]
-    ip = request.META.get('HTTP_CF_CONNECTING_IP') or request.META.get('REMOTE_ADDR', '')
+    ip = get_client_ip(request)
 
     try:
         with _gds() as db:
@@ -16533,10 +16547,11 @@ def api_listener_generate_key(request):
     import secrets as _sec
     uid = request.web_user.id
     key = 'ql_' + _sec.token_urlsafe(32)
+    key_digest = hash_listener_secret(key)
     with get_db_session() as db:
         db.execute(text(
             "UPDATE web_users SET listener_api_key=:key WHERE id=:uid"
-        ), {'key': key, 'uid': uid})
+        ), {'key': key_digest, 'uid': uid})
         db.commit()
     return JsonResponse({'ok': True, 'key': key})
 
@@ -16557,7 +16572,7 @@ def api_listener_runs(request):
     with get_db_session() as db:
         user = db.execute(text(
             "SELECT id, username FROM web_users WHERE listener_api_key=:key AND is_banned=0"
-        ), {'key': key}).fetchone()
+        ), {'key': hash_listener_secret(key)}).fetchone()
         if not user:
             return JsonResponse({'error': 'Invalid API key'}, status=401)
 
@@ -16641,7 +16656,7 @@ def listener_auth_page(request):
                     user_id=request.session['web_user_id'],
                     state=state,
                     code_challenge=challenge,
-                    source_ip=request.META.get('REMOTE_ADDR', ''),
+                    source_ip=get_client_ip(request),
                 )
         except QuestLinkServiceError as exc:
             response = JsonResponse({
@@ -16671,19 +16686,19 @@ def listener_auth_page(request):
     code = _sec.token_urlsafe(32)
 
     with get_db_session() as db:
-        # Ensure user has a listener_api_key, generate if missing
-        row = db.execute(text(
-            "SELECT listener_api_key FROM web_users WHERE id=:uid"
-        ), {'uid': uid}).fetchone()
-        if not row[0]:
-            api_key = 'ql_' + _sec.token_urlsafe(32)
-            db.execute(text(
-                "UPDATE web_users SET listener_api_key=:key WHERE id=:uid"
-            ), {'key': api_key, 'uid': uid})
-        # Store the short-lived auth code (60s expiry)
+        # Rotate the key so the raw value can be returned once without ever
+        # reading a bearer credential back from the database.
+        api_key = 'ql_' + _sec.token_urlsafe(32)
+        remember_issued_api_key(code, api_key, timeout=60)
         db.execute(text(
-            "UPDATE web_users SET listener_auth_code=:code, listener_auth_code_exp=:exp WHERE id=:uid"
-        ), {'code': code, 'exp': now + 60, 'uid': uid})
+            "UPDATE web_users SET listener_api_key=:key, listener_auth_code=:code, "
+            "listener_auth_code_exp=:exp WHERE id=:uid"
+        ), {
+            'key': hash_listener_secret(api_key),
+            'code': hash_listener_secret(code),
+            'exp': now + 60,
+            'uid': uid,
+        })
         db.commit()
 
     # The desktop app must compare this value with the state it generated
@@ -16699,7 +16714,6 @@ def api_listener_auth_exchange(request):
     Exchanges the one-time code for the user's listener_api_key.
     Code expires after 60 seconds and is single-use.
     """
-    import secrets as _sec
     code = request.GET.get('code', '')[:64]
     if not code:
         return JsonResponse({'error': 'code required'}, status=400)
@@ -16707,14 +16721,14 @@ def api_listener_auth_exchange(request):
     now = int(time.time())
     with get_db_session() as db:
         row = db.execute(text(
-            "SELECT id, username, listener_api_key, listener_auth_code_exp "
+            "SELECT id, username, listener_auth_code_exp "
             "FROM web_users WHERE listener_auth_code=:code"
-        ), {'code': code}).fetchone()
+        ), {'code': hash_listener_secret(code)}).fetchone()
 
         if not row:
             return JsonResponse({'error': 'Invalid or already used code'}, status=401)
 
-        uid, username, api_key, exp = row
+        uid, username, exp = row
 
         if exp and now > exp:
             return JsonResponse({'error': 'Code expired - please try again'}, status=401)
@@ -16724,14 +16738,11 @@ def api_listener_auth_exchange(request):
             "UPDATE web_users SET listener_auth_code=NULL, listener_auth_code_exp=NULL WHERE id=:uid"
         ), {'uid': uid})
 
-        # Generate api_key if somehow missing
-        if not api_key:
-            api_key = 'ql_' + _sec.token_urlsafe(32)
-            db.execute(text(
-                "UPDATE web_users SET listener_api_key=:key WHERE id=:uid"
-            ), {'key': api_key, 'uid': uid})
-
         db.commit()
+
+    api_key = consume_issued_api_key(code)
+    if not api_key:
+        return JsonResponse({'error': 'Code expired - please try again'}, status=401)
 
     response = JsonResponse({
         'ok': True,
@@ -16759,7 +16770,7 @@ def _resolve_api_key_user(request):
     with get_db_session() as db:
         row = db.execute(text(
             "SELECT id, username FROM web_users WHERE listener_api_key=:key AND is_banned=0"
-        ), {'key': key}).fetchone()
+        ), {'key': hash_listener_secret(key)}).fetchone()
     return (row[0], row[1]) if row else None
 
 

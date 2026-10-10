@@ -33,6 +33,7 @@ from .helpers import (
     safe_int,
     sanitize_text,
 )
+from .listener_credentials import hash_listener_secret
 from .soulslike_boss_catalog import (
     boss_is_superseded,
     boss_was_defeated,
@@ -2799,7 +2800,7 @@ def api_sl_active_runs(request):
     with get_db_session() as db:
         user = db.execute(text(
             "SELECT id, username FROM web_users WHERE listener_api_key=:key AND is_banned=0"
-        ), {'key': key}).fetchone()
+        ), {'key': hash_listener_secret(key)}).fetchone()
         if not user:
             return JsonResponse({'error': 'Invalid API key'}, status=401)
 
@@ -4294,7 +4295,7 @@ def _resolve_listener_key(request, api_key):
     with get_db_session() as db:
         row = db.execute(text(
             "SELECT id FROM web_users WHERE listener_api_key=:k AND is_banned=0 LIMIT 1"
-        ), {'k': api_key}).fetchone()
+        ), {'k': hash_listener_secret(api_key)}).fetchone()
         return row[0] if row else None
 
 
@@ -5387,7 +5388,7 @@ def _api_sl_leaderboards_snapshot(request):
             with get_db_session() as _db:
                 _u = _db.execute(text(
                     "SELECT id FROM web_users WHERE listener_api_key=:k AND is_banned=0"
-                ), {'k': ak}).fetchone()
+                ), {'k': hash_listener_secret(ak)}).fetchone()
                 if _u:
                     uid = _u[0]
 
@@ -7408,7 +7409,7 @@ def api_sl_desktop_session_create(request):
     with get_db_session() as _db:
         _u = _db.execute(text(
             "SELECT id FROM web_users WHERE listener_api_key=:k AND is_banned=0"
-        ), {'k': api_key}).fetchone()
+        ), {'k': hash_listener_secret(api_key)}).fetchone()
     if not _u:
         return JsonResponse({'error': 'Invalid API key'}, status=401)
 
@@ -7876,7 +7877,7 @@ def api_sl_tournaments(request):
             with get_db_session() as _db:
                 _u = _db.execute(text(
                     "SELECT id FROM web_users WHERE listener_api_key=:k"
-                ), {'k': ak}).fetchone()
+                ), {'k': hash_listener_secret(ak)}).fetchone()
                 if _u: uid = _u[0]
 
     if status == 'active':
@@ -7956,7 +7957,7 @@ def api_sl_tournament_detail(request, tournament_id):
             with get_db_session() as _db:
                 _u = _db.execute(text(
                     "SELECT id FROM web_users WHERE listener_api_key=:k"
-                ), {'k': ak}).fetchone()
+                ), {'k': hash_listener_secret(ak)}).fetchone()
                 if _u: uid = _u[0]
 
     with get_db_session() as db:

@@ -33,7 +33,7 @@ Not sure if something is in scope? Ask us before testing.
 
 ## What's out of scope
 
-- Anything we don't control. This includes all third-party services and integrations - Discord, Fluxer, Steam, Cloudflare, Stripe, Element, Matrix.org, and any other external provider. If you find something in a third-party service, report it to them directly
+- Anything we don't control. This includes all third-party services and integrations - Discord, Fluxer, Steam, Cloudflare, Stripe, and any other external provider. If you find something in a third-party service, report it to them directly
 - Physical access to hardware or facilities
 - Social engineering or phishing of our staff or community members
 - Flooding, denial-of-service, or any testing that degrades the service for other users. Exception: if you find a single unauthenticated request that can take something down, report it without actually doing it at scale

@@ -29,7 +29,10 @@ from .stream_arena import (
 from .stream_arena_engine import process_verified_action
 from .stream_arena_engine import advance_session_clock
 from .stream_arena_chaos import chaos_snapshot
-from .stream_arena_scene import verify_scene_bridge_token
+from .stream_arena_scene import (
+    verify_command_ingest_token,
+    verify_scene_bridge_token,
+)
 from .stream_arena_twitch import (
     TwitchEventSubError,
     normalize_twitch_chat_notification,
@@ -80,7 +83,9 @@ def _with_overlay_headers(request, response):
         response["Access-Control-Allow-Origin"] = request.headers.get("Origin")
         response["Vary"] = "Origin"
     response["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-    response["Access-Control-Allow-Headers"] = "Content-Type, Accept"
+    response["Access-Control-Allow-Headers"] = (
+        "Content-Type, Accept, X-QuestLog-Arena-Token"
+    )
     response["Cache-Control"] = "no-store"
     return response
 
@@ -443,6 +448,14 @@ def api_stream_arena_command(request, public_id):
             session = _session_row(db, public_id)
             if not session:
                 return _error(request, "session_not_found", "Stream session not found", 404)
+            try:
+                verify_command_ingest_token(
+                    request.headers.get("X-QuestLog-Arena-Token"),
+                    public_id,
+                    session["scene_key_version"],
+                )
+            except StreamArenaValidationError as exc:
+                return _error(request, exc.code, exc.message, exc.status, exc.details)
             try:
                 command = normalize_meld_command(
                     payload,

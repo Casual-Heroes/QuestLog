@@ -17,7 +17,6 @@ from app.utils.encryption import encrypt_token, decrypt_token
 
 class PlatformType(enum.Enum):
     """Supported community platforms"""
-    MATRIX = "matrix"
     FLUXER = "fluxer"
     KLOAK = "kloak"
     STOAT = "stoat"
@@ -63,8 +62,6 @@ class WebUser(Base):
     discord_username = Column(String(100), nullable=True)
     fluxer_id = Column(String(50), unique=True, nullable=True, index=True)
     fluxer_username = Column(String(100), nullable=True)
-    matrix_id = Column(String(100), unique=True, nullable=True, index=True)
-    matrix_username = Column(String(100), nullable=True)
     twitch_id = Column(String(50), unique=True, nullable=True, index=True)
     twitch_username = Column(String(100), nullable=True)
     youtube_channel_id = Column(String(100), nullable=True)
@@ -318,7 +315,7 @@ class WebReferral(Base):
 
 class WebCommunity(Base):
     """
-    Web-native community (can be Discord, Revolt, Matrix, Root, etc.)
+    Web-native community (can be Discord, Fluxer, Stoat, Root, etc.)
     This replaces the Guild model for non-Discord communities.
     """
     __tablename__ = 'web_communities'
@@ -334,7 +331,7 @@ class WebCommunity(Base):
 
     # Platform info
     platform = Column(Enum(PlatformType, values_callable=lambda obj: [e.value for e in obj]), default=PlatformType.DISCORD)
-    platform_id = Column(String(100), nullable=True)  # Discord guild ID, Matrix room ID, etc.
+    platform_id = Column(String(100), nullable=True)  # Discord/Fluxer guild ID or invite identity
     invite_url = Column(String(500), nullable=True)  # Invite link
 
     # Owner
@@ -720,7 +717,6 @@ class WebCreatorProfile(Base):
     bluesky_url = Column(String(500), nullable=True)
     website_url = Column(String(500), nullable=True)
     discord_url = Column(String(500), nullable=True)
-    matrix_url = Column(String(500), nullable=True)       # Matrix room/space
     valor_url = Column(String(500), nullable=True)         # Valor chat
     fluxer_url = Column(String(500), nullable=True)        # Fluxer
     kloak_url = Column(String(500), nullable=True)         # Kloak
@@ -1366,7 +1362,7 @@ class WebUserBlock(Base):
 class WebHeroPointEvent(Base):
     """
     Ledger of every Hero Point award.
-    Used for daily cap enforcement, history display, and Matrix/Discord cross-platform tracking.
+    Used for daily cap enforcement, history display, and cross-platform tracking.
     """
     __tablename__ = 'web_hero_point_events'
 
@@ -1374,7 +1370,7 @@ class WebHeroPointEvent(Base):
     user_id = Column(Integer, ForeignKey('web_users.id'), nullable=False)
     action_type = Column(String(50), nullable=False)   # daily_visit, like, follow, share, post, steam_achievement, steam_hours, invite
     points = Column(Integer, nullable=False)
-    source = Column(String(20), default='web')         # web, matrix, discord
+    source = Column(String(20), default='web')         # web, discord, fluxer
     ref_id = Column(String(100), nullable=True)        # e.g. post_id, steam app_id
     created_at = Column(BigInteger, nullable=False)
 
@@ -1394,7 +1390,7 @@ class WebXpEvent(Base):
     user_id = Column(Integer, ForeignKey('web_users.id'), nullable=False)
     action_type = Column(String(50), nullable=False)  # daily_visit, like, follow, post, share, steam_achievement, invite
     xp = Column(Integer, nullable=False)
-    source = Column(String(20), default='web')         # web, discord, matrix
+    source = Column(String(20), default='web')         # web, discord, fluxer
     ref_id = Column(String(100), nullable=True)        # e.g. post_id, steam app_id
     created_at = Column(BigInteger, nullable=False)
 
@@ -2048,8 +2044,7 @@ class WebFluxerXpBoostEvent(Base):
 
 class WebBridgeConfig(Base):
     """
-    Cross-platform bridge: links channels across Discord, Fluxer, and Matrix for bidirectional
-    message relay. Each bridge connects exactly two platforms. Both/all bots poll the relay queue.
+    Cross-platform bridge linking Discord and Fluxer channels bidirectionally.
     """
     __tablename__ = 'web_bridge_configs'
 
@@ -2059,12 +2054,8 @@ class WebBridgeConfig(Base):
     discord_channel_id = Column(String(20), nullable=True)
     fluxer_guild_id = Column(String(20), nullable=True)
     fluxer_channel_id = Column(String(20), nullable=True)
-    matrix_space_id = Column(String(255), nullable=True)
-    matrix_room_id = Column(String(255), nullable=True)
     relay_discord_to_fluxer = Column(SmallInteger, default=1, nullable=False, server_default='1')
     relay_fluxer_to_discord = Column(SmallInteger, default=1, nullable=False, server_default='1')
-    relay_matrix_outbound = Column(SmallInteger, default=1, nullable=False, server_default='1')  # Matrix -> other platforms
-    relay_matrix_inbound = Column(SmallInteger, default=1, nullable=False, server_default='1')   # other platforms -> Matrix
     max_msg_len = Column(Integer, default=2000, nullable=False, server_default='2000')
     enabled = Column(SmallInteger, default=1, nullable=False, server_default='1')
     created_at = Column(BigInteger, nullable=False)
@@ -2072,7 +2063,6 @@ class WebBridgeConfig(Base):
     __table_args__ = (
         Index('idx_bridge_discord_ch', 'discord_channel_id'),
         Index('idx_bridge_fluxer_ch', 'fluxer_channel_id'),
-        Index('idx_bridge_matrix_room', 'matrix_room_id'),
     )
 
     def __repr__(self):
@@ -2088,7 +2078,7 @@ class WebBridgeRelayQueue(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     bridge_id = Column(Integer, ForeignKey('web_bridge_configs.id'), nullable=False, index=True)
-    source_platform = Column(String(10), nullable=False)   # 'discord', 'fluxer', or 'matrix'
+    source_platform = Column(String(10), nullable=False)   # 'discord' or 'fluxer'
     source_message_id = Column(String(255), nullable=True) # original message ID on source platform
     author_name = Column(String(80), nullable=False)
     author_avatar = Column(String(300), nullable=True)
@@ -2098,7 +2088,7 @@ class WebBridgeRelayQueue(Base):
     attachments_json = Column(Text, nullable=True)         # JSON list of {url, filename, content_type}
     mentions_json = Column(Text, nullable=True)            # JSON list of {id, display_name} (source platform IDs)
     thread_id = Column(String(255), nullable=True)         # source platform thread/channel ID if in a thread
-    target_platform = Column(String(10), nullable=False)   # 'discord', 'fluxer', or 'matrix'
+    target_platform = Column(String(10), nullable=False)   # 'discord' or 'fluxer'
     target_channel_id = Column(String(255), nullable=False)
     created_at = Column(BigInteger, nullable=False)
     delivered_at = Column(BigInteger, nullable=True)
@@ -2123,7 +2113,7 @@ class WebBridgeMessageMap(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     relay_queue_id = Column(Integer, nullable=False)
-    platform = Column(String(10), nullable=False)   # 'discord', 'fluxer', or 'matrix'
+    platform = Column(String(10), nullable=False)   # 'discord' or 'fluxer'
     message_id = Column(String(255), nullable=False)
     channel_id = Column(String(255), nullable=False)
     created_at = Column(BigInteger, nullable=False)
@@ -2141,7 +2131,6 @@ class WebBridgeThreadMap(Base):
     """
     Maps a thread on one platform to the corresponding thread on another.
     - discord_thread_id: Discord thread channel ID
-    - matrix_thread_event_id: Matrix root event ID that the thread hangs off
     - bridge_id: which bridge this thread belongs to
     Created when the first thread message is delivered to the target platform.
     """
@@ -2151,16 +2140,14 @@ class WebBridgeThreadMap(Base):
     bridge_id = Column(Integer, ForeignKey('web_bridge_configs.id'), nullable=False, index=True)
     discord_thread_id = Column(String(255), nullable=True)          # Discord thread channel ID
     discord_parent_message_id = Column(String(255), nullable=True) # Discord message the thread was created from
-    matrix_thread_event_id = Column(String(255), nullable=True)    # Matrix root event ID
     created_at = Column(BigInteger, nullable=False)
 
     __table_args__ = (
         Index('idx_thread_map_discord', 'discord_thread_id'),
-        Index('idx_thread_map_matrix', 'matrix_thread_event_id'),
     )
 
     def __repr__(self):
-        return f"<WebBridgeThreadMap bridge={self.bridge_id} discord={self.discord_thread_id} matrix={self.matrix_thread_event_id}>"
+        return f"<WebBridgeThreadMap bridge={self.bridge_id} discord={self.discord_thread_id}>"
 
 
 class WebBridgePendingReaction(Base):
@@ -2902,14 +2889,14 @@ class WebUnifiedLeaderboard(Base):
     One row per user per guild per platform.
     Only populated for guilds where site_xp_to_guild=True (opted in to unified XP).
     Stats are tracked here for leaderboard display; XP itself lives in web_users.web_xp.
-    Platforms: discord, fluxer, matrix (future)
+    Platforms: discord, fluxer
     """
     __tablename__ = 'web_unified_leaderboard'
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, ForeignKey('web_users.id'), nullable=False)
     guild_id = Column(String(32), nullable=False)       # Discord guild ID or Fluxer guild ID
-    platform = Column(String(20), nullable=False)       # 'discord', 'fluxer', 'matrix'
+    platform = Column(String(20), nullable=False)       # 'discord' or 'fluxer'
 
     # Engagement stats (ever-increasing totals)
     messages = Column(Integer, nullable=False, default=0, server_default='0')
@@ -2964,399 +2951,6 @@ class FluxerChannelStatTracker(Base):
 
 
 # ==============================================================================
-# QuestLogMatrix - Matrix Bot Models
-# ==============================================================================
-
-class WebMatrixSpaceSettings(Base):
-    """Per-space configuration for QuestLogMatrix bot. Space = Matrix Space (guild equivalent)."""
-    __tablename__ = 'web_matrix_space_settings'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False, unique=True)
-    space_name = Column(String(200), nullable=True)
-    space_avatar_url = Column(String(500), nullable=True)
-    owner_matrix_id = Column(String(100), nullable=True)
-    bot_present = Column(SmallInteger, nullable=False, default=1)
-    joined_at = Column(BigInteger, nullable=True)
-    left_at = Column(BigInteger, nullable=True)
-    # XP
-    xp_enabled = Column(SmallInteger, nullable=False, default=1)
-    xp_per_message = Column(Integer, nullable=False, default=2)
-    xp_cooldown_secs = Column(Integer, nullable=False, default=60)
-    xp_ignored_rooms = Column(Text, nullable=True)
-    level_up_enabled = Column(SmallInteger, nullable=False, default=0)
-    level_up_room_id = Column(String(255), nullable=True)
-    level_up_message = Column(Text, nullable=True)
-    # Moderation
-    mod_log_room_id = Column(String(255), nullable=True)
-    warn_threshold = Column(Integer, nullable=False, default=3)
-    auto_ban_after_warns = Column(SmallInteger, nullable=False, default=0)
-    # Welcome
-    welcome_room_id = Column(String(255), nullable=True)
-    welcome_message = Column(Text, nullable=True)
-    goodbye_room_id = Column(String(255), nullable=True)
-    goodbye_message = Column(Text, nullable=True)
-    # Admin access
-    admin_power_level = Column(Integer, nullable=False, default=50)
-    admin_matrix_ids = Column(Text, nullable=True)
-    # General
-    bot_prefix = Column(String(10), nullable=False, default='!')
-    language = Column(String(10), nullable=False, default='en')
-    timezone = Column(String(50), nullable=False, default='UTC')
-    # Discovery
-    discovery_enabled = Column(SmallInteger, nullable=False, default=0)
-    discovery_room_id = Column(String(255), nullable=True)
-    discovery_ping_matrix_id = Column(String(100), nullable=True)
-    # Audit log
-    audit_log_enabled = Column(SmallInteger, nullable=False, default=0)
-    audit_log_room_id = Column(String(255), nullable=True)
-    audit_event_config = Column(Text, nullable=True)
-    # Verification
-    verification_type = Column(String(20), nullable=False, default='none')
-    verification_room_id = Column(String(255), nullable=True)
-    verification_account_age_days = Column(Integer, nullable=False, default=7)
-    verification_verified_message = Column(Text, nullable=True)
-    verification_failed_message = Column(Text, nullable=True)
-    # Stats (updated by SpaceSyncCog)
-    room_count = Column(Integer, nullable=False, default=0)
-    member_count = Column(Integer, nullable=False, default=0)
-    # Timestamps
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-    updated_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    def __repr__(self):
-        return f"<WebMatrixSpaceSettings space={self.space_id} name={self.space_name}>"
-
-
-class WebMatrixRoom(Base):
-    """Room cache for a Matrix space (channel equivalent)."""
-    __tablename__ = 'web_matrix_rooms'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    room_id = Column(String(255), nullable=False)
-    room_name = Column(String(200), nullable=True)
-    room_alias = Column(String(200), nullable=True)
-    topic = Column(Text, nullable=True)
-    is_encrypted = Column(SmallInteger, nullable=False, default=0)
-    is_space = Column(SmallInteger, nullable=False, default=0)
-    member_count = Column(Integer, nullable=False, default=0)
-    power_levels_json = Column(Text, nullable=True)
-    last_synced_at = Column(BigInteger, nullable=True)
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        UniqueConstraint('space_id', 'room_id', name='uq_matrix_room'),
-        Index('idx_matrix_rooms_space', 'space_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixRoom space={self.space_id} room={self.room_id} name={self.room_name}>"
-
-
-class WebMatrixMember(Base):
-    """Member cache for a Matrix space."""
-    __tablename__ = 'web_matrix_members'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    matrix_id = Column(String(100), nullable=False)
-    display_name = Column(String(200), nullable=True)
-    avatar_url = Column(String(500), nullable=True)
-    power_level = Column(Integer, nullable=False, default=0)
-    web_user_id = Column(Integer, nullable=True)
-    joined_at = Column(BigInteger, nullable=True)
-    left_at = Column(BigInteger, nullable=True)
-    last_seen = Column(BigInteger, nullable=True)
-    synced_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        UniqueConstraint('space_id', 'matrix_id', name='uq_matrix_member'),
-        Index('idx_matrix_members_space', 'space_id'),
-        Index('idx_matrix_members_mid', 'matrix_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixMember space={self.space_id} user={self.matrix_id}>"
-
-
-class WebMatrixXpEvent(Base):
-    """Per-member XP tracking within a Matrix space."""
-    __tablename__ = 'web_matrix_xp_events'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    matrix_id = Column(String(100), nullable=False)
-    xp = Column(Integer, nullable=False, default=0)
-    level = Column(Integer, nullable=False, default=1)
-    last_message_at = Column(BigInteger, nullable=True)
-
-    __table_args__ = (
-        UniqueConstraint('space_id', 'matrix_id', name='uq_matrix_xp'),
-        Index('idx_matrix_xp_space', 'space_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixXpEvent space={self.space_id} user={self.matrix_id} xp={self.xp}>"
-
-
-class WebMatrixModWarning(Base):
-    """Moderation warnings issued in a Matrix space."""
-    __tablename__ = 'web_matrix_mod_warnings'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    target_matrix_id = Column(String(100), nullable=False)
-    moderator_matrix_id = Column(String(100), nullable=False)
-    reason = Column(Text, nullable=False)
-    room_id = Column(String(255), nullable=True)
-    is_active = Column(SmallInteger, nullable=False, default=1)
-    pardoned_by = Column(String(100), nullable=True)
-    pardoned_at = Column(BigInteger, nullable=True)
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        Index('idx_matrix_warn_space', 'space_id'),
-        Index('idx_matrix_warn_target', 'space_id', 'target_matrix_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixModWarning #{self.id} space={self.space_id} target={self.target_matrix_id}>"
-
-
-class WebMatrixWelcomeConfig(Base):
-    """Welcome/goodbye message configuration for a Matrix space."""
-    __tablename__ = 'web_matrix_welcome_config'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False, unique=True)
-    enabled = Column(SmallInteger, nullable=False, default=0)
-    welcome_room_id = Column(String(255), nullable=True)
-    welcome_message = Column(Text, nullable=True)
-    welcome_embed_enabled = Column(SmallInteger, nullable=False, default=0)
-    welcome_embed_title = Column(String(200), nullable=True)
-    welcome_embed_color = Column(String(10), nullable=True)
-    dm_enabled = Column(SmallInteger, nullable=False, default=0)
-    dm_message = Column(Text, nullable=True)
-    goodbye_enabled = Column(SmallInteger, nullable=False, default=0)
-    goodbye_room_id = Column(String(255), nullable=True)
-    goodbye_message = Column(Text, nullable=True)
-    auto_invite_room_ids = Column(Text, nullable=True)
-    updated_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    def __repr__(self):
-        return f"<WebMatrixWelcomeConfig space={self.space_id} enabled={self.enabled}>"
-
-
-class WebMatrixRssFeed(Base):
-    """RSS feed subscription for a Matrix space."""
-    __tablename__ = 'web_matrix_rss_feeds'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    url = Column(String(500), nullable=False)
-    label = Column(String(200), nullable=True)
-    room_id = Column(String(255), nullable=False)
-    room_name = Column(String(100), nullable=True)
-    ping_matrix_id = Column(String(100), nullable=True)
-    poll_interval_minutes = Column(Integer, nullable=False, default=15)
-    max_age_days = Column(Integer, nullable=True)
-    last_checked_at = Column(BigInteger, nullable=True)
-    last_entry_id = Column(String(200), nullable=True)
-    consecutive_failures = Column(Integer, nullable=False, default=0)
-    last_error = Column(String(500), nullable=True)
-    enabled = Column(Integer, nullable=False, default=1)
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        Index('idx_matrix_rss_space', 'space_id', 'enabled'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixRssFeed #{self.id} space={self.space_id} url={self.url}>"
-
-
-class WebMatrixRssArticle(Base):
-    """Sent RSS articles for deduplication."""
-    __tablename__ = 'web_matrix_rss_articles'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    feed_id = Column(Integer, nullable=False)
-    space_id = Column(String(255), nullable=False)
-    entry_guid = Column(String(500), nullable=False)
-    entry_link = Column(String(500), nullable=True)
-    entry_title = Column(String(500), nullable=True)
-    entry_summary = Column(Text, nullable=True)
-    entry_author = Column(String(256), nullable=True)
-    entry_thumbnail = Column(String(500), nullable=True)
-    published_at = Column(BigInteger, nullable=True)
-    posted_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        UniqueConstraint('feed_id', 'entry_guid', name='uq_matrix_rss_article'),
-        Index('idx_matrix_rss_article_space', 'space_id', 'posted_at'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixRssArticle feed={self.feed_id} guid={self.entry_guid[:40]}>"
-
-
-class WebMatrixGuildAction(Base):
-    """Action queue: dashboard requests executed by the bot (kick, ban, set topic, etc.)."""
-    __tablename__ = 'web_matrix_guild_actions'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    action_type = Column(String(50), nullable=False)
-    payload_json = Column(Text, nullable=False)
-    status = Column(String(20), nullable=False, default='pending')
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-    processed_at = Column(BigInteger, nullable=True)
-    result_json = Column(Text, nullable=True)
-
-    __table_args__ = (
-        Index('idx_matrix_action_queue', 'space_id', 'status', 'created_at'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixGuildAction #{self.id} space={self.space_id} type={self.action_type} status={self.status}>"
-
-
-class WebMatrixPendingDm(Base):
-    """Pending DMs for the bot to send (used for account linking verification)."""
-    __tablename__ = 'web_matrix_pending_dms'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    matrix_id = Column(String(100), nullable=False)
-    message = Column(Text, nullable=False)
-    status = Column(String(20), nullable=False, default='pending')
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-    sent_at = Column(BigInteger, nullable=True)
-
-    __table_args__ = (
-        Index('idx_matrix_pending_dm_status', 'status'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixPendingDm #{self.id} to={self.matrix_id} status={self.status}>"
-
-
-class WebMatrixBanList(Base):
-    """Draupnir-style shared ban list for a Matrix space."""
-    __tablename__ = 'web_matrix_ban_lists'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    name = Column(String(200), nullable=False)
-    description = Column(Text, nullable=True)
-    is_subscribed = Column(SmallInteger, nullable=False, default=0)
-    sync_paused = Column(SmallInteger, nullable=False, default=0)
-    source_room_id = Column(String(255), nullable=True)
-    last_synced_at = Column(BigInteger, nullable=True)
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        Index('idx_matrix_ban_lists_space', 'space_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixBanList #{self.id} space={self.space_id} name={self.name}>"
-
-
-class WebMatrixBanListEntry(Base):
-    """Individual entry in a Matrix ban list."""
-    __tablename__ = 'web_matrix_ban_list_entries'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    list_id = Column(Integer, nullable=False)
-    target_matrix_id = Column(String(100), nullable=False)
-    reason = Column(Text, nullable=True)
-    added_by = Column(String(100), nullable=True)
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        UniqueConstraint('list_id', 'target_matrix_id', name='uq_matrix_ban_entry'),
-        Index('idx_matrix_ban_entry_list', 'list_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixBanListEntry list={self.list_id} target={self.target_matrix_id}>"
-
-
-class WebMatrixLevelRole(Base):
-    """Power level to assign when a member reaches a certain XP level."""
-    __tablename__ = 'web_matrix_level_roles'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    level = Column(Integer, nullable=False)
-    power_level = Column(Integer, nullable=False, default=0)
-    label = Column(String(100), nullable=True)
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        UniqueConstraint('space_id', 'level', name='uq_matrix_level_role'),
-        Index('idx_matrix_level_roles_space', 'space_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixLevelRole space={self.space_id} level={self.level} pl={self.power_level}>"
-
-
-class WebMatrixXpBoost(Base):
-    """Timed XP multiplier event for a Matrix space."""
-    __tablename__ = 'web_matrix_xp_boosts'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    label = Column(String(100), nullable=False)
-    multiplier = Column(Float, nullable=False, default=2.0)
-    starts_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-    ends_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        Index('idx_matrix_xp_boost_space', 'space_id', 'ends_at'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixXpBoost #{self.id} space={self.space_id} x{self.multiplier}>"
-
-
-class WebMatrixAuditLog(Base):
-    """Per-event audit log for QuestLogMatrix spaces. Mirrors WardenBot's AuditLog."""
-    __tablename__ = 'web_matrix_audit_log'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False, index=True)
-    # Event classification
-    action = Column(String(50), nullable=False)        # e.g. member_join, room_create
-    category = Column(String(20), nullable=True)       # member|room|message|moderation|security
-    # Who did it
-    actor_matrix_id = Column(String(255), nullable=True)
-    actor_display_name = Column(String(200), nullable=True)
-    # What was targeted
-    target_matrix_id = Column(String(255), nullable=True)
-    target_display_name = Column(String(200), nullable=True)
-    target_type = Column(String(20), nullable=True)    # user|room|space
-    # Room context
-    room_id = Column(String(255), nullable=True)
-    room_name = Column(String(255), nullable=True)
-    # Extra detail
-    reason = Column(String(500), nullable=True)
-    details = Column(Text, nullable=True)
-    # Timestamp
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()), index=True)
-
-    __table_args__ = (
-        Index('idx_matrix_audit_space_time', 'space_id', 'created_at'),
-        Index('idx_matrix_audit_action', 'space_id', 'action'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixAuditLog #{self.id} space={self.space_id} action={self.action}>"
-
-
 class WebCustomEmoji(Base):
     """Site-wide custom emoji and stickers. Admin-uploaded, all users can use."""
     __tablename__ = 'web_custom_emoji'

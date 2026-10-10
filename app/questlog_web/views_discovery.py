@@ -1631,8 +1631,6 @@ def api_lfg_list(request):
                     creator_platform_by_group[m.group_id] = 'discord'
                 elif u.fluxer_id:
                     creator_platform_by_group[m.group_id] = 'fluxer'
-                elif u.matrix_id:
-                    creator_platform_by_group[m.group_id] = 'matrix'
                 else:
                     creator_platform_by_group[m.group_id] = 'web'
 
@@ -2109,7 +2107,6 @@ def api_communities(request):
                     WebCommunity.id == existing_community_id,
                     WebCommunity.owner_id == request.web_user.id,
                     WebCommunity.is_active == True,
-                    WebCommunity.platform != PlatformType.MATRIX,
                 ).first()
                 if row:
                     existing_community = {
@@ -2146,7 +2143,6 @@ def api_communities(request):
                     WebCommunity.owner_id == request.web_user.id,
                     WebCommunity.is_active == True,
                     WebCommunity.network_status.in_(['pending', 'approved']),
-                    WebCommunity.platform != PlatformType.MATRIX,
                 ).all()
                 owned_count = logical_community_count(owned_rows)
             if owned_count >= slots:
@@ -2199,11 +2195,6 @@ def api_communities(request):
                 ptype = PlatformType(ptype_str)
             except ValueError:
                 continue
-
-            if ptype == PlatformType.MATRIX:
-                return JsonResponse({
-                    'error': 'Matrix community connections are no longer available.'
-                }, status=400)
 
             p_invite_url = (entry.get('invite_url') or '')[:500] or None
             p_member_count = safe_int(entry.get('member_count') or 0, default=0, min_val=0)
@@ -2435,8 +2426,6 @@ def api_communities(request):
                             ).fetchone()
                             if icon_row and icon_row[0]:
                                 p_icon_url = f'https://cdn.discordapp.com/icons/{pid}/{icon_row[0]}.png?size=256'
-                    # Matrix spaces don't have a cached icon URL - leave as None
-
                     community = WebCommunity(
                         platform=ptype, platform_id=pid,
                         invite_url=p_invite_url, member_count=p_member_count,
@@ -2520,7 +2509,6 @@ def api_communities(request):
             WebCommunity.allow_discovery == True,
             WebCommunity.is_active == True,
             WebCommunity.is_banned == False,
-            WebCommunity.platform != PlatformType.MATRIX,
         ).order_by(
             WebCommunity.is_primary.desc(),
             WebCommunity.member_count.desc(),
@@ -2543,7 +2531,6 @@ def api_communities(request):
                 SELECT community_group_id, platform, platform_id, invite_url, allow_joins
                 FROM web_communities
                 WHERE community_group_id IN :group_ids AND is_active=1
-                  AND platform <> 'matrix'
             """).bindparams(bindparam('group_ids', expanding=True))
             sib_rows = db.execute(
                 sibling_query,
@@ -2682,7 +2669,7 @@ def api_community_detail(request, community_id):
                 return JsonResponse({'error': 'Not your community'}, status=403)
 
             # A WebCommunity row is the QuestLog listing, not the underlying
-            # Discord/Fluxer/Matrix connection. Soft-remove every platform row
+            # Discord/Fluxer connection. Soft-remove every platform row
             # in this logical community so OAuth links, installed bots, guild
             # settings, and platform membership data remain untouched.
             community_rows = _community_group_rows(db, community)
@@ -3019,15 +3006,11 @@ def api_community_detail(request, community_id):
                 except (ValueError, TypeError):
                     pass
 
-        discord_webhook_url = read_webhook_secret(next(
-            (row.discord_webhook_url for row in siblings if row.discord_webhook_url),
-            None,
-        ))
-        fluxer_webhook_url = read_webhook_secret(next(
-            (row.fluxer_webhook_url for row in siblings if row.fluxer_webhook_url),
-            None,
-        ))
-        lfg_webhook_urls = {'discord': None, 'fluxer': None}
+        event_webhooks_configured = {
+            'discord': any(row.discord_webhook_url for row in siblings),
+            'fluxer': any(row.fluxer_webhook_url for row in siblings),
+        }
+        lfg_webhooks_configured = {'discord': False, 'fluxer': False}
         for platform in ('discord', 'fluxer'):
             guild_ids = {
                 str(row.platform_id)
@@ -3040,9 +3023,7 @@ def api_community_detail(request, community_id):
                 WebCommunityBotConfig.guild_id.in_(guild_ids),
                 WebCommunityBotConfig.event_type == 'lfg_announce',
             ).first() if guild_ids else None
-            lfg_webhook_urls[platform] = read_webhook_secret(
-                config.webhook_url if config else None
-            )
+            lfg_webhooks_configured[platform] = bool(config and config.webhook_url)
         discord_native_events_available = any(
             platform['platform'] == 'discord' and platform['bot_present']
             for platform in platforms_data
@@ -3082,12 +3063,18 @@ def api_community_detail(request, community_id):
             'games': _enrich_community_games(db, json.loads(community.games or '[]')),
             'is_owner': is_owner,
             # Legacy aliases remain event-announcement destinations.
-            'discord_webhook_url': discord_webhook_url if is_owner else None,
-            'fluxer_webhook_url': fluxer_webhook_url if is_owner else None,
-            'event_discord_webhook_url': discord_webhook_url if is_owner else None,
-            'event_fluxer_webhook_url': fluxer_webhook_url if is_owner else None,
-            'lfg_discord_webhook_url': lfg_webhook_urls['discord'] if is_owner else None,
-            'lfg_fluxer_webhook_url': lfg_webhook_urls['fluxer'] if is_owner else None,
+            # Webhook tokens are write-only. Owners can see whether a
+            # destination exists without receiving the reusable credential.
+            'discord_webhook_url': '' if is_owner else None,
+            'fluxer_webhook_url': '' if is_owner else None,
+            'event_discord_webhook_url': '' if is_owner else None,
+            'event_fluxer_webhook_url': '' if is_owner else None,
+            'lfg_discord_webhook_url': '' if is_owner else None,
+            'lfg_fluxer_webhook_url': '' if is_owner else None,
+            'event_discord_webhook_configured': event_webhooks_configured['discord'] if is_owner else False,
+            'event_fluxer_webhook_configured': event_webhooks_configured['fluxer'] if is_owner else False,
+            'lfg_discord_webhook_configured': lfg_webhooks_configured['discord'] if is_owner else False,
+            'lfg_fluxer_webhook_configured': lfg_webhooks_configured['fluxer'] if is_owner else False,
             'discord_native_events_available': discord_native_events_available if is_owner else False,
         })
 
@@ -4721,9 +4708,17 @@ def api_community_integrations(request, community_id):
         siblings = _community_group_rows(db, community)
         stored_event_discord = store_webhook_secret(event_discord_url) if event_discord_url else None
         stored_event_fluxer = store_webhook_secret(event_fluxer_url) if event_fluxer_url else None
+        clear_event_discord = data.get('clear_event_discord_webhook_url') is True
+        clear_event_fluxer = data.get('clear_event_fluxer_webhook_url') is True
         for sibling in siblings:
-            sibling.discord_webhook_url = stored_event_discord
-            sibling.fluxer_webhook_url = stored_event_fluxer
+            if stored_event_discord:
+                sibling.discord_webhook_url = stored_event_discord
+            elif clear_event_discord:
+                sibling.discord_webhook_url = None
+            if stored_event_fluxer:
+                sibling.fluxer_webhook_url = stored_event_fluxer
+            elif clear_event_fluxer:
+                sibling.fluxer_webhook_url = None
             sibling.updated_at = now
 
         lfg_urls = {'discord': lfg_discord_url, 'fluxer': lfg_fluxer_url}
@@ -4745,12 +4740,16 @@ def api_community_integrations(request, community_id):
                     event_type='lfg_announce',
                 ).first()
                 stored_lfg_url = store_webhook_secret(url) if url else None
+                clear_lfg_url = data.get(f'clear_lfg_{platform}_webhook_url') is True
                 if config:
                     if config.community_id not in (None, row.id) and config.community_id not in [s.id for s in siblings]:
                         return JsonResponse({'error': 'That LFG destination belongs to another community.'}, status=403)
                     config.community_id = row.id
-                    config.webhook_url = stored_lfg_url
-                    config.is_enabled = bool(config.channel_id or stored_lfg_url)
+                    if stored_lfg_url:
+                        config.webhook_url = stored_lfg_url
+                    elif clear_lfg_url:
+                        config.webhook_url = None
+                    config.is_enabled = bool(config.channel_id or config.webhook_url)
                     config.updated_at = now
                 elif stored_lfg_url:
                     db.add(WebCommunityBotConfig(
@@ -4769,10 +4768,10 @@ def api_community_integrations(request, community_id):
         db.commit()
         return JsonResponse({
             'ok': True,
-            'event_discord_webhook_url': event_discord_url or '',
-            'event_fluxer_webhook_url': event_fluxer_url or '',
-            'lfg_discord_webhook_url': lfg_discord_url or '',
-            'lfg_fluxer_webhook_url': lfg_fluxer_url or '',
+            'event_discord_webhook_url': '',
+            'event_fluxer_webhook_url': '',
+            'lfg_discord_webhook_url': '',
+            'lfg_fluxer_webhook_url': '',
         })
 
 
@@ -6017,7 +6016,7 @@ def api_articles(request):
 
 
 @require_http_methods(["GET"])
-@ratelimit(key='header:cf-connecting-ip', rate='60/m', block=True)
+@ratelimit(key='ip', rate='60/m', block=True)
 def api_steam_game_search(request):
     """API: Search Steam store for games. Used by game suggest autocomplete.
     ?q=<query>  (min 2 chars)
@@ -6057,7 +6056,7 @@ def api_steam_game_search(request):
 
 
 @require_http_methods(["GET"])
-@ratelimit(key='header:cf-connecting-ip', rate='60/m', block=True)
+@ratelimit(key='ip', rate='60/m', block=True)
 def api_steam_app_details(request):
     """API: Fetch Steam app details for game suggest enrichment.
     ?appid=<steam_app_id>
@@ -6234,7 +6233,7 @@ def api_steam_app_details(request):
 
 
 @require_http_methods(["GET"])
-@ratelimit(key='header:cf-connecting-ip', rate='60/m', block=True)
+@ratelimit(key='ip', rate='60/m', block=True)
 def api_igdb_search(request):
     """API: Search IGDB directly for games. Used by LFG create/browse autocomplete.
     No login required - IGDB is public game data.

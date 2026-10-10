@@ -40,7 +40,6 @@ from .models import (
     WebFluxerGuildSettings, WebFluxerLfgGroup, WebFluxerRssFeed,
     WebFluxerReactionRole, WebFluxerWelcomeConfig, WebFluxerXpBoostEvent,
     WebFluxerRaffle, WebFluxerStreamerSub,
-    WebMatrixSpaceSettings, WebMatrixRoom, WebMatrixMember, WebMatrixXpEvent, WebMatrixRssFeed,
     WebBroadcastUser,
     WebTestimonial,
 )
@@ -54,6 +53,11 @@ from .fluxer_webhooks import (
     notify_member_signup_log as _notify_member_signup_log,
 )
 from .member_welcome import ensure_member_joined_post
+from .lfg_delivery import (
+    read_webhook_secret,
+    store_webhook_secret,
+    validate_community_webhook_url,
+)
 from .game_artwork import normalize_game_artwork_url
 from app.models import SiteActivityGame, SiteActivityGuildRole, SiteActivityFluxerRole
 from .helpers import (
@@ -1777,22 +1781,6 @@ def api_admin_bot_stats(request):
         disc_lfg_cfg    = db.execute(sa_text("SELECT COUNT(DISTINCT guild_id) FROM lfg_configs")).scalar() or 0
         disc_raffles    = db.execute(sa_text("SELECT COUNT(*) FROM raffles")).scalar() or 0
 
-        # ── Matrix ───────────────────────────────────────────────
-        m_total   = db.query(WebMatrixSpaceSettings).count()
-        m_active  = db.query(WebMatrixSpaceSettings).filter_by(bot_present=1).count()
-        m_members = db.execute(sa_text(
-            "SELECT COALESCE(SUM(member_count),0) FROM web_matrix_space_settings"
-        )).scalar() or 0
-        m_xp_30d  = db.query(WebMatrixXpEvent).filter(
-            WebMatrixXpEvent.last_message_at >= thirty_days_ago
-        ).count()
-        m_rooms   = db.query(WebMatrixRoom).count()
-        m_rss     = db.query(WebMatrixRssFeed).count()
-        m_xp_enabled = db.query(WebMatrixSpaceSettings).filter_by(xp_enabled=1).count()
-        m_welcome = db.query(WebMatrixSpaceSettings).filter(
-            WebMatrixSpaceSettings.welcome_room_id.isnot(None)
-        ).count()
-
         # ── Bridge ───────────────────────────────────────────────
         bridge_active = db.query(WebBridgeConfig).filter_by(enabled=1).count()
         bridge_msgs   = db.execute(sa_text(
@@ -1830,15 +1818,6 @@ def api_admin_bot_stats(request):
             'rss_feeds':       int(disc_rss),
             'lfg_configured':  int(disc_lfg_cfg),
             'raffles_total':   int(disc_raffles),
-        },
-        'matrix': {
-            'total_spaces':  m_total,
-            'active_spaces': m_active,
-            'total_members': int(m_members),
-            'xp_events_30d': m_xp_30d,
-            'rss_feeds':     m_rss,
-            'xp_enabled':    m_xp_enabled,
-            'welcome_set':   m_welcome,
         },
         'bridge': {
             'active_bridges': bridge_active,
@@ -6287,7 +6266,8 @@ def _fluxer_config_dict(cfg: WebFluxerWebhookConfig) -> dict:
         'guild_id': cfg.guild_id or '',
         'channel_id': cfg.channel_id or '',
         'channel_name': cfg.channel_name or '',
-        'discord_webhook_url': cfg.discord_webhook_url or '',
+        'discord_webhook_url': '',
+        'discord_webhook_configured': bool(read_webhook_secret(cfg.discord_webhook_url)),
         'embed_color': cfg.embed_color or '',
         'message_template': cfg.message_template or '',
         'embed_title': cfg.embed_title or '',
@@ -6394,7 +6374,7 @@ def api_admin_fluxer_webhook_detail(request, config_id):
 
     if embed_color and not (embed_color.startswith('#') and len(embed_color) == 7):
         return JsonResponse({'error': 'embed_color must be #RRGGBB format'}, status=400)
-    if discord_webhook_url and not discord_webhook_url.startswith('https://discord.com/api/webhooks/'):
+    if discord_webhook_url and not validate_community_webhook_url(discord_webhook_url, 'discord'):
         return JsonResponse({'error': 'discord_webhook_url must be a Discord webhook URL'}, status=400)
 
     with get_db_session() as db:
@@ -6409,7 +6389,10 @@ def api_admin_fluxer_webhook_detail(request, config_id):
         if 'channel_name' in data:
             cfg.channel_name = channel_name or None
         if 'discord_webhook_url' in data:
-            cfg.discord_webhook_url = discord_webhook_url or None
+            if discord_webhook_url:
+                cfg.discord_webhook_url = store_webhook_secret(discord_webhook_url)
+            elif data.get('clear_discord_webhook_url') is True:
+                cfg.discord_webhook_url = None
         cfg.embed_color         = embed_color or cfg.embed_color
         cfg.message_template    = message_template or cfg.message_template
         cfg.embed_title         = embed_title or cfg.embed_title
@@ -6583,7 +6566,8 @@ def _subscriber_dict(cfg: WebCommunityBotConfig) -> dict:
         'guild_name': cfg.guild_name or '',
         'channel_id': cfg.channel_id or '',
         'channel_name': cfg.channel_name or '',
-        'webhook_url': cfg.webhook_url or '',
+        'webhook_url': '',
+        'webhook_configured': bool(cfg.webhook_url),
         'event_type': cfg.event_type,
         'is_enabled': cfg.is_enabled,
         'created_at': cfg.created_at,
@@ -6653,8 +6637,8 @@ def api_admin_fluxer_subscribers(request):
         return JsonResponse({'error': 'Invalid platform'}, status=400)
     if event_type not in ('lfg_announce',):
         return JsonResponse({'error': 'Invalid event_type'}, status=400)
-    if webhook_url and not webhook_url.startswith('https://'):
-        return JsonResponse({'error': 'Webhook URL must start with https://'}, status=400)
+    if webhook_url and not validate_community_webhook_url(webhook_url, platform):
+        return JsonResponse({'error': 'Invalid webhook URL for this platform'}, status=400)
 
     now = int(time.time())
     with get_db_session() as db:
@@ -6669,7 +6653,7 @@ def api_admin_fluxer_subscribers(request):
             guild_id=guild_id,
             guild_name=guild_name or None,
             channel_name=channel_name or None,
-            webhook_url=webhook_url or None,
+            webhook_url=store_webhook_secret(webhook_url) if webhook_url else None,
             event_type=event_type,
             is_enabled=bool(webhook_url),
             created_at=now,
@@ -6704,13 +6688,16 @@ def api_admin_fluxer_subscriber_detail(request, config_id):
         except (json.JSONDecodeError, AttributeError):
             return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
-        webhook_url = data.get('webhook_url', cfg.webhook_url or '')
+        webhook_url = data.get('webhook_url', '')
         if isinstance(webhook_url, str):
             webhook_url = webhook_url.strip()
-        if webhook_url and not webhook_url.startswith('https://'):
-            return JsonResponse({'error': 'Webhook URL must start with https://'}, status=400)
+        if webhook_url and not validate_community_webhook_url(webhook_url, cfg.platform):
+            return JsonResponse({'error': 'Invalid webhook URL for this platform'}, status=400)
 
-        cfg.webhook_url = webhook_url or None
+        if webhook_url:
+            cfg.webhook_url = store_webhook_secret(webhook_url)
+        elif data.get('clear_webhook_url') is True:
+            cfg.webhook_url = None
         cfg.guild_name = data.get('guild_name', cfg.guild_name)
         cfg.channel_name = data.get('channel_name', cfg.channel_name)
         if 'channel_id' in data and data['channel_id']:
@@ -7102,24 +7089,9 @@ def api_admin_bot_network(request):
         except Exception as e:
             logger.warning(f"api_admin_bot_network: guilds table query failed: {e}")
 
-        # Matrix spaces
-        matrix_spaces = []
-        try:
-            from .models import WebMatrixSpaceSettings as _MatrixSpace
-            space_rows = db.query(_MatrixSpace).filter_by(bot_present=1).order_by(
-                _MatrixSpace.space_name
-            ).all()
-            matrix_spaces = [
-                {'space_id': r.space_id, 'space_name': r.space_name or r.space_id}
-                for r in space_rows
-            ]
-        except Exception as e:
-            logger.warning(f"api_admin_bot_network: matrix spaces query failed: {e}")
-
     return JsonResponse({
         'discord_guilds': discord_guilds,
         'fluxer_guilds': fluxer_guilds,
-        'matrix_spaces': matrix_spaces,
         'network_configs': network_configs,
         'bridges': bridge_list,
     })
@@ -7152,46 +7124,6 @@ def api_admin_discord_guild_channels(request, guild_id):
 
 
 # =============================================================================
-# MATRIX SPACE / ROOM LOOKUPS (for bridge pickers)
-# =============================================================================
-
-@web_admin_required
-@require_http_methods(['GET'])
-def api_admin_matrix_spaces(request):
-    """GET all Matrix spaces the bot is in - for bridge space picker."""
-    from .models import WebMatrixSpaceSettings
-    from sqlalchemy import text as sa_text
-    with get_db_session() as db:
-        rows = db.query(WebMatrixSpaceSettings).filter_by(bot_present=1).order_by(
-            WebMatrixSpaceSettings.space_name
-        ).all()
-        spaces = [
-            {'id': r.space_id, 'name': r.space_name or r.space_id}
-            for r in rows
-        ]
-    return JsonResponse({'spaces': spaces})
-
-
-@web_admin_required
-@require_http_methods(['GET'])
-def api_admin_matrix_space_rooms(request, space_id):
-    """GET cached rooms for a Matrix space - for bridge room picker."""
-    from .models import WebMatrixRoom
-    import urllib.parse as _urlparse
-    space_id = _urlparse.unquote(space_id)
-    with get_db_session() as db:
-        rows = db.query(WebMatrixRoom).filter_by(space_id=space_id, is_space=0).order_by(
-            WebMatrixRoom.room_name
-        ).all()
-        rooms = [
-            {'id': r.room_id, 'name': r.room_name}
-            for r in rows
-            if r.room_name and r.room_name != r.room_id
-        ]
-    return JsonResponse({'rooms': rooms})
-
-
-# =============================================================================
 # BRIDGE CONFIG CRUD
 # =============================================================================
 
@@ -7203,12 +7135,8 @@ def _admin_bridge_dict(b):
         'discord_channel_id': b.discord_channel_id or '',
         'fluxer_guild_id': b.fluxer_guild_id or '',
         'fluxer_channel_id': b.fluxer_channel_id or '',
-        'matrix_space_id': b.matrix_space_id or '',
-        'matrix_room_id': b.matrix_room_id or '',
         'relay_discord_to_fluxer': bool(b.relay_discord_to_fluxer),
         'relay_fluxer_to_discord': bool(b.relay_fluxer_to_discord),
-        'relay_matrix_outbound': bool(getattr(b, 'relay_matrix_outbound', 1)),
-        'relay_matrix_inbound': bool(getattr(b, 'relay_matrix_inbound', 1)),
         'max_msg_len': b.max_msg_len,
         'enabled': bool(b.enabled),
         'created_at': b.created_at,
@@ -7231,9 +7159,7 @@ def api_admin_bridge_configs(request):
 
     discord_channel_id = str(data.get('discord_channel_id', '') or '').strip()[:20]
     fluxer_channel_id = str(data.get('fluxer_channel_id', '') or '').strip()[:20]
-    matrix_room_id = str(data.get('matrix_room_id', '') or '').strip()[:255]
-
-    if not discord_channel_id and not fluxer_channel_id and not matrix_room_id:
+    if not discord_channel_id and not fluxer_channel_id:
         return JsonResponse({'error': 'At least one channel endpoint is required'}, status=400)
 
     now = int(time.time())
@@ -7244,12 +7170,8 @@ def api_admin_bridge_configs(request):
             discord_channel_id=discord_channel_id or None,
             fluxer_guild_id=str(data.get('fluxer_guild_id', '') or '').strip()[:20] or None,
             fluxer_channel_id=fluxer_channel_id or None,
-            matrix_space_id=str(data.get('matrix_space_id', '') or '').strip()[:255] or None,
-            matrix_room_id=matrix_room_id or None,
             relay_discord_to_fluxer=1 if data.get('relay_discord_to_fluxer', True) else 0,
             relay_fluxer_to_discord=1 if data.get('relay_fluxer_to_discord', True) else 0,
-            relay_matrix_outbound=1 if data.get('relay_matrix_outbound', True) else 0,
-            relay_matrix_inbound=1 if data.get('relay_matrix_inbound', True) else 0,
             max_msg_len=safe_int(data.get('max_msg_len', 1000), default=1000, min_val=50, max_val=2000),
             enabled=1,
             created_at=now,
@@ -7260,7 +7182,7 @@ def api_admin_bridge_configs(request):
         bridge_id = bridge.id
 
     log_admin_action(request, 'create_bridge_config', 'bridge', bridge_id,
-                     f"Discord {discord_channel_id} <-> Fluxer {fluxer_channel_id} <-> Matrix {matrix_room_id}")
+                     f"Discord {discord_channel_id} <-> Fluxer {fluxer_channel_id}")
     return JsonResponse({'id': bridge_id, 'success': True}, status=201)
 
 
@@ -7304,14 +7226,6 @@ def api_admin_bridge_config_detail(request, config_id):
             bridge.discord_guild_id = str(data['discord_guild_id'] or '')[:20] or None
         if 'fluxer_guild_id' in data:
             bridge.fluxer_guild_id = str(data['fluxer_guild_id'] or '')[:20] or None
-        if 'matrix_space_id' in data:
-            bridge.matrix_space_id = str(data['matrix_space_id'] or '')[:255] or None
-        if 'matrix_room_id' in data:
-            bridge.matrix_room_id = str(data['matrix_room_id'] or '')[:255] or None
-        if 'relay_matrix_outbound' in data:
-            bridge.relay_matrix_outbound = 1 if data['relay_matrix_outbound'] else 0
-        if 'relay_matrix_inbound' in data:
-            bridge.relay_matrix_inbound = 1 if data['relay_matrix_inbound'] else 0
         db.commit()
 
     return JsonResponse({'success': True})

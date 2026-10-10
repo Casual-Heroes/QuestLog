@@ -117,7 +117,6 @@ from .views_auth import (
     youtube_oauth_initiate, youtube_oauth_callback, youtube_disconnect,
     kick_oauth_initiate, kick_oauth_callback, kick_disconnect,
     api_check_invite, api_registration_interaction, api_onboarding_interaction,
-    matrix_link_initiate, matrix_link_verify, matrix_unlink,
 )
 from .views_pages import (
     home,
@@ -218,20 +217,7 @@ from .views_crimson_desert import (
     crimson_desert_build_delete, crimson_desert_my_builds,
     crimson_desert_build_detail,
 )
-from .views_questchat import (
-    qc_auth_token, qc_me,
-    qc_servers, qc_servers_join, qc_server_channels, qc_server_create_channel,
-    qc_dms, qc_dms_open, qc_dm_report,
-    qc_friend_request, qc_friend_respond, qc_friends, qc_friend_remove, qc_friend_cancel,
-    qc_block, qc_unblock, qc_blocks, qc_ignore, qc_unignore, qc_ignores,
-    qc_message_edit, qc_message_delete, qc_message_react,
-    qc_guild_kick, qc_guild_ban, qc_guild_unban, qc_guild_bans,
-    qc_guild_welcome, qc_mark_read, qc_unread,
-    qc_internal_award_xp,
-    qc_admin_bad_actor_add, qc_admin_bad_actor_import_csv, qc_admin_bad_actors,
-)
-
-from .views_internal import api_internal_bot_config, api_internal_broadcast_lfg, api_internal_guild_names, api_internal_bridge_relay, api_internal_bridge_pending, api_internal_bridge_message_map, api_internal_bridge_thread_map, api_internal_bridge_reaction, api_internal_bridge_pending_reactions, api_internal_bridge_delete, api_internal_bridge_pending_deletions, api_internal_bridge_edit, api_internal_bridge_pending_edits, api_internal_bridge_typing, api_internal_guild_roles, api_internal_guild_sync, api_internal_guild_remove, api_internal_guild_actions_pending, api_internal_guild_action_done, api_bridge_media_proxy
+from .views_internal import api_internal_bot_config, api_internal_broadcast_lfg, api_internal_guild_names, api_internal_bridge_relay, api_internal_bridge_pending, api_internal_bridge_message_map, api_internal_bridge_thread_map, api_internal_bridge_reaction, api_internal_bridge_pending_reactions, api_internal_bridge_delete, api_internal_bridge_pending_deletions, api_internal_bridge_edit, api_internal_bridge_pending_edits, api_internal_bridge_typing, api_internal_guild_roles, api_internal_guild_sync, api_internal_guild_remove, api_internal_guild_actions_pending, api_internal_guild_action_done
 from .views_billing import hero_subscribe, hero_success, hero_return, api_hero_checkout, api_stripe_webhook, hero_portal
 try:
     from .views_7dtd import (
@@ -314,28 +300,6 @@ from .views_bot_dashboard import (
     api_fluxer_guild_force_check_games,
     api_fluxer_messages_send_embed,
 )
-from .views_matrix_dashboard import (
-    matrix_dashboard, matrix_guild_dashboard,
-    matrix_guild_rooms, matrix_guild_members, matrix_guild_xp,
-    matrix_guild_moderation, matrix_guild_welcome, matrix_guild_ban_lists,
-    matrix_guild_rss, matrix_guild_messages, matrix_guild_settings,
-    matrix_guild_audit, matrix_guild_verification, matrix_guild_bridge,
-    api_matrix_space_settings, api_matrix_rooms, api_matrix_room_create,
-    api_matrix_room_detail, api_matrix_members, api_matrix_member_kick,
-    api_matrix_member_ban, api_matrix_member_invite, api_matrix_member_powerlevel,
-    api_matrix_warnings, api_matrix_warning_pardon,
-    api_matrix_welcome_config, api_matrix_xp_settings,
-    api_matrix_xp_leaderboard, api_matrix_xp_boosts, api_matrix_xp_boost_detail,
-    api_matrix_level_roles, api_matrix_level_role_detail,
-    api_matrix_rss, api_matrix_rss_detail,
-    api_matrix_ban_lists, api_matrix_ban_list_detail,
-    api_matrix_ban_list_entries, api_matrix_ban_list_entry_detail,
-    api_matrix_send_message, api_matrix_sync_status,
-    api_matrix_action_history,
-    api_matrix_audit_log,
-    api_matrix_propagate_audit,
-    api_matrix_bridges, api_matrix_bridge_detail,
-)
 from .views_stream_panel import api_stream_panel_data, stream_panel_setup
 from .views_stream_arena import (
     api_stream_arena_command,
@@ -395,7 +359,6 @@ from .views_admin import (
     api_admin_fluxer_subscribers, api_admin_fluxer_subscriber_detail,
     api_admin_fluxer_guild_detail, api_admin_fluxer_guild_channels, api_admin_fluxer_guild_roles,
     api_admin_discord_guild_channels,
-    api_admin_matrix_spaces, api_admin_matrix_space_rooms,
     api_admin_invite_codes, api_admin_invite_code_detail, api_admin_invite_codes_bulk_revoke,
     api_admin_hero_subscribers,
     api_admin_bot_network,
@@ -762,11 +725,6 @@ urlpatterns = [
     path('auth/kick/link/',     kick_oauth_initiate, name='questlog_web_kick_link'),
     path('auth/kick/callback/', kick_oauth_callback, name='questlog_web_kick_callback'),
     path('auth/kick/unlink/',   kick_disconnect,     name='questlog_web_kick_unlink'),
-
-    # Matrix account linking (MAS OAuth)
-    path('auth/matrix/link/',     matrix_link_initiate, name='questlog_web_matrix_link'),
-    path('auth/matrix/callback/', matrix_link_verify,   name='questlog_web_matrix_link_verify'),
-    path('auth/matrix/unlink/',   matrix_unlink,        name='questlog_web_matrix_unlink'),
 
     # Fluxer member-facing pages
     path('fluxer/<str:guild_id>/',          fluxer_member_portal,          name='questlog_web_fluxer_member_portal'),
@@ -1554,8 +1512,6 @@ urlpatterns = [
     path('api/admin/fluxer-guild/<str:guild_id>/channels/', api_admin_fluxer_guild_channels, name='questlog_web_api_admin_fluxer_guild_channels'),
     path('api/admin/fluxer-guild/<str:guild_id>/roles/', api_admin_fluxer_guild_roles, name='questlog_web_api_admin_fluxer_guild_roles'),
     path('api/admin/discord-guild/<str:guild_id>/channels/', api_admin_discord_guild_channels, name='questlog_web_api_admin_discord_guild_channels'),
-    path('api/admin/matrix-spaces/', api_admin_matrix_spaces, name='questlog_web_api_admin_matrix_spaces'),
-    path('api/admin/matrix-space/<path:space_id>/rooms/', api_admin_matrix_space_rooms, name='questlog_web_api_admin_matrix_space_rooms'),
 
     # =========================================================================
     # EARLY ACCESS INVITE CODES
@@ -1565,7 +1521,7 @@ urlpatterns = [
     path('api/admin/invite-codes/<int:code_id>/', api_admin_invite_code_detail, name='questlog_web_api_admin_invite_code_detail'),
 
     # =========================================================================
-    # UNIFIED SERVER DASHBOARD (all platforms: Discord, Fluxer, Matrix)
+    # UNIFIED SERVER DASHBOARD (Discord and Fluxer)
     # Discord aliases live in app/urls.py as ql/dashboard/discord/<guild_id>/
     path('dashboard/', unified_dashboard, name='questlog_web_dashboard'),
 
@@ -1714,7 +1670,6 @@ urlpatterns = [
     path('api/internal/bridge/edit/', api_internal_bridge_edit, name='questlog_web_api_internal_bridge_edit'),
     path('api/internal/bridge/pending-edits/<str:platform>/', api_internal_bridge_pending_edits, name='questlog_web_api_internal_bridge_pending_edits'),
     path('api/internal/bridge/typing/', api_internal_bridge_typing, name='questlog_web_api_internal_bridge_typing'),
-    path('api/internal/bridge/media-proxy/', api_bridge_media_proxy, name='questlog_web_api_bridge_media_proxy'),
 
     # Private SYNAPSE routes are added only when that separately deployed
     # module is present. Its absence must not prevent the public site booting.
@@ -1757,58 +1712,6 @@ urlpatterns = [
     path('api/calendar/lfg-events/', api_calendar_lfg_events, name='questlog_web_api_calendar_lfg_events'),
 
     # =========================================================================
-    # MATRIX BOT DASHBOARD (QuestLogMatrix)
-    # =========================================================================
-    # Space IDs (e.g. !KhWcZg:server.com) are URL-encoded in templates as
-    # %21KhWcZg%3Aserver.com (no slashes), so <str:space_id> works fine.
-    # Django auto-decodes the parameter back to the real space ID.
-    path('dashboard/matrix/',                                              matrix_dashboard,          name='questlog_web_matrix_dashboard'),
-    path('dashboard/matrix/<str:space_id>/',                               matrix_guild_dashboard,    name='questlog_web_matrix_guild_dashboard'),
-    path('dashboard/matrix/<str:space_id>/rooms/',                         matrix_guild_rooms,        name='questlog_web_matrix_guild_rooms'),
-    path('dashboard/matrix/<str:space_id>/members/',                       matrix_guild_members,      name='questlog_web_matrix_guild_members'),
-    path('dashboard/matrix/<str:space_id>/xp/',                            matrix_guild_xp,           name='questlog_web_matrix_guild_xp'),
-    path('dashboard/matrix/<str:space_id>/moderation/',                    matrix_guild_moderation,   name='questlog_web_matrix_guild_moderation'),
-    path('dashboard/matrix/<str:space_id>/welcome/',                       matrix_guild_welcome,      name='questlog_web_matrix_guild_welcome'),
-    path('dashboard/matrix/<str:space_id>/ban-lists/',                     matrix_guild_ban_lists,    name='questlog_web_matrix_guild_ban_lists'),
-    path('dashboard/matrix/<str:space_id>/rss/',                           matrix_guild_rss,          name='questlog_web_matrix_guild_rss'),
-    path('dashboard/matrix/<str:space_id>/messages/',                      matrix_guild_messages,     name='questlog_web_matrix_guild_messages'),
-    path('dashboard/matrix/<str:space_id>/settings/',                      matrix_guild_settings,     name='questlog_web_matrix_guild_settings'),
-    path('dashboard/matrix/<str:space_id>/audit/',                         matrix_guild_audit,        name='questlog_web_matrix_guild_audit'),
-    path('dashboard/matrix/<str:space_id>/verification/',                  matrix_guild_verification, name='questlog_web_matrix_guild_verification'),
-    path('dashboard/matrix/<str:space_id>/bridge/',                        matrix_guild_bridge,       name='questlog_web_matrix_guild_bridge'),
-    # Matrix API endpoints
-    path('api/dashboard/matrix/<str:space_id>/settings/',                  api_matrix_space_settings,     name='questlog_web_api_matrix_settings'),
-    path('api/dashboard/matrix/<str:space_id>/rooms/',                     api_matrix_rooms,              name='questlog_web_api_matrix_rooms'),
-    path('api/dashboard/matrix/<str:space_id>/rooms/create/',              api_matrix_room_create,        name='questlog_web_api_matrix_room_create'),
-    path('api/dashboard/matrix/<str:space_id>/rooms/<str:room_id>/',       api_matrix_room_detail,        name='questlog_web_api_matrix_room_detail'),
-    path('api/dashboard/matrix/<str:space_id>/members/',                   api_matrix_members,            name='questlog_web_api_matrix_members'),
-    path('api/dashboard/matrix/<str:space_id>/members/kick/',              api_matrix_member_kick,        name='questlog_web_api_matrix_member_kick'),
-    path('api/dashboard/matrix/<str:space_id>/members/ban/',               api_matrix_member_ban,         name='questlog_web_api_matrix_member_ban'),
-    path('api/dashboard/matrix/<str:space_id>/members/invite/',            api_matrix_member_invite,      name='questlog_web_api_matrix_member_invite'),
-    path('api/dashboard/matrix/<str:space_id>/members/powerlevel/',        api_matrix_member_powerlevel,  name='questlog_web_api_matrix_member_powerlevel'),
-    path('api/dashboard/matrix/<str:space_id>/warnings/',                  api_matrix_warnings,           name='questlog_web_api_matrix_warnings'),
-    path('api/dashboard/matrix/<str:space_id>/warnings/<int:warning_id>/pardon/', api_matrix_warning_pardon, name='questlog_web_api_matrix_warning_pardon'),
-    path('api/dashboard/matrix/<str:space_id>/welcome/',                   api_matrix_welcome_config,     name='questlog_web_api_matrix_welcome'),
-    path('api/dashboard/matrix/<str:space_id>/xp/',                        api_matrix_xp_settings,        name='questlog_web_api_matrix_xp'),
-    path('api/dashboard/matrix/<str:space_id>/xp/leaderboard/',            api_matrix_xp_leaderboard,     name='questlog_web_api_matrix_xp_leaderboard'),
-    path('api/dashboard/matrix/<str:space_id>/xp/boosts/',                 api_matrix_xp_boosts,          name='questlog_web_api_matrix_xp_boosts'),
-    path('api/dashboard/matrix/<str:space_id>/xp/boosts/<int:boost_id>/',  api_matrix_xp_boost_detail,    name='questlog_web_api_matrix_xp_boost_detail'),
-    path('api/dashboard/matrix/<str:space_id>/xp/level-roles/',            api_matrix_level_roles,        name='questlog_web_api_matrix_level_roles'),
-    path('api/dashboard/matrix/<str:space_id>/xp/level-roles/<int:role_id>/', api_matrix_level_role_detail, name='questlog_web_api_matrix_level_role_detail'),
-    path('api/dashboard/matrix/<str:space_id>/rss/',                       api_matrix_rss,                name='questlog_web_api_matrix_rss'),
-    path('api/dashboard/matrix/<str:space_id>/rss/<int:feed_id>/',         api_matrix_rss_detail,         name='questlog_web_api_matrix_rss_detail'),
-    path('api/dashboard/matrix/<str:space_id>/ban-lists/',                 api_matrix_ban_lists,          name='questlog_web_api_matrix_ban_lists'),
-    path('api/dashboard/matrix/<str:space_id>/ban-lists/<int:list_id>/',   api_matrix_ban_list_detail,    name='questlog_web_api_matrix_ban_list_detail'),
-    path('api/dashboard/matrix/<str:space_id>/ban-lists/<int:list_id>/entries/', api_matrix_ban_list_entries, name='questlog_web_api_matrix_ban_list_entries'),
-    path('api/dashboard/matrix/<str:space_id>/ban-lists/entries/<int:entry_id>/', api_matrix_ban_list_entry_detail, name='questlog_web_api_matrix_ban_list_entry_detail'),
-    path('api/dashboard/matrix/<str:space_id>/messages/',                  api_matrix_send_message,       name='questlog_web_api_matrix_messages'),
-    path('api/dashboard/matrix/<str:space_id>/sync/',                      api_matrix_sync_status,        name='questlog_web_api_matrix_sync'),
-    path('api/dashboard/matrix/<str:space_id>/actions/',                   api_matrix_action_history,     name='questlog_web_api_matrix_action_history'),
-    path('api/dashboard/matrix/<str:space_id>/audit-log/',                 api_matrix_audit_log,          name='questlog_web_api_matrix_audit_log'),
-    path('api/dashboard/matrix/<str:space_id>/audit-propagate/',           api_matrix_propagate_audit,    name='questlog_web_api_matrix_audit_propagate'),
-    path('api/dashboard/matrix/<str:space_id>/bridges/',                   api_matrix_bridges,            name='questlog_web_api_matrix_bridges'),
-    path('api/dashboard/matrix/<str:space_id>/bridges/<int:bridge_id>/',   api_matrix_bridge_detail,      name='questlog_web_api_matrix_bridge_detail'),
-
     # ESO Build System
     path('eso/builds/',                              eso_builds_browse,       name='questlog_web_eso_builds'),
     path('eso/builds/create/',                       eso_build_create,        name='questlog_web_eso_build_create'),
@@ -1817,42 +1720,6 @@ urlpatterns = [
     path('api/eso/builds/<int:build_id>/vote/',      api_eso_build_vote,      name='questlog_web_api_eso_vote'),
     path('api/eso/builds/<int:build_id>/comment/',   api_eso_build_comment,   name='questlog_web_api_eso_comment'),
     path('api/eso/builds/<int:build_id>/bookmark/',  api_eso_build_bookmark,  name='questlog_web_api_eso_bookmark'),
-
-    # QuestChat Bridge API
-    path('qc/auth/token/',               qc_auth_token,      name='qc_auth_token'),
-    path('qc/me/',                       qc_me,              name='qc_me'),
-    path('qc/servers/',                  qc_servers,         name='qc_servers'),
-    path('qc/servers/join/',             qc_servers_join,    name='qc_servers_join'),
-    path('qc/servers/<int:server_id>/channels/', qc_server_channels, name='qc_server_channels'),
-    path('qc/servers/<int:server_id>/channels/create/', qc_server_create_channel, name='qc_server_create_channel'),
-    path('qc/dms/',                              qc_dms,                       name='qc_dms'),
-    path('qc/dms/open/',                         qc_dms_open,                  name='qc_dms_open'),
-    path('qc/dms/<int:dm_id>/report/',           qc_dm_report,                 name='qc_dm_report'),
-    path('qc/friends/',                          qc_friends,                   name='qc_friends'),
-    path('qc/friends/request/',                  qc_friend_request,            name='qc_friend_request'),
-    path('qc/friends/respond/',                  qc_friend_respond,            name='qc_friend_respond'),
-    path('qc/friends/remove/',                   qc_friend_remove,             name='qc_friend_remove'),
-    path('qc/friends/cancel/',                   qc_friend_cancel,             name='qc_friend_cancel'),
-    path('qc/block/',                            qc_block,                     name='qc_block'),
-    path('qc/unblock/',                          qc_unblock,                   name='qc_unblock'),
-    path('qc/blocks/',                           qc_blocks,                    name='qc_blocks'),
-    path('qc/ignore/',                           qc_ignore,                    name='qc_ignore'),
-    path('qc/unignore/',                         qc_unignore,                  name='qc_unignore'),
-    path('qc/ignores/',                          qc_ignores,                   name='qc_ignores'),
-    path('qc/messages/<int:msg_id>/edit/',       qc_message_edit,              name='qc_message_edit'),
-    path('qc/messages/<int:msg_id>/delete/',     qc_message_delete,            name='qc_message_delete'),
-    path('qc/messages/<int:msg_id>/react/',      qc_message_react,             name='qc_message_react'),
-    path('qc/servers/<int:server_id>/kick/',     qc_guild_kick,                name='qc_guild_kick'),
-    path('qc/servers/<int:server_id>/ban/',      qc_guild_ban,                 name='qc_guild_ban'),
-    path('qc/servers/<int:server_id>/unban/',    qc_guild_unban,               name='qc_guild_unban'),
-    path('qc/servers/<int:server_id>/bans/',     qc_guild_bans,                name='qc_guild_bans'),
-    path('qc/servers/<int:server_id>/welcome/',  qc_guild_welcome,             name='qc_guild_welcome'),
-    path('qc/channels/<str:guild_id>/<str:channel_id>/read/', qc_mark_read,   name='qc_mark_read'),
-    path('qc/unread/',                           qc_unread,                    name='qc_unread'),
-    path('qc/internal/xp/',                      qc_internal_award_xp,         name='qc_internal_award_xp'),
-    path('qc/admin/bad-actors/',                 qc_admin_bad_actors,          name='qc_admin_bad_actors'),
-    path('qc/admin/bad-actors/add/',             qc_admin_bad_actor_add,       name='qc_admin_bad_actor_add'),
-    path('qc/admin/bad-actors/import-csv/',      qc_admin_bad_actor_import_csv, name='qc_admin_bad_actor_import_csv'),
 
     # Friend-only Direct Messages (optional E2EE)
     path('messages/',                                    messages_inbox,           name='questlog_web_messages'),

@@ -914,7 +914,6 @@
     <div class="flex gap-2 mb-6 border-b border-neutral-700 pb-3">
       <button data-csp-click="showBotNetTab('discord')" id="bnt-discord" class="px-3 py-1.5 rounded text-sm font-medium bg-indigo-600 text-white">Installed on Discord</button>
       <button data-csp-click="showBotNetTab('fluxer')" id="bnt-fluxer" class="px-3 py-1.5 rounded text-sm font-medium text-gray-400 hover:text-white">Fluxer Guilds</button>
-      <button data-csp-click="showBotNetTab('matrix')" id="bnt-matrix" class="px-3 py-1.5 rounded text-sm font-medium text-gray-400 hover:text-white">Matrix Spaces</button>
       <button data-csp-click="showBotNetTab('network')" id="bnt-network" class="px-3 py-1.5 rounded text-sm font-medium text-gray-400 hover:text-white">Network Subs</button>
       <button data-csp-click="showBotNetTab('bridge')" id="bnt-bridge" class="px-3 py-1.5 rounded text-sm font-medium text-gray-400 hover:text-white">Bridge</button>
     </div>
@@ -930,13 +929,6 @@
     <!-- Fluxer guilds panel -->
     <div id="bnt-panel-fluxer" class="hidden">
       <div id="botNetFluxerList" class="space-y-2">
-        <div class="text-center text-gray-500 py-8"><i class="fas fa-spinner fa-spin text-2xl"></i></div>
-      </div>
-    </div>
-
-    <!-- Matrix spaces panel -->
-    <div id="bnt-panel-matrix" class="hidden">
-      <div id="botNetMatrixList" class="space-y-2">
         <div class="text-center text-gray-500 py-8"><i class="fas fa-spinner fa-spin text-2xl"></i></div>
       </div>
     </div>
@@ -957,7 +949,7 @@
           </div>
           <div>
             <p class="text-sm text-gray-300 font-medium">Chat Bridge</p>
-            <p class="text-xs text-gray-500">Bidirectional Discord, Fluxer, and Matrix message bridges</p>
+            <p class="text-xs text-gray-500">Bidirectional Discord and Fluxer message bridges</p>
           </div>
         </div>
         <button data-csp-click="openBridgeModal()"
@@ -1025,30 +1017,6 @@
             <input id="br_f2d" type="checkbox" checked class="rounded border-neutral-600 bg-neutral-700 text-purple-500">
             <span class="text-sm text-gray-300"><i class="fas fa-arrow-left text-purple-400 mr-1"></i>Fluxer to Discord</span>
           </label>
-        </div>
-        <!-- Matrix -->
-        <div class="bg-neutral-800/50 rounded-lg p-3 border border-cyan-900/30">
-          <p class="text-xs font-semibold text-cyan-400 uppercase mb-2"><span class="font-mono text-[11px]">[M]</span> Matrix</p>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-xs text-gray-500 mb-1">Space</label>
-              <div id="br_matrix_space_container"></div>
-            </div>
-            <div>
-              <label class="block text-xs text-gray-500 mb-1">Room</label>
-              <div id="br_matrix_room_container"></div>
-            </div>
-          </div>
-          <div class="mt-2 space-y-1">
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input id="br_matrix_out" type="checkbox" checked class="rounded border-neutral-600 bg-neutral-700 text-cyan-500">
-              <span class="text-xs text-gray-400"><i class="fas fa-arrow-right text-cyan-500 mr-1"></i>Matrix to Discord/Fluxer</span>
-            </label>
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input id="br_matrix_in" type="checkbox" checked class="rounded border-neutral-600 bg-neutral-700 text-cyan-500">
-              <span class="text-xs text-gray-400"><i class="fas fa-arrow-left text-cyan-400 mr-1"></i>Discord/Fluxer to Matrix</span>
-            </label>
-          </div>
         </div>
         <div>
           <label class="block text-sm text-gray-400 mb-1">Max Message Length</label>
@@ -3764,7 +3732,7 @@ async function loadBotNetwork() {
 }
 
 function showBotNetTab(tab) {
-  ['discord', 'fluxer', 'matrix', 'network', 'bridge'].forEach(function(t) {
+  ['discord', 'fluxer', 'network', 'bridge'].forEach(function(t) {
     document.getElementById('bnt-panel-' + t).classList.add('hidden');
     document.getElementById('bnt-' + t).classList.remove('bg-indigo-600', 'text-white');
     document.getElementById('bnt-' + t).classList.add('text-gray-400');
@@ -3776,7 +3744,6 @@ function showBotNetTab(tab) {
   if (!_botNetData) return;
   if (tab === 'discord') renderDiscordGuilds();
   if (tab === 'fluxer') renderFluxerGuilds();
-  if (tab === 'matrix') renderMatrixSpaces();
   if (tab === 'network') renderNetworkConfigs();
   if (tab === 'bridge') renderBridgeConfigs();
 }
@@ -3822,24 +3789,6 @@ function renderFluxerGuilds() {
   }).join('');
 }
 
-function renderMatrixSpaces() {
-  const spaces = (_botNetData || {}).matrix_spaces || [];
-  const el = document.getElementById('botNetMatrixList');
-  if (!spaces.length) {
-    el.innerHTML = '<div class="text-center text-gray-500 py-8">No Matrix spaces found.</div>';
-    return;
-  }
-  el.innerHTML = spaces.map(function(s) {
-    return '<div class="flex items-center gap-3 bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-3">' +
-      '<i class="fas fa-matrix-org text-green-400 text-lg w-6" data-csp-style-8a93fffec053>&#91;m&#93;</i>' +
-      '<div class="flex-1"><div class="text-sm font-semibold text-white">' + esc(s.space_name || s.space_id) + '</div>' +
-        '<div class="text-xs text-gray-500">ID: ' + esc(s.space_id) + ' | ' + (s.member_count || 0) + ' members</div>' +
-      '</div>' +
-      '<a href="/dashboard/matrix/' + encodeURIComponent(s.space_id) + '/" class="text-xs text-green-400 hover:text-green-300">Dashboard &rarr;</a>' +
-    '</div>';
-  }).join('');
-}
-
 function renderNetworkConfigs() {
   const configs = (_botNetData || {}).network_configs || [];
   const el = document.getElementById('botNetConfigList');
@@ -3872,7 +3821,7 @@ function renderBridgeConfigs() {
           <i class="fas fa-satellite-dish text-purple-400/50 text-2xl"></i>
         </div>
         <h3 class="text-white font-semibold mb-2">No Bridges Configured</h3>
-        <p class="text-gray-500 text-sm max-w-sm mx-auto">Click "New Bridge" to connect Discord, Fluxer, or Matrix channels.</p>
+        <p class="text-gray-500 text-sm max-w-sm mx-auto">Click "New Bridge" to connect Discord and Fluxer channels.</p>
       </div>`;
     return;
   }
@@ -3885,12 +3834,9 @@ function renderBridgeConfigs() {
     const rows = [];
     if (b.discord_channel_id) rows.push('<div><span class="text-gray-600">Discord:</span> <span class="text-indigo-300 font-mono text-xs">' + esc(b.discord_guild_id) + ' / ' + esc(b.discord_channel_id) + '</span></div>');
     if (b.fluxer_channel_id && b.fluxer_channel_id !== '0') rows.push('<div><span class="text-gray-600">Fluxer:</span> <span class="text-purple-300 font-mono text-xs">' + esc(b.fluxer_guild_id) + ' / ' + esc(b.fluxer_channel_id) + '</span></div>');
-    if (b.matrix_room_id) rows.push('<div><span class="text-gray-600">Matrix:</span> <span class="text-cyan-300 font-mono text-xs">' + esc(b.matrix_room_id) + '</span></div>');
     const dirs = [];
     if (b.relay_discord_to_fluxer) dirs.push('<span class="text-indigo-400"><i class="fas fa-arrow-right mr-1"></i>Discord-&gt;Fluxer</span>');
     if (b.relay_fluxer_to_discord) dirs.push('<span class="text-purple-400"><i class="fas fa-arrow-left mr-1"></i>Fluxer-&gt;Discord</span>');
-    if (b.relay_matrix_outbound) dirs.push('<span class="text-cyan-400"><i class="fas fa-arrow-right mr-1"></i>[M]-&gt;Other</span>');
-    if (b.relay_matrix_inbound) dirs.push('<span class="text-cyan-300"><i class="fas fa-arrow-left mr-1"></i>Other-&gt;[M]</span>');
     return '<div class="bg-neutral-900 rounded-xl border border-neutral-800 p-4">' +
       '<div class="flex items-start justify-between gap-3">' +
         '<div class="flex-1 min-w-0">' +
@@ -3914,7 +3860,6 @@ function renderBridgeConfigs() {
 // Bridge modal custom selects - recreated each time the modal opens
 let _brDiscordGuildSel = null, _brDiscordChSel = null;
 let _brFluxerGuildSel  = null, _brFluxerChSel  = null;
-let _brMatrixSpaceSel  = null, _brMatrixRoomSel = null;
 
 function _makeBrDiscordGuildSel(selected) {
   const items = ((_botNetData || {}).discord_guilds || []).map(g => ({
@@ -3960,41 +3905,6 @@ function _makeBrFluxerChSel(items, selected) {
   });
 }
 
-function _makeBrMatrixSpaceSel(selected) {
-  const items = [{ value: '', label: '-- None --' }].concat(
-    ((_botNetData || {}).matrix_spaces || []).map(s => ({ value: s.space_id, label: s.space_name || s.space_id }))
-  );
-  if (_brMatrixSpaceSel) _brMatrixSpaceSel.destroy();
-  _brMatrixSpaceSel = createCustomSelect({
-    container: '#br_matrix_space_container', name: 'br_matrix_space_id',
-    id: 'br_matrix_space', placeholder: 'Select space...', items: items,
-    selected: selected || '', color: 'cyan',
-    onSelect: function(val) { _onBrMatrixSpaceChange(val); }
-  });
-}
-
-function _makeBrMatrixRoomSel(items, selected) {
-  if (_brMatrixRoomSel) _brMatrixRoomSel.destroy();
-  _brMatrixRoomSel = createCustomSelect({
-    container: '#br_matrix_room_container', name: 'br_matrix_room_id',
-    id: 'br_matrix_room', placeholder: 'Select room...', items: items || [],
-    selected: selected || '', color: 'cyan'
-  });
-}
-
-async function _onBrMatrixSpaceChange(spaceId) {
-  _makeBrMatrixRoomSel([{ value: '', label: 'Loading...' }], '');
-  if (!spaceId) { _makeBrMatrixRoomSel([], ''); return; }
-  try {
-    const r = await csrfFetch('/api/admin/matrix-space/' + encodeURIComponent(spaceId) + '/rooms/');
-    const data = await r.json();
-    const items = [{ value: '', label: '-- Select room --' }].concat(
-      (data.rooms || []).map(rm => ({ value: rm.id, label: rm.name || rm.id }))
-    );
-    _makeBrMatrixRoomSel(items, '');
-  } catch(e) { _makeBrMatrixRoomSel([], ''); }
-}
-
 async function _onBrDiscordGuildChange(guildId) {
   _makeBrDiscordChSel([{ value: '', label: 'Loading...' }], '');
   if (!guildId) { _makeBrDiscordChSel([], ''); return; }
@@ -4022,14 +3932,10 @@ function openBridgeModal() {
   _makeBrFluxerGuildSel('');
   _makeBrDiscordChSel([], '');
   _makeBrFluxerChSel([], '');
-  _makeBrMatrixSpaceSel('');
-  _makeBrMatrixRoomSel([], '');
   document.getElementById('br_edit_id').value = '';
   document.getElementById('br_name').value = '';
   document.getElementById('br_d2f').checked = true;
   document.getElementById('br_f2d').checked = true;
-  document.getElementById('br_matrix_out').checked = true;
-  document.getElementById('br_matrix_in').checked = true;
   document.getElementById('br_max_len').value = 1000;
   document.getElementById('brFormError').classList.add('hidden');
   document.getElementById('bridgeAdminModalTitle').innerHTML = '<i class="fas fa-plus text-purple-400 mr-2"></i>New Bridge';
@@ -4044,23 +3950,17 @@ async function editBridgeConfig(id) {
   const dc = b.discord_channel_id || '';
   const fg = (b.fluxer_guild_id && b.fluxer_guild_id !== '0') ? b.fluxer_guild_id : '';
   const fc = (b.fluxer_channel_id && b.fluxer_channel_id !== '0') ? b.fluxer_channel_id : '';
-  const ms = b.matrix_space_id || '';
-  const mr = b.matrix_room_id || '';
 
   // Build guild/space selects with pre-selected value
   _makeBrDiscordGuildSel(dg);
   _makeBrFluxerGuildSel(fg);
   _makeBrDiscordChSel([], '');
   _makeBrFluxerChSel([], '');
-  _makeBrMatrixSpaceSel(ms);
-  _makeBrMatrixRoomSel([], '');
 
   document.getElementById('br_edit_id').value = b.id;
   document.getElementById('br_name').value = b.name || '';
   document.getElementById('br_d2f').checked = !!b.relay_discord_to_fluxer;
   document.getElementById('br_f2d').checked = !!b.relay_fluxer_to_discord;
-  document.getElementById('br_matrix_out').checked = b.relay_matrix_outbound !== false;
-  document.getElementById('br_matrix_in').checked = b.relay_matrix_inbound !== false;
   document.getElementById('br_max_len').value = b.max_msg_len || 1000;
   document.getElementById('brFormError').classList.add('hidden');
   document.getElementById('bridgeAdminModalTitle').innerHTML = '<i class="fas fa-edit text-purple-400 mr-2"></i>Edit Bridge';
@@ -4080,15 +3980,7 @@ async function editBridgeConfig(id) {
       _makeBrFluxerChSel(items, fc);
     }).catch(() => {}) : Promise.resolve();
 
-  const loadMatrix = ms ? csrfFetch('/api/admin/matrix-space/' + encodeURIComponent(ms) + '/rooms/')
-    .then(r => r.json()).then(data => {
-      const items = [{ value: '', label: '-- Select room --' }].concat(
-        (data.rooms || []).map(rm => ({ value: rm.id, label: rm.name || rm.id }))
-      );
-      _makeBrMatrixRoomSel(items, mr);
-    }).catch(() => {}) : Promise.resolve();
-
-  await Promise.all([loadDiscord, loadFluxer, loadMatrix]);
+  await Promise.all([loadDiscord, loadFluxer]);
 }
 
 function closeBridgeModal() {
@@ -4105,15 +3997,11 @@ async function saveBridgeConfig() {
     discord_channel_id: _brDiscordChSel ? (_brDiscordChSel.getValue() || '') : '',
     fluxer_guild_id: _brFluxerGuildSel ? (_brFluxerGuildSel.getValue() || '') : '',
     fluxer_channel_id: _brFluxerChSel ? (_brFluxerChSel.getValue() || '') : '',
-    matrix_space_id: _brMatrixSpaceSel ? (_brMatrixSpaceSel.getValue() || '') : '',
-    matrix_room_id: _brMatrixRoomSel ? (_brMatrixRoomSel.getValue() || '') : '',
     relay_discord_to_fluxer: document.getElementById('br_d2f').checked,
     relay_fluxer_to_discord: document.getElementById('br_f2d').checked,
-    relay_matrix_outbound: document.getElementById('br_matrix_out').checked,
-    relay_matrix_inbound: document.getElementById('br_matrix_in').checked,
     max_msg_len: parseInt(document.getElementById('br_max_len').value || '1000'),
   };
-  if (!body.discord_channel_id && !body.fluxer_channel_id && !body.matrix_room_id) {
+  if (!body.discord_channel_id && !body.fluxer_channel_id) {
     errEl.textContent = 'At least one channel endpoint is required.';
     errEl.classList.remove('hidden');
     return;
@@ -4445,19 +4333,6 @@ function renderBotStats(d) {
     statCard('fas fa-bridge', 'Active bridges', d.bridge.active_bridges, 'Fluxer <-> Discord channels linked', 'emerald') +
     statCard('fas fa-envelope', 'Messages relayed (30d)', d.bridge.messages_30d, 'across all bridges', 'emerald');
 
-  // Matrix summary cards
-  const mx = d.matrix;
-  document.getElementById('bs-matrix-cards').innerHTML =
-    statCard('fas fa-comments', 'Spaces', mx.total_spaces, `${mx.active_spaces} active (bot present)`, 'emerald') +
-    statCard('fas fa-users', 'Members tracked', mx.total_members, 'across all spaces', 'emerald') +
-    statCard('fas fa-star', 'XP events (30d)', mx.xp_events_30d, 'messages', 'emerald') +
-    statCard('fas fa-rss', 'RSS feeds', mx.rss_feeds, 'across all spaces', 'emerald');
-
-  document.getElementById('bs-matrix-features').innerHTML =
-    featureRow('XP enabled', mx.xp_enabled, 'fas fa-star', '#34d399') +
-    featureRow('Welcome messages set', mx.welcome_set, 'fas fa-door-open', '#34d399') +
-    featureRow('RSS feeds', mx.rss_feeds, 'fas fa-rss', '#34d399');
-
   // Fluxer feature breakdown
   document.getElementById('bs-fluxer-features').innerHTML =
     featureRow('XP enabled', f.xp_enabled, 'fas fa-star', '#a78bfa') +
@@ -4533,16 +4408,6 @@ function renderBotStats(d) {
     <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 mb-8">
       <h4 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Feature Adoption</h4>
       <div id="bs-discord-features"></div>
-    </div>
-
-    <!-- Matrix -->
-    <h3 class="text-sm font-semibold text-emerald-400 uppercase tracking-wider mb-3 flex items-center gap-2">
-      <i class="fas fa-comments"></i> Matrix Bot
-    </h3>
-    <div id="bs-matrix-cards" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6"></div>
-    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 mb-8">
-      <h4 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Feature Adoption</h4>
-      <div id="bs-matrix-features"></div>
     </div>
 
     <!-- Bridge -->
