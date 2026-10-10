@@ -729,6 +729,15 @@ def dd2_equipment_compare(request):
                 for item, value in zip(selected, values)
             ],
         })
+    comparison_sections = [
+        {
+            "id": section.casefold().replace(" ", "-"),
+            "label": section,
+            "rows": [row for row in comparison_rows if row["section"] == section],
+        }
+        for section in ("Equipment", "Offense", "Defense", "Resistance")
+        if any(row["section"] == section for row in comparison_rows)
+    ]
 
     for item in selected:
         for step in item["enhancement_steps"]:
@@ -753,6 +762,7 @@ def dd2_equipment_compare(request):
         "selected_ids": selected_ids,
         "search_query": query,
         "comparison_rows": comparison_rows,
+        "comparison_sections": comparison_sections,
         "equipment_class": equipment_class,
         "equipment_class_label": {
             "weapon": "Weapons", "armor": "Armor", "ring": "Rings",

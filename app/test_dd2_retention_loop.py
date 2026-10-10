@@ -139,6 +139,7 @@ class DD2RetentionContractTests(SimpleTestCase):
         search = (root / "dd2_database_search.html").read_text(encoding="utf-8")
         index = (root / "dd2_database_index.html").read_text(encoding="utf-8")
         builder = (root / "dd2_builder_shared.html").read_text(encoding="utf-8")
+        compare = (root / "dd2_equipment_compare.html").read_text(encoding="utf-8")
         spoiler_control = (
             root / "partials/dd2_spoiler_control.html"
         ).read_text(encoding="utf-8")
@@ -183,6 +184,8 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Possible drops", detail)
         self.assertIn("Battle information is still being mapped", detail)
         self.assertIn("View fight details", index)
+        self.assertNotIn("Only useful fields are shown", compare)
+        self.assertIn("comparison_sections", compare)
         self.assertIn("Reveal spoilers", spoiler_control)
         self.assertIn("Hide spoilers", spoiler_control)
         self.assertIn("dd2_plan_records", journey)
