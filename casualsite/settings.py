@@ -394,13 +394,16 @@ if not DEBUG:
 # forwarding headers are untrusted input and must never select a rate-limit key.
 def get_client_ip(group, request):
     return (
-        request.META.get('HTTP_X_QUESTLOG_CLIENT_IP')
+        request.META.get('HTTP_X_REAL_IP')
+        or request.META.get('HTTP_X_QUESTLOG_CLIENT_IP')
         or request.META.get('REMOTE_ADDR', '')
     )
 
 RATELIMIT_KEY = get_client_ip
 RATELIMIT_IP_META_KEY = lambda r: (
-    r.META.get('HTTP_X_QUESTLOG_CLIENT_IP') or r.META.get('REMOTE_ADDR', '')
+    r.META.get('HTTP_X_REAL_IP')
+    or r.META.get('HTTP_X_QUESTLOG_CLIENT_IP')
+    or r.META.get('REMOTE_ADDR', '')
 )
 
 # Logging Configuration

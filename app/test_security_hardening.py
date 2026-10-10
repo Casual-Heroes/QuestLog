@@ -15,12 +15,13 @@ class SecurityHardeningTests(SimpleTestCase):
     def test_spoofed_forwarding_headers_do_not_select_client_ip(self):
         request = SimpleNamespace(META={
             "REMOTE_ADDR": "203.0.113.20",
+            "HTTP_X_REAL_IP": "192.0.2.15",
             "HTTP_X_QUESTLOG_CLIENT_IP": "198.51.100.42",
             "HTTP_CF_CONNECTING_IP": "127.0.0.1",
             "HTTP_X_FORWARDED_FOR": "10.0.0.1",
         })
-        self.assertEqual(get_client_ip(request), "198.51.100.42")
-        self.assertEqual(ratelimit_client_ip(None, request), "198.51.100.42")
+        self.assertEqual(get_client_ip(request), "192.0.2.15")
+        self.assertEqual(ratelimit_client_ip(None, request), "192.0.2.15")
 
     def test_listener_secret_is_stored_as_one_way_fixed_width_digest(self):
         digest = hash_listener_secret("ql_example-secret")
