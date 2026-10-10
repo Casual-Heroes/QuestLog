@@ -5,7 +5,9 @@ from django.test import SimpleTestCase
 from django.urls import reverse
 
 from app.management.commands.ensure_game_wiki import DDL
-from app.questlog_web.dd2_wiki import RELEASE_ID, normalize_build_state
+from app.questlog_web.dd2_wiki import (
+    RELEASE_ID, normalize_build_state, present_dd2_entity,
+)
 from app.questlog_web.game_wiki_player import apply_player_record_action
 
 
@@ -75,8 +77,8 @@ class DD2RetentionContractTests(SimpleTestCase):
     def test_pages_expose_resume_and_record_continuation_actions(self):
         root = Path(__file__).resolve().parent / "questlog_web/templates/questlog_web"
         home = (root / "dd2_game_hub.html").read_text(encoding="utf-8")
-        detail = (root / "game_wiki_detail_v7.html").read_text(encoding="utf-8")
-        search = (root / "game_wiki_search.html").read_text(encoding="utf-8")
+        detail = (root / "dd2_wiki_detail.html").read_text(encoding="utf-8")
+        search = (root / "dd2_wiki_search.html").read_text(encoding="utf-8")
         builder = (root / "dd2_builder_v7.html").read_text(encoding="utf-8")
         journey = (root / "sl_run_detail.html").read_text(encoding="utf-8")
         self.assertIn("Resume Journey", home)
@@ -86,8 +88,8 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Dragon's Dogma 2 at a glance", home)
         self.assertIn("Make Current Objective", detail)
         self.assertIn("Add to Up Next", detail)
-        self.assertIn("Why this matters", detail)
-        self.assertIn("Find help or players", detail)
+        self.assertIn("What do you want to remember?", detail)
+        self.assertIn("Community posts", detail)
         self.assertIn("recent_searches", search)
         self.assertIn("Main Pawn", builder)
         self.assertIn("planner_role", builder)
@@ -95,6 +97,39 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("journey_token", builder)
         self.assertIn("dd2_plan_records", journey)
         self.assertIn("Saved objectives and upgrades", journey)
+
+    def test_quest_log_is_presented_as_numbered_objectives(self):
+        entity = present_dd2_entity({
+            "entity_type": "quest",
+            "payload": {"log_entries": [
+                {"key": "Mes_qu_log_task_002_detail", "en": "Leave safely."},
+                {"key": "Mes_qu_log_task_001", "en": "Find the door."},
+                {"key": "Mes_qu_log_task_002", "en": "Escape."},
+                {"key": "Mes_qu_log_task_001_detail", "en": "Follow the hall."},
+                {"key": "Mes_qu_log_report_001_detail", "en": "You escaped."},
+            ]},
+        })
+        self.assertEqual(entity["quest_guide"]["objectives"], [
+            {"title": "Find the door.", "detail": "Follow the hall."},
+            {"title": "Escape.", "detail": "Leave safely."},
+        ])
+        self.assertEqual(
+            entity["quest_guide"]["completion_notes"], ["You escaped."],
+        )
+
+    def test_dd2_public_templates_hide_internal_release_language(self):
+        root = Path(__file__).resolve().parent / "questlog_web/templates/questlog_web"
+        sources = "\n".join((root / name).read_text(encoding="utf-8") for name in (
+            "dd2_game_hub.html", "dd2_wiki_index.html", "dd2_wiki_search.html",
+            "dd2_wiki_detail.html", "dd2_builder_v7.html",
+            "dd2_equipment_compare.html", "dd2_matchup.html",
+        )).lower()
+        for phrase in (
+            "build-pinned", "stable relations", "base_catalog",
+            "base_or_merged_runtime", "content attribution", "validated catalog",
+            "verified ordinary-hit", "atomic enhancement",
+        ):
+            self.assertNotIn(phrase, sources)
 
     def test_design_covers_all_requested_deliverables(self):
         document = (

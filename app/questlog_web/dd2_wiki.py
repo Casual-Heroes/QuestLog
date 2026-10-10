@@ -49,6 +49,33 @@ def _text(value):
     return " ".join(str(value or "").replace("\r", " ").replace("\n", " ").split())
 
 
+def _quest_guide(log_entries):
+    """Turn game log strings into a player-readable objective list."""
+    objectives = {}
+    completion_notes = []
+    for entry in log_entries:
+        key = str(entry.get("key") or "").lower()
+        text = _text(entry.get("en"))
+        if not text:
+            continue
+        if "_log_task_" in key:
+            suffix = key.rsplit("_log_task_", 1)[1]
+            objective_id = suffix.removesuffix("_detail")
+            objective = objectives.setdefault(objective_id, {
+                "title": "", "detail": "",
+            })
+            objective["detail" if suffix.endswith("_detail") else "title"] = text
+        elif "_log_report_" in key and key.endswith("_detail"):
+            completion_notes.append(text)
+    return {
+        "objectives": [
+            value for _key, value in sorted(objectives.items())
+            if value["title"] or value["detail"]
+        ],
+        "completion_notes": completion_notes,
+    }
+
+
 def present_dd2_entity(value, reveal=False):
     payload = dict(value.get("payload") or {})
     if not reveal and value.get("entity_type") == "npc":
@@ -83,6 +110,7 @@ def present_dd2_entity(value, reveal=False):
     }
     value["quest"] = payload.get("quest") or {}
     value["quest_log"] = payload.get("log_entries") or []
+    value["quest_guide"] = _quest_guide(value["quest_log"])
     value["quest_reward"] = payload.get("quest_reward") or {}
     value["schedule"] = payload.get("schedule") or {}
     value["affinity"] = payload.get("affinity") or {}

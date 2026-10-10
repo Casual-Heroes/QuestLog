@@ -1,0 +1,20 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}{{ section.label }} - {{ wiki_adapter.display_name }} | QuestLog{% endblock %}
+{% block extra_css %}<style nonce="{{ request.csp_nonce }}">
+  .gwi{min-height:calc(100vh - 64px);background:#0b0d0a;color:#eee8d7}.gwi-shell{max-width:1180px;margin:auto;padding:28px 18px 64px}
+  .gwi-card{border:1px solid #34372c;border-radius:14px;background:#151812;padding:18px;transition:border-color .18s,transform .18s}.gwi-card:hover{border-color:#C8A85A;transform:translateY(-2px)}
+  .gwi-search{min-height:48px;flex:1;min-width:0;border:1px solid #596046;border-radius:10px;background:#10130e!important;color:#fff!important;padding:0 14px;caret-color:#C8A85A}.gwi-search::placeholder{color:#817b69}.gwi-search:-webkit-autofill{-webkit-text-fill-color:#fff;box-shadow:0 0 0 1000px #10130e inset}
+  .gwi-focus:focus-visible{outline:3px solid #C8A85A;outline-offset:3px}
+</style>{% endblock %}
+{% block web_content %}
+<main id="main-content" class="gwi"><div class="gwi-shell">
+  <nav aria-label="Breadcrumb" class="text-xs text-[#9f977e]"><a class="gwi-focus hover:text-white" href="{% url 'questlog_web_database_dragons_dogma_2' %}">{{ wiki_adapter.display_name }}</a><span aria-hidden="true"> / </span><span aria-current="page">{{ section.label }}</span></nav>
+  <header class="mt-7 border-b border-[#34372c] pb-6"><p class="text-[10px] font-black uppercase tracking-[.18em] text-[#C8A85A]">Dragon's Dogma 2 guide</p><h1 class="mt-2 text-4xl font-black text-white">{{ section.label }}</h1><p class="mt-3 max-w-2xl text-sm leading-6 text-[#b8ae90]">{{ section.description }}</p></header>
+  <form class="mt-6 flex flex-col gap-2 sm:flex-row" role="search" method="get"><label class="sr-only" for="gwi-search">Search {{ section.label }}</label><input class="gwi-search gwi-focus" id="gwi-search" name="q" maxlength="100" value="{{ search_query }}" placeholder="Search {{ section.label|lower }}"><button class="gwi-focus min-h-12 rounded-lg bg-[#C8A85A] px-5 font-black text-[#11130F] hover:bg-[#dfc574]" type="submit">Search</button></form>
+  {% if not wiki_release %}<p role="status" class="mt-8 rounded-lg border border-[#8A493E] p-4">This section is temporarily unavailable.</p>{% else %}
+  <section class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="{{ section.label }} records">
+    {% for entity in entities %}{% if entity.url %}<a class="gwi-card gwi-focus block" href="{{ entity.url }}">{% if entity.icon_url %}<img class="h-14 w-14 rounded-lg border border-[#34372c] bg-[#24271E] object-contain p-1" src="{{ entity.icon_url }}" alt="" width="56" height="56" loading="lazy">{% endif %}<strong class="{% if entity.icon_url %}mt-3 {% endif %}block text-lg text-[#ead48e]">{{ entity.label }}</strong>{% if entity.description %}<span class="mt-2 line-clamp-3 block text-sm leading-6 text-[#aaa187]">{{ entity.description }}</span>{% endif %}<span class="mt-4 inline-flex text-xs font-black text-[#C8A85A]">View details <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></span></a>{% else %}<div class="gwi-card"><span class="text-xs text-[#9f977e]">Hidden by spoiler settings</span><strong class="mt-2 block text-[#D3C7A3]">{{ entity.label }}</strong></div>{% endif %}{% empty %}<p class="col-span-full rounded-xl border border-[#34372c] bg-[#151812] p-5 text-[#b8ae90]">No matching records were found.</p>{% endfor %}
+  </section>
+  {% if next_cursor %}<a class="gwi-focus mt-8 inline-flex min-h-11 items-center rounded-lg border border-[#C8A85A] px-4 font-bold" href="?cursor={{ next_cursor|urlencode }}">Next page <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></a>{% endif %}{% endif %}
+</div></main>
+{% endblock %}

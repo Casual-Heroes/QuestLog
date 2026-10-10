@@ -84,6 +84,10 @@ def _entity_url(entity, adapter=DD2_ADAPTER):
 
 def _decorate_entities(rows, adapter=DD2_ADAPTER):
     for row in rows:
+        row["entity_type_label"] = _DD2_HUB_SECTION_META.get(
+            row.get("entity_type"),
+            (str(row.get("entity_type") or "Record").replace("_", " ").title(), "", ""),
+        )[0]
         row["url"] = None if row.get("is_concealed") else _entity_url(row, adapter)
         row["icon_url"] = (
             reverse("api_game_wiki_asset", kwargs={
@@ -92,6 +96,50 @@ def _decorate_entities(rows, adapter=DD2_ADAPTER):
             }) if row.get("icon_stable_id") else None
         )
     return rows
+
+
+_RELATION_LABELS = {
+    "awards": "Rewards",
+    "reward_for": "Reward for",
+    "inverse_reward_for": "Reward for",
+    "follows_quest": "Previous quest",
+    "inverse_follows_quest": "Next quest",
+    "related_quest": "Related quests",
+    "involves_npc": "Characters",
+    "found_at": "Where to find it",
+    "sold_by": "Sold by",
+    "drops_from": "Dropped by",
+}
+
+
+def _player_relation_sections(entity, relations):
+    grouped = {}
+    seen = set()
+    for relation in relations:
+        relation_type = str(relation.get("relation_type") or "")
+        # Some quest extraction relationships are intentionally broad. A wall
+        # of dozens of names is not useful as a quest guide.
+        if entity.get("entity_type") == "quest" and relation_type == "involves_npc":
+            continue
+        key = (
+            relation.get("stable_id") or relation.get("route_key"),
+            "quest_reward" if (
+                entity.get("entity_type") == "quest"
+                and relation.get("entity_type") == "quest_reward"
+            ) else relation_type.replace("inverse_", ""),
+        )
+        if key in seen:
+            continue
+        seen.add(key)
+        title = _RELATION_LABELS.get(
+            relation_type,
+            relation_type.replace("inverse_", "").replace("_", " ").title(),
+        )
+        if entity.get("entity_type") == "quest" and relation.get("entity_type") == "quest_reward":
+            title = "Rewards"
+            relation["label"] = "View quest rewards"
+        grouped.setdefault(title, []).append(relation)
+    return [{"title": title, "rows": rows} for title, rows in grouped.items()]
 
 
 def _remember_recent_record(request, game_id, route_key):
@@ -372,7 +420,11 @@ def game_wiki_search(request, game_slug):
         recent_searches.insert(0, query)
         recent_searches = recent_searches[:8]
         request.session[f"game_wiki_searches:{adapter.game_id}"] = recent_searches
-    return render(request, "questlog_web/game_wiki_search.html", {
+    search_template = (
+        "questlog_web/dd2_wiki_search.html"
+        if adapter.game_id == GAME_ID else "questlog_web/game_wiki_search.html"
+    )
+    return render(request, search_template, {
         "web_user": request.web_user,
         "active_page": "soulslike_database",
         "wiki_adapter": adapter,
@@ -380,7 +432,15 @@ def game_wiki_search(request, game_slug):
         "entities": _decorate_entities(rows, adapter),
         "search_query": query,
         "selected_type": entity_type,
-        "search_types": adapter.entity_types,
+        "search_types": [
+            {
+                "key": key,
+                "label": _DD2_HUB_SECTION_META.get(
+                    key, (key.replace("_", " ").title(), "", ""),
+                )[0],
+            }
+            for key in adapter.entity_types if key != "status_profile"
+        ] if adapter.game_id == GAME_ID else adapter.entity_types,
         "recent_searches": recent_searches,
         "related_key": related_key if related_to else "",
         "wiki_theme": THEME_TOKENS,
@@ -442,12 +502,24 @@ def game_wiki_entity_index(request, game_slug, entity_type):
             adapter.game_id, entity_type, limit=limit, cursor=cursor,
             reveal=reveal_requested(request),
         )
-    return render(request, "questlog_web/game_wiki_index.html", {
+    index_template = (
+        "questlog_web/dd2_wiki_index.html"
+        if adapter.game_id == GAME_ID else "questlog_web/game_wiki_index.html"
+    )
+    return render(request, index_template, {
         "web_user": request.web_user,
         "active_page": "soulslike_database",
         "wiki_adapter": adapter,
         "wiki_release": release,
         "entity_type": entity_type,
+        "section": {
+            "label": _DD2_HUB_SECTION_META.get(
+                entity_type, (entity_type.replace("_", " ").title(), "Browse this section.", "fa-book"),
+            )[0],
+            "description": _DD2_HUB_SECTION_META.get(
+                entity_type, ("", "Browse this section.", "fa-book"),
+            )[1],
+        },
         "entities": _decorate_entities(rows, adapter),
         "next_cursor": next_cursor,
         "search_query": query,
@@ -475,14 +547,23 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
         relation_groups.setdefault(relation["relation_type"], []).append(relation)
         if relation["relation_type"] == "has_enhancement":
             entity["enhancement_steps"] = relation.get("enhancement_steps") or []
+    relation_sections = _player_relation_sections(entity, [
+        row for rows in relation_groups.values() for row in rows
+    ])
     entity["icon_url"] = (
         reverse("api_game_wiki_asset", kwargs={
             "game_id": adapter.game_id,
             "asset_key": entity["icon_stable_id"],
         }) if entity.get("icon_stable_id") else None
     )
+    entity["entity_type_label"] = _DD2_HUB_SECTION_META.get(
+        entity.get("entity_type"),
+        (str(entity.get("entity_type") or "Record").replace("_", " ").title(), "", ""),
+    )[0]
     detail_template = (
-        "questlog_web/game_wiki_structured_detail.html"
+        "questlog_web/dd2_wiki_detail.html"
+        if adapter.game_id == GAME_ID
+        else "questlog_web/game_wiki_structured_detail.html"
         if entity.get("structured_detail")
         else "questlog_web/game_wiki_detail_v7.html"
     )
@@ -493,6 +574,7 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
         "wiki_release": release,
         "entity": entity,
         "relation_groups": relation_groups,
+        "relation_sections": relation_sections,
         "wiki_theme": THEME_TOKENS,
         "spoilers_revealed": reveal,
         "personal": (
