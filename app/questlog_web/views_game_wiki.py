@@ -382,7 +382,12 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
             "asset_key": entity["icon_stable_id"],
         }) if entity.get("icon_stable_id") else None
     )
-    return render(request, "questlog_web/game_wiki_detail_v7.html", {
+    detail_template = (
+        "questlog_web/game_wiki_structured_detail.html"
+        if entity.get("structured_detail")
+        else "questlog_web/game_wiki_detail_v7.html"
+    )
+    return render(request, detail_template, {
         "web_user": request.web_user,
         "active_page": "soulslike_database",
         "wiki_adapter": adapter,

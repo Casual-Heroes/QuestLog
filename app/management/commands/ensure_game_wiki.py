@@ -56,6 +56,7 @@ DDL = (
         source_stable_id VARCHAR(191) NOT NULL,
         relation_type VARCHAR(64) NOT NULL,
         target_stable_id VARCHAR(191) NOT NULL,
+        spoiler_hidden TINYINT(1) NOT NULL DEFAULT 0,
         payload_json LONGTEXT NOT NULL,
         PRIMARY KEY (id),
         UNIQUE KEY uq_sl_wiki_relation
@@ -142,6 +143,16 @@ DDL = (
     """,
 )
 
+UPGRADES = (
+    (
+        "sl_wiki_relations",
+        "spoiler_hidden",
+        "ALTER TABLE sl_wiki_relations "
+        "ADD COLUMN spoiler_hidden TINYINT(1) NOT NULL DEFAULT 0 "
+        "AFTER target_stable_id",
+    ),
+)
+
 
 class Command(BaseCommand):
     help = "Create reusable Game Hub wiki, asset, relation, and build tables."
@@ -150,4 +161,14 @@ class Command(BaseCommand):
         with get_engine().begin() as connection:
             for statement in DDL:
                 connection.execute(text(statement))
+            for table_name, column_name, statement in UPGRADES:
+                exists = connection.execute(text("""
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema=DATABASE() AND table_name=:table_name
+                      AND column_name=:column_name LIMIT 1
+                """), {
+                    "table_name": table_name, "column_name": column_name,
+                }).first()
+                if not exists:
+                    connection.execute(text(statement))
         self.stdout.write(self.style.SUCCESS("Reusable game wiki storage is ready."))

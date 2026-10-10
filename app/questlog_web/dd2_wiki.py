@@ -12,13 +12,16 @@ from .game_wiki import WikiGameAdapter, active_release, register_wiki_adapter
 
 GAME_ID = "dragons_dogma_2"
 STEAM_BUILD_ID = 25290080
-RELEASE_ID = "dd2-25290080-site-v7-master-join-corrected"
-MANIFEST_SHA256 = "207029fdf52fe34f9478708660826cdc3311e098059a22e959437219e6f0c984"
+RELEASE_ID = "dd2-25290080-site-v7-complete-wiki"
+RELEASE_REVISION = 4
+MANIFEST_SHA256 = "ed4269af20a3b3ac44b85e9815a0b0cc3dd1a083e8505896a0264e8bc226cb15"
+ARCHIVE_SHA256 = "7c4572c4f4eb713928280e06490f0ab9e09e05658bf0ed8847c37b84b377a467"
 
 ENTITY_TYPES = (
     "item", "weapon", "armor", "ring", "vocation", "skill", "augment",
     "enhancement", "location", "area", "map_marker", "enemy", "boss",
-    "acquisition_source", "status_profile",
+    "acquisition_source", "status_profile", "quest", "quest_reward", "npc",
+    "npc_schedule", "affinity", "affinity_action", "pawn_badge", "merchant",
 )
 
 BUILDER_SLOTS = (
@@ -47,7 +50,21 @@ def _text(value):
 
 
 def present_dd2_entity(value, reveal=False):
-    payload = value.get("payload") or {}
+    payload = dict(value.get("payload") or {})
+    if not reveal and value.get("entity_type") == "npc":
+        payload.pop("schedule_refs", None)
+    if value.get("entity_type") == "merchant":
+        merchant = dict(payload.get("merchant") or {})
+        inventory = merchant.get("inventory") or payload.get("inventory") or []
+        if not reveal:
+            inventory = [
+                row for row in inventory
+                if not (row.get("spoiler") or {}).get("hidden_by_default")
+            ]
+        merchant["inventory"] = inventory
+        payload["merchant"] = merchant
+        payload["inventory"] = inventory
+    value["payload"] = payload
     value["description"] = _text(payload.get("description"))
     value["kind"] = str(payload.get("kind") or value.get("entity_type") or "")
     value["content_attribution"] = payload.get("content_attribution") or {}
@@ -60,6 +77,17 @@ def present_dd2_entity(value, reveal=False):
     value["resistances"] = payload.get("resistances") or {}
     value["enhancement_steps"] = payload.get("steps") or []
     value["publication_status"] = payload.get("publication_status") or "publishable"
+    value["structured_detail"] = value.get("entity_type") in {
+        "quest", "quest_reward", "npc", "npc_schedule", "affinity",
+        "affinity_action", "pawn_badge", "merchant",
+    }
+    value["quest"] = payload.get("quest") or {}
+    value["quest_log"] = payload.get("log_entries") or []
+    value["quest_reward"] = payload.get("quest_reward") or {}
+    value["schedule"] = payload.get("schedule") or {}
+    value["affinity"] = payload.get("affinity") or {}
+    value["badge"] = payload.get("badge") or {}
+    value["merchant"] = payload.get("merchant") or {}
     return value
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 import hashlib
+import io
 import json
 import mimetypes
 from pathlib import Path, PurePosixPath
@@ -14,7 +15,10 @@ import zipfile
 from sqlalchemy import text
 
 from app.db import get_engine
-from .dd2_wiki import GAME_ID, MANIFEST_SHA256, RELEASE_ID, STEAM_BUILD_ID
+from .dd2_wiki import (
+    ARCHIVE_SHA256, GAME_ID, MANIFEST_SHA256, RELEASE_ID, RELEASE_REVISION,
+    STEAM_BUILD_ID,
+)
 from .game_wiki import stable_route_key
 
 
@@ -33,8 +37,41 @@ EXPECTED_COUNTS = {
     "status_profile": 200,
     "status_target": 253,
     "level_increment": 998,
+    "quest": 164,
+    "quest_reward": 223,
+    "npc": 1706,
+    "npc_schedule": 5010,
+    "affinity_action": 44,
+    "affinity": 2,
+    "pawn_badge": 59,
+    "merchant": 51,
+    "internal_shop_table": 45,
+    "asset": 29,
+}
+EXPECTED_PUBLIC_COUNTS = {
+    "quest": 123,
+    "quest_reward": 184,
+    "npc": 1058,
+    "npc_schedule": 5008,
+    "pawn_badge": 19,
+    "merchant": 51,
 }
 SAFE_MIME = {"image/png"}
+
+R4_RECEIPTS = (
+    "validation/site_handoff_v7r4_final.validation.json",
+    "validation/site_handoff_v7r4_final.integration.validation.json",
+)
+R4_NEW_DATASET_ORDER = (
+    "datasets/npcs.json",
+    "datasets/npc_schedules.jsonl",
+    "datasets/quests.json",
+    "datasets/quest_rewards.json",
+    "datasets/affinity.json",
+    "datasets/pawn_badges.json",
+    "datasets/pawn_badge_icons.json",
+    "datasets/merchants.json",
+)
 
 
 def _canonical(value):
@@ -45,6 +82,14 @@ def _sha256_bytes(value):
     return hashlib.sha256(value).hexdigest()
 
 
+def _sha256_file(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _safe_archive_name(name):
     path = PurePosixPath(name)
     return bool(name) and not path.is_absolute() and ".." not in path.parts and "\\" not in name
@@ -53,6 +98,9 @@ def _safe_archive_name(name):
 class DD2Authority:
     def __init__(self, archive_path):
         self.archive_path = Path(archive_path).resolve()
+        self.archive_sha256 = _sha256_file(self.archive_path)
+        if self.archive_sha256 != ARCHIVE_SHA256:
+            raise ValueError("Unexpected DD2 authority archive hash.")
         self.zip = zipfile.ZipFile(self.archive_path)
         names = self.zip.namelist()
         if not names or any(not _safe_archive_name(name) for name in names):
@@ -68,6 +116,15 @@ class DD2Authority:
         self.import_contract = self.json("handoff/import_contract.json")
         self._verify_identity()
         self._verify_receipts()
+        load_order = self.import_contract.get("load_order") or []
+        if len(load_order) != len(set(load_order)):
+            raise ValueError("The DD2 import load order contains duplicates.")
+        try:
+            positions = [load_order.index(path) for path in R4_NEW_DATASET_ORDER]
+        except ValueError as exc:
+            raise ValueError("The DD2 R4 import load order is incomplete.") from exc
+        if positions != sorted(positions):
+            raise ValueError("The DD2 R4 import load order is invalid.")
 
     def close(self):
         self.zip.close()
@@ -84,18 +141,27 @@ class DD2Authority:
             raise ValueError(f"Invalid JSON authority file: {path}") from exc
 
     def jsonl(self, path):
-        rows = []
-        for number, line in enumerate(self.read(path).decode("utf-8").splitlines(), 1):
-            if not line.strip():
-                continue
-            try:
-                value = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise ValueError(f"Invalid JSONL at {path}:{number}") from exc
-            if not isinstance(value, dict):
-                raise ValueError(f"Non-object JSONL record at {path}:{number}")
-            rows.append(value)
-        return rows
+        return list(self.iter_jsonl(path))
+
+    def iter_jsonl(self, path):
+        if path not in self.names:
+            raise ValueError(f"Required authority file is missing: {path}")
+        with self.zip.open(path) as raw:
+            with io.TextIOWrapper(raw, encoding="utf-8") as stream:
+                for number, line in enumerate(stream, 1):
+                    if not line.strip():
+                        continue
+                    try:
+                        value = json.loads(line)
+                    except json.JSONDecodeError as exc:
+                        raise ValueError(
+                            f"Invalid JSONL at {path}:{number}"
+                        ) from exc
+                    if not isinstance(value, dict):
+                        raise ValueError(
+                            f"Non-object JSONL record at {path}:{number}"
+                        )
+                    yield value
 
     def _verify_entries(self, entries, prefix=""):
         seen = set()
@@ -109,6 +175,7 @@ class DD2Authority:
                 raise ValueError(f"Manifest size mismatch: {path}")
             if _sha256_bytes(content) != entry.get("sha256"):
                 raise ValueError(f"Manifest hash mismatch: {path}")
+        return seen
 
     def _verify_package(self):
         manifest = self.package_manifest
@@ -116,7 +183,19 @@ class DD2Authority:
             raise ValueError("Unexpected DD2 package release ID.")
         if int(manifest.get("steam_build_id") or 0) != STEAM_BUILD_ID:
             raise ValueError("Unexpected DD2 package build ID.")
-        self._verify_entries(manifest.get("files") or [])
+        if int(manifest.get("release_revision") or 0) != RELEASE_REVISION:
+            raise ValueError("Unexpected DD2 package revision.")
+        files = manifest.get("files") or []
+        generated = manifest.get("generated_documents") or []
+        listed = self._verify_entries(files) | self._verify_entries(generated)
+        if self.names != listed | {"PACKAGE_MANIFEST.json"}:
+            raise ValueError("DD2 package paths do not exactly match its manifest.")
+        if len(files) != int(manifest.get("payload_file_count") or -1):
+            raise ValueError("Unexpected DD2 package file count.")
+        if sum(int(row["bytes"]) for row in files) != int(
+            manifest.get("payload_bytes") or -1
+        ):
+            raise ValueError("Unexpected DD2 package byte count.")
 
     def _verify_handoff(self):
         digest = _sha256_bytes(self.read("handoff/manifest.json"))
@@ -124,7 +203,14 @@ class DD2Authority:
             raise ValueError("Unexpected DD2 handoff manifest hash.")
         if digest != self.package_manifest.get("handoff_manifest_sha256"):
             raise ValueError("Package and handoff manifest identities differ.")
-        self._verify_entries(self.manifest.get("files") or [], "handoff/")
+        listed = self._verify_entries(
+            self.manifest.get("files") or [], "handoff/"
+        )
+        handoff_names = {name for name in self.names if name.startswith("handoff/")}
+        if handoff_names != listed | {"handoff/manifest.json"}:
+            raise ValueError("DD2 handoff paths do not exactly match its manifest.")
+        if len(listed) != int(self.manifest.get("file_count") or -1):
+            raise ValueError("Unexpected DD2 handoff file count.")
 
     def _verify_identity(self):
         contracts = (
@@ -134,16 +220,22 @@ class DD2Authority:
             "handoff/evidence/enhancement_master_join.validation.json",
         )
         for path in contracts:
-            if self.json(path).get("release_id") != RELEASE_ID:
+            document = self.json(path)
+            if document.get("release_id") != RELEASE_ID:
                 raise ValueError(f"Unexpected release identity in {path}")
+            if int(document.get("release_revision") or 0) != RELEASE_REVISION:
+                raise ValueError(f"Unexpected release revision in {path}")
         if self.readiness.get("blocked"):
             raise ValueError("The DD2 authority declares release blockers.")
 
     def _verify_receipts(self):
-        for path in (
-            "validation/site_handoff_v7r2.core.validation.json",
-            "validation/site_handoff_v7r2.validation.json",
-        ):
+        expected_hashes = {
+            R4_RECEIPTS[0]: self.package_manifest.get("core_validation_sha256"),
+            R4_RECEIPTS[1]: self.package_manifest.get("integration_validation_sha256"),
+        }
+        for path in R4_RECEIPTS:
+            if _sha256_bytes(self.read(path)) != expected_hashes[path]:
+                raise ValueError(f"Unexpected authority receipt hash: {path}")
             receipt = self.json(path)
             if receipt.get("complete") is not True:
                 raise ValueError(f"Incomplete authority receipt: {path}")
@@ -151,6 +243,8 @@ class DD2Authority:
                 raise ValueError(f"Unexpected receipt release identity: {path}")
             if receipt.get("manifest_sha256") != MANIFEST_SHA256:
                 raise ValueError(f"Unexpected receipt manifest identity: {path}")
+            if int(receipt.get("release_revision") or 0) != RELEASE_REVISION:
+                raise ValueError(f"Unexpected receipt revision: {path}")
             if any(check.get("passed") is not True for check in receipt.get("checks") or []):
                 raise ValueError(f"Failed authority receipt check: {path}")
 
@@ -263,10 +357,13 @@ def build_import_plan(authority):
         entities[key] = value
         return key
 
-    def relate(source, relation_type, target, payload=None):
+    def relate(source, relation_type, target, payload=None, *, spoiler_hidden=False):
         if not source or not target or source == target:
             return
-        relations.add((str(source)[:191], str(relation_type)[:64], str(target)[:191], _canonical(payload or {})))
+        relations.add((
+            str(source)[:191], str(relation_type)[:64], str(target)[:191],
+            1 if spoiler_hidden else 0, _canonical(payload or {}),
+        ))
 
     items_doc = authority.json(datasets + "items.json")
     item_records = {row["id"]: row for row in items_doc.get("items") or []}
@@ -281,11 +378,218 @@ def build_import_plan(authority):
     for stable_id, base in item_records.items():
         record, entity_type = specialized.get(stable_id, (base, "item"))
         add(record, entity_type, stable_id, f"Item {record.get('game_item_id')}")
-    for row in authority.json(datasets + "unpublished_items.json").get("items") or []:
+    unpublished_records = authority.json(
+        datasets + "unpublished_items.json"
+    ).get("items") or []
+    all_item_records = dict(item_records)
+    for row in unpublished_records:
         stable_id = f"dd2:item:{row.get('game_item_id')}"
+        all_item_records[stable_id] = row
         add(
             row, "internal_item", stable_id,
             f"Internal item {row.get('game_item_id')}", public=False,
+        )
+
+    quests_doc = authority.json(datasets + "quests.json")
+    quests = quests_doc.get("quests") or []
+    quest_rows = {row["id"]: row for row in quests}
+    public_quest_ids = {
+        row["id"] for row in quests
+        if row.get("publication_status") == "publishable"
+    }
+    for row in quests:
+        log_entries = row.get("log_entries") or []
+        summary = next((
+            entry.get("en") for entry in log_entries[1:]
+            if entry.get("en")
+        ), "")
+        value = {**row, "name": row.get("title"), "description": summary, "quest": {
+            "recommended_level": row.get("recommended_level"),
+            "exclusive": row.get("exclusive"),
+        }}
+        add(
+            value, "quest", row.get("id"), f"Quest {row.get('quest_id')}",
+            public=row.get("publication_status") == "publishable",
+        )
+
+    rewards = authority.json(datasets + "quest_rewards.json").get("rewards") or []
+    quest_reward_edges = {
+        (row["id"], reward_ref)
+        for row in quests for reward_ref in row.get("reward_refs") or []
+    }
+    reward_quest_edges = {
+        (quest_ref, row["id"])
+        for row in rewards for quest_ref in row.get("quest_refs") or []
+    }
+    if quest_reward_edges != reward_quest_edges:
+        raise ValueError("Quest and reward relationships are not reciprocal.")
+    for row in rewards:
+        linked_quests = [quest_rows[ref] for ref in row.get("quest_refs") or [] if ref in quest_rows]
+        inherited_hidden = any(_spoiler_hidden(quest) for quest in linked_quests)
+        value = {
+            **row,
+            "name": f"Quest reward {row.get('reward_hash')}",
+            "spoiler": {"hidden_by_default": inherited_hidden},
+            "quest_reward": {
+                "experience": row.get("experience"),
+                "discipline": row.get("discipline"),
+                "gold": row.get("gold"),
+                "rift_crystals": row.get("rift_crystals"),
+                "items": row.get("items") or [],
+            },
+        }
+        add(
+            value, "quest_reward", row.get("id"),
+            f"Quest reward {row.get('reward_hash')}",
+            public=row.get("quest_join_status") == "resolved",
+        )
+
+    npcs = authority.json(datasets + "npcs.json").get("npcs") or []
+    npc_rows = {row["id"]: row for row in npcs}
+    public_npc_ids = {
+        row["id"] for row in npcs
+        if row.get("publication_status") == "publishable"
+    }
+    npc_ids = set(npc_rows)
+    if any(
+        ref not in npc_ids
+        for row in quests for ref in row.get("npc_refs") or []
+    ):
+        raise ValueError("A quest references an unknown NPC.")
+    for row in npcs:
+        add(
+            row, "npc", row.get("id"), f"NPC {row.get('character_id')}",
+            public=row.get("publication_status") == "publishable",
+        )
+
+    schedules = []
+    for row in authority.iter_jsonl(datasets + "npc_schedules.jsonl"):
+        if row.get("npc_ref") not in npc_ids:
+            raise ValueError("An NPC schedule references an unknown NPC.")
+        schedules.append(row)
+        npc = npc_rows.get(row.get("npc_ref")) or {}
+        npc_name = _name(npc, f"NPC {row.get('npc_id')}")
+        schedule_hidden = bool(
+            (row.get("spoiler") or {}).get("hidden_by_default")
+            or (npc.get("spoiler") or {}).get("relationships_hidden_by_default")
+        )
+        value = {
+            **row, "name": f"{npc_name} schedule",
+            "spoiler": {
+                **(row.get("spoiler") or {}),
+                "hidden_by_default": schedule_hidden,
+            },
+            "schedule": {
+                key: row.get(key) for key in (
+                    "layer", "start_week", "end_week", "start_day", "end_day",
+                    "start_hour", "end_hour", "local_area_id", "local_area_symbol",
+                    "ai_area_id", "ai_area_symbol", "key_location_id", "priority",
+                    "decode_status",
+                )
+            },
+        }
+        add(
+            value, "npc_schedule", row.get("id"), "NPC schedule",
+            public=row.get("npc_ref") in public_npc_ids,
+        )
+
+    affinity = authority.json(datasets + "affinity.json")
+    npc_affinity_id = add({
+        "name": "NPC affinity",
+        "description": affinity.get("semantics"),
+        "affinity": {"kind": "npc", "semantics": affinity.get("semantics")},
+    }, "affinity", "dd2:affinity:npc", "NPC affinity")
+    pawn_affinity_id = add({
+        "name": "Main Pawn affinity",
+        "description": affinity.get("semantics"),
+        "affinity": {"kind": "main_pawn", **(affinity.get("main_pawn") or {})},
+    }, "affinity", "dd2:affinity:main_pawn", "Main Pawn affinity")
+    for row in affinity.get("npc_affinity_actions") or []:
+        value = {
+            **row,
+            "name": row.get("display_name") or f"NPC affinity action {row.get('action_id')}",
+            "affinity": {"kind": "npc_action", **row},
+        }
+        stable_id = add(value, "affinity_action", row.get("id"), "NPC affinity action")
+        relate(npc_affinity_id, "has_action", stable_id)
+    for row in (affinity.get("main_pawn") or {}).get("actions") or []:
+        value = {
+            **row,
+            "name": row.get("display_name") or f"Main Pawn affinity action {row.get('action_slot')}",
+            "affinity": {"kind": "main_pawn_action", **row},
+        }
+        stable_id = add(value, "affinity_action", row.get("id"), "Main Pawn affinity action")
+        relate(pawn_affinity_id, "has_action", stable_id)
+    for equipment in (affinity.get("main_pawn") or {}).get("special_equipment") or []:
+        if equipment.get("item_ref") not in all_item_records:
+            raise ValueError("Affinity equipment references an unknown item.")
+        relate(pawn_affinity_id, "uses_equipment", equipment.get("item_ref"), equipment)
+
+    badge_icons = authority.json(datasets + "pawn_badge_icons.json").get("icons") or []
+    for row in badge_icons:
+        add(
+            {**row, "name": f"Pawn badge icon {row.get('pattern_index')}"},
+            "asset", row.get("sprite_id"), "Pawn badge icon", public=False,
+        )
+    badges = authority.json(datasets + "pawn_badges.json").get("badges") or []
+    for row in badges:
+        stable_id = add(
+            {**row, "badge": {
+                "required_count": row.get("required_count"),
+                "active_master_record": row.get("active_master_record"),
+            }},
+            "pawn_badge", row.get("id"), f"Pawn badge {row.get('badge_index')}",
+            public=bool(
+                row.get("active_master_record")
+                and row.get("publication_status") == "publishable"
+            ),
+        )
+        icon_ref = (row.get("icon") or {}).get("sprite_id")
+        if icon_ref and icon_ref not in {icon["sprite_id"] for icon in badge_icons}:
+            raise ValueError("A Pawn badge references an unknown icon.")
+        if icon_ref:
+            relate(stable_id, "uses_icon", icon_ref)
+
+    merchants_doc = authority.json(datasets + "merchants.json")
+    for row in merchants_doc.get("merchants") or []:
+        if row.get("publication_status") != "publishable":
+            raise ValueError("The public merchant collection contains a non-public row.")
+        if any(ref not in npc_ids for ref in row.get("npc_refs") or []):
+            raise ValueError("A merchant references an unknown NPC.")
+        for stock in row.get("inventory") or []:
+            if stock.get("item_ref") not in all_item_records:
+                raise ValueError("Merchant stock references an unknown item.")
+            if stock.get("quest_ref") and stock["quest_ref"] not in quest_rows:
+                raise ValueError("Merchant stock references an unknown quest.")
+        names = row.get("merchant_names") or []
+        name = next((entry.get("en") for entry in names if entry.get("en")), None)
+        inventory = []
+        for stock in row.get("inventory") or []:
+            item = all_item_records.get(stock.get("item_ref")) or {}
+            quest = quest_rows.get(stock.get("quest_ref")) or {}
+            inventory.append({
+                **stock,
+                "item_label": _name(item, "Unavailable item"),
+                "quest_label": quest.get("title"),
+            })
+        value = {**row, "name": name, "merchant": {
+            "facility_types": row.get("facility_types") or [],
+            "affinity_price_rates": row.get("affinity_price_rates") or {},
+            "buyback_rate_percent": row.get("buyback_rate_percent"),
+            "inventory": inventory,
+            "sell_rules": row.get("sell_rules") or {},
+        }}
+        add(
+            value, "merchant", row.get("id"), f"Merchant {row.get('shop_id')}",
+            public=row.get("publication_status") == "publishable",
+        )
+    for row in merchants_doc.get("internal_shop_tables") or []:
+        if row.get("publication_status") == "publishable":
+            raise ValueError("An internal shop table is incorrectly publishable.")
+        add(
+            {**row, "name": f"Internal shop table {row.get('shop_id')}"},
+            "internal_shop_table", row.get("id"), "Internal shop table",
+            public=False,
         )
 
     for file_name, key, entity_type, id_key in (
@@ -397,6 +701,57 @@ def build_import_plan(authority):
             target = f"dd2:area:{area_id}" if area_id is not None else ""
             relate(row.get("id"), "located_in", target, area)
 
+    for row in quests:
+        hidden = _spoiler_hidden(row)
+        for target in row.get("npc_refs") or []:
+            relate(row["id"], "involves_npc", target, spoiler_hidden=hidden)
+        for target in row.get("predecessor_refs") or []:
+            relate(row["id"], "follows_quest", target, spoiler_hidden=hidden)
+        for quest_id in row.get("relation_quest_ids") or []:
+            relate(
+                row["id"], "related_quest", f"dd2:quest:{quest_id}",
+                spoiler_hidden=hidden,
+            )
+        for target in row.get("reward_refs") or []:
+            relate(row["id"], "awards", target, spoiler_hidden=hidden)
+    for row in rewards:
+        hidden = bool((json.loads(entities[row["id"]]["payload_json"]).get("spoiler") or {}).get("hidden_by_default"))
+        for target in row.get("quest_refs") or []:
+            relate(row["id"], "reward_for", target, spoiler_hidden=hidden)
+        for item in row.get("items") or []:
+            relate(
+                row["id"], "includes_item", item.get("item_ref"), item,
+                spoiler_hidden=hidden,
+            )
+    for row in npcs:
+        hidden = bool((row.get("spoiler") or {}).get("relationships_hidden_by_default"))
+        for target in row.get("schedule_refs") or []:
+            relate(row["id"], "has_schedule", target, spoiler_hidden=hidden)
+    for row in schedules:
+        npc = npc_rows.get(row.get("npc_ref")) or {}
+        hidden = bool(
+            (row.get("spoiler") or {}).get("hidden_by_default")
+            or (npc.get("spoiler") or {}).get("relationships_hidden_by_default")
+        )
+        relate(
+            row["id"], "schedule_for", row.get("npc_ref"),
+            spoiler_hidden=hidden,
+        )
+    for row in merchants_doc.get("merchants") or []:
+        for target in row.get("npc_refs") or []:
+            relate(row["id"], "operated_by", target)
+        for stock in row.get("inventory") or []:
+            hidden = bool((stock.get("spoiler") or {}).get("hidden_by_default"))
+            relate(
+                row["id"], "stocks_item", stock.get("item_ref"), stock,
+                spoiler_hidden=hidden,
+            )
+            if stock.get("quest_ref"):
+                relate(
+                    row["id"], "stock_unlocked_by", stock["quest_ref"], stock,
+                    spoiler_hidden=hidden,
+                )
+
     for stable_id, value in tuple(entities.items()):
         payload = json.loads(value["payload_json"])
         for relation in payload.get("relations") or []:
@@ -413,7 +768,7 @@ def build_import_plan(authority):
 
     active_ids = set(entities)
     required_missing = sorted({
-        target for source, relation_type, target, _payload in relations
+        target for source, relation_type, target, _hidden, _payload in relations
         if relation_type in {"has_enhancement", "enhances"}
         and target not in active_ids
     })
@@ -424,31 +779,42 @@ def build_import_plan(authority):
     }
     reciprocal = set(relations)
     reciprocal.update(
-        (target, f"inverse_{relation_type}"[:64], source, payload)
-        for source, relation_type, target, payload in relations
+        (target, f"inverse_{relation_type}"[:64], source, hidden, payload)
+        for source, relation_type, target, hidden, payload in relations
     )
     grouped_relations = defaultdict(list)
-    for source, relation_type, target, payload in reciprocal:
-        grouped_relations[(source, relation_type, target)].append(payload)
+    for source, relation_type, target, hidden, payload in reciprocal:
+        grouped_relations[(source, relation_type, target)].append((hidden, payload))
     reciprocal = {
         (
             source,
             relation_type,
             target,
+            1 if any(hidden for hidden, _payload in values) else 0,
             _canonical(
-                json.loads(payloads[0]) if len(payloads) == 1
-                else {"edges": [json.loads(payload) for payload in sorted(payloads)]}
+                json.loads(values[0][1]) if len(values) == 1
+                else {"edges": [
+                    json.loads(payload) for _hidden, payload in sorted(values)
+                ]}
             ),
         )
-        for (source, relation_type, target), payloads in grouped_relations.items()
+        for (source, relation_type, target), values in grouped_relations.items()
     }
 
     counts = defaultdict(int)
+    public_counts = defaultdict(int)
     for value in entities.values():
         counts[value["entity_type"]] += 1
+        if value["is_public"]:
+            public_counts[value["entity_type"]] += 1
     for key, expected in EXPECTED_COUNTS.items():
         if counts[key] != expected:
             raise ValueError(f"Unexpected {key} count: {counts[key]} != {expected}")
+    for key, expected in EXPECTED_PUBLIC_COUNTS.items():
+        if public_counts[key] != expected:
+            raise ValueError(
+                f"Unexpected public {key} count: {public_counts[key]} != {expected}"
+            )
 
     icons = authority.json(datasets + "icon_manifest.json").get("icons") or []
     assets = []
@@ -518,12 +884,12 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
     try:
         plan = build_import_plan(authority)
         receipt = {
-            "schema_version": "questlog.dd2-import-receipt.v1",
+            "schema_version": "questlog.dd2-import-receipt.v4",
             "release_id": RELEASE_ID,
             "game_id": GAME_ID,
             "steam_build_id": STEAM_BUILD_ID,
             "manifest_sha256": MANIFEST_SHA256,
-            "archive_sha256": hashlib.sha256(Path(archive_path).read_bytes()).hexdigest(),
+            "archive_sha256": authority.archive_sha256,
             "entity_counts": plan["counts"],
             "relation_count": len(plan["relations"]),
             "asset_count": len(plan["assets"]),
@@ -574,7 +940,7 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
                      :manifest, 'staged', :receipt, :created_at)
             """), {
                 "game_id": GAME_ID, "build_id": STEAM_BUILD_ID,
-                "release_id": RELEASE_ID, "schema_version": "7r2",
+                "release_id": RELEASE_ID, "schema_version": "7r4",
                 "manifest": MANIFEST_SHA256, "receipt": _canonical(receipt),
                 "created_at": receipt["timestamp"],
             })
@@ -597,14 +963,16 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
             """), entity_rows)
             relation_rows = [{
                 "release_row_id": release_row_id, "source": source,
-                "relation": relation, "target": target, "payload": payload,
-            } for source, relation, target, payload in plan["relations"]]
+                "relation": relation, "target": target,
+                "spoiler_hidden": spoiler_hidden, "payload": payload,
+            } for source, relation, target, spoiler_hidden, payload in plan["relations"]]
             if relation_rows:
                 connection.execute(text("""
                     INSERT INTO sl_wiki_relations
                         (release_row_id, source_stable_id, relation_type,
-                         target_stable_id, payload_json)
-                    VALUES (:release_row_id, :source, :relation, :target, :payload)
+                         target_stable_id, spoiler_hidden, payload_json)
+                    VALUES (:release_row_id, :source, :relation, :target,
+                            :spoiler_hidden, :payload)
                 """), relation_rows)
             asset_rows = [{
                 **{key: value for key, value in row.items() if key != "content"},

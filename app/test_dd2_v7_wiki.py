@@ -1,29 +1,35 @@
 import json
 import os
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.template.loader import get_template
 from django.test import SimpleTestCase
 from django.urls import reverse
 
+from app.management.commands.ensure_game_wiki import DDL, UPGRADES
 from app.questlog_web.dd2_import import DD2Authority, build_import_plan
 from app.questlog_web.dd2_calculations import ordinary_damage, player_stats
 from app.questlog_web.dd2_wiki import (
+    ARCHIVE_SHA256,
     DD2_ADAPTER,
     GAME_ID,
     MANIFEST_SHA256,
     RELEASE_ID,
+    RELEASE_REVISION,
     builder_catalog,
     normalize_build_state,
+    present_dd2_entity,
 )
-from app.questlog_web.game_wiki import project_entity, stable_route_key
+from app.questlog_web.game_wiki import (
+    entity_detail, project_entity, search_entities, stable_route_key,
+)
 
 
 AUTHORITY = Path(os.environ.get(
     "DD2_V7_AUTHORITY_ARCHIVE",
     "/home/fulldata/EldenTracker/"
-    "DD2_COMPLETE_V7_PRODUCTION_AUTHORITY_R2_build_25290080.zip",
+    "DD2_COMPLETE_V7_R4_FINAL_WIKI_AUTHORITY_build_25290080.zip",
 ))
 
 
@@ -46,7 +52,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
 
     def require_authority(self):
         if not self.authority:
-            self.skipTest("DD2 V7 R2 authority artifact is not mounted")
+            self.skipTest("DD2 V7 R4 authority artifact is not mounted")
 
     def test_release_identity_and_manifest_are_pinned(self):
         self.require_authority()
@@ -56,6 +62,8 @@ class DD2V7AuthorityTests(SimpleTestCase):
             MANIFEST_SHA256,
         )
         self.assertEqual(self.authority.readiness["blocked"], [])
+        self.assertEqual(self.authority.archive_sha256, ARCHIVE_SHA256)
+        self.assertEqual(self.authority.package_manifest["release_revision"], RELEASE_REVISION)
 
     def test_normalized_counts_and_master_join_correction(self):
         self.require_authority()
@@ -70,6 +78,14 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertEqual(self.plan["counts"]["status_profile"], 200)
         self.assertEqual(self.plan["counts"]["status_target"], 253)
         self.assertEqual(self.plan["counts"]["level_increment"], 998)
+        self.assertEqual(self.plan["counts"]["quest"], 164)
+        self.assertEqual(self.plan["counts"]["quest_reward"], 223)
+        self.assertEqual(self.plan["counts"]["npc"], 1706)
+        self.assertEqual(self.plan["counts"]["npc_schedule"], 5010)
+        self.assertEqual(self.plan["counts"]["affinity_action"], 44)
+        self.assertEqual(self.plan["counts"]["pawn_badge"], 59)
+        self.assertEqual(self.plan["counts"]["merchant"], 51)
+        self.assertEqual(self.plan["counts"]["internal_shop_table"], 45)
         self.assertEqual(
             {row["item_id"] for row in self.plan["excluded_source_records"]},
             {1014, 2008},
@@ -79,6 +95,20 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertNotIn("dd2:enhancement:weapon:2008", active_ids)
         relation_keys = {row[:3] for row in self.plan["relations"]}
         self.assertEqual(len(relation_keys), len(self.plan["relations"]))
+        self.assertEqual(len(self.plan["relations"]), 72472)
+        public_counts = {}
+        for row in self.plan["entities"]:
+            if row["is_public"]:
+                public_counts[row["entity_type"]] = public_counts.get(
+                    row["entity_type"], 0,
+                ) + 1
+        self.assertEqual(public_counts["quest"], 123)
+        self.assertEqual(public_counts["quest_reward"], 184)
+        self.assertEqual(public_counts["npc"], 1058)
+        self.assertEqual(public_counts["npc_schedule"], 5008)
+        self.assertEqual(public_counts["pawn_badge"], 19)
+        self.assertEqual(public_counts["merchant"], 51)
+        self.assertGreater(sum(row[3] for row in self.plan["relations"]), 0)
         hidden_by_type = {}
         for row in self.plan["entities"]:
             if row["spoiler_hidden"]:
@@ -87,6 +117,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
                 ) + 1
         self.assertEqual(hidden_by_type["enemy"], 143)
         self.assertEqual(hidden_by_type["boss"], 47)
+        self.assertEqual(hidden_by_type["npc_schedule"], 5010)
         self.assertEqual(sum(
             hidden_by_type.get(key, 0)
             for key in ("item", "weapon", "armor", "ring")
@@ -94,7 +125,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
 
     def test_assets_are_manifest_backed_pngs(self):
         self.require_authority()
-        self.assertEqual(len(self.plan["assets"]), 1108)
+        self.assertEqual(len(self.plan["assets"]), 1137)
         self.assertTrue(all(row["mime_type"] == "image/png" for row in self.plan["assets"]))
         self.assertTrue(all(len(row["sha256"]) == 64 for row in self.plan["assets"]))
 
@@ -125,11 +156,21 @@ class DD2V7AuthorityTests(SimpleTestCase):
 
 
 class DD2WikiContractTests(SimpleTestCase):
+    def test_relation_schema_supports_server_side_spoiler_filtering(self):
+        schema = "\n".join(DDL)
+        self.assertIn("spoiler_hidden TINYINT(1) NOT NULL DEFAULT 0", schema)
+        self.assertTrue(any(
+            table == "sl_wiki_relations" and column == "spoiler_hidden"
+            for table, column, _statement in UPGRADES
+        ))
+
     def test_adapter_uses_canonical_identity_and_route(self):
         self.assertEqual(DD2_ADAPTER.game_id, GAME_ID)
         self.assertEqual(DD2_ADAPTER.route_slug, "dragons-dogma-2")
         self.assertIn("vocation", DD2_ADAPTER.entity_types)
         self.assertIn("boss", DD2_ADAPTER.entity_types)
+        self.assertIn("quest", DD2_ADAPTER.entity_types)
+        self.assertIn("merchant", DD2_ADAPTER.entity_types)
 
     def test_stable_routes_do_not_embed_spoiler_names(self):
         key = stable_route_key("dd2:item:304")
@@ -199,6 +240,78 @@ class DD2WikiContractTests(SimpleTestCase):
         self.assertEqual(revealed[0]["name"], "Spoiler weapon")
         self.assertEqual(revealed[0]["equipment"]["attack"], 999)
 
+    def test_merchant_projection_filters_hidden_stock_until_reveal(self):
+        value = {
+            "entity_type": "merchant",
+            "payload": {"merchant": {"inventory": [
+                {"id": "visible", "spoiler": {"hidden_by_default": False}},
+                {"id": "hidden", "spoiler": {"hidden_by_default": True}},
+            ]}},
+        }
+
+        concealed = present_dd2_entity(value.copy(), reveal=False)
+        revealed = present_dd2_entity(value.copy(), reveal=True)
+
+        self.assertEqual(
+            [row["id"] for row in concealed["merchant"]["inventory"]],
+            ["visible"],
+        )
+        self.assertEqual(
+            [row["id"] for row in revealed["merchant"]["inventory"]],
+            ["visible", "hidden"],
+        )
+
+    @patch("app.questlog_web.game_wiki.active_release", return_value={"id": 8})
+    @patch("app.questlog_web.game_wiki.get_db_session")
+    def test_detail_filters_hidden_relations_in_sql(
+        self, get_db_session, _active_release,
+    ):
+        db = MagicMock()
+        get_db_session.return_value.__enter__.return_value = db
+        entity_result = MagicMock()
+        entity_result.mappings.return_value.first.return_value = {
+            "stable_id": "dd2:quest:10030",
+            "route_key": stable_route_key("dd2:quest:10030"),
+            "entity_type": "quest",
+            "canonical_label": "Gaoled Awakening",
+            "safe_label": "Undiscovered quest",
+            "content_scope": "base_game",
+            "icon_stable_id": None,
+            "spoiler_hidden": 0,
+            "payload_json": "{}",
+        }
+        relation_result = MagicMock()
+        relation_result.mappings.return_value.all.return_value = []
+        db.execute.side_effect = [entity_result, relation_result]
+
+        entity_detail(
+            GAME_ID, "quest", stable_route_key("dd2:quest:10030"),
+            reveal=False,
+        )
+
+        sql = str(db.execute.call_args_list[1].args[0])
+        params = db.execute.call_args_list[1].args[1]
+        self.assertIn("r.spoiler_hidden=0", sql)
+        self.assertEqual(params["reveal"], 0)
+
+    @patch("app.questlog_web.game_wiki.active_release", return_value={"id": 8})
+    @patch("app.questlog_web.game_wiki.get_db_session")
+    def test_related_search_filters_hidden_edges(
+        self, get_db_session, _active_release,
+    ):
+        db = MagicMock()
+        get_db_session.return_value.__enter__.return_value = db
+        db.execute.return_value.mappings.return_value.all.return_value = []
+
+        search_entities(
+            GAME_ID, "", related_to="dd2:npc:1", reveal=False,
+        )
+
+        sql = str(db.execute.call_args.args[0])
+        params = db.execute.call_args.args[1]
+        self.assertEqual(sql.count("spoiler_hidden=0"), 2)
+        self.assertEqual(params["reveal"], 0)
+
     def test_routes_and_templates_use_shared_namespaces(self):
         self.assertEqual(
             reverse("questlog_web_database_dragons_dogma_2"),
@@ -224,6 +337,7 @@ class DD2WikiContractTests(SimpleTestCase):
             "questlog_web/game_wiki_search.html",
             "questlog_web/game_wiki_detail.html",
             "questlog_web/game_wiki_detail_v7.html",
+            "questlog_web/game_wiki_structured_detail.html",
             "questlog_web/dd2_builder.html",
             "questlog_web/dd2_builder_v7.html",
             "questlog_web/dd2_equipment_compare.html",

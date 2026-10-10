@@ -155,7 +155,8 @@ def entity_detail(game_id, entity_type, route_key, *, reveal=False):
         if not row:
             return release, None, []
         relation_rows = db.execute(text("""
-            SELECT r.relation_type, e.stable_id, e.route_key, e.entity_type,
+            SELECT r.relation_type, r.payload_json AS relation_payload_json,
+                   e.stable_id, e.route_key, e.entity_type,
                    e.canonical_label, e.safe_label, e.content_scope,
                    e.icon_stable_id, e.spoiler_hidden, e.payload_json
             FROM sl_wiki_relations r
@@ -164,15 +165,23 @@ def entity_detail(game_id, entity_type, route_key, *, reveal=False):
              AND e.stable_id=r.target_stable_id
             WHERE r.release_row_id=:release_id
               AND r.source_stable_id=:stable_id AND e.is_public=1
+              AND (:reveal=1 OR r.spoiler_hidden=0)
             ORDER BY r.relation_type, e.canonical_label LIMIT 500
         """), {
             "release_id": release["id"], "stable_id": row["stable_id"],
+            "reveal": 1 if reveal else 0,
         }).mappings().all()
     relations = []
     for relation in relation_rows:
         relation_type = relation["relation_type"]
         projected = project_entity(relation, adapter, reveal)
         projected["relation_type"] = relation_type
+        try:
+            projected["relation_payload"] = json.loads(
+                projected.pop("relation_payload_json") or "{}"
+            )
+        except (TypeError, ValueError, json.JSONDecodeError):
+            projected["relation_payload"] = {}
         relations.append(projected)
     return release, project_entity(row, adapter, reveal), relations
 
@@ -195,14 +204,17 @@ def search_entities(
         "pattern": f"%{query.casefold()}%" if query else "%",
         "entity_type": entity_type, "related_to": related_to,
         "limit": max(1, min(int(limit), 50)),
+        "reveal": 1 if reveal else 0,
     }
     type_clause = "AND entity_type=:entity_type" if entity_type else ""
     relation_clause = """AND stable_id IN (
         SELECT target_stable_id FROM sl_wiki_relations
         WHERE release_row_id=:release_id AND source_stable_id=:related_to
+          AND (:reveal=1 OR spoiler_hidden=0)
         UNION
         SELECT source_stable_id FROM sl_wiki_relations
         WHERE release_row_id=:release_id AND target_stable_id=:related_to
+          AND (:reveal=1 OR spoiler_hidden=0)
     )""" if related_to else ""
     search_column = "search_text" if reveal else (
         "CASE WHEN spoiler_hidden=1 THEN safe_label ELSE search_text END"

@@ -7,12 +7,12 @@ performed
 
 - Game ID: `dragons_dogma_2`
 - Steam build: `25290080`
-- Release ID: `dd2-25290080-site-v7-master-join-corrected`
-- Revision: 2
+- Release ID: `dd2-25290080-site-v7-complete-wiki`
+- Revision: 4
 - Archive SHA-256:
-  `aaeca6f1d43b33a7cb07891c75598a7b71e6f96f99d128744f8f501142600b28`
+  `7c4572c4f4eb713928280e06490f0ab9e09e05658bf0ed8847c37b84b377a467`
 - Handoff manifest SHA-256:
-  `207029fdf52fe34f9478708660826cdc3311e098059a22e959437219e6f0c984`
+  `ed4269af20a3b3ac44b85e9815a0b0cc3dd1a083e8505896a0264e8bc226cb15`
 - Release readiness blockers in authority: none
 
 ## Implemented architecture
@@ -25,6 +25,9 @@ performed
   public and internal rows. Publication requires explicit activation.
 - `dd2_wiki.py` supplies DD2 entities, slots, builder normalization and theme
   tokens without cloning the shared page primitives.
+- R4 adds authority-backed quest, reward, NPC, layered schedule, affinity,
+  Pawn badge and merchant surfaces. Relation-level spoiler flags protect NPC
+  relationships, quest rewards, schedule overrides and gated merchant stock.
 - The canonical builder remains
   `/soulslike/builder/?game=dragons_dogma_2`.
 - Existing authentication, verified-user sessions, CSRF and Journey ownership
@@ -80,15 +83,26 @@ comparison, acquisition sources, locations/map markers and build planning.
 | Map markers | 832 |
 | Placements | 1,659 |
 | Formula records | 4 |
-| Assets | 1,108 |
-| Deduplicated stable-ID relations | 46,670 |
+| Quests | 164 (123 public) |
+| Quest rewards | 223 (184 page records) |
+| NPCs | 1,706 (1,058 public) |
+| NPC schedules | 5,010 |
+| Affinity actions | 44 |
+| Pawn badges | 59 (19 public) |
+| Merchants | 51 |
+| Merchant stock entries | 1,134 |
+| Internal shop tables | 45 (non-page evidence) |
+| Assets | 1,137 |
+| Deduplicated stable-ID relations | 72,472 |
 
 The public item/equipment total is exactly 1,700. Enhancement source keys
 `1014` and `2008` remain only in excluded provenance. They do not create items,
 profiles, search rows, builder choices or routes.
 
-Spoiler-policy assertions found 143 concealed enemies, 47 concealed bosses and
-94 concealed item/equipment records. Unknown policy states fail import.
+Spoiler-policy assertions found 143 concealed enemies, 47 concealed bosses,
+94 concealed item/equipment records and 5,010 relationship-concealed schedule
+records. Unknown policy states fail import. Nested merchant stock and related
+search queries apply the same reveal boundary before serialization.
 
 ## Calculation receipt
 
@@ -103,7 +117,7 @@ Spoiler-policy assertions found 143 concealed enemies, 47 concealed bosses and
 
 ## Verification completed
 
-- 134 focused DD2, catalog-sync, Game Hub, Journey, play-session, run-section,
+- 138 focused DD2, catalog-sync, Game Hub, Journey, play-session, run-section,
   privacy and saved-build-history tests passed after the approved
   account-deletion expansion.
 - 362 SoulsLike regression tests covering ER, ERR and shared hub behavior
