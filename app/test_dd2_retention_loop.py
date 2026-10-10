@@ -1,0 +1,110 @@
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+from django.test import SimpleTestCase
+from django.urls import reverse
+
+from app.management.commands.ensure_game_wiki import DDL
+from app.questlog_web.dd2_wiki import RELEASE_ID, normalize_build_state
+from app.questlog_web.game_wiki_player import apply_player_record_action
+
+
+class DD2RetentionContractTests(SimpleTestCase):
+    def test_reusable_player_record_schema_is_journey_scoped(self):
+        schema = "\n".join(DDL)
+        self.assertIn("CREATE TABLE IF NOT EXISTS sl_wiki_player_records", schema)
+        self.assertIn("journey_token VARCHAR(100)", schema)
+        self.assertIn("uq_sl_wiki_player_record", schema)
+        self.assertIn("is_current_objective", schema)
+        self.assertIn("connected_build_id", schema)
+
+    def test_record_progress_route_uses_shared_wiki_namespace(self):
+        path = reverse("questlog_web_wiki_player_action", kwargs={
+            "game_slug": "dragons-dogma-2",
+            "entity_type": "item",
+            "route_key": "0123456789abcdef01234567",
+        })
+        self.assertEqual(
+            path,
+            "/soulslike/database/dragons-dogma-2/item/"
+            "0123456789abcdef01234567/progress/",
+        )
+
+    def test_objective_action_requires_an_owned_journey_selection(self):
+        with self.assertRaisesRegex(ValueError, "Choose a Journey"):
+            apply_player_record_action(
+                object(), user_id=7, game_id="dragons_dogma_2",
+                stable_id="dd2:item:1", label="Useful item",
+                payload={"action": "current"},
+            )
+
+    def test_cross_owner_journey_token_is_rejected(self):
+        db = MagicMock()
+        db.execute.return_value.mappings.return_value.first.return_value = None
+        with self.assertRaisesRegex(ValueError, "Journey you own"):
+            apply_player_record_action(
+                db, user_id=7, game_id="dragons_dogma_2",
+                stable_id="dd2:item:1", label="Useful item",
+                payload={
+                    "action": "current", "journey_token": "other-owner-token",
+                },
+            )
+        params = db.execute.call_args.args[1]
+        self.assertEqual(params["user_id"], 7)
+        self.assertEqual(params["game_id"], "dragons_dogma_2")
+
+    def test_build_state_supports_arisen_pawn_and_party_roles(self):
+        catalog = {
+            "release_id": RELEASE_ID,
+            "vocations": [{"id": "dd2:vocation:1"}],
+            "weapons": [], "armor": [], "rings": [], "skills": [],
+            "augments": [], "enhancements": [],
+        }
+        with patch("app.questlog_web.dd2_wiki.builder_catalog", return_value=catalog):
+            state = normalize_build_state({
+                "planner_role": "main_pawn",
+                "vocation_id": "dd2:vocation:1",
+            })
+            self.assertEqual(state["planner_role"], "main_pawn")
+            with self.assertRaisesRegex(ValueError, "Arisen"):
+                normalize_build_state({
+                    "planner_role": "spectator",
+                    "vocation_id": "dd2:vocation:1",
+                })
+
+    def test_pages_expose_resume_and_record_continuation_actions(self):
+        root = Path(__file__).resolve().parent / "questlog_web/templates/questlog_web"
+        home = (root / "game_wiki_home.html").read_text(encoding="utf-8")
+        detail = (root / "game_wiki_detail_v7.html").read_text(encoding="utf-8")
+        search = (root / "game_wiki_search.html").read_text(encoding="utf-8")
+        builder = (root / "dd2_builder_v7.html").read_text(encoding="utf-8")
+        journey = (root / "sl_run_detail.html").read_text(encoding="utf-8")
+        self.assertIn("Resume Journey", home)
+        self.assertIn("Pick up where you left off", home)
+        self.assertIn("Make Current Objective", detail)
+        self.assertIn("Add to Up Next", detail)
+        self.assertIn("Why this matters", detail)
+        self.assertIn("Find help or players", detail)
+        self.assertIn("recent_searches", search)
+        self.assertIn("Main Pawn", builder)
+        self.assertIn("planner_role", builder)
+        self.assertIn("ddb-journey", builder)
+        self.assertIn("journey_token", builder)
+        self.assertIn("dd2_plan_records", journey)
+        self.assertIn("Saved objectives and upgrades", journey)
+
+    def test_design_covers_all_requested_deliverables(self):
+        document = (
+            Path(__file__).resolve().parent
+            / "docs/dd2_retention_hub_design.md"
+        ).read_text(encoding="utf-8")
+        for heading in (
+            "Information architecture", "Core player flows",
+            "Cross-game capability model", "Shared and DD2-specific data",
+            "Page wireframes", "Component and rendering contracts",
+            "Search and relationship behavior",
+            "Journey, build, Pawn and community integration",
+            "Performance and caching", "Implementation sequence",
+            "Acceptance tests",
+        ):
+            self.assertIn(heading, document)

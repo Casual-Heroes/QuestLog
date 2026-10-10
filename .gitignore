@@ -172,6 +172,7 @@ teststats.py
 !app/docs/dd2_v7_reusable_wiki_design.md
 !app/docs/dd2_v7_security_accessibility_evidence.md
 !app/docs/dd2_v7_implementation_receipt.md
+!app/docs/dd2_retention_hub_design.md
 !app/docs/dd2_v7_sbom.cdx.json
 !deploy/warden-private-staging-checklist.md
 !THIRD_PARTY_NOTICES.md

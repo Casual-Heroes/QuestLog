@@ -162,6 +162,9 @@ def normalize_build_state(payload):
     """Validate a complete DD2 state against the active build-pinned catalog."""
     if not isinstance(payload, dict):
         raise ValueError("The saved build is not valid.")
+    planner_role = str(payload.get("planner_role") or "arisen").strip().casefold()
+    if planner_role not in {"arisen", "main_pawn", "party"}:
+        raise ValueError("Choose Arisen, Main Pawn, or Party planning.")
     catalog = builder_catalog(reveal=True)
     if not catalog:
         raise ValueError("The Dragon's Dogma 2 catalog is not active.")
@@ -264,6 +267,7 @@ def normalize_build_state(payload):
         "schema_version": 1,
         "game_id": GAME_ID,
         "source_release_id": catalog["release_id"],
+        "planner_role": planner_role,
         "vocation_id": vocation_id,
         "level": level,
         "leveling_vocation_id": leveling_vocation_id,

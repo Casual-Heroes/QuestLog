@@ -4825,6 +4825,11 @@ def api_sl_delete_run(request, token):
             source_type=SOURCE_SOULSLIKE,
             source_id=canonical_token,
         )
+        from .game_wiki_player import delete_owned_journey_records
+
+        delete_owned_journey_records(
+            db, user_id=uid, journey_token=canonical_token,
+        )
         db.commit()
 
     logger.info(
@@ -6556,6 +6561,39 @@ def sl_run_detail(request, token):
             owner_user_id=session[8],
             is_owner=is_owner,
         )
+        dd2_plan_records = []
+        if is_owner and session[2] == 'dragons_dogma_2':
+            try:
+                rows = db.execute(text("""
+                    SELECT p.record_state, p.purpose, p.personal_note,
+                           p.is_current_objective, p.is_up_next, p.is_checklist,
+                           e.entity_type, e.route_key, e.spoiler_hidden,
+                           CASE WHEN e.spoiler_hidden=1
+                                THEN e.safe_label ELSE e.canonical_label END AS label
+                    FROM sl_wiki_player_records p
+                    JOIN sl_wiki_releases r
+                      ON r.game_id=p.game_id AND r.status='active'
+                    JOIN sl_wiki_entities e
+                      ON e.release_row_id=r.id AND e.stable_id=p.stable_id
+                    WHERE p.user_id=:user_id AND p.game_id='dragons_dogma_2'
+                      AND p.journey_token=:journey_token AND e.is_public=1
+                    ORDER BY p.is_current_objective DESC, p.is_up_next DESC,
+                             p.updated_at DESC LIMIT 50
+                """), {
+                    'user_id': uid, 'journey_token': session[33],
+                }).mappings().all()
+                for row in rows:
+                    value = dict(row)
+                    value['url'] = None if value['spoiler_hidden'] else reverse(
+                        'questlog_web_wiki_entity_detail', kwargs={
+                            'game_slug': 'dragons-dogma-2',
+                            'entity_type': value['entity_type'],
+                            'route_key': value['route_key'],
+                        },
+                    )
+                    dd2_plan_records.append(value)
+            except SQLAlchemyError:
+                logger.warning('DD2 Journey record plan unavailable', exc_info=True)
         ms2_reference_ready = True
         if session[2] == 'mortal_shell_2':
             from .mortal_shell_2_releases import integration_status
@@ -6654,6 +6692,7 @@ def sl_run_detail(request, token):
         'social_pulse':    social_pulse,
         'session_debrief': session_debrief,
         'journey_state': journey_state,
+        'dd2_plan_records': dd2_plan_records,
         'linked_build_action': linked_build_action,
         'ms2_reference_ready': ms2_reference_ready,
     })

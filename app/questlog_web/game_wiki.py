@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 import hashlib
 import json
 import re
@@ -176,10 +177,13 @@ def entity_detail(game_id, entity_type, route_key, *, reveal=False):
     return release, project_entity(row, adapter, reveal), relations
 
 
-def search_entities(game_id, query, *, entity_type="", limit=20, reveal=False):
+def search_entities(
+    game_id, query, *, entity_type="", related_to="", limit=20, reveal=False,
+):
     adapter = wiki_adapter(game_id)
     query = " ".join(str(query or "").split())[:100]
-    if not adapter or len(query) < 2:
+    related_to = str(related_to or "")[:191]
+    if not adapter or (len(query) < 2 and not related_to):
         return None, []
     if entity_type and entity_type not in adapter.entity_types:
         return None, []
@@ -187,10 +191,19 @@ def search_entities(game_id, query, *, entity_type="", limit=20, reveal=False):
     if not release:
         return None, []
     params = {
-        "release_id": release["id"], "pattern": f"%{query.casefold()}%",
-        "entity_type": entity_type, "limit": max(1, min(int(limit), 50)),
+        "release_id": release["id"],
+        "pattern": f"%{query.casefold()}%" if query else "%",
+        "entity_type": entity_type, "related_to": related_to,
+        "limit": max(1, min(int(limit), 50)),
     }
     type_clause = "AND entity_type=:entity_type" if entity_type else ""
+    relation_clause = """AND stable_id IN (
+        SELECT target_stable_id FROM sl_wiki_relations
+        WHERE release_row_id=:release_id AND source_stable_id=:related_to
+        UNION
+        SELECT source_stable_id FROM sl_wiki_relations
+        WHERE release_row_id=:release_id AND target_stable_id=:related_to
+    )""" if related_to else ""
     search_column = "search_text" if reveal else (
         "CASE WHEN spoiler_hidden=1 THEN safe_label ELSE search_text END"
     )
@@ -204,10 +217,63 @@ def search_entities(game_id, query, *, entity_type="", limit=20, reveal=False):
                    spoiler_hidden, payload_json
             FROM sl_wiki_entities
             WHERE release_row_id=:release_id AND is_public=1 {type_clause}
+              {relation_clause}
               AND LOWER({search_column}) LIKE :pattern
             ORDER BY {order_column}, stable_id LIMIT :limit
         """), params).mappings().all()
+        if not rows and len(query) >= 3:
+            candidates = db.execute(text(f"""
+                SELECT stable_id, route_key, entity_type, canonical_label,
+                       safe_label, content_scope, icon_stable_id,
+                       spoiler_hidden, payload_json
+                FROM sl_wiki_entities
+                WHERE release_row_id=:release_id AND is_public=1 {type_clause}
+                  {relation_clause}
+                ORDER BY stable_id LIMIT 10000
+            """), params).mappings().all()
+            needle = query.casefold()
+            ranked = []
+            for candidate in candidates:
+                label = (
+                    candidate["safe_label"]
+                    if candidate["spoiler_hidden"] and not reveal
+                    else candidate["canonical_label"]
+                )
+                score = SequenceMatcher(
+                    None, needle, str(label or "").casefold(), autojunk=False,
+                ).ratio()
+                if score >= 0.62:
+                    ranked.append((score, candidate))
+            ranked.sort(key=lambda value: (-value[0], value[1]["stable_id"]))
+            rows = [value[1] for value in ranked[:params["limit"]]]
     return release, [project_entity(row, adapter, reveal) for row in rows]
+
+
+def entities_by_route_keys(game_id, route_keys, *, reveal=False, limit=20):
+    """Resolve a bounded ordered set of opaque recent-record keys."""
+    adapter = wiki_adapter(game_id)
+    keys = list(dict.fromkeys(
+        str(value or "")[:191] for value in route_keys if value
+    ))[:max(1, min(int(limit), 50))]
+    release = active_release(game_id)
+    if not adapter or not release or not keys:
+        return release, []
+    placeholders = ",".join(f":key_{index}" for index, _key in enumerate(keys))
+    params = {"release_id": release["id"]}
+    params.update({f"key_{index}": key for index, key in enumerate(keys)})
+    with get_db_session() as db:
+        rows = db.execute(text(f"""
+            SELECT stable_id, route_key, entity_type, canonical_label,
+                   safe_label, content_scope, icon_stable_id,
+                   spoiler_hidden, payload_json
+            FROM sl_wiki_entities
+            WHERE release_row_id=:release_id AND is_public=1
+              AND route_key IN ({placeholders})
+        """), params).mappings().all()
+    by_key = {
+        row["route_key"]: project_entity(row, adapter, reveal) for row in rows
+    }
+    return release, [by_key[key] for key in keys if key in by_key]
 
 
 def stable_route_key(stable_id):

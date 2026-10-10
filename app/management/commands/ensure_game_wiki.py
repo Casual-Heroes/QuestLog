@@ -115,6 +115,31 @@ DDL = (
         INDEX idx_sl_wiki_build_history (build_id, version_number)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
+    """
+    CREATE TABLE IF NOT EXISTS sl_wiki_player_records (
+        id BIGINT NOT NULL AUTO_INCREMENT,
+        user_id BIGINT NOT NULL,
+        game_id VARCHAR(64) NOT NULL,
+        stable_id VARCHAR(191) NOT NULL,
+        journey_token VARCHAR(100) NOT NULL DEFAULT '',
+        record_state VARCHAR(24) NOT NULL DEFAULT 'saved',
+        purpose VARCHAR(300) NULL,
+        personal_note TEXT NULL,
+        is_current_objective TINYINT(1) NOT NULL DEFAULT 0,
+        is_up_next TINYINT(1) NOT NULL DEFAULT 0,
+        is_checklist TINYINT(1) NOT NULL DEFAULT 0,
+        connected_build_id BIGINT NULL,
+        created_at BIGINT NOT NULL,
+        updated_at BIGINT NOT NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_sl_wiki_player_record
+            (user_id, game_id, stable_id, journey_token),
+        INDEX idx_sl_wiki_player_journey
+            (user_id, game_id, journey_token, updated_at),
+        INDEX idx_sl_wiki_player_resume
+            (user_id, game_id, is_current_objective, is_up_next, updated_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
 )
 
 

@@ -43,7 +43,7 @@ evidence for those final changes.
 | Database | Source complete, operations pending | Parameterized SQL, unique release/entity/relation keys, transaction, idempotent release handling; production rollback exercise pending |
 | Sessions | Existing platform control | Verified-user decorator, framework CSRF middleware/tokens, existing cookie configuration; deployed cookie headers require runtime confirmation |
 | Browser | Existing platform control, runtime pending | Nonced inline styles, escaped templates, `nosniff` on JSON/assets; deployed CSP, frame, referrer, permissions, HTTPS and HSTS require runtime confirmation |
-| Privacy | Reviewed | DD2 adds no new account identity or tracking. Builds retain existing account lifecycle; build version history is bounded to 100. Production deletion and analytics configuration remain existing platform controls |
+| Privacy | Partial | DD2 adds no new identity or tracking. Journey deletion removes its wiki context and build history is bounded. Extending irreversible full-account deletion to purge DD2 player-record and build rows requires explicit destructive-action approval before release |
 | Supply chain | Partial | Pinned Python and npm inputs, commit-pinned CI actions, deterministic 190-component CycloneDX SBOM, existing Safety, pip-audit, Gitleaks, Bandit and Trivy workflow. A current CI execution and license scan are pending |
 | Operations | Pending production gate | Backup, restore exercise, structured import-event review, alerts, incident drill and least-privilege production role must be evidenced in the maintenance window |
 | Transport | Pending runtime gate | HTTPS, HSTS and TLS configuration must be confirmed against the deployed endpoint |
@@ -65,6 +65,9 @@ evidence for those final changes.
   this is not production database verification.
 - No SQL injection, raw-template HTML, path traversal, remote asset injection,
   cross-owner build mutation, or secret was found in the reviewed DD2 paths.
+- Wiki progress mutations bind both Journey tokens and connected build IDs to
+  the authenticated owner and game. Concealed records cannot be attached until
+  the session has explicitly revealed them.
 
 ## Accessibility evidence
 

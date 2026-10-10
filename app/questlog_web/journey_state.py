@@ -28,7 +28,8 @@ PRIVATE_NOTES_MAX_LENGTH = 4000
 OBJECTIVE_TITLE_MAX_LENGTH = 300
 OBJECTIVE_TYPES = frozenset({"session", "goal", "challenge"})
 OBJECTIVE_ACTIONS = frozenset({
-    "add", "complete_current", "make_next", "remove_queued",
+    "add", "queue", "complete_current", "complete_named", "make_next",
+    "remove_queued",
 })
 OBJECTIVE_QUEUE_MAX_ITEMS = 50
 OBJECTIVE_COMPLETED_MAX_ITEMS = 100
@@ -449,7 +450,7 @@ def mutate_owned_soulslike_plan(db, *, user_id, token, payload):
         row.get("completed_objectives_json"), completed=True,
     )
 
-    if action == "add":
+    if action in {"add", "queue"}:
         title = normalize_plain_text(
             payload.get("title"), OBJECTIVE_TITLE_MAX_LENGTH,
         )
@@ -457,7 +458,21 @@ def mutate_owned_soulslike_plan(db, *, user_id, token, payload):
             raise ValueError("Objective title is required.")
         objective_type = _objective_type(payload.get("objective_type"))
         is_public = _strict_boolean(payload, "is_public")
-        if not current_goal:
+        if action == "queue":
+            already_planned = (
+                title in {current_goal, next_action}
+                or any(item["title"] == title for item in queue)
+            )
+            if not already_planned and len(queue) >= OBJECTIVE_QUEUE_MAX_ITEMS:
+                raise ValueError("Quest Queue can contain at most 50 objectives.")
+            if not already_planned:
+                queue.append({
+                    "id": secrets.token_hex(8),
+                    "title": title,
+                    "type": objective_type,
+                    "is_public": is_public,
+                })
+        elif not current_goal:
             current_goal, current_type, share_current = (
                 title, objective_type, is_public,
             )
@@ -493,6 +508,53 @@ def mutate_owned_soulslike_plan(db, *, user_id, token, payload):
             share_next = promoted["is_public"]
         else:
             next_action, next_type, share_next = None, "goal", False
+        if not current_goal:
+            current_type, share_current = "goal", False
+    elif action == "complete_named":
+        title = normalize_plain_text(
+            payload.get("title"), OBJECTIVE_TITLE_MAX_LENGTH,
+        )
+        if not title:
+            raise ValueError("Objective title is required.")
+        objective_type = _objective_type(payload.get("objective_type"))
+        is_public = _strict_boolean(payload, "is_public")
+        if current_goal == title:
+            objective_type, is_public = current_type, share_current
+            current_goal, current_type, share_current = (
+                next_action, next_type, share_next,
+            )
+            if queue:
+                promoted = queue.pop(0)
+                next_action = promoted["title"]
+                next_type = promoted["type"]
+                share_next = promoted["is_public"]
+            else:
+                next_action, next_type, share_next = None, "goal", False
+        elif next_action == title:
+            objective_type, is_public = next_type, share_next
+            if queue:
+                promoted = queue.pop(0)
+                next_action = promoted["title"]
+                next_type = promoted["type"]
+                share_next = promoted["is_public"]
+            else:
+                next_action, next_type, share_next = None, "goal", False
+        else:
+            queued_index = next((
+                index for index, item in enumerate(queue)
+                if item["title"] == title
+            ), None)
+            if queued_index is not None:
+                selected = queue.pop(queued_index)
+                objective_type = selected["type"]
+                is_public = selected["is_public"]
+        if not any(item["title"] == title for item in completed):
+            completed.insert(0, {
+                "id": secrets.token_hex(8), "title": title,
+                "type": _objective_type(objective_type),
+                "is_public": bool(is_public), "completed_at": now,
+            })
+        completed = completed[:OBJECTIVE_COMPLETED_MAX_ITEMS]
         if not current_goal:
             current_type, share_current = "goal", False
     else:

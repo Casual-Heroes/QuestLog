@@ -538,6 +538,66 @@ class JourneyStateServiceTests(SimpleTestCase):
         self.assertEqual(state["completed_objectives"][0]["title"], "Beat Messmer")
         self.assertTrue(state["completed_objectives"][0]["is_public"])
 
+    def test_queue_action_does_not_replace_current_or_next(self):
+        row = {
+            "current_goal": None,
+            "next_action": None,
+            "current_objective_type": "goal",
+            "next_objective_type": "goal",
+            "objective_queue_json": None,
+            "completed_objectives_json": None,
+            "private_notes": None,
+            "share_current_goal": 0,
+            "share_next_action": 0,
+        }
+        db = MagicMock()
+        db.execute.side_effect = [
+            _result({"id": 41, "game": "dragons_dogma_2", "session_token": "Owned"}),
+            _available_result(), _plan_columns_result(), MagicMock(),
+            _result(row), MagicMock(),
+        ]
+        state = mutate_owned_soulslike_plan(
+            db, user_id=7, token="owned", payload={
+                "action": "queue", "title": "Collect Ferrystones",
+                "objective_type": "goal", "is_public": False,
+            },
+        )
+        self.assertIsNone(state["current_goal"])
+        self.assertIsNone(state["next_action"])
+        self.assertEqual(state["quest_queue"][0]["title"], "Collect Ferrystones")
+
+    def test_complete_named_records_and_removes_queued_objective(self):
+        row = {
+            "current_goal": "Reach Vernworth",
+            "next_action": None,
+            "current_objective_type": "goal",
+            "next_objective_type": "goal",
+            "objective_queue_json": json.dumps([{
+                "id": "queued1", "title": "Collect Ferrystones",
+                "type": "goal", "is_public": False,
+            }]),
+            "completed_objectives_json": None,
+            "private_notes": None,
+            "share_current_goal": 0,
+            "share_next_action": 0,
+        }
+        db = MagicMock()
+        db.execute.side_effect = [
+            _result({"id": 41, "game": "dragons_dogma_2", "session_token": "Owned"}),
+            _available_result(), _plan_columns_result(), MagicMock(),
+            _result(row), MagicMock(),
+        ]
+        state = mutate_owned_soulslike_plan(
+            db, user_id=7, token="owned", payload={
+                "action": "complete_named", "title": "Collect Ferrystones",
+                "objective_type": "goal", "is_public": False,
+            },
+        )
+        self.assertEqual(state["quest_queue"], [])
+        self.assertEqual(
+            state["completed_objectives"][0]["title"], "Collect Ferrystones",
+        )
+
     def test_plan_mutation_rejects_non_owner_before_schema_or_write(self):
         db = MagicMock()
         db.execute.return_value = _result(None)

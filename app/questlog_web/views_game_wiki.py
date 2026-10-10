@@ -30,9 +30,14 @@ from .dd2_calculations import (
     ordinary_damage,
 )
 from .game_wiki import (
-    active_release, entity_detail, entity_page, reveal_requested,
-    search_entities, wiki_adapter, wiki_adapter_for_slug,
+    active_release, entities_by_route_keys, entity_detail, entity_page,
+    reveal_requested, search_entities, stable_route_key, wiki_adapter,
+    wiki_adapter_for_slug,
 )
+from .game_wiki_player import (
+    apply_player_record_action, owned_game_journeys, player_record_rows,
+)
+from .journey_state import JourneyStateUnavailable, load_journey_state
 from .helpers import add_web_user_context, web_verified_required
 
 
@@ -54,7 +59,135 @@ def _entity_url(entity, adapter=DD2_ADAPTER):
 def _decorate_entities(rows, adapter=DD2_ADAPTER):
     for row in rows:
         row["url"] = None if row.get("is_concealed") else _entity_url(row, adapter)
+        row["icon_url"] = (
+            reverse("api_game_wiki_asset", kwargs={
+                "game_id": adapter.game_id,
+                "asset_key": row["icon_stable_id"],
+            }) if row.get("icon_stable_id") else None
+        )
     return rows
+
+
+def _remember_recent_record(request, game_id, route_key):
+    key = f"game_wiki_recent:{game_id}"
+    values = [
+        value for value in list(request.session.get(key) or [])
+        if value != route_key
+    ]
+    request.session[key] = [route_key, *values][:20]
+
+
+def _related_stable_id(game_id, route_key, *, reveal=False):
+    release = active_release(game_id)
+    if not release or len(route_key) != 24:
+        return ""
+    try:
+        with get_db_session() as db:
+            row = db.execute(text("""
+                SELECT stable_id, spoiler_hidden FROM sl_wiki_entities
+                WHERE release_row_id=:release_id AND route_key=:route_key
+                  AND is_public=1 LIMIT 1
+            """), {
+                "release_id": release["id"], "route_key": route_key,
+            }).mappings().first()
+    except SQLAlchemyError:
+        return ""
+    if not row or row["spoiler_hidden"] and not reveal:
+        return ""
+    return str(row["stable_id"])[:191]
+
+
+def _dd2_retention_context(request):
+    recent_keys = request.session.get(f"game_wiki_recent:{GAME_ID}") or []
+    _release, recent = entities_by_route_keys(
+        GAME_ID, recent_keys, reveal=reveal_requested(request), limit=8,
+    )
+    result = {
+        "is_returning": False,
+        "featured_journey": None,
+        "recent_records": _decorate_entities(recent),
+        "saved_records": [],
+        "recent_builds": [],
+    }
+    if not getattr(request, "web_user", None):
+        return result
+    try:
+        with get_db_session() as db:
+            journeys = owned_game_journeys(
+                db, user_id=request.web_user.id, game_id=GAME_ID,
+            )
+            featured = journeys[0] if journeys else None
+            if featured:
+                featured["url"] = reverse(
+                    "questlog_web_sl_run_detail",
+                    kwargs={"token": featured["token"]},
+                )
+                featured["state"] = load_journey_state(
+                    db, source_type="soulslike_run",
+                    source_id=featured["token"],
+                    owner_user_id=request.web_user.id, is_owner=True,
+                )
+            saved_rows = player_record_rows(
+                db, user_id=request.web_user.id, game_id=GAME_ID, limit=8,
+            )
+            builds = [dict(row) for row in db.execute(text("""
+                SELECT id, name, updated_at FROM sl_wiki_builds
+                WHERE user_id=:user_id AND game_id=:game_id
+                ORDER BY updated_at DESC LIMIT 4
+            """), {
+                "user_id": request.web_user.id, "game_id": GAME_ID,
+            }).mappings().all()]
+    except SQLAlchemyError:
+        return result
+    stable_state = {}
+    stable_keys = []
+    for row in saved_rows:
+        stable_state.setdefault(row["stable_id"], row)
+        stable_keys.append(stable_route_key(row["stable_id"]))
+    _release, saved_entities = entities_by_route_keys(
+        GAME_ID, stable_keys, reveal=reveal_requested(request), limit=8,
+    )
+    for entity in _decorate_entities(saved_entities):
+        entity["player_state"] = stable_state.get(entity["stable_id"]) or {}
+    result.update({
+        "is_returning": bool(featured or saved_entities or builds or recent),
+        "featured_journey": featured,
+        "saved_records": saved_entities,
+        "recent_builds": builds,
+    })
+    return result
+
+
+def _entity_personal_context(request, entity):
+    empty = {"journeys": [], "records": [], "builds": []}
+    if not getattr(request, "web_user", None) or entity.get("is_concealed"):
+        return empty
+    try:
+        with get_db_session() as db:
+            journeys = owned_game_journeys(
+                db, user_id=request.web_user.id, game_id=GAME_ID,
+            )
+            records = player_record_rows(
+                db, user_id=request.web_user.id, game_id=GAME_ID,
+                stable_id=entity["stable_id"], limit=50,
+            )
+            builds = [dict(row) for row in db.execute(text("""
+                SELECT id, name FROM sl_wiki_builds
+                WHERE user_id=:user_id AND game_id=:game_id
+                ORDER BY updated_at DESC LIMIT 50
+            """), {
+                "user_id": request.web_user.id, "game_id": GAME_ID,
+            }).mappings().all()]
+    except SQLAlchemyError:
+        return empty
+    for journey in journeys:
+        journey["url"] = reverse(
+            "questlog_web_sl_run_detail", kwargs={"token": journey["token"]},
+        )
+    journey_urls = {journey["token"]: journey["url"] for journey in journeys}
+    for record in records:
+        record["journey_url"] = journey_urls.get(record["journey_token"])
+    return {"journeys": journeys, "records": records, "builds": builds}
 
 
 @ensure_csrf_cookie
@@ -80,7 +213,7 @@ def game_wiki_home(request, game_slug):
                 "game_slug": game_slug, "entity_type": entity_type,
             }),
         })
-    return render(request, "questlog_web/game_wiki_home.html", {
+    context = {
         "web_user": request.web_user,
         "active_page": "soulslike_database",
         "wiki_adapter": adapter,
@@ -103,20 +236,43 @@ def game_wiki_home(request, game_slug):
                 "game_slug": game_slug, "entity_type": "map_marker",
             },
         ),
-    })
+        "journeys_url": f"{reverse('questlog_web_sl_runs')}?game={adapter.game_id}",
+        "lfg_url": reverse("questlog_web_lfg_create"),
+    }
+    if adapter.game_id == GAME_ID:
+        context["retention"] = _dd2_retention_context(request)
+    return render(request, "questlog_web/game_wiki_home.html", context)
 
 
 @ensure_csrf_cookie
 @add_web_user_context
+@ratelimit(key="ip", rate="30/m", block=True)
 def game_wiki_search(request, game_slug):
     adapter = wiki_adapter_for_slug(game_slug)
     if not adapter:
         raise Http404("Game database not found")
     query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    entity_type = str(request.GET.get("type") or "")[:64]
+    if entity_type not in adapter.entity_types:
+        entity_type = ""
+    related_key = str(request.GET.get("related") or "")[:24]
+    related_to = _related_stable_id(
+        adapter.game_id, related_key,
+        reveal=reveal_requested(request, related_key),
+    ) if related_key else ""
     release, rows = search_entities(
-        adapter.game_id, query, limit=50,
+        adapter.game_id, query, entity_type=entity_type,
+        related_to=related_to, limit=50,
         reveal=reveal_requested(request),
-    ) if query else (active_release(adapter.game_id), [])
+    ) if query or related_to else (active_release(adapter.game_id), [])
+    recent_searches = list(request.session.get(
+        f"game_wiki_searches:{adapter.game_id}",
+    ) or [])
+    if query:
+        recent_searches = [value for value in recent_searches if value != query]
+        recent_searches.insert(0, query)
+        recent_searches = recent_searches[:8]
+        request.session[f"game_wiki_searches:{adapter.game_id}"] = recent_searches
     return render(request, "questlog_web/game_wiki_search.html", {
         "web_user": request.web_user,
         "active_page": "soulslike_database",
@@ -124,6 +280,10 @@ def game_wiki_search(request, game_slug):
         "wiki_release": release,
         "entities": _decorate_entities(rows, adapter),
         "search_query": query,
+        "selected_type": entity_type,
+        "search_types": adapter.entity_types,
+        "recent_searches": recent_searches,
+        "related_key": related_key if related_to else "",
         "wiki_theme": THEME_TOKENS,
     })
 
@@ -210,6 +370,7 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
     )
     if not entity:
         raise Http404("Database entry not found")
+    _remember_recent_record(request, adapter.game_id, route_key)
     relation_groups = {}
     for relation in _decorate_entities(relations, adapter):
         relation_groups.setdefault(relation["relation_type"], []).append(relation)
@@ -230,7 +391,81 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
         "relation_groups": relation_groups,
         "wiki_theme": THEME_TOKENS,
         "spoilers_revealed": reveal,
+        "personal": (
+            _entity_personal_context(request, entity)
+            if adapter.game_id == GAME_ID else {"journeys": [], "records": [], "builds": []}
+        ),
+        "player_action_url": reverse(
+            "questlog_web_wiki_player_action", kwargs={
+                "game_slug": game_slug, "entity_type": entity_type,
+                "route_key": route_key,
+            },
+        ),
+        "journeys_url": f"{reverse('questlog_web_sl_runs')}?game={adapter.game_id}",
+        "builder_url": f"{reverse('questlog_web_soulslike_builder')}?game={adapter.game_id}",
+        "lfg_url": reverse("questlog_web_lfg_create"),
+        "community_url": reverse("questlog_web_feed"),
+        "feedback_url": reverse("questlog_web_feedback"),
+        "search_url": reverse(
+            "questlog_web_wiki_search", kwargs={"game_slug": game_slug},
+        ),
     })
+
+
+@web_verified_required
+@ratelimit(key="user_or_ip", rate="30/m", block=True)
+@require_POST
+def game_wiki_player_action(request, game_slug, entity_type, route_key):
+    """Attach one revealed wiki record to the owner's saved player state."""
+    if len(request.body) > 16_384:
+        return JsonResponse({
+            "ok": False, "error": "Player progress request is too large.",
+        }, status=413)
+    adapter = wiki_adapter_for_slug(game_slug)
+    if not adapter or adapter.game_id != GAME_ID:
+        raise Http404("Game database not found")
+    reveal = reveal_requested(request, route_key)
+    _release, entity, _relations = entity_detail(
+        adapter.game_id, entity_type, route_key, reveal=reveal,
+    )
+    if not entity or entity.get("is_concealed"):
+        raise Http404("Database entry not found")
+    payload = {
+        "action": request.POST.get("action"),
+        "journey_token": request.POST.get("journey_token"),
+        "purpose": request.POST.get("purpose"),
+        "personal_note": request.POST.get("personal_note"),
+        "record_state": request.POST.get("record_state"),
+        "connected_build_id": request.POST.get("connected_build_id"),
+    }
+    try:
+        with get_db_session() as db:
+            result = apply_player_record_action(
+                db, user_id=request.web_user.id, game_id=adapter.game_id,
+                stable_id=entity["stable_id"], label=entity["label"],
+                payload=payload,
+            )
+            db.commit()
+    except ValueError as exc:
+        if request.headers.get("Accept") == "application/json":
+            return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+        target = _entity_url(entity, adapter)
+        return redirect(f"{target}?progress_error=1")
+    except JourneyStateUnavailable:
+        if request.headers.get("Accept") == "application/json":
+            return JsonResponse({
+                "ok": False, "error": "Journey planning is temporarily unavailable.",
+            }, status=503)
+        return redirect(f"{_entity_url(entity, adapter)}?progress_error=1")
+    except SQLAlchemyError:
+        if request.headers.get("Accept") == "application/json":
+            return JsonResponse({
+                "ok": False, "error": "Player progress is temporarily unavailable.",
+            }, status=503)
+        return redirect(f"{_entity_url(entity, adapter)}?progress_error=1")
+    if request.headers.get("Accept") == "application/json":
+        return JsonResponse({"ok": True, "result": result})
+    return redirect(f"{_entity_url(entity, adapter)}?progress_saved=1")
 
 
 @require_POST
@@ -264,8 +499,15 @@ def game_wiki_spoiler_preference(request, game_slug):
 def api_game_wiki_search(request, game_id):
     query = str(request.GET.get("q") or "")[:100]
     entity_type = str(request.GET.get("type") or "")[:64]
+    related_key = str(request.GET.get("related") or "")[:24]
+    related_to = _related_stable_id(
+        game_id, related_key,
+        reveal=reveal_requested(request, related_key),
+    ) if related_key else ""
+    if related_key and not related_to:
+        return JsonResponse({"error": "Related record unavailable"}, status=404)
     release, rows = search_entities(
-        game_id, query, entity_type=entity_type,
+        game_id, query, entity_type=entity_type, related_to=related_to,
         limit=_safe_int(request.GET.get("limit"), 20, 1, 50),
         reveal=reveal_requested(request),
     )
@@ -286,7 +528,8 @@ def api_game_wiki_search(request, game_id):
     } for row in rows]
     response = JsonResponse({
         "game_id": game_id, "release_id": release["release_id"],
-        "steam_build_id": release["steam_build_id"], "results": results,
+        "steam_build_id": release["steam_build_id"],
+        "related": related_key if related_to else None, "results": results,
     })
     response["Cache-Control"] = "private, max-age=60"
     response["X-Content-Type-Options"] = "nosniff"
@@ -406,6 +649,8 @@ def dd2_builder(request):
             raise
         except (SQLAlchemyError, json.JSONDecodeError, ValueError):
             raise Http404("Shared build is unavailable")
+    from .views_soulslike import builder_journey_context
+
     return render(request, "questlog_web/dd2_builder_v7.html", {
         "web_user": request.web_user,
         "active_page": "soulslike_builder",
@@ -416,6 +661,7 @@ def dd2_builder(request):
         "saved_builds": saved_builds,
         "initial_build": initial_build,
         "wiki_theme": THEME_TOKENS,
+        **builder_journey_context(request, GAME_ID),
     })
 
 
@@ -559,6 +805,8 @@ def api_dd2_build_save(request):
     name = " ".join(str(data.get("name") or "Dragon's Dogma 2 Build").split())[:200]
     description = str(data.get("description") or "").strip()[:2000]
     is_public = 1 if data.get("is_public") else 0
+    journey_token = str(data.get("journey_token") or "")[:64]
+    replace_journey_build = bool(data.get("replace_journey_build"))
     now = int(time.time())
     with get_db_session() as db:
         if build_id:
@@ -629,6 +877,19 @@ def api_dd2_build_save(request):
                 "build_id": build_id,
                 "cutoff": version - 100,
             })
+        if journey_token:
+            from .views_soulslike import attach_owned_journey_build
+
+            connection = attach_owned_journey_build(
+                db, user_id=request.web_user.id, token=journey_token,
+                build_id=int(build_id), replace=replace_journey_build,
+            )
+            if not connection.get("ok"):
+                db.rollback()
+                return JsonResponse({
+                    "error": connection.get("error") or "Could not connect the Journey.",
+                    "code": connection.get("code"),
+                }, status=int(connection.get("status") or 400))
         db.commit()
     return JsonResponse({
         "ok": True, "build_id": build_id, "share_token": token,
@@ -650,6 +911,17 @@ def api_dd2_build_delete(request, build_id):
         db.execute(text(
             "DELETE FROM sl_wiki_build_versions WHERE build_id=:build_id"
         ), {"build_id": build_id})
+        try:
+            db.execute(text("""
+                UPDATE sl_wiki_player_records SET connected_build_id=NULL
+                WHERE user_id=:user_id AND game_id=:game_id
+                  AND connected_build_id=:build_id
+            """), {
+                "user_id": request.web_user.id, "game_id": GAME_ID,
+                "build_id": build_id,
+            })
+        except SQLAlchemyError:
+            pass
         db.execute(text("""
             DELETE FROM sl_wiki_builds
             WHERE id=:build_id AND user_id=:user_id AND game_id=:game_id

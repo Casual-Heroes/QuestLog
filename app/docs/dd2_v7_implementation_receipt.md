@@ -29,6 +29,15 @@ performed
   `/soulslike/builder/?game=dragons_dogma_2`.
 - Existing authentication, verified-user sessions, CSRF and Journey ownership
   remain the account and lifecycle boundary.
+- `sl_wiki_player_records` connects a wiki record to an optional owned Journey,
+  purpose, private note, progress state, checklist, Current Objective, Up Next
+  and owned build without introducing a second bookmark or account system.
+- The returning-player hub resumes the newest active DD2 Journey and restores
+  saved records, recent records and builds. Build state distinguishes Arisen,
+  Main Pawn and party planning.
+- Deleting a Journey removes its attached DD2 record context. Expanding the
+  irreversible full-account deletion routine to purge all DD2 record/build
+  rows remains an explicit-approval release gate.
 
 ## Player-facing routes and APIs
 
@@ -131,3 +140,5 @@ previous release, security headers, monitoring and staging accessibility.
    second import/idempotency comparison, rollback exercise and activation.
 5. Reload the intended services and verify the deployed endpoint, headers,
    logs, alerts and cross-game smoke tests.
+6. Approve and test the full-account deletion extension for DD2 personal state
+   before public activation.

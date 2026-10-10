@@ -337,6 +337,22 @@
   </section>
   {% endif %}
 
+  {% if is_owner and dd2_plan_records %}
+  <section class="mb-4 rounded-xl border border-amber-900/50 bg-amber-950/10 p-4" aria-labelledby="dd2-journey-records-title">
+    <div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-[10px] font-black uppercase tracking-[.14em] text-amber-300">Dragon's Dogma 2 plan</p><h2 id="dd2-journey-records-title" class="mt-1 text-lg font-black text-white">Saved objectives and upgrades</h2></div><a class="text-xs font-black text-amber-300 hover:text-amber-200" href="{% url 'questlog_web_database_dragons_dogma_2' %}">Find another step</a></div>
+    <div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      {% for record in dd2_plan_records %}
+      {% if record.url %}<a class="rounded-lg border border-neutral-800 bg-black/20 p-3 transition hover:border-amber-700" href="{{ record.url }}">{% else %}<div class="rounded-lg border border-neutral-800 bg-black/20 p-3">{% endif %}
+        <p class="text-[9px] font-black uppercase tracking-wider text-amber-300">{% if record.is_current_objective %}Current Objective{% elif record.is_up_next %}Up Next{% elif record.is_checklist %}Checklist{% else %}{{ record.record_state }}{% endif %}</p>
+        <h3 class="mt-1 text-sm font-bold text-white">{{ record.label }}</h3>
+        {% if record.purpose %}<p class="mt-2 text-xs leading-5 text-gray-400">{{ record.purpose }}</p>{% endif %}
+        {% if record.personal_note %}<p class="mt-2 line-clamp-2 text-[11px] leading-4 text-gray-500">{{ record.personal_note }}</p>{% endif %}
+      {% if record.url %}</a>{% else %}</div>{% endif %}
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
   {% if is_owner and journey_state.available and journey_state.current_goal %}
   <script nonce="{{ request.csp_nonce }}">
   (() => {

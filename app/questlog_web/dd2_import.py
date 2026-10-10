@@ -194,6 +194,28 @@ def _icon_id(record):
     return str(icon.get("sprite_id") or "")[:191] or None
 
 
+def _search_aliases(record):
+    values = []
+    for key in ("aliases", "alternate_names", "name_aliases"):
+        raw = record.get(key)
+        if isinstance(raw, dict):
+            candidates = tuple(raw.values())
+        elif isinstance(raw, str):
+            candidates = (raw,)
+        elif isinstance(raw, (list, tuple, set)):
+            candidates = raw
+        else:
+            candidates = ()
+        for candidate in candidates:
+            if isinstance(candidate, str):
+                value = " ".join(candidate.split())[:255]
+                if value:
+                    values.append(value)
+        if len(values) >= 20:
+            break
+    return values[:20]
+
+
 def _entity(record, entity_type, stable_id, fallback, *, public=True):
     stable_id = str(stable_id or "")[:191]
     if not stable_id:
@@ -205,7 +227,9 @@ def _entity(record, entity_type, stable_id, fallback, *, public=True):
         safe = f"Undiscovered {entity_type.replace('_', ' ')}"
     if not hidden:
         safe = label
-    search = safe if hidden else " ".join((label, _description(record)))
+    search = safe if hidden else " ".join((
+        label, *_search_aliases(record), _description(record),
+    ))
     content_scope = str(
         record.get("content_scope")
         or (record.get("content_attribution") or {}).get("content_scope")
