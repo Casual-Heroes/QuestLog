@@ -43,7 +43,7 @@ evidence for those final changes.
 | Database | Source complete, operations pending | Parameterized SQL, unique release/entity/relation keys, transaction, idempotent release handling; production rollback exercise pending |
 | Sessions | Existing platform control | Verified-user decorator, framework CSRF middleware/tokens, existing cookie configuration; deployed cookie headers require runtime confirmation |
 | Browser | Existing platform control, runtime pending | Nonced inline styles, escaped templates, `nosniff` on JSON/assets; deployed CSP, frame, referrer, permissions, HTTPS and HSTS require runtime confirmation |
-| Privacy | Partial | DD2 adds no new identity or tracking. Journey deletion removes its wiki context and build history is bounded. Extending irreversible full-account deletion to purge DD2 player-record and build rows requires explicit destructive-action approval before release |
+| Privacy | Satisfied in source | DD2 adds no new identity or tracking. Journey deletion removes its wiki context. The approved full-account deletion path removes DD2 player records, build versions and builds in dependency order, with absent-schema and partial-schema tests |
 | Supply chain | Partial | Pinned Python and npm inputs, commit-pinned CI actions, deterministic 190-component CycloneDX SBOM, existing Safety, pip-audit, Gitleaks, Bandit and Trivy workflow. A current CI execution and license scan are pending |
 | Operations | Pending production gate | Backup, restore exercise, structured import-event review, alerts, incident drill and least-privilege production role must be evidenced in the maintenance window |
 | Transport | Pending runtime gate | HTTPS, HSTS and TLS configuration must be confirmed against the deployed endpoint |

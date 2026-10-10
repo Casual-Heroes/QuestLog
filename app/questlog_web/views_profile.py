@@ -31,6 +31,45 @@ from .helpers import (
 logger = logging.getLogger(__name__)
 
 
+def _delete_owned_game_wiki_data(db, user_id: int):
+    """Delete optional game-wiki data owned by a departing account.
+
+    The wiki schema is additive and may not be installed in every environment,
+    so discover its tables before issuing any deletes. Build versions have no
+    direct owner column and must be removed through the user's builds first.
+    """
+    available_tables = set(db.execute(sa_text("""
+        SELECT table_name
+        FROM information_schema.tables
+        WHERE table_schema=DATABASE()
+          AND table_name IN (
+              'sl_wiki_player_records',
+              'sl_wiki_build_versions',
+              'sl_wiki_builds'
+          )
+    """)).scalars())
+
+    params = {'user_id': user_id}
+    if 'sl_wiki_player_records' in available_tables:
+        db.execute(sa_text(
+            "DELETE FROM sl_wiki_player_records WHERE user_id=:user_id"
+        ), params)
+    if {
+        'sl_wiki_build_versions', 'sl_wiki_builds'
+    }.issubset(available_tables):
+        db.execute(sa_text("""
+            DELETE versions
+            FROM sl_wiki_build_versions AS versions
+            INNER JOIN sl_wiki_builds AS builds
+                ON builds.id=versions.build_id
+            WHERE builds.user_id=:user_id
+        """), params)
+    if 'sl_wiki_builds' in available_tables:
+        db.execute(sa_text(
+            "DELETE FROM sl_wiki_builds WHERE user_id=:user_id"
+        ), params)
+
+
 def _queue_flair_role_update(web_user_id: int, action: str, flair_emoji: str | None, flair_name: str | None):
     """Queue flair role sync for both Fluxer and Discord bots."""
     try:
@@ -922,6 +961,7 @@ def api_privacy_delete(request):
         db.execute(sa_text(
             "DELETE FROM web_legacy_records WHERE user_id=:user_id"
         ), {'user_id': user_id})
+        _delete_owned_game_wiki_data(db, user_id)
         db.query(WebUser).filter_by(id=user_id).delete(synchronize_session=False)
 
         db.commit()

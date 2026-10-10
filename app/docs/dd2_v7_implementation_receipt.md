@@ -35,9 +35,10 @@ performed
 - The returning-player hub resumes the newest active DD2 Journey and restores
   saved records, recent records and builds. Build state distinguishes Arisen,
   Main Pawn and party planning.
-- Deleting a Journey removes its attached DD2 record context. Expanding the
-  irreversible full-account deletion routine to purge all DD2 record/build
-  rows remains an explicit-approval release gate.
+- Deleting a Journey removes its attached DD2 record context. The approved
+  irreversible full-account deletion routine purges DD2 player records, build
+  versions and builds before removing the account, while tolerating an absent
+  or partially installed additive wiki schema.
 
 ## Player-facing routes and APIs
 
@@ -102,8 +103,9 @@ Spoiler-policy assertions found 143 concealed enemies, 47 concealed bosses and
 
 ## Verification completed
 
-- 90 focused DD2, catalog-sync, Game Hub, Journey, play-session, run-section
-  and saved-build-history tests passed after final security fixes.
+- 134 focused DD2, catalog-sync, Game Hub, Journey, play-session, run-section,
+  privacy and saved-build-history tests passed after the approved
+  account-deletion expansion.
 - 362 SoulsLike regression tests covering ER, ERR and shared hub behavior
   passed. The suite's expected unavailable-MySQL fallback log is not evidence
   of a production database connection.
@@ -140,5 +142,3 @@ previous release, security headers, monitoring and staging accessibility.
    second import/idempotency comparison, rollback exercise and activation.
 5. Reload the intended services and verify the deployed endpoint, headers,
    logs, alerts and cross-game smoke tests.
-6. Approve and test the full-account deletion extension for DD2 personal state
-   before public activation.

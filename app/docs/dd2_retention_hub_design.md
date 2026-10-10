@@ -275,7 +275,7 @@ Security tests must also prove cross-owner Journey/build IDs fail, concealed
 records cannot be saved before reveal, text and arrays stay bounded, CSRF is
 required, and public pages never serialize private player state.
 
-Journey deletion removes Journey-scoped record context. The existing
-irreversible full-account deletion routine must not be expanded to delete DD2
-record/build rows without explicit destructive-action approval and dedicated
-deletion tests.
+Journey deletion removes Journey-scoped record context. The approved
+irreversible full-account deletion expansion removes DD2 player records, build
+versions and builds in dependency order. Dedicated tests cover the complete,
+absent and partially installed wiki schemas.
