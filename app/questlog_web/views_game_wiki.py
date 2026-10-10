@@ -22,7 +22,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.db import get_db_session
 from .dd2_wiki import (
-    DD2_ADAPTER, GAME_ID, RELEASE_ID, THEME_TOKENS, builder_catalog,
+    DD2_ADAPTER, GAME_ID, RELEASE_ID, THEME_TOKENS, _active_entity_rows,
+    builder_catalog,
     normalize_build_state,
 )
 from .dd2_calculations import (
@@ -500,32 +501,152 @@ def game_wiki_search(request, game_slug):
 @add_web_user_context
 def dd2_equipment_compare(request):
     reveal = reveal_requested(request)
-    catalog = builder_catalog(reveal=reveal)
+    release, source_rows = _active_entity_rows((
+        "weapon", "armor", "ring", "enhancement",
+    ))
+    enhancement_profiles = {
+        row["stable_id"]: row["payload"]
+        for row in source_rows
+        if row["entity_type"] == "enhancement"
+        and (reveal or not row["spoiler_hidden"])
+    }
     equipment = []
-    if catalog:
-        equipment = [
-            *catalog.get("weapons", []), *catalog.get("armor", []),
-            *catalog.get("rings", []),
-        ]
+    for row in source_rows:
+        if row["entity_type"] == "enhancement":
+            continue
+        if row["spoiler_hidden"] and not reveal:
+            continue
+        payload = row["payload"]
+        icon = payload.get("icon") or payload.get("icon_ref") or {}
+        icon_key = icon.get("sprite_id") if isinstance(icon, dict) else None
+        enhancement = enhancement_profiles.get(
+            payload.get("enhancement_profile_id"), {},
+        )
+        item = {
+            "id": row["stable_id"],
+            "route_key": row["route_key"],
+            "name": row["canonical_label"],
+            "kind": payload.get("kind") or row["entity_type"],
+            "entity_type": row["entity_type"],
+            "description": str(payload.get("description") or ""),
+            "icon_url": reverse("api_game_wiki_asset", kwargs={
+                "game_id": GAME_ID, "asset_key": icon_key,
+            }) if icon_key else "",
+            "detail_url": reverse(
+                "questlog_web_wiki_entity_detail", kwargs={
+                    "game_slug": DD2_ADAPTER.route_slug,
+                    "entity_type": row["entity_type"],
+                    "route_key": row["route_key"],
+                },
+            ),
+            "weight_kg": payload.get("weight_kg"),
+            "buy_price": payload.get("buy_price"),
+            "sell_price": payload.get("sell_price"),
+            "combat": payload.get("combat") or {},
+            "defenses": payload.get("defenses") or {},
+            "resistances": payload.get("resistances") or {},
+            "enhancement_steps": enhancement.get("steps") or [],
+        }
+        equipment.append(item)
     by_id = {row["id"]: row for row in equipment}
     selected_ids = list(dict.fromkeys(
         str(value)[:191] for value in request.GET.getlist("item")
     ))[:4]
     selected = [by_id[value] for value in selected_ids if value in by_id]
     query = " ".join(str(request.GET.get("q") or "").split())[:80].casefold()
-    choices = [
-        row for row in equipment
-        if not query or query in str(row.get("name") or "").casefold()
-    ][:100]
+    matching = []
+    seen_choices = set()
+    for row in equipment:
+        if query and query not in str(row.get("name") or "").casefold():
+            continue
+        signature = (
+            row["name"].casefold(), row["kind"], row["weight_kg"],
+            json.dumps(row["combat"], sort_keys=True),
+            json.dumps(row["defenses"], sort_keys=True),
+            json.dumps(row["resistances"], sort_keys=True),
+        )
+        if signature in seen_choices:
+            continue
+        seen_choices.add(signature)
+        matching.append(row)
+        if len(matching) >= 100:
+            break
+    choices = list(selected)
+    choices.extend(row for row in matching if row["id"] not in selected_ids)
+
+    stat_definitions = (
+        ("weight_kg", "Weight", "Equipment", " kg"),
+        ("buy_price", "Buy price", "Equipment", " gold"),
+        ("sell_price", "Sell price", "Equipment", " gold"),
+        ("physical_attack", "Physical attack", "Offense", ""),
+        ("magick_attack", "Magick attack", "Offense", ""),
+        ("knockdown_power", "Knockdown power", "Offense", ""),
+        ("slash_percent", "Slash damage", "Offense", "%"),
+        ("strike_percent", "Strike damage", "Offense", "%"),
+        ("physical_defense", "Physical defense", "Defense", ""),
+        ("magick_defense", "Magick defense", "Defense", ""),
+        ("knockdown_resistance", "Knockdown resistance", "Defense", ""),
+        ("fire_defense", "Fire defense", "Defense", ""),
+        ("ice_defense", "Ice defense", "Defense", ""),
+        ("lightning_defense", "Lightning defense", "Defense", ""),
+        ("dark_defense", "Dark defense", "Defense", ""),
+        ("fire_resistance", "Fire resistance", "Resistance", ""),
+        ("ice_resistance", "Ice resistance", "Resistance", ""),
+        ("lightning_resistance", "Lightning resistance", "Resistance", ""),
+        ("poison_resistance", "Poison resistance", "Resistance", ""),
+        ("sleep_resistance", "Sleep resistance", "Resistance", ""),
+        ("silence_resistance", "Silence resistance", "Resistance", ""),
+        ("petrification_resistance", "Petrification resistance", "Resistance", ""),
+    )
+
+    def item_stat(item, key):
+        if key in {"weight_kg", "buy_price", "sell_price"}:
+            return item.get(key)
+        for group in ("combat", "defenses", "resistances"):
+            if key in item[group]:
+                return item[group][key]
+        return None
+
+    comparison_rows = []
+    for key, label, section, suffix in stat_definitions:
+        values = [item_stat(item, key) for item in selected]
+        if not any(value not in (None, 0, "") for value in values):
+            continue
+        comparison_rows.append({
+            "key": key, "label": label, "section": section,
+            "values": [
+                {
+                    "item_name": item["name"],
+                    "display": f"{value}{suffix}" if value is not None else "—",
+                }
+                for item, value in zip(selected, values)
+            ],
+        })
+
+    for item in selected:
+        for step in item["enhancement_steps"]:
+            deltas = [
+                f"{str(key).replace('_', ' ').title()} +{value}"
+                for key, value in (step.get("stat_deltas") or {}).items()
+                if value not in (None, 0) and key not in {"element_id", "special_id"}
+            ]
+            materials = [
+                f"{material.get('quantity', 1)} x {material.get('name', 'Material')}"
+                for material in step.get("materials") or []
+            ]
+            step["stat_summary"] = ", ".join(deltas) or "No stat change listed"
+            step["material_summary"] = ", ".join(materials) or "None"
     return render(request, "questlog_web/dd2_equipment_compare.html", {
         "web_user": request.web_user,
         "active_page": "soulslike_database",
         "wiki_adapter": DD2_ADAPTER,
-        "wiki_release": active_release(GAME_ID),
+        "wiki_release": release,
         "choices": choices,
         "selected": selected,
         "selected_ids": selected_ids,
         "search_query": query,
+        "comparison_rows": comparison_rows,
+        **_dd2_database_shell_context(active="weapon"),
     })
 
 
