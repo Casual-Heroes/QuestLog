@@ -152,6 +152,12 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Add to Up Next", detail)
         self.assertIn("What do you want to remember?", detail)
         self.assertIn("Community posts", detail)
+        self.assertIn("Vocation overview", detail)
+        self.assertIn("Starting equipment", detail)
+        self.assertIn("Core skills", detail)
+        self.assertIn("Weapon skills", detail)
+        self.assertIn("Passive bonuses", detail)
+        self.assertIn("if not vocation_page", detail)
         self.assertIn("Database categories", search)
         for source in (index, search):
             self.assertIn("Reveal and open", source)

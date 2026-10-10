@@ -1045,6 +1045,65 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
     relation_sections = _player_relation_sections(entity, [
         row for rows in relation_groups.values() for row in rows
     ])
+    vocation_page = None
+    if adapter.game_id == GAME_ID and entity.get("entity_type") == "vocation":
+        vocation_payload = entity.get("payload") or {}
+        related_abilities = [
+            row for row in relation_groups.get("inverse_belongs_to_vocation", [])
+            if not row.get("is_concealed")
+            and row.get("entity_type") in {"skill", "augment"}
+        ]
+        for row in related_abilities:
+            payload = row.get("payload") or {}
+            rank = _safe_int(payload.get("unlock_rank"), 0, 0, 9999999)
+            cost = _safe_int(payload.get("unlock_cost_dcp"), 0, 0, 9999999)
+            row["unlock_rank_display"] = rank if 1 <= rank <= 9 else None
+            row["unlock_cost_display"] = cost if 0 < cost <= 100000 else None
+        related_abilities.sort(key=lambda row: (
+            row.get("unlock_rank_display") or 99,
+            str(row.get("label") or "").casefold(),
+        ))
+        job_id = _safe_int(
+            (vocation_payload.get("game_ids") or {}).get("job_id"),
+            0, 0, 100,
+        )
+        vocation_page = {
+            "availability": (
+                "Arisen and Pawns"
+                if vocation_payload.get("pawn_eligible") else "Arisen only"
+            ),
+            "unlock_cost": _safe_int(
+                vocation_payload.get("unlock_cost_dcp"), 0, 0, 100000,
+            ),
+            "ability_count": sum(
+                1 for row in related_abilities
+                if row.get("entity_type") == "skill"
+            ),
+            "starting_equipment": [
+                row for row in relation_groups.get("starts_with", [])
+                if not row.get("is_concealed")
+                and row.get("entity_type") in {"weapon", "armor", "ring"}
+            ],
+            "core_skills": [
+                row for row in related_abilities
+                if row.get("entity_type") == "skill"
+                and (row.get("payload") or {}).get("skill_family") == "core"
+            ],
+            "weapon_skills": [
+                row for row in related_abilities
+                if row.get("entity_type") == "skill"
+                and (row.get("payload") or {}).get("skill_family") != "core"
+            ],
+            "augments": [
+                row for row in related_abilities
+                if row.get("entity_type") == "augment"
+            ],
+            "skills_url": (
+                reverse("questlog_web_wiki_entity_index", kwargs={
+                    "game_slug": adapter.route_slug, "entity_type": "skill",
+                }) + (f"?vocation={job_id}" if job_id else "")
+            ),
+        }
     entity["icon_url"] = (
         reverse("api_game_wiki_asset", kwargs={
             "game_id": adapter.game_id,
@@ -1070,6 +1129,7 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
         "entity": entity,
         "relation_groups": relation_groups,
         "relation_sections": relation_sections,
+        "vocation_page": vocation_page,
         "wiki_theme": THEME_TOKENS,
         "spoilers_revealed": reveal,
         "personal": (
