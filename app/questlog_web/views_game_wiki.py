@@ -547,16 +547,82 @@ def dd2_equipment_compare(request):
             "resistances": payload.get("resistances") or {},
             "enhancement_steps": enhancement.get("steps") or [],
         }
+        if row["entity_type"] == "armor":
+            slot = int(payload.get("equipment_slot_id") or 0)
+            slot_labels = {
+                2: "Head armor", 3: "Body armor", 4: "Leg armor",
+                5: "Cloaks", 7: "Face equipment",
+            }
+            item["subtype_key"] = f"slot:{slot}"
+            item["subtype_label"] = slot_labels.get(slot, "Other armor")
+        elif row["entity_type"] == "weapon":
+            if item["kind"] == "shield":
+                item["subtype_key"] = "shield"
+                item["subtype_label"] = "Shields"
+            else:
+                mask = int(payload.get("vocation_mask") or 0)
+                vocation_labels = {
+                    2: "Fighter weapons", 4: "Archer weapons",
+                    8: "Mage weapons", 16: "Thief weapons",
+                    32: "Warrior weapons", 64: "Sorcerer weapons",
+                    128: "Mystic Spearhand weapons",
+                    256: "Magick Archer weapons",
+                    512: "Trickster weapons",
+                }
+                item["subtype_key"] = f"vocation:{mask}"
+                item["subtype_label"] = vocation_labels.get(
+                    mask, "Other weapons",
+                )
+        else:
+            item["subtype_key"] = "ring"
+            item["subtype_label"] = "Rings"
         equipment.append(item)
     by_id = {row["id"]: row for row in equipment}
-    selected_ids = list(dict.fromkeys(
+    requested_ids = list(dict.fromkeys(
         str(value)[:191] for value in request.GET.getlist("item")
     ))[:4]
-    selected = [by_id[value] for value in selected_ids if value in by_id]
+    equipment_class = str(request.GET.get("class") or "").casefold()
+    if equipment_class not in {"weapon", "armor", "ring"}:
+        first_selected = next(
+            (by_id[value] for value in requested_ids if value in by_id), None,
+        )
+        equipment_class = (
+            first_selected["entity_type"] if first_selected else "weapon"
+        )
+    class_equipment = [
+        row for row in equipment if row["entity_type"] == equipment_class
+    ]
+    subtype_options = []
+    seen_subtypes = set()
+    for row in class_equipment:
+        if row["subtype_key"] in seen_subtypes:
+            continue
+        seen_subtypes.add(row["subtype_key"])
+        subtype_options.append({
+            "key": row["subtype_key"], "label": row["subtype_label"],
+        })
+    subtype_options.sort(key=lambda row: row["label"])
+    equipment_subtype = str(request.GET.get("subtype") or "")[:40]
+    if equipment_subtype not in seen_subtypes:
+        equipment_subtype = ""
+    filtered_equipment = [
+        row for row in class_equipment
+        if not equipment_subtype or row["subtype_key"] == equipment_subtype
+    ]
+    selected_ids = [
+        value for value in requested_ids
+        if value in by_id
+        and by_id[value]["entity_type"] == equipment_class
+        and (
+            not equipment_subtype
+            or by_id[value]["subtype_key"] == equipment_subtype
+        )
+    ]
+    selected = [by_id[value] for value in selected_ids]
     query = " ".join(str(request.GET.get("q") or "").split())[:80].casefold()
     matching = []
     seen_choices = set()
-    for row in equipment:
+    for row in filtered_equipment:
         if query and query not in str(row.get("name") or "").casefold():
             continue
         signature = (
@@ -646,7 +712,19 @@ def dd2_equipment_compare(request):
         "selected_ids": selected_ids,
         "search_query": query,
         "comparison_rows": comparison_rows,
-        **_dd2_database_shell_context(active="weapon"),
+        "equipment_class": equipment_class,
+        "equipment_class_label": {
+            "weapon": "Weapons", "armor": "Armor", "ring": "Rings",
+        }[equipment_class],
+        "equipment_subtype": equipment_subtype,
+        "subtype_options": subtype_options,
+        "equipment_entity_index_url": reverse(
+            "questlog_web_wiki_entity_index", kwargs={
+                "game_slug": DD2_ADAPTER.route_slug,
+                "entity_type": equipment_class,
+            },
+        ),
+        **_dd2_database_shell_context(active=equipment_class),
     })
 
 
