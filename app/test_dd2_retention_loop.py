@@ -124,11 +124,14 @@ class DD2RetentionContractTests(SimpleTestCase):
         template = (Path(__file__).parent / "questlog_web" / "templates" /
                     "questlog_web" / "dd2_matchup.html").read_text()
 
+        self.assertIn('id="ddm-title"', template)
         self.assertIn("Fight summary", template)
-        self.assertIn("Where damage gets through", template)
-        self.assertIn("What can proc", template)
-        self.assertIn("Compare your build", template)
-        self.assertIn("Known locations", template)
+        self.assertIn("Status buildup thresholds", template)
+        self.assertIn("Condition-based states", template)
+        self.assertIn("Elemental choices", template)
+        self.assertIn("Where to find it and what it drops", template)
+        self.assertIn("Test damage after defense", template)
+        self.assertIn("align-items:start", template)
         self.assertIn("fight.combat_modes", template)
         self.assertNotIn('value="hard">Hard mode', template)
 
