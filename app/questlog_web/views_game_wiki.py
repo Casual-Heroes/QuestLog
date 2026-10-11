@@ -68,6 +68,10 @@ _DD2_HUB_SECTION_META = {
     "affinity_action": ("Affinity actions", "See actions that change affinity or anger.", "fa-hand-holding-heart"),
     "pawn_badge": ("Pawn badges", "Track knowledge earned from monsters and adventures.", "fa-medal"),
     "merchant": ("Merchants", "Find inventories, availability, and restocking behavior.", "fa-store"),
+    "tutorial": ("Tutorials", "Read the game's instructions by topic and page.", "fa-graduation-cap"),
+    "loading_tip": ("Loading tips", "Browse the game's contextual loading-screen guidance.", "fa-lightbulb"),
+    "pawn_inclination": ("Pawn inclinations", "Compare Pawn behavior and party roles.", "fa-people-group"),
+    "pawn_specialization": ("Pawn specializations", "Choose the utility skill your Main Pawn brings.", "fa-wand-magic-sparkles"),
 }
 
 
@@ -99,7 +103,8 @@ _DD2_DATABASE_GAME_OPTIONS = (
 
 _DD2_DATABASE_NAV_KEYS = (
     "item", "weapon", "armor", "ring", "vocation", "skill", "quest",
-    "npc", "enemy", "boss", "location", "merchant",
+    "npc", "enemy", "boss", "location", "merchant", "tutorial",
+    "loading_tip", "pawn_inclination", "pawn_specialization",
 )
 
 _DD2_INTERNAL_SPATIAL_TYPES = {"area", "map_marker", "placement"}
@@ -1319,8 +1324,12 @@ def game_wiki_home(request, game_slug):
                 "url": section_map["merchant"]["url"], "icon": "fa-store",
             }, {
                 "eyebrow": "Play together", "title": "Pawns and players",
-                "copy": "Review Pawn knowledge and find other players when an objective needs help.",
-                "url": context["lfg_url"], "icon": "fa-users",
+                "copy": "Compare inclinations and specializations before shaping a Main Pawn build.",
+                "url": section_map["pawn_inclination"]["url"], "icon": "fa-users",
+            }, {
+                "eyebrow": "Learn the systems", "title": "Tutorials and tips",
+                "copy": "Read the game's instructions by topic, then browse contextual loading guidance.",
+                "url": section_map["tutorial"]["url"], "icon": "fa-graduation-cap",
             },
         ]
         _weapon_release, weapon_rows = _active_entity_rows(("weapon",))
@@ -2154,6 +2163,21 @@ def _dd2_filter_groups(entity_type):
             ("restocks", "Has restocking items"),
             ("one_time", "Has non-restocking items"),
         )),),
+        "tutorial": (
+            ("category", "Topic", (
+                ("battle", "Battle"), ("search", "Exploration"),
+                ("facility", "Facilities"), ("pawn", "Pawns"),
+                ("vocation", "Vocations"), ("item", "Items"),
+            )),
+            ("content", "Game content", (
+                ("base_game", "Dragon's Dogma 2"),
+                ("dlc_2593290", "Dark Arisen"),
+            )),
+        ),
+        "loading_tip": (("content", "Game content", (
+            ("base_game", "Dragon's Dogma 2"),
+            ("dlc_2593290", "Dark Arisen"),
+        )),),
         "acquisition_source": (("method", "How to get it", (
             ("shop", "Buy from merchants"),
             ("enemy_drop", "Enemy drops"),
@@ -2266,6 +2290,12 @@ def _dd2_filter_matches(entity_type, payload, selected):
                 for row in inventory
             )
             if not has_requested:
+                return False
+        elif entity_type == "tutorial" and key == "category":
+            if str(payload.get("category") or "") != value:
+                return False
+        elif entity_type in {"tutorial", "loading_tip"} and key == "content":
+            if str(payload.get("content_scope") or "") != value:
                 return False
     return True
 
@@ -2634,7 +2664,10 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
     filters_active = any(selected.values())
     for row in source_rows:
         row_revealed = reveal or reveal_requested(request, row["route_key"])
-        hidden = False
+        hidden = bool(
+            entity_type in {"tutorial", "loading_tip", "pawn_specialization"}
+            and row.get("spoiler_hidden") and not row_revealed
+        )
         payload = row["payload"]
         label = (
             "Undiscovered monster"
@@ -2790,7 +2823,9 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
         "previous_page_url": page_url(page - 1) if page > 1 else "",
         "next_page_url": page_url(page + 1) if start + limit < len(values) else "",
         "filters_active": filters_active,
-        "show_spoiler_control": entity_type == "quest",
+        "show_spoiler_control": entity_type in {
+            "quest", "tutorial", "loading_tip", "pawn_specialization",
+        },
     }
 
 
@@ -2893,7 +2928,12 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
     if adapter.game_id == GAME_ID and entity_type in _DD2_INTERNAL_SPATIAL_TYPES:
         return redirect("questlog_web_wiki_entity_index", game_slug=game_slug, entity_type="location")
     quest_outcomes_revealed = reveal_requested(request, route_key)
-    reveal = True if adapter.game_id == GAME_ID else quest_outcomes_revealed
+    r6_spoiler_types = {"tutorial", "loading_tip", "pawn_specialization"}
+    reveal = (
+        quest_outcomes_revealed
+        if adapter.game_id == GAME_ID and entity_type in r6_spoiler_types
+        else True if adapter.game_id == GAME_ID else quest_outcomes_revealed
+    )
     release, entity, relations = entity_detail(
         adapter.game_id, entity_type, route_key,
         reveal=reveal,
@@ -3052,7 +3092,7 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
         "vocation_page": vocation_page,
         "wiki_theme": THEME_TOKENS,
         "spoilers_revealed": quest_outcomes_revealed,
-        "show_spoiler_control": entity_type == "quest",
+        "show_spoiler_control": entity_type == "quest" or entity_type in r6_spoiler_types,
         "personal": (
             _entity_personal_context(request, entity)
             if adapter.game_id == GAME_ID else {"journeys": [], "records": [], "builds": []}

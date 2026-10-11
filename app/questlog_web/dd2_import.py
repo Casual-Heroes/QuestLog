@@ -8,6 +8,7 @@ import io
 import json
 import mimetypes
 from pathlib import Path, PurePosixPath
+import re
 import shutil
 import time
 import zipfile
@@ -48,6 +49,12 @@ EXPECTED_COUNTS = {
     "merchant": 51,
     "internal_shop_table": 45,
     "asset": 29,
+    "tutorial": 138,
+    "loading_tip": 357,
+    "pawn_inclination": 4,
+    "pawn_specialization": 9,
+    "pawn_generation_rule": 16,
+    "pawn_runtime_catalog": 8,
 }
 EXPECTED_PUBLIC_COUNTS = {
     "quest": 123,
@@ -57,15 +64,25 @@ EXPECTED_PUBLIC_COUNTS = {
     "pawn_badge": 19,
     "merchant": 51,
     "enemy": 70,
+    "tutorial": 115,
+    "loading_tip": 353,
+    "pawn_inclination": 4,
+    "pawn_specialization": 9,
 }
 SAFE_MIME = {"image/png"}
 
-R5_REQUIRED_DATASET_ORDER = (
+R6_REQUIRED_DATASET_ORDER = (
     "datasets/npcs.json",
     "datasets/npc_schedules.jsonl",
     "datasets/quests.json",
     "datasets/quest_rewards.json",
     "datasets/affinity.json",
+    "datasets/tutorials.json",
+    "datasets/loading_tips.json",
+    "datasets/pawn_inclinations.json",
+    "datasets/pawn_specializations.json",
+    "datasets/pawn_generation_rules.json",
+    "datasets/pawn_runtime_rules.json",
     "datasets/pawn_badges.json",
     "datasets/pawn_badge_icons.json",
     "datasets/merchants.json",
@@ -121,11 +138,11 @@ class DD2Authority:
         if len(load_order) != len(set(load_order)):
             raise ValueError("The DD2 import load order contains duplicates.")
         try:
-            positions = [load_order.index(path) for path in R5_REQUIRED_DATASET_ORDER]
+            positions = [load_order.index(path) for path in R6_REQUIRED_DATASET_ORDER]
         except ValueError as exc:
-            raise ValueError("The DD2 R5 import load order is incomplete.") from exc
+            raise ValueError("The DD2 R6 import load order is incomplete.") from exc
         if positions != sorted(positions):
-            raise ValueError("The DD2 R5 import load order is invalid.")
+            raise ValueError("The DD2 R6 import load order is invalid.")
 
     def close(self):
         self.zip.close()
@@ -200,7 +217,6 @@ class DD2Authority:
         contracts = (
             "manifest.json", "release_readiness.json", "import_contract.json",
             "game_hub_integration.json", "security_acceptance.json",
-            "evidence/enhancement_master_join.validation.json",
         )
         for path in contracts:
             document = self.json(path)
@@ -212,6 +228,9 @@ class DD2Authority:
             raise ValueError("The DD2 authority declares release blockers.")
 
     def _verify_receipts(self):
+        enhancement = self.json("evidence/enhancement_master_join.validation.json")
+        if enhancement.get("complete") is not True:
+            raise ValueError("The enhancement master join receipt is incomplete.")
         receipt = self.json("evidence/enemy_wiki_correction.validation.json")
         if receipt.get("complete") is not True:
             raise ValueError("The enemy-wiki correction receipt is incomplete.")
@@ -219,6 +238,9 @@ class DD2Authority:
             raise ValueError("A public enemy family failed the R5 coverage gate.")
         if receipt.get("unresolved_publishable_variant_core"):
             raise ValueError("A publishable enemy variant failed the R5 coverage gate.")
+        extension = self.json("evidence/pawn_tutorial_extension.validation.json")
+        if extension.get("status") != "pass" or extension.get("promotion_allowed") is not True:
+            raise ValueError("The Pawn/tutorial extension receipt is not releasable.")
 
 
 def _name(record, fallback):
@@ -233,6 +255,12 @@ def _description(record):
     if isinstance(value, dict):
         value = value.get("en")
     return " ".join(str(value or "").replace("\r", " ").replace("\n", " ").split())
+
+
+def _humanize_identifier(value):
+    value = str(value or "").strip().replace("_", " ")
+    value = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", value)
+    return " ".join(value.split()).capitalize()
 
 
 def _spoiler_hidden(record):
@@ -475,8 +503,8 @@ def build_import_plan(authority):
     affinity = authority.json(datasets + "affinity.json")
     npc_affinity_id = add({
         "name": "NPC affinity",
-        "description": affinity.get("semantics"),
-        "affinity": {"kind": "npc", "semantics": affinity.get("semantics")},
+        "description": "How conversations, gifts, quests, and actions change an NPC's affinity.",
+        "affinity": {"kind": "npc", "actions_named": True},
     }, "affinity", "dd2:affinity:npc", "NPC affinity")
     pawn_affinity_id = add({
         "name": "Main Pawn affinity",
@@ -486,15 +514,21 @@ def build_import_plan(authority):
     for row in affinity.get("npc_affinity_actions") or []:
         value = {
             **row,
-            "name": row.get("display_name") or f"NPC affinity action {row.get('action_id')}",
+            "name": _humanize_identifier(row.get("engine_name"))
+            or f"NPC affinity action {row.get('action_id')}",
             "affinity": {"kind": "npc_action", **row},
         }
         stable_id = add(value, "affinity_action", row.get("id"), "NPC affinity action")
         relate(npc_affinity_id, "has_action", stable_id)
     for row in (affinity.get("main_pawn") or {}).get("actions") or []:
+        action_name = (
+            _humanize_identifier(row.get("player_facing_name"))
+            if row.get("player_facing_name")
+            else f"Main Pawn action {str(row.get('engine_name') or '').replace('_', ' ')}"
+        )
         value = {
             **row,
-            "name": row.get("display_name") or f"Main Pawn affinity action {row.get('action_slot')}",
+            "name": action_name,
             "affinity": {"kind": "main_pawn_action", **row},
         }
         stable_id = add(value, "affinity_action", row.get("id"), "Main Pawn affinity action")
@@ -503,6 +537,109 @@ def build_import_plan(authority):
         if equipment.get("item_ref") not in all_item_records:
             raise ValueError("Affinity equipment references an unknown item.")
         relate(pawn_affinity_id, "uses_equipment", equipment.get("item_ref"), equipment)
+
+    tutorials = authority.json(datasets + "tutorials.json").get("tutorials") or []
+    for row in tutorials:
+        pages = row.get("pages") or []
+        first_page = next(
+            (
+                (page.get("text") or {}).get("en")
+                for page in pages if (page.get("text") or {}).get("en")
+            ),
+            "",
+        )
+        value = {
+            **row,
+            "name": row.get("title"),
+            "description": first_page,
+            "tutorial": {
+                "category": row.get("category"),
+                "opened_by_default": row.get("opened_by_default"),
+                "notice_only": row.get("notice_only"),
+                "pages": pages,
+                "trigger": row.get("trigger") or {},
+            },
+        }
+        add(
+            value, "tutorial", row.get("id"),
+            f"Tutorial {row.get('tutorial_id')}",
+            public=row.get("publication_status") == "publishable",
+        )
+
+    loading_tips = authority.json(datasets + "loading_tips.json").get("tips") or []
+    for row in loading_tips:
+        message = row.get("message") or {}
+        order = int(row.get("order_in_engine_catalog") or 0) + 1
+        add(
+            {
+                **row,
+                "name": f"Loading tip {order}",
+                "description": message.get("en"),
+                "loading_tip": {
+                    "message": message,
+                    "availability": row.get("availability") or {},
+                    "order": order,
+                },
+            },
+            "loading_tip", row.get("id"), f"Loading tip {order}",
+            public=row.get("publication_status") == "publishable",
+        )
+
+    inclinations = authority.json(
+        datasets + "pawn_inclinations.json"
+    ).get("inclinations") or []
+    for row in inclinations:
+        add(
+            {
+                **row,
+                "name": row.get("name"),
+                "description": row.get("description"),
+                "pawn_inclination": {
+                    "personality_id": row.get("personality_id"),
+                    "short_description": row.get("short_description"),
+                    "behavior_weights": row.get("behavior_weights_by_personality_id") or {},
+                },
+            },
+            "pawn_inclination", row.get("id"), "Pawn inclination",
+            public=row.get("publication_status") == "publishable",
+        )
+
+    specializations = authority.json(
+        datasets + "pawn_specializations.json"
+    ).get("specializations") or []
+    for row in specializations:
+        add(
+            {
+                **row,
+                "name": row.get("name"),
+                "description": row.get("description"),
+                "pawn_specialization": {
+                    "specialization_id": row.get("specialization_id"),
+                    "effect_messages": row.get("effect_messages") or [],
+                },
+            },
+            "pawn_specialization", row.get("id"), "Pawn specialization",
+            public=row.get("publication_status") == "publishable",
+        )
+
+    pawn_generation_rules = authority.json(
+        datasets + "pawn_generation_rules.json"
+    ).get("rule_sets") or []
+    for row in pawn_generation_rules:
+        add(
+            {**row, "name": _humanize_identifier(row.get("name") or row.get("id"))},
+            "pawn_generation_rule", row.get("id"), "Pawn generation rule",
+            public=False,
+        )
+    pawn_runtime_catalogs = authority.json(
+        datasets + "pawn_runtime_rules.json"
+    ).get("catalogs") or []
+    for row in pawn_runtime_catalogs:
+        add(
+            {**row, "name": _humanize_identifier(row.get("name"))},
+            "pawn_runtime_catalog", row.get("id"), "Pawn runtime catalog",
+            public=False,
+        )
 
     badge_icons = authority.json(datasets + "pawn_badge_icons.json").get("icons") or []
     for row in badge_icons:
@@ -755,6 +892,32 @@ def build_import_plan(authority):
                     row["id"], "stock_unlocked_by", stock["quest_ref"], stock,
                     spoiler_hidden=hidden,
                 )
+    quest_ids_by_number = {
+        int(row.get("quest_id")): row["id"]
+        for row in quests if row.get("quest_id") is not None
+    }
+    for row in tutorials:
+        hidden = _spoiler_hidden(row)
+        for trigger in (row.get("trigger") or {}).get("references") or []:
+            quest_ref = quest_ids_by_number.get(trigger.get("quest_id"))
+            if quest_ref:
+                relate(
+                    row["id"], "triggered_during_quest", quest_ref, trigger,
+                    spoiler_hidden=hidden,
+                )
+    for row in loading_tips:
+        hidden = _spoiler_hidden(row)
+        availability = row.get("availability") or {}
+        for field, relation_type in (
+            ("open_quest_id", "available_after_quest"),
+            ("close_quest_id", "unavailable_after_quest"),
+        ):
+            quest_ref = quest_ids_by_number.get(availability.get(field))
+            if quest_ref:
+                relate(
+                    row["id"], relation_type, quest_ref, availability,
+                    spoiler_hidden=hidden,
+                )
 
     for stable_id, value in tuple(entities.items()):
         payload = json.loads(value["payload_json"])
@@ -959,7 +1122,7 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
     try:
         plan = build_import_plan(authority)
         receipt = {
-            "schema_version": "questlog.dd2-import-receipt.v5",
+            "schema_version": "questlog.dd2-import-receipt.v6",
             "release_id": RELEASE_ID,
             "game_id": GAME_ID,
             "steam_build_id": STEAM_BUILD_ID,
@@ -1016,7 +1179,7 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
                      :manifest, 'staged', :receipt, :created_at)
             """), {
                 "game_id": GAME_ID, "build_id": STEAM_BUILD_ID,
-                "release_id": RELEASE_ID, "schema_version": "7r5",
+                "release_id": RELEASE_ID, "schema_version": "7r6",
                 "manifest": MANIFEST_SHA256, "receipt": _canonical(receipt),
                 "created_at": receipt["timestamp"],
             })

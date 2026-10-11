@@ -1,19 +1,19 @@
 # Dragon's Dogma 2 V7 implementation receipt
 
-Receipt status: source implementation validated; production publication not
-performed
+Receipt status: R6 source validated and production authority activated; service
+reload and public HTTP verification recorded separately below
 
 ## Authority
 
 - Game ID: `dragons_dogma_2`
 - Steam build: `25290080`
-- Release ID: `dd2-25290080-site-v7-enemy-wiki-corrected`
-- Revision: 5
+- Release ID: `dd2-25290080-site-v7-pawn-tutorial-complete`
+- Revision: 6
 - Archive SHA-256:
-  `5237352506acac377ce4273fe03e2d72068bb8db1bad47c9ac4e439a3d55efc0`
+  `10c531ca4528a93747d6b070da464594619f3550dffb6cb401d485f317951cd5`
 - Manifest SHA-256:
-  `8bb753b0cfaaafa7267d72063a1912074600b8af07c486777866dd870a1fe4bf`
-- Manifest coverage: 1,200 payload files plus the manifest; all paths, sizes,
+  `ecfeced866369595e28590a15513a0075a3f5a8e9bb468dcde603622bb009f68`
+- Manifest coverage: 1,210 payload files plus the manifest; all paths, sizes,
   hashes and archive names verified before planning the import
 - Release readiness blockers in authority: none
 
@@ -34,6 +34,12 @@ performed
   cards and search rows now come from 70 publishable family records. All 239
   exact variants remain private joined records for the variant selector,
   matchup calculations, status thresholds, locations and drops.
+- R6 adds a searchable, filterable tutorial wiki, contextual loading-tip
+  reference, exact affinity replacement, Pawn inclinations and
+  specializations, and retained non-public Pawn generation/runtime catalogs.
+- The shared builder now enforces Pawn-eligible vocations and requires exactly
+  one inclination for Main Pawn builds, permits zero or one specialization,
+  and keeps badges display-only and affinity outside combat calculations.
 - The canonical builder remains
   `/soulslike/builder/?game=dragons_dogma_2`.
 - Existing authentication, verified-user sessions, CSRF and Journey ownership
@@ -99,8 +105,14 @@ comparison, acquisition sources, locations/map markers and build planning.
 | Merchants | 51 |
 | Merchant stock entries | 1,134 |
 | Internal shop tables | 45 (non-page evidence) |
+| Tutorials | 138 (115 public) |
+| Loading tips | 357 (353 public) |
+| Pawn inclinations | 4 public |
+| Pawn specializations | 9 public |
+| Pawn generation rule sets | 16 (non-page reference) |
+| Pawn runtime catalogs | 8 / 41,062 instances (non-page reference) |
 | Assets | 1,137 |
-| Deduplicated stable-ID relations | 72,950 |
+| Deduplicated stable-ID relations | 74,422 |
 
 The public item/equipment total is exactly 1,700. Enhancement source keys
 `1014` and `2008` remain only in excluded provenance. They do not create items,
@@ -125,8 +137,9 @@ search queries apply the same reveal boundary before serialization.
 
 ## Verification completed
 
-- 79 focused DD2 R5 authority, family/variant projection, matchup, retention,
-  and account-deletion tests passed for this correction.
+- 80 focused DD2 R6 authority, Pawn-contract, tutorial/loading-tip,
+  family/variant projection, matchup, retention, and account-deletion tests
+  passed for this correction.
 - 59 builder, boss-catalog, Game Hub, data-sync and write-security regression
   tests also passed without changing ER/ERR behavior.
 - 138 focused DD2, catalog-sync, Game Hub, Journey, play-session, run-section,
@@ -138,8 +151,8 @@ search queries apply the same reveal boundary before serialization.
 - `manage.py check` passed with only the pre-existing `admin_tools.W001`
   configuration warning.
 - Python compile checks and `git diff --check` passed.
-- The R5 authority dry-run reproduced the same hashes, counts, exclusions,
-  1,137 assets and 72,950 relations without a database write. It verified 239
+- The R6 authority dry-run reproduced the same hashes, counts, exclusions,
+  1,137 assets and 74,422 relations without a database write. It verified 239
   variants with HP, physical defense, magick defense and elemental masks, and
   70 public families passing the HP, defense, element, audited-status,
   location and audited-drop publication gate.
@@ -153,10 +166,12 @@ search queries apply the same reveal boundary before serialization.
 
 ## Rollback and publication state
 
-Source validation is complete. No production database write, schema apply,
-asset staging, release activation, process reload, public deployment, backup,
-restore, or rollback exercise was performed. Therefore this receipt does not
-claim that the feature is live.
+A transaction-consistent pre-import backup of `sl_wiki_releases`,
+`sl_wiki_entities`, `sl_wiki_relations`, and `sl_wiki_assets` was written to
+`.codex-work/backups/dd2-r6-wiki-20261011-1205.sql` (215,947,307 bytes).
+R6 was staged as immutable release row 3, verified at 74,422 relations and
+1,137 usable assets, rerun idempotently, then atomically activated. R5 release
+row 2 remains archived and is the immediate application-level rollback target.
 
 The importer keeps a staged release non-public until explicit `--activate`.
 Activation retires the prior active row only inside the database transaction.
@@ -164,13 +179,11 @@ The maintenance run must still prove backup and restore, import idempotency on
 the real database, failed-import invisibility, activation, rollback to the
 previous release, security headers, monitoring and staging accessibility.
 
-## Remaining release blockers
+## Remaining release verification
 
-1. Review and commit the source change set.
-2. Run the repository CI security, dependency, secret, license and integration
-   gates on the final commit.
-3. Perform the staging accessibility and responsive audit.
-4. Use an approved maintenance window for backup, schema apply, staged import,
-   second import/idempotency comparison, rollback exercise and activation.
-5. Reload the intended services and verify the deployed endpoint, headers,
-   logs, alerts and cross-game smoke tests.
+1. Reload the intended service and verify the public HTTPS endpoints and
+   security headers.
+2. Complete the staging accessibility/responsive audit and repository-wide
+   security/dependency/license gates on the final commit.
+3. Exercise the documented R5 release-row rollback during a maintenance test;
+   the backup exists but a destructive restore was not performed.

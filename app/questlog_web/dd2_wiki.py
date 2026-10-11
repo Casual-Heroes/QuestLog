@@ -15,16 +15,18 @@ from .game_wiki import (
 
 GAME_ID = "dragons_dogma_2"
 STEAM_BUILD_ID = 25290080
-RELEASE_ID = "dd2-25290080-site-v7-enemy-wiki-corrected"
-RELEASE_REVISION = 5
-MANIFEST_SHA256 = "8bb753b0cfaaafa7267d72063a1912074600b8af07c486777866dd870a1fe4bf"
-ARCHIVE_SHA256 = "5237352506acac377ce4273fe03e2d72068bb8db1bad47c9ac4e439a3d55efc0"
+RELEASE_ID = "dd2-25290080-site-v7-pawn-tutorial-complete"
+RELEASE_REVISION = 6
+MANIFEST_SHA256 = "ecfeced866369595e28590a15513a0075a3f5a8e9bb468dcde603622bb009f68"
+ARCHIVE_SHA256 = "10c531ca4528a93747d6b070da464594619f3550dffb6cb401d485f317951cd5"
 
 ENTITY_TYPES = (
     "item", "weapon", "armor", "ring", "vocation", "skill", "augment",
     "enhancement", "location", "area", "map_marker", "enemy", "boss",
     "acquisition_source", "status_profile", "quest", "quest_reward", "npc",
     "npc_schedule", "affinity", "affinity_action", "pawn_badge", "merchant",
+    "tutorial", "loading_tip", "pawn_inclination", "pawn_specialization",
+    "pawn_generation_rule", "pawn_runtime_catalog",
 )
 
 BUILDER_SLOTS = (
@@ -516,7 +518,8 @@ def present_dd2_entity(value, reveal=False):
     value["publication_status"] = payload.get("publication_status") or "publishable"
     value["structured_detail"] = value.get("entity_type") in {
         "quest", "quest_reward", "npc", "npc_schedule", "affinity",
-        "affinity_action", "pawn_badge", "merchant",
+        "affinity_action", "pawn_badge", "merchant", "tutorial", "loading_tip",
+        "pawn_inclination", "pawn_specialization",
     }
     value["quest"] = payload.get("quest") or (payload if entity_type == "quest" else {})
     value["quest_log"] = payload.get("log_entries") or []
@@ -537,6 +540,10 @@ def present_dd2_entity(value, reveal=False):
     value["affinity"] = payload.get("affinity") or {}
     value["badge"] = payload.get("badge") or {}
     value["merchant"] = payload.get("merchant") or {}
+    value["tutorial"] = payload.get("tutorial") or {}
+    value["loading_tip"] = payload.get("loading_tip") or {}
+    value["pawn_inclination"] = payload.get("pawn_inclination") or {}
+    value["pawn_specialization"] = payload.get("pawn_specialization") or {}
     value["enemy_page"] = (
         _dd2_enemy_page(payload)
         if value.get("entity_type") in {"enemy", "boss"} else {}
@@ -593,18 +600,20 @@ def _active_entity_rows(entity_types, *, public_only=True):
 def builder_catalog(reveal=False):
     release, rows = _active_entity_rows((
         "vocation", "weapon", "armor", "ring", "skill", "augment",
-        "enhancement", "boss",
+        "enhancement", "boss", "pawn_inclination", "pawn_specialization",
     ))
     if not release:
         return None
     grouped = {key: [] for key in (
         "vocations", "weapons", "armor", "rings", "skills", "augments",
-        "enhancements", "bosses",
+        "enhancements", "bosses", "pawn_inclinations", "pawn_specializations",
     )}
     groups = {
         "vocation": "vocations", "weapon": "weapons", "armor": "armor",
         "ring": "rings", "skill": "skills", "augment": "augments",
         "enhancement": "enhancements", "boss": "bosses",
+        "pawn_inclination": "pawn_inclinations",
+        "pawn_specialization": "pawn_specializations",
     }
     for row in rows:
         payload = row["payload"]
@@ -625,6 +634,7 @@ def builder_catalog(reveal=False):
             "kind": payload.get("kind") or row["entity_type"],
             "skill_family": payload.get("skill_family"),
             "unlock_rank": payload.get("unlock_rank"),
+            "pawn_eligible": payload.get("pawn_eligible"),
             "vocation_refs": payload.get("vocation_refs") or [],
             "enhancement_profile_id": payload.get("enhancement_profile_id"),
             "equipment": payload.get("equipment") or {},
@@ -640,6 +650,13 @@ def builder_catalog(reveal=False):
             },
             "steps": payload.get("steps") or [],
         }
+        if row["entity_type"] in {"pawn_inclination", "pawn_specialization"}:
+            catalog_row = {
+                "id": row["stable_id"],
+                "route_key": row["route_key"],
+                "name": row["canonical_label"],
+                "description": _text(payload.get("description")),
+            }
         if row["entity_type"] == "boss":
             fight = _dd2_enemy_page(payload)
             hp = fight.get("hp")
@@ -708,7 +725,10 @@ def builder_catalog(reveal=False):
 
 def _catalog_index(catalog):
     result = {}
-    for group in ("vocations", "weapons", "armor", "rings", "skills", "augments", "enhancements"):
+    for group in (
+        "vocations", "weapons", "armor", "rings", "skills", "augments",
+        "enhancements", "pawn_inclinations", "pawn_specializations",
+    ):
         for row in catalog.get(group) or ():
             result[row["id"]] = (group, row)
     return result
@@ -729,6 +749,8 @@ def normalize_build_state(payload):
     vocation_group, vocation = by_id.get(vocation_id, (None, None))
     if vocation_group != "vocations":
         raise ValueError("Choose a valid vocation.")
+    if planner_role == "main_pawn" and not vocation.get("pawn_eligible"):
+        raise ValueError("Choose a vocation available to Pawns.")
     job_id = int((vocation.get("id") or "0").rsplit(":", 1)[-1])
     vocation_bit = 1 << job_id
 
@@ -820,7 +842,7 @@ def normalize_build_state(payload):
             raise ValueError("The leveling path contains an invalid vocation.")
 
     result = {
-        "schema_version": 1,
+        "schema_version": 2,
         "game_id": GAME_ID,
         "source_release_id": catalog["release_id"],
         "planner_role": planner_role,
@@ -832,6 +854,20 @@ def normalize_build_state(payload):
         "augments": selections("augments", "augments", 6),
         "enhancements": enhancements,
     }
+    if planner_role == "main_pawn":
+        inclination_id = str(payload.get("pawn_inclination_id") or "")
+        inclination_group, inclination = by_id.get(inclination_id, (None, None))
+        if inclination_group != "pawn_inclinations":
+            raise ValueError("Choose one Pawn inclination.")
+        specialization_id = str(payload.get("pawn_specialization_id") or "")
+        if specialization_id:
+            specialization_group, specialization = by_id.get(
+                specialization_id, (None, None),
+            )
+            if specialization_group != "pawn_specializations":
+                raise ValueError("Choose a valid Pawn specialization.")
+            result["pawn_specialization_id"] = specialization["id"]
+        result["pawn_inclination_id"] = inclination["id"]
     if leveling_path is not None:
         result["leveling_path"] = leveling_path
     return result

@@ -8,7 +8,7 @@ from app.questlog_web.dd2_import import import_authority
 
 
 class Command(BaseCommand):
-    help = "Validate and transactionally import the DD2 V7 R5 authority."
+    help = "Validate and transactionally import the DD2 V7 R6 authority."
 
     def add_arguments(self, parser):
         parser.add_argument("--archive", required=True)
@@ -38,8 +38,8 @@ class Command(BaseCommand):
         if receipt.get("dry_run"):
             self.stdout.write(self.style.SUCCESS("DD2 authority dry-run passed."))
         elif receipt.get("activated"):
-            self.stdout.write(self.style.SUCCESS("DD2 V7 R5 is active."))
+            self.stdout.write(self.style.SUCCESS("DD2 V7 R6 is active."))
         else:
             self.stdout.write(self.style.WARNING(
-                "DD2 V7 R5 was staged but not activated."
+                "DD2 V7 R6 was staged but not activated."
             ))

@@ -980,14 +980,17 @@ class DD2RetentionContractTests(SimpleTestCase):
     def test_build_state_supports_arisen_pawn_and_party_roles(self):
         catalog = {
             "release_id": RELEASE_ID,
-            "vocations": [{"id": "dd2:vocation:1"}],
+            "vocations": [{"id": "dd2:vocation:1", "pawn_eligible": True}],
             "weapons": [], "armor": [], "rings": [], "skills": [],
             "augments": [], "enhancements": [],
+            "pawn_inclinations": [{"id": "dd2:pawn_inclination:1"}],
+            "pawn_specializations": [],
         }
         with patch("app.questlog_web.dd2_wiki.builder_catalog", return_value=catalog):
             state = normalize_build_state({
                 "planner_role": "main_pawn",
                 "vocation_id": "dd2:vocation:1",
+                "pawn_inclination_id": "dd2:pawn_inclination:1",
             })
             self.assertEqual(state["planner_role"], "main_pawn")
             with self.assertRaisesRegex(ValueError, "Arisen"):

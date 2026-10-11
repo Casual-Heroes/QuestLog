@@ -34,7 +34,7 @@ from app.questlog_web.game_wiki import (
 AUTHORITY = Path(os.environ.get(
     "DD2_V7_AUTHORITY_ARCHIVE",
     "/home/fulldata/EldenTracker/"
-    "DD2_COMPLETE_V7_R5_FINAL_ENEMY_WIKI_AUTHORITY_build_25290080.zip",
+    "DD2_COMPLETE_V7_R6_PAWN_TUTORIAL_AUTHORITY_build_25290080.zip",
 ))
 
 
@@ -57,7 +57,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
 
     def require_authority(self):
         if not self.authority:
-            self.skipTest("DD2 V7 R5 authority artifact is not mounted")
+            self.skipTest("DD2 V7 R6 authority artifact is not mounted")
 
     def test_release_identity_and_manifest_are_pinned(self):
         self.require_authority()
@@ -65,7 +65,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertEqual(
             self.authority.manifest["release_revision"], RELEASE_REVISION,
         )
-        self.assertEqual(len(self.authority.manifest["files"]), 1200)
+        self.assertEqual(len(self.authority.manifest["files"]), 1210)
         self.assertEqual(self.authority.readiness["blocked"], [])
         self.assertEqual(self.authority.archive_sha256, ARCHIVE_SHA256)
         self.assertEqual(
@@ -120,6 +120,12 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertEqual(self.plan["counts"]["pawn_badge"], 59)
         self.assertEqual(self.plan["counts"]["merchant"], 51)
         self.assertEqual(self.plan["counts"]["internal_shop_table"], 45)
+        self.assertEqual(self.plan["counts"]["tutorial"], 138)
+        self.assertEqual(self.plan["counts"]["loading_tip"], 357)
+        self.assertEqual(self.plan["counts"]["pawn_inclination"], 4)
+        self.assertEqual(self.plan["counts"]["pawn_specialization"], 9)
+        self.assertEqual(self.plan["counts"]["pawn_generation_rule"], 16)
+        self.assertEqual(self.plan["counts"]["pawn_runtime_catalog"], 8)
         self.assertEqual(
             {row["item_id"] for row in self.plan["excluded_source_records"]},
             {1014, 2008},
@@ -129,7 +135,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertNotIn("dd2:enhancement:weapon:2008", active_ids)
         relation_keys = {row[:3] for row in self.plan["relations"]}
         self.assertEqual(len(relation_keys), len(self.plan["relations"]))
-        self.assertEqual(len(self.plan["relations"]), 72950)
+        self.assertEqual(len(self.plan["relations"]), 74422)
         public_counts = {}
         for row in self.plan["entities"]:
             if row["is_public"]:
@@ -143,6 +149,10 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertEqual(public_counts["pawn_badge"], 19)
         self.assertEqual(public_counts["merchant"], 51)
         self.assertEqual(public_counts["enemy"], 70)
+        self.assertEqual(public_counts["tutorial"], 115)
+        self.assertEqual(public_counts["loading_tip"], 353)
+        self.assertEqual(public_counts["pawn_inclination"], 4)
+        self.assertEqual(public_counts["pawn_specialization"], 9)
         self.assertGreater(sum(row[3] for row in self.plan["relations"]), 0)
         hidden_by_type = {}
         for row in self.plan["entities"]:
@@ -334,6 +344,33 @@ class DD2WikiContractTests(SimpleTestCase):
                     "vocation_id": "dd2:vocation:1",
                     "slots": {"primary_weapon": "dd2:item:2000"},
                 })
+
+    def test_main_pawn_requires_eligible_vocation_and_inclination(self):
+        catalog = {
+            "release_id": RELEASE_ID,
+            "vocations": [
+                {"id": "dd2:vocation:1", "pawn_eligible": True},
+                {"id": "dd2:vocation:7", "pawn_eligible": False},
+            ],
+            "weapons": [], "armor": [], "rings": [], "skills": [],
+            "augments": [], "enhancements": [],
+            "pawn_inclinations": [{"id": "dd2:pawn_inclination:1"}],
+            "pawn_specializations": [{"id": "dd2:pawn_specialization:1"}],
+        }
+        with patch("app.questlog_web.dd2_wiki.builder_catalog", return_value=catalog):
+            with self.assertRaisesRegex(ValueError, "available to Pawns"):
+                normalize_build_state({
+                    "planner_role": "main_pawn",
+                    "vocation_id": "dd2:vocation:7",
+                })
+            state = normalize_build_state({
+                "planner_role": "main_pawn",
+                "vocation_id": "dd2:vocation:1",
+                "pawn_inclination_id": "dd2:pawn_inclination:1",
+                "pawn_specialization_id": "dd2:pawn_specialization:1",
+            })
+        self.assertEqual(state["schema_version"], 2)
+        self.assertEqual(state["pawn_inclination_id"], "dd2:pawn_inclination:1")
 
     def test_builder_catalog_omits_concealed_metadata_until_reveal(self):
         rows = [{
