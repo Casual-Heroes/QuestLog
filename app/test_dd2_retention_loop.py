@@ -11,7 +11,8 @@ from app.questlog_web.dd2_wiki import (
 )
 from app.questlog_web.game_wiki_player import apply_player_record_action
 from app.questlog_web.views_game_wiki import (
-    _dd2_filter_groups, _dd2_filter_matches, _dd2_location_page,
+    _dd2_filter_groups, _dd2_filter_matches, _dd2_icon_candidates,
+    _dd2_location_page, _dd2_quest_matches_type,
     game_wiki_spoiler_preference,
 )
 
@@ -37,6 +38,10 @@ class DD2RetentionContractTests(SimpleTestCase):
 
     def test_internal_localization_names_never_reach_public_pages(self):
         self.assertEqual(_public_text("<REF job03_skill_01_lv2>"), "")
+        self.assertEqual(
+            _public_text("<COLOR FF0000>#Rejected#</COLOR> job02_skill_detail_05_TU_00"),
+            "",
+        )
         self.assertEqual(
             _public_text("<ICON JOB_ARCHER> Obelisk of Benediction"),
             "Obelisk of Benediction",
@@ -66,9 +71,13 @@ class DD2RetentionContractTests(SimpleTestCase):
         for entity_type in (
             "item", "weapon", "armor", "ring", "vocation", "skill",
             "quest", "npc", "enemy", "location", "merchant",
-            "augment", "enhancement", "boss", "area", "map_marker",
         ):
             self.assertTrue(_dd2_filter_groups(entity_type), entity_type)
+        for entity_type in ("item", "weapon", "armor", "ring", "quest"):
+            self.assertNotIn(
+                "details",
+                {group["key"] for group in _dd2_filter_groups(entity_type)},
+            )
 
     def test_equipment_and_skill_filters_use_real_catalog_fields(self):
         self.assertTrue(_dd2_filter_matches(
@@ -88,6 +97,40 @@ class DD2RetentionContractTests(SimpleTestCase):
                 "vocation_refs": [{"entity_id": "dd2:vocation:6"}],
             }, {"family": "core", "vocation": "6"},
         ))
+
+    def test_quest_filters_use_authority_families_and_vocation_titles(self):
+        self.assertTrue(_dd2_quest_matches_type(
+            {"quest_id": 10080, "title": {"en": "Seat of the Sovran"}},
+            "main",
+        ))
+        self.assertTrue(_dd2_quest_matches_type(
+            {"quest_id": 20240, "title": {"en": "Vocation Frustration"}},
+            "vocation",
+        ))
+        self.assertTrue(_dd2_quest_matches_type(
+            {"quest_id": 50010, "title": {"en": "Hammer and Tongs"}},
+            "expansion_side",
+        ))
+
+    def test_new_equipment_icons_fall_back_to_authority_base_icons(self):
+        self.assertEqual(
+            _dd2_icon_candidates("dd2:icon:item:icon_12064"),
+            ["dd2:icon:item:icon_12064", "dd2:icon:item:icon_2064"],
+        )
+
+    def test_npc_and_concealed_quest_do_not_leak_names(self):
+        npc = present_dd2_entity({
+            "entity_type": "npc", "canonical_label": "Secret NPC",
+            "label": "Secret NPC", "payload": {"description": "Secret"},
+        }, reveal=False)
+        quest = present_dd2_entity({
+            "entity_type": "quest", "canonical_label": "Secret Quest",
+            "label": "Safe Quest", "is_concealed": True,
+            "payload": {"spoiler": {"hidden": True}},
+        }, reveal=False)
+        self.assertEqual(npc["label"], "Spoiler-protected character")
+        self.assertEqual(npc["description"], "")
+        self.assertEqual(quest["label"], "Spoiler-protected quest")
 
     def test_reusable_player_record_schema_is_journey_scoped(self):
         schema = "\n".join(DDL)
@@ -274,7 +317,7 @@ class DD2RetentionContractTests(SimpleTestCase):
                 {"key": "Mes_qu_log_task_001_detail", "en": "Follow the hall."},
                 {"key": "Mes_qu_log_report_001_detail", "en": "You escaped."},
             ]},
-        })
+        }, reveal=True)
         self.assertEqual(entity["quest_guide"]["objectives"], [
             {"title": "Find the door.", "detail": "Follow the hall."},
             {"title": "Escape.", "detail": "Leave safely."},

@@ -149,6 +149,38 @@ def _usable_icon_keys(game_id, icon_keys):
     return {row["stable_id"] for row in rows}
 
 
+def _dd2_icon_candidates(icon_key):
+    """Prefer the requested icon, then its authority-supplied base variant."""
+    key = str(icon_key or "")
+    candidates = [key] if key else []
+    prefix = "dd2:icon:item:icon_"
+    if key.startswith(prefix):
+        try:
+            icon_number = int(key.removeprefix(prefix))
+        except ValueError:
+            icon_number = 0
+        if icon_number >= 10000:
+            candidates.append(f"{prefix}{icon_number - 10000}")
+    return candidates
+
+
+def _resolved_icon_keys(rows, adapter):
+    candidate_map = {
+        row.get("icon_stable_id"): _dd2_icon_candidates(
+            row.get("icon_stable_id"),
+        ) if adapter.game_id == GAME_ID else [row.get("icon_stable_id")]
+        for row in rows if row.get("icon_stable_id")
+    }
+    usable = _usable_icon_keys(
+        adapter.game_id,
+        (candidate for candidates in candidate_map.values() for candidate in candidates),
+    )
+    return {
+        source: next((candidate for candidate in candidates if candidate in usable), None)
+        for source, candidates in candidate_map.items()
+    }
+
+
 def _icon_fallback_class(entity_type):
     return _DD2_HUB_SECTION_META.get(
         entity_type, ("", "", "fa-book-open"),
@@ -156,9 +188,7 @@ def _icon_fallback_class(entity_type):
 
 
 def _decorate_entities(rows, adapter=DD2_ADAPTER):
-    usable_icons = _usable_icon_keys(
-        adapter.game_id, (row.get("icon_stable_id") for row in rows),
-    )
+    resolved_icons = _resolved_icon_keys(rows, adapter)
     for row in rows:
         row["entity_type_label"] = _DD2_HUB_SECTION_META.get(
             row.get("entity_type"),
@@ -167,11 +197,12 @@ def _decorate_entities(rows, adapter=DD2_ADAPTER):
         detail_url = _entity_url(row, adapter)
         row["reveal_url"] = detail_url
         row["url"] = None if row.get("is_concealed") else detail_url
+        resolved_icon = resolved_icons.get(row.get("icon_stable_id"))
         row["icon_url"] = (
             reverse("api_game_wiki_asset", kwargs={
                 "game_id": adapter.game_id,
-                "asset_key": row["icon_stable_id"],
-            }) if row.get("icon_stable_id") in usable_icons else None
+                "asset_key": resolved_icon,
+            }) if resolved_icon else None
         )
         row["icon_fallback_class"] = _icon_fallback_class(
             row.get("entity_type"),
@@ -876,6 +907,28 @@ _DD2_VOCATION_FILTERS = (
     ("9", "Trickster"),
 )
 
+_DD2_PRIMARY_SPOILER_TYPES = {"quest", "npc", "enemy", "boss"}
+_DD2_SELECTIVE_SPOILER_TYPES = {"weapon", "armor", "ring"}
+_DD2_VOCATION_QUESTS = {
+    "Flickering Shadows", "Put a Spring in Thy Step", "Readvent of Calamity",
+    "The Sotted Sage", "Vocation Frustration",
+}
+
+
+def _dd2_quest_matches_type(payload, value):
+    quest_id = _safe_int(payload.get("quest_id"), 0, 0, 999999)
+    title = str((payload.get("title") or {}).get("en") or payload.get("description") or "")
+    if value == "vocation":
+        return title in _DD2_VOCATION_QUESTS
+    prefix = quest_id // 10000
+    return {
+        "main": prefix == 1,
+        "side": prefix == 2,
+        "character": prefix == 3,
+        "expansion_main": prefix == 4,
+        "expansion_side": prefix == 5,
+    }.get(value, False)
+
 
 def _dd2_filter_groups(entity_type):
     """Player-facing filters backed by fields present in the DD2 authority."""
@@ -904,11 +957,20 @@ def _dd2_filter_groups(entity_type):
             )),
             ("vocation", "Vocation", _DD2_VOCATION_FILTERS),
         ),
-        "quest": (("level", "Recommended level", (
-            ("unknown", "No level listed"), ("1-10", "Levels 1–10"),
-            ("11-20", "Levels 11–20"), ("21-30", "Levels 21–30"),
-            ("31+", "Level 31+"),
-        )),),
+        "quest": (
+            ("quest_type", "Quest type", (
+                ("main", "Main story"), ("side", "Side quests"),
+                ("character", "Character questlines"),
+                ("vocation", "Vocation unlock quests"),
+                ("expansion_main", "Dark Arisen story"),
+                ("expansion_side", "Dark Arisen side quests"),
+            )),
+            ("level", "Recommended level", (
+                ("unknown", "No level listed"), ("1-10", "Levels 1–10"),
+                ("11-20", "Levels 11–20"), ("21-30", "Levels 21–30"),
+                ("31+", "Level 31+"),
+            )),
+        ),
         "npc": (("schedule", "Schedule", (
             ("available", "Schedule available"),
             ("unavailable", "No schedule listed"),
@@ -935,12 +997,6 @@ def _dd2_filter_groups(entity_type):
         ]}
         for key, label, options in definitions.get(entity_type, ())
     ]
-    groups.append({
-        "key": "details", "label": "Record details", "options": [
-            {"value": "description", "label": "Has a description"},
-            {"value": "image", "label": "Has an image"},
-        ],
-    })
     return groups
 
 
@@ -948,14 +1004,7 @@ def _dd2_filter_matches(entity_type, payload, selected):
     for key, value in selected.items():
         if not value:
             continue
-        if key == "details":
-            if value == "description" and not payload.get("description"):
-                return False
-            if value == "image" and not (
-                payload.get("icon") or payload.get("icon_ref")
-            ):
-                return False
-        elif key == "availability":
+        if key == "availability":
             field = "buy_price" if value == "buyable" else "sell_price"
             if not payload.get(field):
                 return False
@@ -965,9 +1014,9 @@ def _dd2_filter_matches(entity_type, payload, selected):
                     return False
             elif value.startswith("vocation:"):
                 vocation_id = int(value.split(":", 1)[1])
-                if payload.get("kind") == "shield" or int(
-                    payload.get("vocation_mask") or 0
-                ) != 1 << vocation_id:
+                if payload.get("kind") == "shield" or not (
+                    int(payload.get("vocation_mask") or 0) & (1 << vocation_id)
+                ):
                     return False
         elif entity_type == "armor" and key == "slot":
             if str(payload.get("equipment_slot_id") or "") != value:
@@ -983,6 +1032,9 @@ def _dd2_filter_matches(entity_type, payload, selected):
             expected = f"dd2:vocation:{value}"
             refs = payload.get("vocation_refs") or payload.get("relations") or []
             if expected not in {str(row.get("entity_id")) for row in refs}:
+                return False
+        elif entity_type == "quest" and key == "quest_type":
+            if not _dd2_quest_matches_type(payload, value):
                 return False
         elif entity_type == "quest" and key == "level":
             level = int(payload.get("recommended_level") or 0)
@@ -1051,7 +1103,11 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
     for row in source_rows:
         row_revealed = reveal or reveal_requested(request, row["route_key"])
         hidden = (
-            bool(row["spoiler_hidden"]) or entity_type in {"enemy", "boss"}
+            entity_type in _DD2_PRIMARY_SPOILER_TYPES
+            or (
+                entity_type in _DD2_SELECTIVE_SPOILER_TYPES
+                and bool(row["spoiler_hidden"])
+            )
         ) and not row_revealed
         payload = row["payload"]
         label = (
@@ -1102,6 +1158,13 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
         "previous_page_url": page_url(page - 1) if page > 1 else "",
         "next_page_url": page_url(page + 1) if start + limit < len(values) else "",
         "filters_active": filters_active,
+        "show_spoiler_control": (
+            entity_type in _DD2_PRIMARY_SPOILER_TYPES
+            or (
+                entity_type in _DD2_SELECTIVE_SPOILER_TYPES
+                and any(bool(row.get("spoiler_hidden")) for row in source_rows)
+            )
+        ),
     }
 
 
@@ -1175,6 +1238,10 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
     if not adapter:
         raise Http404("Game database not found")
     reveal = reveal_requested(request, route_key)
+    if adapter.game_id == GAME_ID and entity_type not in (
+        _DD2_PRIMARY_SPOILER_TYPES | _DD2_SELECTIVE_SPOILER_TYPES
+    ):
+        reveal = True
     release, entity, relations = entity_detail(
         adapter.game_id, entity_type, route_key,
         reveal=reveal,
@@ -1253,14 +1320,14 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
                 }) + (f"?vocation={job_id}" if job_id else "")
             ),
         }
-    entity_icon_is_usable = entity.get("icon_stable_id") in _usable_icon_keys(
-        adapter.game_id, (entity.get("icon_stable_id"),),
+    resolved_entity_icon = _resolved_icon_keys([entity], adapter).get(
+        entity.get("icon_stable_id"),
     )
     entity["icon_url"] = (
         reverse("api_game_wiki_asset", kwargs={
             "game_id": adapter.game_id,
-            "asset_key": entity["icon_stable_id"],
-        }) if entity_icon_is_usable else None
+            "asset_key": resolved_entity_icon,
+        }) if resolved_entity_icon else None
     )
     entity["icon_fallback_class"] = _icon_fallback_class(
         entity.get("entity_type"),
@@ -1284,10 +1351,18 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
         "entity": entity,
         "relation_groups": relation_groups,
         "relation_sections": relation_sections,
+        "entity_type": entity_type,
         "location_page": location_page,
         "vocation_page": vocation_page,
         "wiki_theme": THEME_TOKENS,
-        "spoilers_revealed": reveal,
+        "spoilers_revealed": reveal_requested(request),
+        "show_spoiler_control": (
+            entity_type in _DD2_PRIMARY_SPOILER_TYPES
+            or (
+                entity_type in _DD2_SELECTIVE_SPOILER_TYPES
+                and bool(entity.get("spoiler_hidden"))
+            )
+        ),
         "personal": (
             _entity_personal_context(request, entity)
             if adapter.game_id == GAME_ID else {"journeys": [], "records": [], "builds": []}

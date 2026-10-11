@@ -46,6 +46,12 @@ THEME_TOKENS = {
 
 _INTERNAL_REF_RE = re.compile(r"<\s*REF\b[^>]*>", re.IGNORECASE)
 _DISPLAY_ICON_RE = re.compile(r"<\s*ICON\b[^>]*>", re.IGNORECASE)
+_DISPLAY_COLOR_RE = re.compile(r"</?\s*COLOR(?:\s+[^>]*)?>", re.IGNORECASE)
+_REJECTED_TEXT_RE = re.compile(r"#\s*Rejected\s*#", re.IGNORECASE)
+_INTERNAL_TEXT_KEY_RE = re.compile(
+    r"^(?:job\d+|mes_[a-z0-9]+|[a-z]+\d+_[a-z0-9_]+)(?:_[a-z0-9_]+)+$",
+    re.IGNORECASE,
+)
 _INTERNAL_LABELS = {"map_marker"}
 
 
@@ -59,6 +65,11 @@ def _public_text(value):
     if _INTERNAL_REF_RE.search(text_value):
         return ""
     text_value = " ".join(_DISPLAY_ICON_RE.sub("", text_value).split())
+    text_value = " ".join(_DISPLAY_COLOR_RE.sub("", text_value).split())
+    if _REJECTED_TEXT_RE.search(text_value):
+        return ""
+    if _INTERNAL_TEXT_KEY_RE.fullmatch(text_value):
+        return ""
     if text_value.casefold() in _INTERNAL_LABELS:
         return ""
     return text_value
@@ -66,7 +77,10 @@ def _public_text(value):
 
 def _clean_public_content(value):
     if isinstance(value, dict):
-        return {key: _clean_public_content(item) for key, item in value.items()}
+        return {
+            key: item if key == "key" else _clean_public_content(item)
+            for key, item in value.items()
+        }
     if isinstance(value, list):
         return [_clean_public_content(item) for item in value]
     if isinstance(value, str):
@@ -202,14 +216,30 @@ def _dd2_enemy_page(payload):
 
 
 def present_dd2_entity(value, reveal=False):
-    if value.get("entity_type") in {"enemy", "boss"} and not reveal:
+    entity_type = value.get("entity_type")
+    if entity_type in {"enemy", "boss", "npc", "quest"} and not reveal:
         value.update({
             "is_concealed": True,
-            "label": "Undiscovered monster",
+            "label": (
+                "Undiscovered monster"
+                if entity_type in {"enemy", "boss"}
+                else "Spoiler-protected character"
+                if entity_type == "npc"
+                else "Spoiler-protected quest"
+            ),
             "canonical_label": "",
             "icon_stable_id": None,
             "payload": {"spoiler": {"hidden": True}},
         })
+    elif value.get("is_concealed") and entity_type in {
+        "quest", "weapon", "armor", "ring",
+    }:
+        value["label"] = {
+            "quest": "Spoiler-protected quest",
+            "weapon": "Spoiler-protected weapon",
+            "armor": "Spoiler-protected armor",
+            "ring": "Spoiler-protected ring",
+        }.get(entity_type, "Spoiler-protected entry")
     original_label = value.get("label") or value.get("canonical_label")
     public_label = _public_text(original_label)
     value["is_public_displayable"] = bool(public_label)
