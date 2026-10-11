@@ -162,7 +162,7 @@ def _dd2_enemy_page(payload):
             {},
         )
         status_inputs = status_mode.get("status_matchup_inputs") or []
-    statuses = []
+    status_map = {}
     for row in status_inputs:
         name = _DD2_STATUS_LABELS.get(str(row.get("status_name") or ""))
         thresholds = [
@@ -172,11 +172,20 @@ def _dd2_enemy_page(payload):
             and 0 < entry["threshold"] < 99999
         ]
         if name and thresholds:
-            statuses.append({"name": name, "threshold": min(thresholds)})
+            threshold = min(thresholds)
+            current = status_map.get(name.casefold())
+            if not current or threshold < current["threshold"]:
+                status_map[name.casefold()] = {
+                    "name": name, "threshold": threshold,
+                }
+    statuses = sorted(
+        status_map.values(), key=lambda row: (row["threshold"], row["name"]),
+    )
 
+    locations_data = payload.get("locations") or {}
     areas = []
     seen_areas = set()
-    for row in (payload.get("locations") or {}).get("player_facing_areas") or []:
+    for row in locations_data.get("player_facing_areas") or []:
         name = _public_text(row.get("name"))
         if name and name.casefold() not in seen_areas:
             seen_areas.add(name.casefold())
@@ -212,6 +221,22 @@ def _dd2_enemy_page(payload):
     has_data = bool(stats or vitality or weak or resistant or statuses or areas or drop_map)
     if not has_data:
         return {}
+    elemental_matchups = [
+        {"name": str(value).replace("_", " ").title(), "result": "weak"}
+        for value in weak
+    ] + [
+        {"name": str(value).replace("_", " ").title(), "result": "resists"}
+        for value in resistant if value not in weak
+    ]
+    combat_modes = []
+    for row in modes:
+        mode = str(row.get("mode") or "").strip()
+        if not mode or mode in {item["value"] for item in combat_modes}:
+            continue
+        combat_modes.append({
+            "value": mode,
+            "label": "Hard Mode" if mode == "hardmode" else mode.replace("_", " ").title(),
+        })
     return {
         "hp": vitality.get("hp"),
         "health_gauges": vitality.get("health_gauge_count"),
@@ -224,6 +249,10 @@ def _dd2_enemy_page(payload):
         "stamina_damage": stats.get("stamina_attack"),
         "weaknesses": [str(value).replace("_", " ").title() for value in weak],
         "resistances": [str(value).replace("_", " ").title() for value in resistant],
+        "elemental_data_available": bool(weakness_data),
+        "location_data_available": bool(locations_data),
+        "elemental_matchups": elemental_matchups,
+        "combat_modes": combat_modes,
         "statuses": statuses,
         "easiest_status": min(
             statuses, key=lambda row: row["threshold"], default=None,

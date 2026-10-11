@@ -24,7 +24,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.db import get_db_session
 from .dd2_wiki import (
     DD2_ADAPTER, GAME_ID, RELEASE_ID, THEME_TOKENS, _active_entity_rows,
-    _public_text,
+    _dd2_enemy_page, _public_text,
     builder_catalog, present_dd2_entity,
     normalize_build_state,
 )
@@ -1244,6 +1244,97 @@ def _dd2_monster_only_rows(rows, boss_index=None):
     ]
 
 
+def _dd2_merge_enemy_pages(primary, pages):
+    """Fill public encounter facts from equivalent runtime variants.
+
+    The authority contains several internal character variants under one
+    player-facing monster name.  Their spatial and resistance joins are often
+    complementary, so the public guide should show the combined known habitat
+    and matchup facts instead of presenting near-identical rows with blanks.
+    Variant-specific health and defense stay attached to the selected record.
+    """
+    merged = dict(primary or {})
+    list_fields = (
+        "weaknesses", "resistances", "locations", "drops", "statuses",
+        "elemental_matchups", "combat_modes",
+    )
+    for field in list_fields:
+        values = []
+        seen = set()
+        for page in [primary or {}, *(pages or [])]:
+            for value in page.get(field) or []:
+                if isinstance(value, dict):
+                    if field == "statuses":
+                        key = (
+                            str(value.get("name") or "").casefold(),
+                            value.get("threshold"),
+                        )
+                    elif field == "drops":
+                        key = str(value.get("name") or "").casefold()
+                    elif field == "elemental_matchups":
+                        key = (
+                            str(value.get("name") or "").casefold(),
+                            str(value.get("result") or ""),
+                        )
+                    else:
+                        key = tuple(sorted((str(k), str(v)) for k, v in value.items()))
+                else:
+                    key = str(value).casefold()
+                if not key or key in seen:
+                    continue
+                seen.add(key)
+                values.append(value)
+        if field == "statuses":
+            by_name = {}
+            for value in values:
+                name = str(value.get("name") or "").casefold()
+                current = by_name.get(name)
+                if not current or value.get("threshold", 999999) < current.get("threshold", 999999):
+                    by_name[name] = value
+            values = sorted(
+                by_name.values(),
+                key=lambda row: (row.get("threshold", 999999), row.get("name", "")),
+            )
+        merged[field] = values
+    merged["easiest_status"] = min(
+        merged.get("statuses") or [],
+        key=lambda row: row.get("threshold", 999999),
+        default=None,
+    )
+    merged["elemental_data_available"] = any(
+        page.get("elemental_data_available")
+        for page in [primary or {}, *(pages or [])]
+    )
+    merged["location_data_available"] = any(
+        page.get("location_data_available")
+        for page in [primary or {}, *(pages or [])]
+    )
+    return merged
+
+
+def _dd2_enemy_family_index(rows):
+    families = {}
+    for row in rows:
+        label = str(row.get("canonical_label") or "").strip().casefold()
+        if label:
+            families.setdefault(label, []).append(_dd2_enemy_page(row.get("payload") or {}))
+    return families
+
+
+def _dd2_enrich_enemy_entity(entity):
+    if not entity or entity.get("entity_type") not in {"enemy", "boss"}:
+        return entity
+    _release, rows = _active_entity_rows((entity["entity_type"],))
+    family = _dd2_enemy_family_index(rows).get(
+        str(entity.get("label") or entity.get("canonical_label") or "").strip().casefold(),
+        [],
+    )
+    entity["enemy_page"] = _dd2_merge_enemy_pages(
+        entity.get("enemy_page") or {}, family,
+    )
+    return entity
+
+
 def _dd2_quest_matches_type(payload, value):
     quest_id = _safe_int(payload.get("quest_id"), 0, 0, 999999)
     title = str((payload.get("title") or {}).get("en") or payload.get("description") or "")
@@ -1619,6 +1710,10 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
     release, source_rows = _active_entity_rows((entity_type,))
     if entity_type == "enemy":
         source_rows = _dd2_monster_only_rows(source_rows)
+    enemy_families = (
+        _dd2_enemy_family_index(source_rows)
+        if entity_type in {"enemy", "boss"} else {}
+    )
     groups = _dd2_filter_groups(entity_type)
     allowed = {
         group["key"]: {option["value"] for option in group["options"]}
@@ -1704,6 +1799,11 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
                 "is_concealed": False, "label": row["canonical_label"],
             })
         value = present_dd2_entity(value, reveal=True)
+        if entity_type in {"enemy", "boss"}:
+            value["enemy_page"] = _dd2_merge_enemy_pages(
+                value.get("enemy_page") or {},
+                enemy_families.get(str(value.get("label") or "").casefold(), []),
+            )
         if entity_type == "quest":
             predecessors = (value.get("payload") or {}).get("predecessor_refs") or []
             value["quest_prerequisites"] = [
@@ -1883,6 +1983,8 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
                 "entity_type": "boss",
                 "route_key": boss_record["route_key"],
             })
+    if adapter.game_id == GAME_ID and entity_type in {"enemy", "boss"}:
+        _dd2_enrich_enemy_entity(entity)
     if (
         adapter.game_id == GAME_ID
         and entity_type == "quest"
@@ -2318,6 +2420,7 @@ def dd2_matchup(request, route_key):
         entity_type = "boss"
     if not enemy:
         raise Http404("Enemy or boss not found")
+    _dd2_enrich_enemy_entity(enemy)
     saved_builds = _dd2_saved_builds(request)
     requested_build_id = _safe_int(
         request.GET.get("build"), 0, 1, 2 ** 63 - 1,
@@ -2327,6 +2430,10 @@ def dd2_matchup(request, route_key):
         if requested_build_id in {int(row["id"]) for row in saved_builds}
         else None
     )
+    fight = enemy.get("enemy_page") or {}
+    best_damage = list(fight.get("weaknesses") or [])
+    resistant_damage = list(fight.get("resistances") or [])
+    statuses = list(fight.get("statuses") or [])
     return render(request, "questlog_web/dd2_matchup.html", {
         "web_user": request.web_user,
         "active_page": "soulslike_database",
@@ -2336,6 +2443,17 @@ def dd2_matchup(request, route_key):
         "enemy_entity_type": entity_type,
         "saved_builds": saved_builds,
         "selected_build_id": selected_build_id,
+        "fight": fight,
+        "best_damage_label": ", ".join(best_damage) if best_damage else "No listed elemental weakness",
+        "resistant_damage_label": ", ".join(resistant_damage) if resistant_damage else "No listed elemental resistance",
+        "status_rows": statuses,
+        "builder_url": f"{reverse('questlog_web_soulslike_builder')}?game={GAME_ID}",
+        "bosses_url": reverse(
+            "questlog_web_wiki_entity_index", kwargs={
+                "game_slug": DD2_ADAPTER.route_slug,
+                "entity_type": "boss" if entity_type == "boss" else "enemy",
+            },
+        ),
         "wiki_theme": THEME_TOKENS,
     })
 

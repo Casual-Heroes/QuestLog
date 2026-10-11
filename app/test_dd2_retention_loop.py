@@ -19,6 +19,7 @@ from app.questlog_web.views_game_wiki import (
     _dd2_filter_groups, _dd2_filter_matches, _dd2_icon_candidates,
     _dd2_location_page, _dd2_quest_matches_type,
     _dd2_boss_for_enemy, _dd2_monster_only_rows,
+    _dd2_merge_enemy_pages,
     _dd2_present_enhancement_steps,
     game_wiki_entity_detail, game_wiki_entity_index,
     game_wiki_home,
@@ -70,6 +71,46 @@ class DD2RetentionContractTests(SimpleTestCase):
         }]})
 
         self.assertEqual(page["regions"], [{"label": "Head", "hp": 185000}])
+
+    def test_enemy_variants_share_known_habitats_and_elemental_traits(self):
+        merged = _dd2_merge_enemy_pages(
+            {
+                "hp": 1200, "physical_defense": 80,
+                "weaknesses": [], "resistances": [], "locations": [],
+                "statuses": [{"name": "Burning", "threshold": 500}],
+            },
+            [{
+                "hp": 9000, "physical_defense": 400,
+                "weaknesses": ["Lightning"], "resistances": ["Fire"],
+                "locations": ["Headwater Cavern"],
+                "statuses": [{"name": "Burning", "threshold": 300}],
+                "elemental_matchups": [
+                    {"name": "Lightning", "result": "weak"},
+                    {"name": "Fire", "result": "resists"},
+                ],
+            }],
+        )
+
+        self.assertEqual(merged["hp"], 1200)
+        self.assertEqual(merged["physical_defense"], 80)
+        self.assertEqual(merged["locations"], ["Headwater Cavern"])
+        self.assertEqual(merged["weaknesses"], ["Lightning"])
+        self.assertEqual(merged["resistances"], ["Fire"])
+        self.assertEqual(
+            merged["easiest_status"], {"name": "Burning", "threshold": 300},
+        )
+
+    def test_matchup_uses_full_boss_match_layout(self):
+        template = (Path(__file__).parent / "questlog_web" / "templates" /
+                    "questlog_web" / "dd2_matchup.html").read_text()
+
+        self.assertIn("Fight summary", template)
+        self.assertIn("Where damage gets through", template)
+        self.assertIn("What can proc", template)
+        self.assertIn("Compare your build", template)
+        self.assertIn("Known locations", template)
+        self.assertIn("fight.combat_modes", template)
+        self.assertNotIn('value="hard">Hard mode', template)
 
     @patch("app.questlog_web.views_game_wiki._dd2_retention_context", return_value={})
     @patch("app.questlog_web.views_game_wiki.active_release", return_value=None)
