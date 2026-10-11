@@ -24,7 +24,7 @@ from app.questlog_web.views_game_wiki import (
     _dd2_enrich_shop,
     _dd2_schedule_location, _dd2_schedule_location_indexes,
     _dd2_boss_for_enemy, _dd2_monster_only_rows,
-    _dd2_select_boss_variant,
+    _dd2_select_boss_variant, _dd2_enrich_matchup_links,
     _dd2_collapse_named_encounters, _dd2_merge_enemy_pages,
     _dd2_collapse_public_catalog_entries,
     _dd2_enemy_category, _dd2_enemy_has_public_facts,
@@ -117,6 +117,28 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertEqual(len(fight["variant_options"]), 1)
         self.assertEqual(fight["hp"], 150000)
         self.assertEqual(fight["locations"], ["Mordria Temple"])
+
+    def test_audited_boss_without_drop_table_keeps_quest_reward_context(self):
+        page = _dd2_enemy_page({
+            "combat_modes": [{
+                "mode": "normal", "vitality": {"hp": 150000},
+                "combat_stats": {"defense": 1000},
+            }],
+            "matchup_readiness": {"drop_coverage_audited": True},
+            "acquisition": {
+                "coverage_complete": True,
+                "drop_table_status": (
+                    "verified_no_direct_enemy_drop_table_record"
+                ),
+                "drops": [],
+            },
+        })
+
+        self.assertTrue(page["drop_scope_audited"])
+        self.assertIn(
+            "Related quest and event rewards",
+            page["drop_availability"]["display"],
+        )
 
     def test_boss_identities_are_excluded_from_monsters(self):
         boss = {
@@ -317,10 +339,12 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("How hard each status is to inflict", template)
         self.assertIn("Effects triggered by a condition", template)
         self.assertIn("Weaknesses and resistances", template)
-        self.assertIn("Where to find it and what it drops", template)
+        self.assertIn("Where to find it and what you earn", template)
         self.assertIn("Selected variant locations", template)
         self.assertIn("Locations by variant", template)
         self.assertIn("No confirmed map placement", template)
+        self.assertIn("Open location guide", template)
+        self.assertIn("Quest and event rewards", template)
         self.assertIn("Test damage after defense", template)
         self.assertIn("align-items:start", template)
         self.assertIn("fight.combat_modes", template)
@@ -1082,6 +1106,16 @@ class DD2RetentionContractTests(SimpleTestCase):
                     }]},
                 },
             },
+            {
+                "stable_id": "dd2:enemy_family:goblin",
+                "entity_type": "enemy", "canonical_label": "Goblin",
+                "safe_label": "Goblin", "route_key": "c" * 24,
+                "spoiler_hidden": False,
+                "payload": {"locations": [{
+                    "name": "Test Cavern",
+                    "variant_entity_ids": ["dd2:enemy:1"],
+                }]},
+            },
         ])
         decorate_entities.side_effect = lambda rows, _adapter: [
             row.update({"url": f"/{row['route_key']}/"}) or row for row in rows
@@ -1100,6 +1134,52 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertEqual(revealed["markers"][0]["coordinates"], "X 10.2, Y 20.0, Z -30.5")
         self.assertEqual(revealed["monsters"][0]["label"], "Goblin")
         self.assertEqual(revealed["loot"][0]["name"], "Goblin Horn")
+
+    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    def test_matchup_links_locations_and_related_quest_rewards(self, active_rows):
+        active_rows.return_value = ({"id": 1}, [{
+            "stable_id": "dd2:local_area:274", "entity_type": "location",
+            "canonical_label": "Runne's Apothecary", "route_key": "a" * 24,
+        }, {
+            "stable_id": "dd2:quest:40070", "entity_type": "quest",
+            "canonical_label": "Where There's a Will, There's a Way",
+            "route_key": "b" * 24,
+            "payload": {
+                "log_entries": [{
+                    "key": "Mes_qu040070_log_task_010",
+                    "en": "Defeat Willan Barbatos, the demon with the heart.",
+                }],
+                "reward_refs": ["dd2:quest_reward:1721774008"],
+            },
+        }, {
+            "stable_id": "dd2:quest_reward:1721774008",
+            "entity_type": "quest_reward", "canonical_label": "Quest rewards",
+            "route_key": "c" * 24,
+            "payload": {"quest_reward": {
+                "experience": {"integer_value": 220000},
+                "gold": {"integer_value": 35000},
+                "rift_crystals": {"integer_value": 3000},
+            }},
+        }])
+        fight = {"locations": ["Runne's Apothecary"]}
+
+        _dd2_enrich_matchup_links(
+            {"label": "Barbatos"}, fight, "boss",
+        )
+
+        self.assertIn("/location/", fight["location_details"][0]["url"])
+        self.assertEqual(fight["quest_rewards"], [{
+            "quest": "Where There's a Will, There's a Way",
+            "quest_url": (
+                "/soulslike/database/dragons-dogma-2/quest/"
+                f"{'b' * 24}/"
+            ),
+            "reward_url": (
+                "/soulslike/database/dragons-dogma-2/quest_reward/"
+                f"{'c' * 24}/"
+            ),
+            "summary": "220,000 XP · 35,000 gold · 3,000 RC",
+        }])
 
     @patch("app.questlog_web.views_game_wiki._decorate_entities")
     @patch("app.questlog_web.views_game_wiki._active_entity_rows")

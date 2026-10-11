@@ -839,7 +839,12 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
                 continue
             marker_rows.append(present_dd2_entity(dict(row), reveal=True))
             continue
-        areas = (row_payload.get("locations") or {}).get("player_facing_areas") or []
+        row_locations = row_payload.get("locations") or {}
+        areas = (
+            row_locations
+            if isinstance(row_locations, list)
+            else row_locations.get("player_facing_areas") or []
+        )
         in_location = any(
             isinstance(area, dict)
             and str(area.get("name") or "").strip().casefold() == location_key
@@ -1987,6 +1992,77 @@ def _dd2_select_boss_variant(entity, boss_rows, requested_variant=""):
     })
     selected_entity["enemy_page"] = selected_fight
     return selected_entity, selected_fight
+
+
+def _dd2_enrich_matchup_links(enemy, fight, entity_type):
+    """Link encounter places and expose rewards already tied to boss quests."""
+    source_types = ["location"]
+    if entity_type == "boss":
+        source_types.extend(("quest", "quest_reward"))
+    _release, rows = _active_entity_rows(tuple(source_types))
+    locations = {
+        str(row.get("canonical_label") or "").strip().casefold(): row
+        for row in rows if row.get("entity_type") == "location"
+    }
+    current_details = fight.get("location_details") or [
+        {"name": name} for name in fight.get("locations") or []
+    ]
+    fight["location_details"] = [{
+        **detail,
+        "url": _entity_url(target, DD2_ADAPTER) if target else "",
+    } for detail in current_details for target in [
+        locations.get(str(detail.get("name") or "").strip().casefold())
+    ]]
+    if entity_type != "boss":
+        return fight
+
+    boss_name = str(enemy.get("label") or "").strip()
+    if not boss_name:
+        return fight
+    boss_pattern = re.compile(rf"\b{re.escape(boss_name)}\b", re.IGNORECASE)
+    reward_by_id = {
+        row["stable_id"]: row for row in rows
+        if row.get("entity_type") == "quest_reward"
+    }
+    quest_rewards = []
+    for quest in rows:
+        if quest.get("entity_type") != "quest":
+            continue
+        payload = quest.get("payload") or {}
+        objective_match = any(
+            "_task_" in str(entry.get("key") or "")
+            and boss_pattern.search(str(entry.get("en") or ""))
+            and re.search(
+                r"\b(defeat|fell|slay|vanquish)\b",
+                str(entry.get("en") or ""), re.I,
+            )
+            for entry in payload.get("log_entries") or []
+        )
+        if not objective_match:
+            continue
+        for reward_ref in payload.get("reward_refs") or []:
+            reward_row = reward_by_id.get(reward_ref)
+            if not reward_row:
+                continue
+            reward_payload = reward_row.get("payload") or {}
+            reward = reward_payload.get("quest_reward") or reward_payload
+            facts = []
+            for field, label in (
+                ("experience", "XP"), ("discipline", "Dcp"),
+                ("gold", "gold"), ("rift_crystals", "RC"),
+            ):
+                amount = _dd2_integer(reward.get(field))
+                if amount:
+                    facts.append(f"{amount:,} {label}")
+            if facts:
+                quest_rewards.append({
+                    "quest": quest.get("canonical_label"),
+                    "quest_url": _entity_url(quest, DD2_ADAPTER),
+                    "reward_url": _entity_url(reward_row, DD2_ADAPTER),
+                    "summary": " · ".join(facts),
+                })
+    fight["quest_rewards"] = quest_rewards
+    return fight
 
 
 def _dd2_quest_matches_type(payload, value):
@@ -3280,6 +3356,7 @@ def _render_dd2_matchup_page(request, release, enemy, entity_type):
             )
             enemy["enemy_page"] = _dd2_enemy_page(selected_payload)
             fight = enemy["enemy_page"]
+    _dd2_enrich_matchup_links(enemy, fight, entity_type)
     _remember_recent_record(request, GAME_ID, canonical_route_key)
     saved_builds = _dd2_saved_builds(request)
     requested_build_id = _safe_int(

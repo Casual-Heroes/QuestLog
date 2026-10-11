@@ -312,6 +312,20 @@ def _dd2_enemy_page(payload):
             "label": "Hard Mode" if mode == "hardmode" else mode.replace("_", " ").title(),
         })
     readiness = payload.get("matchup_readiness") or payload.get("readiness") or {}
+    acquisition = payload.get("acquisition") or {}
+    drop_availability = payload.get("drop_availability") or {}
+    if (
+        not drop_availability
+        and acquisition.get("drop_table_status")
+        == "verified_no_direct_enemy_drop_table_record"
+    ):
+        drop_availability = {
+            "status": acquisition["drop_table_status"],
+            "display": (
+                "No direct enemy drop table is attached to this encounter. "
+                "Related quest and event rewards are shown below."
+            ),
+        }
     health_summary = payload.get("health_summary") or {}
     selected_variant_id = (
         payload.get("selected_variant_id")
@@ -372,8 +386,12 @@ def _dd2_enemy_page(payload):
         "selected_variant_label": payload.get("selected_variant_label"),
         "exact_variant_selected": exact_variant_selected,
         "status_scope_audited": bool(readiness.get("status_scope_audited")),
-        "drop_scope_audited": bool(readiness.get("drop_scope_audited")),
-        "drop_availability": payload.get("drop_availability") or {},
+        "drop_scope_audited": bool(
+            readiness.get("drop_scope_audited")
+            or readiness.get("drop_coverage_audited")
+            or acquisition.get("coverage_complete")
+        ),
+        "drop_availability": drop_availability,
     }
 
 
