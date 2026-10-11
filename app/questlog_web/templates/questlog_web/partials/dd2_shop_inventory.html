@@ -1,8 +1,8 @@
-<section class="ddw-panel" aria-labelledby="shop-stock-{{ shop.route_key|default:forloop.counter }}">
+<section class="ddw-panel" aria-labelledby="shop-stock-{{ shop.route_key|default:'merchant' }}">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
       <p class="text-[10px] font-black uppercase tracking-[.18em] text-[#C8A85A]">Shop</p>
-      <h2 id="shop-stock-{{ shop.route_key|default:forloop.counter }}" class="mt-1 text-2xl font-black text-white">{{ shop.shop_label|default:shop.label }}</h2>
+      <h2 id="shop-stock-{{ shop.route_key|default:'merchant' }}" class="mt-1 text-2xl font-black text-white">{{ shop.shop_label|default:shop.label }}</h2>
       <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#b8ae90]">
         {% if shop.operators %}<span>Run by {% for operator in shop.operators %}<a class="ddw-focus font-bold text-[#ead48e] hover:underline" href="{{ operator.url }}">{{ operator.label }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
         {% if shop.location_url %}<a class="ddw-focus font-bold text-[#ead48e] hover:underline" href="{{ shop.location_url }}"><i class="fas fa-location-dot mr-1" aria-hidden="true"></i>{{ shop.location_label }}</a>{% endif %}

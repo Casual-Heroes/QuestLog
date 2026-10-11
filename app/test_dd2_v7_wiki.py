@@ -244,6 +244,21 @@ class DD2V7AuthorityTests(SimpleTestCase):
 
 
 class DD2WikiContractTests(SimpleTestCase):
+    def test_shop_inventory_partial_renders_outside_a_loop(self):
+        rendered = get_template(
+            "questlog_web/partials/dd2_shop_inventory.html"
+        ).render({
+            "shop": {
+                "route_key": "585ae4171ddfaaef87599259",
+                "label": "Awaran",
+                "merchant": {"visible_inventory": [], "more_inventory": []},
+            },
+        })
+
+        self.assertIn(
+            'id="shop-stock-585ae4171ddfaaef87599259"', rendered,
+        )
+
     def test_matchup_api_selects_an_exact_family_variant(self):
         db = MagicMock()
         db.execute.return_value.mappings.return_value.first.return_value = {
