@@ -300,6 +300,39 @@ def _dd2_integer(value):
     return value if isinstance(value, int) else 0
 
 
+def _dd2_schedule_location_indexes(rows):
+    """Index public place names by the symbols used in NPC schedules."""
+    local_areas = {}
+    ai_areas = {}
+    for row in rows:
+        label = _public_text(row.get("canonical_label"))
+        if not label:
+            continue
+        payload = row.get("payload") or {}
+        if row.get("entity_type") == "location":
+            symbol = str((payload.get("name") or {}).get("key") or "").strip()
+            if symbol and symbol != "None":
+                local_areas[symbol] = row
+        elif row.get("entity_type") == "area":
+            symbol = str(payload.get("message_key") or "").strip()
+            if symbol and symbol != "None":
+                ai_areas[symbol] = row
+    return {"local_areas": local_areas, "ai_areas": ai_areas}
+
+
+def _dd2_schedule_location(schedule, indexes):
+    """Resolve the most specific named place available for a schedule row."""
+    local_symbol = str(schedule.get("local_area_symbol") or "").strip()
+    if local_symbol and local_symbol != "None":
+        location = indexes["local_areas"].get(local_symbol)
+        if location:
+            return location
+    ai_symbol = str(schedule.get("ai_area_symbol") or "").strip()
+    if ai_symbol and ai_symbol != "None":
+        return indexes["ai_areas"].get(ai_symbol)
+    return None
+
+
 def _dd2_enrich_detail_relationships(entity, relations):
     """Replace opaque reward/schedule identifiers with player-facing facts."""
     relevant = entity.get("entity_type") in {
@@ -308,9 +341,10 @@ def _dd2_enrich_detail_relationships(entity, relations):
     if not relevant:
         return
     _release, reference_rows = _active_entity_rows((
-        "quest", "item", "weapon", "armor", "ring", "location",
+        "quest", "item", "weapon", "armor", "ring", "location", "area",
     ))
     references = {row["stable_id"]: row for row in reference_rows}
+    schedule_location_indexes = _dd2_schedule_location_indexes(reference_rows)
 
     reward_rows = [row for row in relations if row.get("entity_type") == "quest_reward"]
     if entity.get("entity_type") == "quest_reward":
@@ -369,11 +403,12 @@ def _dd2_enrich_detail_relationships(entity, relations):
             schedule = row.get("schedule") or (row.get("payload") or {}).get("schedule") or {}
             start = _safe_int(schedule.get("start_hour"), 0, 0, 24)
             end = _safe_int(schedule.get("end_hour"), 24, 0, 24)
-            location_ref = ""
-            if schedule.get("local_area_id") is not None:
-                location_ref = f"dd2:local_area:{schedule['local_area_id']}"
-            location = references.get(location_ref) or {}
-            place = _public_text(location.get("canonical_label")) or "Location not named in the data"
+            location = _dd2_schedule_location(
+                schedule, schedule_location_indexes,
+            )
+            if not location:
+                continue
+            place = _public_text(location.get("canonical_label"))
             key = (start, end, place.casefold())
             if key in seen:
                 continue
@@ -1782,7 +1817,10 @@ def _dd2_filter_matches(entity_type, payload, selected):
             if has_predecessor != (value == "follow_up"):
                 return False
         elif entity_type == "npc" and key == "schedule":
-            available = payload.get("schedule_join_status") == "resolved"
+            available = payload.get(
+                "_resolved_schedule_available",
+                payload.get("schedule_join_status") == "resolved",
+            )
             if available != (value == "available"):
                 return False
         elif entity_type == "enemy" and key == "encounter":
@@ -2045,12 +2083,9 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
     location_index = {}
     if entity_type == "npc":
         _schedule_release, schedule_sources = _active_entity_rows((
-            "npc_schedule", "location",
+            "npc_schedule", "location", "area",
         ))
-        location_index = {
-            row["stable_id"]: row for row in schedule_sources
-            if row.get("entity_type") == "location"
-        }
+        location_index = _dd2_schedule_location_indexes(schedule_sources)
         for schedule_row in schedule_sources:
             if schedule_row.get("entity_type") != "npc_schedule":
                 continue
@@ -2097,6 +2132,15 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
             continue
         if filters_active and hidden:
             continue
+        if entity_type == "npc":
+            payload = dict(payload)
+            payload["_resolved_schedule_available"] = any(
+                _dd2_schedule_location(
+                    (schedule_row.get("payload") or {}).get("schedule") or {},
+                    location_index,
+                )
+                for schedule_row in npc_schedule_map.get(row["stable_id"], [])
+            )
         if not hidden and not _dd2_filter_matches(entity_type, payload, selected):
             continue
         value = dict(row)
@@ -2123,12 +2167,10 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
                 schedule = (schedule_row.get("payload") or {}).get("schedule") or {}
                 start_hour = _safe_int(schedule.get("start_hour"), 0, 0, 24)
                 end_hour = _safe_int(schedule.get("end_hour"), 24, 0, 24)
-                location_ref = (
-                    f"dd2:local_area:{schedule['local_area_id']}"
-                    if schedule.get("local_area_id") is not None else ""
-                )
-                location = location_index.get(location_ref) or {}
-                place = _public_text(location.get("canonical_label")) or "Location not named"
+                location = _dd2_schedule_location(schedule, location_index)
+                if not location:
+                    continue
+                place = _public_text(location.get("canonical_label"))
                 time_label = (
                     "All day" if start_hour == 0 and end_hour in {0, 24}
                     else f"{start_hour:02d}:00–{end_hour:02d}:00"

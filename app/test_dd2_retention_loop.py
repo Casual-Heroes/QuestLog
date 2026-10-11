@@ -19,6 +19,7 @@ from app.questlog_web.views_game_wiki import (
     _dd2_filter_groups, _dd2_filter_matches, _dd2_icon_candidates,
     _dd2_location_page, _dd2_quest_matches_type,
     _dd2_enrich_detail_relationships, _player_relation_sections,
+    _dd2_schedule_location, _dd2_schedule_location_indexes,
     _dd2_boss_for_enemy, _dd2_monster_only_rows,
     _dd2_collapse_named_encounters, _dd2_merge_enemy_pages,
     _decorate_entities,
@@ -126,9 +127,9 @@ class DD2RetentionContractTests(SimpleTestCase):
 
         self.assertIn('id="ddm-title"', template)
         self.assertIn("Fight summary", template)
-        self.assertIn("Status buildup thresholds", template)
-        self.assertIn("Condition-based states", template)
-        self.assertIn("Elemental choices", template)
+        self.assertIn("How hard each status is to inflict", template)
+        self.assertIn("Effects triggered by a condition", template)
+        self.assertIn("Weaknesses and resistances", template)
         self.assertIn("Where to find it and what it drops", template)
         self.assertIn("Test damage after defense", template)
         self.assertIn("align-items:start", template)
@@ -893,10 +894,59 @@ class DD2RetentionContractTests(SimpleTestCase):
             / "questlog_web/templates/questlog_web/dd2_database_index.html"
         ).read_text(encoding="utf-8")
         self.assertNotIn(">Apply filters<", template)
-        self.assertIn('onchange="this.form.submit()"', template)
+        self.assertNotIn("onchange=", template)
+        self.assertIn("data-dd2-auto-submit", template)
+        self.assertIn("control.form?.requestSubmit()", template)
         armor_filters = {row["key"] for row in _dd2_filter_groups("armor")}
         self.assertEqual(armor_filters, {"slot", "vocation"})
         self.assertIn("does not provide a verified light, medium, or heavy", template)
+
+    def test_npc_schedule_uses_symbols_and_omits_unresolved_places(self):
+        stardrop = {
+            "stable_id": "dd2:local_area:160", "entity_type": "location",
+            "canonical_label": "The Stardrop Inn",
+            "payload": {"name": {"key": "Situation_TWN01_01_0002"}},
+        }
+        cavern = {
+            "stable_id": "dd2:area:189", "entity_type": "area",
+            "canonical_label": "Headwater Cavern",
+            "payload": {"message_key": "AIArea_0189"},
+        }
+        indexes = _dd2_schedule_location_indexes([stardrop, cavern])
+
+        self.assertIs(
+            _dd2_schedule_location({
+                "local_area_id": 0,
+                "local_area_symbol": "Situation_TWN01_01_0002",
+                "ai_area_symbol": "AIArea_0189",
+            }, indexes),
+            stardrop,
+        )
+        self.assertIs(
+            _dd2_schedule_location({
+                "local_area_symbol": "None",
+                "ai_area_symbol": "AIArea_0189",
+            }, indexes),
+            cavern,
+        )
+        self.assertIsNone(_dd2_schedule_location({
+            "local_area_symbol": "Situation_UNKNOWN",
+            "ai_area_symbol": "AIArea_UNKNOWN",
+        }, indexes))
+
+    def test_enemy_locations_include_quest_and_dynamic_routes(self):
+        page = _dd2_enemy_page({"combat_modes": [{
+            "mode": "normal", "combat_stats": {"defense": 10},
+        }], "locations": {
+            "quest_locations": [{"name": "Niflhel Depth"}],
+            "dynamic_encounter": {
+                "player_facing_route": "Rancor Vortexes",
+            },
+        }})
+
+        self.assertEqual(
+            page["locations"], ["Niflhel Depth", "Rancor Vortexes"],
+        )
 
     def test_matchup_separates_reactions_from_buildup_ranking(self):
         page = _dd2_enemy_page({"combat_modes": [{

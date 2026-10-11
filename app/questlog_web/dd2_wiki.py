@@ -211,6 +211,19 @@ def _dd2_enemy_page(payload):
         if name and name.casefold() not in seen_areas:
             seen_areas.add(name.casefold())
             areas.append(name)
+    for row in locations_data.get("quest_locations") or []:
+        name = _public_text(row.get("name"))
+        if name and name.casefold() not in seen_areas:
+            seen_areas.add(name.casefold())
+            areas.append(name)
+    dynamic_route = _public_text(
+        (locations_data.get("dynamic_encounter") or {}).get(
+            "player_facing_route"
+        )
+    )
+    if dynamic_route and dynamic_route.casefold() not in seen_areas:
+        seen_areas.add(dynamic_route.casefold())
+        areas.append(dynamic_route)
 
     drop_map = {}
     for row in (payload.get("acquisition") or {}).get("drops") or []:
