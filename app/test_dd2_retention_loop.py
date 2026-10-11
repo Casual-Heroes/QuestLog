@@ -61,6 +61,9 @@ class DD2RetentionContractTests(SimpleTestCase):
             "Obelisk of Benediction",
         )
         self.assertEqual(_public_text("Map_Marker"), "")
+        self.assertEqual(_public_text("?"), "")
+        self.assertEqual(_public_text("? schedule"), "")
+        self.assertEqual(_public_text("\uff1f"), "")
         self.assertEqual(
             _clean_public_content({
                 "name": {"en": "<REF job03_skill_01_lv2>"},
@@ -80,6 +83,21 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertFalse(entity["is_public_displayable"])
         self.assertEqual(entity["label"], "Skill record")
         self.assertEqual(entity["description"], "")
+
+        unresolved_npc = present_dd2_entity({
+            "entity_type": "npc",
+            "canonical_label": "",
+            "label": "?",
+            "payload": {},
+        }, reveal=False)
+        unresolved_schedule = present_dd2_entity({
+            "entity_type": "npc_schedule",
+            "canonical_label": "? schedule",
+            "label": "? schedule",
+            "payload": {},
+        }, reveal=True)
+        self.assertFalse(unresolved_npc["is_public_displayable"])
+        self.assertFalse(unresolved_schedule["is_public_displayable"])
 
     def test_database_filters_cover_every_primary_category(self):
         for entity_type in (

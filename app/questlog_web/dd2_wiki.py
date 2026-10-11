@@ -53,6 +53,9 @@ _INTERNAL_TEXT_KEY_RE = re.compile(
     re.IGNORECASE,
 )
 _INTERNAL_LABELS = {"map_marker"}
+_UNRESOLVED_LABEL_RE = re.compile(
+    r"^[?\uff1f]+(?:\s+schedule)?$", re.IGNORECASE,
+)
 
 
 def _public_text(value):
@@ -71,6 +74,8 @@ def _public_text(value):
     if _INTERNAL_TEXT_KEY_RE.fullmatch(text_value):
         return ""
     if text_value.casefold() in _INTERNAL_LABELS:
+        return ""
+    if _UNRESOLVED_LABEL_RE.fullmatch(text_value):
         return ""
     return text_value
 
@@ -217,6 +222,8 @@ def _dd2_enemy_page(payload):
 
 def present_dd2_entity(value, reveal=False):
     entity_type = value.get("entity_type")
+    source_label = value.get("canonical_label") or value.get("label")
+    source_is_public_displayable = bool(_public_text(source_label))
     if entity_type in {"enemy", "boss", "npc", "quest"} and not reveal:
         value.update({
             "is_concealed": True,
@@ -242,7 +249,9 @@ def present_dd2_entity(value, reveal=False):
         }.get(entity_type, "Spoiler-protected entry")
     original_label = value.get("label") or value.get("canonical_label")
     public_label = _public_text(original_label)
-    value["is_public_displayable"] = bool(public_label)
+    value["is_public_displayable"] = (
+        source_is_public_displayable and bool(public_label)
+    )
     value["label"] = public_label or (
         f"{str(value.get('entity_type') or 'Database').replace('_', ' ').title()} record"
     )
