@@ -101,7 +101,14 @@ class DD2RetentionContractTests(SimpleTestCase):
                                "combat_stats": {"defense": 300, "magick_defense": 250}},
                     "status": {"mode": "normal", "join_status": "joined"},
                 }],
-                "locations": [], "drops": [],
+                "locations": [{
+                    "name": "Headwater Cavern",
+                    "variant_entity_ids": ["dd2:enemy_variant:cyclops_00"],
+                }, {
+                    "name": "Mt. Alles Tunnel",
+                    "variant_entity_ids": ["dd2:enemy_variant:cyclops_01"],
+                }],
+                "drops": [],
             },
         }
 
@@ -123,6 +130,17 @@ class DD2RetentionContractTests(SimpleTestCase):
             stable_route_key("dd2:enemy_variant:cyclops_02"),
         )
         self.assertTrue(fight["exact_variant_selected"])
+        self.assertEqual(fight["variant_location_rows"], [{
+            "label": "Variant 1", "locations": ["Headwater Cavern"],
+            "selected": False,
+        }, {
+            "label": "Variant 2", "locations": ["Mt. Alles Tunnel"],
+            "selected": False,
+        }, {
+            "label": "Variant 3", "locations": [], "selected": True,
+        }])
+        self.assertEqual(fight["mapped_location_count"], 2)
+        self.assertEqual(fight["unmapped_variant_count"], 1)
 
     def test_boss_identities_are_excluded_from_monsters(self):
         boss = {
@@ -324,6 +342,9 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Effects triggered by a condition", template)
         self.assertIn("Weaknesses and resistances", template)
         self.assertIn("Where to find it and what it drops", template)
+        self.assertIn("Selected variant locations", template)
+        self.assertIn("Locations by variant", template)
+        self.assertIn("No confirmed map placement", template)
         self.assertIn("Test damage after defense", template)
         self.assertIn("align-items:start", template)
         self.assertIn("fight.combat_modes", template)

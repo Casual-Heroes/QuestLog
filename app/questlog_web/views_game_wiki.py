@@ -1973,6 +1973,16 @@ def _dd2_select_boss_variant(
         for fight in [value["fight"]]
         if isinstance(fight.get("hp"), (int, float))
     })
+    variant_location_rows = [{
+        "label": f"Variant {index}",
+        "locations": list(value["fight"].get("locations") or []),
+        "selected": value["variant_id"] == selected["variant_id"],
+    } for index, value in enumerate(variants, 1)]
+    mapped_location_names = {
+        location
+        for value in variant_location_rows
+        for location in value["locations"]
+    }
     selected_fight = dict(selected["fight"])
     selected_fight.update({
         "variant_count": len(variants),
@@ -1991,6 +2001,11 @@ def _dd2_select_boss_variant(
         "health_min": health_values[0] if health_values else None,
         "health_max": health_values[-1] if health_values else None,
         "health_varies": len(health_values) > 1,
+        "variant_location_rows": variant_location_rows,
+        "mapped_location_count": len(mapped_location_names),
+        "unmapped_variant_count": sum(
+            not value["locations"] for value in variant_location_rows
+        ),
     })
     entity["enemy_page"] = selected_fight
     return entity, selected_fight
@@ -2481,11 +2496,16 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
     release, source_rows = _active_entity_rows((entity_type,))
     if entity_type == "enemy":
         source_rows = _dd2_monster_only_rows(source_rows)
+    boss_variant_rows = []
+    boss_family_rows = []
     if entity_type == "boss":
-        # The curated boss records reference enemy variants; use both sources
-        # when assembling listing facts so the list and matchup agree.
-        _release, encounter_rows = _active_entity_rows(("enemy", "boss"))
-        enemy_families = _dd2_enemy_family_index(encounter_rows)
+        # Boss cards summarize a family, while exact placement and combat data
+        # remain attributed to each underlying variant.
+        _release, boss_variant_rows = _active_entity_rows(("boss",))
+        _release, boss_family_rows = _active_entity_rows(
+            ("enemy",), public_only=False,
+        )
+        enemy_families = {}
         source_rows = _dd2_collapse_named_encounters(source_rows)
     elif entity_type == "enemy":
         enemy_families = {}
@@ -2625,7 +2645,23 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
                 summaries.append({"time": time_label, "location": place})
             value["listing_schedules"] = summaries[:3]
         if entity_type in {"enemy", "boss"}:
-            if not (
+            if entity_type == "boss":
+                value, value["enemy_page"] = _dd2_select_boss_variant(
+                    value, boss_variant_rows, boss_family_rows,
+                )
+                variant_locations = value["enemy_page"].get(
+                    "variant_location_rows", [],
+                )
+                if len(variant_locations) > 1:
+                    value["enemy_page"]["locations"] = [
+                        "Varies by variant",
+                        *(
+                            f"{row['label']}: "
+                            f"{', '.join(row['locations']) if row['locations'] else 'No confirmed map placement'}"
+                            for row in variant_locations
+                        ),
+                    ]
+            elif not (
                 entity_type == "enemy"
                 and (value.get("payload") or {}).get("family_id")
             ):
