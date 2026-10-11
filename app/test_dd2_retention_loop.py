@@ -9,7 +9,7 @@ from app.management.commands.ensure_game_wiki import DDL
 from app.questlog_web.dd2_wiki import (
     RELEASE_ID, _clean_public_content, _public_text,
     _dd2_enemy_page, builder_catalog, normalize_build_state,
-    present_dd2_entity,
+    dd2_skill_is_compatible, dd2_skill_is_public, present_dd2_entity,
 )
 from app.questlog_web.game_wiki_player import apply_player_record_action
 from app.questlog_web.game_wiki import stable_route_key
@@ -680,6 +680,91 @@ class DD2RetentionContractTests(SimpleTestCase):
         }, indexes)
 
         self.assertEqual(location, harve)
+
+    def test_warfarer_inherits_non_maister_skills_only(self):
+        fighter_skill = {
+            "name": {"en": "Burst Strike"}, "skill_family": "custom",
+            "vocation_refs": [{"entity_id": "dd2:vocation:1"}],
+        }
+        fighter_maister = {
+            "name": {"en": "Riotous Fury"}, "skill_family": "custom",
+            "vocation_refs": [{"entity_id": "dd2:vocation:1"}],
+        }
+        rearmament = {
+            "name": {"en": "Rearmament"}, "skill_family": "custom",
+            "vocation_refs": [{"entity_id": "dd2:vocation:10"}],
+        }
+
+        self.assertTrue(dd2_skill_is_compatible(fighter_skill, 10))
+        self.assertFalse(dd2_skill_is_compatible(fighter_maister, 10))
+        self.assertTrue(dd2_skill_is_compatible(rearmament, 10))
+        self.assertTrue(dd2_skill_is_compatible(fighter_maister, 1))
+        self.assertTrue(_dd2_filter_matches(
+            "skill", fighter_skill, {"vocation": "10"}, "Burst Strike",
+        ))
+        self.assertFalse(_dd2_filter_matches(
+            "skill", fighter_maister, {"vocation": "10"}, "Riotous Fury",
+        ))
+        self.assertFalse(dd2_skill_is_public({
+            "name": {"en": "True Precision"},
+        }))
+
+    def test_builder_deduplicates_and_marks_warfarer_skill_pool(self):
+        def skill(stable_id, name, job_id, rank=1):
+            return {
+                "stable_id": stable_id, "route_key": stable_id,
+                "entity_type": "skill", "canonical_label": name,
+                "safe_label": name, "spoiler_hidden": 0,
+                "payload": {
+                    "name": {"en": name}, "skill_family": "custom",
+                    "unlock_rank": rank,
+                    "vocation_refs": [{
+                        "entity_id": f"dd2:vocation:{job_id}",
+                    }],
+                },
+            }
+
+        rows = [
+            skill("burst-one", "Burst Strike", 1),
+            skill("burst-two", "Burst Strike", 1, 2),
+            skill("riotous", "Riotous Fury", 1, 9),
+            skill("rearmament", "Rearmament", 10, 9),
+            skill("rejected", "True Precision", 1),
+        ]
+        with patch(
+            "app.questlog_web.dd2_wiki._active_entity_rows",
+            return_value=({
+                "release_id": RELEASE_ID, "steam_build_id": 25290080,
+            }, rows),
+        ):
+            catalog = builder_catalog(reveal=True)
+
+        self.assertEqual(
+            [row["name"] for row in catalog["skills"]],
+            ["Burst Strike", "Rearmament", "Riotous Fury"],
+        )
+        by_name = {row["name"]: row for row in catalog["skills"]}
+        self.assertEqual(len(by_name["Burst Strike"]["catalog_ids"]), 2)
+        self.assertTrue(by_name["Burst Strike"]["warfarer_compatible"])
+        self.assertTrue(by_name["Rearmament"]["warfarer_compatible"])
+        self.assertFalse(by_name["Riotous Fury"]["warfarer_compatible"])
+        catalog["vocations"] = [{
+            "id": "dd2:vocation:10", "pawn_eligible": False,
+        }]
+        with patch(
+            "app.questlog_web.dd2_wiki.builder_catalog",
+            return_value=catalog,
+        ):
+            state = normalize_build_state({
+                "vocation_id": "dd2:vocation:10",
+                "skills": ["burst-two", "rearmament"],
+            })
+            with self.assertRaisesRegex(ValueError, "incompatible"):
+                normalize_build_state({
+                    "vocation_id": "dd2:vocation:10",
+                    "skills": ["riotous"],
+                })
+        self.assertEqual(state["skills"], ["burst-one", "rearmament"])
 
     def test_npc_page_requires_a_player_facing_fact(self):
         self.assertFalse(_dd2_npc_page_has_public_facts({
@@ -1675,10 +1760,17 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertNotIn(">Apply filters<", template)
         self.assertNotIn("onchange=", template)
         self.assertIn("data-dd2-auto-submit", template)
+        self.assertIn("Warfarer skill access", template)
         self.assertIn("control.form?.requestSubmit()", template)
         armor_filters = {row["key"] for row in _dd2_filter_groups("armor")}
         self.assertEqual(armor_filters, {"slot", "vocation"})
         self.assertIn("does not provide a verified light, medium, or heavy", template)
+
+        builder_template = (
+            Path(__file__).resolve().parent
+            / "questlog_web/templates/questlog_web/dd2_builder_shared.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn("row.warfarer_compatible", builder_template)
 
     def test_npc_schedule_uses_symbols_and_omits_unresolved_places(self):
         stardrop = {

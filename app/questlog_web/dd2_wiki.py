@@ -48,6 +48,20 @@ THEME_TOKENS = {
 }
 
 
+WARFARER_JOB_ID = 10
+_REJECTED_SKILL_NAMES = frozenset({
+    "blood bond", "cloudburst volley", "explosive escapade",
+    "high benediction", "hindringe whirlpit", "numbing embrace",
+    "rhapsodic rain", "true precision",
+})
+_MAISTER_SKILL_NAMES = frozenset({
+    "arc of might", "blades of the pyre", "celestial paean",
+    "dragon's delusion", "formless feint", "heavenly shot",
+    "maelstrom", "martyr's bolt", "meteoron", "riotous fury",
+    "wild furie",
+})
+
+
 _INTERNAL_REF_RE = re.compile(r"<\s*REF\b[^>]*>", re.IGNORECASE)
 _DISPLAY_ICON_RE = re.compile(r"<\s*ICON\b[^>]*>", re.IGNORECASE)
 _DISPLAY_COLOR_RE = re.compile(r"</?\s*COLOR(?:\s+[^>]*)?>", re.IGNORECASE)
@@ -99,6 +113,40 @@ def _clean_public_content(value):
 
 def _text(value):
     return _public_text(value)
+
+
+def _skill_name(payload, label=""):
+    return _public_text(label or (payload.get("name") or {}).get("en"))
+
+
+def dd2_skill_is_public(payload, label=""):
+    """Exclude authority records explicitly rejected for player display."""
+    return _skill_name(payload, label).casefold() not in _REJECTED_SKILL_NAMES
+
+
+def dd2_skill_is_maister(payload, label=""):
+    """Identify tome-taught Maister skills from the supplied item authority."""
+    return _skill_name(payload, label).casefold() in _MAISTER_SKILL_NAMES
+
+
+def dd2_skill_is_compatible(payload, vocation_id, label=""):
+    """Apply DD2 vocation ownership plus Warfarer's inherited-skill rules."""
+    try:
+        vocation_id = int(vocation_id)
+    except (TypeError, ValueError):
+        return False
+    if not dd2_skill_is_public(payload, label):
+        return False
+    expected = f"dd2:vocation:{vocation_id}"
+    refs = payload.get("vocation_refs") or payload.get("relations") or []
+    if expected in {str(row.get("entity_id")) for row in refs}:
+        return True
+    if vocation_id != WARFARER_JOB_ID:
+        return False
+    return (
+        str(payload.get("skill_family") or "") in {"custom", "core"}
+        and not dd2_skill_is_maister(payload, label)
+    )
 
 
 def _quest_guide(log_entries):
@@ -619,6 +667,11 @@ def builder_catalog(reveal=False):
     }
     for row in rows:
         payload = row["payload"]
+        if (
+            row["entity_type"] == "skill"
+            and not dd2_skill_is_public(payload, row["canonical_label"])
+        ):
+            continue
         hidden = bool(row["spoiler_hidden"]) and not reveal
         # Concealed records stay out of selection controls entirely. A safe
         # label alone is not sufficient here because slot, mask, and stat
@@ -638,6 +691,15 @@ def builder_catalog(reveal=False):
             "unlock_rank": payload.get("unlock_rank"),
             "pawn_eligible": payload.get("pawn_eligible"),
             "vocation_refs": payload.get("vocation_refs") or [],
+            "is_maister_skill": (
+                dd2_skill_is_maister(payload, row["canonical_label"])
+                if row["entity_type"] == "skill" else False
+            ),
+            "warfarer_compatible": (
+                dd2_skill_is_compatible(
+                    payload, WARFARER_JOB_ID, row["canonical_label"],
+                ) if row["entity_type"] == "skill" else False
+            ),
             "enhancement_profile_id": payload.get("enhancement_profile_id"),
             "equipment": payload.get("equipment") or {},
             "combat": {
@@ -733,6 +795,45 @@ def builder_catalog(reveal=False):
             chosen["vocation_mask"] = combined_mask
             unique.append(chosen)
         grouped[group] = sorted(unique, key=lambda item: item["name"].casefold())
+
+    skill_families = {}
+    for row in grouped["skills"]:
+        key = (
+            str(row.get("name") or "").strip().casefold(),
+            str(row.get("skill_family") or ""),
+        )
+        skill_families.setdefault(key, []).append(row)
+    unique_skills = []
+    for variants in skill_families.values():
+        variants.sort(key=lambda item: (
+            int((item.get("unlock_rank") or 999999999) > 20),
+            int(item.get("unlock_rank") or 999999999),
+            str(item.get("id") or ""),
+        ))
+        chosen = dict(variants[0])
+        chosen["catalog_ids"] = [item["id"] for item in variants]
+        refs = []
+        seen_refs = set()
+        for variant in variants:
+            for ref in variant.get("vocation_refs") or []:
+                ref_id = str(ref.get("entity_id") or "")
+                if not ref_id or ref_id in seen_refs:
+                    continue
+                seen_refs.add(ref_id)
+                refs.append(ref)
+        chosen["vocation_refs"] = refs
+        chosen["warfarer_compatible"] = dd2_skill_is_compatible(
+            {
+                "skill_family": chosen.get("skill_family"),
+                "vocation_refs": refs,
+            },
+            WARFARER_JOB_ID,
+            chosen.get("name"),
+        )
+        unique_skills.append(chosen)
+    grouped["skills"] = sorted(
+        unique_skills, key=lambda item: item["name"].casefold(),
+    )
 
     boss_families = {}
     for boss in grouped["bosses"]:
@@ -842,8 +943,7 @@ def normalize_build_state(payload):
             if group != expected_group:
                 raise ValueError(f"One selected {key.replace('_', ' ')} entry is invalid.")
             if expected_group == "skills":
-                refs = {row.get("entity_id") for row in item.get("vocation_refs") or ()}
-                if refs and vocation_id not in refs and job_id != 10:
+                if not dd2_skill_is_compatible(item, job_id, item.get("name")):
                     raise ValueError("One selected skill is incompatible with the vocation.")
             result.append(item["id"])
         return list(dict.fromkeys(result))

@@ -26,7 +26,8 @@ from app.db import get_db_session
 from .dd2_wiki import (
     DD2_ADAPTER, GAME_ID, RELEASE_ID, THEME_TOKENS, _active_entity_rows,
     _dd2_enemy_page, _public_text, select_enemy_family_variant,
-    builder_catalog, present_dd2_entity,
+    builder_catalog, dd2_skill_is_compatible, dd2_skill_is_public,
+    present_dd2_entity,
     normalize_build_state,
 )
 from .dd2_calculations import (
@@ -2327,7 +2328,7 @@ def _dd2_filter_groups(entity_type):
     return groups
 
 
-def _dd2_filter_matches(entity_type, payload, selected):
+def _dd2_filter_matches(entity_type, payload, selected, label=""):
     for key, value in selected.items():
         if not value:
             continue
@@ -2360,9 +2361,7 @@ def _dd2_filter_matches(entity_type, payload, selected):
             if str(payload.get("skill_family") or "") != value:
                 return False
         elif entity_type == "skill" and key == "vocation":
-            expected = f"dd2:vocation:{value}"
-            refs = payload.get("vocation_refs") or payload.get("relations") or []
-            if expected not in {str(row.get("entity_id")) for row in refs}:
+            if not dd2_skill_is_compatible(payload, value, label):
                 return False
         elif entity_type == "quest" and key == "quest_type":
             if not _dd2_quest_matches_type(payload, value):
@@ -2820,6 +2819,11 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
             if hidden and entity_type in {"enemy", "boss"}
             else row["safe_label"] if hidden else row["canonical_label"]
         )
+        if (
+            entity_type == "skill"
+            and not dd2_skill_is_public(payload, label)
+        ):
+            continue
         if query and query.casefold() not in str(label or "").casefold():
             continue
         if filters_active and hidden:
@@ -2833,7 +2837,9 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
                 )
                 for schedule_row in npc_schedule_map.get(row["stable_id"], [])
             )
-        if not hidden and not _dd2_filter_matches(entity_type, payload, selected):
+        if not hidden and not _dd2_filter_matches(
+            entity_type, payload, selected, label,
+        ):
             continue
         value = dict(row)
         if hidden:
@@ -2852,6 +2858,18 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
                 "is_concealed": False, "label": row["canonical_label"],
             })
         value = present_dd2_entity(value, reveal=True)
+        if entity_type == "skill":
+            skill_payload = value.get("payload") or {}
+            rank = _safe_int(
+                skill_payload.get("unlock_rank"), 0, 0, 999999999,
+            )
+            cost = _safe_int(
+                skill_payload.get("unlock_cost_dcp"), 0, 0, 999999999,
+            )
+            value["unlock_rank_display"] = rank if 1 <= rank <= 9 else None
+            value["unlock_cost_display"] = (
+                cost if 0 < cost <= 100000 else None
+            )
         if entity_type == "npc":
             summaries = []
             seen_summaries = set()
@@ -2940,6 +2958,20 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
                 value["quest_guide"]["completion_notes"] = []
         values.append(value)
     values = _dd2_collapse_public_catalog_entries(values, entity_type)
+    if entity_type == "skill" and selected.get("vocation") == "10":
+        vocation_names = dict(_DD2_VOCATION_FILTERS)
+        for value in values:
+            source_ids = {
+                str(ref.get("entity_id") or "").rsplit(":", 1)[-1]
+                for ref in (value.get("payload") or {}).get("vocation_refs") or []
+            }
+            value["skill_source_vocations"] = [
+                vocation_names[source_id]
+                for source_id in sorted(
+                    source_ids, key=lambda source_id: int(source_id)
+                )
+                if source_id in vocation_names
+            ]
     if sort == "quest_order":
         values.sort(key=lambda row: (
             0 if row.get("quest_order_index") else 1,
@@ -2975,6 +3007,14 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
         "next_page_url": page_url(page + 1) if start + limit < len(values) else "",
         "filters_active": filters_active,
         "show_spoiler_control": entity_type == "quest",
+        "listing_note": (
+            "Warfarer has one exclusive weapon skill, Rearmament. This list "
+            "also includes learned weapon and core skills it can use from "
+            "other vocations; Maister skills are excluded, and each skill "
+            "requires its matching weapon."
+            if entity_type == "skill" and selected.get("vocation") == "10"
+            else ""
+        ),
     }
 
 
@@ -3159,11 +3199,40 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
     vocation_page = None
     if adapter.game_id == GAME_ID and entity.get("entity_type") == "vocation":
         vocation_payload = entity.get("payload") or {}
-        related_abilities = [
+        job_id = _safe_int(
+            (vocation_payload.get("game_ids") or {}).get("job_id"),
+            0, 0, 100,
+        )
+        direct_abilities = [
             row for row in relation_groups.get("inverse_belongs_to_vocation", [])
             if not row.get("is_concealed")
             and row.get("entity_type") in {"skill", "augment"}
         ]
+        related_augments = [
+            row for row in direct_abilities
+            if row.get("entity_type") == "augment"
+        ]
+        if job_id == 10:
+            _skill_release, candidate_skills = _active_entity_rows(("skill",))
+            candidate_skills = [
+                row for row in candidate_skills
+                if dd2_skill_is_compatible(
+                    row.get("payload") or {}, job_id,
+                    row.get("canonical_label"),
+                )
+            ]
+            related_skills = _dd2_collapse_public_catalog_entries(
+                _decorate_entities(candidate_skills, adapter), "skill",
+            )
+        else:
+            related_skills = [
+                row for row in direct_abilities
+                if row.get("entity_type") == "skill"
+                and dd2_skill_is_public(
+                    row.get("payload") or {}, row.get("label"),
+                )
+            ]
+        related_abilities = [*related_skills, *related_augments]
         for row in related_abilities:
             payload = row.get("payload") or {}
             rank = _safe_int(payload.get("unlock_rank"), 0, 0, 9999999)
@@ -3174,10 +3243,6 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
             row.get("unlock_rank_display") or 99,
             str(row.get("label") or "").casefold(),
         ))
-        job_id = _safe_int(
-            (vocation_payload.get("game_ids") or {}).get("job_id"),
-            0, 0, 100,
-        )
         vocation_page = {
             "availability": (
                 "Arisen and Pawns"
@@ -3209,6 +3274,12 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
                 row for row in related_abilities
                 if row.get("entity_type") == "augment"
             ],
+            "skill_scope_note": (
+                "Includes Rearmament plus learned non-Maister weapon and "
+                "core skills from the other vocations. Each inherited skill "
+                "requires its matching weapon."
+                if job_id == 10 else ""
+            ),
             "skills_url": (
                 reverse("questlog_web_wiki_entity_index", kwargs={
                     "game_slug": adapter.route_slug, "entity_type": "skill",
