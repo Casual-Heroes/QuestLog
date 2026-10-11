@@ -611,7 +611,7 @@ def game_wiki_home(request, game_slug):
         ),
         "map_url": reverse(
             "questlog_web_wiki_entity_index", kwargs={
-                "game_slug": game_slug, "entity_type": "map_marker",
+                "game_slug": game_slug, "entity_type": "location",
             },
         ),
         "journeys_url": f"{reverse('questlog_web_sl_runs')}?game={adapter.game_id}",
@@ -634,8 +634,8 @@ def game_wiki_home(request, game_slug):
                 "label": "NPCs", "count": section_counts.get("npc", 0),
                 "url": section_map["npc"]["url"], "icon": "fa-user-group",
             }, {
-                "label": "World markers", "count": section_counts.get("map_marker", 0),
-                "url": section_map["map_marker"]["url"], "icon": "fa-map-pin",
+                "label": "Locations", "count": section_counts.get("location", 0),
+                "url": section_map["location"]["url"], "icon": "fa-map-pin",
             },
         ]
         context["hub_focus"] = [
@@ -661,8 +661,8 @@ def game_wiki_home(request, game_slug):
                 "url": section_map["enemy"]["url"], "icon": "fa-dragon",
             }, {
                 "eyebrow": "Find the route", "title": "Locations and discoveries",
-                "copy": "Browse regions, caves, settlements, routes, and exact map markers.",
-                "url": context["map_url"], "icon": "fa-map-location-dot",
+                "copy": "Browse caves, settlements, routes, and the discoveries found there.",
+                "url": section_map["location"]["url"], "icon": "fa-map-location-dot",
             }, {
                 "eyebrow": "Complete the plan", "title": "Merchants and sources",
                 "copy": "Find sellers, stock requirements, restocks, drops, rewards, and materials.",

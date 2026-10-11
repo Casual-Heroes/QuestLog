@@ -1,6 +1,7 @@
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+from django.http import HttpResponse
 from django.test import RequestFactory, SimpleTestCase
 from django.urls import reverse
 
@@ -18,11 +19,38 @@ from app.questlog_web.views_game_wiki import (
     _dd2_location_page, _dd2_quest_matches_type,
     _dd2_present_enhancement_steps,
     game_wiki_entity_detail, game_wiki_entity_index,
+    game_wiki_home,
     game_wiki_spoiler_preference,
 )
 
 
 class DD2RetentionContractTests(SimpleTestCase):
+    @patch("app.questlog_web.views_game_wiki._dd2_retention_context", return_value={})
+    @patch("app.questlog_web.views_game_wiki.active_release", return_value=None)
+    @patch("app.questlog_web.views_game_wiki.render")
+    def test_dd2_home_uses_only_public_location_sections(
+        self, render_view, _active_release, _retention,
+    ):
+        render_view.return_value = HttpResponse("ok")
+        request = RequestFactory().get(
+            "/soulslike/database/dragons-dogma-2/",
+        )
+        request.web_user = False
+        request.session = {}
+
+        response = game_wiki_home(request, "dragons-dogma-2")
+
+        self.assertEqual(response.status_code, 200)
+        context = render_view.call_args.args[2]
+        self.assertEqual(context["hub_stats"][-1]["label"], "Locations")
+        self.assertEqual(
+            context["hub_stats"][-1]["url"],
+            "/soulslike/database/dragons-dogma-2/location/",
+        )
+        self.assertNotIn("map_marker", {
+            section["key"] for section in context["wiki_sections"]
+        })
+
     @patch("app.questlog_web.views_game_wiki._active_entity_rows")
     def test_item_acquisition_routes_are_player_facing_and_deduplicated(
         self, active_rows,
