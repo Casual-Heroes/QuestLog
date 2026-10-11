@@ -1698,7 +1698,7 @@ _DD2_VOCATION_FILTERS = (
     ("1", "Fighter"), ("2", "Archer"), ("3", "Mage"),
     ("4", "Thief"), ("5", "Warrior"), ("6", "Sorcerer"),
     ("7", "Mystic Spearhand"), ("8", "Magick Archer"),
-    ("9", "Trickster"),
+    ("9", "Trickster"), ("10", "Warfarer"),
 )
 
 _DD2_PRIMARY_SPOILER_TYPES = {"quest"}

@@ -760,6 +760,18 @@ class DD2RetentionContractTests(SimpleTestCase):
         )
 
     def test_equipment_and_skill_filters_use_real_catalog_fields(self):
+        skill_filters = {
+            group["key"]: group for group in _dd2_filter_groups("skill")
+        }
+        self.assertIn(
+            {"value": "10", "label": "Warfarer"},
+            skill_filters["vocation"]["options"],
+        )
+        self.assertTrue(_dd2_filter_matches(
+            "skill",
+            {"vocation_refs": [{"entity_id": "dd2:vocation:10"}]},
+            {"vocation": "10"},
+        ))
         self.assertTrue(_dd2_filter_matches(
             "weapon", {"kind": "weapon", "vocation_mask": 2},
             {"subtype": "vocation:1"},
