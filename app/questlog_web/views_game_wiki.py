@@ -1926,6 +1926,105 @@ def _dd2_filter_matches(entity_type, payload, selected):
     return True
 
 
+def _dd2_public_catalog_score(row, entity_type):
+    """Choose the most useful public representative for same-name records."""
+    payload = row.get("payload") or {}
+    if entity_type == "skill":
+        rank = _safe_int(payload.get("unlock_rank"), 999999999, 0, 999999999)
+        cost = _safe_int(payload.get("unlock_cost_dcp"), 999999999, 0, 999999999)
+        # Sentinel unlock values are internal gates, not useful player data.
+        usable_unlock = int(rank <= 20) + int(cost <= 99999)
+        return (
+            usable_unlock,
+            int(bool(row.get("description"))),
+            int(bool(row.get("icon_stable_id"))),
+            -rank,
+            -cost,
+            str(row.get("stable_id") or ""),
+        )
+    combat = row.get("combat") or payload.get("combat") or {}
+    defenses = row.get("defenses") or payload.get("defenses") or {}
+    resistances = row.get("resistances") or payload.get("resistances") or {}
+    numeric_total = sum(
+        float(value)
+        for values in (combat, defenses, resistances)
+        for value in values.values()
+        if isinstance(value, (int, float))
+    )
+    return (
+        int(bool(payload.get("acquisition_edge_ids"))),
+        len(payload.get("acquisition_edge_ids") or []),
+        numeric_total,
+        int(bool(row.get("description"))),
+        int(bool(row.get("icon_stable_id"))),
+        str(row.get("stable_id") or ""),
+    )
+
+
+def _dd2_collapse_public_catalog_entries(rows, entity_type):
+    """Show one entry for each name while retaining merged compatibility data."""
+    if entity_type not in {"weapon", "armor", "ring", "skill"}:
+        return rows
+    grouped = {}
+    order = []
+    for row in rows:
+        label = " ".join(str(row.get("label") or "").split()).casefold()
+        key = label or str(row.get("stable_id") or "")
+        if key not in grouped:
+            grouped[key] = []
+            order.append(key)
+        grouped[key].append(row)
+
+    collapsed = []
+    for key in order:
+        variants = grouped[key]
+        representative = max(
+            variants,
+            key=lambda row: _dd2_public_catalog_score(row, entity_type),
+        )
+        if len(variants) == 1:
+            collapsed.append(representative)
+            continue
+        representative = dict(representative)
+        payload = dict(representative.get("payload") or {})
+        payload["vocation_mask"] = 0
+        acquisition_ids = set()
+        merged_refs = []
+        seen_refs = set()
+        for variant in variants:
+            variant_payload = variant.get("payload") or {}
+            payload["vocation_mask"] |= int(
+                variant_payload.get("vocation_mask") or 0
+            )
+            acquisition_ids.update(
+                str(value)
+                for value in variant_payload.get("acquisition_edge_ids") or []
+                if value
+            )
+            for field in ("vocation_refs", "relations"):
+                for relation in variant_payload.get(field) or []:
+                    relation_key = (
+                        str(relation.get("entity_id") or ""),
+                        str(relation.get("relation") or ""),
+                    )
+                    if relation_key in seen_refs:
+                        continue
+                    seen_refs.add(relation_key)
+                    merged_refs.append(relation)
+        if acquisition_ids:
+            payload["acquisition_edge_ids"] = sorted(acquisition_ids)
+        if merged_refs:
+            payload["vocation_refs"] = merged_refs
+            payload["relations"] = merged_refs
+        representative["payload"] = payload
+        representative["catalog_variant_count"] = len(variants)
+        representative["catalog_variant_ids"] = [
+            row.get("stable_id") for row in variants if row.get("stable_id")
+        ]
+        collapsed.append(representative)
+    return collapsed
+
+
 def _dd2_acquisition_summary(payload, edge, merchant_names):
     """Describe one acquisition route without exposing runtime identifiers."""
     kind = str(payload.get("kind") or "")
@@ -2294,6 +2393,7 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
                 value["quest_outcome_hidden"] = True
                 value["quest_guide"]["completion_notes"] = []
         values.append(value)
+    values = _dd2_collapse_public_catalog_entries(values, entity_type)
     if sort == "quest_order":
         values.sort(key=lambda row: (
             0 if row.get("quest_order_index") else 1,

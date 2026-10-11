@@ -15,6 +15,7 @@ from app.questlog_web.game_wiki_player import apply_player_record_action
 from app.questlog_web.soulslike_games import public_game_label
 from app.questlog_web.views_game_wiki import (
     _dd2_acquisition_summary,
+    _dd2_filtered_entity_page,
     _dd2_item_acquisition_routes,
     _dd2_filter_groups, _dd2_filter_matches, _dd2_icon_candidates,
     _dd2_location_page, _dd2_quest_matches_type,
@@ -22,6 +23,7 @@ from app.questlog_web.views_game_wiki import (
     _dd2_schedule_location, _dd2_schedule_location_indexes,
     _dd2_boss_for_enemy, _dd2_monster_only_rows,
     _dd2_collapse_named_encounters, _dd2_merge_enemy_pages,
+    _dd2_collapse_public_catalog_entries,
     _dd2_enemy_category, _dd2_enemy_has_public_facts,
     _decorate_entities,
     _dd2_present_enhancement_steps,
@@ -595,6 +597,94 @@ class DD2RetentionContractTests(SimpleTestCase):
             },
         } for item_id in (100, 101)])
         self.assertEqual(len(builder_catalog(reveal=True)["armor"]), 1)
+
+    def test_public_equipment_lists_collapse_same_name_internal_variants(self):
+        rows = [{
+            "stable_id": f"dd2:item:{item_id}",
+            "label": "Blades of Rye", "description": "Twinblade.",
+            "icon_stable_id": "dd2:icon:item:13011",
+            "combat": {"physical_attack": attack},
+            "payload": {
+                "vocation_mask": mask,
+                "combat": {"physical_attack": attack},
+                "acquisition_edge_ids": acquisition_ids,
+            },
+        } for item_id, attack, mask, acquisition_ids in (
+            (9708, 710, 128, ["acq:1"]),
+            (9728, 900, 256, ["acq:2"]),
+        )]
+
+        collapsed = _dd2_collapse_public_catalog_entries(rows, "weapon")
+
+        self.assertEqual(len(collapsed), 1)
+        self.assertEqual(collapsed[0]["stable_id"], "dd2:item:9728")
+        self.assertEqual(collapsed[0]["catalog_variant_count"], 2)
+        self.assertEqual(collapsed[0]["payload"]["vocation_mask"], 384)
+        self.assertEqual(
+            collapsed[0]["payload"]["acquisition_edge_ids"],
+            ["acq:1", "acq:2"],
+        )
+
+    def test_public_skill_lists_merge_shared_vocations_by_name(self):
+        rows = [{
+            "stable_id": f"dd2:skill:{vocation}",
+            "label": "Levin", "description": "Calls lightning.",
+            "payload": {
+                "unlock_rank": 1, "unlock_cost_dcp": 150,
+                "vocation_refs": [{
+                    "entity_id": f"dd2:vocation:{vocation}",
+                    "relation": "belongs_to_vocation",
+                }],
+            },
+        } for vocation in (3, 6)]
+
+        collapsed = _dd2_collapse_public_catalog_entries(rows, "skill")
+
+        self.assertEqual(len(collapsed), 1)
+        self.assertEqual(
+            {
+                row["entity_id"]
+                for row in collapsed[0]["payload"]["vocation_refs"]
+            },
+            {"dd2:vocation:3", "dd2:vocation:6"},
+        )
+
+    def test_public_catalog_does_not_merge_different_names(self):
+        rows = [
+            {"stable_id": "one", "label": "Ring of Triumph", "payload": {}},
+            {"stable_id": "two", "label": "Ring of Vehemence", "payload": {}},
+        ]
+        self.assertEqual(
+            _dd2_collapse_public_catalog_entries(rows, "ring"), rows,
+        )
+
+    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    def test_weapon_listing_counts_one_card_per_player_facing_name(
+        self, active_rows,
+    ):
+        active_rows.return_value = ({
+            "steam_build_id": 25290080, "release_id": RELEASE_ID,
+        }, [{
+            "stable_id": f"dd2:item:{item_id}",
+            "route_key": str(item_id), "entity_type": "weapon",
+            "canonical_label": "Anointed Edge", "safe_label": "",
+            "icon_stable_id": None, "spoiler_hidden": 0,
+            "payload": {
+                "kind": "weapon", "vocation_mask": 128,
+                "combat": {"physical_attack": attack},
+            },
+        } for item_id, attack in ((9724, 710), (9725, 790))])
+        request = RequestFactory().get("/weapon/", {
+            "subtype": "vocation:7", "sort": "name_asc",
+        })
+
+        page = _dd2_filtered_entity_page(
+            request, "weapon", limit=48, reveal=True,
+        )
+
+        self.assertEqual(page["result_count"], 1)
+        self.assertEqual(len(page["rows"]), 1)
+        self.assertEqual(page["rows"][0]["stable_id"], "dd2:item:9725")
 
     def test_quest_filters_use_authority_families_and_vocation_titles(self):
         self.assertTrue(_dd2_quest_matches_type(
