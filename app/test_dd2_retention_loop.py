@@ -7,7 +7,7 @@ from django.urls import reverse
 from app.management.commands.ensure_game_wiki import DDL
 from app.questlog_web.dd2_wiki import (
     RELEASE_ID, _clean_public_content, _public_text,
-    normalize_build_state, present_dd2_entity,
+    builder_catalog, normalize_build_state, present_dd2_entity,
 )
 from app.questlog_web.game_wiki_player import apply_player_record_action
 from app.questlog_web.soulslike_games import public_game_label
@@ -129,6 +129,33 @@ class DD2RetentionContractTests(SimpleTestCase):
                 "vocation_refs": [{"entity_id": "dd2:vocation:6"}],
             }, {"family": "core", "vocation": "6"},
         ))
+
+    def test_builder_uses_player_chosen_enhancements_not_catalog_levels(self):
+        template = (
+            Path(__file__).resolve().parent
+            / "questlog_web/templates/questlog_web/dd2_builder_shared.html"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn("Item level", template)
+        self.assertNotIn("Levels 1–9", template)
+        self.assertIn("Enhance equipped weapons and armor", template)
+        self.assertIn("dataset.enhanceItem", template)
+        self.assertIn("data-enhancement-preview", template)
+
+    @patch("app.questlog_web.dd2_wiki._active_entity_rows")
+    def test_builder_removes_exact_duplicate_equipment_choices(self, active_rows):
+        active_rows.return_value = ({
+            "steam_build_id": 25290080, "release_id": RELEASE_ID,
+        }, [{
+            "stable_id": f"dd2:item:{item_id}", "route_key": str(item_id),
+            "canonical_label": "Same Armor", "spoiler_hidden": 0,
+            "entity_type": "armor", "payload": {
+                "game_item_id": item_id, "kind": "armor",
+                "equipment_slot_id": 3, "vocation_mask": 2,
+                "icon": {"sprite_id": "same"},
+                "defenses": {"physical_defense": 20},
+            },
+        } for item_id in (100, 101)])
+        self.assertEqual(len(builder_catalog(reveal=True)["armor"]), 1)
 
     def test_quest_filters_use_authority_families_and_vocation_titles(self):
         self.assertTrue(_dd2_quest_matches_type(

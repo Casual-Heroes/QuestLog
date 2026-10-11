@@ -381,12 +381,21 @@ def builder_catalog(reveal=False):
             "vocation_mask": payload.get("vocation_mask"),
             "equipment_slot_id": payload.get("equipment_slot_id"),
             "kind": payload.get("kind") or row["entity_type"],
-            "level": payload.get("level"),
             "skill_family": payload.get("skill_family"),
             "unlock_rank": payload.get("unlock_rank"),
             "vocation_refs": payload.get("vocation_refs") or [],
             "enhancement_profile_id": payload.get("enhancement_profile_id"),
             "equipment": payload.get("equipment") or {},
+            "combat": {
+                key: (payload.get("combat") or {}).get(key)
+                for key in ("physical_attack", "magick_attack")
+                if (payload.get("combat") or {}).get(key) is not None
+            },
+            "defenses": {
+                key: (payload.get("defenses") or {}).get(key)
+                for key in ("physical_defense", "magick_defense")
+                if (payload.get("defenses") or {}).get(key) is not None
+            },
             "steps": payload.get("steps") or [],
         }
         # The full enhancement records include material icons, source metadata,
@@ -401,11 +410,39 @@ def builder_catalog(reveal=False):
                         "rank": step.get("rank"),
                         "style_id": step.get("style_id"),
                         "style_name": step.get("style_name"),
+                        "stat_deltas": {
+                            key: (step.get("stat_deltas") or {}).get(key)
+                            for key in (
+                                "physical_attack", "magick_attack",
+                                "physical_defense", "magick_defense",
+                            )
+                            if (step.get("stat_deltas") or {}).get(key)
+                        },
                     }
                     for step in payload.get("steps") or []
                 ],
             }
         grouped[groups[row["entity_type"]]].append(catalog_row)
+    # Merged runtime catalogs can contain multiple IDs for the same usable
+    # equipment record. They are not different upgrade levels and should not
+    # become indistinguishable duplicate choices in the planner.
+    for group in ("weapons", "armor", "rings"):
+        unique = []
+        seen = set()
+        for row in grouped[group]:
+            key = (
+                row.get("name"), row.get("kind"),
+                row.get("equipment_slot_id"), row.get("vocation_mask"),
+                row.get("enhancement_profile_id"),
+                json.dumps(row.get("icon"), sort_keys=True),
+                json.dumps(row.get("combat"), sort_keys=True),
+                json.dumps(row.get("defenses"), sort_keys=True),
+            )
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(row)
+        grouped[group] = unique
     return {
         "schema_version": 1,
         "game_id": GAME_ID,
