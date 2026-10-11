@@ -22,6 +22,7 @@ from app.questlog_web.views_game_wiki import (
     _dd2_location_page, _dd2_quest_matches_type,
     _dd2_enrich_detail_relationships, _player_relation_sections,
     _dd2_enrich_shop,
+    _dd2_npc_page_has_public_facts,
     _dd2_schedule_location, _dd2_schedule_location_indexes,
     _dd2_boss_for_enemy, _dd2_monster_only_rows,
     _dd2_select_boss_variant, _dd2_enrich_matchup_links,
@@ -662,6 +663,86 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertEqual(
             steps[0]["cost"]["currency_label"], "Wyrmslife Crystal",
         )
+
+    def test_npc_schedule_ai_area_falls_back_to_named_location(self):
+        harve = {
+            "stable_id": "dd2:local_area:408",
+            "canonical_label": "Harve Village",
+        }
+        indexes = {
+            "local_areas": {"AIArea_0030": harve},
+            "ai_areas": {},
+        }
+
+        location = _dd2_schedule_location({
+            "local_area_symbol": "Situation_EditEvent_3_0003",
+            "ai_area_symbol": "AIArea_0030",
+        }, indexes)
+
+        self.assertEqual(location, harve)
+
+    def test_npc_page_requires_a_player_facing_fact(self):
+        self.assertFalse(_dd2_npc_page_has_public_facts({
+            "description": "", "npc_schedules": [], "npc_shops": [],
+        }, []))
+        self.assertTrue(_dd2_npc_page_has_public_facts({
+            "description": "", "npc_schedules": [{
+                "time": "05:00–20:00", "location": "Harve Village",
+            }], "npc_shops": [],
+        }, []))
+        self.assertTrue(_dd2_npc_page_has_public_facts({
+            "description": "", "npc_schedules": [], "npc_shops": [],
+        }, [{"title": "Involved in quests", "rows": [{"label": "A Quest"}]}]))
+
+    @patch(
+        "app.questlog_web.views_game_wiki._dd2_npc_relation_fact_ids",
+        return_value=set(),
+    )
+    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    def test_npc_index_omits_name_only_records(
+        self, active_rows, _relation_fact_ids,
+    ):
+        abel = {
+            "stable_id": "dd2:npc:abel", "route_key": "abel",
+            "entity_type": "npc", "canonical_label": "Abel",
+            "safe_label": "Abel", "spoiler_hidden": 0,
+            "payload": {},
+        }
+        name_only = {
+            "stable_id": "dd2:npc:name-only", "route_key": "name-only",
+            "entity_type": "npc", "canonical_label": "Name Only",
+            "safe_label": "Name Only", "spoiler_hidden": 0,
+            "payload": {},
+        }
+        schedule = {
+            "stable_id": "dd2:npc_schedule:abel", "entity_type": "npc_schedule",
+            "canonical_label": "Abel schedule", "payload": {
+                "npc_ref": abel["stable_id"],
+                "schedule": {
+                    "start_hour": 5, "end_hour": 20,
+                    "local_area_symbol": "Harve",
+                },
+            },
+        }
+        harve = {
+            "stable_id": "dd2:location:harve", "entity_type": "location",
+            "canonical_label": "Harve Village",
+            "payload": {"name": {"key": "Harve"}},
+        }
+        active_rows.side_effect = [
+            ({"id": 1}, [abel, name_only]),
+            ({"id": 1}, [schedule, harve]),
+        ]
+
+        page = _dd2_filtered_entity_page(
+            RequestFactory().get("/npc/"), "npc", limit=48, reveal=True,
+        )
+
+        self.assertEqual(page["result_count"], 1)
+        self.assertEqual(page["rows"][0]["label"], "Abel")
+        self.assertEqual(page["rows"][0]["listing_schedules"], [{
+            "time": "05:00–20:00", "location": "Harve Village",
+        }])
 
     def test_merchant_stock_explains_unlocks_and_restocking(self):
         merchant = present_dd2_entity({

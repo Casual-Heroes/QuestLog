@@ -345,8 +345,45 @@ def _dd2_schedule_location(schedule, indexes):
             return location
     ai_symbol = str(schedule.get("ai_area_symbol") or "").strip()
     if ai_symbol and ai_symbol != "None":
-        return indexes["ai_areas"].get(ai_symbol)
+        # Some schedules store the public location's AIArea key in this field
+        # even when no separate public area record exists. Prefer the named
+        # location so NPC pages link to a useful guide.
+        return (
+            indexes["local_areas"].get(ai_symbol)
+            or indexes["ai_areas"].get(ai_symbol)
+        )
     return None
+
+
+def _dd2_npc_relation_fact_ids(release):
+    """Return NPCs connected to a public quest or merchant guide."""
+    if not release or not release.get("id"):
+        return set()
+    with get_db_session() as db:
+        rows = db.execute(text("""
+            SELECT DISTINCT r.source_stable_id
+            FROM sl_wiki_relations r
+            JOIN sl_wiki_entities target
+              ON target.release_row_id=r.release_row_id
+             AND target.stable_id=r.target_stable_id
+            WHERE r.release_row_id=:release_id
+              AND r.relation_type IN (
+                  'inverse_involves_npc', 'inverse_operated_by'
+              )
+              AND target.entity_type IN ('quest', 'merchant')
+              AND target.is_public=1
+        """), {"release_id": release["id"]}).scalars().all()
+    return {str(row) for row in rows}
+
+
+def _dd2_npc_page_has_public_facts(entity, relation_sections):
+    """Keep NPC guides only when the authority supplies something useful."""
+    return bool(
+        _public_text(entity.get("description"))
+        or entity.get("npc_schedules")
+        or entity.get("npc_shops")
+        or any(section.get("rows") for section in relation_sections)
+    )
 
 
 def _dd2_enrich_shop(shop, references):
@@ -2729,6 +2766,21 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
             owner = str((schedule_row.get("payload") or {}).get("npc_ref") or "")
             if owner:
                 npc_schedule_map.setdefault(owner, []).append(schedule_row)
+        npc_fact_ids = _dd2_npc_relation_fact_ids(release)
+        for owner, owner_schedules in npc_schedule_map.items():
+            if any(
+                _dd2_schedule_location(
+                    (schedule_row.get("payload") or {}).get("schedule") or {},
+                    location_index,
+                )
+                for schedule_row in owner_schedules
+            ):
+                npc_fact_ids.add(owner)
+        source_rows = [
+            row for row in source_rows
+            if row["stable_id"] in npc_fact_ids
+            or _public_text((row.get("payload") or {}).get("description"))
+        ]
 
     def quest_depth(stable_id, trail=()):
         if stable_id in trail:
@@ -3085,6 +3137,12 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
                 relation.get("enhancement_steps") or [],
             )
     relation_sections = _player_relation_sections(entity, decorated_relations)
+    if (
+        adapter.game_id == GAME_ID
+        and entity_type == "npc"
+        and not _dd2_npc_page_has_public_facts(entity, relation_sections)
+    ):
+        raise Http404("NPC guide is not ready for publication")
     if adapter.game_id == GAME_ID and entity_type == "quest":
         entity["quest_prerequisites"] = [
             row.get("label")
