@@ -558,6 +558,45 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertEqual(revealed["monsters"][0]["label"], "Goblin")
         self.assertEqual(revealed["loot"][0]["name"], "Goblin Horn")
 
+    @patch("app.questlog_web.views_game_wiki._decorate_entities")
+    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    def test_abandoned_dwelling_uses_map_and_researched_discoveries(
+        self, active_rows, decorate_entities,
+    ):
+        active_rows.return_value = ({"id": 1}, [{
+            "stable_id": "dd2:map_marker:450", "entity_type": "map_marker",
+            "canonical_label": "Abandoned Dwelling",
+            "safe_label": "Abandoned Dwelling", "route_key": "a" * 24,
+            "spoiler_hidden": False,
+            "payload": {
+                "location_refs": ["dd2:local_area:719"],
+                "position": {"x": 336.59216, "y": 239.97522, "z": -2673.5159},
+            },
+        }, {
+            "stable_id": "dd2:map_marker:68", "entity_type": "map_marker",
+            "canonical_label": "Riftstone of Potential",
+            "safe_label": "Riftstone of Potential", "route_key": "b" * 24,
+            "spoiler_hidden": False,
+            "payload": {
+                "location_refs": [],
+                "position": {"x": 340, "y": 240, "z": -2684},
+            },
+        }])
+        decorate_entities.side_effect = lambda rows, _adapter: rows
+
+        page = _dd2_location_page({
+            "stable_id": "dd2:local_area:719", "entity_type": "location",
+            "label": "Abandoned Dwelling", "payload": {"is_dungeon": False},
+        }, reveal_spoilers=True)
+
+        self.assertIn("The Mountains' Secret", page["description"])
+        self.assertEqual(page["nearby"][0]["name"], "Riftstone of Potential")
+        self.assertEqual(
+            [row["name"] for row in page["loot"]],
+            ["Harpysnare Smoke Beacon", "Jasper", "Seeker's Token"],
+        )
+        self.assertEqual(len(page["travel_notes"]), 3)
+
     def test_quest_log_is_presented_as_numbered_objectives(self):
         entity = present_dd2_entity({
             "entity_type": "quest",

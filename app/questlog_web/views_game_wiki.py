@@ -6,6 +6,7 @@ import hashlib
 import json
 import base64
 import binascii
+import math
 from pathlib import Path
 import secrets
 import time
@@ -335,6 +336,115 @@ def _dd2_item_acquisition_routes(entity, relations):
     return result
 
 
+_DD2_LOCATION_RESEARCH = {
+    "dd2:local_area:719": {
+        "description": (
+            "A small abandoned dwelling north of Borderwatch Outpost, reached "
+            "from the far side of The Mountains' Secret. The hut overlooks the "
+            "trail below and contains several useful discoveries."
+        ),
+        "travel_notes": [
+            "Travel north from Borderwatch Outpost toward The Mountains' Secret.",
+            "Pass through The Mountains' Secret and use its far exit to reach the dwelling.",
+            "The Riftstone of Potential is immediately outside the dwelling.",
+        ],
+        "loot": [
+            {"name": "Jasper", "detail": "On a crate inside the dwelling."},
+            {"name": "Seeker's Token", "detail": "On a crate inside the dwelling."},
+            {
+                "name": "Harpysnare Smoke Beacon",
+                "detail": "Inside the treasure chest in the dwelling.",
+            },
+        ],
+        "sources": [
+            {
+                "label": "Dragon's Dogma Wiki — The Mountain's Secret",
+                "url": "https://dragonsdogma.fandom.com/wiki/The_Mountain%27s_Secret",
+            },
+            {
+                "label": "MapMaster — Dragon's Dogma 2 chest guide",
+                "url": "https://mapmaster.io/games/dragon-s-dogma-2/guides/Chest",
+            },
+            {
+                "label": "MapMaster — Dragon's Dogma 2 Seeker's Token guide",
+                "url": "https://mapmaster.io/games/dragon-s-dogma-2/guides/Seeker%27s%20Token",
+            },
+        ],
+    },
+}
+
+
+def _dd2_location_acquisition_loot(release, source_rows, location_key):
+    """Join location-resolved acquisition sources back to public item pages."""
+    matching = {}
+    for row in source_rows:
+        payload = row.get("payload") or {}
+        areas = payload.get("player_facing_areas") or []
+        if any(
+            isinstance(area, dict)
+            and str(area.get("name") or "").strip().casefold() == location_key
+            for area in areas
+        ):
+            matching[row["stable_id"]] = payload
+    if not release or not matching:
+        return []
+    placeholders = ",".join(
+        f":source_{index}" for index, _value in enumerate(matching)
+    )
+    params = {"release_id": release["id"]}
+    params.update({
+        f"source_{index}": value
+        for index, value in enumerate(matching)
+    })
+    with get_db_session() as db:
+        rows = db.execute(text(f"""
+            SELECT e.stable_id, e.entity_type, e.canonical_label, e.route_key,
+                   r.target_stable_id, r.payload_json AS relation_payload_json
+            FROM sl_wiki_relations r
+            JOIN sl_wiki_entities e
+              ON e.release_row_id=r.release_row_id
+             AND e.stable_id=r.source_stable_id
+            WHERE r.release_row_id=:release_id
+              AND r.relation_type='acquired_from'
+              AND r.target_stable_id IN ({placeholders})
+              AND e.is_public=1
+            ORDER BY e.canonical_label, e.stable_id
+        """), params).mappings().all()
+    loot = {}
+    for row in rows:
+        source = matching.get(row["target_stable_id"]) or {}
+        relation_payload = json.loads(row["relation_payload_json"] or "{}")
+        data = relation_payload.get("data") or {}
+        kind = str(source.get("kind") or "")
+        identity = source.get("identity") or {}
+        source_name = _public_text(identity.get("display_name"))
+        method = "World find"
+        detail = "Found while exploring this location."
+        if kind.startswith("enemy_drop"):
+            method = "Enemy drop"
+            detail = f"Dropped by {source_name}" if source_name else "Enemy drop in this area"
+        elif kind.startswith("gimmick_drop"):
+            detail = "Found from a chest, container, or world pickup in this area."
+        key = str(row["canonical_label"] or "").casefold()
+        entry = loot.setdefault(key, {
+            "name": row["canonical_label"],
+            "detail": detail,
+            "method": method,
+            "rate": None,
+            "quantity": None,
+            "url": _entity_url(row, DD2_ADAPTER),
+        })
+        rate = data.get("rate")
+        if isinstance(rate, (int, float)) and (
+            entry["rate"] is None or rate > entry["rate"]
+        ):
+            entry["rate"] = rate
+        quantity = data.get("quantity")
+        if isinstance(quantity, int) and quantity > (entry["quantity"] or 0):
+            entry["quantity"] = quantity
+    return sorted(loot.values(), key=lambda row: row["name"].casefold())
+
+
 def _dd2_location_page(entity, *, reveal_spoilers=False):
     """Build a player-facing location guide from existing DD2 relationships."""
     if entity.get("entity_type") != "location":
@@ -344,12 +454,19 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
     location_name = str(entity.get("label") or "").strip()
     location_key = location_name.casefold()
     stable_id = entity.get("stable_id")
-    _release, rows = _active_entity_rows(("map_marker", "enemy", "boss"))
+    release, rows = _active_entity_rows((
+        "map_marker", "enemy", "boss", "acquisition_source",
+    ))
+    research = _DD2_LOCATION_RESEARCH.get(stable_id) or {}
 
     marker_rows = []
-    monster_rows = []
+    encounter_rows = []
+    acquisition_rows = []
     for row in rows:
         row_payload = row.get("payload") or {}
+        if row.get("entity_type") == "acquisition_source":
+            acquisition_rows.append(row)
+            continue
         if row.get("entity_type") == "map_marker":
             if stable_id not in (row_payload.get("location_refs") or []):
                 continue
@@ -363,7 +480,7 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
             and str(area.get("name") or "").strip().casefold() == location_key
             for area in areas
         ):
-            monster_rows.append(row)
+            encounter_rows.append(row)
 
     markers = []
     seen_markers = set()
@@ -382,23 +499,70 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
         markers.append(marker)
     _decorate_entities(markers, DD2_ADAPTER)
 
+    anchor = next((
+        (marker.get("payload") or {}).get("position") or {}
+        for marker in marker_rows
+        if (marker.get("payload") or {}).get("position")
+    ), {})
+    direct_marker_ids = {
+        marker.get("stable_id") for marker in marker_rows
+    }
+    nearby = []
+    seen_nearby = set()
+    if all(isinstance(anchor.get(axis), (int, float)) for axis in ("x", "y", "z")):
+        for row in rows:
+            if (
+                row.get("entity_type") != "map_marker"
+                or row.get("stable_id") in direct_marker_ids
+            ):
+                continue
+            label = _public_text(row.get("canonical_label"))
+            position = (row.get("payload") or {}).get("position") or {}
+            if not label or label.casefold() in {"map marker", "map_marker"}:
+                continue
+            if not all(isinstance(position.get(axis), (int, float)) for axis in ("x", "y", "z")):
+                continue
+            distance = math.sqrt(sum(
+                (position[axis] - anchor[axis]) ** 2
+                for axis in ("x", "y", "z")
+            ))
+            if distance > 250 or label.casefold() in seen_nearby:
+                continue
+            seen_nearby.add(label.casefold())
+            nearby.append({"name": label, "distance": round(distance)})
+        nearby.sort(key=lambda row: (row["distance"], row["name"].casefold()))
+
     monsters = []
+    bosses = []
     loot_by_name = {}
     if reveal_spoilers:
-        seen_monsters = set()
-        for row in monster_rows:
+        boss_rows = [row for row in encounter_rows if row.get("entity_type") == "boss"]
+        boss_index = ({}, {
+            str(row.get("canonical_label") or "").casefold(): row
+            for row in boss_rows
+        })
+        monster_only_rows = _dd2_monster_only_rows(
+            [row for row in encounter_rows if row.get("entity_type") == "enemy"],
+            boss_index,
+        )
+        seen_encounters = set()
+        for row in [*boss_rows, *monster_only_rows]:
             monster = present_dd2_entity(dict(row), reveal=True)
-            monster_key = str(monster.get("label") or "").casefold()
-            if not monster_key or monster_key in seen_monsters:
+            encounter_key = (
+                str(monster.get("entity_type") or ""),
+                str(monster.get("label") or "").casefold(),
+            )
+            if not encounter_key[1] or encounter_key in seen_encounters:
                 continue
-            seen_monsters.add(monster_key)
-            monsters.append(monster)
+            seen_encounters.add(encounter_key)
+            (bosses if row.get("entity_type") == "boss" else monsters).append(monster)
             for drop in (monster.get("enemy_page") or {}).get("drops") or []:
                 name = str(drop.get("name") or "").strip()
                 if not name:
                     continue
                 loot = loot_by_name.setdefault(name.casefold(), {
                     "name": name, "rate": None, "monsters": [],
+                    "detail": "", "method": "Enemy drop", "url": "",
                 })
                 rate = drop.get("rate")
                 if isinstance(rate, (int, float)) and (
@@ -407,21 +571,46 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
                     loot["rate"] = rate
                 if monster["label"] not in loot["monsters"]:
                     loot["monsters"].append(monster["label"])
+                loot["detail"] = f"Dropped by {', '.join(loot['monsters'])}"
         monsters.sort(key=lambda row: str(row.get("label") or "").casefold())
+        bosses.sort(key=lambda row: str(row.get("label") or "").casefold())
         _decorate_entities(monsters, DD2_ADAPTER)
+        _decorate_entities(bosses, DD2_ADAPTER)
+
+    for entry in _dd2_location_acquisition_loot(
+        release, acquisition_rows, location_key,
+    ):
+        loot_by_name.setdefault(entry["name"].casefold(), entry)
+    for entry in research.get("loot") or []:
+        loot_by_name.setdefault(entry["name"].casefold(), {
+            **entry, "method": "Found here", "rate": None,
+            "quantity": None, "url": "", "monsters": [],
+        })
 
     loot = sorted(loot_by_name.values(), key=lambda row: row["name"].casefold())
+    description = entity.get("description") or research.get("description") or ""
+    if not description and markers:
+        description = (
+            f"{location_name} is a named {'dungeon' if payload.get('is_dungeon') else 'location'} "
+            f"recorded on the world map at {markers[0]['coordinates']}."
+        )
     return {
         "location_type": "Dungeon" if payload.get("is_dungeon") else "Location",
-        "description": entity.get("description") or "",
+        "description": description,
+        "travel_notes": research.get("travel_notes") or [],
         "markers": markers,
+        "nearby": nearby[:8],
         "monsters": monsters[:8],
         "more_monsters": monsters[8:],
         "monster_total": len(monsters),
+        "bosses": bosses[:8],
+        "more_bosses": bosses[8:],
+        "boss_total": len(bosses),
         "loot": loot[:12],
         "more_loot": loot[12:],
         "loot_total": len(loot),
-        "encounters_protected": bool(monster_rows) and not reveal_spoilers,
+        "sources": research.get("sources") or [],
+        "encounters_protected": bool(encounter_rows) and not reveal_spoilers,
     }
 
 
