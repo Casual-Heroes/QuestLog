@@ -1567,8 +1567,10 @@ class DD2RetentionContractTests(SimpleTestCase):
         builder = (Path(__file__).parent / "questlog_web" / "templates" /
                    "questlog_web" / "dd2_builder_shared.html").read_text()
         self.assertIn("Prepare for a boss", builder)
-        self.assertIn("input_mode:'build_state'", builder)
-        self.assertIn("Damage per ordinary hit", builder)
+        self.assertIn("ddb-integrated-boss-controls", builder)
+        self.assertIn("Recorded locations", builder)
+        self.assertIn("damage after defense", builder)
+        self.assertIn("actualEquippedScore", builder)
         self.assertNotIn("Prepare for a monster", builder)
 
     @patch("app.questlog_web.views_game_wiki._decorate_entities")
