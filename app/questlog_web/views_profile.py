@@ -26,6 +26,7 @@ from .helpers import (
     check_banned, is_blocked,
     sanitize_text, parse_embed_url,
     serialize_post, award_hero_points, _sanitize_url, get_client_ip,
+    public_game_label,
 )
 
 logger = logging.getLogger(__name__)
@@ -483,6 +484,10 @@ def public_profile(request, username):
                 creator_games = json.loads(creator_profile.games or '[]')
                 if not isinstance(creator_games, list):
                     creator_games = []
+                else:
+                    creator_games = [
+                        public_game_label(game) for game in creator_games
+                    ]
             except (TypeError, ValueError):
                 creator_games = []
             db.expunge(creator_profile)

@@ -192,6 +192,26 @@ JOURNEY_GAME_LABELS = {
 }
 
 
+def public_game_label(value):
+    """Return a public label for a known internal game key.
+
+    Unknown values are preserved because creator profiles and community posts
+    may refer to games outside QuestLog's built-in catalog.
+    """
+    original = " ".join(str(value or "").strip().split())
+    normalized = original.casefold()
+    labels = {
+        row["key"].casefold(): row["name"]
+        for row in SOULSLIKE_COMMUNITY_GAMES
+    }
+    labels.update({
+        "dragons-dogma-2": "Dragon's Dogma 2",
+        "dragonsdogma2": "Dragon's Dogma 2",
+        "dd2": "Dragon's Dogma 2",
+    })
+    return labels.get(normalized, original)
+
+
 def journey_game_label(game, game_mode='vanilla'):
     """Return a player-facing label without exposing an internal game key."""
     normalized_game = str(game or '').strip().casefold()

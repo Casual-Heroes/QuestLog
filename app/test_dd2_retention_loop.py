@@ -10,14 +10,28 @@ from app.questlog_web.dd2_wiki import (
     normalize_build_state, present_dd2_entity,
 )
 from app.questlog_web.game_wiki_player import apply_player_record_action
+from app.questlog_web.soulslike_games import public_game_label
 from app.questlog_web.views_game_wiki import (
     _dd2_filter_groups, _dd2_filter_matches, _dd2_icon_candidates,
     _dd2_location_page, _dd2_quest_matches_type,
+    _dd2_present_enhancement_steps,
     game_wiki_spoiler_preference,
 )
 
 
 class DD2RetentionContractTests(SimpleTestCase):
+    def test_internal_dd2_labels_are_presented_for_players(self):
+        self.assertEqual(
+            public_game_label("dragons_dogma_2"), "Dragon's Dogma 2",
+        )
+        self.assertEqual(public_game_label("Another_Game"), "Another_Game")
+        steps = _dd2_present_enhancement_steps([{
+            "cost": {"amount": 15, "currency": "wyrmslife_crystal"},
+        }])
+        self.assertEqual(
+            steps[0]["cost"]["currency_label"], "Wyrmslife Crystal",
+        )
+
     def test_hiding_spoilers_clears_individual_reveals(self):
         request = RequestFactory().post(
             "/soulslike/database/dragons-dogma-2/spoilers/",

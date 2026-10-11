@@ -67,6 +67,23 @@ _DD2_HUB_SECTION_META = {
     "merchant": ("Merchants", "Find inventories, availability, and restocking behavior.", "fa-store"),
 }
 
+
+def _dd2_present_enhancement_steps(steps):
+    """Attach player-facing labels to enhancement values used by templates."""
+    currency_labels = {
+        "gold": "gold",
+        "wyrmslife_crystal": "Wyrmslife Crystal",
+    }
+    for step in steps or []:
+        cost = dict(step.get("cost") or {})
+        currency = str(cost.get("currency") or "").strip()
+        if currency:
+            cost["currency_label"] = currency_labels.get(
+                currency.casefold(), currency.replace("_", " ").title(),
+            )
+            step["cost"] = cost
+    return steps or []
+
 _DD2_DATABASE_GAME_OPTIONS = (
     {"key": "elden_ring", "label": "Elden Ring"},
     {"key": "err", "label": "Elden Ring Reforged"},
@@ -707,7 +724,9 @@ def dd2_equipment_compare(request):
             "combat": payload.get("combat") or {},
             "defenses": payload.get("defenses") or {},
             "resistances": payload.get("resistances") or {},
-            "enhancement_steps": enhancement.get("steps") or [],
+            "enhancement_steps": _dd2_present_enhancement_steps(
+                enhancement.get("steps") or [],
+            ),
         }
         if row["entity_type"] == "armor":
             slot = int(payload.get("equipment_slot_id") or 0)
@@ -1253,7 +1272,9 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
     for relation in _decorate_entities(relations, adapter):
         relation_groups.setdefault(relation["relation_type"], []).append(relation)
         if relation["relation_type"] == "has_enhancement":
-            entity["enhancement_steps"] = relation.get("enhancement_steps") or []
+            entity["enhancement_steps"] = _dd2_present_enhancement_steps(
+                relation.get("enhancement_steps") or [],
+            )
     relation_sections = _player_relation_sections(entity, [
         row for rows in relation_groups.values() for row in rows
     ])

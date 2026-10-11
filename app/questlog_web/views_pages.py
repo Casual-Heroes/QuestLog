@@ -36,6 +36,7 @@ from .helpers import (
     web_login_required, web_verified_required, api_login_required, require_verified, add_web_user_context, safe_int, EXCLUDED_USER_IDS,
     fluxer_login_required, create_notification, sanitize_text, get_web_user,
     _is_valid_giphy_url, community_creation_access, get_client_ip,
+    public_game_label,
 )
 from .fluxer_webhooks import queue_lfg_embed_edit_for_group as _queue_lfg_embed_edit
 from .community_identity import (
@@ -3485,7 +3486,7 @@ def _build_all_player_update_candidates(web_user):
             'public_id': post.public_id,
             'url': f'/post/{post.public_id}/' if post.public_id else '/feed/',
             'content': post.content or '',
-            'game_name': post.game_tag_name or '',
+            'game_name': public_game_label(post.game_tag_name),
             'created_label': _member_home_time_label(post.created_at),
             'author_name': author.display_name or author.username,
             'author_username': author.username,
@@ -3700,7 +3701,7 @@ def _build_member_return_state(web_user, member_home):
                 'public_id': post.public_id,
                 'url': f'/post/{post.public_id}/' if post.public_id else '/feed/',
                 'content': post.content or '',
-                'game_name': post.game_tag_name or '',
+                'game_name': public_game_label(post.game_tag_name),
                 'created_label': _member_home_time_label(post.created_at),
                 'author_name': author.display_name or author.username,
                 'author_username': author.username,
@@ -3756,7 +3757,7 @@ def _build_member_return_state(web_user, member_home):
                 ).limit(24).all()
                 state['community_updates'] = [{
                     'content': post.content or '',
-                    'game_name': post.game_tag_name or '',
+                    'game_name': public_game_label(post.game_tag_name),
                     'created_label': _member_home_time_label(post.created_at),
                     'author_name': author.display_name or author.username,
                     'community_name': community.name,

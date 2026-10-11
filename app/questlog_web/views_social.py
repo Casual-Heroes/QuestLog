@@ -41,6 +41,7 @@ from .helpers import (
     sanitize_text, parse_embed_url, reconstruct_embed_url, _is_valid_giphy_url,
     serialize_user_brief, serialize_post, award_hero_points, award_legacy, safe_int, EXCLUDED_USER_IDS,
     fetch_link_preview, generate_post_public_id,
+    public_game_label,
 )
 from .legacy_rewards import post_character_limit, post_image_limit
 
@@ -210,7 +211,7 @@ def _serialize_community_feed_post(
         'embed_id': embed_id,
         'external_links': links,
         'game_tag_id': None,
-        'game_tag_name': post.game_tag_name,
+        'game_tag_name': public_game_label(post.game_tag_name),
         'game_tag_steam_id': post.game_tag_steam_id,
         'game_tag_cover_url': (
             'https://cdn.cloudflare.steamstatic.com/steam/apps/'
@@ -661,6 +662,7 @@ def api_posts(request):
     game_tag_name_input = sanitize_text(
         data.get('game_tag_name', ''), max_length=100
     ).strip()
+    game_tag_name_input = public_game_label(game_tag_name_input)
     game_tag_steam_id = data.get('game_tag_steam_id')
 
     if not content and not media_urls and not embed_url and not gif_url:
@@ -2938,7 +2940,9 @@ def api_post_edit(request, post_id):
                 new_game_tag_name = game.name
                 new_game_tag_steam_id = game.steam_app_id
             elif data.get('game_tag_name'):
-                new_game_tag_name = sanitize_text(data['game_tag_name'], max_length=100)
+                new_game_tag_name = public_game_label(
+                    sanitize_text(data['game_tag_name'], max_length=100)
+                )
                 raw_steam = data.get('game_tag_steam_id')
                 new_game_tag_steam_id = safe_int(raw_steam, default=None) if raw_steam else None
             # Changed if name differs OR internal ID differs

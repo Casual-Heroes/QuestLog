@@ -31,6 +31,7 @@ from .legacy_rewards import (
     crossed_xp_milestone_rewards,
     earned_legacy_milestone_rewards,
 )
+from .soulslike_games import public_game_label
 from app.db import get_db_session
 from app.trusted_client_ip import trusted_client_ip
 
@@ -2793,7 +2794,7 @@ def serialize_post(post, current_user_id=None, db=None, following_ids=None):
         'embed_platform': post.embed_platform,
         'embed_id': post.embed_id,
         'game_tag_id': post.game_tag_id,
-        'game_tag_name': post.game_tag_name,
+        'game_tag_name': public_game_label(post.game_tag_name),
         'game_tag_steam_id': post.game_tag_steam_id,
         'game_tag_cover_url': (
             f'https://cdn.cloudflare.steamstatic.com/steam/apps/{post.game_tag_steam_id}/library_600x900.jpg'

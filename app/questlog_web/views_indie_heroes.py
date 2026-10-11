@@ -15,6 +15,7 @@ from .models import WebIndieGame, WebCommunityPost, WebCommunityPostLike, WebUse
 from .helpers import (
     add_web_user_context, web_login_required, web_admin_required, api_login_required,
     safe_int, sanitize_text, _is_valid_giphy_url, validate_admin_image_url,
+    public_game_label,
 )
 
 logger = logging.getLogger(__name__)
@@ -371,7 +372,7 @@ def api_indie_wall(request, slug):
                 'content': post.content or '',
                 'media_url': post.media_url or '',
                 'media_type': post.media_type or '',
-                'game_tag_name': post.game_tag_name or '',
+                'game_tag_name': public_game_label(post.game_tag_name),
                 'game_tag_steam_id': post.game_tag_steam_id or 0,
                 'is_pinned': False,
                 'reply_count': 0,

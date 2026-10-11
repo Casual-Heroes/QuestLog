@@ -133,7 +133,7 @@ from .models import (
     WebSteamAppTag,
 )
 from app.db import get_db_session
-from .helpers import add_web_user_context, web_login_required, web_verified_required, safe_int, EXCLUDED_USER_IDS, generate_post_public_id, create_notification, community_creation_access
+from .helpers import add_web_user_context, web_login_required, web_verified_required, safe_int, EXCLUDED_USER_IDS, generate_post_public_id, create_notification, community_creation_access, public_game_label
 from .fluxer_webhooks import build_lfg_embed_data as _build_lfg_embed_data
 from .lfg_delivery import (
     deliver_community_lfg,
@@ -3206,7 +3206,7 @@ def api_community_wall(request, community_id):
                 'media_url': post.media_url or '',
                 'media_urls': valid_images if media_type == 'image' else [],
                 'media_type': post.media_type or '',
-                'game_tag_name': post.game_tag_name or '',
+                'game_tag_name': public_game_label(post.game_tag_name),
                 'game_tag_steam_id': post.game_tag_steam_id or 0,
                 'game_tag_igdb_url': '',
                 'is_pinned': False,
@@ -3536,7 +3536,7 @@ def api_lfg_group_wall(request, group_id):
                 'content': post.content or '',
                 'media_url': post.media_url or '',
                 'media_type': post.media_type or '',
-                'game_tag_name': post.game_tag_name or '',
+                'game_tag_name': public_game_label(post.game_tag_name),
                 'game_tag_steam_id': post.game_tag_steam_id or 0,
                 'game_tag_igdb_url': '',
                 'is_pinned': False,
@@ -5329,7 +5329,7 @@ def api_creators(request):
         clean_games = []
         seen_games = set()
         for value in games:
-            game = ' '.join(str(value).strip().split())[:100]
+            game = public_game_label(value)[:100]
             key = game.casefold()
             if game and key not in seen_games:
                 clean_games.append(game)
@@ -5507,6 +5507,10 @@ def api_creators(request):
                 creator_games = json.loads(c.games or '[]')
                 if not isinstance(creator_games, list):
                     creator_games = []
+                else:
+                    creator_games = [
+                        public_game_label(game) for game in creator_games
+                    ]
             except (TypeError, ValueError):
                 creator_games = []
             shared_games = [
