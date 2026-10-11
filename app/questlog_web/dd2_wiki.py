@@ -52,7 +52,7 @@ _INTERNAL_TEXT_KEY_RE = re.compile(
     r"^(?:job\d+|mes_[a-z0-9]+|[a-z]+\d+_[a-z0-9_]+)(?:_[a-z0-9_]+)+$",
     re.IGNORECASE,
 )
-_INTERNAL_LABELS = {"map_marker"}
+_INTERNAL_LABELS = {"area", "map_marker", "placement"}
 _UNRESOLVED_LABEL_RE = re.compile(
     r"^[?\uff1f]+(?:\s+schedule)?$", re.IGNORECASE,
 )
@@ -351,18 +351,18 @@ def _active_entity_rows(entity_types):
 def builder_catalog(reveal=False):
     release, rows = _active_entity_rows((
         "vocation", "weapon", "armor", "ring", "skill", "augment",
-        "enhancement",
+        "enhancement", "boss",
     ))
     if not release:
         return None
     grouped = {key: [] for key in (
         "vocations", "weapons", "armor", "rings", "skills", "augments",
-        "enhancements",
+        "enhancements", "bosses",
     )}
     groups = {
         "vocation": "vocations", "weapon": "weapons", "armor": "armor",
         "ring": "rings", "skill": "skills", "augment": "augments",
-        "enhancement": "enhancements",
+        "enhancement": "enhancements", "boss": "bosses",
     }
     for row in rows:
         payload = row["payload"]
@@ -398,6 +398,17 @@ def builder_catalog(reveal=False):
             },
             "steps": payload.get("steps") or [],
         }
+        if row["entity_type"] == "boss":
+            fight = _dd2_enemy_page(payload)
+            hp = fight.get("hp")
+            boss_name = row["canonical_label"]
+            if isinstance(hp, (int, float)):
+                boss_name = f"{boss_name} · {hp:,.0f} HP"
+            catalog_row = {
+                "id": row["stable_id"],
+                "route_key": row["route_key"],
+                "name": boss_name,
+            }
         # The full enhancement records include material icons, source metadata,
         # and every stat delta. The planner only needs the valid rank/style
         # pairs; keeping the full records here made the initial page about 10 MB.

@@ -16,11 +16,32 @@ from app.questlog_web.views_game_wiki import (
     _dd2_filter_groups, _dd2_filter_matches, _dd2_icon_candidates,
     _dd2_location_page, _dd2_quest_matches_type,
     _dd2_present_enhancement_steps,
+    game_wiki_entity_detail, game_wiki_entity_index,
     game_wiki_spoiler_preference,
 )
 
 
 class DD2RetentionContractTests(SimpleTestCase):
+    def test_internal_spatial_routes_return_players_to_locations(self):
+        request = RequestFactory().get(
+            "/soulslike/database/dragons-dogma-2/placement/example/",
+        )
+        request.web_user = False
+        request.session = {}
+        expected = "/soulslike/database/dragons-dogma-2/location/"
+
+        for entity_type in ("area", "map_marker", "placement"):
+            index_response = game_wiki_entity_index(
+                request, "dragons-dogma-2", entity_type,
+            )
+            detail_response = game_wiki_entity_detail(
+                request, "dragons-dogma-2", entity_type, "example",
+            )
+            self.assertEqual(index_response.status_code, 302)
+            self.assertEqual(index_response.url, expected)
+            self.assertEqual(detail_response.status_code, 302)
+            self.assertEqual(detail_response.url, expected)
+
     def test_internal_dd2_labels_are_presented_for_players(self):
         self.assertEqual(
             public_game_label("dragons_dogma_2"), "Dragon's Dogma 2",
@@ -62,6 +83,8 @@ class DD2RetentionContractTests(SimpleTestCase):
             "Obelisk of Benediction",
         )
         self.assertEqual(_public_text("Map_Marker"), "")
+        self.assertEqual(_public_text("Area"), "")
+        self.assertEqual(_public_text("Placement"), "")
         self.assertEqual(_public_text("?"), "")
         self.assertEqual(_public_text("? schedule"), "")
         self.assertEqual(_public_text("\uff1f"), "")
@@ -348,6 +371,13 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Monster names, images, stats, locations, and drops are hidden", spoiler_control)
         self.assertIn("dd2_plan_records", journey)
         self.assertIn("Saved objectives and upgrades", journey)
+
+        builder = (Path(__file__).parent / "questlog_web" / "templates" /
+                   "questlog_web" / "dd2_builder_shared.html").read_text()
+        self.assertIn("Prepare for a boss", builder)
+        self.assertIn("input_mode:'build_state'", builder)
+        self.assertIn("Damage per ordinary hit", builder)
+        self.assertNotIn("Prepare for a monster", builder)
 
     @patch("app.questlog_web.views_game_wiki._decorate_entities")
     @patch("app.questlog_web.views_game_wiki._active_entity_rows")

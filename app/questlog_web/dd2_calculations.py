@@ -222,7 +222,11 @@ def enemy_matchup_payload(db, release_row_id, enemy_id, mode="normal", reveal=Fa
     hidden = bool(row["spoiler_hidden"]) and not reveal
     return {
         "id": enemy_id,
-        "name": row["safe_label"] if row["spoiler_hidden"] else row["canonical_label"],
+        "name": (
+            row["safe_label"]
+            if row["spoiler_hidden"] and not reveal
+            else row["canonical_label"]
+        ),
         "mode": mode,
         "hp": vitality.get("hp", vitality.get("root_hp_candidate")),
         "hp_semantics": vitality.get("hp_semantics", vitality.get("root_hp_basis")),

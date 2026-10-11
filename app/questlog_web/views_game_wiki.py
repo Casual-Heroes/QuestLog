@@ -97,8 +97,10 @@ _DD2_DATABASE_GAME_OPTIONS = (
 
 _DD2_DATABASE_NAV_KEYS = (
     "item", "weapon", "armor", "ring", "vocation", "skill", "quest",
-    "npc", "enemy", "location", "merchant",
+    "npc", "enemy", "boss", "location", "merchant",
 )
+
+_DD2_INTERNAL_SPATIAL_TYPES = {"area", "map_marker", "placement"}
 
 
 def _safe_int(value, default, minimum, maximum):
@@ -508,6 +510,8 @@ def game_wiki_home(request, game_slug):
             section_counts = {}
     sections = []
     for entity_type in adapter.entity_types:
+        if adapter.game_id == GAME_ID and entity_type not in _DD2_DATABASE_NAV_KEYS:
+            continue
         if entity_type in {"status_profile"}:
             continue
         label, description, icon = _DD2_HUB_SECTION_META.get(
@@ -1372,6 +1376,8 @@ def game_wiki_entity_index(request, game_slug, entity_type):
     adapter = wiki_adapter_for_slug(game_slug)
     if not adapter:
         raise Http404("Game database not found")
+    if adapter.game_id == GAME_ID and entity_type in _DD2_INTERNAL_SPATIAL_TYPES:
+        return redirect("questlog_web_wiki_entity_index", game_slug=game_slug, entity_type="location")
     limit = _safe_int(request.GET.get("limit"), 48, 1, 100)
     cursor = str(request.GET.get("cursor") or "")[:255]
     if entity_type not in adapter.entity_types:
@@ -1435,6 +1441,8 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
     adapter = wiki_adapter_for_slug(game_slug)
     if not adapter:
         raise Http404("Game database not found")
+    if adapter.game_id == GAME_ID and entity_type in _DD2_INTERNAL_SPATIAL_TYPES:
+        return redirect("questlog_web_wiki_entity_index", game_slug=game_slug, entity_type="location")
     reveal = reveal_requested(request, route_key)
     if adapter.game_id == GAME_ID and entity_type not in (
         _DD2_PRIMARY_SPOILER_TYPES | _DD2_SELECTIVE_SPOILER_TYPES
@@ -1891,7 +1899,7 @@ def api_dd2_matchup(request):
         return JsonResponse({"error": "Invalid matchup request."}, status=400)
     mode = str(data.get("input_mode") or "manual")
     lane = str(data.get("lane") or "physical")
-    if mode not in {"manual", "saved_build"} or lane not in {"physical", "magick"}:
+    if mode not in {"manual", "saved_build", "build_state"} or lane not in {"physical", "magick"}:
         return JsonResponse({"error": "Unsupported matchup mode."}, status=400)
     release = active_release(GAME_ID)
     if not release:
@@ -1904,17 +1912,20 @@ def api_dd2_matchup(request):
                 reveal=reveal_requested(request),
             )
             player = None
-            if mode == "saved_build":
-                build_id = _safe_int(data.get("build_id"), 0, 1, 2 ** 63 - 1)
-                user_id = getattr(getattr(request, "web_user", None), "id", 0) or 0
-                row = db.execute(text("""
-                    SELECT state_json FROM sl_wiki_builds
-                    WHERE id=:build_id AND game_id=:game_id
-                      AND (user_id=:user_id OR is_public=1) LIMIT 1
-                """), {"build_id": build_id, "game_id": GAME_ID, "user_id": user_id}).mappings().first()
-                if not row:
-                    return JsonResponse({"error": "Saved build not found."}, status=404)
-                state = _json_object(row["state_json"])
+            if mode in {"saved_build", "build_state"}:
+                if mode == "build_state":
+                    state = normalize_build_state(data.get("state") or {})
+                else:
+                    build_id = _safe_int(data.get("build_id"), 0, 1, 2 ** 63 - 1)
+                    user_id = getattr(getattr(request, "web_user", None), "id", 0) or 0
+                    row = db.execute(text("""
+                        SELECT state_json FROM sl_wiki_builds
+                        WHERE id=:build_id AND game_id=:game_id
+                          AND (user_id=:user_id OR is_public=1) LIMIT 1
+                    """), {"build_id": build_id, "game_id": GAME_ID, "user_id": user_id}).mappings().first()
+                    if not row:
+                        return JsonResponse({"error": "Saved build not found."}, status=404)
+                    state = _json_object(row["state_json"])
                 documents = calculation_documents(db, release["id"])
                 progression = documents.get("player_stat_progression") or {}
                 formula = documents.get("player_stat_formula") or {}
