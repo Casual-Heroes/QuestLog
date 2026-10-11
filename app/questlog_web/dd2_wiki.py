@@ -1077,6 +1077,13 @@ def normalize_build_state(payload):
         raise ValueError("The level or growth vocation is invalid.") from exc
     if leveling_vocation_id not in range(1, 11):
         raise ValueError("The growth vocation is invalid.")
+    pawn_growth_jobs = {
+        int(str(row.get("id") or "0").rsplit(":", 1)[-1])
+        for row in catalog.get("vocations") or []
+        if row.get("pawn_eligible")
+    }
+    if planner_role == "main_pawn" and leveling_vocation_id not in pawn_growth_jobs:
+        raise ValueError("Choose a growth vocation available to Pawns.")
     raw_leveling_path = payload.get("leveling_path")
     leveling_path = None
     if raw_leveling_path is not None:
@@ -1088,6 +1095,10 @@ def normalize_build_state(payload):
             raise ValueError("The leveling path contains an invalid vocation.") from exc
         if any(value not in range(1, 11) for value in leveling_path):
             raise ValueError("The leveling path contains an invalid vocation.")
+        if planner_role == "main_pawn" and any(
+            value not in pawn_growth_jobs for value in leveling_path
+        ):
+            raise ValueError("The leveling path contains a vocation unavailable to Pawns.")
 
     result = {
         "schema_version": 2,

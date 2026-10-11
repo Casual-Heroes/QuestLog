@@ -49,6 +49,20 @@ def calculation_documents(db, release_row_id):
     }
 
 
+def active_vocation_status_boost(state, formula=None):
+    """Return the verified automatic stat bonus for the active vocation.
+
+    The runtime table is keyed by Job.  It is not a pool of points a player
+    can distribute, so numeric boost values from browser state are deliberately
+    ignored and the authoritative row is selected server-side.
+    """
+    current_job = int(str(state.get("vocation_id") or "0").rsplit(":", 1)[-1])
+    rows = (formula or {}).get("extra_status_boosts") or []
+    row = next((value for value in rows if int(value.get("Job") or 0) == current_job), {})
+    keys = ("Hp", "Stamina", "Attack", "Defence", "MagicAttack", "MagicDefence")
+    return {key: _decimal(row.get(key, 0)) for key in keys}
+
+
 def player_stats(state, progression, formula=None):
     level = max(1, min(int(state.get("level") or 1), 999))
     current_job = int(str(state.get("vocation_id") or "0").rsplit(":", 1)[-1])
@@ -93,9 +107,7 @@ def player_stats(state, progression, formula=None):
     correction = correction_by_job.get(current_job)
     if not correction:
         raise ValueError("The active vocation is not supported.")
-    boost = state.get("acquired_extra_status_boost") or {}
-    if not isinstance(boost, dict):
-        raise ValueError("Acquired stat boosts are not valid.")
+    boost = active_vocation_status_boost(state, formula)
     boost_keys = {"Hitpoint": "Hp", "Stamina": "Stamina"}
     return {
         key: _decimal(default.get(key, 0))

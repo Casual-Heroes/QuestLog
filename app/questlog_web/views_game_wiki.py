@@ -31,8 +31,8 @@ from .dd2_wiki import (
     normalize_build_state,
 )
 from .dd2_calculations import (
-    build_attack_totals, calculation_documents, enemy_matchup_payload,
-    ordinary_damage, player_stats,
+    active_vocation_status_boost, build_attack_totals, calculation_documents,
+    enemy_matchup_payload, ordinary_damage, player_stats,
 )
 from .game_wiki import (
     active_release, entities_by_route_keys, entity_detail, entity_page,
@@ -3536,6 +3536,10 @@ def api_dd2_build_stats(request):
     try:
         data = json.loads(request.body.decode("utf-8"))
         state = normalize_build_state(data.get("state") or {})
+        if state.get("planning_scope"):
+            state = (state.get("members") or {}).get(state.get("active_member"))
+            if not state:
+                raise ValueError("Choose the party member whose build you want to calculate.")
     except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
         return JsonResponse({"error": str(exc) or "Invalid build request."}, status=400)
     release = active_release(GAME_ID)
@@ -3550,6 +3554,7 @@ def api_dd2_build_stats(request):
                 raise ValueError("Verified player progression is unavailable.")
             base = player_stats(state, progression, formula)
             total = build_attack_totals(db, release["id"], state, progression, formula)
+            vocation_boost = active_vocation_status_boost(state, formula)
     except (ValueError, TypeError) as exc:
         return JsonResponse({"error": str(exc)}, status=400)
     keys = (
@@ -3564,6 +3569,9 @@ def api_dd2_build_stats(request):
         "total": {key: str(total[key]) for key in keys},
         "equipment_bonus": {
             key: str(total[key] - base[key]) for key in keys
+        },
+        "active_vocation_bonus": {
+            key: str(value) for key, value in vocation_boost.items() if value
         },
     })
     response["Cache-Control"] = "no-store"
@@ -3761,7 +3769,11 @@ def api_dd2_matchup(request):
                     """), {"build_id": build_id, "game_id": GAME_ID, "user_id": user_id}).mappings().first()
                     if not row:
                         return JsonResponse({"error": "Saved build not found."}, status=404)
-                    state = _json_object(row["state_json"])
+                    state = normalize_build_state(_json_object(row["state_json"]))
+                if state.get("planning_scope"):
+                    state = (state.get("members") or {}).get(state.get("active_member"))
+                    if not state:
+                        raise ValueError("Choose the party member whose build you want to test.")
                 documents = calculation_documents(db, release["id"])
                 progression = documents.get("player_stat_progression") or {}
                 formula = documents.get("player_stat_formula") or {}

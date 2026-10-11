@@ -1440,6 +1440,21 @@ class DD2RetentionContractTests(SimpleTestCase):
                         },
                     },
                 })
+            with self.assertRaisesRegex(ValueError, "growth vocation available to Pawns"):
+                normalize_build_state({
+                    "planner_role": "main_pawn",
+                    "vocation_id": "dd2:vocation:1",
+                    "leveling_vocation_id": 7,
+                    "pawn_inclination_id": "dd2:pawn_inclination:1",
+                })
+            with self.assertRaisesRegex(ValueError, "unavailable to Pawns"):
+                normalize_build_state({
+                    "planner_role": "main_pawn",
+                    "vocation_id": "dd2:vocation:1",
+                    "level": 2,
+                    "leveling_path": [7],
+                    "pawn_inclination_id": "dd2:pawn_inclination:1",
+                })
             with self.assertRaisesRegex(ValueError, "Arisen"):
                 normalize_build_state({
                     "planner_role": "spectator",

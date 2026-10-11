@@ -12,7 +12,8 @@ from app.questlog_web.dd2_import import (
     DD2Authority, _enemy_completeness, build_import_plan,
 )
 from app.questlog_web.dd2_calculations import (
-    build_attack_totals, enemy_matchup_payload, ordinary_damage, player_stats,
+    active_vocation_status_boost, build_attack_totals, enemy_matchup_payload,
+    ordinary_damage, player_stats,
 )
 from app.questlog_web.dd2_wiki import (
     ARCHIVE_SHA256,
@@ -232,7 +233,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertEqual(str(stats["Attack"]), "37.2")
         self.assertEqual(str(stats["Defence"]), "42.2")
         self.assertEqual(str(stats["MagicAttack"]), "72.6")
-        self.assertEqual(str(stats["MagicDefence"]), "71.2")
+        self.assertEqual(str(stats["MagicDefence"]), "86.2")
         result = ordinary_damage(
             attack_base="137.39999389648438", enemy_defense="33",
             action_rate="0.1599999964237213",
@@ -242,6 +243,50 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertFalse(ordinary_damage(
             attack_base="20", enemy_defense="33", action_rate="1",
         )["available"])
+
+    def test_player_stats_apply_verified_active_vocation_bonus(self):
+        self.require_authority()
+        progression = self.authority.json(
+            "formulas/player_stat_progression.json"
+        )
+        formula = self.authority.json("formulas/player_stat_formula.json")
+        fighter = {"level": 1, "vocation_id": "dd2:vocation:1"}
+        archer = {"level": 1, "vocation_id": "dd2:vocation:2"}
+
+        without_bonus = player_stats(fighter, progression, {})
+        with_bonus = player_stats(fighter, progression, formula)
+        self.assertEqual(with_bonus["Defence"] - without_bonus["Defence"], 15)
+        self.assertEqual(
+            active_vocation_status_boost(archer, formula)["Stamina"], 100,
+        )
+        # Browser-supplied numeric boosts are never trusted.
+        injected = player_stats({
+            **fighter,
+            "acquired_extra_status_boost": {"Attack": 999999},
+        }, progression, formula)
+        self.assertEqual(injected, with_bonus)
+
+    def test_level_999_growth_is_complete_for_arisen_and_pawn_paths(self):
+        self.require_authority()
+        progression = self.authority.json(
+            "formulas/player_stat_progression.json"
+        )
+        formula = self.authority.json("formulas/player_stat_formula.json")
+        path = [1] * 249 + [2] * 249 + [3] * 250 + [4] * 250
+        arisen = player_stats({
+            "level": 999,
+            "vocation_id": "dd2:vocation:2",
+            "leveling_path": path,
+        }, progression, formula)
+        pawn = player_stats({
+            "level": 999,
+            "planner_role": "main_pawn",
+            "vocation_id": "dd2:vocation:2",
+            "leveling_path": path,
+        }, progression, formula)
+        self.assertEqual(len(path), 998)
+        self.assertEqual(arisen, pawn)
+        self.assertEqual(arisen["Stamina"], 1350)
 
     def test_build_damage_uses_only_the_selected_active_weapon(self):
         self.require_authority()
