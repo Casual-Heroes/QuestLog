@@ -788,7 +788,13 @@ def build_import_plan(authority):
         source_id = str(row.get("entity_id") or "")
         stable_id = f"dd2:boss:{hashlib.sha256(source_id.encode()).hexdigest()[:24]}"
         enriched = {**row, "source_entity_id": source_id}
-        add(enriched, "boss", stable_id, "Boss")
+        encounter_model = str(
+            ((row.get("locations") or {}).get("encounter_model") or "")
+        )
+        add(
+            enriched, "boss", stable_id, "Boss",
+            public=encounter_model != "internal_status_holder_variant",
+        )
         relate(stable_id, "boss_profile_for", source_id)
         for drop in (row.get("acquisition") or {}).get("drops") or []:
             target = drop.get("entity_id") or (f"dd2:item:{drop.get('item_id')}" if drop.get("item_id") is not None else "")

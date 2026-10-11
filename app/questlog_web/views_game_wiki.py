@@ -1955,6 +1955,9 @@ def _dd2_select_boss_variant(entity, boss_rows, requested_variant=""):
         row_label = str(row.get("canonical_label") or "").strip().casefold()
         if not label or row_label != label:
             continue
+        locations = (row.get("payload") or {}).get("locations") or {}
+        if locations.get("encounter_model") == "internal_status_holder_variant":
+            continue
         presented = present_dd2_entity(dict(row), reveal=True)
         fight = presented.get("enemy_page") or {}
         variants.append({
@@ -1986,6 +1989,23 @@ def _dd2_select_boss_variant(entity, boss_rows, requested_variant=""):
         "locations": list(value["fight"].get("locations") or []),
         "selected": value["variant_id"] == selected["variant_id"],
     } for index, value in enumerate(variants, 1)]
+    related_drops = []
+    seen_related_drops = set()
+    for index, value in enumerate(variants, 1):
+        if value["variant_id"] == selected["variant_id"]:
+            continue
+        for drop in value["fight"].get("drops") or []:
+            key = (
+                str(drop.get("name") or "").casefold(),
+                drop.get("quantity"), drop.get("rate"),
+            )
+            if not key[0] or key in seen_related_drops:
+                continue
+            seen_related_drops.add(key)
+            related_drops.append({
+                **drop,
+                "variant_label": f"Variant {index}",
+            })
     mapped_location_names = {
         location
         for value in variant_location_rows
@@ -2015,6 +2035,7 @@ def _dd2_select_boss_variant(entity, boss_rows, requested_variant=""):
         "unmapped_variant_count": sum(
             not value["locations"] for value in variant_location_rows
         ),
+        "related_variant_drops": related_drops,
     })
     selected_entity["enemy_page"] = selected_fight
     return selected_entity, selected_fight
@@ -2024,7 +2045,10 @@ def _dd2_enrich_matchup_links(enemy, fight, entity_type):
     """Link encounter places and expose rewards already tied to boss quests."""
     source_types = ["location"]
     if entity_type == "boss":
-        source_types.extend(("quest", "quest_reward"))
+        source_types.extend((
+            "boss", "quest", "quest_reward", "item", "weapon", "armor",
+            "ring",
+        ))
     _release, rows = _active_entity_rows(tuple(source_types))
     locations = {
         str(row.get("canonical_label") or "").strip().casefold(): row
@@ -2046,26 +2070,61 @@ def _dd2_enrich_matchup_links(enemy, fight, entity_type):
     if not boss_name:
         return fight
     boss_pattern = re.compile(rf"\b{re.escape(boss_name)}\b", re.IGNORECASE)
+    # Do not attribute Willan Barbatos rewards to Barbatos, or Fallen Dragon
+    # rewards to Dragon, merely because the shorter family name is contained
+    # in a different boss's full name.
+    more_specific_boss_patterns = [
+        re.compile(rf"\b{re.escape(label)}\b", re.IGNORECASE)
+        for label in {
+            str(row.get("canonical_label") or "").strip()
+            for row in rows if row.get("entity_type") == "boss"
+        }
+        if label and label.casefold() != boss_name.casefold()
+        and boss_name.casefold() in label.casefold()
+    ]
     reward_by_id = {
         row["stable_id"]: row for row in rows
         if row.get("entity_type") == "quest_reward"
     }
+    item_by_id = {
+        row["stable_id"]: row for row in rows
+        if row.get("entity_type") in {"item", "weapon", "armor", "ring"}
+    }
     quest_rewards = []
+    related_quests = []
+    seen_rewards = set()
+    encounter_action = re.compile(
+        r"\b(defeat|defeated|fell|felled|slay|slew|slain|vanquish|"
+        r"vanquished|kill|killed|obtain|obtained|recover|recovered|"
+        r"pursue|pursued|locate|located|track|tracked|halt|halted|"
+        r"encounter|encountered|battle|fought)\b",
+        re.IGNORECASE,
+    )
     for quest in rows:
         if quest.get("entity_type") != "quest":
             continue
         payload = quest.get("payload") or {}
-        objective_match = any(
-            "_task_" in str(entry.get("key") or "")
-            and boss_pattern.search(str(entry.get("en") or ""))
-            and re.search(
-                r"\b(defeat|fell|slay|vanquish)\b",
-                str(entry.get("en") or ""), re.I,
-            )
+        mentioned_entries = [
+            str(entry.get("en") or "").strip()
             for entry in payload.get("log_entries") or []
-        )
-        if not objective_match:
+            if "#Rejected#" not in str(entry.get("en") or "")
+            and boss_pattern.search(str(entry.get("en") or ""))
+            and not any(
+                pattern.search(str(entry.get("en") or ""))
+                for pattern in more_specific_boss_patterns
+            )
+        ]
+        encounter_entries = [
+            value for value in mentioned_entries if encounter_action.search(value)
+        ]
+        if not encounter_entries:
             continue
+        related_quests.append({
+            "quest": quest.get("canonical_label"),
+            "quest_url": _entity_url(quest, DD2_ADAPTER),
+            "context": encounter_entries[0],
+            "has_formal_rewards": bool(payload.get("reward_refs")),
+        })
         for reward_ref in payload.get("reward_refs") or []:
             reward_row = reward_by_id.get(reward_ref)
             if not reward_row:
@@ -2080,7 +2139,20 @@ def _dd2_enrich_matchup_links(enemy, fight, entity_type):
                 amount = _dd2_integer(reward.get(field))
                 if amount:
                     facts.append(f"{amount:,} {label}")
+            for item in reward.get("items") or reward_payload.get("items") or []:
+                linked = item_by_id.get(item.get("item_ref")) or {}
+                name = _public_text(
+                    linked.get("canonical_label") or item.get("item_name")
+                )
+                if not name:
+                    continue
+                quantity = _safe_int(item.get("quantity"), 1, 1, 999999)
+                facts.append(f"{quantity}× {name}" if quantity != 1 else name)
             if facts:
+                reward_key = (quest.get("stable_id"), " · ".join(facts))
+                if reward_key in seen_rewards:
+                    continue
+                seen_rewards.add(reward_key)
                 quest_rewards.append({
                     "quest": quest.get("canonical_label"),
                     "quest_url": _entity_url(quest, DD2_ADAPTER),
@@ -2088,6 +2160,7 @@ def _dd2_enrich_matchup_links(enemy, fight, entity_type):
                     "summary": " · ".join(facts),
                 })
     fight["quest_rewards"] = quest_rewards
+    fight["related_quests"] = related_quests
     return fight
 
 

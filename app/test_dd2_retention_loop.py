@@ -118,6 +118,45 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertEqual(fight["hp"], 150000)
         self.assertEqual(fight["locations"], ["Mordria Temple"])
 
+    def test_boss_variants_exclude_internal_profiles_and_keep_sibling_drops(self):
+        def boss(route, hp, encounter_model="spawned_world_encounter", drops=None):
+            return {
+                "stable_id": f"dd2:boss:{route}", "entity_type": "boss",
+                "canonical_label": "Medusa", "safe_label": "Medusa",
+                "route_key": route, "spoiler_hidden": 0,
+                "payload": {
+                    "source_entity_id": f"dd2:enemy_variant:{route}",
+                    "combat_modes": [{
+                        "mode": "normal", "vitality": {"hp": hp},
+                        "combat_stats": {"defense": 100, "magick_defense": 100},
+                    }],
+                    "locations": {"encounter_model": encounter_model},
+                    "acquisition": {"drops": drops or []},
+                },
+            }
+
+        rows = [
+            boss("selected", 30000),
+            boss("other", 45000, drops=[{
+                "item_name": "Medusa Head",
+                "drop": {"quantity": 1, "rate": 100},
+            }]),
+            boss("internal", 1, "internal_status_holder_variant"),
+        ]
+
+        _selected, fight = _dd2_select_boss_variant(
+            rows[0], rows, "selected",
+        )
+
+        self.assertEqual(len(fight["variant_options"]), 2)
+        self.assertEqual(len(fight["related_variant_drops"]), 1)
+        self.assertEqual(
+            fight["related_variant_drops"][0]["name"], "Medusa Head",
+        )
+        self.assertEqual(
+            fight["related_variant_drops"][0]["variant_label"], "Variant 2",
+        )
+
     def test_audited_boss_without_drop_table_keeps_quest_reward_context(self):
         page = _dd2_enemy_page({
             "combat_modes": [{
@@ -136,7 +175,7 @@ class DD2RetentionContractTests(SimpleTestCase):
 
         self.assertTrue(page["drop_scope_audited"])
         self.assertIn(
-            "Related quest and event rewards",
+            "no direct corpse-drop table",
             page["drop_availability"]["display"],
         )
 
@@ -344,7 +383,11 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Locations by variant", template)
         self.assertIn("No confirmed map placement", template)
         self.assertIn("Open location guide", template)
-        self.assertIn("Quest and event rewards", template)
+        self.assertIn("Encounter-related quest rewards", template)
+        self.assertIn("Elemental damage and ailments are separate", template)
+        self.assertIn("Drops from other versions of this boss", template)
+        self.assertIn("Related quests and scripted objectives", template)
+        self.assertIn("Reward source not identified", template)
         self.assertIn("Test damage after defense", template)
         self.assertIn("align-items:start", template)
         self.assertIn("fight.combat_modes", template)
@@ -1200,7 +1243,13 @@ class DD2RetentionContractTests(SimpleTestCase):
                 "experience": {"integer_value": 220000},
                 "gold": {"integer_value": 35000},
                 "rift_crystals": {"integer_value": 3000},
+                "items": [{
+                    "item_ref": "dd2:item:777", "quantity": 2,
+                }],
             }},
+        }, {
+            "stable_id": "dd2:item:777", "entity_type": "item",
+            "canonical_label": "Wyrmslife Crystal", "route_key": "d" * 24,
         }])
         fight = {"locations": ["Runne's Apothecary"]}
 
@@ -1219,8 +1268,61 @@ class DD2RetentionContractTests(SimpleTestCase):
                 "/soulslike/database/dragons-dogma-2/quest_reward/"
                 f"{'c' * 24}/"
             ),
-            "summary": "220,000 XP · 35,000 gold · 3,000 RC",
+            "summary": (
+                "220,000 XP · 35,000 gold · 3,000 RC · "
+                "2× Wyrmslife Crystal"
+            ),
         }])
+        self.assertEqual(fight["related_quests"], [{
+            "quest": "Where There's a Will, There's a Way",
+            "quest_url": (
+                "/soulslike/database/dragons-dogma-2/quest/"
+                f"{'b' * 24}/"
+            ),
+            "context": "Defeat Willan Barbatos, the demon with the heart.",
+            "has_formal_rewards": True,
+        }])
+
+    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    def test_matchup_links_recognize_felled_quest_language(self, active_rows):
+        active_rows.return_value = ({"id": 1}, [{
+            "stable_id": "dd2:quest:50042", "entity_type": "quest",
+            "canonical_label": "Into Rancor", "route_key": "e" * 24,
+            "payload": {"log_entries": [{
+                "key": "Mes_qu050042_log_030",
+                "en": "You felled Satanachia.",
+            }]},
+        }])
+        fight = {"locations": []}
+
+        _dd2_enrich_matchup_links({"label": "Satanachia"}, fight, "boss")
+
+        self.assertEqual(
+            fight["related_quests"][0]["context"],
+            "You felled Satanachia.",
+        )
+
+    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    def test_short_boss_name_does_not_claim_longer_boss_rewards(self, active_rows):
+        active_rows.return_value = ({"id": 1}, [{
+            "stable_id": "dd2:boss:barbatos", "entity_type": "boss",
+            "canonical_label": "Barbatos", "route_key": "f" * 24,
+        }, {
+            "stable_id": "dd2:boss:willan", "entity_type": "boss",
+            "canonical_label": "Willan Barbatos", "route_key": "1" * 24,
+        }, {
+            "stable_id": "dd2:quest:40070", "entity_type": "quest",
+            "canonical_label": "Where There's a Will, There's a Way",
+            "route_key": "2" * 24,
+            "payload": {"log_entries": [{
+                "en": "Defeat Willan Barbatos, the demon with the heart.",
+            }]},
+        }])
+        fight = {"locations": []}
+
+        _dd2_enrich_matchup_links({"label": "Barbatos"}, fight, "boss")
+
+        self.assertEqual(fight["related_quests"], [])
 
     @patch("app.questlog_web.views_game_wiki._decorate_entities")
     @patch("app.questlog_web.views_game_wiki._active_entity_rows")

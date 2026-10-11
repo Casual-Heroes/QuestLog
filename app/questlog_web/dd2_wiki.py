@@ -324,8 +324,10 @@ def _dd2_enemy_page(payload):
         drop_availability = {
             "status": acquisition["drop_table_status"],
             "display": (
-                "No direct enemy drop table is attached to this encounter. "
-                "Related quest and event rewards are shown below."
+                "The audited game data has no direct corpse-drop table for "
+                "this exact encounter. Rewards from other variants, quests, "
+                "events, and scripted objectives are shown separately when "
+                "an exact link exists."
             ),
         }
     health_summary = payload.get("health_summary") or {}
