@@ -677,92 +677,6 @@ def _dd2_item_acquisition_routes(entity, relations):
     return result
 
 
-_DD2_LOCATION_RESEARCH = {
-    "dd2:local_area:719": {
-        "description": (
-            "A small abandoned dwelling north of Borderwatch Outpost, reached "
-            "from the far side of The Mountains' Secret. The hut overlooks the "
-            "trail below and contains several useful discoveries."
-        ),
-        "travel_notes": [
-            "Travel north from Borderwatch Outpost toward The Mountains' Secret.",
-            "Pass through The Mountains' Secret and use its far exit to reach the dwelling.",
-            "The Riftstone of Potential is immediately outside the dwelling.",
-        ],
-        "loot": [
-            {"name": "Jasper", "detail": "On a crate inside the dwelling."},
-            {"name": "Seeker's Token", "detail": "On a crate inside the dwelling."},
-            {
-                "name": "Harpysnare Smoke Beacon",
-                "detail": "Inside the treasure chest in the dwelling.",
-            },
-        ],
-        "sources": [
-            {
-                "label": "Dragon's Dogma Wiki — The Mountain's Secret",
-                "url": "https://dragonsdogma.fandom.com/wiki/The_Mountain%27s_Secret",
-            },
-            {
-                "label": "MapMaster — Dragon's Dogma 2 chest guide",
-                "url": "https://mapmaster.io/games/dragon-s-dogma-2/guides/Chest",
-            },
-            {
-                "label": "MapMaster — Dragon's Dogma 2 Seeker's Token guide",
-                "url": "https://mapmaster.io/games/dragon-s-dogma-2/guides/Seeker%27s%20Token",
-            },
-        ],
-    },
-    "agamen volcanic island": {
-        "description": (
-            "The volcanic island south of Battahl contains Volcanic Island "
-            "Camp, the Excavation Site and Agamen Ruins. Its roads connect "
-            "shops, hot springs, ropeway stations, caves and high-level "
-            "enemy habitats."
-        ),
-        "travel_notes": [
-            "From southern Battahl, pass through Drabnir's Grotto to reach the island without waiting for story progression.",
-            "The main story later opens the approach through the Spellseal Door in Bakbattahl.",
-            "Use the Volcanic Island and Agamen Ruins ropeway stations to cross the island more quickly.",
-        ],
-        "marker_terms": (
-            "agamen", "volcanic island", "excavation site",
-        ),
-        "monsters": (
-            "Hobgoblin", "Succubus", "Magma Scale", "Knacker",
-            "Coral Snake", "Ooze", "Scavenger", "Warg",
-        ),
-        "bosses": ("Cyclops",),
-        "loot": [
-            {"name": "Pointed Fang", "detail": "Possible drop from Wargs on the island."},
-            {"name": "Fuligin Ore", "detail": "Gathered from ore deposits around the island."},
-            {"name": "Southron Iron", "detail": "Gathered from ore deposits around the island."},
-            {"name": "Copperstone", "detail": "Gathered from ore deposits around the island."},
-            {"name": "Harspud", "detail": "Gathered in the Volcanic Island Camp area."},
-            {"name": "Greenwarish", "detail": "Gathered in the Volcanic Island Camp area."},
-            {"name": "Quince", "detail": "Gathered in the Volcanic Island Camp area."},
-            {"name": "Sunbloom", "detail": "Gathered in the Volcanic Island Camp area."},
-            {"name": "Noonbloom", "detail": "Gathered in the Volcanic Island Camp area."},
-            {"name": "Whitecobble", "detail": "Gathered in the Volcanic Island Camp area."},
-        ],
-        "discoveries": [
-            "Volcanic Island Camp", "Excavation Site", "Agamen Ruins",
-            "Volcanic Island Armory", "Volcanic Island Riftstone",
-            "Volcanic Island Ropeway Station", "Agamen Ruins Ropeway Station",
-        ],
-        "sources": [
-            {
-                "label": "AllThings.How — Volcanic Island Camp map and discoveries",
-                "url": "https://allthings.how/dragons-dogma-2/map/volcanic-island-camp/",
-            },
-            {
-                "label": "Game8 — How to reach Agamen Volcanic Island",
-                "url": "https://game8.co/games/Dragons-Dogma-2/archives/450315",
-            },
-        ],
-    },
-}
-
-
 def _dd2_location_acquisition_loot(release, source_rows, location_key):
     """Join location-resolved acquisition sources back to public item pages."""
     matching = {}
@@ -849,31 +763,6 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
     release, rows = _active_entity_rows((
         "map_marker", "enemy", "boss", "acquisition_source", "location",
     ))
-    research = (
-        _DD2_LOCATION_RESEARCH.get(stable_id)
-        or _DD2_LOCATION_RESEARCH.get(location_key)
-        or (
-            _DD2_LOCATION_RESEARCH.get("agamen volcanic island")
-            if "agamen ruins" in location_key else None
-        )
-        or {}
-    )
-    marker_terms = tuple(
-        str(value).strip().casefold()
-        for value in (research.get("marker_terms") or ())
-        if str(value).strip()
-    )
-    researched_monsters = {
-        str(value).strip().casefold()
-        for value in (research.get("monsters") or ())
-        if str(value).strip()
-    }
-    researched_bosses = {
-        str(value).strip().casefold()
-        for value in (research.get("bosses") or ())
-        if str(value).strip()
-    }
-
     marker_rows = []
     encounter_rows = []
     acquisition_rows = []
@@ -893,12 +782,8 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
                 and marker_local_area_id == display_local_area_id
             )
             is_named_marker = marker_label == location_key
-            is_researched_marker = bool(marker_terms) and any(
-                term in marker_label for term in marker_terms
-            )
             if not (
                 is_direct or is_same_local_area or is_named_marker
-                or is_researched_marker
             ):
                 continue
             marker_rows.append(present_dd2_entity(dict(row), reveal=True))
@@ -914,8 +799,7 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
             and str(area.get("name") or "").strip().casefold() == location_key
             for area in areas
         )
-        encounter_name = str(row.get("canonical_label") or "").strip().casefold()
-        if in_location or encounter_name in researched_monsters or encounter_name in researched_bosses:
+        if in_location:
             encounter_rows.append(row)
 
     markers = []
@@ -1057,33 +941,13 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
         _decorate_entities(monsters, DD2_ADAPTER)
         _decorate_entities(bosses, DD2_ADAPTER)
 
-    known_monster_names = {
-        str(row.get("label") or "").casefold() for row in [*monsters, *bosses]
-    }
-    for name in research.get("monsters") or ():
-        if str(name).casefold() not in known_monster_names:
-            monsters.append({"label": name, "url": "", "icon_url": ""})
-    monsters.sort(key=lambda row: str(row.get("label") or "").casefold())
-    known_boss_names = {
-        str(row.get("label") or "").casefold() for row in bosses
-    }
-    for name in research.get("bosses") or ():
-        if str(name).casefold() not in known_boss_names:
-            bosses.append({"label": name, "url": "", "icon_url": ""})
-    bosses.sort(key=lambda row: str(row.get("label") or "").casefold())
-
     for entry in _dd2_location_acquisition_loot(
         release, acquisition_rows, location_key,
     ):
         loot_by_name.setdefault(entry["name"].casefold(), entry)
-    for entry in research.get("loot") or []:
-        loot_by_name.setdefault(entry["name"].casefold(), {
-            **entry, "method": "Found here", "rate": None,
-            "quantity": None, "url": "", "monsters": [],
-        })
 
     loot = sorted(loot_by_name.values(), key=lambda row: row["name"].casefold())
-    description = research.get("description") or entity.get("description") or ""
+    description = entity.get("description") or ""
     if not description and markers:
         description = (
             f"{location_name} is a named {'dungeon' if payload.get('is_dungeon') else 'location'} "
@@ -1096,7 +960,7 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
             else "Location"
         ),
         "description": description,
-        "travel_notes": research.get("travel_notes") or [],
+        "travel_notes": [],
         "markers": markers,
         "nearby": nearby[:8],
         "nearby_help": (
@@ -1104,7 +968,7 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
             "coordinates. It is useful for comparing nearby markers, but "
             "it is not meters or walking distance."
         ),
-        "discoveries": research.get("discoveries") or [],
+        "discoveries": [],
         "shops": entity.get("location_shops") or [],
         "monsters": monsters[:8],
         "more_monsters": monsters[8:],
@@ -1115,7 +979,6 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
         "loot": loot[:12],
         "more_loot": loot[12:],
         "loot_total": len(loot),
-        "sources": research.get("sources") or [],
         "encounters_protected": False,
     }
 

@@ -1865,7 +1865,7 @@ class DD2RetentionContractTests(SimpleTestCase):
 
     @patch("app.questlog_web.views_game_wiki._decorate_entities")
     @patch("app.questlog_web.views_game_wiki._active_entity_rows")
-    def test_abandoned_dwelling_uses_map_and_researched_discoveries(
+    def test_location_page_uses_only_authority_map_relationships(
         self, active_rows, decorate_entities,
     ):
         active_rows.return_value = ({"id": 1}, [{
@@ -1900,18 +1900,17 @@ class DD2RetentionContractTests(SimpleTestCase):
             "label": "Abandoned Dwelling", "payload": {"is_dungeon": False},
         }, reveal_spoilers=True)
 
-        self.assertIn("The Mountains' Secret", page["description"])
+        self.assertIn("recorded on the world map", page["description"])
         self.assertEqual(page["nearby"][0]["name"], "Riftstone of Potential")
         self.assertIn("/location/", page["nearby"][0]["url"])
-        self.assertEqual(
-            [row["name"] for row in page["loot"]],
-            ["Harpysnare Smoke Beacon", "Jasper", "Seeker's Token"],
-        )
-        self.assertEqual(len(page["travel_notes"]), 3)
+        self.assertEqual(page["loot"], [])
+        self.assertEqual(page["travel_notes"], [])
+        self.assertEqual(page["discoveries"], [])
+        self.assertNotIn("sources", page)
 
     @patch("app.questlog_web.views_game_wiki._decorate_entities")
     @patch("app.questlog_web.views_game_wiki._active_entity_rows")
-    def test_agamen_region_collects_child_landmarks_monsters_and_loot(
+    def test_location_page_does_not_infer_unrelated_region_content(
         self, active_rows, decorate_entities,
     ):
         active_rows.return_value = ({"id": 1}, [{
@@ -1940,15 +1939,27 @@ class DD2RetentionContractTests(SimpleTestCase):
         })
 
         self.assertEqual(page["location_type"], "Region")
-        self.assertEqual(page["markers"][0]["label"], "Volcanic Island Camp")
-        self.assertIn(
-            "Warg",
-            [row["label"] for row in [*page["monsters"], *page["more_monsters"]]],
-        )
-        self.assertEqual([row["label"] for row in page["bosses"]], ["Cyclops"])
-        self.assertIn("Pointed Fang", [row["name"] for row in page["loot"]])
-        self.assertIn("Excavation Site", page["discoveries"])
+        self.assertEqual(page["markers"], [])
+        self.assertEqual(page["monsters"], [])
+        self.assertEqual(page["bosses"], [])
+        self.assertEqual(page["loot"], [])
+        self.assertEqual(page["discoveries"], [])
         self.assertFalse(page["encounters_protected"])
+
+    def test_location_templates_do_not_publish_external_guide_sources(self):
+        root = Path(__file__).resolve().parent / "questlog_web"
+        implementation = (
+            root / "views_game_wiki.py"
+        ).read_text(encoding="utf-8")
+        template = (
+            root / "templates/questlog_web/dd2_wiki_detail.html"
+        ).read_text(encoding="utf-8")
+
+        for value in (
+            "_DD2_LOCATION_RESEARCH", "allthings.how", "game8.co",
+            "mapmaster.io", "dragonsdogma.fandom.com", "Guide sources",
+        ):
+            self.assertNotIn(value, implementation + template)
 
     def test_quest_log_is_presented_as_numbered_objectives(self):
         entity = present_dd2_entity({
