@@ -132,7 +132,7 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertNotIn('value="hard">Hard mode', template)
 
     @patch("app.questlog_web.views_game_wiki._resolved_icon_keys", return_value={})
-    def test_boss_listing_name_opens_matchup(self, _resolved_icons):
+    def test_boss_listing_name_opens_canonical_boss_page(self, _resolved_icons):
         row = {
             "stable_id": "dd2:boss:dragon", "entity_type": "boss",
             "canonical_label": "Dragon", "label": "Dragon",
@@ -143,16 +143,20 @@ class DD2RetentionContractTests(SimpleTestCase):
 
         self.assertEqual(
             decorated["url"],
-            "/soulslike/database/dragons-dogma-2/matchups/"
+            "/soulslike/database/dragons-dogma-2/boss/"
             "2ba0a56452872d9fdb462661/",
         )
 
+    @patch("app.questlog_web.views_game_wiki._render_dd2_matchup_page")
     @patch("app.questlog_web.views_game_wiki.entity_detail")
-    def test_legacy_boss_detail_redirects_to_matchup_with_query(self, detail):
+    def test_boss_detail_renders_matchup_at_canonical_url(
+        self, detail, render_matchup,
+    ):
         detail.return_value = ({"id": 1}, {
             "stable_id": "dd2:boss:blemmyae", "entity_type": "boss",
             "label": "Blemmyae", "route_key": "38d2a9e78c6a08ec3dfd49ea",
         }, [])
+        render_matchup.return_value = HttpResponse("matchup")
         request = RequestFactory().get(
             "/soulslike/database/dragons-dogma-2/boss/"
             "38d2a9e78c6a08ec3dfd49ea/?build=42",
@@ -165,12 +169,10 @@ class DD2RetentionContractTests(SimpleTestCase):
             "38d2a9e78c6a08ec3dfd49ea",
         )
 
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(
-            response.url,
-            "/soulslike/database/dragons-dogma-2/matchups/"
-            "38d2a9e78c6a08ec3dfd49ea/?build=42",
-        )
+        self.assertEqual(response.status_code, 200)
+        render_matchup.assert_called_once()
+        self.assertEqual(render_matchup.call_args.args[3], "boss")
+        self.assertEqual(request.GET["build"], "42")
 
     def test_application_triggered_status_is_not_shown_as_one_buildup(self):
         page = _dd2_enemy_page({"combat_modes": [{

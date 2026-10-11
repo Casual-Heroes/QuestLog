@@ -216,11 +216,6 @@ def _decorate_entities(rows, adapter=DD2_ADAPTER):
             (str(row.get("entity_type") or "Record").replace("_", " ").title(), "", ""),
         )[0]
         detail_url = _entity_url(row, adapter)
-        if adapter.game_id == GAME_ID and row.get("entity_type") == "boss":
-            detail_url = reverse(
-                "questlog_web_dd2_matchup",
-                kwargs={"route_key": row["route_key"]},
-            )
         row["reveal_url"] = detail_url
         row["url"] = None if row.get("is_concealed") else detail_url
         resolved_icon = resolved_icons.get(row.get("icon_stable_id"))
@@ -2106,23 +2101,20 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
     )
     if not entity:
         raise Http404("Database entry not found")
-    if adapter.game_id == GAME_ID and entity_type == "boss":
-        target = reverse(
-            "questlog_web_dd2_matchup", kwargs={"route_key": route_key},
-        )
-        query = request.GET.urlencode()
-        return redirect(f"{target}?{query}" if query else target)
-    if adapter.game_id == GAME_ID and entity_type == "enemy":
-        boss_record = _dd2_boss_for_enemy(entity)
-        if boss_record:
-            target = reverse(
-                "questlog_web_dd2_matchup",
-                kwargs={"route_key": boss_record["route_key"]},
-            )
-            query = request.GET.urlencode()
-            return redirect(f"{target}?{query}" if query else target)
     if adapter.game_id == GAME_ID and entity_type in {"enemy", "boss"}:
-        _dd2_enrich_enemy_entity(entity)
+        if entity_type == "enemy":
+            boss_record = _dd2_boss_for_enemy(entity)
+            if boss_record:
+                boss_release, boss_entity, _boss_relations = entity_detail(
+                    GAME_ID, "boss", boss_record["route_key"], reveal=True,
+                )
+                if boss_entity:
+                    return _render_dd2_matchup_page(
+                        request, boss_release, boss_entity, "boss",
+                    )
+        return _render_dd2_matchup_page(
+            request, release, entity, entity_type,
+        )
     if (
         adapter.game_id == GAME_ID
         and entity_type == "quest"
@@ -2535,30 +2527,10 @@ def dd2_builder(request):
     })
 
 
-@ensure_csrf_cookie
-@add_web_user_context
-def dd2_matchup(request, route_key):
-    release, enemy, _relations = entity_detail(
-        GAME_ID, "enemy", route_key, reveal=True,
-    )
-    entity_type = "enemy"
-    if enemy:
-        boss_record = _dd2_boss_for_enemy(enemy)
-        if boss_record:
-            target = reverse(
-                "questlog_web_dd2_matchup",
-                kwargs={"route_key": boss_record["route_key"]},
-            )
-            query = request.GET.urlencode()
-            return redirect(f"{target}?{query}" if query else target)
-    if not enemy:
-        release, enemy, _relations = entity_detail(
-            GAME_ID, "boss", route_key, reveal=True,
-        )
-        entity_type = "boss"
-    if not enemy:
-        raise Http404("Enemy or boss not found")
+def _render_dd2_matchup_page(request, release, enemy, entity_type):
+    """Render fight preparation at the canonical boss or monster URL."""
     _dd2_enrich_enemy_entity(enemy)
+    _remember_recent_record(request, GAME_ID, enemy["route_key"])
     saved_builds = _dd2_saved_builds(request)
     requested_build_id = _safe_int(
         request.GET.get("build"), 0, 1, 2 ** 63 - 1,

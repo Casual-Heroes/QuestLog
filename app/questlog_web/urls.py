@@ -232,7 +232,6 @@ from .views_game_wiki import (
     game_wiki_search,
     game_wiki_spoiler_preference,
     dd2_equipment_compare,
-    dd2_matchup,
 )
 from .views_internal import api_internal_bot_config, api_internal_broadcast_lfg, api_internal_guild_names, api_internal_bridge_relay, api_internal_bridge_pending, api_internal_bridge_message_map, api_internal_bridge_thread_map, api_internal_bridge_reaction, api_internal_bridge_pending_reactions, api_internal_bridge_delete, api_internal_bridge_pending_deletions, api_internal_bridge_edit, api_internal_bridge_pending_edits, api_internal_bridge_typing, api_internal_guild_roles, api_internal_guild_sync, api_internal_guild_remove, api_internal_guild_actions_pending, api_internal_guild_action_done
 from .views_billing import hero_subscribe, hero_success, hero_return, api_hero_checkout, api_stripe_webhook, hero_portal
@@ -981,7 +980,6 @@ urlpatterns = [
     path('soulslike/database/crimson-desert/<slug:category>/', crimson_desert_database, name='questlog_web_database_crimson_desert_category'),
     path('soulslike/database/dragons-dogma-2/', game_wiki_home, {'game_slug': 'dragons-dogma-2'}, name='questlog_web_database_dragons_dogma_2'),
     path('soulslike/database/dragons-dogma-2/compare/', dd2_equipment_compare, name='questlog_web_dd2_compare'),
-    path('soulslike/database/dragons-dogma-2/matchups/<str:route_key>/', dd2_matchup, name='questlog_web_dd2_matchup'),
     path('soulslike/database/<slug:game_slug>/spoilers/', game_wiki_spoiler_preference, name='questlog_web_wiki_spoilers'),
     path('soulslike/database/<slug:game_slug>/search/', game_wiki_search, name='questlog_web_wiki_search'),
     path('soulslike/database/<slug:game_slug>/<slug:entity_type>/<str:route_key>/progress/', game_wiki_player_action, name='questlog_web_wiki_player_action'),

@@ -1,6 +1,6 @@
 {% extends "questlog_web/base_web.html" %}
-{% block title %}{{ enemy.label }} Boss Match - Dragon's Dogma 2 | QuestLog{% endblock %}
-{% block og_title %}{{ enemy.label }} Boss Match - Dragon's Dogma 2{% endblock %}
+{% block title %}{{ enemy.label }} {% if enemy_entity_type == 'boss' %}Boss{% else %}Monster{% endif %} Match - Dragon's Dogma 2 | QuestLog{% endblock %}
+{% block og_title %}{{ enemy.label }} {% if enemy_entity_type == 'boss' %}Boss{% else %}Monster{% endif %} Match - Dragon's Dogma 2{% endblock %}
 {% block og_description %}Review {{ enemy.label }} health, defenses, weaknesses, status thresholds, locations, and test a Dragon's Dogma 2 build against the fight.{% endblock %}
 {% block extra_css %}
 <style nonce="{{ request.csp_nonce }}">
