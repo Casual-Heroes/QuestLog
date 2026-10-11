@@ -68,79 +68,55 @@ class DD2RetentionContractTests(SimpleTestCase):
             boss("ogre-one", "dd2:enemy_variant:ogre_00", 30000, 70, "Riverside Cavern")
             | {"canonical_label": "Ogre", "safe_label": "Ogre"},
         ]
-        family = {
-            "stable_id": "dd2:enemy_family:name:cyclops",
-            "entity_type": "enemy",
-            "canonical_label": "Cyclops",
-            "safe_label": "Cyclops",
-            "route_key": "cyclops-family",
-            "spoiler_hidden": 0,
-            "payload": {
-                "family_id": "dd2:enemy_family:name:cyclops",
-                "variant_ids": [
-                    "dd2:enemy_variant:cyclops_00",
-                    "dd2:enemy_variant:cyclops_01",
-                    "dd2:enemy_variant:cyclops_02",
-                ],
-                "variant_count": 3,
-                "representative_variant_id": "dd2:enemy_variant:cyclops_00",
-                "health_summary": {"minimum": 40000, "maximum": 120000},
-                "combat_variants": [{
-                    "entity_id": "dd2:enemy_variant:cyclops_00",
-                    "normal": {"mode": "normal", "vitality": {"hp": 40000},
-                               "combat_stats": {"defense": 57, "magick_defense": 57}},
-                    "status": {"mode": "normal", "join_status": "joined"},
-                }, {
-                    "entity_id": "dd2:enemy_variant:cyclops_01",
-                    "normal": {"mode": "normal", "vitality": {"hp": 120000},
-                               "combat_stats": {"defense": 500, "magick_defense": 500}},
-                    "status": {"mode": "normal", "join_status": "joined"},
-                }, {
-                    "entity_id": "dd2:enemy_variant:cyclops_02",
-                    "normal": {"mode": "normal", "vitality": {"hp": 90000},
-                               "combat_stats": {"defense": 300, "magick_defense": 250}},
-                    "status": {"mode": "normal", "join_status": "joined"},
-                }],
-                "locations": [{
-                    "name": "Headwater Cavern",
-                    "variant_entity_ids": ["dd2:enemy_variant:cyclops_00"],
-                }, {
-                    "name": "Mt. Alles Tunnel",
-                    "variant_entity_ids": ["dd2:enemy_variant:cyclops_01"],
-                }],
-                "drops": [],
-            },
-        }
 
         selected, fight = _dd2_select_boss_variant(
-            rows[0], rows, [family],
-            stable_route_key("dd2:enemy_variant:cyclops_02"),
+            rows[0], rows, "cyclops-two",
         )
 
-        self.assertEqual(selected["route_key"], "cyclops-one")
-        self.assertEqual(fight["hp"], 90000)
-        self.assertEqual(fight["physical_defense"], 300)
-        self.assertEqual(fight["magick_defense"], 250)
-        self.assertEqual(len(fight["variant_options"]), 3)
+        self.assertEqual(selected["route_key"], "cyclops-two")
+        self.assertEqual(fight["hp"], 120000)
+        self.assertEqual(fight["physical_defense"], 500)
+        self.assertEqual(fight["magick_defense"], 500)
+        self.assertEqual(len(fight["variant_options"]), 2)
         self.assertEqual(fight["health_min"], 40000)
         self.assertEqual(fight["health_max"], 120000)
-        self.assertEqual(fight["calculation_entity_route"], "cyclops-family")
-        self.assertEqual(
-            fight["selected_variant_token"],
-            stable_route_key("dd2:enemy_variant:cyclops_02"),
-        )
+        self.assertEqual(fight["calculation_entity_route"], "cyclops-two")
+        self.assertEqual(fight["selected_variant_token"], "")
         self.assertTrue(fight["exact_variant_selected"])
         self.assertEqual(fight["variant_location_rows"], [{
             "label": "Variant 1", "locations": ["Headwater Cavern"],
             "selected": False,
         }, {
             "label": "Variant 2", "locations": ["Mt. Alles Tunnel"],
-            "selected": False,
-        }, {
-            "label": "Variant 3", "locations": [], "selected": True,
+            "selected": True,
         }])
         self.assertEqual(fight["mapped_location_count"], 2)
-        self.assertEqual(fight["unmapped_variant_count"], 1)
+        self.assertEqual(fight["unmapped_variant_count"], 0)
+
+    def test_non_boss_family_profiles_are_not_boss_variants(self):
+        boss = {
+            "stable_id": "dd2:boss:barbatos", "entity_type": "boss",
+            "canonical_label": "Barbatos", "safe_label": "Barbatos",
+            "route_key": "barbatos-boss", "spoiler_hidden": 0,
+            "payload": {
+                "source_entity_id": "dd2:enemy_variant:ch227002_00",
+                "combat_modes": [{
+                    "mode": "normal", "vitality": {"hp": 150000},
+                    "combat_stats": {"defense": 1000, "magick_defense": 1000},
+                }],
+                "locations": {"player_facing_areas": [
+                    {"name": "Mordria Temple"},
+                ]},
+            },
+        }
+
+        _selected, fight = _dd2_select_boss_variant(
+            boss, [boss], "dd2:enemy_variant:ch227002_20",
+        )
+
+        self.assertEqual(len(fight["variant_options"]), 1)
+        self.assertEqual(fight["hp"], 150000)
+        self.assertEqual(fight["locations"], ["Mordria Temple"])
 
     def test_boss_identities_are_excluded_from_monsters(self):
         boss = {

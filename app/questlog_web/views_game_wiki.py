@@ -1911,51 +1911,28 @@ def _dd2_enrich_enemy_entity(entity):
     return entity
 
 
-def _dd2_select_boss_variant(
-    entity, boss_rows, family_rows, requested_variant="",
-):
-    """Return one exact family variant for a boss matchup page."""
+def _dd2_select_boss_variant(entity, boss_rows, requested_variant=""):
+    """Return one exact, independently classified boss profile."""
     def display_number(value):
         return f"{value:,.0f}" if isinstance(value, (int, float)) else "Unavailable"
 
-    source_variant_id = str(
-        (entity.get("payload") or {}).get("source_entity_id") or ""
-    )
-    family = next((
-        row for row in family_rows
-        if source_variant_id in ((row.get("payload") or {}).get("variant_ids") or [])
-    ), None)
-    if not family:
-        return entity, entity.get("enemy_page") or {}
-    family_payload = family.get("payload") or {}
-    family_variant_ids = family_payload.get("variant_ids") or []
-    boss_by_source = {
-        str((row.get("payload") or {}).get("source_entity_id") or ""): row
-        for row in boss_rows
-        if (row.get("payload") or {}).get("source_entity_id") in family_variant_ids
-    }
+    label = str(
+        entity.get("label") or entity.get("canonical_label") or ""
+    ).strip().casefold()
     variants = []
-    for variant_id in family_variant_ids:
-        token = stable_route_key(variant_id)
-        boss_row = boss_by_source.get(variant_id)
-        if boss_row:
-            presented = present_dd2_entity(dict(boss_row), reveal=True)
-            fight = presented.get("enemy_page") or {}
-            calculation_route = presented.get("route_key")
-            calculation_variant = ""
-        else:
-            selected_payload = select_enemy_family_variant(
-                family_payload, variant_id,
-            )
-            fight = _dd2_enemy_page(selected_payload)
-            calculation_route = family.get("route_key")
-            calculation_variant = token
+    for row in boss_rows:
+        row_label = str(row.get("canonical_label") or "").strip().casefold()
+        if not label or row_label != label:
+            continue
+        presented = present_dd2_entity(dict(row), reveal=True)
+        fight = presented.get("enemy_page") or {}
         variants.append({
-            "variant_id": variant_id,
-            "token": token,
+            "variant_id": str(
+                (presented.get("payload") or {}).get("source_entity_id") or ""
+            ),
+            "token": presented.get("route_key"),
+            "entity": presented,
             "fight": fight,
-            "calculation_route": calculation_route,
-            "calculation_variant": calculation_variant,
         })
     if not variants:
         return entity, entity.get("enemy_page") or {}
@@ -1966,7 +1943,7 @@ def _dd2_select_boss_variant(
     if selected is None:
         selected = next((
             value for value in variants
-            if value["variant_id"] == source_variant_id
+            if value["token"] == entity.get("route_key")
         ), variants[0])
     health_values = sorted({
         int(value["fight"]["hp"]) for value in variants
@@ -1983,6 +1960,7 @@ def _dd2_select_boss_variant(
         for value in variant_location_rows
         for location in value["locations"]
     }
+    selected_entity = selected["entity"]
     selected_fight = dict(selected["fight"])
     selected_fight.update({
         "variant_count": len(variants),
@@ -1995,8 +1973,8 @@ def _dd2_select_boss_variant(
             ),
             "selected": value["variant_id"] == selected["variant_id"],
         } for index, value in enumerate(variants, 1)],
-        "selected_variant_token": selected["calculation_variant"],
-        "calculation_entity_route": selected["calculation_route"],
+        "selected_variant_token": "",
+        "calculation_entity_route": selected["token"],
         "exact_variant_selected": True,
         "health_min": health_values[0] if health_values else None,
         "health_max": health_values[-1] if health_values else None,
@@ -2007,8 +1985,8 @@ def _dd2_select_boss_variant(
             not value["locations"] for value in variant_location_rows
         ),
     })
-    entity["enemy_page"] = selected_fight
-    return entity, selected_fight
+    selected_entity["enemy_page"] = selected_fight
+    return selected_entity, selected_fight
 
 
 def _dd2_quest_matches_type(payload, value):
@@ -2497,14 +2475,10 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
     if entity_type == "enemy":
         source_rows = _dd2_monster_only_rows(source_rows)
     boss_variant_rows = []
-    boss_family_rows = []
     if entity_type == "boss":
         # Boss cards summarize a family, while exact placement and combat data
         # remain attributed to each underlying variant.
         _release, boss_variant_rows = _active_entity_rows(("boss",))
-        _release, boss_family_rows = _active_entity_rows(
-            ("enemy",), public_only=False,
-        )
         enemy_families = {}
         source_rows = _dd2_collapse_named_encounters(source_rows)
     elif entity_type == "enemy":
@@ -2647,7 +2621,7 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
         if entity_type in {"enemy", "boss"}:
             if entity_type == "boss":
                 value, value["enemy_page"] = _dd2_select_boss_variant(
-                    value, boss_variant_rows, boss_family_rows,
+                    value, boss_variant_rows,
                 )
                 variant_locations = value["enemy_page"].get(
                     "variant_location_rows", [],
@@ -3290,13 +3264,9 @@ def _render_dd2_matchup_page(request, release, enemy, entity_type):
     canonical_route_key = enemy.get("route_key")
     if entity_type == "boss":
         _boss_release, boss_rows = _active_entity_rows(("boss",))
-        _family_release, family_rows = _active_entity_rows(
-            ("enemy",), public_only=False,
-        )
         enemy, fight = _dd2_select_boss_variant(
             enemy,
             boss_rows,
-            family_rows,
             str(request.GET.get("variant") or "")[:191],
         )
     else:
