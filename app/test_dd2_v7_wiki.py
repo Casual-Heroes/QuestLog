@@ -324,7 +324,11 @@ class DD2WikiContractTests(SimpleTestCase):
         self.assertEqual(guide["weaknesses"], ["Fire"])
         self.assertEqual(guide["resistances"], ["Ice"])
         self.assertEqual(guide["statuses"], [
-            {"name": "Petrification", "threshold": 8000},
+            {
+                "name": "Petrification", "threshold": 8000,
+                "trigger_label": "8000 buildup",
+                "triggers_on_application": False,
+            },
         ])
         self.assertEqual(guide["locations"], ["Headwater Cavern"])
         self.assertEqual(guide["drops"][0]["name"], "Beast-Skin")

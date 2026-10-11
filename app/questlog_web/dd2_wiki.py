@@ -176,7 +176,15 @@ def _dd2_enemy_page(payload):
             current = status_map.get(name.casefold())
             if not current or threshold < current["threshold"]:
                 status_map[name.casefold()] = {
-                    "name": name, "threshold": threshold,
+                    "name": name,
+                    "threshold": threshold,
+                    # A threshold of 1 is an application-triggered DD2 state,
+                    # not an ordinary buildup resistance value.
+                    "trigger_label": (
+                        "Triggers on application"
+                        if threshold == 1 else f"{threshold:g} buildup"
+                    ),
+                    "triggers_on_application": threshold == 1,
                 }
     statuses = sorted(
         status_map.values(), key=lambda row: (row["threshold"], row["name"]),

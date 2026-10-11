@@ -19,7 +19,8 @@ from app.questlog_web.views_game_wiki import (
     _dd2_filter_groups, _dd2_filter_matches, _dd2_icon_candidates,
     _dd2_location_page, _dd2_quest_matches_type,
     _dd2_boss_for_enemy, _dd2_monster_only_rows,
-    _dd2_merge_enemy_pages,
+    _dd2_collapse_named_encounters, _dd2_merge_enemy_pages,
+    _decorate_entities,
     _dd2_present_enhancement_steps,
     game_wiki_entity_detail, game_wiki_entity_index,
     game_wiki_home,
@@ -59,6 +60,24 @@ class DD2RetentionContractTests(SimpleTestCase):
             ),
             [goblin],
         )
+
+    def test_runtime_variants_collapse_to_one_player_facing_creature(self):
+        sparse = {
+            "stable_id": "dd2:enemy_variant:goblin_20",
+            "canonical_label": "Goblin", "payload": {},
+        }
+        located = {
+            "stable_id": "dd2:enemy_variant:goblin_00",
+            "canonical_label": "Goblin", "payload": {
+                "locations": {"player_facing_areas": [
+                    {"name": "Headwater Cavern"},
+                ]},
+            },
+        }
+
+        collapsed = _dd2_collapse_named_encounters([sparse, located])
+
+        self.assertEqual(collapsed, [located])
 
     def test_enemy_body_regions_require_real_public_names(self):
         page = _dd2_enemy_page({"combat_modes": [{
@@ -111,6 +130,63 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Known locations", template)
         self.assertIn("fight.combat_modes", template)
         self.assertNotIn('value="hard">Hard mode', template)
+
+    @patch("app.questlog_web.views_game_wiki._resolved_icon_keys", return_value={})
+    def test_boss_listing_name_opens_matchup(self, _resolved_icons):
+        row = {
+            "stable_id": "dd2:boss:dragon", "entity_type": "boss",
+            "canonical_label": "Dragon", "label": "Dragon",
+            "route_key": "2ba0a56452872d9fdb462661",
+        }
+
+        decorated = _decorate_entities([row])[0]
+
+        self.assertEqual(
+            decorated["url"],
+            "/soulslike/database/dragons-dogma-2/matchups/"
+            "2ba0a56452872d9fdb462661/",
+        )
+
+    @patch("app.questlog_web.views_game_wiki.entity_detail")
+    def test_legacy_boss_detail_redirects_to_matchup_with_query(self, detail):
+        detail.return_value = ({"id": 1}, {
+            "stable_id": "dd2:boss:blemmyae", "entity_type": "boss",
+            "label": "Blemmyae", "route_key": "38d2a9e78c6a08ec3dfd49ea",
+        }, [])
+        request = RequestFactory().get(
+            "/soulslike/database/dragons-dogma-2/boss/"
+            "38d2a9e78c6a08ec3dfd49ea/?build=42",
+        )
+        request.web_user = False
+        request.session = {}
+
+        response = game_wiki_entity_detail(
+            request, "dragons-dogma-2", "boss",
+            "38d2a9e78c6a08ec3dfd49ea",
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url,
+            "/soulslike/database/dragons-dogma-2/matchups/"
+            "38d2a9e78c6a08ec3dfd49ea/?build=42",
+        )
+
+    def test_application_triggered_status_is_not_shown_as_one_buildup(self):
+        page = _dd2_enemy_page({"combat_modes": [{
+            "mode": "normal",
+            "status_buildup": {"status_matchup_inputs": [{
+                "status_name": "Electric",
+                "buildup_endurance": [{"enabled": True, "threshold": 1}],
+            }]},
+        }]})
+
+        self.assertEqual(page["statuses"][0]["threshold"], 1)
+        self.assertEqual(
+            page["statuses"][0]["trigger_label"],
+            "Triggers on application",
+        )
+        self.assertTrue(page["statuses"][0]["triggers_on_application"])
 
     @patch("app.questlog_web.views_game_wiki._dd2_retention_context", return_value={})
     @patch("app.questlog_web.views_game_wiki.active_release", return_value=None)

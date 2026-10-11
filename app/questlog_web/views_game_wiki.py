@@ -216,6 +216,11 @@ def _decorate_entities(rows, adapter=DD2_ADAPTER):
             (str(row.get("entity_type") or "Record").replace("_", " ").title(), "", ""),
         )[0]
         detail_url = _entity_url(row, adapter)
+        if adapter.game_id == GAME_ID and row.get("entity_type") == "boss":
+            detail_url = reverse(
+                "questlog_web_dd2_matchup",
+                kwargs={"route_key": row["route_key"]},
+            )
         row["reveal_url"] = detail_url
         row["url"] = None if row.get("is_concealed") else detail_url
         resolved_icon = resolved_icons.get(row.get("icon_stable_id"))
@@ -1337,6 +1342,25 @@ def _dd2_monster_only_rows(rows, boss_index=None):
     ]
 
 
+def _dd2_collapse_named_encounters(rows):
+    """Expose one player-facing entry per named creature, not runtime variant."""
+    by_label = {}
+    for row in rows:
+        label = str(row.get("canonical_label") or "").strip().casefold()
+        key = label or str(row.get("stable_id") or "")
+        page = _dd2_enemy_page(row.get("payload") or {})
+        score = (
+            len(page.get("locations") or []),
+            len(page.get("weaknesses") or []) + len(page.get("resistances") or []),
+            len(page.get("statuses") or []),
+            bool(page.get("hp")),
+        )
+        current = by_label.get(key)
+        if current is None or score > current[0]:
+            by_label[key] = (score, row)
+    return [value[1] for value in by_label.values()]
+
+
 def _dd2_merge_enemy_pages(primary, pages):
     """Fill public encounter facts from equivalent runtime variants.
 
@@ -1417,7 +1441,14 @@ def _dd2_enemy_family_index(rows):
 def _dd2_enrich_enemy_entity(entity):
     if not entity or entity.get("entity_type") not in {"enemy", "boss"}:
         return entity
-    _release, rows = _active_entity_rows((entity["entity_type"],))
+    # Bosses project underlying enemy variants. Merge both collections so a
+    # matchup can inherit verified habitats and traits attached to that enemy.
+    entity_types = (
+        ("enemy", "boss")
+        if entity.get("entity_type") == "boss"
+        else ("enemy",)
+    )
+    _release, rows = _active_entity_rows(entity_types)
     family = _dd2_enemy_family_index(rows).get(
         str(entity.get("label") or entity.get("canonical_label") or "").strip().casefold(),
         [],
@@ -1803,10 +1834,17 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
     release, source_rows = _active_entity_rows((entity_type,))
     if entity_type == "enemy":
         source_rows = _dd2_monster_only_rows(source_rows)
-    enemy_families = (
-        _dd2_enemy_family_index(source_rows)
-        if entity_type in {"enemy", "boss"} else {}
-    )
+    if entity_type == "boss":
+        # The curated boss records reference enemy variants; use both sources
+        # when assembling listing facts so the list and matchup agree.
+        _release, encounter_rows = _active_entity_rows(("enemy", "boss"))
+        enemy_families = _dd2_enemy_family_index(encounter_rows)
+        source_rows = _dd2_collapse_named_encounters(source_rows)
+    elif entity_type == "enemy":
+        enemy_families = _dd2_enemy_family_index(source_rows)
+        source_rows = _dd2_collapse_named_encounters(source_rows)
+    else:
+        enemy_families = {}
     groups = _dd2_filter_groups(entity_type)
     allowed = {
         group["key"]: {option["value"] for option in group["options"]}
@@ -2068,14 +2106,21 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
     )
     if not entity:
         raise Http404("Database entry not found")
+    if adapter.game_id == GAME_ID and entity_type == "boss":
+        target = reverse(
+            "questlog_web_dd2_matchup", kwargs={"route_key": route_key},
+        )
+        query = request.GET.urlencode()
+        return redirect(f"{target}?{query}" if query else target)
     if adapter.game_id == GAME_ID and entity_type == "enemy":
         boss_record = _dd2_boss_for_enemy(entity)
         if boss_record:
-            return redirect("questlog_web_wiki_entity_detail", **{
-                "game_slug": adapter.route_slug,
-                "entity_type": "boss",
-                "route_key": boss_record["route_key"],
-            })
+            target = reverse(
+                "questlog_web_dd2_matchup",
+                kwargs={"route_key": boss_record["route_key"]},
+            )
+            query = request.GET.urlencode()
+            return redirect(f"{target}?{query}" if query else target)
     if adapter.game_id == GAME_ID and entity_type in {"enemy", "boss"}:
         _dd2_enrich_enemy_entity(entity)
     if (
