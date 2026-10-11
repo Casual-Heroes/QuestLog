@@ -223,6 +223,96 @@ def _player_relation_sections(entity, relations):
     return [{"title": title, "rows": rows} for title, rows in grouped.items()]
 
 
+def _dd2_location_page(entity, *, reveal_spoilers=False):
+    """Build a player-facing location guide from existing DD2 relationships."""
+    if entity.get("entity_type") != "location":
+        return None
+
+    payload = entity.get("payload") or {}
+    location_name = str(entity.get("label") or "").strip()
+    location_key = location_name.casefold()
+    stable_id = entity.get("stable_id")
+    _release, rows = _active_entity_rows(("map_marker", "enemy", "boss"))
+
+    marker_rows = []
+    monster_rows = []
+    for row in rows:
+        row_payload = row.get("payload") or {}
+        if row.get("entity_type") == "map_marker":
+            if stable_id not in (row_payload.get("location_refs") or []):
+                continue
+            if row.get("spoiler_hidden") and not reveal_spoilers:
+                continue
+            marker_rows.append(present_dd2_entity(dict(row), reveal=reveal_spoilers))
+            continue
+        areas = (row_payload.get("locations") or {}).get("player_facing_areas") or []
+        if any(
+            isinstance(area, dict)
+            and str(area.get("name") or "").strip().casefold() == location_key
+            for area in areas
+        ):
+            monster_rows.append(row)
+
+    markers = []
+    seen_markers = set()
+    for marker in marker_rows:
+        position = (marker.get("payload") or {}).get("position") or {}
+        coordinates = []
+        for axis in ("x", "y", "z"):
+            value = position.get(axis)
+            if isinstance(value, (int, float)):
+                coordinates.append(f"{axis.upper()} {value:,.1f}")
+        marker["coordinates"] = ", ".join(coordinates)
+        marker_key = (marker.get("label"), marker["coordinates"])
+        if marker_key in seen_markers:
+            continue
+        seen_markers.add(marker_key)
+        markers.append(marker)
+    _decorate_entities(markers, DD2_ADAPTER)
+
+    monsters = []
+    loot_by_name = {}
+    if reveal_spoilers:
+        seen_monsters = set()
+        for row in monster_rows:
+            monster = present_dd2_entity(dict(row), reveal=True)
+            monster_key = str(monster.get("label") or "").casefold()
+            if not monster_key or monster_key in seen_monsters:
+                continue
+            seen_monsters.add(monster_key)
+            monsters.append(monster)
+            for drop in (monster.get("enemy_page") or {}).get("drops") or []:
+                name = str(drop.get("name") or "").strip()
+                if not name:
+                    continue
+                loot = loot_by_name.setdefault(name.casefold(), {
+                    "name": name, "rate": None, "monsters": [],
+                })
+                rate = drop.get("rate")
+                if isinstance(rate, (int, float)) and (
+                    loot["rate"] is None or rate > loot["rate"]
+                ):
+                    loot["rate"] = rate
+                if monster["label"] not in loot["monsters"]:
+                    loot["monsters"].append(monster["label"])
+        monsters.sort(key=lambda row: str(row.get("label") or "").casefold())
+        _decorate_entities(monsters, DD2_ADAPTER)
+
+    loot = sorted(loot_by_name.values(), key=lambda row: row["name"].casefold())
+    return {
+        "location_type": "Dungeon" if payload.get("is_dungeon") else "Location",
+        "description": entity.get("description") or "",
+        "markers": markers,
+        "monsters": monsters[:8],
+        "more_monsters": monsters[8:],
+        "monster_total": len(monsters),
+        "loot": loot[:12],
+        "more_loot": loot[12:],
+        "loot_total": len(loot),
+        "encounters_protected": bool(monster_rows) and not reveal_spoilers,
+    }
+
+
 def _remember_recent_record(request, game_id, route_key):
     key = f"game_wiki_recent:{game_id}"
     values = [
@@ -1100,6 +1190,10 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
     relation_sections = _player_relation_sections(entity, [
         row for rows in relation_groups.values() for row in rows
     ])
+    location_page = (
+        _dd2_location_page(entity, reveal_spoilers=reveal_requested(request))
+        if adapter.game_id == GAME_ID else None
+    )
     vocation_page = None
     if adapter.game_id == GAME_ID and entity.get("entity_type") == "vocation":
         vocation_payload = entity.get("payload") or {}
@@ -1190,6 +1284,7 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
         "entity": entity,
         "relation_groups": relation_groups,
         "relation_sections": relation_sections,
+        "location_page": location_page,
         "vocation_page": vocation_page,
         "wiki_theme": THEME_TOKENS,
         "spoilers_revealed": reveal,

@@ -11,7 +11,7 @@ from app.questlog_web.dd2_wiki import (
 )
 from app.questlog_web.game_wiki_player import apply_player_record_action
 from app.questlog_web.views_game_wiki import (
-    _dd2_filter_groups, _dd2_filter_matches,
+    _dd2_filter_groups, _dd2_filter_matches, _dd2_location_page,
     game_wiki_spoiler_preference,
 )
 
@@ -203,6 +203,12 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Possible drops", detail)
         self.assertIn("Battle information is still being mapped", detail)
         self.assertIn("View fight details", index)
+        self.assertIn("Explore location", index)
+        self.assertIn("How to get there", detail)
+        self.assertIn("About this place", detail)
+        self.assertIn("Monsters found here", detail)
+        self.assertIn("Loot found here", detail)
+        self.assertIn("Map data", detail)
         self.assertNotIn("Only useful fields are shown", compare)
         self.assertIn("comparison_sections", compare)
         self.assertIn("Reveal spoilers", spoiler_control)
@@ -211,6 +217,52 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Monster names, images, stats, locations, and drops are hidden", spoiler_control)
         self.assertIn("dd2_plan_records", journey)
         self.assertIn("Saved objectives and upgrades", journey)
+
+    @patch("app.questlog_web.views_game_wiki._decorate_entities")
+    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    def test_location_page_uses_map_habitats_and_drops(
+        self, active_rows, decorate_entities,
+    ):
+        active_rows.return_value = ({"id": 1}, [
+            {
+                "stable_id": "dd2:marker:1", "entity_type": "map_marker",
+                "canonical_label": "Cavern entrance", "safe_label": "Cavern entrance",
+                "route_key": "a" * 24, "spoiler_hidden": False,
+                "payload": {
+                    "location_refs": ["dd2:local_area:12"],
+                    "position": {"x": 10.25, "y": 20, "z": -30.5},
+                },
+            },
+            {
+                "stable_id": "dd2:enemy:1", "entity_type": "enemy",
+                "canonical_label": "Goblin", "safe_label": "Goblin",
+                "route_key": "b" * 24, "spoiler_hidden": True,
+                "payload": {
+                    "locations": {"player_facing_areas": [{"name": "Test Cavern"}]},
+                    "acquisition": {"drops": [{
+                        "item_name": "Goblin Horn",
+                        "drop": {"rate": 25, "quantity": 1},
+                    }]},
+                },
+            },
+        ])
+        decorate_entities.side_effect = lambda rows, _adapter: [
+            row.update({"url": f"/{row['route_key']}/"}) or row for row in rows
+        ]
+        entity = {
+            "stable_id": "dd2:local_area:12", "entity_type": "location",
+            "label": "Test Cavern", "payload": {"is_dungeon": True},
+        }
+
+        protected = _dd2_location_page(entity, reveal_spoilers=False)
+        revealed = _dd2_location_page(entity, reveal_spoilers=True)
+
+        self.assertTrue(protected["encounters_protected"])
+        self.assertEqual(protected["monsters"], [])
+        self.assertEqual(revealed["location_type"], "Dungeon")
+        self.assertEqual(revealed["markers"][0]["coordinates"], "X 10.2, Y 20.0, Z -30.5")
+        self.assertEqual(revealed["monsters"][0]["label"], "Goblin")
+        self.assertEqual(revealed["loot"][0]["name"], "Goblin Horn")
 
     def test_quest_log_is_presented_as_numbered_objectives(self):
         entity = present_dd2_entity({
