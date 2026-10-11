@@ -611,6 +611,46 @@ class DD2RetentionContractTests(SimpleTestCase):
                 request, "dragons-dogma-2", "tutorial", "example",
             )
 
+    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    def test_quest_order_uses_displayed_story_step_not_quest_id(self, active_rows):
+        def quest(stable_id, label, quest_id, predecessors=()):
+            return {
+                "stable_id": stable_id, "entity_type": "quest",
+                "canonical_label": label, "safe_label": label,
+                "route_key": stable_id.rsplit(":", 1)[-1].zfill(24),
+                "spoiler_hidden": False,
+                "payload": {
+                    "quest_id": quest_id,
+                    "predecessor_refs": list(predecessors),
+                    "log_entries": [],
+                },
+            }
+
+        main_one = "dd2:quest:main-one"
+        main_two = "dd2:quest:main-two"
+        active_rows.return_value = ({"id": 1}, [
+            quest(main_one, "Main One", 10050),
+            quest(main_two, "Main Two", 10010, [main_one]),
+            quest("dd2:quest:main-three", "Main Three", 10090, [main_two]),
+            quest("dd2:quest:expansion-one", "Expansion One", 40001),
+            quest("dd2:quest:side-one", "Side One", 20001),
+        ])
+        request = RequestFactory().get(
+            "/soulslike/database/dragons-dogma-2/quest/?sort=quest_order",
+        )
+
+        page = _dd2_filtered_entity_page(
+            request, "quest", limit=48, reveal=True,
+        )
+
+        self.assertEqual([row["label"] for row in page["rows"]], [
+            "Main One", "Main Two", "Main Three", "Expansion One", "Side One",
+        ])
+        self.assertEqual(
+            [row.get("quest_order_index") for row in page["rows"][:4]],
+            [1, 2, 3, 1],
+        )
+
     def test_internal_dd2_labels_are_presented_for_players(self):
         self.assertEqual(
             public_game_label("dragons_dogma_2"), "Dragon's Dogma 2",

@@ -2865,6 +2865,9 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
             if story_position:
                 family, index = story_position
                 value["quest_order_index"] = index
+                value["quest_order_family_rank"] = (
+                    1 if family == "expansion_main" else 0
+                )
                 value["quest_order_display"] = (
                     f"Dark Arisen story step {index}"
                     if family == "expansion_main" else f"Main story step {index}"
@@ -2888,6 +2891,8 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
     if sort == "quest_order":
         values.sort(key=lambda row: (
             0 if row.get("quest_order_index") else 1,
+            row.get("quest_order_family_rank", 99),
+            row.get("quest_order_index", 999999),
             _safe_int(row.get("quest_id"), 999999, 0, 999999),
             str(row.get("label") or "").casefold(),
         ))
