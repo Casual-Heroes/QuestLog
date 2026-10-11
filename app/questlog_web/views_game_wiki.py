@@ -252,6 +252,10 @@ _RELATION_LABELS = {
 
 
 def _player_relation_sections(entity, relations):
+    # Tutorials are self-contained reference pages. Their extraction links
+    # explain when the game opens them, but are not player-facing quest steps.
+    if entity.get("entity_type") == "tutorial":
+        return []
     grouped = {}
     seen = set()
     for relation in relations:
@@ -2913,9 +2917,7 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
         "previous_page_url": page_url(page - 1) if page > 1 else "",
         "next_page_url": page_url(page + 1) if start + limit < len(values) else "",
         "filters_active": filters_active,
-        "show_spoiler_control": entity_type in {
-            "quest", "tutorial", "loading_tip", "pawn_specialization",
-        },
+        "show_spoiler_control": entity_type == "quest",
     }
 
 
@@ -3024,12 +3026,10 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
     if adapter.game_id == GAME_ID and entity_type in _DD2_INTERNAL_SPATIAL_TYPES:
         return redirect("questlog_web_wiki_entity_index", game_slug=game_slug, entity_type="location")
     quest_outcomes_revealed = reveal_requested(request, route_key)
-    r6_spoiler_types = {"tutorial", "loading_tip", "pawn_specialization"}
-    reveal = (
-        quest_outcomes_revealed
-        if adapter.game_id == GAME_ID and entity_type in r6_spoiler_types
-        else True if adapter.game_id == GAME_ID else quest_outcomes_revealed
-    )
+    # DD2 database records are reference information. Only quest completion
+    # outcomes are spoiler-controlled later in this view; the record itself
+    # remains readable.
+    reveal = True if adapter.game_id == GAME_ID else quest_outcomes_revealed
     release, entity, relations = entity_detail(
         adapter.game_id, entity_type, route_key,
         reveal=reveal,
@@ -3062,7 +3062,8 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
         entity["quest_outcome_hidden"] = True
         entity["quest_guide"] = dict(entity["quest_guide"])
         entity["quest_guide"]["completion_notes"] = []
-    _remember_recent_record(request, adapter.game_id, route_key)
+    if not (adapter.game_id == GAME_ID and entity_type == "tutorial"):
+        _remember_recent_record(request, adapter.game_id, route_key)
     relation_groups = {}
     decorated_relations = _decorate_entities(relations, adapter)
     if adapter.game_id == GAME_ID:
@@ -3188,10 +3189,11 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
         "vocation_page": vocation_page,
         "wiki_theme": THEME_TOKENS,
         "spoilers_revealed": quest_outcomes_revealed,
-        "show_spoiler_control": entity_type == "quest" or entity_type in r6_spoiler_types,
+        "show_spoiler_control": entity_type == "quest",
         "personal": (
             _entity_personal_context(request, entity)
-            if adapter.game_id == GAME_ID else {"journeys": [], "records": [], "builds": []}
+            if adapter.game_id == GAME_ID and entity_type != "tutorial"
+            else {"journeys": [], "records": [], "builds": []}
         ),
         "player_action_url": reverse(
             "questlog_web_wiki_player_action", kwargs={
@@ -3223,6 +3225,8 @@ def game_wiki_player_action(request, game_slug, entity_type, route_key):
     adapter = wiki_adapter_for_slug(game_slug)
     if not adapter or adapter.game_id != GAME_ID:
         raise Http404("Game database not found")
+    if entity_type == "tutorial":
+        raise Http404("Tutorials are reference information, not Journey records")
     reveal = reveal_requested(request, route_key)
     _release, entity, _relations = entity_detail(
         adapter.game_id, entity_type, route_key, reveal=reveal,

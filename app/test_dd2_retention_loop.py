@@ -1,7 +1,7 @@
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.test import RequestFactory, SimpleTestCase
 from django.urls import reverse
 
@@ -31,7 +31,7 @@ from app.questlog_web.views_game_wiki import (
     _decorate_entities,
     _dd2_present_enhancement_steps,
     game_wiki_entity_detail, game_wiki_entity_index,
-    game_wiki_home,
+    game_wiki_home, game_wiki_player_action,
     game_wiki_spoiler_preference,
 )
 
@@ -567,6 +567,49 @@ class DD2RetentionContractTests(SimpleTestCase):
             response.url,
             "/soulslike/database/dragons-dogma-2/tutorial/",
         )
+
+    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    def test_tutorial_index_has_no_quest_spoiler_control(self, active_rows):
+        active_rows.return_value = ({"id": 1}, [])
+        request = RequestFactory().get(
+            "/soulslike/database/dragons-dogma-2/tutorial/",
+        )
+
+        page = _dd2_filtered_entity_page(
+            request, "tutorial", limit=48, reveal=False,
+        )
+
+        self.assertFalse(page["show_spoiler_control"])
+
+    def test_tutorials_are_information_only(self):
+        sections = _player_relation_sections({
+            "entity_type": "tutorial",
+        }, [{
+            "stable_id": "dd2:quest:10010",
+            "route_key": "a" * 24,
+            "relation_type": "triggered_during_quest",
+            "entity_type": "quest",
+            "label": "In Dragon's Wake",
+        }])
+        template = (Path(__file__).parent / "questlog_web" / "templates" /
+                    "questlog_web" / "dd2_wiki_detail.html").read_text()
+
+        self.assertEqual(sections, [])
+        self.assertNotIn("Appears when its in-game condition", template)
+        self.assertNotIn("Appears when requested by the game", template)
+        self.assertIn("entity.entity_type != 'tutorial'", template)
+
+    def test_tutorials_cannot_be_saved_as_journey_records(self):
+        request = RequestFactory().post(
+            "/soulslike/database/dragons-dogma-2/tutorial/example/save/",
+            {"action": "save", "record_state": "saved"},
+        )
+        request.web_user = MagicMock(id=42)
+
+        with self.assertRaises(Http404):
+            game_wiki_player_action.__wrapped__.__wrapped__.__wrapped__(
+                request, "dragons-dogma-2", "tutorial", "example",
+            )
 
     def test_internal_dd2_labels_are_presented_for_players(self):
         self.assertEqual(
