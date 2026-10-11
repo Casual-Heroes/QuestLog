@@ -861,6 +861,13 @@ def builder_catalog(reveal=False):
                 seen_refs.add(ref_id)
                 refs.append(ref)
         chosen["vocation_refs"] = refs
+        try:
+            unlock_rank = int(chosen.get("unlock_rank"))
+        except (TypeError, ValueError):
+            unlock_rank = -1
+        chosen["builder_unlock_rank"] = (
+            unlock_rank if 0 <= unlock_rank <= 9 else None
+        )
         chosen["warfarer_compatible"] = dd2_skill_is_compatible(
             {
                 "skill_family": chosen.get("skill_family"),
@@ -873,6 +880,14 @@ def builder_catalog(reveal=False):
     grouped["skills"] = sorted(
         unique_skills, key=lambda item: item["name"].casefold(),
     )
+    for augment in grouped["augments"]:
+        try:
+            unlock_rank = int(augment.get("unlock_rank"))
+        except (TypeError, ValueError):
+            unlock_rank = -1
+        augment["builder_unlock_rank"] = (
+            unlock_rank if 0 <= unlock_rank <= 9 else None
+        )
 
     boss_families = {}
     for boss in grouped["bosses"]:
@@ -938,6 +953,15 @@ def _catalog_index(catalog):
     return result
 
 
+def _builder_unlock_rank(item):
+    """Return a player-facing vocation rank, excluding runtime sentinels."""
+    try:
+        rank = int(item.get("unlock_rank"))
+    except (TypeError, ValueError):
+        return None
+    return rank if 0 <= rank <= 9 else None
+
+
 def normalize_build_state(payload):
     """Validate a complete DD2 state against the active build-pinned catalog."""
     if not isinstance(payload, dict):
@@ -1001,6 +1025,41 @@ def normalize_build_state(payload):
     job_id = int((vocation.get("id") or "0").rsplit(":", 1)[-1])
     vocation_bit = 1 << job_id
 
+    vocation_ids = {
+        str(row.get("id")): row
+        for row in catalog.get("vocations") or ()
+        if row.get("id")
+    }
+    raw_vocation_ranks = payload.get("vocation_ranks")
+    has_explicit_vocation_ranks = raw_vocation_ranks is not None
+    if raw_vocation_ranks is None:
+        raw_vocation_ranks = {}
+    if not isinstance(raw_vocation_ranks, dict):
+        raise ValueError("Vocation ranks are not valid.")
+    unexpected_rank_ids = set(map(str, raw_vocation_ranks)) - set(vocation_ids)
+    if unexpected_rank_ids:
+        raise ValueError("One vocation rank does not belong to this game.")
+    vocation_ranks = {}
+    try:
+        for stable_id, value in raw_vocation_ranks.items():
+            rank = int(value)
+            if rank < 0 or rank > 9:
+                raise ValueError
+            if (
+                planner_role == "main_pawn"
+                and rank
+                and not vocation_ids[str(stable_id)].get("pawn_eligible")
+            ):
+                raise ValueError("A Pawn cannot progress an Arisen-only vocation.")
+            vocation_ranks[str(stable_id)] = rank
+    except (TypeError, ValueError) as exc:
+        if isinstance(exc, ValueError) and str(exc):
+            raise
+        raise ValueError("Vocation ranks must be between 0 and 9.") from exc
+    vocation_ranks.setdefault(vocation_id, 1)
+    if vocation_ranks[vocation_id] < 1:
+        raise ValueError("The active vocation must be at least rank 1.")
+
     raw_slots = payload.get("slots") or {}
     if not isinstance(raw_slots, dict):
         raise ValueError("Equipment slots are not valid.")
@@ -1035,6 +1094,41 @@ def normalize_build_state(payload):
             if expected_group == "skills":
                 if not dd2_skill_is_compatible(item, job_id, item.get("name")):
                     raise ValueError("One selected skill is incompatible with the vocation.")
+                required_rank = _builder_unlock_rank(item)
+                if required_rank is None:
+                    raise ValueError("One selected skill has no player vocation-rank unlock.")
+                source_ids = [
+                    str(ref.get("entity_id") or "")
+                    for ref in item.get("vocation_refs") or ()
+                ]
+                eligible_ids = [
+                    source_id for source_id in source_ids
+                    if source_id == vocation_id or job_id == WARFARER_JOB_ID
+                ] or [vocation_id]
+            else:
+                required_rank = _builder_unlock_rank(item)
+                if required_rank is None:
+                    raise ValueError("One selected augment has no player vocation-rank unlock.")
+                eligible_ids = [
+                    str(ref.get("entity_id") or "")
+                    for ref in item.get("vocation_refs") or ()
+                    if str(ref.get("entity_id") or "") in vocation_ids
+                ]
+            if not has_explicit_vocation_ranks:
+                # Existing saved builds predate per-vocation rank tracking.
+                # Preserve only the minimum ranks proven by their selections.
+                for source_id in eligible_ids:
+                    vocation_ranks[source_id] = max(
+                        vocation_ranks.get(source_id, 0), required_rank,
+                    )
+            if not any(
+                vocation_ranks.get(source_id, 0) >= required_rank
+                for source_id in eligible_ids
+            ):
+                noun = "skill" if expected_group == "skills" else "augment"
+                raise ValueError(
+                    f"One selected {noun} is locked by its vocation rank."
+                )
             result.append(item["id"])
         return list(dict.fromkeys(result))
 
@@ -1108,6 +1202,7 @@ def normalize_build_state(payload):
         "vocation_id": vocation_id,
         "level": level,
         "leveling_vocation_id": leveling_vocation_id,
+        "vocation_ranks": vocation_ranks,
         "slots": slots,
         "skills": selections("skills", "skills", 8),
         "augments": selections("augments", "augments", 6),

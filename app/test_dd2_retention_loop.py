@@ -1461,6 +1461,85 @@ class DD2RetentionContractTests(SimpleTestCase):
                     "vocation_id": "dd2:vocation:1",
                 })
 
+    def test_build_state_separates_character_level_and_vocation_ranks(self):
+        catalog = {
+            "release_id": RELEASE_ID,
+            "vocations": [
+                {"id": "dd2:vocation:1", "name": "Fighter", "pawn_eligible": True},
+                {"id": "dd2:vocation:2", "name": "Archer", "pawn_eligible": True},
+                {"id": "dd2:vocation:7", "name": "Mystic Spearhand", "pawn_eligible": False},
+            ],
+            "weapons": [], "armor": [], "rings": [], "enhancements": [],
+            "pawn_inclinations": [], "pawn_specializations": [],
+            "skills": [{
+                "id": "dd2:skill:spear", "name": "Dragoun's Stabbe",
+                "skill_family": "custom", "unlock_rank": 4,
+                "vocation_refs": [{"entity_id": "dd2:vocation:7"}],
+            }],
+            "augments": [{
+                "id": "dd2:augment:mettle", "name": "Mettle",
+                "unlock_rank": 2,
+                "vocation_refs": [{"entity_id": "dd2:vocation:1"}],
+            }],
+        }
+        with patch("app.questlog_web.dd2_wiki.builder_catalog", return_value=catalog):
+            state = normalize_build_state({
+                "vocation_id": "dd2:vocation:7", "level": 150,
+                "vocation_ranks": {
+                    "dd2:vocation:1": 2,
+                    "dd2:vocation:2": 5,
+                    "dd2:vocation:7": 4,
+                },
+                "skills": ["dd2:skill:spear"],
+                "augments": ["dd2:augment:mettle"],
+            })
+            self.assertEqual(state["level"], 150)
+            self.assertEqual(state["vocation_ranks"]["dd2:vocation:2"], 5)
+            self.assertEqual(state["skills"], ["dd2:skill:spear"])
+            self.assertEqual(state["augments"], ["dd2:augment:mettle"])
+            with self.assertRaisesRegex(ValueError, "locked by its vocation rank"):
+                normalize_build_state({
+                    "vocation_id": "dd2:vocation:7", "level": 999,
+                    "vocation_ranks": {"dd2:vocation:7": 3},
+                    "skills": ["dd2:skill:spear"],
+                })
+            with self.assertRaisesRegex(ValueError, "locked by its vocation rank"):
+                normalize_build_state({
+                    "vocation_id": "dd2:vocation:7",
+                    "vocation_ranks": {
+                        "dd2:vocation:1": 1,
+                        "dd2:vocation:7": 9,
+                    },
+                    "augments": ["dd2:augment:mettle"],
+                })
+            with self.assertRaisesRegex(ValueError, "between 0 and 9"):
+                normalize_build_state({
+                    "vocation_id": "dd2:vocation:7",
+                    "vocation_ranks": {"dd2:vocation:7": 10},
+                })
+
+    def test_legacy_build_infers_only_ranks_proven_by_selected_abilities(self):
+        catalog = {
+            "release_id": RELEASE_ID,
+            "vocations": [{
+                "id": "dd2:vocation:1", "name": "Fighter", "pawn_eligible": True,
+            }],
+            "weapons": [], "armor": [], "rings": [], "enhancements": [],
+            "pawn_inclinations": [], "pawn_specializations": [],
+            "skills": [{
+                "id": "dd2:skill:burst", "name": "Burst Strike",
+                "skill_family": "custom", "unlock_rank": 4,
+                "vocation_refs": [{"entity_id": "dd2:vocation:1"}],
+            }],
+            "augments": [],
+        }
+        with patch("app.questlog_web.dd2_wiki.builder_catalog", return_value=catalog):
+            state = normalize_build_state({
+                "vocation_id": "dd2:vocation:1",
+                "skills": ["dd2:skill:burst"],
+            })
+        self.assertEqual(state["vocation_ranks"], {"dd2:vocation:1": 4})
+
     def test_pages_expose_resume_and_record_continuation_actions(self):
         root = Path(__file__).resolve().parent / "questlog_web/templates/questlog_web"
         home = (root / "dd2_database_overview.html").read_text(encoding="utf-8")
@@ -1508,6 +1587,12 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Build &amp; saves", builder)
         self.assertIn('id="ddb-my-builds-list"', builder)
         self.assertIn('id="ddb-description"', builder)
+        self.assertIn("Character level", builder)
+        self.assertIn("Vocation ranks", builder)
+        self.assertIn("data-vocation-rank", builder)
+        self.assertIn("vocation_ranks", builder)
+        self.assertIn("Weapon skills", builder)
+        self.assertIn("RC is not used", builder)
         self.assertNotIn("Your saved builds", builder)
         self.assertIn('id="dd2-builder-shell"', builder)
         self.assertIn("lg:grid-cols-3", builder)
