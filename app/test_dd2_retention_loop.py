@@ -592,8 +592,8 @@ class DD2RetentionContractTests(SimpleTestCase):
         protected = _dd2_location_page(entity, reveal_spoilers=False)
         revealed = _dd2_location_page(entity, reveal_spoilers=True)
 
-        self.assertTrue(protected["encounters_protected"])
-        self.assertEqual(protected["monsters"], [])
+        self.assertFalse(protected["encounters_protected"])
+        self.assertEqual(protected["monsters"][0]["label"], "Goblin")
         self.assertEqual(revealed["location_type"], "Dungeon")
         self.assertEqual(revealed["markers"][0]["coordinates"], "X 10.2, Y 20.0, Z -30.5")
         self.assertEqual(revealed["monsters"][0]["label"], "Goblin")
@@ -637,6 +637,47 @@ class DD2RetentionContractTests(SimpleTestCase):
             ["Harpysnare Smoke Beacon", "Jasper", "Seeker's Token"],
         )
         self.assertEqual(len(page["travel_notes"]), 3)
+
+    @patch("app.questlog_web.views_game_wiki._decorate_entities")
+    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    def test_agamen_region_collects_child_landmarks_monsters_and_loot(
+        self, active_rows, decorate_entities,
+    ):
+        active_rows.return_value = ({"id": 1}, [{
+            "stable_id": "dd2:marker:camp", "entity_type": "map_marker",
+            "canonical_label": "Volcanic Island Camp",
+            "safe_label": "Volcanic Island Camp", "route_key": "a" * 24,
+            "spoiler_hidden": False,
+            "payload": {
+                "location_refs": [],
+                "position": {"x": -290.5, "y": 11.5, "z": 1094.0},
+            },
+        }, {
+            "stable_id": "dd2:enemy:warg", "entity_type": "enemy",
+            "canonical_label": "Warg", "safe_label": "Warg",
+            "route_key": "b" * 24, "spoiler_hidden": False,
+            "payload": {"locations": {"player_facing_areas": []}},
+        }])
+        decorate_entities.side_effect = lambda rows, _adapter: [
+            row.update({"url": f"/{row['route_key']}/"}) or row for row in rows
+        ]
+
+        page = _dd2_location_page({
+            "stable_id": "dd2:ui_area:184", "entity_type": "location",
+            "label": "Agamen Volcanic Island",
+            "payload": {"entity_type": "region", "is_dungeon": False},
+        })
+
+        self.assertEqual(page["location_type"], "Region")
+        self.assertEqual(page["markers"][0]["label"], "Volcanic Island Camp")
+        self.assertIn(
+            "Warg",
+            [row["label"] for row in [*page["monsters"], *page["more_monsters"]]],
+        )
+        self.assertEqual([row["label"] for row in page["bosses"]], ["Cyclops"])
+        self.assertIn("Pointed Fang", [row["name"] for row in page["loot"]])
+        self.assertIn("Excavation Site", page["discoveries"])
+        self.assertFalse(page["encounters_protected"])
 
     def test_quest_log_is_presented_as_numbered_objectives(self):
         entity = present_dd2_entity({
