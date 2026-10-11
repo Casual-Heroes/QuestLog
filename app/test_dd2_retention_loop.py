@@ -22,6 +22,7 @@ from app.questlog_web.views_game_wiki import (
     _dd2_schedule_location, _dd2_schedule_location_indexes,
     _dd2_boss_for_enemy, _dd2_monster_only_rows,
     _dd2_collapse_named_encounters, _dd2_merge_enemy_pages,
+    _dd2_enemy_category,
     _decorate_entities,
     _dd2_present_enhancement_steps,
     game_wiki_entity_detail, game_wiki_entity_index,
@@ -81,6 +82,34 @@ class DD2RetentionContractTests(SimpleTestCase):
 
         self.assertEqual(collapsed, [located])
 
+    def test_enemy_catalog_separates_humanoids_wildlife_and_monsters(self):
+        self.assertEqual(_dd2_enemy_category({
+            "character_code": "ch230004",
+            "prefab_path": "AppSystem/ch/ch230/Prefab/ch230004_01.pfb",
+        }), "humanoid")
+        self.assertEqual(_dd2_enemy_category({
+            "prefab_path": "AppSystem/ch/ch299/Prefab/ch299011_A_00.pfb",
+        }), "wildlife")
+        self.assertEqual(_dd2_enemy_category({
+            "prefab_path": "AppSystem/ch/ch226/Prefab/ch226000_00.pfb",
+        }), "undead")
+        self.assertEqual(_dd2_enemy_category({
+            "prefab_path": "AppSystem/ch/ch250/Prefab/ch250000_00.pfb",
+            "encounter_classification": {"class": "large_monster"},
+        }), "large_monster")
+
+    def test_enemy_family_filter_does_not_call_beorcan_a_monster(self):
+        payload = {
+            "prefab_path": "AppSystem/ch/ch230/Prefab/ch230004_01.pfb",
+            "encounter_classification": {"class": "unresolved"},
+        }
+        self.assertTrue(_dd2_filter_matches(
+            "enemy", payload, {"enemy_family": "humanoid"},
+        ))
+        self.assertFalse(_dd2_filter_matches(
+            "enemy", payload, {"enemy_family": "creature"},
+        ))
+
     def test_enemy_body_regions_require_real_public_names(self):
         page = _dd2_enemy_page({"combat_modes": [{
             "mode": "normal",
@@ -134,6 +163,9 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Test damage after defense", template)
         self.assertIn("align-items:start", template)
         self.assertIn("fight.combat_modes", template)
+        self.assertIn("{{ enemy_category_label }}", template)
+        self.assertIn("Enemies", template)
+        self.assertNotIn("Monster matchup", template)
         self.assertNotIn('value="hard">Hard mode', template)
 
     @patch("app.questlog_web.views_game_wiki._resolved_icon_keys", return_value={})
@@ -651,7 +683,7 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Explore location", index)
         self.assertIn("How to get there", detail)
         self.assertIn("About this place", detail)
-        self.assertIn("Monsters found here", detail)
+        self.assertIn("Enemies found here", detail)
         self.assertIn("Loot found here", detail)
         self.assertIn("Map data", detail)
         self.assertNotIn("Only useful fields are shown", compare)

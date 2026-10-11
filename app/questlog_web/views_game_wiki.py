@@ -7,6 +7,7 @@ import json
 import base64
 import binascii
 import math
+import re
 from pathlib import Path
 import secrets
 import time
@@ -56,7 +57,7 @@ _DD2_HUB_SECTION_META = {
     "location": ("Locations", "Find settlements, caves, routes, and points of interest.", "fa-location-dot"),
     "area": ("Regions", "Explore the larger areas that organize the world.", "fa-map"),
     "map_marker": ("Map markers", "Browse exact placements for useful discoveries.", "fa-map-pin"),
-    "enemy": ("Monsters", "Prepare around weaknesses, resistances, drops, and habitats.", "fa-dragon"),
+    "enemy": ("Enemies", "Prepare around weaknesses, resistances, drops, and habitats.", "fa-dragon"),
     "boss": ("Bosses", "Find major encounters and the preparation tied to them.", "fa-skull"),
     "acquisition_source": ("Where to find it", "Follow shops, drops, rewards, and other acquisition paths.", "fa-compass"),
     "quest": ("Quests", "Follow objectives, connected NPCs, rewards, and questlines.", "fa-scroll"),
@@ -517,7 +518,7 @@ _DD2_LOCATION_RESEARCH = {
             "The volcanic island south of Battahl contains Volcanic Island "
             "Camp, the Excavation Site and Agamen Ruins. Its roads connect "
             "shops, hot springs, ropeway stations, caves and high-level "
-            "monster habitats."
+            "enemy habitats."
         ),
         "travel_notes": [
             "From southern Battahl, pass through Drabnir's Grotto to reach the island without waiting for story progression.",
@@ -1120,7 +1121,7 @@ def game_wiki_home(request, game_slug):
                 "copy": "Connect characters to their quests, schedules, relationships, and affinity actions.",
                 "url": section_map["npc"]["url"], "icon": "fa-heart",
             }, {
-                "eyebrow": "Plan the encounter", "title": "Monsters and bosses",
+                "eyebrow": "Plan the encounter", "title": "Enemies and bosses",
                 "copy": "Review weaknesses, resistances, drops, and locations before the next fight.",
                 "url": section_map["enemy"]["url"], "icon": "fa-dragon",
             }, {
@@ -1530,6 +1531,41 @@ def _dd2_monster_only_rows(rows, boss_index=None):
     ]
 
 
+def _dd2_enemy_category(payload):
+    """Classify enemy-catalog rows without calling every row a monster."""
+    payload = payload or {}
+    character_code = str(payload.get("character_code") or "").casefold()
+    code_match = re.match(r"(ch\d{3})", character_code)
+    character_code = code_match.group(1) if code_match else ""
+    if not character_code:
+        prefab_path = str(payload.get("prefab_path") or "").casefold()
+        match = re.search(r"/ch/(ch\d{3})/", prefab_path)
+        character_code = match.group(1) if match else ""
+    if character_code == "ch230":
+        return "humanoid"
+    if character_code == "ch299":
+        return "wildlife"
+    if character_code in {"ch225", "ch226", "ch227", "ch228", "ch229", "ch231"}:
+        return "undead"
+    classification = payload.get("encounter_classification") or {}
+    encounter_class = str(classification.get("class") or "")
+    if encounter_class == "large_monster":
+        return "large_monster"
+    if encounter_class == "special_encounter_candidate":
+        return "special"
+    return "creature"
+
+
+_DD2_ENEMY_CATEGORY_LABELS = {
+    "humanoid": "Humanoid enemy",
+    "wildlife": "Wildlife or pest",
+    "undead": "Undead enemy",
+    "large_monster": "Large monster",
+    "special": "Special encounter",
+    "creature": "Creature enemy",
+}
+
+
 def _dd2_collapse_named_encounters(rows):
     """Expose one player-facing entry per named creature, not runtime variant."""
     by_label = {}
@@ -1719,11 +1755,13 @@ def _dd2_filter_groups(entity_type):
             ("available", "Schedule available"),
             ("unavailable", "No schedule listed"),
         )),),
-        "enemy": (("encounter", "Encounter type", (
-            ("standard_enemy_or_special_variant", "Standard enemies"),
+        "enemy": (("enemy_family", "Enemy family", (
+            ("humanoid", "Humanoid enemies"),
+            ("creature", "Creature enemies"),
             ("large_monster", "Large monsters"),
-            ("special_encounter_candidate", "Special encounters"),
-            ("unresolved", "Unclassified"),
+            ("undead", "Undead enemies"),
+            ("wildlife", "Wildlife and pests"),
+            ("special", "Special encounters"),
         )),),
         "boss": (("tier", "Boss type", (
             ("story", "Story bosses"),
@@ -1823,9 +1861,8 @@ def _dd2_filter_matches(entity_type, payload, selected):
             )
             if available != (value == "available"):
                 return False
-        elif entity_type == "enemy" and key == "encounter":
-            classification = payload.get("encounter_classification") or {}
-            if str(classification.get("class") or "unresolved") != value:
+        elif entity_type == "enemy" and key == "enemy_family":
+            if _dd2_enemy_category(payload) != value:
                 return False
         elif entity_type == "boss" and key == "tier":
             role = str((payload.get("boss") or {}).get("role") or "")
@@ -2186,6 +2223,10 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
                 value.get("enemy_page") or {},
                 enemy_families.get(str(value.get("label") or "").casefold(), []),
             )
+            if entity_type == "enemy":
+                category = _dd2_enemy_category(value.get("payload") or {})
+                value["enemy_category"] = category
+                value["enemy_category_label"] = _DD2_ENEMY_CATEGORY_LABELS[category]
         if entity_type == "quest":
             predecessors = (value.get("payload") or {}).get("predecessor_refs") or []
             value["quest_prerequisites"] = [
@@ -2806,6 +2847,10 @@ def _render_dd2_matchup_page(request, release, enemy, entity_type):
     best_damage = list(fight.get("weaknesses") or [])
     resistant_damage = list(fight.get("resistances") or [])
     statuses = list(fight.get("comparable_statuses") or [])
+    enemy_category = (
+        _dd2_enemy_category(enemy.get("payload") or {})
+        if entity_type == "enemy" else ""
+    )
     return render(request, "questlog_web/dd2_matchup.html", {
         "web_user": request.web_user,
         "active_page": "soulslike_database",
@@ -2813,6 +2858,9 @@ def _render_dd2_matchup_page(request, release, enemy, entity_type):
         "wiki_release": release,
         "enemy": enemy,
         "enemy_entity_type": entity_type,
+        "enemy_category_label": _DD2_ENEMY_CATEGORY_LABELS.get(
+            enemy_category, "Enemy encounter",
+        ),
         "saved_builds": saved_builds,
         "selected_build_id": selected_build_id,
         "fight": fight,
