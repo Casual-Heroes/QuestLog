@@ -1423,6 +1423,15 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("ddb-skill-rank", builder)
         self.assertIn("ddb-augment-rank", builder)
         self.assertIn("Choose a vocation first", builder)
+        self.assertIn("hasExplicitBuild", builder)
+        self.assertIn("url.searchParams.has('build')", builder)
+        self.assertIn("url.searchParams.has('view')", builder)
+        self.assertIn("url.searchParams.has('state')", builder)
+        self.assertIn("localStorage.removeItem(`questlog:dd2:build:", builder)
+        self.assertLess(
+            builder.index("hasExplicitBuild"),
+            builder.index("let buildId=initial?.id"),
+        )
         self.assertIn("Boss matchup", detail)
         self.assertIn("Compare your build", detail)
         self.assertIn("Where damage gets through", detail)
