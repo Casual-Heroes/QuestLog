@@ -537,7 +537,7 @@ DD2_ADAPTER = register_wiki_adapter(WikiGameAdapter(
 ))
 
 
-def _active_entity_rows(entity_types):
+def _active_entity_rows(entity_types, *, public_only=True):
     release = active_release(GAME_ID)
     if not release:
         return release, []
@@ -545,12 +545,13 @@ def _active_entity_rows(entity_types):
     params = {"release_id": release["id"]}
     params.update({f"type_{index}": value for index, value in enumerate(entity_types)})
     with get_db_session() as db:
+        public_filter = "AND is_public=1" if public_only else ""
         rows = db.execute(text(f"""
             SELECT stable_id, entity_type, canonical_label, safe_label,
                    content_scope, icon_stable_id, spoiler_hidden, route_key,
                    payload_json
             FROM sl_wiki_entities
-            WHERE release_row_id=:release_id AND is_public=1
+            WHERE release_row_id=:release_id {public_filter}
               AND entity_type IN ({placeholders})
             ORDER BY canonical_label, stable_id
         """), params).mappings().all()

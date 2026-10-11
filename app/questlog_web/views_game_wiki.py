@@ -1911,58 +1911,89 @@ def _dd2_enrich_enemy_entity(entity):
     return entity
 
 
-def _dd2_select_boss_variant(entity, boss_rows, requested_variant=""):
-    """Return one exact boss profile plus opaque player-facing choices."""
+def _dd2_select_boss_variant(
+    entity, boss_rows, family_rows, requested_variant="",
+):
+    """Return one exact family variant for a boss matchup page."""
     def display_number(value):
         return f"{value:,.0f}" if isinstance(value, (int, float)) else "Unavailable"
 
-    label = str(
-        entity.get("label") or entity.get("canonical_label") or ""
-    ).strip().casefold()
+    source_variant_id = str(
+        (entity.get("payload") or {}).get("source_entity_id") or ""
+    )
+    family = next((
+        row for row in family_rows
+        if source_variant_id in ((row.get("payload") or {}).get("variant_ids") or [])
+    ), None)
+    if not family:
+        return entity, entity.get("enemy_page") or {}
+    family_payload = family.get("payload") or {}
+    family_variant_ids = family_payload.get("variant_ids") or []
+    boss_by_source = {
+        str((row.get("payload") or {}).get("source_entity_id") or ""): row
+        for row in boss_rows
+        if (row.get("payload") or {}).get("source_entity_id") in family_variant_ids
+    }
     variants = []
-    for row in boss_rows:
-        row_label = str(row.get("canonical_label") or "").strip().casefold()
-        if not label or row_label != label:
-            continue
-        presented = present_dd2_entity(dict(row), reveal=True)
-        fight = presented.get("enemy_page") or {}
-        variants.append((presented, fight))
+    for variant_id in family_variant_ids:
+        token = stable_route_key(variant_id)
+        boss_row = boss_by_source.get(variant_id)
+        if boss_row:
+            presented = present_dd2_entity(dict(boss_row), reveal=True)
+            fight = presented.get("enemy_page") or {}
+            calculation_route = presented.get("route_key")
+            calculation_variant = ""
+        else:
+            selected_payload = select_enemy_family_variant(
+                family_payload, variant_id,
+            )
+            fight = _dd2_enemy_page(selected_payload)
+            calculation_route = family.get("route_key")
+            calculation_variant = token
+        variants.append({
+            "variant_id": variant_id,
+            "token": token,
+            "fight": fight,
+            "calculation_route": calculation_route,
+            "calculation_variant": calculation_variant,
+        })
     if not variants:
         return entity, entity.get("enemy_page") or {}
     selected = next((
         value for value in variants
-        if value[0].get("route_key") == requested_variant
+        if value["token"] == requested_variant
     ), None)
     if selected is None:
         selected = next((
             value for value in variants
-            if value[0].get("route_key") == entity.get("route_key")
+            if value["variant_id"] == source_variant_id
         ), variants[0])
     health_values = sorted({
-        int(fight["hp"]) for _presented, fight in variants
+        int(value["fight"]["hp"]) for value in variants
+        for fight in [value["fight"]]
         if isinstance(fight.get("hp"), (int, float))
     })
-    selected_entity, selected_fight = selected
-    selected_fight = dict(selected_fight)
+    selected_fight = dict(selected["fight"])
     selected_fight.update({
         "variant_count": len(variants),
         "variant_options": [{
-            "id": presented.get("route_key"),
+            "id": value["token"],
             "label": (
-                f"Variant {index} · {display_number(fight.get('hp'))} HP · "
-                f"{display_number(fight.get('physical_defense'))} physical / "
-                f"{display_number(fight.get('magick_defense'))} magick defense"
+                f"Variant {index} · {display_number(value['fight'].get('hp'))} HP · "
+                f"{display_number(value['fight'].get('physical_defense'))} physical / "
+                f"{display_number(value['fight'].get('magick_defense'))} magick defense"
             ),
-            "selected": presented.get("route_key") == selected_entity.get("route_key"),
-        } for index, (presented, fight) in enumerate(variants, 1)],
-        "selected_variant_token": "",
+            "selected": value["variant_id"] == selected["variant_id"],
+        } for index, value in enumerate(variants, 1)],
+        "selected_variant_token": selected["calculation_variant"],
+        "calculation_entity_route": selected["calculation_route"],
         "exact_variant_selected": True,
         "health_min": health_values[0] if health_values else None,
         "health_max": health_values[-1] if health_values else None,
         "health_varies": len(health_values) > 1,
     })
-    selected_entity["enemy_page"] = selected_fight
-    return selected_entity, selected_fight
+    entity["enemy_page"] = selected_fight
+    return entity, selected_fight
 
 
 def _dd2_quest_matches_type(payload, value):
@@ -3223,8 +3254,14 @@ def _render_dd2_matchup_page(request, release, enemy, entity_type):
     canonical_route_key = enemy.get("route_key")
     if entity_type == "boss":
         _boss_release, boss_rows = _active_entity_rows(("boss",))
+        _family_release, family_rows = _active_entity_rows(
+            ("enemy",), public_only=False,
+        )
         enemy, fight = _dd2_select_boss_variant(
-            enemy, boss_rows, str(request.GET.get("variant") or "")[:191],
+            enemy,
+            boss_rows,
+            family_rows,
+            str(request.GET.get("variant") or "")[:191],
         )
     else:
         _dd2_enrich_enemy_entity(enemy)
