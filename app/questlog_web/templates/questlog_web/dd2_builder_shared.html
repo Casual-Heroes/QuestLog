@@ -77,6 +77,14 @@
 </div>
 {% if builder_catalog %}
 <script nonce="{{ request.csp_nonce }}">
+(()=>{
+  const level=document.getElementById('ddb-level');if(!level)return;
+  window.dd2ClampLevel=value=>Math.max(1,Math.min(999,Math.trunc(Number(value)||1)));
+  const clamp=()=>{level.value=String(window.dd2ClampLevel(level.value))};
+  level.addEventListener('input',()=>{if(level.value!=='')clamp()});level.addEventListener('change',clamp);level.addEventListener('blur',clamp);clamp()
+})();
+</script>
+<script nonce="{{ request.csp_nonce }}">
 (()=>{const url=new URL(location.href),hasExplicitBuild=url.searchParams.has('build')||url.searchParams.has('view')||url.searchParams.has('state');if(hasExplicitBuild)return;const catalog=JSON.parse(document.getElementById('dd2-catalog').textContent);localStorage.removeItem(`questlog:dd2:build:${catalog.steam_build_id}`);localStorage.removeItem(`questlog:dd2:active-weapon:${catalog.steam_build_id}`)})();
 </script>
 <script nonce="{{ request.csp_nonce }}">
@@ -168,7 +176,8 @@
   window.dd2CurrentBuildState=()=>{
     const vocation=document.getElementById('ddb-vocation').value,enhancements={};
     document.querySelectorAll('[data-enhance-item]').forEach(box=>{const path=[...box.querySelectorAll('[data-enhance-rank]')].filter(row=>row.value).map(row=>({rank:Number(row.dataset.enhanceRank),style_id:row.value}));if(path.length)enhancements[box.dataset.enhanceItem]=path});
-    const state={schema_version:2,planner_role:document.getElementById('ddb-role').value,vocation_id:vocation,level:Number(document.getElementById('ddb-level').value||1),leveling_vocation_id:Number((vocation||'0').split(':').pop()),vocation_ranks:window.dd2VocationRanks?.collect()||{},slots:Object.fromEntries([...document.querySelectorAll('[data-dd2-slot]')].filter(row=>row.value).map(row=>[row.dataset.dd2Slot,row.value])),skills:selectedValues('ddb-skills').slice(0,8),augments:selectedValues('ddb-augments').slice(0,6),enhancements};
+    const level=window.dd2ClampLevel(document.getElementById('ddb-level').value);document.getElementById('ddb-level').value=String(level);
+    const state={schema_version:2,planner_role:document.getElementById('ddb-role').value,vocation_id:vocation,level,leveling_vocation_id:Number((vocation||'0').split(':').pop()),vocation_ranks:window.dd2VocationRanks?.collect()||{},slots:Object.fromEntries([...document.querySelectorAll('[data-dd2-slot]')].filter(row=>row.value).map(row=>[row.dataset.dd2Slot,row.value])),skills:selectedValues('ddb-skills').slice(0,8),augments:selectedValues('ddb-augments').slice(0,6),enhancements};
     if(state.planner_role==='main_pawn'){state.pawn_inclination_id=document.getElementById('ddb-pawn-inclination').value;state.pawn_specialization_id=document.getElementById('ddb-pawn-specialization').value}
     return state
   };
@@ -353,7 +362,7 @@
     tabs.replaceChildren();allowed().forEach(key=>{const button=document.createElement('button');button.type='button';button.dataset.partyMember=key;button.role='tab';button.setAttribute('aria-selected',String(key===active));button.className=`rounded border px-3 py-2 text-xs font-black ${key===active?'border-amber-500 bg-amber-950/40 text-amber-200':'border-neutral-700 bg-neutral-900 text-gray-300'}`;const member=members[key]||{},vocationName=vocationNames.get(member.vocation_id);button.textContent=`${definitions[key].label} · ${vocationName||'Not set'}`;button.addEventListener('click',()=>switchMember(key));tabs.append(button)});help.textContent=definitions[active].help;const testButton=document.getElementById('ddb-test-boss');if(testButton)testButton.textContent=`Test ${definitions[active].label}`
   }
   function finishLoad(value){
-    level.value=value.level||1;growth.value=value.vocation_id||'dd2:vocation:1';window.dd2VocationRanks?.load(value.vocation_ranks||{},value);
+    level.value=String(window.dd2ClampLevel(value.level));growth.value=value.vocation_id||'dd2:vocation:1';window.dd2VocationRanks?.load(value.vocation_ranks||{},value);
     document.querySelectorAll('[data-dd2-slot]').forEach(select=>{select.value=value.slots?.[select.dataset.dd2Slot]||'';select.dispatchEvent(new Event('change',{bubbles:true}))});
     setSelected(document.getElementById('ddb-skills'),value.skills);setSelected(document.getElementById('ddb-augments'),value.augments);
     inclination.value=value.pawn_inclination_id||'';specialization.value=value.pawn_specialization_id||'';inclination.dispatchEvent(new Event('change',{bubbles:true}));specialization.dispatchEvent(new Event('change',{bubbles:true}));
