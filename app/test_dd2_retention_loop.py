@@ -22,7 +22,7 @@ from app.questlog_web.views_game_wiki import (
     _dd2_schedule_location, _dd2_schedule_location_indexes,
     _dd2_boss_for_enemy, _dd2_monster_only_rows,
     _dd2_collapse_named_encounters, _dd2_merge_enemy_pages,
-    _dd2_enemy_category,
+    _dd2_enemy_category, _dd2_enemy_has_public_facts,
     _decorate_entities,
     _dd2_present_enhancement_steps,
     game_wiki_entity_detail, game_wiki_entity_index,
@@ -53,6 +53,9 @@ class DD2RetentionContractTests(SimpleTestCase):
         goblin = {
             "stable_id": "dd2:enemy_variant:goblin_00",
             "entity_type": "enemy", "canonical_label": "Goblin",
+            "payload": {"combat_modes": [{
+                "mode": "normal", "vitality": {"hp": 900},
+            }]},
         }
 
         self.assertIs(_dd2_boss_for_enemy(exact_variant, boss_index), boss)
@@ -109,6 +112,34 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertFalse(_dd2_filter_matches(
             "enemy", payload, {"enemy_family": "creature"},
         ))
+
+    def test_fact_empty_enemy_extraction_is_not_published_as_a_matchup(self):
+        beorcan = {
+            "stable_id": "dd2:enemy_variant:ch230004_01",
+            "entity_type": "enemy", "canonical_label": "Beorcan",
+            "payload": {
+                "matchup_readiness": {
+                    "hp": False, "defenses": False, "locations": False,
+                    "status_buildup_thresholds": False,
+                    "element_masks": False, "drops": False,
+                },
+            },
+        }
+        self.assertFalse(_dd2_enemy_has_public_facts(beorcan["payload"]))
+        self.assertEqual(_dd2_monster_only_rows([beorcan], ({}, {})), [])
+
+    def test_enemy_with_a_verified_location_remains_public(self):
+        enemy = {
+            "stable_id": "dd2:enemy_variant:skeleton",
+            "entity_type": "enemy", "canonical_label": "Skeleton",
+            "payload": {"locations": {"player_facing_areas": [
+                {"name": "Headwater Cavern"},
+            ]}},
+        }
+        self.assertTrue(_dd2_enemy_has_public_facts(enemy["payload"]))
+        self.assertEqual(
+            _dd2_monster_only_rows([enemy], ({}, {})), [enemy],
+        )
 
     def test_enemy_body_regions_require_real_public_names(self):
         page = _dd2_enemy_page({"combat_modes": [{

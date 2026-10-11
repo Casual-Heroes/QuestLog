@@ -1527,8 +1527,29 @@ def _dd2_monster_only_rows(rows, boss_index=None):
     return [
         row for row in rows
         if row.get("entity_type") != "enemy"
-        or _dd2_boss_for_enemy(row, boss_index) is None
+        or (
+            _dd2_boss_for_enemy(row, boss_index) is None
+            and _dd2_enemy_has_public_facts(row.get("payload") or {})
+        )
     ]
+
+
+def _dd2_enemy_page_has_public_facts(page):
+    page = page or {}
+    return any((
+        page.get("hp") is not None,
+        page.get("physical_defense") is not None,
+        page.get("magick_defense") is not None,
+        bool(page.get("weaknesses")),
+        bool(page.get("resistances")),
+        bool(page.get("comparable_statuses") or page.get("statuses")),
+        bool(page.get("locations")),
+        bool(page.get("drops")),
+    ))
+
+
+def _dd2_enemy_has_public_facts(payload):
+    return _dd2_enemy_page_has_public_facts(_dd2_enemy_page(payload or {}))
 
 
 def _dd2_enemy_category(payload):
@@ -2223,6 +2244,11 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
                 value.get("enemy_page") or {},
                 enemy_families.get(str(value.get("label") or "").casefold(), []),
             )
+            if (
+                entity_type == "enemy"
+                and not _dd2_enemy_page_has_public_facts(value["enemy_page"])
+            ):
+                continue
             if entity_type == "enemy":
                 category = _dd2_enemy_category(value.get("payload") or {})
                 value["enemy_category"] = category
@@ -2409,6 +2435,9 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
                     return _render_dd2_matchup_page(
                         request, boss_release, boss_entity, "boss",
                     )
+            _dd2_enrich_enemy_entity(entity)
+            if not _dd2_enemy_page_has_public_facts(entity.get("enemy_page")):
+                raise Http404("Enemy matchup is not ready for publication")
         return _render_dd2_matchup_page(
             request, release, entity, entity_type,
         )

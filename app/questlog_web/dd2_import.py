@@ -632,7 +632,14 @@ def build_import_plan(authority):
             "matchup_readiness": matchup.get("matchup_readiness") or {},
             "status_profile": status,
         }
-        add(enriched, "enemy", entity_id, "Enemy")
+        readiness = enriched["matchup_readiness"]
+        add(
+            enriched, "enemy", entity_id, "Enemy",
+            public=any(bool(readiness.get(key)) for key in (
+                "hp", "defenses", "locations", "status_buildup_thresholds",
+                "element_masks", "drops",
+            )),
+        )
 
     for row in status_by_enemy.values():
         entity_id = str(row.get("entity_id") or "")
