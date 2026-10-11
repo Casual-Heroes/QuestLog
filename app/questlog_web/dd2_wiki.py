@@ -966,8 +966,6 @@ def normalize_build_state(payload):
                 "arisen" if key == "arisen" else "main_pawn"
             )
             members[key] = normalize_build_state(member)
-        if not members:
-            raise ValueError("Choose a vocation for at least one party member.")
         active_member = str(payload.get("active_member") or "arisen")
         if active_member not in member_keys[planning_scope]:
             active_member = next(iter(members), "arisen")

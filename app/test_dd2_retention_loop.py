@@ -1386,6 +1386,13 @@ class DD2RetentionContractTests(SimpleTestCase):
                 party["members"]["hired_pawn_1"]["planner_role"],
                 "main_pawn",
             )
+            blank = normalize_build_state({
+                "planning_scope": "arisen",
+                "active_member": "arisen",
+                "members": {"arisen": {}},
+            })
+            self.assertEqual(blank["members"], {})
+            self.assertEqual(blank["active_member"], "arisen")
             with self.assertRaisesRegex(ValueError, "available to Pawns"):
                 normalize_build_state({
                     "planning_scope": "full_party",
@@ -1459,11 +1466,20 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("ddb-augment-rank", builder)
         self.assertIn("Choose a vocation first", builder)
         self.assertIn('id="ddb-build-analysis-launcher"', builder)
+        self.assertIn('id="ddb-open-weapon-analysis"', builder)
+        self.assertIn('id="ddb-weapon-analysis"', builder)
+        self.assertIn('id="ddb-rank-investment"', builder)
+        self.assertIn("Only weapons this vocation can wield", builder)
+        self.assertIn("Equip to ${slot.value", builder)
         self.assertIn('id="ddb-boss-analysis"', builder)
         self.assertIn('id="ddb-open-boss-analysis"', builder)
         self.assertIn('id="ddb-close-boss-analysis"', builder)
+        self.assertIn("ddb-boss-search", builder)
+        self.assertIn("renderBossOptions", builder)
         self.assertNotIn('<div class="sl-panel-title">More tools</div>', builder)
         self.assertNotIn("Browse bosses<span", builder)
+        self.assertIn("url.searchParams.delete('state')", builder)
+        self.assertIn("Copy unlisted build link", builder)
         self.assertIn("Controls stat growth for levels gained", builder)
         self.assertIn("if(Number(level.value||1)===1)growth.value=vocation.value", builder)
         self.assertIn('id="ddb-plan-scope"', builder)
