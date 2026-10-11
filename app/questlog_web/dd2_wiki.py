@@ -8,15 +8,17 @@ import re
 from sqlalchemy import text
 
 from app.db import get_db_session
-from .game_wiki import WikiGameAdapter, active_release, register_wiki_adapter
+from .game_wiki import (
+    WikiGameAdapter, active_release, register_wiki_adapter, stable_route_key,
+)
 
 
 GAME_ID = "dragons_dogma_2"
 STEAM_BUILD_ID = 25290080
-RELEASE_ID = "dd2-25290080-site-v7-complete-wiki"
-RELEASE_REVISION = 4
-MANIFEST_SHA256 = "ed4269af20a3b3ac44b85e9815a0b0cc3dd1a083e8505896a0264e8bc226cb15"
-ARCHIVE_SHA256 = "7c4572c4f4eb713928280e06490f0ab9e09e05658bf0ed8847c37b84b377a467"
+RELEASE_ID = "dd2-25290080-site-v7-enemy-wiki-corrected"
+RELEASE_REVISION = 5
+MANIFEST_SHA256 = "8bb753b0cfaaafa7267d72063a1912074600b8af07c486777866dd870a1fe4bf"
+ARCHIVE_SHA256 = "5237352506acac377ce4273fe03e2d72068bb8db1bad47c9ac4e439a3d55efc0"
 
 ENTITY_TYPES = (
     "item", "weapon", "armor", "ring", "vocation", "skill", "augment",
@@ -139,7 +141,11 @@ _DD2_STATUS_LABELS = {
 
 def _dd2_enemy_page(payload):
     """Project combat authority fields into a compact player-facing guide."""
+    family_variants = payload.get("combat_variants") or []
+    exact_variant_selected = bool(payload.get("selected_variant_id"))
     modes = payload.get("combat_modes") or []
+    if payload.get("family_id"):
+        modes = [payload.get("default_combat") or {}]
     normal = next(
         (row for row in modes if row.get("mode") == "normal"),
         modes[0] if modes else {},
@@ -154,6 +160,10 @@ def _dd2_enemy_page(payload):
     status_inputs = status_data.get("status_matchup_inputs") or []
     if not status_inputs:
         status_profile = payload.get("status_profile") or {}
+        if payload.get("family_id"):
+            status_profile = {
+                "combat_modes": [payload.get("default_status") or {}],
+            }
         status_mode = next(
             (
                 row for row in status_profile.get("combat_modes") or []
@@ -205,7 +215,25 @@ def _dd2_enemy_page(payload):
 
     locations_data = payload.get("locations") or {}
     areas = []
+    location_details = []
     seen_areas = set()
+    if isinstance(locations_data, list):
+        for row in locations_data:
+            name = _public_text(row.get("name"))
+            if name and name.casefold() not in seen_areas:
+                seen_areas.add(name.casefold())
+                areas.append(name)
+                attributed = row.get("variant_entity_ids") or []
+                location_details.append({
+                    "name": name,
+                    "variant_count": len(attributed),
+                    "variant_scope": (
+                        "Selected variant" if exact_variant_selected
+                        else "All variants" if len(attributed) == payload.get("variant_count")
+                        else f"{len(attributed)} variant{'s' if len(attributed) != 1 else ''}"
+                    ),
+                })
+        locations_data = {}
     for row in locations_data.get("player_facing_areas") or []:
         name = _public_text(row.get("name"))
         if name and name.casefold() not in seen_areas:
@@ -226,17 +254,29 @@ def _dd2_enemy_page(payload):
         areas.append(dynamic_route)
 
     drop_map = {}
-    for row in (payload.get("acquisition") or {}).get("drops") or []:
+    family_drops = payload.get("drops") if isinstance(payload.get("drops"), list) else None
+    for row in family_drops or (payload.get("acquisition") or {}).get("drops") or []:
         name = _public_text(row.get("item_name"))
         if not name:
             continue
         drop = row.get("drop") or {}
         rate = drop.get("rate") if isinstance(drop.get("rate"), (int, float)) else None
         quantity = drop.get("quantity") if isinstance(drop.get("quantity"), int) else None
-        current = drop_map.get(name.casefold())
-        if not current or (rate or -1) > (current.get("rate") or -1):
-            drop_map[name.casefold()] = {
+        attributed = row.get("variant_entity_ids") or []
+        key = (
+            name.casefold(), quantity, rate,
+            tuple(sorted(str(value) for value in attributed)),
+        ) if family_drops is not None else name.casefold()
+        current = drop_map.get(key)
+        if family_drops is not None or not current or (rate or -1) > (current.get("rate") or -1):
+            drop_map[key] = {
                 "name": name, "rate": rate, "quantity": quantity,
+                "variant_count": len(attributed),
+                "variant_scope": (
+                    "Selected variant" if exact_variant_selected
+                    else "All variants" if len(attributed) == payload.get("variant_count")
+                    else f"{len(attributed)} variant{'s' if len(attributed) != 1 else ''}"
+                ) if family_drops is not None else "",
             }
 
     regions = []
@@ -271,7 +311,26 @@ def _dd2_enemy_page(payload):
             "value": mode,
             "label": "Hard Mode" if mode == "hardmode" else mode.replace("_", " ").title(),
         })
-    readiness = payload.get("matchup_readiness") or {}
+    readiness = payload.get("matchup_readiness") or payload.get("readiness") or {}
+    health_summary = payload.get("health_summary") or {}
+    selected_variant_id = (
+        payload.get("selected_variant_id")
+        or payload.get("representative_variant_id")
+    )
+    variant_options = []
+    for index, variant in enumerate(family_variants, 1):
+        variant_normal = variant.get("normal") or {}
+        variant_stats = variant_normal.get("combat_stats") or {}
+        variant_hp = (variant_normal.get("vitality") or {}).get("hp")
+        variant_options.append({
+            "id": stable_route_key(variant.get("entity_id")),
+            "label": (
+                f"Variant {index} · {variant_hp:,.0f} HP · "
+                f"{variant_stats.get('defense', 0):,.0f} physical / "
+                f"{variant_stats.get('magick_defense', 0):,.0f} magick defense"
+            ),
+            "selected": variant.get("entity_id") == selected_variant_id,
+        })
     return {
         "hp": vitality.get("hp"),
         "health_gauges": vitality.get("health_gauge_count"),
@@ -299,8 +358,59 @@ def _dd2_enemy_page(payload):
         ),
         "regions": regions,
         "locations": areas,
+        "location_details": location_details,
         "drops": sorted(drop_map.values(), key=lambda row: row["name"].casefold()),
+        "health_min": health_summary.get("minimum"),
+        "health_max": health_summary.get("maximum"),
+        "health_varies": bool(health_summary.get("varies_by_variant")),
+        "variant_count": payload.get("variant_count") or len(family_variants),
+        "variant_options": variant_options,
+        "selected_variant_id": selected_variant_id,
+        "selected_variant_token": (
+            stable_route_key(selected_variant_id) if selected_variant_id else ""
+        ),
+        "selected_variant_label": payload.get("selected_variant_label"),
+        "exact_variant_selected": exact_variant_selected,
+        "status_scope_audited": bool(readiness.get("status_scope_audited")),
+        "drop_scope_audited": bool(readiness.get("drop_scope_audited")),
+        "drop_availability": payload.get("drop_availability") or {},
     }
+
+
+def select_enemy_family_variant(payload, variant_id=None):
+    """Select one exact family variant without exposing internal identifiers."""
+    if not payload.get("family_id"):
+        return payload
+    variants = payload.get("combat_variants") or []
+    requested = str(variant_id or "")
+    selected = next((
+        row for row in variants
+        if row.get("entity_id") == requested
+        or stable_route_key(row.get("entity_id")) == requested
+    ), None)
+    if selected is None:
+        representative = payload.get("representative_variant_id")
+        selected = next(
+            (row for row in variants if row.get("entity_id") == representative),
+            variants[0] if variants else None,
+        )
+    if selected is None:
+        return payload
+    selected_id = selected.get("entity_id")
+    value = dict(payload)
+    value["default_combat"] = selected.get("normal") or {}
+    value["default_status"] = selected.get("status") or {}
+    value["selected_variant_id"] = selected_id
+    value["selected_variant_label"] = "Selected variant"
+    value["locations"] = [
+        row for row in payload.get("locations") or []
+        if selected_id in (row.get("variant_entity_ids") or [])
+    ]
+    value["drops"] = [
+        row for row in payload.get("drops") or []
+        if selected_id in (row.get("variant_entity_ids") or [])
+    ]
+    return value
 
 
 def present_dd2_entity(value, reveal=False):

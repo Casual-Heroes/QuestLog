@@ -30,7 +30,8 @@ EXPECTED_COUNTS = {
     "vocation": 10,
     "skill": 363,
     "augment": 53,
-    "enemy": 239,
+    "enemy": 96,
+    "enemy_variant": 239,
     "boss": 86,
     "enhancement": 466,
     "enemy_status": 239,
@@ -55,14 +56,11 @@ EXPECTED_PUBLIC_COUNTS = {
     "npc_schedule": 5008,
     "pawn_badge": 19,
     "merchant": 51,
+    "enemy": 70,
 }
 SAFE_MIME = {"image/png"}
 
-R4_RECEIPTS = (
-    "validation/site_handoff_v7r4_final.validation.json",
-    "validation/site_handoff_v7r4_final.integration.validation.json",
-)
-R4_NEW_DATASET_ORDER = (
+R5_REQUIRED_DATASET_ORDER = (
     "datasets/npcs.json",
     "datasets/npc_schedules.jsonl",
     "datasets/quests.json",
@@ -71,6 +69,10 @@ R4_NEW_DATASET_ORDER = (
     "datasets/pawn_badges.json",
     "datasets/pawn_badge_icons.json",
     "datasets/merchants.json",
+    "datasets/enemies.json",
+    "datasets/enemy_matchups.json",
+    "datasets/enemy_families.json",
+    "datasets/enemy_status_profiles.json",
 )
 
 
@@ -108,23 +110,22 @@ class DD2Authority:
         if len(names) != len(set(names)):
             raise ValueError("The DD2 authority contains duplicate paths.")
         self.names = set(names)
-        self.package_manifest = self.json("PACKAGE_MANIFEST.json")
+        self.manifest = self.json("manifest.json")
+        self.package_manifest = self.manifest
         self._verify_package()
-        self.manifest = self.json("handoff/manifest.json")
-        self._verify_handoff()
-        self.readiness = self.json("handoff/release_readiness.json")
-        self.import_contract = self.json("handoff/import_contract.json")
+        self.readiness = self.json("release_readiness.json")
+        self.import_contract = self.json("import_contract.json")
         self._verify_identity()
         self._verify_receipts()
         load_order = self.import_contract.get("load_order") or []
         if len(load_order) != len(set(load_order)):
             raise ValueError("The DD2 import load order contains duplicates.")
         try:
-            positions = [load_order.index(path) for path in R4_NEW_DATASET_ORDER]
+            positions = [load_order.index(path) for path in R5_REQUIRED_DATASET_ORDER]
         except ValueError as exc:
-            raise ValueError("The DD2 R4 import load order is incomplete.") from exc
+            raise ValueError("The DD2 R5 import load order is incomplete.") from exc
         if positions != sorted(positions):
-            raise ValueError("The DD2 R4 import load order is invalid.")
+            raise ValueError("The DD2 R5 import load order is invalid.")
 
     def close(self):
         self.zip.close()
@@ -186,38 +187,20 @@ class DD2Authority:
         if int(manifest.get("release_revision") or 0) != RELEASE_REVISION:
             raise ValueError("Unexpected DD2 package revision.")
         files = manifest.get("files") or []
-        generated = manifest.get("generated_documents") or []
-        listed = self._verify_entries(files) | self._verify_entries(generated)
-        if self.names != listed | {"PACKAGE_MANIFEST.json"}:
+        listed = self._verify_entries(files)
+        if self.names != listed | {"manifest.json"}:
             raise ValueError("DD2 package paths do not exactly match its manifest.")
-        if len(files) != int(manifest.get("payload_file_count") or -1):
+        if len(files) != int(manifest.get("file_count") or -1):
             raise ValueError("Unexpected DD2 package file count.")
-        if sum(int(row["bytes"]) for row in files) != int(
-            manifest.get("payload_bytes") or -1
-        ):
-            raise ValueError("Unexpected DD2 package byte count.")
-
-    def _verify_handoff(self):
-        digest = _sha256_bytes(self.read("handoff/manifest.json"))
+        digest = _sha256_bytes(self.read("manifest.json"))
         if digest != MANIFEST_SHA256:
-            raise ValueError("Unexpected DD2 handoff manifest hash.")
-        if digest != self.package_manifest.get("handoff_manifest_sha256"):
-            raise ValueError("Package and handoff manifest identities differ.")
-        listed = self._verify_entries(
-            self.manifest.get("files") or [], "handoff/"
-        )
-        handoff_names = {name for name in self.names if name.startswith("handoff/")}
-        if handoff_names != listed | {"handoff/manifest.json"}:
-            raise ValueError("DD2 handoff paths do not exactly match its manifest.")
-        if len(listed) != int(self.manifest.get("file_count") or -1):
-            raise ValueError("Unexpected DD2 handoff file count.")
+            raise ValueError("Unexpected DD2 manifest hash.")
 
     def _verify_identity(self):
         contracts = (
-            "handoff/manifest.json", "handoff/release_readiness.json",
-            "handoff/import_contract.json", "handoff/game_hub_integration.json",
-            "handoff/security_acceptance.json",
-            "handoff/evidence/enhancement_master_join.validation.json",
+            "manifest.json", "release_readiness.json", "import_contract.json",
+            "game_hub_integration.json", "security_acceptance.json",
+            "evidence/enhancement_master_join.validation.json",
         )
         for path in contracts:
             document = self.json(path)
@@ -229,24 +212,13 @@ class DD2Authority:
             raise ValueError("The DD2 authority declares release blockers.")
 
     def _verify_receipts(self):
-        expected_hashes = {
-            R4_RECEIPTS[0]: self.package_manifest.get("core_validation_sha256"),
-            R4_RECEIPTS[1]: self.package_manifest.get("integration_validation_sha256"),
-        }
-        for path in R4_RECEIPTS:
-            if _sha256_bytes(self.read(path)) != expected_hashes[path]:
-                raise ValueError(f"Unexpected authority receipt hash: {path}")
-            receipt = self.json(path)
-            if receipt.get("complete") is not True:
-                raise ValueError(f"Incomplete authority receipt: {path}")
-            if receipt.get("release_id") != RELEASE_ID:
-                raise ValueError(f"Unexpected receipt release identity: {path}")
-            if receipt.get("manifest_sha256") != MANIFEST_SHA256:
-                raise ValueError(f"Unexpected receipt manifest identity: {path}")
-            if int(receipt.get("release_revision") or 0) != RELEASE_REVISION:
-                raise ValueError(f"Unexpected receipt revision: {path}")
-            if any(check.get("passed") is not True for check in receipt.get("checks") or []):
-                raise ValueError(f"Failed authority receipt check: {path}")
+        receipt = self.json("evidence/enemy_wiki_correction.validation.json")
+        if receipt.get("complete") is not True:
+            raise ValueError("The enemy-wiki correction receipt is incomplete.")
+        if receipt.get("unresolved_public_family_requirements"):
+            raise ValueError("A public enemy family failed the R5 coverage gate.")
+        if receipt.get("unresolved_publishable_variant_core"):
+            raise ValueError("A publishable enemy variant failed the R5 coverage gate.")
 
 
 def _name(record, fallback):
@@ -345,7 +317,7 @@ def _entity(record, entity_type, stable_id, fallback, *, public=True):
 
 
 def build_import_plan(authority):
-    datasets = "handoff/datasets/"
+    datasets = "datasets/"
     entities = {}
     relations = set()
 
@@ -618,6 +590,7 @@ def build_import_plan(authority):
         row.get("entity_id"): row
         for row in authority.json(datasets + "enemy_status_profiles.json").get("entities") or []
     }
+    variant_ids = set()
     for row in authority.json(datasets + "enemies.json").get("enemies") or []:
         entity_id = row.get("entity_id")
         matchup = matchup_by_enemy.get(entity_id)
@@ -632,14 +605,31 @@ def build_import_plan(authority):
             "matchup_readiness": matchup.get("matchup_readiness") or {},
             "status_profile": status,
         }
-        readiness = enriched["matchup_readiness"]
+        variant_ids.add(entity_id)
         add(
-            enriched, "enemy", entity_id, "Enemy",
-            public=any(bool(readiness.get(key)) for key in (
-                "hp", "defenses", "locations", "status_buildup_thresholds",
-                "element_masks", "drops",
-            )),
+            enriched, "enemy_variant", entity_id, "Enemy variant",
+            public=False,
         )
+
+    for row in authority.json(datasets + "enemy_families.json").get("families") or []:
+        family_id = row.get("family_id")
+        if not family_id:
+            raise ValueError("An enemy family is missing its stable ID.")
+        family_variants = row.get("variant_ids") or []
+        if not family_variants or any(value not in variant_ids for value in family_variants):
+            raise ValueError(f"Enemy family variants are incomplete: {family_id}")
+        readiness = row.get("readiness") or {}
+        required = (
+            "hp", "defenses", "element_masks", "status_scope_audited",
+            "locations", "drop_scope_audited",
+        )
+        publication_candidate = row.get("publication_status") == "publishable"
+        if publication_candidate and not all(readiness.get(key) is True for key in required):
+            raise ValueError(f"Enemy family failed the R5 publication gate: {family_id}")
+        publishable = bool(publication_candidate and row.get("safe_public_name"))
+        add(row, "enemy", family_id, "Enemy family", public=publishable)
+        for variant_id in family_variants:
+            relate(family_id, "has_variant", variant_id)
 
     for row in status_by_enemy.values():
         entity_id = str(row.get("entity_id") or "")
@@ -678,7 +668,7 @@ def build_import_plan(authority):
         if profile_hash:
             relate(stable_id, "uses_status_profile", f"dd2:status-profile:{profile_hash}")
 
-    progression = authority.json("handoff/formulas/player_stat_progression.json")
+    progression = authority.json("formulas/player_stat_progression.json")
     for row in progression.get("level_increments") or []:
         stable_id = f"dd2:level-increment:{int(row.get('level') or 0)}"
         add(row, "level_increment", stable_id, "Level increment", public=False)
@@ -686,9 +676,9 @@ def build_import_plan(authority):
     for name in (
         "player_stat_progression", "player_stat_formula", "combat_formula",
     ):
-        row = authority.json(f"handoff/formulas/{name}.json")
+        row = authority.json(f"formulas/{name}.json")
         add(row, "formula", f"dd2:formula:{name}", name, public=False)
-    calculation_scope = authority.json("handoff/calculation_scope.json")
+    calculation_scope = authority.json("calculation_scope.json")
     add(
         calculation_scope, "formula", "dd2:formula:calculation_scope",
         "calculation scope", public=False,
@@ -840,7 +830,7 @@ def build_import_plan(authority):
     assets = []
     for icon in icons:
         relative = str(icon.get("site_asset_path") or "")
-        source_path = f"handoff/{relative}"
+        source_path = relative
         mime = mimetypes.guess_type(relative)[0] or ""
         badge_icon = pawn_badge_icons.get(str(icon.get("sprite_id") or ""))
         usable = icon.get("asset_status") == "usable" or bool(
@@ -908,12 +898,14 @@ def _enemy_completeness(entities):
     """Summarize every imported enemy variant without treating gaps as zeroes."""
     variants = [
         value for value in entities
+        if value.get("entity_type") == "enemy_variant"
+    ]
+    families = [
+        value for value in entities
         if value.get("entity_type") == "enemy" and value.get("is_public")
     ]
     fields = {
-        "hp": "hp", "defenses": "defenses",
-        "elements": "element_masks", "locations": "locations",
-        "statuses": "status_buildup_thresholds", "drops": "drops",
+        "hp": "hp", "defenses": "defenses", "elements": "element_masks",
     }
     missing = {key: [] for key in fields}
     for value in variants:
@@ -926,22 +918,23 @@ def _enemy_completeness(entities):
         readiness = payload.get("matchup_readiness") or {}
         for public_key, source_key in fields.items():
             ready = bool(readiness.get(source_key))
-            if public_key == "statuses" and not ready:
-                status_modes = (
-                    (payload.get("status_profile") or {}).get("combat_modes")
-                    or payload.get("combat_modes") or []
-                )
-                ready = any(
-                    mode.get("status_matchup_inputs")
-                    or (mode.get("status_buildup") or {}).get(
-                        "status_matchup_inputs"
-                    )
-                    for mode in status_modes
-                )
             if not ready:
                 missing[public_key].append(value.get("stable_id"))
+    family_fields = {
+        "hp": "hp", "defenses": "defenses", "elements": "element_masks",
+        "status_scope": "status_scope_audited", "locations": "locations",
+        "drop_scope": "drop_scope_audited",
+    }
+    missing_families = {key: [] for key in family_fields}
+    for value in families:
+        payload = json.loads(value.get("payload_json") or "{}")
+        readiness = payload.get("readiness") or {}
+        for public_key, source_key in family_fields.items():
+            if readiness.get(source_key) is not True:
+                missing_families[public_key].append(value.get("stable_id"))
     return {
-        "public_variant_count": len(variants),
+        "variant_count": len(variants),
+        "public_family_count": len(families),
         "ready_variant_counts": {
             key: len(variants) - len(stable_ids)
             for key, stable_ids in missing.items()
@@ -949,6 +942,14 @@ def _enemy_completeness(entities):
         "missing_variant_ids": {
             key: sorted(stable_id for stable_id in stable_ids if stable_id)
             for key, stable_ids in missing.items()
+        },
+        "ready_family_counts": {
+            key: len(families) - len(stable_ids)
+            for key, stable_ids in missing_families.items()
+        },
+        "missing_family_ids": {
+            key: sorted(stable_id for stable_id in stable_ids if stable_id)
+            for key, stable_ids in missing_families.items()
         },
     }
 
@@ -958,7 +959,7 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
     try:
         plan = build_import_plan(authority)
         receipt = {
-            "schema_version": "questlog.dd2-import-receipt.v4",
+            "schema_version": "questlog.dd2-import-receipt.v5",
             "release_id": RELEASE_ID,
             "game_id": GAME_ID,
             "steam_build_id": STEAM_BUILD_ID,
@@ -1015,7 +1016,7 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
                      :manifest, 'staged', :receipt, :created_at)
             """), {
                 "game_id": GAME_ID, "build_id": STEAM_BUILD_ID,
-                "release_id": RELEASE_ID, "schema_version": "7r4",
+                "release_id": RELEASE_ID, "schema_version": "7r5",
                 "manifest": MANIFEST_SHA256, "receipt": _canonical(receipt),
                 "created_at": receipt["timestamp"],
             })

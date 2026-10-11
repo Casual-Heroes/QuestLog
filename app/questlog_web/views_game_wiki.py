@@ -25,7 +25,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.db import get_db_session
 from .dd2_wiki import (
     DD2_ADAPTER, GAME_ID, RELEASE_ID, THEME_TOKENS, _active_entity_rows,
-    _dd2_enemy_page, _public_text,
+    _dd2_enemy_page, _public_text, select_enemy_family_variant,
     builder_catalog, present_dd2_entity,
     normalize_build_state,
 )
@@ -1736,6 +1736,9 @@ def _dd2_enemy_category(payload):
     """Classify enemy-catalog rows without calling every row a monster."""
     payload = payload or {}
     character_code = str(payload.get("character_code") or "").casefold()
+    if not character_code and payload.get("family_id"):
+        representative = str(payload.get("representative_variant_id") or "")
+        character_code = representative.rsplit(":", 1)[-1].casefold()
     code_match = re.match(r"(ch\d{3})", character_code)
     character_code = code_match.group(1) if code_match else ""
     if not character_code:
@@ -1882,6 +1885,13 @@ def _dd2_enemy_family_index(rows):
 
 def _dd2_enrich_enemy_entity(entity):
     if not entity or entity.get("entity_type") not in {"enemy", "boss"}:
+        return entity
+    if (
+        entity.get("entity_type") == "enemy"
+        and (entity.get("payload") or {}).get("family_id")
+    ):
+        # R5 family rows are already the canonical, attributed public view.
+        # Name-based merging would flatten distinct variant drops and stats.
         return entity
     # Bosses project underlying enemy variants. Merge both collections so a
     # matchup can inherit verified habitats and traits attached to that enemy.
@@ -2393,8 +2403,7 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
         enemy_families = _dd2_enemy_family_index(encounter_rows)
         source_rows = _dd2_collapse_named_encounters(source_rows)
     elif entity_type == "enemy":
-        enemy_families = _dd2_enemy_family_index(source_rows)
-        source_rows = _dd2_collapse_named_encounters(source_rows)
+        enemy_families = {}
         source_rows = [
             row for row in source_rows
             if str(row.get("canonical_label") or "").strip().casefold()
@@ -2531,10 +2540,14 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
                 summaries.append({"time": time_label, "location": place})
             value["listing_schedules"] = summaries[:3]
         if entity_type in {"enemy", "boss"}:
-            value["enemy_page"] = _dd2_merge_enemy_pages(
-                value.get("enemy_page") or {},
-                enemy_families.get(str(value.get("label") or "").casefold(), []),
-            )
+            if not (
+                entity_type == "enemy"
+                and (value.get("payload") or {}).get("family_id")
+            ):
+                value["enemy_page"] = _dd2_merge_enemy_pages(
+                    value.get("enemy_page") or {},
+                    enemy_families.get(str(value.get("label") or "").casefold(), []),
+                )
             if (
                 entity_type == "enemy"
                 and not _dd2_enemy_page_has_public_facts(value["enemy_page"])
@@ -3154,6 +3167,13 @@ def dd2_builder(request):
 def _render_dd2_matchup_page(request, release, enemy, entity_type):
     """Render fight preparation at the canonical boss or monster URL."""
     _dd2_enrich_enemy_entity(enemy)
+    if entity_type == "enemy" and (enemy.get("payload") or {}).get("family_id"):
+        requested_variant = str(request.GET.get("variant") or "")[:191]
+        if requested_variant:
+            selected_payload = select_enemy_family_variant(
+                enemy["payload"], requested_variant,
+            )
+            enemy["enemy_page"] = _dd2_enemy_page(selected_payload)
     _remember_recent_record(request, GAME_ID, enemy["route_key"])
     saved_builds = _dd2_saved_builds(request)
     requested_build_id = _safe_int(
@@ -3222,6 +3242,7 @@ def api_dd2_matchup(request):
             enemy = enemy_matchup_payload(
                 db, release["id"], str(data.get("enemy_id") or "")[:191],
                 str(data.get("combat_mode") or "normal")[:32],
+                variant_id=str(data.get("variant_id") or "")[:191],
                 reveal=reveal_requested(request),
             )
             player = None

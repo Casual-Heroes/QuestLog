@@ -11,7 +11,9 @@ from app.management.commands.ensure_game_wiki import DDL, UPGRADES
 from app.questlog_web.dd2_import import (
     DD2Authority, _enemy_completeness, build_import_plan,
 )
-from app.questlog_web.dd2_calculations import ordinary_damage, player_stats
+from app.questlog_web.dd2_calculations import (
+    enemy_matchup_payload, ordinary_damage, player_stats,
+)
 from app.questlog_web.dd2_wiki import (
     ARCHIVE_SHA256,
     DD2_ADAPTER,
@@ -22,6 +24,7 @@ from app.questlog_web.dd2_wiki import (
     builder_catalog,
     normalize_build_state,
     present_dd2_entity,
+    select_enemy_family_variant,
 )
 from app.questlog_web.game_wiki import (
     entity_detail, project_entity, search_entities, stable_route_key,
@@ -31,7 +34,7 @@ from app.questlog_web.game_wiki import (
 AUTHORITY = Path(os.environ.get(
     "DD2_V7_AUTHORITY_ARCHIVE",
     "/home/fulldata/EldenTracker/"
-    "DD2_COMPLETE_V7_R4_FINAL_WIKI_AUTHORITY_build_25290080.zip",
+    "DD2_COMPLETE_V7_R5_FINAL_ENEMY_WIKI_AUTHORITY_build_25290080.zip",
 ))
 
 
@@ -54,23 +57,25 @@ class DD2V7AuthorityTests(SimpleTestCase):
 
     def require_authority(self):
         if not self.authority:
-            self.skipTest("DD2 V7 R4 authority artifact is not mounted")
+            self.skipTest("DD2 V7 R5 authority artifact is not mounted")
 
     def test_release_identity_and_manifest_are_pinned(self):
         self.require_authority()
-        self.assertEqual(self.authority.package_manifest["release_id"], RELEASE_ID)
+        self.assertEqual(self.authority.manifest["release_id"], RELEASE_ID)
         self.assertEqual(
-            self.authority.package_manifest["handoff_manifest_sha256"],
-            MANIFEST_SHA256,
+            self.authority.manifest["release_revision"], RELEASE_REVISION,
         )
+        self.assertEqual(len(self.authority.manifest["files"]), 1200)
         self.assertEqual(self.authority.readiness["blocked"], [])
         self.assertEqual(self.authority.archive_sha256, ARCHIVE_SHA256)
-        self.assertEqual(self.authority.package_manifest["release_revision"], RELEASE_REVISION)
+        self.assertEqual(
+            self.authority.manifest["release_revision"], RELEASE_REVISION,
+        )
 
     def test_enemy_completeness_receipt_preserves_missing_fields(self):
         coverage = _enemy_completeness([{
             "stable_id": "dd2:enemy_variant:skeleton",
-            "entity_type": "enemy", "is_public": True,
+            "entity_type": "enemy_variant", "is_public": False,
             "payload": {"matchup_readiness": {
                 "hp": False, "defenses": False, "element_masks": False,
                 "locations": True, "status_buildup_thresholds": False,
@@ -78,7 +83,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
             }},
         }, {
             "stable_id": "dd2:enemy_variant:goblin",
-            "entity_type": "enemy", "is_public": True,
+            "entity_type": "enemy_variant", "is_public": False,
             "payload": {"matchup_readiness": {
                 "hp": True, "defenses": True, "element_masks": True,
                 "locations": True, "status_buildup_thresholds": True,
@@ -86,7 +91,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
             }},
         }])
 
-        self.assertEqual(coverage["public_variant_count"], 2)
+        self.assertEqual(coverage["variant_count"], 2)
         self.assertEqual(coverage["ready_variant_counts"]["hp"], 1)
         self.assertEqual(
             coverage["missing_variant_ids"]["hp"],
@@ -98,7 +103,8 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertEqual(self.plan["counts"]["weapon"], 462)
         self.assertEqual(self.plan["counts"]["armor"], 539)
         self.assertEqual(self.plan["counts"]["ring"], 90)
-        self.assertEqual(self.plan["counts"]["enemy"], 239)
+        self.assertEqual(self.plan["counts"]["enemy"], 96)
+        self.assertEqual(self.plan["counts"]["enemy_variant"], 239)
         self.assertEqual(self.plan["counts"]["boss"], 86)
         self.assertEqual(self.plan["counts"]["enhancement"], 466)
         self.assertEqual(self.plan["counts"]["internal_item"], 445)
@@ -123,7 +129,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertNotIn("dd2:enhancement:weapon:2008", active_ids)
         relation_keys = {row[:3] for row in self.plan["relations"]}
         self.assertEqual(len(relation_keys), len(self.plan["relations"]))
-        self.assertEqual(len(self.plan["relations"]), 72472)
+        self.assertEqual(len(self.plan["relations"]), 72950)
         public_counts = {}
         for row in self.plan["entities"]:
             if row["is_public"]:
@@ -136,6 +142,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertEqual(public_counts["npc_schedule"], 5008)
         self.assertEqual(public_counts["pawn_badge"], 19)
         self.assertEqual(public_counts["merchant"], 51)
+        self.assertEqual(public_counts["enemy"], 70)
         self.assertGreater(sum(row[3] for row in self.plan["relations"]), 0)
         hidden_by_type = {}
         for row in self.plan["entities"]:
@@ -143,7 +150,8 @@ class DD2V7AuthorityTests(SimpleTestCase):
                 hidden_by_type[row["entity_type"]] = hidden_by_type.get(
                     row["entity_type"], 0
                 ) + 1
-        self.assertEqual(hidden_by_type["enemy"], 143)
+        self.assertEqual(hidden_by_type["enemy"], 47)
+        self.assertEqual(hidden_by_type["enemy_variant"], 143)
         self.assertEqual(hidden_by_type["boss"], 47)
         self.assertEqual(hidden_by_type["npc_schedule"], 5010)
         self.assertEqual(sum(
@@ -157,12 +165,54 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertTrue(all(row["mime_type"] == "image/png" for row in self.plan["assets"]))
         self.assertTrue(all(len(row["sha256"]) == 64 for row in self.plan["assets"]))
 
+    def test_skeleton_uses_one_family_route_with_exact_variants(self):
+        self.require_authority()
+        rows = [
+            row for row in self.plan["entities"]
+            if row["stable_id"] == "dd2:enemy_family:name:skeleton"
+        ]
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["entity_type"], "enemy")
+        self.assertTrue(row["is_public"])
+        payload = json.loads(row["payload_json"])
+        self.assertEqual(payload["variant_count"], 18)
+        self.assertEqual(payload["health_summary"]["minimum"], 1000)
+        self.assertEqual(payload["health_summary"]["maximum"], 4200)
+        self.assertEqual(len(payload["locations"]), 10)
+        family_guide = present_dd2_entity({
+            **row, "payload": payload, "label": row["canonical_label"],
+        }, reveal=True)["enemy_page"]
+        self.assertEqual(len(family_guide["location_details"]), 10)
+        self.assertFalse(family_guide["exact_variant_selected"])
+        self.assertEqual(
+            family_guide["location_details"][0]["variant_scope"], "1 variant",
+        )
+        scrap_rates = sorted(
+            drop["rate"] for drop in family_guide["drops"]
+            if drop["name"] == "Scrap Iron"
+        )
+        self.assertEqual(scrap_rates, [10, 20, 40, 60, 80, 90])
+        selected = select_enemy_family_variant(
+            payload, "dd2:enemy_variant:ch226000_00",
+        )
+        guide = present_dd2_entity({
+            **row, "payload": selected, "label": row["canonical_label"],
+        }, reveal=True)["enemy_page"]
+        self.assertEqual(guide["hp"], 1300)
+        self.assertEqual(guide["physical_defense"], 53)
+        self.assertEqual(guide["magick_defense"], 53)
+        self.assertEqual(guide["weaknesses"], ["Light"])
+        self.assertEqual(guide["variant_count"], 18)
+        self.assertTrue(guide["exact_variant_selected"])
+        self.assertEqual(guide["location_details"], [])
+
     def test_verified_player_stat_and_damage_golden_observations(self):
         self.require_authority()
         progression = self.authority.json(
-            "handoff/formulas/player_stat_progression.json"
+            "formulas/player_stat_progression.json"
         )
-        formula = self.authority.json("handoff/formulas/player_stat_formula.json")
+        formula = self.authority.json("formulas/player_stat_formula.json")
         stats = player_stats({
             "level": 4,
             "vocation_id": "dd2:vocation:3",
@@ -184,6 +234,47 @@ class DD2V7AuthorityTests(SimpleTestCase):
 
 
 class DD2WikiContractTests(SimpleTestCase):
+    def test_matchup_api_selects_an_exact_family_variant(self):
+        db = MagicMock()
+        db.execute.return_value.mappings.return_value.first.return_value = {
+            "canonical_label": "Skeleton", "safe_label": "Skeleton",
+            "spoiler_hidden": 0,
+            "payload_json": json.dumps({
+                "family_id": "dd2:enemy_family:name:skeleton",
+                "representative_variant_id": "dd2:enemy_variant:first",
+                "combat_variants": [{
+                    "entity_id": "dd2:enemy_variant:first",
+                    "normal": {
+                        "mode": "normal",
+                        "combat_stats": {"defense": 53, "magick_defense": 53},
+                        "vitality": {"hp": 1300},
+                    },
+                    "status": {"mode": "normal", "join_status": "joined"},
+                }, {
+                    "entity_id": "dd2:enemy_variant:second",
+                    "normal": {
+                        "mode": "normal",
+                        "combat_stats": {"defense": 83, "magick_defense": 120},
+                        "vitality": {"hp": 4200},
+                    },
+                    "status": {"mode": "normal", "join_status": "joined"},
+                }],
+                "default_combat": {}, "default_status": {},
+            }),
+        }
+
+        result = enemy_matchup_payload(
+            db, 1, "dd2:enemy_family:name:skeleton",
+            variant_id=stable_route_key("dd2:enemy_variant:second"),
+        )
+
+        self.assertEqual(
+            result["variant_id"], stable_route_key("dd2:enemy_variant:second"),
+        )
+        self.assertEqual(result["hp"], 4200)
+        self.assertEqual(result["physical_defense"], 83)
+        self.assertEqual(result["magick_defense"], 120)
+
     def test_relation_schema_supports_server_side_spoiler_filtering(self):
         schema = "\n".join(DDL)
         self.assertIn("spoiler_hidden TINYINT(1) NOT NULL DEFAULT 0", schema)

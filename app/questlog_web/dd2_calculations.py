@@ -8,7 +8,8 @@ import json
 from sqlalchemy import text
 
 from app.db import get_db_session
-from .dd2_wiki import GAME_ID
+from .dd2_wiki import GAME_ID, select_enemy_family_variant
+from .game_wiki import stable_route_key
 
 
 STATS = (
@@ -190,17 +191,23 @@ def ordinary_damage(*, attack_base, enemy_defense, action_rate,
     }
 
 
-def enemy_matchup_payload(db, release_row_id, enemy_id, mode="normal", reveal=False):
+def enemy_matchup_payload(
+    db, release_row_id, enemy_id, mode="normal", variant_id="", reveal=False,
+):
     row = db.execute(text("""
         SELECT canonical_label, safe_label, spoiler_hidden, payload_json
         FROM sl_wiki_entities
-        WHERE release_row_id=:release_id AND stable_id=:enemy_id
+        WHERE release_row_id=:release_id
+          AND (stable_id=:enemy_id OR route_key=:enemy_id)
           AND entity_type IN ('enemy', 'boss') AND is_public=1 LIMIT 1
     """), {"release_id": release_row_id, "enemy_id": enemy_id}).mappings().first()
     if not row:
         raise ValueError("Enemy or boss not found.")
     payload = _json(row["payload_json"])
+    payload = select_enemy_family_variant(payload, variant_id)
     combat_modes = payload.get("combat_modes") or payload.get("combat_profiles") or []
+    if payload.get("family_id"):
+        combat_modes = [payload.get("default_combat") or {}]
     combat = next((value for value in combat_modes if value.get("mode") == mode), None)
     if not combat:
         raise ValueError("The selected combat mode is unavailable.")
@@ -211,6 +218,8 @@ def enemy_matchup_payload(db, release_row_id, enemy_id, mode="normal", reveal=Fa
     status_buildup = combat.get("status_buildup") or {}
     if status_buildup.get("availability") not in {"joined", "available"}:
         joined_modes = (payload.get("status_profile") or {}).get("combat_modes") or []
+        if payload.get("family_id"):
+            joined_modes = [payload.get("default_status") or {}]
         joined = next((value for value in joined_modes if value.get("mode") == mode), None)
         if joined and joined.get("join_status") == "joined":
             status_buildup = {
@@ -222,6 +231,10 @@ def enemy_matchup_payload(db, release_row_id, enemy_id, mode="normal", reveal=Fa
     hidden = bool(row["spoiler_hidden"]) and not reveal
     return {
         "id": enemy_id,
+        "variant_id": (
+            stable_route_key(payload.get("selected_variant_id"))
+            if payload.get("selected_variant_id") else None
+        ),
         "name": (
             row["safe_label"]
             if row["spoiler_hidden"] and not reveal
