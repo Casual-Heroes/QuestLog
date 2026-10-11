@@ -18,6 +18,7 @@ from app.questlog_web.views_game_wiki import (
     _dd2_item_acquisition_routes,
     _dd2_filter_groups, _dd2_filter_matches, _dd2_icon_candidates,
     _dd2_location_page, _dd2_quest_matches_type,
+    _dd2_enrich_detail_relationships, _player_relation_sections,
     _dd2_boss_for_enemy, _dd2_monster_only_rows,
     _dd2_collapse_named_encounters, _dd2_merge_enemy_pages,
     _decorate_entities,
@@ -654,7 +655,7 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Show quest outcomes", spoiler_control)
         self.assertIn("Hide quest outcomes", spoiler_control)
         self.assertIn("gdb-spoiler-reveal", spoiler_control)
-        self.assertIn("Only completion outcomes are hidden", spoiler_control)
+        self.assertIn("Completion results and rewards are hidden", spoiler_control)
         self.assertIn("dd2_plan_records", journey)
         self.assertIn("Saved objectives and upgrades", journey)
 
@@ -842,6 +843,72 @@ class DD2RetentionContractTests(SimpleTestCase):
             "Dragon's Dogma 2</a>",
             template,
         )
+
+    def test_reward_relationships_use_quest_and_item_names(self):
+        references = [
+            {
+                "stable_id": "dd2:quest:7", "entity_type": "quest",
+                "canonical_label": "A Human Quest", "route_key": "quest",
+                "payload": {},
+            }, {
+                "stable_id": "dd2:item:9", "entity_type": "item",
+                "canonical_label": "Useful Salve", "route_key": "item",
+                "payload": {},
+            },
+        ]
+        reward = {
+            "stable_id": "dd2:reward:1", "entity_type": "quest_reward",
+            "label": "Quest reward 137037363", "route_key": "reward",
+            "payload": {
+                "quest_refs": ["dd2:quest:7"],
+                "quest_reward": {
+                    "gold": {"integer_value": 500},
+                    "items": [{"item_ref": "dd2:item:9", "quantity": 2}],
+                },
+            },
+        }
+        item = {"entity_type": "item"}
+        with patch(
+            "app.questlog_web.views_game_wiki._active_entity_rows",
+            return_value=({"id": 1}, references),
+        ), patch(
+            "app.questlog_web.views_game_wiki._entity_url",
+            return_value="/item/",
+        ):
+            _dd2_enrich_detail_relationships(item, [reward])
+
+        self.assertEqual(reward["label"], "Rewards for A Human Quest")
+        self.assertEqual(reward["reward_summary"], "500 gold · 2× Useful Salve")
+        sections = _player_relation_sections(item, [{
+            **reward, "relation_type": "inverse_includes_item",
+        }])
+        self.assertEqual(sections[0]["title"], "Quest rewards")
+
+    def test_filters_apply_immediately_and_armor_uses_real_categories(self):
+        template = (
+            Path(__file__).resolve().parent
+            / "questlog_web/templates/questlog_web/dd2_database_index.html"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn(">Apply filters<", template)
+        self.assertIn('onchange="this.form.submit()"', template)
+        armor_filters = {row["key"] for row in _dd2_filter_groups("armor")}
+        self.assertEqual(armor_filters, {"slot", "vocation"})
+        self.assertIn("does not provide a verified light, medium, or heavy", template)
+
+    def test_matchup_separates_reactions_from_buildup_ranking(self):
+        page = _dd2_enemy_page({"combat_modes": [{
+            "mode": "normal",
+            "status_buildup": {"status_matchup_inputs": [{
+                "status_name": "Electric",
+                "buildup_endurance": [{"enabled": True, "threshold": 1}],
+            }, {
+                "status_name": "Blind",
+                "buildup_endurance": [{"enabled": True, "threshold": 100}],
+            }]},
+        }]})
+        self.assertEqual(page["easiest_status"]["name"], "Blindness")
+        self.assertEqual(page["status_reactions"][0]["name"], "Shocked")
+        self.assertIn("not a comparable buildup", page["status_reactions"][0]["mechanic_note"])
 
     def test_design_covers_all_requested_deliverables(self):
         document = (

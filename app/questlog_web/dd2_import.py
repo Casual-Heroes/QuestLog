@@ -426,9 +426,16 @@ def build_import_plan(authority):
     for row in rewards:
         linked_quests = [quest_rows[ref] for ref in row.get("quest_refs") or [] if ref in quest_rows]
         inherited_hidden = any(_spoiler_hidden(quest) for quest in linked_quests)
+        linked_quest_names = [
+            _name(quest, "") for quest in linked_quests if _name(quest, "")
+        ]
+        reward_name = (
+            f"Rewards for {', '.join(linked_quest_names)}"
+            if linked_quest_names else "Quest rewards"
+        )
         value = {
             **row,
-            "name": f"Quest reward {row.get('reward_hash')}",
+            "name": reward_name,
             "spoiler": {"hidden_by_default": inherited_hidden},
             "quest_reward": {
                 "experience": row.get("experience"),
@@ -440,7 +447,7 @@ def build_import_plan(authority):
         }
         add(
             value, "quest_reward", row.get("id"),
-            f"Quest reward {row.get('reward_hash')}",
+            reward_name,
             public=row.get("quest_join_status") == "resolved",
         )
 

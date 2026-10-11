@@ -266,6 +266,11 @@ def _player_relation_sections(entity, relations):
                 and relation.get("entity_type") == "quest_reward"
             ) else relation_type.replace("inverse_", ""),
         )
+        if (
+            entity.get("entity_type") in {"item", "weapon", "armor", "ring"}
+            and relation.get("entity_type") == "quest_reward"
+        ):
+            key = ("quest_reward", str(relation.get("label") or "").casefold())
         if key in seen:
             continue
         seen.add(key)
@@ -274,10 +279,111 @@ def _player_relation_sections(entity, relations):
             relation_type.replace("inverse_", "").replace("_", " ").title(),
         )
         if entity.get("entity_type") == "quest" and relation.get("entity_type") == "quest_reward":
-            title = "Rewards"
-            relation["label"] = "View quest rewards"
+            # Quest rewards are rendered with their actual contents beside
+            # the outcome control, not as opaque relationship cards.
+            continue
+        if (
+            entity.get("entity_type") in {"item", "weapon", "armor", "ring"}
+            and relation.get("entity_type") == "quest_reward"
+        ):
+            title = "Quest rewards"
+        if relation.get("entity_type") == "npc_schedule" or relation_type == "schedule_for":
+            # Schedules are rendered as one deduplicated timetable.
+            continue
         grouped.setdefault(title, []).append(relation)
     return [{"title": title, "rows": rows} for title, rows in grouped.items()]
+
+
+def _dd2_integer(value):
+    if isinstance(value, dict):
+        value = value.get("integer_value")
+    return value if isinstance(value, int) else 0
+
+
+def _dd2_enrich_detail_relationships(entity, relations):
+    """Replace opaque reward/schedule identifiers with player-facing facts."""
+    relevant = entity.get("entity_type") in {
+        "quest", "quest_reward", "item", "weapon", "armor", "ring", "npc",
+    }
+    if not relevant:
+        return
+    _release, reference_rows = _active_entity_rows((
+        "quest", "item", "weapon", "armor", "ring", "location",
+    ))
+    references = {row["stable_id"]: row for row in reference_rows}
+
+    reward_rows = [row for row in relations if row.get("entity_type") == "quest_reward"]
+    if entity.get("entity_type") == "quest_reward":
+        reward_rows.insert(0, entity)
+    for row in reward_rows:
+        payload = row.get("payload") or {}
+        reward = row.get("quest_reward") or payload.get("quest_reward") or {}
+        quest_names = [
+            references[ref]["canonical_label"]
+            for ref in payload.get("quest_refs") or [] if ref in references
+        ]
+        items = []
+        for item in reward.get("items") or payload.get("items") or []:
+            ref = item.get("item_ref")
+            linked = references.get(ref) or {}
+            name = _public_text(linked.get("canonical_label") or item.get("item_name"))
+            if not name:
+                continue
+            items.append({
+                "name": name,
+                "quantity": _safe_int(item.get("quantity"), 1, 1, 999999),
+                "url": _entity_url(linked, DD2_ADAPTER) if linked else "",
+            })
+        facts = []
+        for field, label in (
+            ("experience", "XP"), ("discipline", "Dcp"),
+            ("gold", "gold"), ("rift_crystals", "RC"),
+        ):
+            amount = _dd2_integer(reward.get(field))
+            if amount:
+                facts.append(f"{amount:,} {label}")
+        facts.extend(
+            f"{item['quantity']}× {item['name']}" if item["quantity"] != 1 else item["name"]
+            for item in items
+        )
+        row["reward_quests"] = quest_names
+        row["reward_items"] = items
+        row["reward_summary"] = " · ".join(facts) or "Reward contents not listed"
+        if quest_names:
+            row["label"] = f"Rewards for {', '.join(quest_names)}"
+
+    if entity.get("entity_type") == "quest_reward" and reward_rows:
+        entity.update({
+            key: reward_rows[0].get(key)
+            for key in ("label", "reward_quests", "reward_items", "reward_summary")
+        })
+    if entity.get("entity_type") == "quest":
+        entity["quest_rewards"] = reward_rows
+
+    if entity.get("entity_type") == "npc":
+        schedules = []
+        seen = set()
+        for row in relations:
+            if row.get("entity_type") != "npc_schedule":
+                continue
+            schedule = row.get("schedule") or (row.get("payload") or {}).get("schedule") or {}
+            start = _safe_int(schedule.get("start_hour"), 0, 0, 24)
+            end = _safe_int(schedule.get("end_hour"), 24, 0, 24)
+            location_ref = ""
+            if schedule.get("local_area_id") is not None:
+                location_ref = f"dd2:local_area:{schedule['local_area_id']}"
+            location = references.get(location_ref) or {}
+            place = _public_text(location.get("canonical_label")) or "Location not named in the data"
+            key = (start, end, place.casefold())
+            if key in seen:
+                continue
+            seen.add(key)
+            schedules.append({
+                "time": "All day" if start == 0 and end in {0, 24} else f"{start:02d}:00–{end:02d}:00",
+                "location": place,
+                "location_url": _entity_url(location, DD2_ADAPTER) if location else "",
+            })
+        entity["npc_schedules"] = schedules
 
 
 def _dd2_item_acquisition_routes(entity, relations):
@@ -502,12 +608,19 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
     location_name = str(entity.get("label") or "").strip()
     location_key = location_name.casefold()
     stable_id = entity.get("stable_id")
+    display_local_area_id = (payload.get("game_ids") or {}).get(
+        "display_local_area_id"
+    )
     release, rows = _active_entity_rows((
         "map_marker", "enemy", "boss", "acquisition_source",
     ))
     research = (
         _DD2_LOCATION_RESEARCH.get(stable_id)
         or _DD2_LOCATION_RESEARCH.get(location_key)
+        or (
+            _DD2_LOCATION_RESEARCH.get("agamen volcanic island")
+            if "agamen ruins" in location_key else None
+        )
         or {}
     )
     marker_terms = tuple(
@@ -537,11 +650,21 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
         if row.get("entity_type") == "map_marker":
             marker_label = str(row.get("canonical_label") or "").strip().casefold()
             is_direct = stable_id in (row_payload.get("location_refs") or [])
+            marker_local_area_id = (row_payload.get("game_ids") or {}).get(
+                "local_area_id"
+            )
+            is_same_local_area = (
+                display_local_area_id is not None
+                and marker_local_area_id == display_local_area_id
+            )
             is_named_marker = marker_label == location_key
             is_researched_marker = bool(marker_terms) and any(
                 term in marker_label for term in marker_terms
             )
-            if not (is_direct or is_named_marker or is_researched_marker):
+            if not (
+                is_direct or is_same_local_area or is_named_marker
+                or is_researched_marker
+            ):
                 continue
             marker_rows.append(present_dd2_entity(dict(row), reveal=True))
             continue
@@ -582,7 +705,7 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
     }
     nearby = []
     seen_nearby = set()
-    if all(isinstance(anchor.get(axis), (int, float)) for axis in ("x", "y", "z")):
+    if all(isinstance(anchor.get(axis), (int, float)) for axis in ("x", "z")):
         for row in rows:
             if (
                 row.get("entity_type") != "map_marker"
@@ -593,11 +716,11 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
             position = (row.get("payload") or {}).get("position") or {}
             if not label or label.casefold() in {"map marker", "map_marker"}:
                 continue
-            if not all(isinstance(position.get(axis), (int, float)) for axis in ("x", "y", "z")):
+            if not all(isinstance(position.get(axis), (int, float)) for axis in ("x", "z")):
                 continue
             distance = math.sqrt(sum(
                 (position[axis] - anchor[axis]) ** 2
-                for axis in ("x", "y", "z")
+                for axis in ("x", "z")
             ))
             if distance > 250 or label.casefold() in seen_nearby:
                 continue
@@ -676,7 +799,7 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
         })
 
     loot = sorted(loot_by_name.values(), key=lambda row: row["name"].casefold())
-    description = entity.get("description") or research.get("description") or ""
+    description = research.get("description") or entity.get("description") or ""
     if not description and markers:
         description = (
             f"{location_name} is a named {'dungeon' if payload.get('is_dungeon') else 'location'} "
@@ -692,6 +815,11 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
         "travel_notes": research.get("travel_notes") or [],
         "markers": markers,
         "nearby": nearby[:8],
+        "nearby_help": (
+            "Relative map distance is calculated between X/Z world-map "
+            "coordinates. It is useful for comparing nearby markers, but "
+            "it is not meters or walking distance."
+        ),
         "discoveries": research.get("discoveries") or [],
         "monsters": monsters[:8],
         "more_monsters": monsters[8:],
@@ -974,6 +1102,36 @@ def game_wiki_home(request, game_slug):
                 "url": context["lfg_url"], "icon": "fa-users",
             },
         ]
+        _weapon_release, weapon_rows = _active_entity_rows(("weapon",))
+        weapon_families = []
+        shield_count = sum(
+            1 for row in weapon_rows
+            if (row.get("payload") or {}).get("kind") == "shield"
+        )
+        if shield_count:
+            weapon_families.append({
+                "label": "Shields", "count": shield_count,
+                "url": f"{section_map['weapon']['url']}?subtype=shield",
+            })
+        for vocation_id, vocation_label in _DD2_VOCATION_FILTERS:
+            count = sum(
+                1 for row in weapon_rows
+                if (row.get("payload") or {}).get("kind") != "shield"
+                and int((row.get("payload") or {}).get("vocation_mask") or 0)
+                & (1 << int(vocation_id))
+            )
+            if count:
+                weapon_families.append({
+                    "label": f"{vocation_label} weapons", "count": count,
+                    "url": (
+                        f"{section_map['weapon']['url']}?subtype="
+                        f"vocation%3A{vocation_id}"
+                    ),
+                })
+        context["weapon_families"] = sorted(
+            weapon_families,
+            key=lambda row: (-row["count"], row["label"].casefold()),
+        )
         return render(request, "questlog_web/dd2_database_overview.html", context)
     return render(request, "questlog_web/game_wiki_home.html", context)
 
@@ -1368,7 +1526,7 @@ def _dd2_merge_enemy_pages(primary, pages):
     merged = dict(primary or {})
     list_fields = (
         "weaknesses", "resistances", "locations", "drops", "statuses",
-        "elemental_matchups", "combat_modes",
+        "comparable_statuses", "status_reactions", "elemental_matchups", "combat_modes",
     )
     for field in list_fields:
         values = []
@@ -1376,7 +1534,7 @@ def _dd2_merge_enemy_pages(primary, pages):
         for page in [primary or {}, *(pages or [])]:
             for value in page.get(field) or []:
                 if isinstance(value, dict):
-                    if field == "statuses":
+                    if field in {"statuses", "comparable_statuses", "status_reactions"}:
                         key = (
                             str(value.get("name") or "").casefold(),
                             value.get("threshold"),
@@ -1396,7 +1554,7 @@ def _dd2_merge_enemy_pages(primary, pages):
                     continue
                 seen.add(key)
                 values.append(value)
-        if field == "statuses":
+        if field in {"statuses", "comparable_statuses", "status_reactions"}:
             by_name = {}
             for value in values:
                 name = str(value.get("name") or "").casefold()
@@ -1408,8 +1566,13 @@ def _dd2_merge_enemy_pages(primary, pages):
                 key=lambda row: (row.get("threshold", 999999), row.get("name", "")),
             )
         merged[field] = values
+    comparable = merged.get("comparable_statuses") or [
+        row for row in merged.get("statuses") or []
+        if not row.get("triggers_on_application")
+    ]
+    merged["comparable_statuses"] = comparable
     merged["easiest_status"] = min(
-        merged.get("statuses") or [],
+        comparable,
         key=lambda row: row.get("threshold", 999999),
         default=None,
     )
@@ -1479,11 +1642,14 @@ def _dd2_filter_groups(entity_type):
             ("shield", "Shields"),
             *((f"vocation:{key}", f"{label} weapons") for key, label in _DD2_VOCATION_FILTERS),
         )),),
-        "armor": (("slot", "Armor slot", (
-            ("2", "Head armor"), ("3", "Body armor"),
-            ("4", "Leg armor"), ("5", "Cloaks"),
-            ("7", "Face equipment"),
-        )),),
+        "armor": (
+            ("slot", "Armor slot", (
+                ("2", "Head armor"), ("3", "Body armor"),
+                ("4", "Leg armor"), ("5", "Cloaks"),
+                ("7", "Face equipment"),
+            )),
+            ("vocation", "Vocation", _DD2_VOCATION_FILTERS),
+        ),
         "ring": (("availability", "Availability", (
             ("buyable", "Available to buy"), ("sellable", "Can be sold"),
         )),),
@@ -1574,6 +1740,10 @@ def _dd2_filter_matches(entity_type, payload, selected):
                     int(payload.get("vocation_mask") or 0) & (1 << vocation_id)
                 ):
                     return False
+        elif entity_type == "armor" and key == "vocation":
+            vocation_id = int(value)
+            if not int(payload.get("vocation_mask") or 0) & (1 << vocation_id):
+                return False
         elif entity_type == "armor" and key == "slot":
             if str(payload.get("equipment_slot_id") or "") != value:
                 return False
@@ -1838,6 +2008,11 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
     elif entity_type == "enemy":
         enemy_families = _dd2_enemy_family_index(source_rows)
         source_rows = _dd2_collapse_named_encounters(source_rows)
+        source_rows = [
+            row for row in source_rows
+            if str(row.get("canonical_label") or "").strip().casefold()
+            not in {"enemy", "monster", "unknown"}
+        ]
     else:
         enemy_families = {}
     groups = _dd2_filter_groups(entity_type)
@@ -1866,6 +2041,22 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
     if sort not in allowed_sorts:
         sort = default_sort
     quest_rows = {row["stable_id"]: row for row in source_rows}
+    npc_schedule_map = {}
+    location_index = {}
+    if entity_type == "npc":
+        _schedule_release, schedule_sources = _active_entity_rows((
+            "npc_schedule", "location",
+        ))
+        location_index = {
+            row["stable_id"]: row for row in schedule_sources
+            if row.get("entity_type") == "location"
+        }
+        for schedule_row in schedule_sources:
+            if schedule_row.get("entity_type") != "npc_schedule":
+                continue
+            owner = str((schedule_row.get("payload") or {}).get("npc_ref") or "")
+            if owner:
+                npc_schedule_map.setdefault(owner, []).append(schedule_row)
 
     def quest_depth(stable_id, trail=()):
         if stable_id in trail:
@@ -1925,6 +2116,29 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
                 "is_concealed": False, "label": row["canonical_label"],
             })
         value = present_dd2_entity(value, reveal=True)
+        if entity_type == "npc":
+            summaries = []
+            seen_summaries = set()
+            for schedule_row in npc_schedule_map.get(value["stable_id"], []):
+                schedule = (schedule_row.get("payload") or {}).get("schedule") or {}
+                start_hour = _safe_int(schedule.get("start_hour"), 0, 0, 24)
+                end_hour = _safe_int(schedule.get("end_hour"), 24, 0, 24)
+                location_ref = (
+                    f"dd2:local_area:{schedule['local_area_id']}"
+                    if schedule.get("local_area_id") is not None else ""
+                )
+                location = location_index.get(location_ref) or {}
+                place = _public_text(location.get("canonical_label")) or "Location not named"
+                time_label = (
+                    "All day" if start_hour == 0 and end_hour in {0, 24}
+                    else f"{start_hour:02d}:00–{end_hour:02d}:00"
+                )
+                summary_key = (time_label, place.casefold())
+                if summary_key in seen_summaries:
+                    continue
+                seen_summaries.add(summary_key)
+                summaries.append({"time": time_label, "location": place})
+            value["listing_schedules"] = summaries[:3]
         if entity_type in {"enemy", "boss"}:
             value["enemy_page"] = _dd2_merge_enemy_pages(
                 value.get("enemy_page") or {},
@@ -2126,15 +2340,21 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
         entity["quest_guide"]["completion_notes"] = []
     _remember_recent_record(request, adapter.game_id, route_key)
     relation_groups = {}
-    for relation in _decorate_entities(relations, adapter):
+    decorated_relations = _decorate_entities(relations, adapter)
+    if adapter.game_id == GAME_ID:
+        _dd2_enrich_detail_relationships(entity, decorated_relations)
+        if (
+            entity_type == "quest" and not quest_outcomes_revealed
+            and entity.get("quest_rewards")
+        ):
+            entity["quest_outcome_hidden"] = True
+    for relation in decorated_relations:
         relation_groups.setdefault(relation["relation_type"], []).append(relation)
         if relation["relation_type"] == "has_enhancement":
             entity["enhancement_steps"] = _dd2_present_enhancement_steps(
                 relation.get("enhancement_steps") or [],
             )
-    relation_sections = _player_relation_sections(entity, [
-        row for rows in relation_groups.values() for row in rows
-    ])
+    relation_sections = _player_relation_sections(entity, decorated_relations)
     if adapter.game_id == GAME_ID and entity_type == "quest":
         entity["quest_prerequisites"] = [
             row.get("label")
@@ -2543,7 +2763,7 @@ def _render_dd2_matchup_page(request, release, enemy, entity_type):
     fight = enemy.get("enemy_page") or {}
     best_damage = list(fight.get("weaknesses") or [])
     resistant_damage = list(fight.get("resistances") or [])
-    statuses = list(fight.get("statuses") or [])
+    statuses = list(fight.get("comparable_statuses") or [])
     return render(request, "questlog_web/dd2_matchup.html", {
         "web_user": request.web_user,
         "active_page": "soulslike_database",
@@ -2557,6 +2777,7 @@ def _render_dd2_matchup_page(request, release, enemy, entity_type):
         "best_damage_label": ", ".join(best_damage) if best_damage else "No listed elemental weakness",
         "resistant_damage_label": ", ".join(resistant_damage) if resistant_damage else "No listed elemental resistance",
         "status_rows": statuses,
+        "status_reactions": list(fight.get("status_reactions") or []),
         "builder_url": f"{reverse('questlog_web_soulslike_builder')}?game={GAME_ID}",
         "bosses_url": reverse(
             "questlog_web_wiki_entity_index", kwargs={

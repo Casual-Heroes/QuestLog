@@ -186,6 +186,19 @@ def _dd2_enemy_page(payload):
                     ),
                     "triggers_on_application": threshold == 1,
                 }
+                if threshold == 1:
+                    status_map[name.casefold()]["mechanic_note"] = (
+                        "Can occur when its required condition is applied; "
+                        "this is not a comparable buildup threshold."
+                    )
+    status_reactions = sorted(
+        (row for row in status_map.values() if row["triggers_on_application"]),
+        key=lambda row: row["name"],
+    )
+    comparable_statuses = sorted(
+        (row for row in status_map.values() if not row["triggers_on_application"]),
+        key=lambda row: (row["threshold"], row["name"]),
+    )
     statuses = sorted(
         status_map.values(), key=lambda row: (row["threshold"], row["name"]),
     )
@@ -262,8 +275,10 @@ def _dd2_enemy_page(payload):
         "elemental_matchups": elemental_matchups,
         "combat_modes": combat_modes,
         "statuses": statuses,
+        "comparable_statuses": comparable_statuses,
+        "status_reactions": status_reactions,
         "easiest_status": min(
-            statuses, key=lambda row: row["threshold"], default=None,
+            comparable_statuses, key=lambda row: row["threshold"], default=None,
         ),
         "regions": regions,
         "locations": areas,
@@ -344,6 +359,14 @@ def present_dd2_entity(value, reveal=False):
     value["combat"] = payload.get("combat") or {}
     value["defenses"] = payload.get("defenses") or {}
     value["resistances"] = payload.get("resistances") or {}
+    value["nonzero_defenses"] = {
+        key: amount for key, amount in value["defenses"].items()
+        if isinstance(amount, (int, float)) and amount != 0
+    }
+    value["nonzero_resistances"] = {
+        key: amount for key, amount in value["resistances"].items()
+        if isinstance(amount, (int, float)) and amount != 0
+    }
     value["enhancement_steps"] = payload.get("steps") or []
     value["publication_status"] = payload.get("publication_status") or "publishable"
     value["structured_detail"] = value.get("entity_type") in {
