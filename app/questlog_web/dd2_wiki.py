@@ -193,10 +193,17 @@ def _dd2_enemy_page(payload):
             }
 
     regions = []
-    for index, row in enumerate(vitality.get("regions") or []):
+    for row in vitality.get("regions") or []:
+        # A numeric runtime region index is not an anatomical name.  Only put
+        # a body region in the player guide when the authority actually names
+        # it (for example Head, Wing, or Tail).
+        label = _public_text(
+            row.get("region_name") or row.get("body_part_name")
+            or row.get("name") or row.get("label")
+        )
         hp = row.get("max_hp")
-        if isinstance(hp, (int, float)) and hp > 0:
-            regions.append({"label": f"Region {index + 1}", "hp": hp})
+        if label and isinstance(hp, (int, float)) and hp > 0:
+            regions.append({"label": label, "hp": hp})
 
     has_data = bool(stats or vitality or weak or resistant or statuses or areas or drop_map)
     if not has_data:
@@ -214,6 +221,9 @@ def _dd2_enemy_page(payload):
         "weaknesses": [str(value).replace("_", " ").title() for value in weak],
         "resistances": [str(value).replace("_", " ").title() for value in resistant],
         "statuses": statuses,
+        "easiest_status": min(
+            statuses, key=lambda row: row["threshold"], default=None,
+        ),
         "regions": regions,
         "locations": areas,
         "drops": sorted(drop_map.values(), key=lambda row: row["name"].casefold()),

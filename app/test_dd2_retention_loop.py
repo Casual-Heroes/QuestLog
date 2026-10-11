@@ -8,7 +8,8 @@ from django.urls import reverse
 from app.management.commands.ensure_game_wiki import DDL
 from app.questlog_web.dd2_wiki import (
     RELEASE_ID, _clean_public_content, _public_text,
-    builder_catalog, normalize_build_state, present_dd2_entity,
+    _dd2_enemy_page, builder_catalog, normalize_build_state,
+    present_dd2_entity,
 )
 from app.questlog_web.game_wiki_player import apply_player_record_action
 from app.questlog_web.soulslike_games import public_game_label
@@ -25,6 +26,18 @@ from app.questlog_web.views_game_wiki import (
 
 
 class DD2RetentionContractTests(SimpleTestCase):
+    def test_enemy_body_regions_require_real_public_names(self):
+        page = _dd2_enemy_page({"combat_modes": [{
+            "mode": "normal",
+            "vitality": {"regions": [
+                {"region_index": 0, "max_hp": 150000},
+                {"region_index": 1, "region_name": "Head", "max_hp": 185000},
+                {"region_index": 2, "body_part_name": "<REF internal>", "max_hp": 185000},
+            ]},
+        }]})
+
+        self.assertEqual(page["regions"], [{"label": "Head", "hp": 185000}])
+
     @patch("app.questlog_web.views_game_wiki._dd2_retention_context", return_value={})
     @patch("app.questlog_web.views_game_wiki.active_release", return_value=None)
     @patch("app.questlog_web.views_game_wiki.render")
@@ -417,9 +430,10 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("ddb-skill-rank", builder)
         self.assertIn("ddb-augment-rank", builder)
         self.assertIn("Choose a vocation first", builder)
-        self.assertIn("Fight overview", detail)
+        self.assertIn("Boss matchup", detail)
+        self.assertIn("Compare your build", detail)
         self.assertIn("Where damage gets through", detail)
-        self.assertIn("Effects you can build up", detail)
+        self.assertIn("What can proc", detail)
         self.assertIn("Known locations", detail)
         self.assertIn("Possible drops", detail)
         self.assertIn("Battle information is still being mapped", detail)
