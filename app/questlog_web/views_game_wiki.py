@@ -104,7 +104,7 @@ _DD2_DATABASE_GAME_OPTIONS = (
 _DD2_DATABASE_NAV_KEYS = (
     "item", "weapon", "armor", "ring", "vocation", "skill", "quest",
     "npc", "enemy", "boss", "location", "merchant", "tutorial",
-    "loading_tip", "pawn_inclination", "pawn_specialization",
+    "pawn_inclination", "pawn_specialization",
 )
 
 _DD2_INTERNAL_SPATIAL_TYPES = {"area", "map_marker", "placement"}
@@ -1344,8 +1344,8 @@ def game_wiki_home(request, game_slug):
                 "copy": "Compare inclinations and specializations before shaping a Main Pawn build.",
                 "url": section_map["pawn_inclination"]["url"], "icon": "fa-users",
             }, {
-                "eyebrow": "Learn the systems", "title": "Tutorials and tips",
-                "copy": "Read the game's instructions by topic, then browse contextual loading guidance.",
+                "eyebrow": "Learn the systems", "title": "Tutorials",
+                "copy": "Read the game's instructions by topic and return to the mechanics you need.",
                 "url": section_map["tutorial"]["url"], "icon": "fa-graduation-cap",
             },
         ]
@@ -2852,6 +2852,12 @@ def game_wiki_entity_index(request, game_slug, entity_type):
     adapter = wiki_adapter_for_slug(game_slug)
     if not adapter:
         raise Http404("Game database not found")
+    if adapter.game_id == GAME_ID and entity_type == "loading_tip":
+        return redirect(
+            "questlog_web_wiki_entity_index",
+            game_slug=game_slug,
+            entity_type="tutorial",
+        )
     if adapter.game_id == GAME_ID and entity_type in _DD2_INTERNAL_SPATIAL_TYPES:
         return redirect("questlog_web_wiki_entity_index", game_slug=game_slug, entity_type="location")
     limit = _safe_int(request.GET.get("limit"), 48, 1, 100)

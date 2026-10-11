@@ -440,6 +440,15 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertNotIn("map_marker", {
             section["key"] for section in context["wiki_sections"]
         })
+        self.assertNotIn("loading_tip", {
+            section["key"] for section in context["wiki_sections"]
+        })
+        self.assertIn("Tutorials", {
+            card["title"] for card in context["hub_focus"]
+        })
+        self.assertNotIn("Tutorials and tips", {
+            card["title"] for card in context["hub_focus"]
+        })
 
     @patch("app.questlog_web.views_game_wiki._active_entity_rows")
     def test_item_acquisition_routes_are_player_facing_and_deduplicated(
@@ -498,6 +507,23 @@ class DD2RetentionContractTests(SimpleTestCase):
             self.assertEqual(index_response.url, expected)
             self.assertEqual(detail_response.status_code, 302)
             self.assertEqual(detail_response.url, expected)
+
+    def test_loading_tip_index_returns_players_to_tutorials(self):
+        request = RequestFactory().get(
+            "/soulslike/database/dragons-dogma-2/loading_tip/",
+        )
+        request.web_user = False
+        request.session = {}
+
+        response = game_wiki_entity_index(
+            request, "dragons-dogma-2", "loading_tip",
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url,
+            "/soulslike/database/dragons-dogma-2/tutorial/",
+        )
 
     def test_internal_dd2_labels_are_presented_for_players(self):
         self.assertEqual(
