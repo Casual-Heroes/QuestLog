@@ -827,8 +827,39 @@ class DD2WikiContractTests(SimpleTestCase):
             "questlog_web/dd2_builder_shared.html",
             "questlog_web/dd2_equipment_compare.html",
             "questlog_web/dd2_matchup.html",
+            "questlog_web/partials/dd2_game_landing.html",
         ):
             get_template(template)
+
+    def test_game_landing_explains_dd2_and_routes_players_by_goal(self):
+        shared = (
+            Path(__file__).resolve().parent
+            / "questlog_web/templates/questlog_web/soulslike_game_home.html"
+        ).read_text(encoding="utf-8")
+        landing = (
+            Path(__file__).resolve().parent
+            / "questlog_web/templates/questlog_web/partials/dd2_game_landing.html"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("game_page.mode == 'dragons_dogma_2'", shared)
+        self.assertIn('partials/dd2_game_landing.html', shared)
+        for copy in (
+            "single-player action RPG",
+            "Your tale as the Arisen",
+            "Create a Main Pawn and hire up to two more Pawns",
+            "What are you trying to do?",
+            "Guides and database",
+            "Turn information into your next move.",
+        ):
+            self.assertIn(copy, landing)
+        for href in (
+            "/soulslike/database/dragons-dogma-2/vocation/",
+            "/soulslike/database/dragons-dogma-2/quest/",
+            "/soulslike/database/dragons-dogma-2/merchant/",
+            "/soulslike/database/dragons-dogma-2/boss/",
+        ):
+            self.assertIn(href, landing)
+        self.assertNotIn("loading_tip", landing)
 
     def test_builder_has_release_scoped_draft_and_account_save(self):
         source = (

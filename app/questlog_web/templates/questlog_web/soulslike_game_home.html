@@ -51,6 +51,9 @@
 {% endblock %}
 
 {% block web_content %}
+{% if game_page.mode == 'dragons_dogma_2' %}
+  {% include "questlog_web/partials/dd2_game_landing.html" %}
+{% else %}
 <div class="sl-world-{{ game_page.theme }}">
   <section class="sl-world-hero sl-world-grid overflow-hidden border-b border-neutral-800">
     <div class="mx-auto grid min-h-[470px] max-w-6xl grid-cols-1 items-center gap-10 px-5 py-14 sm:px-8 lg:grid-cols-[1.1fr_.9fr]">
@@ -132,4 +135,5 @@
     </section>
   </main>
 </div>
+{% endif %}
 {% endblock %}

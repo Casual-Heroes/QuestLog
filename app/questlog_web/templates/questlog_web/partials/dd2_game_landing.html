@@ -1,0 +1,129 @@
+<div class="sl-world-dd2">
+  <section class="sl-world-hero sl-world-grid overflow-hidden border-b border-neutral-800">
+    <div class="mx-auto grid min-h-[500px] max-w-6xl items-center gap-10 px-5 py-14 sm:px-8 lg:grid-cols-[1.15fr_.85fr]">
+      <div>
+        <a href="{% url 'questlog_web_soulslike' %}" class="mb-5 inline-flex items-center gap-2 text-xs font-bold text-gray-500 transition hover:text-white">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i> SoulsLike Hub
+        </a>
+        <p class="sl-world-accent-text text-xs font-black uppercase tracking-[.2em]">Dragon's Dogma 2</p>
+        <h1 class="mt-3 max-w-3xl text-4xl font-black leading-tight text-white sm:text-6xl">Plan the adventure. Build the party. Find the next step.</h1>
+        <p class="mt-5 max-w-2xl text-base leading-7 text-gray-300">Dragon's Dogma 2 is a single-player action RPG built around your Arisen, vocation-driven combat, and a party of Pawns. Explore a reactive fantasy world, take on quests, prepare for dangerous monsters, and shape how your party fights.</p>
+        <div class="mt-7 flex flex-wrap gap-3">
+          <a href="{% url 'questlog_web_sl_runs' %}?game=dragons_dogma_2" class="sl-world-primary rounded-lg px-5 py-3 text-sm font-black transition">Start or Continue a Journey</a>
+          <a href="{{ game_home_builder_url }}" class="rounded-lg border border-neutral-600 bg-neutral-950/60 px-5 py-3 text-sm font-bold text-white transition hover:border-[#d7ba6b] hover:text-[#ead48e]">Open Build Planner</a>
+          <a href="{{ game_home_database_url }}" class="rounded-lg border border-neutral-600 bg-neutral-950/60 px-5 py-3 text-sm font-bold text-white transition hover:border-[#d7ba6b] hover:text-[#ead48e]">Search the Database</a>
+        </div>
+      </div>
+
+      <aside class="sl-world-panel sl-world-accent-panel rounded-3xl border p-6 shadow-2xl" aria-labelledby="dd2-at-a-glance">
+        <div class="flex items-center justify-between border-b border-neutral-800 pb-4">
+          <div><p class="text-[10px] font-bold uppercase tracking-[.18em] text-gray-500">The game at a glance</p><h2 id="dd2-at-a-glance" class="mt-1 text-2xl font-black text-white">Your tale as the Arisen</h2></div>
+          <span class="sl-world-accent-soft flex h-11 w-11 items-center justify-center rounded-xl"><i class="fas fa-dragon" aria-hidden="true"></i></span>
+        </div>
+        <dl class="mt-5 space-y-4">
+          <div><dt class="text-xs font-black uppercase tracking-wider text-[#d7ba6b]">Choose how you fight</dt><dd class="mt-1 text-sm leading-6 text-gray-400">Vocations determine your weapons, core abilities, and combat role.</dd></div>
+          <div><dt class="text-xs font-black uppercase tracking-wider text-[#d7ba6b]">Travel with Pawns</dt><dd class="mt-1 text-sm leading-6 text-gray-400">Create a Main Pawn and hire up to two more Pawns to form a four-character party.</dd></div>
+          <div><dt class="text-xs font-black uppercase tracking-wider text-[#d7ba6b]">Prepare for the road</dt><dd class="mt-1 text-sm leading-6 text-gray-400">Party roles, equipment, routes, time, and terrain can change how an encounter plays out.</dd></div>
+        </dl>
+      </aside>
+    </div>
+  </section>
+
+  <main class="mx-auto max-w-6xl space-y-14 px-4 py-12 sm:px-6">
+    <section aria-labelledby="dd2-start-here">
+      <div class="max-w-3xl">
+        <p class="sl-world-accent-text text-[11px] font-bold uppercase tracking-[.18em]">Start here</p>
+        <h2 id="dd2-start-here" class="mt-1 text-3xl font-black text-white">What are you trying to do?</h2>
+        <p class="mt-3 text-sm leading-6 text-gray-400">Go straight to the part of the game you need. QuestLog connects the same records across your build, Journey, shops, locations, enemies, and rewards.</p>
+      </div>
+      <div class="mt-6 grid gap-4 md:grid-cols-2">
+        <a href="{% url 'questlog_web_sl_runs' %}?game=dragons_dogma_2" class="sl-world-card sl-world-panel rounded-2xl border border-neutral-800 p-6">
+          <span class="sl-world-accent-soft flex h-11 w-11 items-center justify-center rounded-xl"><i class="fas fa-route" aria-hidden="true"></i></span>
+          <h3 class="mt-4 text-xl font-black text-white">Continue my adventure</h3>
+          <p class="mt-2 text-sm leading-6 text-gray-400">Track objectives, notes, discoveries, and saved records without turning the whole game into a checklist.</p>
+          <span class="sl-world-accent-text mt-4 inline-flex text-xs font-black">Open Journeys <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></span>
+        </a>
+        <a href="{{ game_home_builder_url }}" class="sl-world-card sl-world-panel rounded-2xl border border-neutral-800 p-6">
+          <span class="sl-world-accent-soft flex h-11 w-11 items-center justify-center rounded-xl"><i class="fas fa-shield-halved" aria-hidden="true"></i></span>
+          <h3 class="mt-4 text-xl font-black text-white">Plan my Arisen or Pawn</h3>
+          <p class="mt-2 text-sm leading-6 text-gray-400">Choose a vocation, level, equipment, skills, augments, and enhancements, then compare damage and boss matchups.</p>
+          <span class="sl-world-accent-text mt-4 inline-flex text-xs font-black">Open Build Planner <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></span>
+        </a>
+        <a href="/soulslike/database/dragons-dogma-2/quest/" class="sl-world-card sl-world-panel rounded-2xl border border-neutral-800 p-6">
+          <span class="sl-world-accent-soft flex h-11 w-11 items-center justify-center rounded-xl"><i class="fas fa-scroll" aria-hidden="true"></i></span>
+          <h3 class="mt-4 text-xl font-black text-white">Find a quest or character</h3>
+          <p class="mt-2 text-sm leading-6 text-gray-400">Follow quest order, prerequisites, outcomes, NPC connections, locations, and rewards.</p>
+          <span class="sl-world-accent-text mt-4 inline-flex text-xs font-black">Browse Quests <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></span>
+        </a>
+        <a href="/soulslike/database/dragons-dogma-2/boss/" class="sl-world-card sl-world-panel rounded-2xl border border-neutral-800 p-6">
+          <span class="sl-world-accent-soft flex h-11 w-11 items-center justify-center rounded-xl"><i class="fas fa-skull" aria-hidden="true"></i></span>
+          <h3 class="mt-4 text-xl font-black text-white">Prepare for a fight</h3>
+          <p class="mt-2 text-sm leading-6 text-gray-400">Review exact boss versions, defenses, elemental matchups, status thresholds, locations, and rewards.</p>
+          <span class="sl-world-accent-text mt-4 inline-flex text-xs font-black">Browse Bosses <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></span>
+        </a>
+      </div>
+    </section>
+
+    <section aria-labelledby="dd2-guide-categories">
+      <div class="max-w-3xl">
+        <p class="sl-world-accent-text text-[11px] font-bold uppercase tracking-[.18em]">Explore the game</p>
+        <h2 id="dd2-guide-categories" class="mt-1 text-3xl font-black text-white">Guides and database</h2>
+        <p class="mt-3 text-sm leading-6 text-gray-400">Browse by the way the game is organized, then move between connected pages instead of starting every search over.</p>
+      </div>
+      <div class="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <article class="sl-world-panel rounded-2xl border border-neutral-800 p-5">
+          <h3 class="text-lg font-black text-white"><i class="fas fa-person-running mr-2 text-[#d7ba6b]" aria-hidden="true"></i>Character</h3>
+          <nav class="mt-4 space-y-2 text-sm" aria-label="Character guides">
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/vocation/">Vocations</a>
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/skill/">Skills and augments</a>
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/pawn_inclination/">Pawn inclinations</a>
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/pawn_specialization/">Pawn specializations</a>
+          </nav>
+        </article>
+        <article class="sl-world-panel rounded-2xl border border-neutral-800 p-5">
+          <h3 class="text-lg font-black text-white"><i class="fas fa-khanda mr-2 text-[#d7ba6b]" aria-hidden="true"></i>Equipment</h3>
+          <nav class="mt-4 space-y-2 text-sm" aria-label="Equipment guides">
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/weapon/">Weapons</a>
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/armor/">Armor</a>
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/ring/">Rings</a>
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/item/">Items and materials</a>
+          </nav>
+        </article>
+        <article class="sl-world-panel rounded-2xl border border-neutral-800 p-5">
+          <h3 class="text-lg font-black text-white"><i class="fas fa-map mr-2 text-[#d7ba6b]" aria-hidden="true"></i>World</h3>
+          <nav class="mt-4 space-y-2 text-sm" aria-label="World guides">
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/quest/">Quests</a>
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/location/">Locations</a>
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/npc/">NPCs</a>
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/merchant/">Merchants and shops</a>
+          </nav>
+        </article>
+        <article class="sl-world-panel rounded-2xl border border-neutral-800 p-5">
+          <h3 class="text-lg font-black text-white"><i class="fas fa-dragon mr-2 text-[#d7ba6b]" aria-hidden="true"></i>Combat</h3>
+          <nav class="mt-4 space-y-2 text-sm" aria-label="Combat guides">
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/enemy/">Enemies</a>
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/boss/">Bosses</a>
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/tutorial/">Tutorials</a>
+            <a class="block text-gray-300 hover:text-[#ead48e]" href="/soulslike/database/dragons-dogma-2/compare/">Compare equipment</a>
+          </nav>
+        </article>
+      </div>
+      <a href="{{ game_home_database_url }}" class="mt-5 flex min-h-12 items-center justify-center rounded-xl border border-[#d7ba6b]/40 bg-[#d7ba6b]/5 px-5 text-sm font-black text-[#ead48e] hover:border-[#d7ba6b]">Open the complete Dragon's Dogma 2 database <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></a>
+    </section>
+
+    <section class="grid gap-6 rounded-3xl border border-neutral-800 bg-neutral-900/50 p-6 sm:p-9 lg:grid-cols-[1fr_.8fr] lg:items-center" aria-labelledby="dd2-how-questlog-helps">
+      <div>
+        <p class="sl-world-accent-text text-[11px] font-bold uppercase tracking-[.18em]">More than a wiki</p>
+        <h2 id="dd2-how-questlog-helps" class="mt-1 text-3xl font-black text-white">Turn information into your next move.</h2>
+        <p class="mt-3 text-sm leading-7 text-gray-400">A database tells you what exists. QuestLog also lets you save the useful page to a Journey, plan a compatible loadout, and test that build against the encounter you are preparing for.</p>
+      </div>
+      <ol class="grid gap-3 text-sm">
+        <li class="rounded-xl border border-neutral-800 bg-neutral-950 p-4 text-gray-300"><strong class="mr-2 text-[#d7ba6b]">1.</strong> Find the quest, item, character, place, or monster.</li>
+        <li class="rounded-xl border border-neutral-800 bg-neutral-950 p-4 text-gray-300"><strong class="mr-2 text-[#d7ba6b]">2.</strong> Save it to the Journey you are actually playing.</li>
+        <li class="rounded-xl border border-neutral-800 bg-neutral-950 p-4 text-gray-300"><strong class="mr-2 text-[#d7ba6b]">3.</strong> Use the connected data to plan what comes next.</li>
+      </ol>
+    </section>
+
+    {% include "questlog_web/partials/contextual_activity.html" with activity_title="Latest from Dragon's Dogma 2 players" activity_copy="Questions, discoveries, builds, Journey updates, and everyday posts from other Arisen." activity_primary_game="Dragon's Dogma 2" activity_share_url=request.path %}
+  </main>
+</div>
