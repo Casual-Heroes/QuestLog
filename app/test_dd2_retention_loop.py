@@ -18,6 +18,7 @@ from app.questlog_web.views_game_wiki import (
     _dd2_item_acquisition_routes,
     _dd2_filter_groups, _dd2_filter_matches, _dd2_icon_candidates,
     _dd2_location_page, _dd2_quest_matches_type,
+    _dd2_boss_for_enemy, _dd2_monster_only_rows,
     _dd2_present_enhancement_steps,
     game_wiki_entity_detail, game_wiki_entity_index,
     game_wiki_home,
@@ -26,6 +27,38 @@ from app.questlog_web.views_game_wiki import (
 
 
 class DD2RetentionContractTests(SimpleTestCase):
+    def test_boss_identities_are_excluded_from_monsters(self):
+        boss = {
+            "stable_id": "dd2:boss:barbatos", "entity_type": "boss",
+            "canonical_label": "Barbatos", "route_key": "boss-route",
+            "payload": {"source_entity_id": "dd2:enemy_variant:barbatos_00"},
+        }
+        boss_index = (
+            {"dd2:enemy_variant:barbatos_00": boss},
+            {"barbatos": boss},
+        )
+        exact_variant = {
+            "stable_id": "dd2:enemy_variant:barbatos_00",
+            "entity_type": "enemy", "canonical_label": "Barbatos",
+        }
+        named_variant = {
+            "stable_id": "dd2:enemy_variant:barbatos_20",
+            "entity_type": "enemy", "canonical_label": "Barbatos",
+        }
+        goblin = {
+            "stable_id": "dd2:enemy_variant:goblin_00",
+            "entity_type": "enemy", "canonical_label": "Goblin",
+        }
+
+        self.assertIs(_dd2_boss_for_enemy(exact_variant, boss_index), boss)
+        self.assertIs(_dd2_boss_for_enemy(named_variant, boss_index), boss)
+        self.assertEqual(
+            _dd2_monster_only_rows(
+                [exact_variant, named_variant, goblin], boss_index,
+            ),
+            [goblin],
+        )
+
     def test_enemy_body_regions_require_real_public_names(self):
         page = _dd2_enemy_page({"combat_modes": [{
             "mode": "normal",

@@ -721,6 +721,8 @@ def game_wiki_search(request, game_slug):
             "soulslike_spoiler_entries", (),
         ),
     ) if query or related_to else (active_release(adapter.game_id), [])
+    if adapter.game_id == GAME_ID:
+        rows = _dd2_monster_only_rows(rows)
     recent_searches = list(request.session.get(
         f"game_wiki_searches:{adapter.game_id}",
     ) or [])
@@ -1018,6 +1020,39 @@ _DD2_VOCATION_QUESTS = {
     "Flickering Shadows", "Put a Spring in Thy Step", "Readvent of Calamity",
     "The Sotted Sage", "Vocation Frustration",
 }
+
+
+def _dd2_boss_identity_index():
+    """Return the authoritative enemy identities already promoted to bosses."""
+    _release, boss_rows = _active_entity_rows(("boss",))
+    by_source = {}
+    by_label = {}
+    for row in boss_rows:
+        source_id = str((row.get("payload") or {}).get("source_entity_id") or "")
+        if source_id:
+            by_source[source_id] = row
+        label = str(row.get("canonical_label") or "").strip().casefold()
+        if label:
+            by_label.setdefault(label, row)
+    return by_source, by_label
+
+
+def _dd2_boss_for_enemy(enemy, boss_index=None):
+    by_source, by_label = boss_index or _dd2_boss_identity_index()
+    stable_id = str(enemy.get("stable_id") or "")
+    label = str(
+        enemy.get("canonical_label") or enemy.get("label") or ""
+    ).strip().casefold()
+    return by_source.get(stable_id) or by_label.get(label)
+
+
+def _dd2_monster_only_rows(rows, boss_index=None):
+    boss_index = boss_index or _dd2_boss_identity_index()
+    return [
+        row for row in rows
+        if row.get("entity_type") != "enemy"
+        or _dd2_boss_for_enemy(row, boss_index) is None
+    ]
 
 
 def _dd2_quest_matches_type(payload, value):
@@ -1393,6 +1428,8 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
             request, limit=limit, reveal=reveal,
         )
     release, source_rows = _active_entity_rows((entity_type,))
+    if entity_type == "enemy":
+        source_rows = _dd2_monster_only_rows(source_rows)
     groups = _dd2_filter_groups(entity_type)
     allowed = {
         group["key"]: {option["value"] for option in group["options"]}
@@ -1649,6 +1686,14 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
     )
     if not entity:
         raise Http404("Database entry not found")
+    if adapter.game_id == GAME_ID and entity_type == "enemy":
+        boss_record = _dd2_boss_for_enemy(entity)
+        if boss_record:
+            return redirect("questlog_web_wiki_entity_detail", **{
+                "game_slug": adapter.route_slug,
+                "entity_type": "boss",
+                "route_key": boss_record["route_key"],
+            })
     if (
         adapter.game_id == GAME_ID
         and entity_type == "quest"
@@ -1902,6 +1947,8 @@ def api_game_wiki_search(request, game_id):
         limit=_safe_int(request.GET.get("limit"), 20, 1, 50),
         reveal=dd2_reveal or reveal_requested(request),
     )
+    if game_id == GAME_ID:
+        rows = _dd2_monster_only_rows(rows)
     if not release:
         return JsonResponse({"error": "Game catalog unavailable"}, status=404)
     usable_icons = _usable_icon_keys(
@@ -2066,6 +2113,15 @@ def dd2_matchup(request, route_key):
         GAME_ID, "enemy", route_key, reveal=True,
     )
     entity_type = "enemy"
+    if enemy:
+        boss_record = _dd2_boss_for_enemy(enemy)
+        if boss_record:
+            target = reverse(
+                "questlog_web_dd2_matchup",
+                kwargs={"route_key": boss_record["route_key"]},
+            )
+            query = request.GET.urlencode()
+            return redirect(f"{target}?{query}" if query else target)
     if not enemy:
         release, enemy, _relations = entity_detail(
             GAME_ID, "boss", route_key, reveal=True,
