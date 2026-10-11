@@ -47,6 +47,29 @@ THEME_TOKENS = {
     "forest": "#65704B", "danger": "#8A493E", "magick": "#78939A",
 }
 
+ENHANCEMENT_STYLE_GUIDE = (
+    {
+        "id": "vermundian", "name": "Vermundian", "focus": "Balanced",
+        "description": "Raises physical and magick stats evenly and tends to make equipment lighter.",
+    },
+    {
+        "id": "battahli", "name": "Battahli", "focus": "Physical",
+        "description": "Favors physical attack or defense, with less magick growth and heavier equipment.",
+    },
+    {
+        "id": "elven", "name": "Elven", "focus": "Magick",
+        "description": "Favors magick attack or defense, with less physical growth and lighter equipment.",
+    },
+    {
+        "id": "dwarven", "name": "Dwarven", "focus": "Knockdown",
+        "description": "Adds balanced combat stats plus knockdown power or resistance, but tends to add weight.",
+    },
+    {
+        "id": "wyrmfire", "name": "Wyrmfire", "focus": "Final enhancement",
+        "description": "The Rank 4 Dragonforged step adds final stats and halves the weight reached after regional enhancements.",
+    },
+)
+
 
 WARFARER_JOB_ID = 10
 _REJECTED_SKILL_NAMES = frozenset({
@@ -770,6 +793,8 @@ def builder_catalog(reveal=False):
                             for key in (
                                 "physical_attack", "magick_attack",
                                 "physical_defense", "magick_defense",
+                                "knockdown_power", "knockdown_guard",
+                                "stagger_power", "stagger_guard",
                             )
                             if (step.get("stat_deltas") or {}).get(key)
                         },
@@ -936,6 +961,7 @@ def builder_catalog(reveal=False):
         "steam_build_id": release["steam_build_id"],
         "release_id": release["release_id"],
         "slots": tuple({"key": key, "label": label} for key, label in BUILDER_SLOTS),
+        "enhancement_styles": ENHANCEMENT_STYLE_GUIDE,
         **grouped,
     }
 

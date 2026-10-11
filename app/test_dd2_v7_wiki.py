@@ -521,6 +521,36 @@ class DD2WikiContractTests(SimpleTestCase):
         self.assertEqual(revealed[0]["name"], "Spoiler weapon")
         self.assertEqual(revealed[0]["equipment"]["attack"], 999)
 
+    def test_builder_catalog_explains_enhancement_styles_and_keeps_knockdown(self):
+        rows = [{
+            "stable_id": "dd2:enhancement:weapon:2010",
+            "route_key": stable_route_key("dd2:enhancement:weapon:2010"),
+            "entity_type": "enhancement",
+            "canonical_label": "Lindworm Fang enhancement",
+            "safe_label": "Lindworm Fang enhancement",
+            "spoiler_hidden": 0,
+            "payload": {"steps": [{
+                "rank": 1, "style_id": "dwarven", "style_name": "Dwarven",
+                "stat_deltas": {
+                    "physical_attack": 39, "magick_attack": 36,
+                    "knockdown_power": 57,
+                },
+            }]},
+        }]
+        release = {"release_id": RELEASE_ID, "steam_build_id": 25290080}
+        with patch(
+            "app.questlog_web.dd2_wiki._active_entity_rows",
+            return_value=(release, rows),
+        ):
+            catalog = builder_catalog(reveal=True)
+        self.assertEqual(
+            catalog["enhancements"][0]["steps"][0]["stat_deltas"]["knockdown_power"],
+            57,
+        )
+        styles = {row["id"]: row for row in catalog["enhancement_styles"]}
+        self.assertEqual(styles["dwarven"]["focus"], "Knockdown")
+        self.assertEqual(styles["wyrmfire"]["focus"], "Final enhancement")
+
     def test_builder_groups_runtime_weapon_copies_and_preserves_aliases(self):
         rows = []
         for item_id, attack, profile in (
