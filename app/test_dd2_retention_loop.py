@@ -12,6 +12,7 @@ from app.questlog_web.dd2_wiki import (
 from app.questlog_web.game_wiki_player import apply_player_record_action
 from app.questlog_web.soulslike_games import public_game_label
 from app.questlog_web.views_game_wiki import (
+    _dd2_acquisition_summary,
     _dd2_filter_groups, _dd2_filter_matches, _dd2_icon_candidates,
     _dd2_location_page, _dd2_quest_matches_type,
     _dd2_present_enhancement_steps,
@@ -110,6 +111,34 @@ class DD2RetentionContractTests(SimpleTestCase):
                 "details",
                 {group["key"] for group in _dd2_filter_groups(entity_type)},
             )
+        acquisition_filters = _dd2_filter_groups("acquisition_source")
+        self.assertEqual(acquisition_filters[0]["key"], "method")
+        self.assertEqual(
+            {row["value"] for row in acquisition_filters[0]["options"]},
+            {"shop", "enemy_drop", "world_find", "quest_reward", "crafting"},
+        )
+
+    def test_acquisition_routes_use_player_facing_names(self):
+        self.assertEqual(
+            _dd2_acquisition_summary({
+                "kind": "shop", "data": {"shop_id": 52},
+            }, {"data": {"restock_days": 2}}, {"52": "Aella"}),
+            ("shop", "Merchant", "Sold by Aella · Restocks every 2 days"),
+        )
+        self.assertEqual(
+            _dd2_acquisition_summary({
+                "kind": "enemy_drop_default",
+                "identity": {"display_name": "Goat"},
+            }, {"data": {"rate": 10, "quantity": 1}}, {}),
+            ("enemy_drop", "Enemy drop", "Dropped by Goat · 10% chance"),
+        )
+        self.assertEqual(
+            _dd2_acquisition_summary({
+                "kind": "gimmick_drop_default",
+                "player_facing_areas": [{"name": "Headwater Cavern"}],
+            }, {"data": {}}, {}),
+            ("world_find", "World find", "Found in Headwater Cavern"),
+        )
 
     def test_equipment_and_skill_filters_use_real_catalog_fields(self):
         self.assertTrue(_dd2_filter_matches(

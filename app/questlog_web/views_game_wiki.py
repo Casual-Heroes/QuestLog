@@ -23,6 +23,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.db import get_db_session
 from .dd2_wiki import (
     DD2_ADAPTER, GAME_ID, RELEASE_ID, THEME_TOKENS, _active_entity_rows,
+    _public_text,
     builder_catalog, present_dd2_entity,
     normalize_build_state,
 )
@@ -1008,6 +1009,13 @@ def _dd2_filter_groups(entity_type):
             ("restocks", "Has restocking items"),
             ("one_time", "Has non-restocking items"),
         )),),
+        "acquisition_source": (("method", "How to get it", (
+            ("shop", "Buy from merchants"),
+            ("enemy_drop", "Enemy drops"),
+            ("world_find", "World finds"),
+            ("quest_reward", "Quest rewards"),
+            ("crafting", "Crafting"),
+        )),),
     }
     groups = [
         {"key": key, "label": label, "options": [
@@ -1094,7 +1102,178 @@ def _dd2_filter_matches(entity_type, payload, selected):
     return True
 
 
+def _dd2_acquisition_summary(payload, edge, merchant_names):
+    """Describe one acquisition route without exposing runtime identifiers."""
+    kind = str(payload.get("kind") or "")
+    data = payload.get("data") or {}
+    edge_data = edge.get("data") or {}
+    identity = payload.get("identity") or {}
+    areas = [
+        _public_text(row.get("name"))
+        for row in payload.get("player_facing_areas") or []
+    ]
+    areas = [value for value in areas if value]
+    if kind == "shop":
+        shop_id = data.get("shop_id")
+        merchant = merchant_names.get(str(shop_id))
+        detail = f"Sold by {merchant}" if merchant else "Sold by a merchant"
+        restock_days = int(edge_data.get("restock_days") or 0)
+        if restock_days:
+            detail += f" · Restocks every {restock_days} day{'s' if restock_days != 1 else ''}"
+        elif int(edge_data.get("stock") or 0) > 0:
+            detail += " · Limited stock"
+        return "shop", "Merchant", detail
+    if kind.startswith("enemy_drop"):
+        enemy = _public_text(identity.get("display_name"))
+        detail = f"Dropped by {enemy}" if enemy else "Enemy drop"
+        rate = edge_data.get("rate")
+        quantity = int(edge_data.get("quantity") or 0)
+        if rate is not None:
+            detail += f" · {rate}% chance"
+        if quantity > 1:
+            detail += f" · Quantity {quantity}"
+        return "enemy_drop", "Enemy drop", detail
+    if kind.startswith("gimmick_drop"):
+        detail = f"Found in {', '.join(areas)}" if areas else "Found while exploring"
+        quantity = int(edge_data.get("quantity") or 0)
+        if quantity > 1:
+            detail += f" · Quantity {quantity}"
+        return "world_find", "World find", detail
+    if kind == "quest_reward":
+        return "quest_reward", "Quest reward", "Received as a quest reward"
+    if kind == "crafting_recipe":
+        return "crafting", "Crafting", "Created by combining materials"
+    return "other", "Other source", "Additional acquisition route"
+
+
+def _dd2_acquisition_finder_page(request, *, limit, reveal):
+    release, source_rows = _active_entity_rows(("acquisition_source",))
+    if not release:
+        return {
+            "release": None, "rows": [], "query": "", "filter_groups": [],
+            "selected_filters": {}, "sort": "name_asc", "result_count": 0,
+            "previous_page_url": "", "next_page_url": "",
+            "filters_active": False, "show_spoiler_control": False,
+        }
+    visible_sources = {
+        row["stable_id"]: row
+        for row in source_rows
+        if reveal or not row.get("spoiler_hidden")
+    }
+    _, merchants = _active_entity_rows(("merchant",))
+    merchant_names = {}
+    for merchant in merchants:
+        for mapping in merchant["payload"].get("facility_mappings") or []:
+            shop_id = mapping.get("shop_id")
+            if shop_id is not None:
+                merchant_names[str(shop_id)] = merchant["canonical_label"]
+    with get_db_session() as db:
+        relation_rows = db.execute(text("""
+            SELECT i.stable_id, i.route_key, i.entity_type,
+                   i.canonical_label, i.icon_stable_id, i.spoiler_hidden,
+                   r.target_stable_id AS source_id,
+                   r.payload_json AS edge_payload_json
+            FROM sl_wiki_relations r
+            JOIN sl_wiki_entities i
+              ON i.release_row_id=r.release_row_id
+             AND i.stable_id=r.source_stable_id
+            WHERE r.release_row_id=:release_id
+              AND r.relation_type='acquired_from'
+              AND i.is_public=1
+            ORDER BY i.canonical_label, i.stable_id
+        """), {"release_id": release["id"]}).mappings().all()
+    grouped = {}
+    for relation in relation_rows:
+        source = visible_sources.get(relation["source_id"])
+        if not source or (relation["spoiler_hidden"] and not reveal):
+            continue
+        try:
+            edge = json.loads(relation["edge_payload_json"] or "{}")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            edge = {}
+        method, method_label, detail = _dd2_acquisition_summary(
+            source["payload"], edge, merchant_names,
+        )
+        item = grouped.setdefault(relation["stable_id"], {
+            "stable_id": relation["stable_id"],
+            "route_key": relation["route_key"],
+            "entity_type": relation["entity_type"],
+            "label": _public_text(relation["canonical_label"]),
+            "canonical_label": _public_text(relation["canonical_label"]),
+            "icon_stable_id": relation["icon_stable_id"],
+            "is_concealed": False,
+            "payload": {},
+            "description": "",
+            "acquisition_methods": set(),
+            "acquisition_routes": [],
+            "_route_keys": set(),
+        })
+        item["acquisition_methods"].add(method)
+        route_key = (method, detail)
+        if route_key not in item["_route_keys"]:
+            item["_route_keys"].add(route_key)
+            item["acquisition_routes"].append({
+                "method": method, "method_label": method_label,
+                "detail": detail,
+            })
+    query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    method = str(request.GET.get("method") or "")[:32]
+    allowed_methods = {"shop", "enemy_drop", "world_find", "quest_reward", "crafting"}
+    method = method if method in allowed_methods else ""
+    values = []
+    for item in grouped.values():
+        searchable = " ".join([
+            item["label"],
+            *(route["detail"] for route in item["acquisition_routes"]),
+        ]).casefold()
+        if query and query.casefold() not in searchable:
+            continue
+        if method and method not in item["acquisition_methods"]:
+            continue
+        item["description"] = " · ".join(sorted({
+            route["method_label"] for route in item["acquisition_routes"]
+        }))
+        item["acquisition_route_count"] = len(item["acquisition_routes"])
+        item["acquisition_methods"] = sorted(item["acquisition_methods"])
+        item.pop("_route_keys", None)
+        values.append(item)
+    sort = str(request.GET.get("sort") or "name_asc")
+    if sort not in {"name_asc", "name_desc"}:
+        sort = "name_asc"
+    values.sort(
+        key=lambda row: row["label"].casefold(),
+        reverse=sort == "name_desc",
+    )
+    page = _safe_int(request.GET.get("page"), 1, 1, 10000)
+    start = (page - 1) * limit
+
+    def page_url(number):
+        params = request.GET.copy()
+        params["page"] = str(number)
+        return f"?{params.urlencode()}"
+
+    groups = _dd2_filter_groups("acquisition_source")
+    for group in groups:
+        group["selected"] = method
+        for option in group["options"]:
+            option["selected"] = option["value"] == method
+    return {
+        "release": release, "rows": values[start:start + limit],
+        "query": query, "filter_groups": groups,
+        "selected_filters": {"method": method}, "sort": sort,
+        "result_count": len(values),
+        "previous_page_url": page_url(page - 1) if page > 1 else "",
+        "next_page_url": page_url(page + 1) if start + limit < len(values) else "",
+        "filters_active": bool(method),
+        "show_spoiler_control": any(row.get("spoiler_hidden") for row in source_rows),
+    }
+
+
 def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
+    if entity_type == "acquisition_source":
+        return _dd2_acquisition_finder_page(
+            request, limit=limit, reveal=reveal,
+        )
     release, source_rows = _active_entity_rows((entity_type,))
     groups = _dd2_filter_groups(entity_type)
     allowed = {
