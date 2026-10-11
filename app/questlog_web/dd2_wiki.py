@@ -101,12 +101,15 @@ def _quest_guide(log_entries):
     """Turn game log strings into a player-readable objective list."""
     objectives = {}
     completion_notes = []
+    summary = ""
     for entry in log_entries:
         key = str(entry.get("key") or "").lower()
         text = _text(entry.get("en"))
         if not text:
             continue
-        if "_log_task_" in key:
+        if "_log_summary" in key and not summary:
+            summary = text
+        elif "_log_task_" in key:
             suffix = key.rsplit("_log_task_", 1)[1]
             objective_id = suffix.removesuffix("_detail")
             objective = objectives.setdefault(objective_id, {
@@ -116,6 +119,7 @@ def _quest_guide(log_entries):
         elif "_log_report_" in key and key.endswith("_detail"):
             completion_notes.append(text)
     return {
+        "summary": summary,
         "objectives": [
             value for _key, value in sorted(objectives.items())
             if value["title"] or value["detail"]
@@ -234,29 +238,6 @@ def present_dd2_entity(value, reveal=False):
     entity_type = value.get("entity_type")
     source_label = value.get("canonical_label") or value.get("label")
     source_is_public_displayable = bool(_public_text(source_label))
-    if entity_type in {"enemy", "boss", "npc", "quest"} and not reveal:
-        value.update({
-            "is_concealed": True,
-            "label": (
-                "Undiscovered monster"
-                if entity_type in {"enemy", "boss"}
-                else "Spoiler-protected character"
-                if entity_type == "npc"
-                else "Spoiler-protected quest"
-            ),
-            "canonical_label": "",
-            "icon_stable_id": None,
-            "payload": {"spoiler": {"hidden": True}},
-        })
-    elif value.get("is_concealed") and entity_type in {
-        "quest", "weapon", "armor", "ring",
-    }:
-        value["label"] = {
-            "quest": "Spoiler-protected quest",
-            "weapon": "Spoiler-protected weapon",
-            "armor": "Spoiler-protected armor",
-            "ring": "Spoiler-protected ring",
-        }.get(entity_type, "Spoiler-protected entry")
     original_label = value.get("label") or value.get("canonical_label")
     public_label = _public_text(original_label)
     value["is_public_displayable"] = (
@@ -268,16 +249,9 @@ def present_dd2_entity(value, reveal=False):
     value["canonical_label"] = _public_text(value.get("canonical_label"))
     value["safe_label"] = _public_text(value.get("safe_label"))
     payload = _clean_public_content(dict(value.get("payload") or {}))
-    if not reveal and value.get("entity_type") == "npc":
-        payload.pop("schedule_refs", None)
     if value.get("entity_type") == "merchant":
         merchant = dict(payload.get("merchant") or {})
         inventory = merchant.get("inventory") or payload.get("inventory") or []
-        if not reveal:
-            inventory = [
-                row for row in inventory
-                if not (row.get("spoiler") or {}).get("hidden_by_default")
-            ]
         merchant["inventory"] = inventory
         payload["merchant"] = merchant
         payload["inventory"] = inventory
@@ -298,9 +272,20 @@ def present_dd2_entity(value, reveal=False):
         "quest", "quest_reward", "npc", "npc_schedule", "affinity",
         "affinity_action", "pawn_badge", "merchant",
     }
-    value["quest"] = payload.get("quest") or {}
+    value["quest"] = payload.get("quest") or (payload if entity_type == "quest" else {})
     value["quest_log"] = payload.get("log_entries") or []
     value["quest_guide"] = _quest_guide(value["quest_log"])
+    if entity_type == "quest":
+        description = value["description"]
+        label = value["label"]
+        if value["quest_guide"]["summary"] and (
+            not description or description.casefold() == label.casefold()
+        ):
+            value["description"] = value["quest_guide"]["summary"]
+        elif description and description.casefold() == label.casefold():
+            value["description"] = ""
+        value["quest_id"] = payload.get("quest_id")
+        value["quest_predecessor_refs"] = payload.get("predecessor_refs") or []
     value["quest_reward"] = payload.get("quest_reward") or {}
     value["schedule"] = payload.get("schedule") or {}
     value["affinity"] = payload.get("affinity") or {}

@@ -314,6 +314,13 @@ class DD2RetentionContractTests(SimpleTestCase):
             {"quest_id": 50010, "title": {"en": "Hammer and Tongs"}},
             "expansion_side",
         ))
+        self.assertTrue(_dd2_filter_matches(
+            "quest", {"predecessor_refs": []}, {"progress": "starting"},
+        ))
+        self.assertTrue(_dd2_filter_matches(
+            "quest", {"predecessor_refs": ["dd2:quest:10080"]},
+            {"progress": "follow_up"},
+        ))
 
     def test_new_equipment_icons_fall_back_to_authority_base_icons(self):
         self.assertEqual(
@@ -321,7 +328,7 @@ class DD2RetentionContractTests(SimpleTestCase):
             ["dd2:icon:item:icon_12064", "dd2:icon:item:icon_2064"],
         )
 
-    def test_npc_and_concealed_quest_do_not_leak_names(self):
+    def test_quest_outcome_settings_do_not_hide_names_or_npcs(self):
         npc = present_dd2_entity({
             "entity_type": "npc", "canonical_label": "Secret NPC",
             "label": "Secret NPC", "payload": {"description": "Secret"},
@@ -331,9 +338,9 @@ class DD2RetentionContractTests(SimpleTestCase):
             "label": "Safe Quest", "is_concealed": True,
             "payload": {"spoiler": {"hidden": True}},
         }, reveal=False)
-        self.assertEqual(npc["label"], "Spoiler-protected character")
-        self.assertEqual(npc["description"], "")
-        self.assertEqual(quest["label"], "Spoiler-protected quest")
+        self.assertEqual(npc["label"], "Secret NPC")
+        self.assertEqual(npc["description"], "Secret")
+        self.assertEqual(quest["label"], "Safe Quest")
 
     def test_reusable_player_record_schema_is_journey_scoped(self):
         schema = "\n".join(DDL)
@@ -458,10 +465,10 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Map data", detail)
         self.assertNotIn("Only useful fields are shown", compare)
         self.assertIn("comparison_sections", compare)
-        self.assertIn("Reveal spoilers", spoiler_control)
-        self.assertIn("Hide spoilers", spoiler_control)
+        self.assertIn("Show quest outcomes", spoiler_control)
+        self.assertIn("Hide quest outcomes", spoiler_control)
         self.assertIn("gdb-spoiler-reveal", spoiler_control)
-        self.assertIn("Monster names, images, stats, locations, and drops are hidden", spoiler_control)
+        self.assertIn("Only completion outcomes are hidden", spoiler_control)
         self.assertIn("dd2_plan_records", journey)
         self.assertIn("Saved objectives and upgrades", journey)
 
@@ -522,6 +529,7 @@ class DD2RetentionContractTests(SimpleTestCase):
         entity = present_dd2_entity({
             "entity_type": "quest",
             "payload": {"log_entries": [
+                {"key": "Mes_qu_log_summary", "en": "Escape the gaol."},
                 {"key": "Mes_qu_log_task_002_detail", "en": "Leave safely."},
                 {"key": "Mes_qu_log_task_001", "en": "Find the door."},
                 {"key": "Mes_qu_log_task_002", "en": "Escape."},
@@ -529,6 +537,7 @@ class DD2RetentionContractTests(SimpleTestCase):
                 {"key": "Mes_qu_log_report_001_detail", "en": "You escaped."},
             ]},
         }, reveal=True)
+        self.assertEqual(entity["description"], "Escape the gaol.")
         self.assertEqual(entity["quest_guide"]["objectives"], [
             {"title": "Find the door.", "detail": "Follow the hall."},
             {"title": "Escape.", "detail": "Leave safely."},

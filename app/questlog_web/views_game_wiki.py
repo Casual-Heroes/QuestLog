@@ -457,7 +457,7 @@ def _related_stable_id(game_id, route_key, *, reveal=False):
 def _dd2_retention_context(request):
     recent_keys = request.session.get(f"game_wiki_recent:{GAME_ID}") or []
     _release, recent = entities_by_route_keys(
-        GAME_ID, recent_keys, reveal=reveal_requested(request), limit=8,
+        GAME_ID, recent_keys, reveal=True, limit=8,
     )
     result = {
         "is_returning": False,
@@ -502,7 +502,7 @@ def _dd2_retention_context(request):
         stable_state.setdefault(row["stable_id"], row)
         stable_keys.append(stable_route_key(row["stable_id"]))
     _release, saved_entities = entities_by_route_keys(
-        GAME_ID, stable_keys, reveal=reveal_requested(request), limit=8,
+        GAME_ID, stable_keys, reveal=True, limit=8,
     )
     for entity in _decorate_entities(saved_entities):
         entity["player_state"] = stable_state.get(entity["stable_id"]) or {}
@@ -708,14 +708,15 @@ def game_wiki_search(request, game_slug):
     if entity_type not in adapter.entity_types:
         entity_type = ""
     related_key = str(request.GET.get("related") or "")[:24]
+    dd2_reveal = adapter.game_id == GAME_ID
     related_to = _related_stable_id(
         adapter.game_id, related_key,
-        reveal=reveal_requested(request, related_key),
+        reveal=dd2_reveal or reveal_requested(request, related_key),
     ) if related_key else ""
     release, rows = search_entities(
         adapter.game_id, query, entity_type=entity_type,
         related_to=related_to, limit=50,
-        reveal=reveal_requested(request),
+        reveal=dd2_reveal or reveal_requested(request),
         revealed_route_keys=request.session.get(
             "soulslike_spoiler_entries", (),
         ),
@@ -1011,8 +1012,8 @@ _DD2_VOCATION_FILTERS = (
     ("9", "Trickster"),
 )
 
-_DD2_PRIMARY_SPOILER_TYPES = {"quest", "npc", "enemy", "boss"}
-_DD2_SELECTIVE_SPOILER_TYPES = {"weapon", "armor", "ring"}
+_DD2_PRIMARY_SPOILER_TYPES = {"quest"}
+_DD2_SELECTIVE_SPOILER_TYPES = set()
 _DD2_VOCATION_QUESTS = {
     "Flickering Shadows", "Put a Spring in Thy Step", "Readvent of Calamity",
     "The Sotted Sage", "Vocation Frustration",
@@ -1073,6 +1074,10 @@ def _dd2_filter_groups(entity_type):
                 ("unknown", "No level listed"), ("1-10", "Levels 1–10"),
                 ("11-20", "Levels 11–20"), ("21-30", "Levels 21–30"),
                 ("31+", "Level 31+"),
+            )),
+            ("progress", "Quest position", (
+                ("starting", "Starting quests"),
+                ("follow_up", "Follow-up quests"),
             )),
         ),
         "npc": (("schedule", "Schedule", (
@@ -1164,6 +1169,13 @@ def _dd2_filter_matches(entity_type, payload, selected):
             if value == "21-30" and not 21 <= level <= 30:
                 return False
             if value == "31+" and level < 31:
+                return False
+        elif entity_type == "quest" and key == "progress":
+            has_predecessor = bool(
+                payload.get("predecessor_refs")
+                or payload.get("predecessor_quest_ids")
+            )
+            if has_predecessor != (value == "follow_up"):
                 return False
         elif entity_type == "npc" and key == "schedule":
             available = payload.get("schedule_join_status") == "resolved"
@@ -1399,20 +1411,44 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
         for option in group["options"]:
             option["selected"] = option["value"] == group["selected"]
     query = " ".join(str(request.GET.get("q") or "").split())[:100]
-    sort = str(request.GET.get("sort") or "name_asc")
-    if sort not in {"name_asc", "name_desc"}:
-        sort = "name_asc"
+    default_sort = "quest_order" if entity_type == "quest" else "name_asc"
+    sort = str(request.GET.get("sort") or default_sort)
+    allowed_sorts = {"name_asc", "name_desc"}
+    if entity_type == "quest":
+        allowed_sorts.update({"quest_order", "level_asc"})
+    if sort not in allowed_sorts:
+        sort = default_sort
+    quest_rows = {row["stable_id"]: row for row in source_rows}
+
+    def quest_depth(stable_id, trail=()):
+        if stable_id in trail:
+            return 0
+        row = quest_rows.get(stable_id) or {}
+        predecessors = (row.get("payload") or {}).get("predecessor_refs") or []
+        known = [value for value in predecessors if value in quest_rows]
+        if not known:
+            return 0
+        return 1 + max(quest_depth(value, (*trail, stable_id)) for value in known)
+
+    quest_story_rows = {}
+    if entity_type == "quest":
+        for family, prefix in (("main", 1), ("expansion_main", 4)):
+            family_rows = [
+                row for row in source_rows
+                if _safe_int((row.get("payload") or {}).get("quest_id"), 0, 0, 999999) // 10000 == prefix
+            ]
+            family_rows.sort(key=lambda row: (
+                quest_depth(row["stable_id"]),
+                _safe_int((row.get("payload") or {}).get("quest_id"), 0, 0, 999999),
+                str(row.get("canonical_label") or "").casefold(),
+            ))
+            for index, row in enumerate(family_rows, 1):
+                quest_story_rows[row["stable_id"]] = (family, index)
     values = []
     filters_active = any(selected.values())
     for row in source_rows:
         row_revealed = reveal or reveal_requested(request, row["route_key"])
-        hidden = (
-            entity_type in _DD2_PRIMARY_SPOILER_TYPES
-            or (
-                entity_type in _DD2_SELECTIVE_SPOILER_TYPES
-                and bool(row["spoiler_hidden"])
-            )
-        ) and not row_revealed
+        hidden = False
         payload = row["payload"]
         label = (
             "Undiscovered monster"
@@ -1441,11 +1477,52 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
             value.update({
                 "is_concealed": False, "label": row["canonical_label"],
             })
-        values.append(present_dd2_entity(value, reveal=row_revealed))
-    values.sort(
-        key=lambda row: str(row.get("label") or "").casefold(),
-        reverse=sort == "name_desc",
-    )
+        value = present_dd2_entity(value, reveal=True)
+        if entity_type == "quest":
+            predecessors = (value.get("payload") or {}).get("predecessor_refs") or []
+            value["quest_prerequisites"] = [
+                quest_rows[stable_id]["canonical_label"]
+                for stable_id in predecessors if stable_id in quest_rows
+            ]
+            story_position = quest_story_rows.get(value["stable_id"])
+            if story_position:
+                family, index = story_position
+                value["quest_order_index"] = index
+                value["quest_order_display"] = (
+                    f"Dark Arisen story step {index}"
+                    if family == "expansion_main" else f"Main story step {index}"
+                )
+            listing_context = []
+            if value.get("quest_order_display"):
+                listing_context.append(value["quest_order_display"])
+            if value["quest_prerequisites"]:
+                listing_context.append(
+                    f"Requires {', '.join(value['quest_prerequisites'])}"
+                )
+            if listing_context:
+                value["description"] = ". ".join(listing_context) + ". " + str(
+                    value.get("description") or ""
+                )
+            if not row_revealed and value["quest_guide"]["completion_notes"]:
+                value["quest_outcome_hidden"] = True
+                value["quest_guide"]["completion_notes"] = []
+        values.append(value)
+    if sort == "quest_order":
+        values.sort(key=lambda row: (
+            0 if row.get("quest_order_index") else 1,
+            _safe_int(row.get("quest_id"), 999999, 0, 999999),
+            str(row.get("label") or "").casefold(),
+        ))
+    elif sort == "level_asc":
+        values.sort(key=lambda row: (
+            _safe_int((row.get("payload") or {}).get("recommended_level"), 999999, 1, 999999),
+            str(row.get("label") or "").casefold(),
+        ))
+    else:
+        values.sort(
+            key=lambda row: str(row.get("label") or "").casefold(),
+            reverse=sort == "name_desc",
+        )
     page = _safe_int(request.GET.get("page"), 1, 1, 10000)
     start = (page - 1) * limit
     page_rows = values[start:start + limit]
@@ -1462,13 +1539,7 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
         "previous_page_url": page_url(page - 1) if page > 1 else "",
         "next_page_url": page_url(page + 1) if start + limit < len(values) else "",
         "filters_active": filters_active,
-        "show_spoiler_control": (
-            entity_type in _DD2_PRIMARY_SPOILER_TYPES
-            or (
-                entity_type in _DD2_SELECTIVE_SPOILER_TYPES
-                and any(bool(row.get("spoiler_hidden")) for row in source_rows)
-            )
-        ),
+        "show_spoiler_control": entity_type == "quest",
     }
 
 
@@ -1570,17 +1641,23 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
         raise Http404("Game database not found")
     if adapter.game_id == GAME_ID and entity_type in _DD2_INTERNAL_SPATIAL_TYPES:
         return redirect("questlog_web_wiki_entity_index", game_slug=game_slug, entity_type="location")
-    reveal = reveal_requested(request, route_key)
-    if adapter.game_id == GAME_ID and entity_type not in (
-        _DD2_PRIMARY_SPOILER_TYPES | _DD2_SELECTIVE_SPOILER_TYPES
-    ):
-        reveal = True
+    quest_outcomes_revealed = reveal_requested(request, route_key)
+    reveal = True if adapter.game_id == GAME_ID else quest_outcomes_revealed
     release, entity, relations = entity_detail(
         adapter.game_id, entity_type, route_key,
         reveal=reveal,
     )
     if not entity:
         raise Http404("Database entry not found")
+    if (
+        adapter.game_id == GAME_ID
+        and entity_type == "quest"
+        and not quest_outcomes_revealed
+        and (entity.get("quest_guide") or {}).get("completion_notes")
+    ):
+        entity["quest_outcome_hidden"] = True
+        entity["quest_guide"] = dict(entity["quest_guide"])
+        entity["quest_guide"]["completion_notes"] = []
     _remember_recent_record(request, adapter.game_id, route_key)
     relation_groups = {}
     for relation in _decorate_entities(relations, adapter):
@@ -1592,11 +1669,17 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
     relation_sections = _player_relation_sections(entity, [
         row for rows in relation_groups.values() for row in rows
     ])
+    if adapter.game_id == GAME_ID and entity_type == "quest":
+        entity["quest_prerequisites"] = [
+            row.get("label")
+            for row in relation_groups.get("follows_quest", [])
+            if row.get("label")
+        ]
     item_acquisition_routes = _dd2_item_acquisition_routes(
         entity, [row for rows in relation_groups.values() for row in rows],
     ) if adapter.game_id == GAME_ID else []
     location_page = (
-        _dd2_location_page(entity, reveal_spoilers=reveal_requested(request))
+        _dd2_location_page(entity, reveal_spoilers=True)
         if adapter.game_id == GAME_ID else None
     )
     vocation_page = None
@@ -1694,14 +1777,8 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
         "location_page": location_page,
         "vocation_page": vocation_page,
         "wiki_theme": THEME_TOKENS,
-        "spoilers_revealed": reveal_requested(request),
-        "show_spoiler_control": (
-            entity_type in _DD2_PRIMARY_SPOILER_TYPES
-            or (
-                entity_type in _DD2_SELECTIVE_SPOILER_TYPES
-                and bool(entity.get("spoiler_hidden"))
-            )
-        ),
+        "spoilers_revealed": quest_outcomes_revealed,
+        "show_spoiler_control": entity_type == "quest",
         "personal": (
             _entity_personal_context(request, entity)
             if adapter.game_id == GAME_ID else {"journeys": [], "records": [], "builds": []}
@@ -1813,16 +1890,17 @@ def api_game_wiki_search(request, game_id):
     query = str(request.GET.get("q") or "")[:100]
     entity_type = str(request.GET.get("type") or "")[:64]
     related_key = str(request.GET.get("related") or "")[:24]
+    dd2_reveal = game_id == GAME_ID
     related_to = _related_stable_id(
         game_id, related_key,
-        reveal=reveal_requested(request, related_key),
+        reveal=dd2_reveal or reveal_requested(request, related_key),
     ) if related_key else ""
     if related_key and not related_to:
         return JsonResponse({"error": "Related record unavailable"}, status=404)
     release, rows = search_entities(
         game_id, query, entity_type=entity_type, related_to=related_to,
         limit=_safe_int(request.GET.get("limit"), 20, 1, 50),
-        reveal=reveal_requested(request),
+        reveal=dd2_reveal or reveal_requested(request),
     )
     if not release:
         return JsonResponse({"error": "Game catalog unavailable"}, status=404)
@@ -1890,7 +1968,7 @@ def api_game_wiki_asset(request, game_id, asset_key):
 @ratelimit(key="ip", rate="60/m", block=True)
 @require_GET
 def api_dd2_builder_catalog(request):
-    catalog = builder_catalog(reveal=reveal_requested(request))
+    catalog = builder_catalog(reveal=True)
     if not catalog:
         return JsonResponse({"error": "Dragon's Dogma 2 catalog unavailable"}, status=503)
     response = JsonResponse(catalog)
@@ -1902,7 +1980,7 @@ def api_dd2_builder_catalog(request):
 @ensure_csrf_cookie
 @add_web_user_context
 def dd2_builder(request):
-    catalog = builder_catalog(reveal=reveal_requested(request))
+    catalog = builder_catalog(reveal=True)
     saved_builds = []
     initial_build = None
     shared_token = str(request.GET.get("view") or "")[:64]
@@ -1985,12 +2063,12 @@ def dd2_builder(request):
 @add_web_user_context
 def dd2_matchup(request, route_key):
     release, enemy, _relations = entity_detail(
-        GAME_ID, "enemy", route_key, reveal=reveal_requested(request),
+        GAME_ID, "enemy", route_key, reveal=True,
     )
     entity_type = "enemy"
     if not enemy:
         release, enemy, _relations = entity_detail(
-            GAME_ID, "boss", route_key, reveal=reveal_requested(request),
+            GAME_ID, "boss", route_key, reveal=True,
         )
         entity_type = "boss"
     if not enemy:

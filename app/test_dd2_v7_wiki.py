@@ -240,7 +240,7 @@ class DD2WikiContractTests(SimpleTestCase):
         self.assertEqual(revealed[0]["name"], "Spoiler weapon")
         self.assertEqual(revealed[0]["equipment"]["attack"], 999)
 
-    def test_merchant_projection_filters_hidden_stock_until_reveal(self):
+    def test_merchant_projection_keeps_stock_visible(self):
         value = {
             "entity_type": "merchant",
             "payload": {"merchant": {"inventory": [
@@ -254,14 +254,14 @@ class DD2WikiContractTests(SimpleTestCase):
 
         self.assertEqual(
             [row["id"] for row in concealed["merchant"]["inventory"]],
-            ["visible"],
+            ["visible", "hidden"],
         )
         self.assertEqual(
             [row["id"] for row in revealed["merchant"]["inventory"]],
             ["visible", "hidden"],
         )
 
-    def test_monsters_are_fully_concealed_until_revealed(self):
+    def test_monsters_are_not_subject_to_quest_outcome_spoilers(self):
         value = {
             "entity_type": "enemy",
             "label": "Asp",
@@ -275,11 +275,11 @@ class DD2WikiContractTests(SimpleTestCase):
         concealed = present_dd2_entity(value.copy(), reveal=False)
         revealed = present_dd2_entity(value.copy(), reveal=True)
 
-        self.assertTrue(concealed["is_concealed"])
-        self.assertEqual(concealed["label"], "Undiscovered monster")
-        self.assertEqual(concealed["canonical_label"], "")
-        self.assertIsNone(concealed["icon_stable_id"])
-        self.assertEqual(concealed["enemy_page"], {})
+        self.assertFalse(concealed.get("is_concealed", False))
+        self.assertEqual(concealed["label"], "Asp")
+        self.assertEqual(concealed["canonical_label"], "Asp")
+        self.assertEqual(concealed["icon_stable_id"], "dd2:icon:enemy:asp")
+        self.assertEqual(concealed["enemy_page"]["hp"], 15000)
         self.assertEqual(revealed["label"], "Asp")
         self.assertEqual(revealed["enemy_page"]["hp"], 15000)
 
