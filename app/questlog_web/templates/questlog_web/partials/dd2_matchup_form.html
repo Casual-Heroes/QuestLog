@@ -9,9 +9,9 @@
   </div>
   <form id="ddm-form" class="mt-6 grid gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
     <div class="ddw-soft space-y-4 p-4">
-      <label class="block text-sm font-bold" for="ddm-mode">Character source<select id="ddm-mode" class="ddw-field ddw-focus mt-1"><option value="manual">Manual attack value</option>{% if saved_builds %}<option value="saved_build">Saved build</option>{% endif %}</select></label>
+      <label class="block text-sm font-bold" for="ddm-mode">Character source<select id="ddm-mode" class="ddw-field ddw-focus mt-1"><option value="manual"{% if not selected_build_id %} selected{% endif %}>Manual attack value</option>{% if saved_builds %}<option value="saved_build"{% if selected_build_id %} selected{% endif %}>Saved build</option>{% endif %}</select></label>
       <div id="ddm-manual"><label class="block text-sm font-bold" for="ddm-attack">Attack value<input id="ddm-attack" class="ddw-field ddw-focus mt-1" type="number" min="0" max="100000" step="any" inputmode="decimal" required></label></div>
-      {% if saved_builds %}<div id="ddm-saved" hidden><label class="block text-sm font-bold" for="ddm-build">Saved build<select id="ddm-build" class="ddw-field ddw-focus mt-1">{% for build in saved_builds %}<option value="{{ build.id }}">{{ build.name }}</option>{% endfor %}</select></label></div>{% endif %}
+      {% if saved_builds %}<div id="ddm-saved" hidden><label class="block text-sm font-bold" for="ddm-build">Saved build<select id="ddm-build" class="ddw-field ddw-focus mt-1">{% for build in saved_builds %}<option value="{{ build.id }}"{% if build.id == selected_build_id %} selected{% endif %}>{{ build.name }}</option>{% endfor %}</select></label></div>{% endif %}
       <label class="block text-sm font-bold" for="ddm-lane">Damage type<select id="ddm-lane" class="ddw-field ddw-focus mt-1"><option value="physical">Physical</option><option value="magick">Magick</option></select></label>
       <label class="block text-sm font-bold" for="ddm-combat-mode">Enemy difficulty<select id="ddm-combat-mode" class="ddw-field ddw-focus mt-1"><option value="normal">Normal</option><option value="hard">Hard mode</option></select></label>
       <button class="ddw-focus min-h-11 w-full rounded-lg bg-[#C8A85A] px-5 font-black text-[#11130F]" type="submit">Calculate damage</button>

@@ -547,6 +547,25 @@ def _entity_personal_context(request, entity):
     return {"journeys": journeys, "records": records, "builds": builds}
 
 
+def _dd2_saved_builds(request, limit=50):
+    """Return the signed-in player's DD2 builds for matchup controls."""
+    if not getattr(request, "web_user", None):
+        return []
+    try:
+        with get_db_session() as db:
+            return [dict(row) for row in db.execute(text("""
+                SELECT id, name FROM sl_wiki_builds
+                WHERE user_id=:user_id AND game_id=:game_id
+                ORDER BY updated_at DESC LIMIT :limit
+            """), {
+                "user_id": request.web_user.id,
+                "game_id": GAME_ID,
+                "limit": int(limit),
+            }).mappings().all()]
+    except SQLAlchemyError:
+        return []
+
+
 @ensure_csrf_cookie
 @add_web_user_context
 def game_wiki_home(request, game_slug):
@@ -1066,6 +1085,12 @@ def _dd2_filter_groups(entity_type):
             ("special_encounter_candidate", "Special encounters"),
             ("unresolved", "Unclassified"),
         )),),
+        "boss": (("tier", "Boss type", (
+            ("story", "Story bosses"),
+            ("optional", "Optional bosses"),
+            ("field", "Field bosses"),
+            ("expansion", "Dark Arisen bosses"),
+        )),),
         "location": (("location", "Location type", (
             ("dungeon", "Dungeons"), ("world", "World locations"),
             ("unclassified", "Unclassified locations"),
@@ -1147,6 +1172,16 @@ def _dd2_filter_matches(entity_type, payload, selected):
         elif entity_type == "enemy" and key == "encounter":
             classification = payload.get("encounter_classification") or {}
             if str(classification.get("class") or "unresolved") != value:
+                return False
+        elif entity_type == "boss" and key == "tier":
+            role = str((payload.get("boss") or {}).get("role") or "")
+            if value == "story" and role not in {"story_boss", "endgame_story_boss"}:
+                return False
+            if value == "optional" and role not in {"unique_optional_boss", "special_large_monster"}:
+                return False
+            if value == "field" and role != "field_boss":
+                return False
+            if value == "expansion" and not role.startswith("expansion_"):
                 return False
         elif entity_type == "location" and key == "location":
             is_dungeon = payload.get("is_dungeon")
@@ -1471,6 +1506,26 @@ def game_wiki_entity_index(request, game_slug, entity_type):
             adapter.game_id, entity_type, limit=limit, cursor=cursor,
             reveal=reveal_requested(request),
         )
+    comparison_builds = []
+    selected_build_id = None
+    detail_view = False
+    quick_view_url = detailed_view_url = ""
+    if adapter.game_id == GAME_ID and entity_type in {"enemy", "boss"}:
+        comparison_builds = _dd2_saved_builds(request)
+        requested_build_id = _safe_int(
+            request.GET.get("build"), 0, 1, 2 ** 63 - 1,
+        )
+        if requested_build_id in {int(row["id"]) for row in comparison_builds}:
+            selected_build_id = requested_build_id
+        detail_view = str(request.GET.get("view") or "detailed") != "quick"
+        quick_params = request.GET.copy()
+        quick_params["view"] = "quick"
+        quick_params.pop("page", None)
+        detailed_params = request.GET.copy()
+        detailed_params["view"] = "detailed"
+        detailed_params.pop("page", None)
+        quick_view_url = f"?{quick_params.urlencode()}"
+        detailed_view_url = f"?{detailed_params.urlencode()}"
     index_template = (
         "questlog_web/dd2_database_index.html"
         if adapter.game_id == GAME_ID else "questlog_web/game_wiki_index.html"
@@ -1497,6 +1552,11 @@ def game_wiki_entity_index(request, game_slug, entity_type):
         "spoiler_settings_url": reverse(
             "questlog_web_wiki_spoilers", kwargs={"game_slug": game_slug},
         ),
+        "comparison_builds": comparison_builds,
+        "selected_build_id": selected_build_id,
+        "detail_view": detail_view,
+        "quick_view_url": quick_view_url,
+        "detailed_view_url": detailed_view_url,
         **(dd2_filters or {}),
         **_dd2_database_shell_context(active=entity_type),
     })
@@ -1935,17 +1995,15 @@ def dd2_matchup(request, route_key):
         entity_type = "boss"
     if not enemy:
         raise Http404("Enemy or boss not found")
-    saved_builds = []
-    if request.web_user:
-        try:
-            with get_db_session() as db:
-                saved_builds = [dict(row) for row in db.execute(text("""
-                    SELECT id, name FROM sl_wiki_builds
-                    WHERE user_id=:user_id AND game_id=:game_id
-                    ORDER BY updated_at DESC LIMIT 50
-                """), {"user_id": request.web_user.id, "game_id": GAME_ID}).mappings().all()]
-        except SQLAlchemyError:
-            saved_builds = []
+    saved_builds = _dd2_saved_builds(request)
+    requested_build_id = _safe_int(
+        request.GET.get("build"), 0, 1, 2 ** 63 - 1,
+    )
+    selected_build_id = (
+        requested_build_id
+        if requested_build_id in {int(row["id"]) for row in saved_builds}
+        else None
+    )
     return render(request, "questlog_web/dd2_matchup.html", {
         "web_user": request.web_user,
         "active_page": "soulslike_database",
@@ -1954,6 +2012,7 @@ def dd2_matchup(request, route_key):
         "enemy": enemy,
         "enemy_entity_type": entity_type,
         "saved_builds": saved_builds,
+        "selected_build_id": selected_build_id,
         "wiki_theme": THEME_TOKENS,
     })
 

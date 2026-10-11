@@ -206,7 +206,7 @@ class DD2RetentionContractTests(SimpleTestCase):
     def test_database_filters_cover_every_primary_category(self):
         for entity_type in (
             "item", "weapon", "armor", "ring", "vocation", "skill",
-            "quest", "npc", "enemy", "location", "merchant",
+            "quest", "npc", "enemy", "boss", "location", "merchant",
         ):
             self.assertTrue(_dd2_filter_groups(entity_type), entity_type)
         for entity_type in ("item", "weapon", "armor", "ring", "quest"):
@@ -220,6 +220,18 @@ class DD2RetentionContractTests(SimpleTestCase):
             {row["value"] for row in acquisition_filters[0]["options"]},
             {"shop", "enemy_drop", "world_find", "quest_reward", "crafting"},
         )
+
+    def test_boss_filters_use_verified_encounter_roles(self):
+        self.assertTrue(_dd2_filter_matches(
+            "boss", {"boss": {"role": "story_boss"}}, {"tier": "story"},
+        ))
+        self.assertTrue(_dd2_filter_matches(
+            "boss", {"boss": {"role": "expansion_field_boss"}},
+            {"tier": "expansion"},
+        ))
+        self.assertFalse(_dd2_filter_matches(
+            "boss", {"boss": {"role": "field_boss"}}, {"tier": "story"},
+        ))
 
     def test_acquisition_routes_use_player_facing_names(self):
         self.assertEqual(
