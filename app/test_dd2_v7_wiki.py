@@ -8,7 +8,9 @@ from django.test import SimpleTestCase
 from django.urls import reverse
 
 from app.management.commands.ensure_game_wiki import DDL, UPGRADES
-from app.questlog_web.dd2_import import DD2Authority, build_import_plan
+from app.questlog_web.dd2_import import (
+    DD2Authority, _enemy_completeness, build_import_plan,
+)
 from app.questlog_web.dd2_calculations import ordinary_damage, player_stats
 from app.questlog_web.dd2_wiki import (
     ARCHIVE_SHA256,
@@ -64,6 +66,32 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertEqual(self.authority.readiness["blocked"], [])
         self.assertEqual(self.authority.archive_sha256, ARCHIVE_SHA256)
         self.assertEqual(self.authority.package_manifest["release_revision"], RELEASE_REVISION)
+
+    def test_enemy_completeness_receipt_preserves_missing_fields(self):
+        coverage = _enemy_completeness([{
+            "stable_id": "dd2:enemy_variant:skeleton",
+            "entity_type": "enemy", "is_public": True,
+            "payload": {"matchup_readiness": {
+                "hp": False, "defenses": False, "element_masks": False,
+                "locations": True, "status_buildup_thresholds": False,
+                "drops": True,
+            }},
+        }, {
+            "stable_id": "dd2:enemy_variant:goblin",
+            "entity_type": "enemy", "is_public": True,
+            "payload": {"matchup_readiness": {
+                "hp": True, "defenses": True, "element_masks": True,
+                "locations": True, "status_buildup_thresholds": True,
+                "drops": True,
+            }},
+        }])
+
+        self.assertEqual(coverage["public_variant_count"], 2)
+        self.assertEqual(coverage["ready_variant_counts"]["hp"], 1)
+        self.assertEqual(
+            coverage["missing_variant_ids"]["hp"],
+            ["dd2:enemy_variant:skeleton"],
+        )
 
     def test_normalized_counts_and_master_join_correction(self):
         self.require_authority()

@@ -271,6 +271,7 @@ def _dd2_enemy_page(payload):
             "value": mode,
             "label": "Hard Mode" if mode == "hardmode" else mode.replace("_", " ").title(),
         })
+    readiness = payload.get("matchup_readiness") or {}
     return {
         "hp": vitality.get("hp"),
         "health_gauges": vitality.get("health_gauge_count"),
@@ -283,7 +284,10 @@ def _dd2_enemy_page(payload):
         "stamina_damage": stats.get("stamina_attack"),
         "weaknesses": [str(value).replace("_", " ").title() for value in weak],
         "resistances": [str(value).replace("_", " ").title() for value in resistant],
-        "elemental_data_available": bool(weakness_data),
+        "hp_data_available": bool(readiness.get("hp")) or vitality.get("hp") is not None,
+        "defense_data_available": bool(readiness.get("defenses")) or bool(stats),
+        "status_data_available": bool(status_inputs),
+        "elemental_data_available": bool(readiness.get("element_masks")) or bool(weakness_data),
         "location_data_available": bool(locations_data),
         "elemental_matchups": elemental_matchups,
         "combat_modes": combat_modes,

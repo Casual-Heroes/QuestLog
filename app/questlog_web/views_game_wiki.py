@@ -1672,6 +1672,18 @@ def _dd2_merge_enemy_pages(primary, pages):
         page.get("elemental_data_available")
         for page in [primary or {}, *(pages or [])]
     )
+    merged["hp_data_available"] = any(
+        page.get("hp_data_available")
+        for page in [primary or {}, *(pages or [])]
+    )
+    merged["defense_data_available"] = any(
+        page.get("defense_data_available")
+        for page in [primary or {}, *(pages or [])]
+    )
+    merged["status_data_available"] = any(
+        page.get("status_data_available")
+        for page in [primary or {}, *(pages or [])]
+    )
     merged["location_data_available"] = any(
         page.get("location_data_available")
         for page in [primary or {}, *(pages or [])]

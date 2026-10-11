@@ -904,6 +904,55 @@ def _stage_assets(plan, asset_root):
     return release_root
 
 
+def _enemy_completeness(entities):
+    """Summarize every imported enemy variant without treating gaps as zeroes."""
+    variants = [
+        value for value in entities
+        if value.get("entity_type") == "enemy" and value.get("is_public")
+    ]
+    fields = {
+        "hp": "hp", "defenses": "defenses",
+        "elements": "element_masks", "locations": "locations",
+        "statuses": "status_buildup_thresholds", "drops": "drops",
+    }
+    missing = {key: [] for key in fields}
+    for value in variants:
+        payload = value.get("payload") or {}
+        if not payload and value.get("payload_json"):
+            try:
+                payload = json.loads(value["payload_json"])
+            except (TypeError, ValueError, json.JSONDecodeError):
+                payload = {}
+        readiness = payload.get("matchup_readiness") or {}
+        for public_key, source_key in fields.items():
+            ready = bool(readiness.get(source_key))
+            if public_key == "statuses" and not ready:
+                status_modes = (
+                    (payload.get("status_profile") or {}).get("combat_modes")
+                    or payload.get("combat_modes") or []
+                )
+                ready = any(
+                    mode.get("status_matchup_inputs")
+                    or (mode.get("status_buildup") or {}).get(
+                        "status_matchup_inputs"
+                    )
+                    for mode in status_modes
+                )
+            if not ready:
+                missing[public_key].append(value.get("stable_id"))
+    return {
+        "public_variant_count": len(variants),
+        "ready_variant_counts": {
+            key: len(variants) - len(stable_ids)
+            for key, stable_ids in missing.items()
+        },
+        "missing_variant_ids": {
+            key: sorted(stable_id for stable_id in stable_ids if stable_id)
+            for key, stable_ids in missing.items()
+        },
+    }
+
+
 def import_authority(archive_path, asset_root, *, activate=False, dry_run=False):
     authority = DD2Authority(archive_path)
     try:
@@ -919,6 +968,7 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
             "relation_count": len(plan["relations"]),
             "asset_count": len(plan["assets"]),
             "excluded_enhancement_ids": [1014, 2008],
+            "enemy_completeness": _enemy_completeness(plan["entities"]),
             "activated": bool(activate),
             "dry_run": bool(dry_run),
             "timestamp": int(time.time()),

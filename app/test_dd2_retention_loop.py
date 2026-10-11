@@ -141,6 +141,47 @@ class DD2RetentionContractTests(SimpleTestCase):
             _dd2_monster_only_rows([enemy], ({}, {})), [enemy],
         )
 
+    def test_enemy_projection_distinguishes_missing_from_neutral_combat_data(self):
+        skeleton = _dd2_enemy_page({
+            "matchup_readiness": {
+                "hp": False, "defenses": False, "element_masks": False,
+                "locations": True, "drops": True,
+            },
+            "locations": {"player_facing_areas": [
+                {"name": "Headwater Cavern"},
+            ]},
+        })
+        goblin = _dd2_enemy_page({
+            "matchup_readiness": {
+                "hp": True, "defenses": True, "element_masks": True,
+            },
+            "combat_modes": [{
+                "mode": "normal",
+                "vitality": {"hp": 900},
+                "combat_stats": {"defense": 50, "magick_defense": 40},
+                "weaknesses": {"weaknesses": {"elements": []},
+                               "resistances": {"elements": []}},
+            }],
+        })
+
+        self.assertFalse(skeleton["hp_data_available"])
+        self.assertFalse(skeleton["defense_data_available"])
+        self.assertFalse(skeleton["elemental_data_available"])
+        self.assertTrue(goblin["hp_data_available"])
+        self.assertTrue(goblin["defense_data_available"])
+        self.assertTrue(goblin["elemental_data_available"])
+
+    def test_enemy_table_does_not_present_missing_data_as_unknown_or_neutral(self):
+        template = (
+            Path(__file__).resolve().parent
+            / "questlog_web/templates/questlog_web/dd2_database_index.html"
+        ).read_text(encoding="utf-8")
+
+        self.assertNotIn("default:'Unknown'", template)
+        self.assertNotIn("default:'N/A'", template)
+        self.assertIn("entity.enemy_page.elemental_data_available", template)
+        self.assertIn("Elemental matchup not available", template)
+
     def test_enemy_body_regions_require_real_public_names(self):
         page = _dd2_enemy_page({"combat_modes": [{
             "mode": "normal",
