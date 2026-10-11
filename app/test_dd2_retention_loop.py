@@ -1458,6 +1458,8 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("ddb-skill-rank", builder)
         self.assertIn("ddb-augment-rank", builder)
         self.assertIn("Choose a vocation first", builder)
+        self.assertIn("Controls stat growth for levels gained", builder)
+        self.assertIn("if(Number(level.value||1)===1)growth.value=vocation.value", builder)
         self.assertIn('id="ddb-plan-scope"', builder)
         self.assertIn("Arisen + Pawn", builder)
         self.assertIn("Hired Pawn 1", builder)
