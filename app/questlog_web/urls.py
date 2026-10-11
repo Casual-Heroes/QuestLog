@@ -221,6 +221,7 @@ from .views_crimson_desert import (
 from .views_game_wiki import (
     api_dd2_build_delete,
     api_dd2_build_save,
+    api_dd2_build_stats,
     api_dd2_builder_catalog,
     api_dd2_matchup,
     api_game_wiki_asset,
@@ -989,6 +990,7 @@ urlpatterns = [
     path('api/soulslike/wiki/<str:game_id>/search/', api_game_wiki_search, name='api_game_wiki_search'),
     path('api/soulslike/wiki/<str:game_id>/assets/<path:asset_key>/', api_game_wiki_asset, name='api_game_wiki_asset'),
     path('api/soulslike/dragons-dogma-2/builder/catalog/', api_dd2_builder_catalog, name='api_dd2_builder_catalog'),
+    path('api/soulslike/dragons-dogma-2/builder/stats/', api_dd2_build_stats, name='api_dd2_build_stats'),
     path('api/soulslike/dragons-dogma-2/matchup/', api_dd2_matchup, name='api_dd2_matchup'),
     path('api/soulslike/dragons-dogma-2/builds/save/', api_dd2_build_save, name='api_dd2_build_save'),
     path('api/soulslike/dragons-dogma-2/builds/<int:build_id>/delete/', api_dd2_build_delete, name='api_dd2_build_delete'),

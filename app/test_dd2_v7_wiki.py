@@ -441,6 +441,95 @@ class DD2WikiContractTests(SimpleTestCase):
         self.assertEqual(revealed[0]["name"], "Spoiler weapon")
         self.assertEqual(revealed[0]["equipment"]["attack"], 999)
 
+    def test_builder_groups_runtime_weapon_copies_and_preserves_aliases(self):
+        rows = []
+        for item_id, attack, profile in (
+            (9308, 520, "dd2:enhancement:weapon:9308"),
+            (9312, 530, None),
+            (9327, 560, None),
+        ):
+            rows.append({
+                "stable_id": f"dd2:item:{item_id}",
+                "route_key": str(item_id),
+                "entity_type": "weapon",
+                "canonical_label": "Broken Cage",
+                "safe_label": "Broken Cage",
+                "spoiler_hidden": 0,
+                "payload": {
+                    "game_item_id": item_id, "kind": "weapon",
+                    "vocation_mask": 8,
+                    "enhancement_profile_id": profile,
+                    "combat": {
+                        "physical_attack": attack, "magick_attack": 740,
+                    },
+                },
+            })
+        release = {"release_id": RELEASE_ID, "steam_build_id": 25290080}
+        with patch(
+            "app.questlog_web.dd2_wiki._active_entity_rows",
+            return_value=(release, rows),
+        ):
+            catalog = builder_catalog(reveal=True)
+            self.assertEqual(len(catalog["weapons"]), 1)
+            self.assertEqual(catalog["weapons"][0]["combat"]["physical_attack"], 520)
+            self.assertEqual(len(catalog["weapons"][0]["catalog_ids"]), 3)
+            catalog["vocations"] = [{
+                "id": "dd2:vocation:3", "pawn_eligible": True,
+            }]
+            with patch(
+                "app.questlog_web.dd2_wiki.builder_catalog",
+                return_value=catalog,
+            ):
+                state = normalize_build_state({
+                    "vocation_id": "dd2:vocation:3",
+                    "slots": {"primary_weapon": "dd2:item:9327"},
+                })
+        self.assertEqual(state["slots"]["primary_weapon"], "dd2:item:9308")
+
+    def test_builder_groups_bosses_and_keeps_exact_versions(self):
+        rows = []
+        for stable_id, hp, defense, location in (
+            ("dd2:boss:one", 40000, 57, "Riverside Cavern"),
+            ("dd2:boss:two", 120000, 500, "Mt. Alles Tunnel"),
+        ):
+            rows.append({
+                "stable_id": stable_id, "route_key": stable_id.rsplit(":", 1)[-1],
+                "entity_type": "boss", "canonical_label": "Cyclops",
+                "safe_label": "Cyclops", "spoiler_hidden": 0,
+                "payload": {"combat_modes": [{
+                    "mode": "normal",
+                    "vitality": {"hp": hp},
+                    "combat_stats": {
+                        "physical_defense": defense,
+                        "magick_defense": defense,
+                    },
+                }], "locations": [{"name": location}]},
+            })
+        release = {"release_id": RELEASE_ID, "steam_build_id": 25290080}
+        with patch(
+            "app.questlog_web.dd2_wiki._active_entity_rows",
+            return_value=(release, rows),
+        ):
+            bosses = builder_catalog(reveal=True)["bosses"]
+        self.assertEqual(len(bosses), 1)
+        self.assertEqual(bosses[0]["name"], "Cyclops")
+        self.assertEqual(len(bosses[0]["variants"]), 2)
+        self.assertEqual(
+            {row["id"] for row in bosses[0]["variants"]},
+            {"dd2:boss:one", "dd2:boss:two"},
+        )
+
+    def test_builder_template_exposes_stats_and_boss_version_controls(self):
+        template = (
+            Path(__file__).resolve().parent
+            / "questlog_web/templates/questlog_web/dd2_builder_shared.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn("Character stats", template)
+        self.assertIn("api_dd2_build_stats", template)
+        self.assertIn('id="ddb-boss-variant"', template)
+        self.assertIn("physical_attack", template)
+        self.assertIn("equipment_bonus", template)
+
     def test_merchant_projection_keeps_stock_visible(self):
         value = {
             "entity_type": "merchant",

@@ -640,13 +640,23 @@ def builder_catalog(reveal=False):
             "equipment": payload.get("equipment") or {},
             "combat": {
                 key: (payload.get("combat") or {}).get(key)
-                for key in ("physical_attack", "magick_attack")
+                for key in (
+                    "physical_attack", "magick_attack", "knockdown_power",
+                    "knockdown_guard",
+                )
                 if (payload.get("combat") or {}).get(key) is not None
             },
             "defenses": {
-                key: (payload.get("defenses") or {}).get(key)
-                for key in ("physical_defense", "magick_defense")
-                if (payload.get("defenses") or {}).get(key) is not None
+                key: value
+                for key, value in (
+                    ("physical_defense", (payload.get("defenses") or {}).get(
+                        "physical_defense", (payload.get("defenses") or {}).get("physical"),
+                    )),
+                    ("magick_defense", (payload.get("defenses") or {}).get(
+                        "magick_defense", (payload.get("defenses") or {}).get("magick"),
+                    )),
+                )
+                if value is not None
             },
             "steps": payload.get("steps") or [],
         }
@@ -659,14 +669,14 @@ def builder_catalog(reveal=False):
             }
         if row["entity_type"] == "boss":
             fight = _dd2_enemy_page(payload)
-            hp = fight.get("hp")
-            boss_name = row["canonical_label"]
-            if isinstance(hp, (int, float)):
-                boss_name = f"{boss_name} · {hp:,.0f} HP"
             catalog_row = {
                 "id": row["stable_id"],
                 "route_key": row["route_key"],
-                "name": boss_name,
+                "name": row["canonical_label"],
+                "hp": fight.get("hp"),
+                "physical_defense": fight.get("physical_defense"),
+                "magick_defense": fight.get("magick_defense"),
+                "locations": list(fight.get("locations") or []),
             }
         # The full enhancement records include material icons, source metadata,
         # and every stat delta. The planner only needs the valid rank/style
@@ -693,26 +703,68 @@ def builder_catalog(reveal=False):
                 ],
             }
         grouped[groups[row["entity_type"]]].append(catalog_row)
-    # Merged runtime catalogs can contain multiple IDs for the same usable
-    # equipment record. They are not different upgrade levels and should not
-    # become indistinguishable duplicate choices in the planner.
+    # Merged runtime catalogs include base records, derived runtime copies, and
+    # DLC/stat tiers with the same player-facing identity. The planner exposes
+    # one usable item and its verified enhancement path, rather than pretending
+    # every internal ID is a separate weapon or armor piece. Alias IDs remain
+    # accepted so old saved builds continue to load.
     for group in ("weapons", "armor", "rings"):
-        unique = []
-        seen = set()
+        families = {}
         for row in grouped[group]:
             key = (
-                row.get("name"), row.get("kind"),
-                row.get("equipment_slot_id"), row.get("vocation_mask"),
-                row.get("enhancement_profile_id"),
-                json.dumps(row.get("icon"), sort_keys=True),
-                json.dumps(row.get("combat"), sort_keys=True),
-                json.dumps(row.get("defenses"), sort_keys=True),
+                str(row.get("name") or "").strip().casefold(),
+                row.get("kind"), row.get("equipment_slot_id"),
             )
-            if key in seen:
-                continue
-            seen.add(key)
-            unique.append(row)
-        grouped[group] = unique
+            families.setdefault(key, []).append(row)
+        unique = []
+        for variants in families.values():
+            variants.sort(key=lambda item: (
+                not bool(item.get("enhancement_profile_id")),
+                int(item.get("game_item_id") or 2 ** 31),
+                str(item.get("id") or ""),
+            ))
+            chosen = dict(variants[0])
+            chosen["catalog_ids"] = [item["id"] for item in variants]
+            combined_mask = 0
+            for item in variants:
+                combined_mask |= int(item.get("vocation_mask") or 0)
+            chosen["vocation_mask"] = combined_mask
+            unique.append(chosen)
+        grouped[group] = sorted(unique, key=lambda item: item["name"].casefold())
+
+    boss_families = {}
+    for boss in grouped["bosses"]:
+        boss_families.setdefault(boss["name"].strip().casefold(), []).append(boss)
+    grouped["bosses"] = []
+    for variants in boss_families.values():
+        variants.sort(key=lambda item: (
+            int(item.get("hp") or 0),
+            int(item.get("physical_defense") or 0),
+            ", ".join(item.get("locations") or ()),
+            item["id"],
+        ))
+        name = variants[0]["name"]
+        presented = []
+        for index, variant in enumerate(variants, 1):
+            locations = list(dict.fromkeys(variant.get("locations") or ()))
+            parts = []
+            if variant.get("hp") is not None:
+                parts.append(f"{variant['hp']:,.0f} HP")
+            defenses = (variant.get("physical_defense"), variant.get("magick_defense"))
+            if defenses[0] is not None and defenses[1] is not None:
+                parts.append(f"{defenses[0]:,.0f} physical / {defenses[1]:,.0f} magick defense")
+            if locations:
+                parts.append(locations[0] if len(locations) == 1 else f"{locations[0]} +{len(locations) - 1}")
+            presented.append({
+                **variant,
+                "label": " · ".join(parts) or f"Version {index}",
+            })
+        grouped["bosses"].append({
+            "id": presented[0]["id"],
+            "name": name,
+            "variants": presented,
+        })
+    grouped["bosses"].sort(key=lambda item: item["name"].casefold())
     return {
         "schema_version": 1,
         "game_id": GAME_ID,
@@ -731,6 +783,8 @@ def _catalog_index(catalog):
     ):
         for row in catalog.get(group) or ():
             result[row["id"]] = (group, row)
+            for alias_id in row.get("catalog_ids") or ():
+                result[alias_id] = (group, row)
     return result
 
 
@@ -798,9 +852,11 @@ def normalize_build_state(payload):
     enhancements = {}
     equipped = set(slots.values())
     for item_id, path in raw_paths.items():
-        if item_id not in equipped or not isinstance(path, list) or len(path) > 4:
+        _alias_group, alias_item = by_id.get(str(item_id), (None, None))
+        canonical_item_id = alias_item.get("id") if alias_item else str(item_id)
+        if canonical_item_id not in equipped or not isinstance(path, list) or len(path) > 4:
             raise ValueError("One enhancement path is not valid for this loadout.")
-        _group, item = by_id.get(item_id, (None, None))
+        _group, item = by_id.get(canonical_item_id, (None, None))
         profile_id = item.get("enhancement_profile_id") if item else None
         profile_group, profile = by_id.get(str(profile_id), (None, None))
         if profile_group != "enhancements":
@@ -820,7 +876,7 @@ def normalize_build_state(payload):
             raise ValueError("Enhancement ranks must follow their atomic order.")
         if ranks and ranks[-1] == 4 and normalized_path[-1]["style_id"] != "wyrmfire":
             raise ValueError("Rank 4 must use the Wyrmfire step.")
-        enhancements[item_id] = normalized_path
+        enhancements[canonical_item_id] = normalized_path
 
     try:
         level = max(1, min(int(payload.get("level") or 1), 999))

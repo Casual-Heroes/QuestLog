@@ -31,7 +31,7 @@ from .dd2_wiki import (
 )
 from .dd2_calculations import (
     build_attack_totals, calculation_documents, enemy_matchup_payload,
-    ordinary_damage,
+    ordinary_damage, player_stats,
 )
 from .game_wiki import (
     active_release, entities_by_route_keys, entity_detail, entity_page,
@@ -3316,6 +3316,50 @@ def api_dd2_builder_catalog(request):
     return response
 
 
+@ratelimit(key="ip", rate="120/m", block=True)
+@require_POST
+def api_dd2_build_stats(request):
+    """Return the verified level, vocation, equipment, and enhancement totals."""
+    if len(request.body) > 64 * 1024:
+        return JsonResponse({"error": "Build request is too large."}, status=413)
+    try:
+        data = json.loads(request.body.decode("utf-8"))
+        state = normalize_build_state(data.get("state") or {})
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
+        return JsonResponse({"error": str(exc) or "Invalid build request."}, status=400)
+    release = active_release(GAME_ID)
+    if not release:
+        return JsonResponse({"error": "Dragon's Dogma 2 catalog unavailable."}, status=503)
+    try:
+        with get_db_session() as db:
+            documents = calculation_documents(db, release["id"])
+            progression = documents.get("player_stat_progression") or {}
+            formula = documents.get("player_stat_formula") or {}
+            if not progression:
+                raise ValueError("Verified player progression is unavailable.")
+            base = player_stats(state, progression, formula)
+            total = build_attack_totals(db, release["id"], state, progression, formula)
+    except (ValueError, TypeError) as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    keys = (
+        "Hitpoint", "Stamina", "Attack", "MagicAttack", "Defence",
+        "MagicDefence", "Blow", "BlowResistance", "Weight",
+    )
+    response = JsonResponse({
+        "schema_version": "questlog.dd2-build-stats.v1",
+        "release_id": release["release_id"],
+        "level": state["level"],
+        "base": {key: str(base[key]) for key in keys},
+        "total": {key: str(total[key]) for key in keys},
+        "equipment_bonus": {
+            key: str(total[key] - base[key]) for key in keys
+        },
+    })
+    response["Cache-Control"] = "no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 @ensure_csrf_cookie
 @add_web_user_context
 def dd2_builder(request):
@@ -3355,10 +3399,12 @@ def dd2_builder(request):
                     if not row:
                         raise Http404("Build not found")
                     initial_build = dict(row)
-                    initial_build["state"] = json.loads(initial_build.pop("state_json"))
+                    initial_build["state"] = normalize_build_state(
+                        json.loads(initial_build.pop("state_json"))
+                    )
         except Http404:
             raise
-        except (SQLAlchemyError, json.JSONDecodeError):
+        except (SQLAlchemyError, json.JSONDecodeError, ValueError):
             saved_builds = []
             initial_build = None
     if shared_token and not initial_build:
