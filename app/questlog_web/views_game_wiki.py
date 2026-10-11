@@ -291,6 +291,12 @@ def _player_relation_sections(entity, relations):
         if relation.get("entity_type") == "npc_schedule" or relation_type == "schedule_for":
             # Schedules are rendered as one deduplicated timetable.
             continue
+        if (
+            entity.get("entity_type") == "npc"
+            and relation.get("entity_type") == "merchant"
+        ):
+            # NPC-operated shops are rendered with stock, prices, and restocks.
+            continue
         grouped.setdefault(title, []).append(relation)
     return [{"title": title, "rows": rows} for title, rows in grouped.items()]
 
@@ -334,16 +340,92 @@ def _dd2_schedule_location(schedule, indexes):
     return None
 
 
+def _dd2_enrich_shop(shop, references):
+    """Join a merchant's stock to public item, quest, NPC, and location pages."""
+    payload = shop.get("payload") or {}
+    merchant = dict(shop.get("merchant") or payload.get("merchant") or {})
+    inventory = []
+    for source_stock in merchant.get("inventory") or payload.get("inventory") or []:
+        stock = dict(source_stock)
+        item = references.get(stock.get("item_ref")) or {}
+        item_payload = item.get("payload") or {}
+        quest = references.get(stock.get("quest_ref")) or {}
+        stock["item_label"] = _public_text(
+            item.get("canonical_label") or stock.get("item_label")
+        ) or "Item"
+        stock["item_url"] = _entity_url(item, DD2_ADAPTER) if item else ""
+        price = item_payload.get("buy_price")
+        stock["price"] = price if isinstance(price, (int, float)) else None
+        stock["price_label"] = (
+            f"{price:,.0f} G" if isinstance(price, (int, float))
+            else "Price not listed"
+        )
+        if quest and not stock.get("quest_label"):
+            stock["quest_label"] = _public_text(quest.get("canonical_label"))
+        inventory.append(stock)
+    merchant["inventory"] = inventory
+    merchant["visible_inventory"] = inventory[:12]
+    merchant["more_inventory"] = inventory[12:]
+    shop["merchant"] = merchant
+
+    name_guid = str(payload.get("name_guid") or "").strip()
+    locations = []
+    for row in references.values():
+        if row.get("entity_type") != "location":
+            continue
+        row_guid = str(
+            ((row.get("payload") or {}).get("name") or {}).get("guid") or ""
+        ).strip()
+        if name_guid and row_guid == name_guid:
+            locations.append(row)
+    if locations:
+        location = locations[0]
+        shop["shop_label"] = _public_text(location.get("canonical_label"))
+        shop["location_label"] = shop["shop_label"]
+        shop["location_url"] = _entity_url(location, DD2_ADAPTER)
+    else:
+        shop["shop_label"] = f"{shop.get('label') or 'Merchant'}'s shop"
+        shop["location_label"] = ""
+        shop["location_url"] = ""
+
+    operators = []
+    seen_operators = set()
+    for npc_ref in payload.get("npc_refs") or []:
+        npc = references.get(npc_ref) or {}
+        label = _public_text(npc.get("canonical_label"))
+        if not label or npc_ref in seen_operators:
+            continue
+        seen_operators.add(npc_ref)
+        operators.append({
+            "label": label,
+            "url": _entity_url(npc, DD2_ADAPTER),
+        })
+    shop["operators"] = operators
+    rates = merchant.get("affinity_price_rates") or {}
+    discounts = []
+    for key, label in (("like", "High affinity"), ("love", "Maximum affinity")):
+        rate = rates.get(key)
+        if isinstance(rate, (int, float)) and rate < 100:
+            discounts.append(f"{label}: {100 - rate:.0f}% off")
+    shop["discount_label"] = " · ".join(discounts)
+    return shop
+
+
 def _dd2_enrich_detail_relationships(entity, relations):
     """Replace opaque reward/schedule identifiers with player-facing facts."""
     relevant = entity.get("entity_type") in {
         "quest", "quest_reward", "item", "weapon", "armor", "ring", "npc",
+        "merchant", "location",
     }
     if not relevant:
         return
-    _release, reference_rows = _active_entity_rows((
+    reference_types = [
         "quest", "item", "weapon", "armor", "ring", "location", "area",
-    ))
+        "merchant", "npc",
+    ]
+    if entity.get("entity_type") == "location":
+        reference_types.append("npc_schedule")
+    _release, reference_rows = _active_entity_rows(tuple(reference_types))
     references = {row["stable_id"]: row for row in reference_rows}
     schedule_location_indexes = _dd2_schedule_location_indexes(reference_rows)
 
@@ -420,6 +502,59 @@ def _dd2_enrich_detail_relationships(entity, relations):
                 "location_url": _entity_url(location, DD2_ADAPTER) if location else "",
             })
         entity["npc_schedules"] = schedules
+
+        shops = []
+        seen_shops = set()
+        for row in relations:
+            if row.get("entity_type") != "merchant":
+                continue
+            stable_id = row.get("stable_id")
+            if stable_id in seen_shops:
+                continue
+            seen_shops.add(stable_id)
+            shops.append(_dd2_enrich_shop(dict(row), references))
+        entity["npc_shops"] = shops
+
+    if entity.get("entity_type") == "merchant":
+        _dd2_enrich_shop(entity, references)
+
+    if entity.get("entity_type") == "location":
+        location_guid = str(
+            ((entity.get("payload") or {}).get("name") or {}).get("guid") or ""
+        ).strip()
+        scheduled_here = set()
+        location_indexes = _dd2_schedule_location_indexes(reference_rows)
+        for schedule_row in reference_rows:
+            if schedule_row.get("entity_type") != "npc_schedule":
+                continue
+            schedule_payload = schedule_row.get("payload") or {}
+            resolved_location = _dd2_schedule_location(
+                schedule_payload.get("schedule") or {}, location_indexes,
+            )
+            if resolved_location and resolved_location.get("stable_id") == entity.get("stable_id"):
+                npc_ref = schedule_payload.get("npc_ref")
+                if npc_ref:
+                    scheduled_here.add(npc_ref)
+        shops = []
+        seen_shops = set()
+        for row in reference_rows:
+            if row.get("entity_type") != "merchant":
+                continue
+            merchant_guid = str(
+                (row.get("payload") or {}).get("name_guid") or ""
+            ).strip()
+            merchant_npcs = set((row.get("payload") or {}).get("npc_refs") or [])
+            is_exact_shop = bool(location_guid and merchant_guid == location_guid)
+            is_scheduled_here = bool(merchant_npcs & scheduled_here)
+            if not (is_exact_shop or is_scheduled_here):
+                continue
+            if row.get("stable_id") in seen_shops:
+                continue
+            seen_shops.add(row.get("stable_id"))
+            shop = present_dd2_entity(dict(row), reveal=True)
+            shop["url"] = _entity_url(shop, DD2_ADAPTER)
+            shops.append(_dd2_enrich_shop(shop, references))
+        entity["location_shops"] = shops
 
 
 def _dd2_item_acquisition_routes(entity, relations):
@@ -648,7 +783,7 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
         "display_local_area_id"
     )
     release, rows = _active_entity_rows((
-        "map_marker", "enemy", "boss", "acquisition_source",
+        "map_marker", "enemy", "boss", "acquisition_source", "location",
     ))
     research = (
         _DD2_LOCATION_RESEARCH.get(stable_id)
@@ -741,6 +876,33 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
     }
     nearby = []
     seen_nearby = set()
+    location_by_name = {
+        str(row.get("canonical_label") or "").strip().casefold(): row
+        for row in rows if row.get("entity_type") == "location"
+    }
+    location_by_guid = {
+        str(((row.get("payload") or {}).get("name") or {}).get("guid") or "").strip(): row
+        for row in rows if row.get("entity_type") == "location"
+        and str(((row.get("payload") or {}).get("name") or {}).get("guid") or "").strip()
+    }
+    location_by_local_area = {
+        ((row.get("payload") or {}).get("game_ids") or {}).get("display_local_area_id"): row
+        for row in rows if row.get("entity_type") == "location"
+        and ((row.get("payload") or {}).get("game_ids") or {}).get("display_local_area_id") is not None
+    }
+    region_by_marker_local_area = {}
+    for marker_row in rows:
+        if marker_row.get("entity_type") != "map_marker":
+            continue
+        marker_label = str(marker_row.get("canonical_label") or "").strip().casefold()
+        target = location_by_name.get(marker_label)
+        if not target or (target.get("payload") or {}).get("entity_type") != "region":
+            continue
+        marker_local_area = (
+            ((marker_row.get("payload") or {}).get("game_ids") or {}).get("local_area_id")
+        )
+        if marker_local_area is not None:
+            region_by_marker_local_area[marker_local_area] = target
     if all(isinstance(anchor.get(axis), (int, float)) for axis in ("x", "z")):
         for row in rows:
             if (
@@ -761,7 +923,24 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
             if distance > 250 or label.casefold() in seen_nearby:
                 continue
             seen_nearby.add(label.casefold())
-            nearby.append({"name": label, "distance": round(distance)})
+            marker_guid = str(
+                ((row.get("payload") or {}).get("name") or {}).get("guid") or ""
+            ).strip()
+            target = (
+                location_by_guid.get(marker_guid)
+                or location_by_name.get(label.casefold())
+                or location_by_local_area.get(
+                    ((row.get("payload") or {}).get("game_ids") or {}).get("local_area_id")
+                )
+                or region_by_marker_local_area.get(
+                    ((row.get("payload") or {}).get("game_ids") or {}).get("local_area_id")
+                )
+            )
+            nearby.append({
+                "name": label,
+                "distance": round(distance),
+                "url": _entity_url(target, DD2_ADAPTER) if target else "",
+            })
         nearby.sort(key=lambda row: (row["distance"], row["name"].casefold()))
 
     monsters = []
@@ -857,6 +1036,7 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
             "it is not meters or walking distance."
         ),
         "discoveries": research.get("discoveries") or [],
+        "shops": entity.get("location_shops") or [],
         "monsters": monsters[:8],
         "more_monsters": monsters[8:],
         "monster_total": len(monsters),

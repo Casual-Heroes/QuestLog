@@ -20,6 +20,7 @@ from app.questlog_web.views_game_wiki import (
     _dd2_filter_groups, _dd2_filter_matches, _dd2_icon_candidates,
     _dd2_location_page, _dd2_quest_matches_type,
     _dd2_enrich_detail_relationships, _player_relation_sections,
+    _dd2_enrich_shop,
     _dd2_schedule_location, _dd2_schedule_location_indexes,
     _dd2_boss_for_enemy, _dd2_monster_only_rows,
     _dd2_collapse_named_encounters, _dd2_merge_enemy_pages,
@@ -431,6 +432,99 @@ class DD2RetentionContractTests(SimpleTestCase):
             "Complete Put a Spring in Thy Step",
         )
 
+    def test_shop_inventory_links_items_locations_npcs_and_prices(self):
+        shop = present_dd2_entity({
+            "stable_id": "dd2:merchant:4", "entity_type": "merchant",
+            "route_key": "a" * 24, "canonical_label": "Bjorn",
+            "payload": {
+                "name_guid": "armory-guid",
+                "npc_refs": ["dd2:npc:1"],
+                "merchant": {
+                    "affinity_price_rates": {"normal": 100, "like": 95, "love": 90},
+                    "inventory": [{
+                        "item_ref": "dd2:item:4004", "item_label": "Sword",
+                        "initial_stock": 9, "restock_quantity": 9,
+                        "restock_days": 1, "unlimited_stock": False,
+                    }],
+                },
+            },
+        }, reveal=True)
+        references = {
+            "dd2:item:4004": {
+                "stable_id": "dd2:item:4004", "entity_type": "weapon",
+                "route_key": "b" * 24, "canonical_label": "Cutlass",
+                "payload": {"buy_price": 1500},
+            },
+            "dd2:npc:1": {
+                "stable_id": "dd2:npc:1", "entity_type": "npc",
+                "route_key": "c" * 24, "canonical_label": "Bjorn",
+                "payload": {},
+            },
+            "dd2:location:1": {
+                "stable_id": "dd2:location:1", "entity_type": "location",
+                "route_key": "d" * 24, "canonical_label": "Bjorn's Armory",
+                "payload": {"name": {"guid": "armory-guid"}},
+            },
+        }
+
+        enriched = _dd2_enrich_shop(shop, references)
+        stock = enriched["merchant"]["inventory"][0]
+
+        self.assertEqual(enriched["shop_label"], "Bjorn's Armory")
+        self.assertEqual(enriched["operators"][0]["label"], "Bjorn")
+        self.assertEqual(enriched["discount_label"], "High affinity: 5% off · Maximum affinity: 10% off")
+        self.assertEqual(stock["item_label"], "Cutlass")
+        self.assertEqual(stock["price_label"], "1,500 G")
+        self.assertIn("/weapon/", stock["item_url"])
+        self.assertEqual(stock["restock_label"], "Up to 9 return after 1 in-game day")
+
+    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    def test_location_lists_shop_operated_by_an_npc_scheduled_there(
+        self, active_rows,
+    ):
+        location = {
+            "stable_id": "dd2:location:town", "entity_type": "location",
+            "route_key": "a" * 24, "canonical_label": "Town",
+            "label": "Town", "payload": {
+                "name": {"key": "Town_Symbol", "guid": "town-guid"},
+            },
+        }
+        active_rows.return_value = ({"id": 1}, [location, {
+            "stable_id": "dd2:npc:shopkeeper", "entity_type": "npc",
+            "route_key": "b" * 24, "canonical_label": "Shopkeeper",
+            "payload": {},
+        }, {
+            "stable_id": "dd2:npc_schedule:1", "entity_type": "npc_schedule",
+            "route_key": "c" * 24, "canonical_label": "Schedule",
+            "payload": {
+                "npc_ref": "dd2:npc:shopkeeper",
+                "schedule": {"local_area_symbol": "Town_Symbol"},
+            },
+        }, {
+            "stable_id": "dd2:merchant:1", "entity_type": "merchant",
+            "route_key": "d" * 24, "canonical_label": "Shopkeeper",
+            "payload": {
+                "name_guid": "different-guid",
+                "npc_refs": ["dd2:npc:shopkeeper"],
+                "merchant": {"inventory": [{
+                    "item_ref": "dd2:item:1", "initial_stock": 2,
+                    "restock_quantity": 2, "restock_days": 1,
+                    "unlimited_stock": False,
+                }]},
+            },
+        }, {
+            "stable_id": "dd2:item:1", "entity_type": "item",
+            "route_key": "e" * 24, "canonical_label": "Potion",
+            "payload": {"buy_price": 500},
+        }])
+
+        _dd2_enrich_detail_relationships(location, [])
+
+        self.assertEqual(len(location["location_shops"]), 1)
+        stock = location["location_shops"][0]["merchant"]["inventory"][0]
+        self.assertEqual(stock["item_label"], "Potion")
+        self.assertEqual(stock["price_label"], "500 G")
+
     def test_hiding_spoilers_clears_individual_reveals(self):
         request = RequestFactory().post(
             "/soulslike/database/dragons-dogma-2/spoilers/",
@@ -800,6 +894,9 @@ class DD2RetentionContractTests(SimpleTestCase):
         spoiler_control = (
             root / "partials/dd2_spoiler_control.html"
         ).read_text(encoding="utf-8")
+        shop_inventory = (
+            root / "partials/dd2_shop_inventory.html"
+        ).read_text(encoding="utf-8")
         journey = (root / "sl_run_detail.html").read_text(encoding="utf-8")
         self.assertIn("Resume Journey", home)
         self.assertIn("Continue your Journey", home)
@@ -848,6 +945,11 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Enemies found here", detail)
         self.assertIn("Loot found here", detail)
         self.assertIn("Map data", detail)
+        self.assertIn("location_page.shops", detail)
+        self.assertIn("entity.npc_shops", detail)
+        self.assertIn("Base price", shop_inventory)
+        self.assertIn("stock.item_url", shop_inventory)
+        self.assertIn("stock.restock_label", shop_inventory)
         self.assertNotIn("Only useful fields are shown", compare)
         self.assertIn("comparison_sections", compare)
         self.assertIn("Show quest outcomes", spoiler_control)
@@ -933,6 +1035,12 @@ class DD2RetentionContractTests(SimpleTestCase):
                 "location_refs": [],
                 "position": {"x": 340, "y": 240, "z": -2684},
             },
+        }, {
+            "stable_id": "dd2:local_area:68", "entity_type": "location",
+            "canonical_label": "Riftstone of Potential",
+            "safe_label": "Riftstone of Potential", "route_key": "c" * 24,
+            "spoiler_hidden": False,
+            "payload": {"name": {"guid": "riftstone-guid"}},
         }])
         decorate_entities.side_effect = lambda rows, _adapter: rows
 
@@ -943,6 +1051,7 @@ class DD2RetentionContractTests(SimpleTestCase):
 
         self.assertIn("The Mountains' Secret", page["description"])
         self.assertEqual(page["nearby"][0]["name"], "Riftstone of Potential")
+        self.assertIn("/location/", page["nearby"][0]["url"])
         self.assertEqual(
             [row["name"] for row in page["loot"]],
             ["Harpysnare Smoke Beacon", "Jasper", "Seeker's Token"],
