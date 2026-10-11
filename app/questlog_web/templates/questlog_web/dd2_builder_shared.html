@@ -21,8 +21,9 @@
   {{ builder_catalog|json_script:"dd2-catalog" }}{{ initial_build|json_script:"dd2-initial-build" }}
   <div id="builder-mobile-tabs" class="mb-3 flex overflow-hidden rounded-lg border border-neutral-700 lg:hidden"><button type="button" data-dd2-column="loadout" class="ddb-mobile-tab flex-1 py-2.5 text-xs font-bold uppercase tracking-wider text-amber-300">Loadout</button><button type="button" data-dd2-column="character" class="ddb-mobile-tab flex-1 border-l border-neutral-700 py-2.5 text-xs font-bold uppercase tracking-wider text-gray-400">Character</button><button type="button" data-dd2-column="summary" class="ddb-mobile-tab flex-1 border-l border-neutral-700 py-2.5 text-xs font-bold uppercase tracking-wider text-gray-400">Summary</button></div>
 
-  <div class="space-y-4">
-    <div class="ddb-builder-column mob-active" data-dd2-column-panel="loadout"><div class="sl-workspace-heading mb-2"><span class="sl-workspace-step">1</span><span><strong>Build the loadout</strong><br>Choose equipment, skills, augments, and upgrade paths.</span></div><section class="sl-panel"><div class="flex flex-wrap border-b border-white/5" role="tablist" aria-label="Loadout sections"><button class="ddb-tab" type="button" data-dd2-tab="equipment" aria-selected="true">Equipment</button><button class="ddb-tab" type="button" data-dd2-tab="skills" aria-selected="false">Skills &amp; Augments</button><button class="ddb-tab" type="button" data-dd2-tab="enhancements" aria-selected="false">Enhancements</button></div>
+	  <div class="space-y-4">
+	    <section class="sl-panel p-4" id="ddb-party-planner"><div class="grid gap-4 lg:grid-cols-[minmax(260px,.7fr)_minmax(0,1.3fr)]"><label class="block text-[10px] font-black uppercase tracking-wider text-gray-500" for="ddb-plan-scope">Planning for<select class="ddb-field mt-1 normal-case" id="ddb-plan-scope"><option value="arisen">Arisen</option><option value="arisen_pawn">Arisen + Pawn</option><option value="full_party">Full Party</option></select></label><div><span class="block text-[10px] font-black uppercase tracking-wider text-gray-500">Party member</span><div class="mt-1 flex flex-wrap gap-2" id="ddb-party-members" role="tablist" aria-label="Party members"></div><p class="mt-2 text-xs leading-5 text-gray-400" id="ddb-party-help">Build your Arisen.</p><p class="mt-1 text-xs leading-5 text-gray-500">Each member is saved separately inside this plan. Boss matchup tests the selected member’s attack; QuestLog does not invent a combined party-DPS number.</p></div></div></section>
+	    <div class="ddb-builder-column mob-active" data-dd2-column-panel="loadout"><div class="sl-workspace-heading mb-2"><span class="sl-workspace-step">1</span><span><strong>Build the loadout</strong><br>Choose equipment, skills, augments, and upgrade paths.</span></div><section class="sl-panel"><div class="flex flex-wrap border-b border-white/5" role="tablist" aria-label="Loadout sections"><button class="ddb-tab" type="button" data-dd2-tab="equipment" aria-selected="true">Equipment</button><button class="ddb-tab" type="button" data-dd2-tab="skills" aria-selected="false">Skills &amp; Augments</button><button class="ddb-tab" type="button" data-dd2-tab="enhancements" aria-selected="false">Enhancements</button></div>
       <div data-dd2-panel="equipment" class="p-4"><div class="grid gap-3 sm:grid-cols-3"><label class="text-[10px] font-black uppercase tracking-wider text-gray-500" for="ddb-loadout-vocation">Vocation<select class="ddb-field mt-1 normal-case" id="ddb-loadout-vocation"><option value="">Choose a vocation</option>{% for row in builder_catalog.vocations %}<option value="{{ row.id }}">{{ row.name }}</option>{% endfor %}</select></label><label class="text-[10px] font-black uppercase tracking-wider text-gray-500" for="ddb-gear-kind">Weapon type<select class="ddb-field mt-1 normal-case" id="ddb-gear-kind"><option value="">Weapons and shields</option><option value="weapon">Weapons only</option><option value="shield">Shields only</option></select></label><input id="ddb-gear-level" type="hidden" value=""><label class="text-[10px] font-black uppercase tracking-wider text-gray-500" for="ddb-gear-search">Name<input class="ddb-field mt-1" id="ddb-gear-search" type="search" maxlength="80" autocomplete="off" placeholder="Search equipment…"></label></div><p id="ddb-gear-hint" class="mt-3 text-xs text-gray-500" role="status">Choose a vocation and equipment, then set each equipped item's smithing ranks under Enhancements.</p><div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{% for slot in builder_catalog.slots %}<label class="ddb-choice block text-[10px] font-black uppercase tracking-wider text-gray-500" for="ddb-slot-{{ slot.key }}"><span class="flex justify-between gap-2"><span>{{ slot.label }}</span><span data-dd2-slot-count="{{ slot.key }}">0 choices</span></span><select class="ddb-field mt-2 normal-case" id="ddb-slot-{{ slot.key }}" data-dd2-slot="{{ slot.key }}"><option value="">Choose a vocation first</option></select></label>{% endfor %}</div></div>
       <div data-dd2-panel="skills" class="hidden p-4"><div class="grid gap-4 lg:grid-cols-2"><div><div class="grid gap-2 sm:grid-cols-2"><label class="text-[10px] font-black uppercase tracking-wider text-gray-500" for="ddb-skill-family">Skill type<select class="ddb-field mt-1 normal-case" id="ddb-skill-family"><option value="">All skills</option><option value="custom">Weapon skills</option><option value="core">Core skills</option></select></label><label class="text-[10px] font-black uppercase tracking-wider text-gray-500" for="ddb-skill-rank">Vocation rank<select class="ddb-field mt-1 normal-case" id="ddb-skill-rank"><option value="">Any rank</option><option value="0-3">Ranks 0–3</option><option value="4-6">Ranks 4–6</option><option value="7-9">Ranks 7–9</option></select></label></div><label class="mt-2 block text-[10px] font-black uppercase tracking-wider text-gray-500" for="ddb-skills"><span class="flex justify-between gap-2"><span>Skills, up to 8</span><span id="ddb-skill-count">0 choices</span></span><input class="ddb-field mt-1" id="ddb-skill-search" type="search" maxlength="80" placeholder="Search skills…"><select class="ddb-field mt-2 min-h-52 normal-case" id="ddb-skills" multiple size="9"></select></label></div><div><label class="text-[10px] font-black uppercase tracking-wider text-gray-500" for="ddb-augment-rank">Vocation rank<select class="ddb-field mt-1 normal-case" id="ddb-augment-rank"><option value="">Any rank</option><option value="0-3">Ranks 0–3</option><option value="4-6">Ranks 4–6</option><option value="7-9">Ranks 7–9</option></select></label><label class="mt-2 block text-[10px] font-black uppercase tracking-wider text-gray-500" for="ddb-augments"><span class="flex justify-between gap-2"><span>Augments, up to 6</span><span id="ddb-augment-count">0 choices</span></span><input class="ddb-field mt-1" id="ddb-augment-search" type="search" maxlength="80" placeholder="Search augments…"><select class="ddb-field mt-2 min-h-52 normal-case" id="ddb-augments" multiple size="9"></select></label></div></div></div>
       <div data-dd2-panel="enhancements" class="hidden p-4"><h2 class="text-lg font-black text-white">Enhance equipped weapons and armor</h2><p class="mt-1 text-sm text-gray-400">Build each item from unenhanced through Rank 4. Choose the smithing style at Ranks 1–3; Rank 4 uses Wyrmfire. The preview uses the verified stat changes for this game build.</p><div id="ddb-enhancements" class="mt-4 grid gap-3 lg:grid-cols-2"></div><p id="ddb-enhancement-empty" class="mt-4 text-sm text-gray-500">Equip a weapon or armor piece with a verified enhancement path to begin.</p></div>
@@ -208,5 +209,68 @@
   if(legacyJourney){legacyJourney.closest('label')?.classList.add('hidden');if(journey){journey.value=legacyJourney.value||journey.value;journey.addEventListener('change',()=>{legacyJourney.value=journey.value})}}
   [['ddb-save-private',false],['ddb-save-public',true]].forEach(([id,isPublic])=>document.getElementById(id)?.addEventListener('click',()=>{const toggle=document.getElementById('ddb-public'),save=document.getElementById('ddb-save');if(toggle)toggle.checked=isPublic;if(save)save.click();else window.location.assign('{% url "questlog_web_login" %}?next={{ request.get_full_path|urlencode }}')}));
   refresh();
+})();
+</script>
+<script nonce="{{ request.csp_nonce }}">
+(()=>{
+  const scope=document.getElementById('ddb-plan-scope'),tabs=document.getElementById('ddb-party-members'),help=document.getElementById('ddb-party-help'),role=document.getElementById('ddb-role'),vocation=document.getElementById('ddb-vocation'),growth=document.getElementById('ddb-growth'),level=document.getElementById('ddb-level'),inclination=document.getElementById('ddb-pawn-inclination'),specialization=document.getElementById('ddb-pawn-specialization'),initial=JSON.parse(document.getElementById('dd2-initial-build')?.textContent||'null'),catalog=JSON.parse(document.getElementById('dd2-catalog')?.textContent||'null');
+  if(!scope||!tabs||!help||!role||!vocation||!catalog)return;
+  const definitions={
+    arisen:{label:'Arisen',role:'arisen',help:'Your player character. All ten vocations are available.'},
+    main_pawn:{label:'Main Pawn',role:'main_pawn',help:'Your permanent Pawn. Choose a Pawn vocation, inclination, specialization, equipment, and skills.'},
+    hired_pawn_1:{label:'Hired Pawn 1',role:'main_pawn',help:'A desired recruit profile for another player’s Pawn. Plan what you want to hire; you do not directly own this Pawn.'},
+    hired_pawn_2:{label:'Hired Pawn 2',role:'main_pawn',help:'A second desired recruit profile for another player’s Pawn. Use it to complete the four-member party.'},
+  },scopeMembers={arisen:['arisen'],arisen_pawn:['arisen','main_pawn'],full_party:['arisen','main_pawn','hired_pawn_1','hired_pawn_2']};
+  const draftKey=`questlog:dd2:build:${catalog.steam_build_id}`,vocationNames=new Map((catalog.vocations||[]).map(row=>[row.id,row.name]));
+  let loading=false,active='arisen',members={};
+  const supplied=initial?.state||{};
+  if(supplied.planning_scope&&scopeMembers[supplied.planning_scope]){
+    scope.value=supplied.planning_scope;active=supplied.active_member||'arisen';members=structuredClone(supplied.members||{});
+  }else if(supplied.planner_role==='main_pawn'){
+    scope.value='arisen_pawn';active='main_pawn';members.main_pawn=structuredClone(supplied);
+  }else{
+    scope.value=supplied.planner_role==='party'?'full_party':'arisen';members.arisen=structuredClone(supplied);
+  }
+  role.closest('label')?.classList.add('hidden');
+  function encode(value){return btoa(JSON.stringify(value)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')}
+  function allowed(){return scopeMembers[scope.value]||scopeMembers.arisen}
+  function snapshot(){
+    const value=window.dd2CurrentBuildState?window.dd2CurrentBuildState():{};
+    value.schema_version=2;value.planner_role=definitions[active].role;
+    if(value.planner_role!=='main_pawn'){delete value.pawn_inclination_id;delete value.pawn_specialization_id}
+    return value
+  }
+  function partyState(){
+    if(!loading)members[active]=snapshot();
+    return {schema_version:3,planning_scope:scope.value,active_member:active,members:Object.fromEntries(allowed().map(key=>[key,members[key]||{}]))}
+  }
+  function persist(){
+    if(loading)return;
+    const state=partyState();localStorage.setItem(draftKey,JSON.stringify(state));
+    if(!initial?.id){const url=new URL(location.href);url.searchParams.set('game','dragons_dogma_2');url.searchParams.set('state',encode(state));url.searchParams.delete('view');history.replaceState({},'',url)}
+  }
+  function setSelected(select,values){const chosen=new Set(values||[]);[...select.options].forEach(option=>{option.selected=chosen.has(option.value)});select.dispatchEvent(new Event('change',{bubbles:true}))}
+  function renderTabs(){
+    tabs.replaceChildren();allowed().forEach(key=>{const button=document.createElement('button');button.type='button';button.dataset.partyMember=key;button.role='tab';button.setAttribute('aria-selected',String(key===active));button.className=`rounded border px-3 py-2 text-xs font-black ${key===active?'border-amber-500 bg-amber-950/40 text-amber-200':'border-neutral-700 bg-neutral-900 text-gray-300'}`;const member=members[key]||{},vocationName=vocationNames.get(member.vocation_id);button.textContent=`${definitions[key].label} · ${vocationName||'Not set'}`;button.addEventListener('click',()=>switchMember(key));tabs.append(button)});help.textContent=definitions[active].help;const testButton=document.getElementById('ddb-test-boss');if(testButton)testButton.textContent=`Test ${definitions[active].label}`
+  }
+  function finishLoad(value){
+    level.value=value.level||1;growth.value=`dd2:vocation:${value.leveling_vocation_id||Number((value.vocation_id||'dd2:vocation:1').split(':').pop())||1}`;
+    document.querySelectorAll('[data-dd2-slot]').forEach(select=>{select.value=value.slots?.[select.dataset.dd2Slot]||'';select.dispatchEvent(new Event('change',{bubbles:true}))});
+    setSelected(document.getElementById('ddb-skills'),value.skills);setSelected(document.getElementById('ddb-augments'),value.augments);
+    inclination.value=value.pawn_inclination_id||'';specialization.value=value.pawn_specialization_id||'';inclination.dispatchEvent(new Event('change',{bubbles:true}));specialization.dispatchEvent(new Event('change',{bubbles:true}));
+    document.querySelectorAll('[data-enhance-item]').forEach(box=>box.querySelectorAll('[data-enhance-rank]').forEach(select=>{const step=(value.enhancements?.[box.dataset.enhanceItem]||[]).find(row=>Number(row.rank)===Number(select.dataset.enhanceRank));select.value=step?.style_id||'';select.dispatchEvent(new Event('change',{bubbles:true}))}));
+    loading=false;members[active]=snapshot();renderTabs();document.getElementById('ddb-summary-role').textContent=definitions[active].label;persist()
+  }
+  function loadMember(){
+    loading=true;const value=members[active]||{};role.value=definitions[active].role;role.dispatchEvent(new Event('change',{bubbles:true}));vocation.value=value.vocation_id||'';vocation.dispatchEvent(new Event('change',{bubbles:true}));queueMicrotask(()=>finishLoad(value))
+  }
+  function switchMember(key){if(key===active||!allowed().includes(key))return;members[active]=snapshot();active=key;loadMember()}
+  scope.addEventListener('change',()=>{members[active]=snapshot();if(!allowed().includes(active))active='arisen';loadMember()});
+  document.addEventListener('change',event=>{if(loading||event.target===scope)return;if(event.target.closest('#ddb-vocation,#ddb-growth,#ddb-level,#ddb-pawn-inclination,#ddb-pawn-specialization,[data-dd2-slot],#ddb-skills,#ddb-augments,[data-enhance-rank],#ddb-active-weapon-slot'))queueMicrotask(()=>{if(!loading){members[active]=snapshot();renderTabs();persist()}})});
+  const fetcher=window.csrfFetch;if(fetcher)window.csrfFetch=(url,options={})=>{if(String(url).includes('/builds/save/')&&typeof options.body==='string'){try{const payload=JSON.parse(options.body);payload.state=partyState();options={...options,body:JSON.stringify(payload)}}catch(_error){}}return fetcher(url,options)};
+  document.getElementById('ddb-copy')?.addEventListener('click',async event=>{event.stopImmediatePropagation();persist();try{await navigator.clipboard.writeText(location.href);document.getElementById('ddb-status').textContent='Draft link copied.'}catch(_error){document.getElementById('ddb-status').textContent='Copy the current page address to share this draft.'}},true);
+  document.getElementById('ddb-duplicate')?.addEventListener('click',()=>queueMicrotask(persist));
+  document.getElementById('ddb-reset')?.addEventListener('click',event=>{event.stopImmediatePropagation();if(!confirm('Start a blank build?'))return;members={};active='arisen';localStorage.removeItem(draftKey);loadMember();document.getElementById('ddb-status').textContent='Build reset.'},true);
+  renderTabs();loadMember();
 })();
 </script>{% endif %}{% endblock %}

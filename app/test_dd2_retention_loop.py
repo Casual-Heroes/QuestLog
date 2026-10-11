@@ -1348,7 +1348,10 @@ class DD2RetentionContractTests(SimpleTestCase):
     def test_build_state_supports_arisen_pawn_and_party_roles(self):
         catalog = {
             "release_id": RELEASE_ID,
-            "vocations": [{"id": "dd2:vocation:1", "pawn_eligible": True}],
+            "vocations": [
+                {"id": "dd2:vocation:1", "pawn_eligible": True},
+                {"id": "dd2:vocation:7", "pawn_eligible": False},
+            ],
             "weapons": [], "armor": [], "rings": [], "skills": [],
             "augments": [], "enhancements": [],
             "pawn_inclinations": [{"id": "dd2:pawn_inclination:1"}],
@@ -1361,6 +1364,38 @@ class DD2RetentionContractTests(SimpleTestCase):
                 "pawn_inclination_id": "dd2:pawn_inclination:1",
             })
             self.assertEqual(state["planner_role"], "main_pawn")
+            party = normalize_build_state({
+                "planning_scope": "full_party",
+                "active_member": "hired_pawn_1",
+                "members": {
+                    "arisen": {"vocation_id": "dd2:vocation:7"},
+                    "main_pawn": {
+                        "vocation_id": "dd2:vocation:1",
+                        "pawn_inclination_id": "dd2:pawn_inclination:1",
+                    },
+                    "hired_pawn_1": {
+                        "vocation_id": "dd2:vocation:1",
+                        "pawn_inclination_id": "dd2:pawn_inclination:1",
+                    },
+                },
+            })
+            self.assertEqual(party["schema_version"], 3)
+            self.assertEqual(party["planning_scope"], "full_party")
+            self.assertEqual(party["active_member"], "hired_pawn_1")
+            self.assertEqual(
+                party["members"]["hired_pawn_1"]["planner_role"],
+                "main_pawn",
+            )
+            with self.assertRaisesRegex(ValueError, "available to Pawns"):
+                normalize_build_state({
+                    "planning_scope": "full_party",
+                    "members": {
+                        "hired_pawn_1": {
+                            "vocation_id": "dd2:vocation:7",
+                            "pawn_inclination_id": "dd2:pawn_inclination:1",
+                        },
+                    },
+                })
             with self.assertRaisesRegex(ValueError, "Arisen"):
                 normalize_build_state({
                     "planner_role": "spectator",
@@ -1423,6 +1458,12 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("ddb-skill-rank", builder)
         self.assertIn("ddb-augment-rank", builder)
         self.assertIn("Choose a vocation first", builder)
+        self.assertIn('id="ddb-plan-scope"', builder)
+        self.assertIn("Arisen + Pawn", builder)
+        self.assertIn("Hired Pawn 1", builder)
+        self.assertIn("Hired Pawn 2", builder)
+        self.assertIn("planning_scope:scope.value", builder)
+        self.assertIn("payload.state=partyState()", builder)
         self.assertIn("hasExplicitBuild", builder)
         self.assertIn("url.searchParams.has('build')", builder)
         self.assertIn("url.searchParams.has('view')", builder)

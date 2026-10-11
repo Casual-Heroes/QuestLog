@@ -934,6 +934,51 @@ def normalize_build_state(payload):
     """Validate a complete DD2 state against the active build-pinned catalog."""
     if not isinstance(payload, dict):
         raise ValueError("The saved build is not valid.")
+    planning_scope = str(payload.get("planning_scope") or "").strip().casefold()
+    if planning_scope:
+        member_keys = {
+            "arisen": ("arisen",),
+            "arisen_pawn": ("arisen", "main_pawn"),
+            "full_party": (
+                "arisen", "main_pawn", "hired_pawn_1", "hired_pawn_2",
+            ),
+        }
+        if planning_scope not in member_keys:
+            raise ValueError("Choose Arisen, Arisen + Pawn, or Full Party planning.")
+        raw_members = payload.get("members") or {}
+        if not isinstance(raw_members, dict):
+            raise ValueError("Party members are not valid.")
+        unexpected = set(raw_members) - set(member_keys[planning_scope])
+        if unexpected:
+            raise ValueError("One party member does not belong to this plan.")
+        members = {}
+        for key in member_keys[planning_scope]:
+            raw_member = raw_members.get(key) or {}
+            if not isinstance(raw_member, dict):
+                raise ValueError("One party member is not valid.")
+            if not raw_member.get("vocation_id"):
+                continue
+            member = {
+                field: value for field, value in raw_member.items()
+                if field not in {"planning_scope", "active_member", "members"}
+            }
+            member["planner_role"] = (
+                "arisen" if key == "arisen" else "main_pawn"
+            )
+            members[key] = normalize_build_state(member)
+        if not members:
+            raise ValueError("Choose a vocation for at least one party member.")
+        active_member = str(payload.get("active_member") or "arisen")
+        if active_member not in member_keys[planning_scope]:
+            active_member = next(iter(members), "arisen")
+        return {
+            "schema_version": 3,
+            "game_id": GAME_ID,
+            "source_release_id": builder_catalog(reveal=True)["release_id"],
+            "planning_scope": planning_scope,
+            "active_member": active_member,
+            "members": members,
+        }
     planner_role = str(payload.get("planner_role") or "arisen").strip().casefold()
     if planner_role not in {"arisen", "main_pawn", "party"}:
         raise ValueError("Choose Arisen, Main Pawn, or Party planning.")
