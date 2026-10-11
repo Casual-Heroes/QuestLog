@@ -23,6 +23,15 @@
   {% else %}
   <p class="mt-2 text-xs leading-5 text-gray-400">No active {{ builder_game_label|default:'Journey' }}{% if builder_game_label %} Journey{% endif %} is waiting for a build.</p>
   {% endif %}
+  {% if builder_linked_journeys %}
+  <label for="builder-linked-journey-select" class="mt-3 block text-xs font-bold text-gray-200">Continue an active Journey</label>
+  <select id="builder-linked-journey-select" class="mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white">
+    <option value="">Choose its saved build</option>
+    {% for journey in builder_linked_journeys %}<option value="{{ journey.url }}">{{ journey.name }}</option>{% endfor %}
+  </select>
+  <p class="mt-2 text-[11px] leading-5 text-gray-500">Selecting a Journey opens the build already connected to it.</p>
+  <script nonce="{{ request.csp_nonce }}">document.getElementById('builder-linked-journey-select')?.addEventListener('change',event=>{if(event.target.value)window.location.assign(event.target.value)});</script>
+  {% endif %}
   <div class="mt-3 flex flex-wrap items-center gap-3">
     <a href="/soulslike/runs/?game={{ builder_game|urlencode }}#start-journey" class="text-xs font-black text-violet-300 hover:text-violet-200">Start a Journey</a>
     <span id="builder-journey-status" class="text-xs text-gray-400" role="status" aria-live="polite"></span>

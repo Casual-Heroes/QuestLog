@@ -34,7 +34,7 @@
         <section class="sl-panel"><div class="sl-panel-title">More tools</div><div class="grid gap-2 p-4 sm:grid-cols-2"><a href="{% url 'questlog_web_dd2_compare' %}" class="rounded-lg border border-amber-900/60 bg-amber-950/20 p-4 font-bold text-amber-200 hover:border-amber-600"><i class="fas fa-scale-balanced mr-2" aria-hidden="true"></i>Compare equipment<span class="mt-1 block text-[10px] font-normal text-gray-500">Review up to four pieces side by side.</span></a><a href="{% url 'questlog_web_wiki_entity_index' game_slug='dragons-dogma-2' entity_type='boss' %}" class="rounded-lg border border-violet-900/60 bg-violet-950/20 p-4 font-bold text-violet-200 hover:border-violet-600"><i class="fas fa-skull mr-2" aria-hidden="true"></i>Browse bosses<span class="mt-1 block text-[10px] font-normal text-gray-500">Check defenses, weaknesses, locations, and drops.</span></a></div></section></div></div>
   </div>
 
-  <section class="sl-panel mt-4"><div class="flex flex-wrap items-center gap-3 p-4"><label class="flex min-h-11 items-center gap-2 text-sm"><input id="ddb-public" type="checkbox"{% if initial_build.is_public %} checked{% endif %}> Share publicly</label><button id="ddb-copy" type="button" class="rounded border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-300">Copy draft link</button><button id="ddb-duplicate" type="button" class="rounded border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-300">Duplicate</button><p id="ddb-status" class="text-sm text-gray-400" role="status" aria-live="polite"></p></div></section>
+  <section class="sl-panel mt-4"><div class="grid gap-4 p-4 lg:grid-cols-2"><div>{% include "questlog_web/partials/builder_journey_connection.html" %}</div><div class="rounded-lg border border-neutral-800 bg-black/20 p-3"><p class="text-[10px] font-black uppercase tracking-[.16em] text-amber-300">Save this build</p><p class="mt-2 text-xs leading-5 text-gray-400">Choose who can see the build when you save. Journey selection is handled separately and does not change visibility.</p><input id="ddb-public" class="hidden" type="checkbox"{% if initial_build.is_public %} checked{% endif %}><div class="mt-3 grid gap-2 sm:grid-cols-2"><button id="ddb-save-private" type="button" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-gray-200 hover:border-gray-500"><i class="fas fa-lock mr-1" aria-hidden="true"></i>Save privately</button><button id="ddb-save-public" type="button" class="rounded-lg border border-amber-700 bg-amber-950/30 px-3 py-2 text-xs font-black text-amber-200 hover:border-amber-500"><i class="fas fa-globe mr-1" aria-hidden="true"></i>Save &amp; Publish</button></div><div class="mt-3 flex flex-wrap gap-3 border-t border-neutral-800 pt-3"><button id="ddb-copy" type="button" class="text-xs font-bold text-gray-300 hover:text-white">Copy draft link</button><button id="ddb-duplicate" type="button" class="text-xs font-bold text-gray-300 hover:text-white">Duplicate build</button></div><p id="ddb-status" class="mt-3 text-sm text-gray-400" role="status" aria-live="polite"></p></div></div></section>
   {% if saved_builds %}<section class="sl-panel mt-4"><div class="sl-panel-title">Your saved builds</div><div class="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">{% for build in saved_builds %}<article class="rounded-lg border border-neutral-800 bg-neutral-950 p-4" data-build-card="{{ build.id }}"><h2 class="font-bold text-white">{{ build.name }}</h2><div class="mt-3 flex flex-wrap gap-2"><a class="rounded border border-neutral-700 px-3 py-2 text-xs" href="{% url 'questlog_web_soulslike_builder' %}?game=dragons_dogma_2&amp;build={{ build.id }}">Edit</a>{% if build.is_public %}<a class="rounded border border-neutral-700 px-3 py-2 text-xs" href="{% url 'questlog_web_soulslike_builder' %}?game=dragons_dogma_2&amp;view={{ build.share_token }}">Public view</a>{% endif %}<button class="rounded border border-red-900/70 px-3 py-2 text-xs text-red-300" type="button" data-delete-build="{{ build.id }}">Delete</button></div></article>{% endfor %}</div></section>{% endif %}
   {% endif %}
 </div>
@@ -129,5 +129,80 @@
   role.addEventListener('change',()=>queueMicrotask(refreshRole));inclination.addEventListener('change',persist);specialization.addEventListener('change',persist);document.querySelectorAll('[data-dd2-slot],#ddb-vocation,#ddb-growth,#ddb-skills,#ddb-augments,#ddb-level,[data-enhance-rank]').forEach(control=>control.addEventListener('change',()=>queueMicrotask(persist)));
   if(window.csrfFetch){const original=window.csrfFetch;window.csrfFetch=(url,options={})=>{if(options.body&&typeof options.body==='string'){try{const payload=JSON.parse(options.body);if(payload.state)payload.state=extend(payload.state);options={...options,body:JSON.stringify(payload)}}catch(_error){}}return original(url,options)}}
   refreshRole()
+})();
+</script>
+<script nonce="{{ request.csp_nonce }}">
+(()=>{
+  const source=document.getElementById('dd2-catalog');
+  if(!source)return;
+  const catalog=JSON.parse(source.textContent),items=new Map(
+    [...(catalog.weapons||[]),...(catalog.armor||[]),...(catalog.rings||[])].map(row=>[row.id,row])
+  ),profiles=new Map((catalog.enhancements||[]).map(row=>[row.id,row]));
+  const metricFields=[
+    ['physical_attack','ATK','combat'],['magick_attack','MAG','combat'],
+    ['knockdown_power','KD','combat'],['physical_defense','DEF','defenses'],
+    ['magick_defense','MDEF','defenses'],['knockdown_guard','KD RES','combat'],
+  ];
+  const activeStorageKey=`questlog:dd2:active-weapon:${catalog.steam_build_id}`;
+  const initial=JSON.parse(document.getElementById('dd2-initial-build')?.textContent||'null');
+  let activeWeaponSlot=initial?.state?.active_weapon_slot||localStorage.getItem(activeStorageKey)||'primary_weapon';
+  const equipmentFilters=document.querySelector('[data-dd2-panel="equipment"] .grid');
+  const activeLabel=document.createElement('label'),activeSelect=document.createElement('select');
+  activeLabel.className='hidden text-[10px] font-black uppercase tracking-wider text-gray-500';activeLabel.textContent='Active weapon';
+  activeSelect.id='ddb-active-weapon-slot';activeSelect.className='ddb-field mt-1 normal-case';activeLabel.append(activeSelect);equipmentFilters?.append(activeLabel);
+  function renderActiveWeapon(){
+    const choices=[...document.querySelectorAll('[data-dd2-slot]')].filter(row=>['primary_weapon','secondary_weapon'].includes(row.dataset.dd2Slot)&&row.value);
+    if(!choices.some(row=>row.dataset.dd2Slot===activeWeaponSlot))activeWeaponSlot=choices[0]?.dataset.dd2Slot||'';
+    activeSelect.replaceChildren();choices.forEach(row=>{const option=document.createElement('option');option.value=row.dataset.dd2Slot;option.textContent=`${row.dataset.dd2Slot==='primary_weapon'?'Primary':'Secondary'} · ${items.get(row.value)?.name||'weapon'}`;activeSelect.append(option)});activeSelect.value=activeWeaponSlot;activeLabel.classList.toggle('hidden',choices.length<2)
+  }
+  function currentPath(item){
+    const box=[...document.querySelectorAll('[data-enhance-item]')].find(row=>row.dataset.enhanceItem===item.id);
+    if(!box)return [];
+    const profile=profiles.get(item.enhancement_profile_id);
+    return [...box.querySelectorAll('[data-enhance-rank]')].filter(row=>row.value).map(select=>({
+      rank:Number(select.dataset.enhanceRank),
+      step:profile?.steps?.find(row=>Number(row.rank)===Number(select.dataset.enhanceRank)&&row.style_id===select.value),
+    }));
+  }
+  function valueFor(item,key,group,path){
+    const base=Number(item[group]?.[key]);
+    if(!Number.isFinite(base))return null;
+    return {base,total:base+path.reduce((sum,row)=>sum+Number(row.step?.stat_deltas?.[key]||0),0)};
+  }
+  function addText(parent,text,className=''){
+    const node=document.createElement('span');node.textContent=text;if(className)node.className=className;parent.append(node);return node;
+  }
+  function renderDetail(select){
+    let detail=select.parentElement.querySelector('[data-dd2-slot-detail]');
+    if(!detail){detail=document.createElement('div');detail.dataset.dd2SlotDetail=select.dataset.dd2Slot;detail.className='mt-2 hidden rounded border border-neutral-800 bg-black/30 p-3 normal-case';select.after(detail)}
+    const item=items.get(select.value);detail.replaceChildren();detail.classList.toggle('hidden',!item);if(!item)return;
+    if(['primary_weapon','secondary_weapon'].includes(select.dataset.dd2Slot)){const use=document.createElement('p');use.className=`mb-2 text-xs font-black ${select.dataset.dd2Slot===activeWeaponSlot?'text-cyan-300':'text-gray-500'}`;use.textContent=select.dataset.dd2Slot===activeWeaponSlot?'Active damage source':'Carried weapon — not added to active attack';detail.append(use)}
+    const path=currentPath(item),header=document.createElement('div');header.className='flex flex-wrap items-center justify-between gap-2 text-xs';
+    addText(header,item.requirement_label||'Any vocation','font-bold text-emerald-300');
+    const facts=[];if(Number(item.weight_kg)>0)facts.push(`${Number(item.weight_kg).toLocaleString()} kg`);facts.push(path.length?`Enhanced to Rank ${path.at(-1).rank}`:'Unenhanced');addText(header,facts.join(' · '),'text-gray-400');detail.append(header);
+    const grid=document.createElement('div');grid.className='mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3';
+    metricFields.forEach(([key,label,group])=>{const value=valueFor(item,key,group,path);if(!value)return;const card=document.createElement('div');card.className='rounded bg-neutral-900 px-2 py-1.5';addText(card,label,'block text-[10px] font-black uppercase tracking-wider text-gray-500');addText(card,value.total===value.base?String(value.base):`${value.base} → ${value.total}`,'mt-1 block font-black text-white');grid.append(card)});
+    detail.append(grid);
+    if(item.description){const description=document.createElement('p');description.className='mt-2 line-clamp-2 text-xs leading-5 text-gray-500';description.textContent=item.description;detail.append(description)}
+  }
+  function refresh(){renderActiveWeapon();document.querySelectorAll('[data-dd2-slot]').forEach(select=>{[...select.options].forEach(option=>{const item=items.get(option.value);if(item)option.textContent=item.name});renderDetail(select)})}
+  window.dd2RenderEquipmentDetails=refresh;
+  document.addEventListener('change',event=>{if(event.target.closest('[data-dd2-slot],[data-enhance-rank],#ddb-vocation,#ddb-gear-kind'))queueMicrotask(refresh)});
+  document.getElementById('ddb-gear-search')?.addEventListener('input',()=>queueMicrotask(refresh));
+  new MutationObserver(()=>queueMicrotask(refresh)).observe(document.getElementById('ddb-enhancements'),{childList:true,subtree:true});
+  activeSelect.addEventListener('change',()=>{activeWeaponSlot=activeSelect.value;localStorage.setItem(activeStorageKey,activeWeaponSlot);refresh();document.querySelector('[data-dd2-slot="primary_weapon"]')?.dispatchEvent(new Event('change',{bubbles:true}))});
+  function persistActiveWeapon(){
+    const draftKey=`questlog:dd2:build:${catalog.steam_build_id}`;
+    try{const state=JSON.parse(localStorage.getItem(draftKey)||'{}');state.active_weapon_slot=activeWeaponSlot;localStorage.setItem(draftKey,JSON.stringify(state));const url=new URL(location.href);if(url.searchParams.has('state')){url.searchParams.set('state',btoa(JSON.stringify(state)).replaceAll('+','-').replaceAll('/','_').replaceAll('=',''));history.replaceState({},'',url)}}catch(_error){}
+  }
+  document.addEventListener('change',()=>queueMicrotask(persistActiveWeapon));
+  document.getElementById('ddb-copy')?.addEventListener('click',persistActiveWeapon,true);
+  const stateFunction=window.dd2CurrentBuildState;
+  if(stateFunction)window.dd2CurrentBuildState=()=>({...stateFunction(),active_weapon_slot:activeWeaponSlot});
+  if(window.csrfFetch){const fetchFunction=window.csrfFetch;window.csrfFetch=(url,options={})=>{if(options.body&&typeof options.body==='string'){try{const payload=JSON.parse(options.body);if(payload.state)payload.state.active_weapon_slot=activeWeaponSlot;options={...options,body:JSON.stringify(payload)}}catch(_error){}}return fetchFunction(url,options)}}
+  const legacyJourney=document.getElementById('ddb-journey'),journey=document.getElementById('builder-journey-select');
+  if(legacyJourney){legacyJourney.closest('label')?.classList.add('hidden');if(journey){journey.value=legacyJourney.value||journey.value;journey.addEventListener('change',()=>{legacyJourney.value=journey.value})}}
+  [['ddb-save-private',false],['ddb-save-public',true]].forEach(([id,isPublic])=>document.getElementById(id)?.addEventListener('click',()=>{const toggle=document.getElementById('ddb-public'),save=document.getElementById('ddb-save');if(toggle)toggle.checked=isPublic;if(save)save.click();else window.location.assign('{% url "questlog_web_login" %}?next={{ request.get_full_path|urlencode }}')}));
+  refresh();
 })();
 </script>{% endif %}{% endblock %}

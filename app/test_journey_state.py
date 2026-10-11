@@ -232,6 +232,37 @@ class JourneyStateServiceTests(SimpleTestCase):
         self.assertIsNone(context["connected_builder_journey"])
 
     @patch("app.questlog_web.views_soulslike.get_db_session")
+    def test_dd2_builder_can_open_build_from_active_linked_journey(
+        self, session_factory,
+    ):
+        db = MagicMock()
+        result = MagicMock()
+        result.mappings.return_value.all.return_value = [{
+            "session_token": "DD2-Journey-123",
+            "build_name": "Warfarer Journey",
+            "build_id": 77,
+            "ended_at": None,
+            "is_archived": 0,
+        }]
+        db.execute.return_value = result
+        session_factory.return_value = nullcontext(db)
+        request = RequestFactory().get(
+            "/soulslike/builder/?game=dragons_dogma_2"
+        )
+        request.web_user = SimpleNamespace(id=7)
+
+        context = builder_journey_context(request, "dragons_dogma_2")
+
+        self.assertEqual(context["builder_journeys"], [])
+        self.assertEqual(
+            context["builder_linked_journeys"][0]["name"],
+            "Warfarer Journey",
+        )
+        self.assertIn(
+            "build=77", context["builder_linked_journeys"][0]["url"],
+        )
+
+    @patch("app.questlog_web.views_soulslike.get_db_session")
     def test_loaded_owned_build_shows_its_connected_journey(
         self, session_factory,
     ):
@@ -275,6 +306,7 @@ class JourneyStateServiceTests(SimpleTestCase):
         self.assertIn("Open Journey", source)
         self.assertIn("new build for a new Journey or NG+", source)
         self.assertNotIn("builder-journey-replace", source)
+        self.assertIn("Continue an active Journey", source)
 
     @patch("app.questlog_web.views_soulslike.get_db_session")
     def test_builder_does_not_preselect_unreturned_token(self, session_factory):

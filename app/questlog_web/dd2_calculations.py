@@ -108,7 +108,8 @@ def player_stats(state, progression, formula=None):
 
 def build_attack_totals(db, release_row_id, state, progression, formula=None):
     totals = player_stats(state, progression, formula)
-    selected_ids = list((state.get("slots") or {}).values())
+    selected_slots = list((state.get("slots") or {}).items())
+    selected_ids = list(dict.fromkeys(value for _slot, value in selected_slots))
     if not selected_ids:
         return totals
     placeholders = ",".join(f":item_{index}" for index, _ in enumerate(selected_ids))
@@ -119,11 +120,22 @@ def build_attack_totals(db, release_row_id, state, progression, formula=None):
         WHERE release_row_id=:release_id AND stable_id IN ({placeholders})
     """), params).mappings().all()
     items = {row["stable_id"]: _json(row["payload_json"]) for row in rows}
+    active_weapon_slot = state.get("active_weapon_slot")
+    if active_weapon_slot not in {"primary_weapon", "secondary_weapon"}:
+        active_weapon_slot = next(
+            (slot for slot, _item_id in selected_slots if "weapon" in slot),
+            None,
+        )
+    active_weapon_id = (state.get("slots") or {}).get(active_weapon_slot)
+    weapon_ids = {
+        item_id for slot, item_id in selected_slots if "weapon" in slot
+    }
     for stable_id in selected_ids:
         item = items.get(stable_id) or {}
         combat = item.get("combat") or {}
-        totals["Attack"] += _decimal(combat.get("physical_attack", 0))
-        totals["MagicAttack"] += _decimal(combat.get("magick_attack", 0))
+        if stable_id == active_weapon_id or stable_id not in weapon_ids:
+            totals["Attack"] += _decimal(combat.get("physical_attack", 0))
+            totals["MagicAttack"] += _decimal(combat.get("magick_attack", 0))
         defenses = item.get("defenses") or {}
         totals["Defence"] += _decimal(
             defenses.get("physical_defense", defenses.get("physical", 0))
@@ -156,8 +168,9 @@ def build_attack_totals(db, release_row_id, state, progression, formula=None):
             for selection in path:
                 step = steps.get((str(selection.get("style_id")), int(selection.get("rank") or 0))) or {}
                 deltas = step.get("stat_deltas") or {}
-                totals["Attack"] += _decimal(deltas.get("physical_attack", 0))
-                totals["MagicAttack"] += _decimal(deltas.get("magick_attack", 0))
+                if item_id == active_weapon_id or item_id not in weapon_ids:
+                    totals["Attack"] += _decimal(deltas.get("physical_attack", 0))
+                    totals["MagicAttack"] += _decimal(deltas.get("magick_attack", 0))
                 totals["Defence"] += _decimal(deltas.get("physical_defense", 0))
                 totals["MagicDefence"] += _decimal(deltas.get("magick_defense", 0))
     return totals

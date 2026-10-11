@@ -668,6 +668,14 @@ def builder_catalog(reveal=False):
     for row in rows:
         payload = row["payload"]
         if (
+            row["entity_type"] in {"weapon", "armor", "ring"}
+            and payload.get("content_scope") == "preloaded_end_catalog_unconfirmed"
+        ):
+            # Runtime archives contain future/internal catalog stubs beside
+            # equipment a player can actually obtain. Keep those records in
+            # the database, but do not offer unconfirmed gear in a build tool.
+            continue
+        if (
             row["entity_type"] == "skill"
             and not dd2_skill_is_public(payload, row["canonical_label"])
         ):
@@ -684,6 +692,9 @@ def builder_catalog(reveal=False):
             "name": row["canonical_label"],
             "icon": payload.get("icon") or payload.get("icon_ref"),
             "game_item_id": payload.get("game_item_id"),
+            "description": _text(payload.get("description")),
+            "level": payload.get("level"),
+            "weight_kg": payload.get("weight_kg"),
             "vocation_mask": payload.get("vocation_mask"),
             "equipment_slot_id": payload.get("equipment_slot_id"),
             "kind": payload.get("kind") or row["entity_type"],
@@ -767,6 +778,23 @@ def builder_catalog(reveal=False):
                 ],
             }
         grouped[groups[row["entity_type"]]].append(catalog_row)
+
+    vocation_names = {
+        int(str(row.get("id") or "0").rsplit(":", 1)[-1]): row.get("name")
+        for row in grouped["vocations"]
+        if str(row.get("id") or "").rsplit(":", 1)[-1].isdigit()
+    }
+    for group in ("weapons", "armor", "rings"):
+        for item in grouped[group]:
+            mask = int(item.get("vocation_mask") or 0)
+            item["allowed_vocations"] = [
+                name for job_id, name in sorted(vocation_names.items())
+                if mask == 0 or job_id == WARFARER_JOB_ID or mask & (1 << job_id)
+            ]
+            item["requirement_label"] = (
+                "Any vocation" if mask == 0
+                else ", ".join(item["allowed_vocations"]) or "Vocation restricted"
+            )
     # Merged runtime catalogs include base records, derived runtime copies, and
     # DLC/stat tiers with the same player-facing identity. The planner exposes
     # one usable item and its verified enhancement path, rather than pretending
@@ -793,6 +821,17 @@ def builder_catalog(reveal=False):
             for item in variants:
                 combined_mask |= int(item.get("vocation_mask") or 0)
             chosen["vocation_mask"] = combined_mask
+            chosen["allowed_vocations"] = [
+                name for job_id, name in sorted(vocation_names.items())
+                if combined_mask == 0
+                or job_id == WARFARER_JOB_ID
+                or combined_mask & (1 << job_id)
+            ]
+            chosen["requirement_label"] = (
+                "Any vocation" if combined_mask == 0
+                else ", ".join(chosen["allowed_vocations"])
+                or "Vocation restricted"
+            )
             unique.append(chosen)
         grouped[group] = sorted(unique, key=lambda item: item["name"].casefold())
 
@@ -1012,6 +1051,15 @@ def normalize_build_state(payload):
         "augments": selections("augments", "augments", 6),
         "enhancements": enhancements,
     }
+    equipped_weapon_slots = [
+        key for key in ("primary_weapon", "secondary_weapon")
+        if slots.get(key)
+    ]
+    active_weapon_slot = str(payload.get("active_weapon_slot") or "")
+    if active_weapon_slot not in equipped_weapon_slots:
+        active_weapon_slot = equipped_weapon_slots[0] if equipped_weapon_slots else ""
+    if active_weapon_slot:
+        result["active_weapon_slot"] = active_weapon_slot
     if planner_role == "main_pawn":
         inclination_id = str(payload.get("pawn_inclination_id") or "")
         inclination_group, inclination = by_id.get(inclination_id, (None, None))

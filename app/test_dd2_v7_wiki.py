@@ -12,7 +12,7 @@ from app.questlog_web.dd2_import import (
     DD2Authority, _enemy_completeness, build_import_plan,
 )
 from app.questlog_web.dd2_calculations import (
-    enemy_matchup_payload, ordinary_damage, player_stats,
+    build_attack_totals, enemy_matchup_payload, ordinary_damage, player_stats,
 )
 from app.questlog_web.dd2_wiki import (
     ARCHIVE_SHA256,
@@ -242,6 +242,41 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertFalse(ordinary_damage(
             attack_base="20", enemy_defense="33", action_rate="1",
         )["available"])
+
+    def test_build_damage_uses_only_the_selected_active_weapon(self):
+        self.require_authority()
+        progression = self.authority.json(
+            "formulas/player_stat_progression.json"
+        )
+        db = MagicMock()
+        result = MagicMock()
+        result.mappings.return_value.all.return_value = [{
+            "stable_id": "weapon-one",
+            "payload_json": json.dumps({
+                "combat": {"physical_attack": 100, "magick_attack": 10},
+            }),
+        }, {
+            "stable_id": "weapon-two",
+            "payload_json": json.dumps({
+                "combat": {"physical_attack": 250, "magick_attack": 80},
+            }),
+        }]
+        db.execute.return_value = result
+        state = {
+            "level": 1,
+            "vocation_id": "dd2:vocation:3",
+            "slots": {
+                "primary_weapon": "weapon-one",
+                "secondary_weapon": "weapon-two",
+            },
+            "active_weapon_slot": "secondary_weapon",
+        }
+
+        base = player_stats(state, progression)
+        totals = build_attack_totals(db, 1, state, progression)
+
+        self.assertEqual(totals["Attack"], base["Attack"] + 250)
+        self.assertEqual(totals["MagicAttack"], base["MagicAttack"] + 80)
 
 
 class DD2WikiContractTests(SimpleTestCase):

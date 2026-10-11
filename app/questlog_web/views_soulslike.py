@@ -6270,6 +6270,7 @@ def builder_journey_context(request, game_key):
     }
     empty = {
         'builder_journeys': [],
+        'builder_linked_journeys': [],
         'connected_builder_journey': None,
         'selected_journey_token': '',
         'builder_game_label': game_labels.get(normalized_key, 'this game'),
@@ -6396,9 +6397,32 @@ def builder_journey_context(request, game_key):
         and row.get('ended_at') is None
         and int(row.get('is_archived') or 0) != 2
     ]
+    linked_journeys = []
+    if normalized_key == 'dragons_dogma_2':
+        linked_journeys = [
+            {
+                'token': str(row['session_token']),
+                'name': str(row.get('build_name') or 'Untitled Journey'),
+                'build_id': safe_int(row.get('build_id'), None, 1),
+                'url': (
+                    f"/soulslike/builder/?game=dragons_dogma_2"
+                    f"&build={safe_int(row.get('build_id'), 0, 0)}"
+                    f"&journey={row['session_token']}"
+                ),
+            }
+            for row in rows
+            if row.get('build_id')
+            and row.get('ended_at') is None
+            and int(row.get('is_archived') or 0) != 2
+            and not (
+                connected
+                and row.get('session_token') == connected.get('session_token')
+            )
+        ]
     owned_tokens = {journey['token'] for journey in journeys}
     return {
         'builder_journeys': journeys,
+        'builder_linked_journeys': linked_journeys,
         'connected_builder_journey': ({
             'token': str(connected['session_token']),
             'name': str(connected.get('build_name') or 'Untitled Journey'),

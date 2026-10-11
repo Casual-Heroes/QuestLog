@@ -766,6 +766,44 @@ class DD2RetentionContractTests(SimpleTestCase):
                 })
         self.assertEqual(state["skills"], ["burst-one", "rearmament"])
 
+    def test_builder_excludes_unconfirmed_runtime_equipment_stubs(self):
+        def row(stable_id, entity_type, name, payload):
+            return {
+                "stable_id": stable_id, "route_key": stable_id,
+                "entity_type": entity_type, "canonical_label": name,
+                "safe_label": name, "spoiler_hidden": 0,
+                "payload": payload,
+            }
+
+        rows = [
+            row("dd2:vocation:1", "vocation", "Fighter", {}),
+            row("dd2:vocation:10", "vocation", "Warfarer", {}),
+            row("confirmed", "weapon", "Broadsword", {
+                "content_scope": "base_catalog", "vocation_mask": 2,
+                "combat": {"physical_attack": 100}, "weight_kg": 1.6,
+            }),
+            row("stub", "weapon", "Future Sword", {
+                "content_scope": "preloaded_end_catalog_unconfirmed",
+                "vocation_mask": 2, "combat": {"physical_attack": 999},
+            }),
+        ]
+        with patch(
+            "app.questlog_web.dd2_wiki._active_entity_rows",
+            return_value=({
+                "release_id": RELEASE_ID, "steam_build_id": 25290080,
+            }, rows),
+        ):
+            catalog = builder_catalog(reveal=True)
+
+        self.assertEqual(
+            [weapon["name"] for weapon in catalog["weapons"]],
+            ["Broadsword"],
+        )
+        self.assertEqual(
+            catalog["weapons"][0]["requirement_label"],
+            "Fighter, Warfarer",
+        )
+
     def test_npc_page_requires_a_player_facing_fact(self):
         self.assertFalse(_dd2_npc_page_has_public_facts({
             "description": "", "npc_schedules": [], "npc_shops": [],
@@ -1370,6 +1408,14 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("planner_role", builder)
         self.assertIn("ddb-journey", builder)
         self.assertIn("journey_token", builder)
+        self.assertIn("builder_journey_connection.html", builder)
+        self.assertIn("ddb-save-private", builder)
+        self.assertIn("ddb-save-public", builder)
+        self.assertIn("data-dd2-slot-detail", builder)
+        self.assertIn("requirement_label", builder)
+        self.assertIn("Enhanced to Rank", builder)
+        self.assertIn("Active damage source", builder)
+        self.assertIn("active_weapon_slot", builder)
         self.assertIn("ddb-loadout-vocation", builder)
         self.assertIn("ddb-gear-kind", builder)
         self.assertIn("ddb-gear-level", builder)
@@ -1383,6 +1429,8 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("What can proc", detail)
         self.assertIn("Known locations", detail)
         self.assertIn("Possible drops", detail)
+        self.assertIn("section.rows|slice:':8'", detail)
+        self.assertIn("Show {{ section.rows|length|add:'-8' }} more", detail)
         self.assertIn("Battle information is still being mapped", detail)
         self.assertIn("View fight details", index)
         self.assertIn("Explore location", index)
