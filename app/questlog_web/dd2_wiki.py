@@ -896,7 +896,15 @@ def builder_catalog(reveal=False):
             if defenses[0] is not None and defenses[1] is not None:
                 parts.append(f"{defenses[0]:,.0f} physical / {defenses[1]:,.0f} magick defense")
             if locations:
-                parts.append(locations[0] if len(locations) == 1 else f"{locations[0]} +{len(locations) - 1}")
+                additional_locations = len(locations) - 1
+                parts.append(
+                    locations[0]
+                    if not additional_locations
+                    else (
+                        f"{locations[0]} + {additional_locations} other "
+                        f"location{'s' if additional_locations != 1 else ''}"
+                    )
+                )
             presented.append({
                 **variant,
                 "label": " · ".join(parts) or f"Version {index}",

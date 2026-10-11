@@ -766,6 +766,43 @@ class DD2RetentionContractTests(SimpleTestCase):
                 })
         self.assertEqual(state["skills"], ["burst-one", "rearmament"])
 
+    def test_builder_boss_labels_explain_additional_locations(self):
+        row = {
+            "stable_id": "dd2:boss:cyclops-one",
+            "route_key": "cyclops-one",
+            "entity_type": "boss",
+            "canonical_label": "Cyclops",
+            "safe_label": "Cyclops",
+            "spoiler_hidden": 0,
+            "payload": {
+                "combat_modes": [{
+                    "mode": "normal",
+                    "vitality": {"hp": 40000},
+                    "combat_stats": {
+                        "defense": 57,
+                        "magick_defense": 57,
+                    },
+                }],
+                "locations": {"player_facing_areas": [
+                    {"name": "Headwater Cavern"},
+                    {"name": "Mt. Alles Tunnel"},
+                    {"name": "Rubbish Heap"},
+                ]},
+            },
+        }
+        with patch(
+            "app.questlog_web.dd2_wiki._active_entity_rows",
+            return_value=({
+                "release_id": RELEASE_ID, "steam_build_id": 25290080,
+            }, [row]),
+        ):
+            catalog = builder_catalog(reveal=True)
+
+        self.assertIn(
+            "Headwater Cavern + 2 other locations",
+            catalog["bosses"][0]["variants"][0]["label"],
+        )
+
     def test_builder_excludes_unconfirmed_runtime_equipment_stubs(self):
         def row(stable_id, entity_type, name, payload):
             return {
