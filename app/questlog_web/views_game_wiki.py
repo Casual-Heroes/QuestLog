@@ -434,7 +434,16 @@ def _dd2_enrich_detail_relationships(entity, relations):
     references = {row["stable_id"]: row for row in reference_rows}
     schedule_location_indexes = _dd2_schedule_location_indexes(reference_rows)
 
-    reward_rows = [row for row in relations if row.get("entity_type") == "quest_reward"]
+    reward_rows = []
+    seen_reward_ids = set()
+    for row in relations:
+        if row.get("entity_type") != "quest_reward":
+            continue
+        reward_id = row.get("stable_id") or row.get("route_key")
+        if reward_id in seen_reward_ids:
+            continue
+        seen_reward_ids.add(reward_id)
+        reward_rows.append(row)
     if entity.get("entity_type") == "quest_reward":
         reward_rows.insert(0, entity)
     for row in reward_rows:
@@ -480,7 +489,15 @@ def _dd2_enrich_detail_relationships(entity, relations):
             for key in ("label", "reward_quests", "reward_items", "reward_summary")
         })
     if entity.get("entity_type") == "quest":
-        entity["quest_rewards"] = reward_rows
+        unique_rewards = []
+        seen_reward_contents = set()
+        for row in reward_rows:
+            reward_contents = row.get("reward_summary")
+            if reward_contents in seen_reward_contents:
+                continue
+            seen_reward_contents.add(reward_contents)
+            unique_rewards.append(row)
+        entity["quest_rewards"] = unique_rewards
 
     if entity.get("entity_type") == "npc":
         schedules = []

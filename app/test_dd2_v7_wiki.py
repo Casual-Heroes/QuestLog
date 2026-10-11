@@ -29,6 +29,7 @@ from app.questlog_web.dd2_wiki import (
 from app.questlog_web.game_wiki import (
     entity_detail, project_entity, search_entities, stable_route_key,
 )
+from app.questlog_web.views_game_wiki import _dd2_enrich_detail_relationships
 
 
 AUTHORITY = Path(os.environ.get(
@@ -244,6 +245,35 @@ class DD2V7AuthorityTests(SimpleTestCase):
 
 
 class DD2WikiContractTests(SimpleTestCase):
+    def test_quest_rewards_are_deduplicated_by_identity_and_contents(self):
+        entity = {"entity_type": "quest"}
+        reward = {
+            "stable_id": "dd2:quest_reward:1",
+            "route_key": "reward-one",
+            "entity_type": "quest_reward",
+            "payload": {"quest_reward": {
+                "experience": {"integer_value": 220000},
+                "gold": {"integer_value": 35000},
+                "rift_crystals": {"integer_value": 3000},
+            }},
+        }
+        same_contents = {
+            **reward,
+            "stable_id": "dd2:quest_reward:2",
+            "route_key": "reward-two",
+        }
+
+        _dd2_enrich_detail_relationships(
+            entity,
+            [reward.copy(), reward.copy(), same_contents],
+        )
+
+        self.assertEqual(len(entity["quest_rewards"]), 1)
+        self.assertEqual(
+            entity["quest_rewards"][0]["reward_summary"],
+            "220,000 XP · 35,000 gold · 3,000 RC",
+        )
+
     def test_shop_inventory_partial_renders_outside_a_loop(self):
         rendered = get_template(
             "questlog_web/partials/dd2_shop_inventory.html"
