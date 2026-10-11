@@ -249,6 +249,11 @@ def _player_relation_sections(entity, relations):
     seen = set()
     for relation in relations:
         relation_type = str(relation.get("relation_type") or "")
+        if (
+            entity.get("entity_type") in {"item", "weapon", "armor", "ring"}
+            and relation_type == "acquired_from"
+        ):
+            continue
         # Some quest extraction relationships are intentionally broad. A wall
         # of dozens of names is not useful as a quest guide.
         if entity.get("entity_type") == "quest" and relation_type == "involves_npc":
@@ -272,6 +277,62 @@ def _player_relation_sections(entity, relations):
             relation["label"] = "View quest rewards"
         grouped.setdefault(title, []).append(relation)
     return [{"title": title, "rows": rows} for title, rows in grouped.items()]
+
+
+def _dd2_item_acquisition_routes(entity, relations):
+    """Turn acquisition records into concise directions for an item page."""
+    if entity.get("entity_type") not in {"item", "weapon", "armor", "ring"}:
+        return []
+    sources = [
+        row for row in relations
+        if row.get("relation_type") == "acquired_from"
+        and not row.get("is_concealed")
+    ]
+    if not sources:
+        return []
+    _release, merchants = _active_entity_rows(("merchant",))
+    merchant_names = {}
+    for merchant in merchants:
+        for mapping in (merchant.get("payload") or {}).get("facility_mappings") or []:
+            shop_id = mapping.get("shop_id")
+            if shop_id is not None:
+                merchant_names[str(shop_id)] = merchant.get("canonical_label")
+    routes = []
+    seen = set()
+    for source in sources:
+        method, method_label, detail = _dd2_acquisition_summary(
+            source.get("payload") or {},
+            source.get("relation_payload") or {},
+            merchant_names,
+        )
+        if method == "other":
+            continue
+        key = (method, detail.casefold())
+        if key in seen:
+            continue
+        seen.add(key)
+        routes.append({
+            "method": method,
+            "method_label": method_label,
+            "detail": detail,
+        })
+    grouped = {}
+    for route in routes:
+        group = grouped.setdefault(route["method"], {
+            "method": route["method"],
+            "method_label": route["method_label"],
+            "details": [],
+        })
+        group["details"].append(route["detail"])
+    result = []
+    for group in grouped.values():
+        details = group["details"]
+        result.append({
+            **group,
+            "details": details[:4],
+            "more_count": max(0, len(details) - 4),
+        })
+    return result
 
 
 def _dd2_location_page(entity, *, reveal_spoilers=False):
@@ -1129,7 +1190,13 @@ def _dd2_acquisition_summary(payload, edge, merchant_names):
         return "shop", "Merchant", detail
     if kind.startswith("enemy_drop"):
         enemy = _public_text(identity.get("display_name"))
-        detail = f"Dropped by {enemy}" if enemy else "Enemy drop"
+        detail = (
+            f"Dropped by {enemy}"
+            if enemy else
+            f"Dropped by enemies in {', '.join(areas)}"
+            if areas else
+            "Enemy drop"
+        )
         rate = edge_data.get("rate")
         quantity = int(edge_data.get("quantity") or 0)
         if rate is not None:
@@ -1465,6 +1532,9 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
     relation_sections = _player_relation_sections(entity, [
         row for rows in relation_groups.values() for row in rows
     ])
+    item_acquisition_routes = _dd2_item_acquisition_routes(
+        entity, [row for rows in relation_groups.values() for row in rows],
+    ) if adapter.game_id == GAME_ID else []
     location_page = (
         _dd2_location_page(entity, reveal_spoilers=reveal_requested(request))
         if adapter.game_id == GAME_ID else None
@@ -1559,6 +1629,7 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
         "entity": entity,
         "relation_groups": relation_groups,
         "relation_sections": relation_sections,
+        "item_acquisition_routes": item_acquisition_routes,
         "entity_type": entity_type,
         "location_page": location_page,
         "vocation_page": vocation_page,

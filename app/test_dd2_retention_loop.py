@@ -13,6 +13,7 @@ from app.questlog_web.game_wiki_player import apply_player_record_action
 from app.questlog_web.soulslike_games import public_game_label
 from app.questlog_web.views_game_wiki import (
     _dd2_acquisition_summary,
+    _dd2_item_acquisition_routes,
     _dd2_filter_groups, _dd2_filter_matches, _dd2_icon_candidates,
     _dd2_location_page, _dd2_quest_matches_type,
     _dd2_present_enhancement_steps,
@@ -22,6 +23,44 @@ from app.questlog_web.views_game_wiki import (
 
 
 class DD2RetentionContractTests(SimpleTestCase):
+    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    def test_item_acquisition_routes_are_player_facing_and_deduplicated(
+        self, active_rows,
+    ):
+        active_rows.return_value = ({"id": 1}, [])
+        sources = [
+            {
+                "relation_type": "acquired_from", "is_concealed": False,
+                "payload": {
+                    "kind": "gimmick_drop",
+                    "player_facing_areas": [{"name": "Vernworth"}],
+                },
+                "relation_payload": {"quantity": 1},
+            },
+            {
+                "relation_type": "acquired_from", "is_concealed": False,
+                "payload": {
+                    "kind": "gimmick_drop",
+                    "player_facing_areas": [{"name": "Vernworth"}],
+                },
+                "relation_payload": {"quantity": 1},
+            },
+            {
+                "relation_type": "acquired_from", "is_concealed": False,
+                "payload": {"kind": "unknown_internal_route"},
+                "relation_payload": {},
+            },
+        ]
+
+        routes = _dd2_item_acquisition_routes(
+            {"entity_type": "item"}, sources,
+        )
+
+        self.assertEqual(routes, [{
+            "method": "world_find", "method_label": "World find",
+            "details": ["Found in Vernworth"], "more_count": 0,
+        }])
+
     def test_internal_spatial_routes_return_players_to_locations(self):
         request = RequestFactory().get(
             "/soulslike/database/dragons-dogma-2/placement/example/",
