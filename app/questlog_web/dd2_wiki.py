@@ -281,9 +281,50 @@ def present_dd2_entity(value, reveal=False):
     if value.get("entity_type") == "merchant":
         merchant = dict(payload.get("merchant") or {})
         inventory = merchant.get("inventory") or payload.get("inventory") or []
-        merchant["inventory"] = inventory
+        presented_inventory = []
+        for stock in inventory:
+            stock = dict(stock)
+            initial_stock = stock.get("initial_stock")
+            restock_quantity = stock.get("restock_quantity")
+            restock_days = stock.get("restock_days")
+            if stock.get("unlimited_stock"):
+                stock["availability_label"] = "Unlimited"
+                stock["restock_label"] = "Always available"
+            else:
+                stock["availability_label"] = (
+                    f"Maximum {initial_stock}"
+                    if isinstance(initial_stock, int) else "Limited stock"
+                )
+                if (
+                    isinstance(restock_quantity, int) and restock_quantity > 0
+                    and isinstance(restock_days, int) and restock_days > 0
+                ):
+                    if restock_days == 1:
+                        stock["restock_label"] = (
+                            f"Up to {restock_quantity} return after "
+                            "1 in-game day"
+                        )
+                    else:
+                        stock["restock_label"] = (
+                            f"Up to {restock_quantity} return after "
+                            f"{restock_days} in-game days"
+                        )
+                else:
+                    stock["restock_label"] = "Does not regularly restock"
+            quest_id = stock.get("quest_id")
+            quest_label = _text(stock.get("quest_label"))
+            if quest_id == 11040:
+                stock["requirement_label"] = "Enter the Unmoored World"
+            elif quest_label:
+                stock["requirement_label"] = f"Complete {quest_label}"
+            elif stock.get("quest_ref"):
+                stock["requirement_label"] = "Story progress required"
+            else:
+                stock["requirement_label"] = "Available immediately"
+            presented_inventory.append(stock)
+        merchant["inventory"] = presented_inventory
         payload["merchant"] = merchant
-        payload["inventory"] = inventory
+        payload["inventory"] = presented_inventory
     value["payload"] = payload
     value["description"] = _text(payload.get("description"))
     value["kind"] = str(payload.get("kind") or value.get("entity_type") or "")

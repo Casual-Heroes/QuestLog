@@ -208,6 +208,40 @@ class DD2RetentionContractTests(SimpleTestCase):
             steps[0]["cost"]["currency_label"], "Wyrmslife Crystal",
         )
 
+    def test_merchant_stock_explains_unlocks_and_restocking(self):
+        merchant = present_dd2_entity({
+            "entity_type": "merchant", "canonical_label": "Awaran",
+            "payload": {"merchant": {"inventory": [{
+                "item_label": "Stalwart Sword", "initial_stock": 9,
+                "restock_quantity": 9, "restock_days": 1,
+                "unlimited_stock": False, "quest_id": 11040,
+                "quest_ref": "dd2:quest:11040", "quest_label": None,
+            }, {
+                "item_label": "Gimble Gyre", "initial_stock": 9,
+                "restock_quantity": 9, "restock_days": 2,
+                "unlimited_stock": False, "quest_id": 30170,
+                "quest_ref": "dd2:quest:30170",
+                "quest_label": {"en": "Put a Spring in Thy Step"},
+            }] }},
+        })["merchant"]["inventory"]
+
+        self.assertEqual(merchant[0]["availability_label"], "Maximum 9")
+        self.assertEqual(
+            merchant[0]["restock_label"],
+            "Up to 9 return after 1 in-game day",
+        )
+        self.assertEqual(
+            merchant[0]["requirement_label"], "Enter the Unmoored World",
+        )
+        self.assertEqual(
+            merchant[1]["restock_label"],
+            "Up to 9 return after 2 in-game days",
+        )
+        self.assertEqual(
+            merchant[1]["requirement_label"],
+            "Complete Put a Spring in Thy Step",
+        )
+
     def test_hiding_spoilers_clears_individual_reveals(self):
         request = RequestFactory().post(
             "/soulslike/database/dragons-dogma-2/spoilers/",
