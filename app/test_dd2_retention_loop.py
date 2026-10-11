@@ -400,6 +400,22 @@ class DD2RetentionContractTests(SimpleTestCase):
         ):
             self.assertNotIn(phrase, sources)
 
+    def test_database_breadcrumb_returns_to_dd2_game_hub(self):
+        template = (
+            Path(__file__).resolve().parent
+            / "questlog_web/templates/questlog_web/dd2_database_overview.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            '<a href="{{ game_home_url }}" class="hover:text-white">'
+            "Dragon's Dogma 2</a>",
+            template,
+        )
+        self.assertNotIn(
+            '<a href="{{ database_home_url }}" class="hover:text-white">'
+            "Dragon's Dogma 2</a>",
+            template,
+        )
+
     def test_design_covers_all_requested_deliverables(self):
         document = (
             Path(__file__).resolve().parent
