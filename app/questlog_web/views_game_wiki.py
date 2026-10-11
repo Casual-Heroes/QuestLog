@@ -1911,6 +1911,60 @@ def _dd2_enrich_enemy_entity(entity):
     return entity
 
 
+def _dd2_select_boss_variant(entity, boss_rows, requested_variant=""):
+    """Return one exact boss profile plus opaque player-facing choices."""
+    def display_number(value):
+        return f"{value:,.0f}" if isinstance(value, (int, float)) else "Unavailable"
+
+    label = str(
+        entity.get("label") or entity.get("canonical_label") or ""
+    ).strip().casefold()
+    variants = []
+    for row in boss_rows:
+        row_label = str(row.get("canonical_label") or "").strip().casefold()
+        if not label or row_label != label:
+            continue
+        presented = present_dd2_entity(dict(row), reveal=True)
+        fight = presented.get("enemy_page") or {}
+        variants.append((presented, fight))
+    if not variants:
+        return entity, entity.get("enemy_page") or {}
+    selected = next((
+        value for value in variants
+        if value[0].get("route_key") == requested_variant
+    ), None)
+    if selected is None:
+        selected = next((
+            value for value in variants
+            if value[0].get("route_key") == entity.get("route_key")
+        ), variants[0])
+    health_values = sorted({
+        int(fight["hp"]) for _presented, fight in variants
+        if isinstance(fight.get("hp"), (int, float))
+    })
+    selected_entity, selected_fight = selected
+    selected_fight = dict(selected_fight)
+    selected_fight.update({
+        "variant_count": len(variants),
+        "variant_options": [{
+            "id": presented.get("route_key"),
+            "label": (
+                f"Variant {index} · {display_number(fight.get('hp'))} HP · "
+                f"{display_number(fight.get('physical_defense'))} physical / "
+                f"{display_number(fight.get('magick_defense'))} magick defense"
+            ),
+            "selected": presented.get("route_key") == selected_entity.get("route_key"),
+        } for index, (presented, fight) in enumerate(variants, 1)],
+        "selected_variant_token": "",
+        "exact_variant_selected": True,
+        "health_min": health_values[0] if health_values else None,
+        "health_max": health_values[-1] if health_values else None,
+        "health_varies": len(health_values) > 1,
+    })
+    selected_entity["enemy_page"] = selected_fight
+    return selected_entity, selected_fight
+
+
 def _dd2_quest_matches_type(payload, value):
     quest_id = _safe_int(payload.get("quest_id"), 0, 0, 999999)
     title = str((payload.get("title") or {}).get("en") or payload.get("description") or "")
@@ -3166,7 +3220,15 @@ def dd2_builder(request):
 
 def _render_dd2_matchup_page(request, release, enemy, entity_type):
     """Render fight preparation at the canonical boss or monster URL."""
-    _dd2_enrich_enemy_entity(enemy)
+    canonical_route_key = enemy.get("route_key")
+    if entity_type == "boss":
+        _boss_release, boss_rows = _active_entity_rows(("boss",))
+        enemy, fight = _dd2_select_boss_variant(
+            enemy, boss_rows, str(request.GET.get("variant") or "")[:191],
+        )
+    else:
+        _dd2_enrich_enemy_entity(enemy)
+        fight = enemy.get("enemy_page") or {}
     if entity_type == "enemy" and (enemy.get("payload") or {}).get("family_id"):
         requested_variant = str(request.GET.get("variant") or "")[:191]
         if requested_variant:
@@ -3174,7 +3236,8 @@ def _render_dd2_matchup_page(request, release, enemy, entity_type):
                 enemy["payload"], requested_variant,
             )
             enemy["enemy_page"] = _dd2_enemy_page(selected_payload)
-    _remember_recent_record(request, GAME_ID, enemy["route_key"])
+            fight = enemy["enemy_page"]
+    _remember_recent_record(request, GAME_ID, canonical_route_key)
     saved_builds = _dd2_saved_builds(request)
     requested_build_id = _safe_int(
         request.GET.get("build"), 0, 1, 2 ** 63 - 1,
@@ -3184,7 +3247,6 @@ def _render_dd2_matchup_page(request, release, enemy, entity_type):
         if requested_build_id in {int(row["id"]) for row in saved_builds}
         else None
     )
-    fight = enemy.get("enemy_page") or {}
     best_damage = list(fight.get("weaknesses") or [])
     resistant_damage = list(fight.get("resistances") or [])
     statuses = list(fight.get("comparable_statuses") or [])

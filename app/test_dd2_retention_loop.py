@@ -23,6 +23,7 @@ from app.questlog_web.views_game_wiki import (
     _dd2_enrich_shop,
     _dd2_schedule_location, _dd2_schedule_location_indexes,
     _dd2_boss_for_enemy, _dd2_monster_only_rows,
+    _dd2_select_boss_variant,
     _dd2_collapse_named_encounters, _dd2_merge_enemy_pages,
     _dd2_collapse_public_catalog_entries,
     _dd2_enemy_category, _dd2_enemy_has_public_facts,
@@ -35,6 +36,50 @@ from app.questlog_web.views_game_wiki import (
 
 
 class DD2RetentionContractTests(SimpleTestCase):
+    def test_boss_variants_filter_to_the_exact_boss_profile(self):
+        def boss(route, hp, defense, location):
+            return {
+                "stable_id": f"dd2:boss:{route}",
+                "entity_type": "boss",
+                "canonical_label": "Cyclops",
+                "safe_label": "Cyclops",
+                "route_key": route,
+                "spoiler_hidden": 0,
+                "payload": {
+                    "combat_modes": [{
+                        "mode": "normal",
+                        "vitality": {"hp": hp},
+                        "combat_stats": {
+                            "defense": defense,
+                            "magick_defense": defense,
+                        },
+                    }],
+                    "locations": {"player_facing_areas": [
+                        {"name": location},
+                    ]},
+                },
+            }
+
+        rows = [
+            boss("cyclops-one", 40000, 57, "Headwater Cavern"),
+            boss("cyclops-two", 120000, 500, "Mt. Alles Tunnel"),
+            boss("ogre-one", 30000, 70, "Riverside Cavern")
+            | {"canonical_label": "Ogre", "safe_label": "Ogre"},
+        ]
+
+        selected, fight = _dd2_select_boss_variant(
+            rows[0], rows, "cyclops-two",
+        )
+
+        self.assertEqual(selected["route_key"], "cyclops-two")
+        self.assertEqual(fight["hp"], 120000)
+        self.assertEqual(fight["physical_defense"], 500)
+        self.assertEqual(fight["locations"], ["Mt. Alles Tunnel"])
+        self.assertEqual(len(fight["variant_options"]), 2)
+        self.assertEqual(fight["health_min"], 40000)
+        self.assertEqual(fight["health_max"], 120000)
+        self.assertTrue(fight["exact_variant_selected"])
+
     def test_boss_identities_are_excluded_from_monsters(self):
         boss = {
             "stable_id": "dd2:boss:barbatos", "entity_type": "boss",
