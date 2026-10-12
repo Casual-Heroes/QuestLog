@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -35,9 +36,60 @@ from app.questlog_web.views_game_wiki import (
     game_wiki_home, game_wiki_player_action,
     game_wiki_spoiler_preference,
 )
+from app.questlog_web.views_soulslike import (
+    _dd2_session_boss_rows, _session_boss_rows,
+)
 
 
 class DD2RetentionContractTests(SimpleTestCase):
+    def test_dd2_journey_uses_one_authority_boss_family_per_name(self):
+        db = MagicMock()
+        db.execute.return_value.mappings.return_value.all.return_value = [{
+            "canonical_label": "Cyclops",
+            "payload_json": json.dumps({
+                "content_catalogs": ["base"],
+                "locations": {"player_facing_areas": [{
+                    "name": "Headwater Cavern",
+                }]},
+            }),
+        }, {
+            "canonical_label": "Cyclops",
+            "payload_json": json.dumps({
+                "content_catalogs": ["base"],
+                "locations": {"player_facing_areas": [{
+                    "name": "Mt. Alles Tunnel",
+                }]},
+            }),
+        }, {
+            "canonical_label": "Medusa",
+            "payload_json": json.dumps({
+                "content_catalogs": ["base"],
+                "locations": {"player_facing_areas": [{
+                    "name": "Caliginous Depths",
+                }]},
+            }),
+        }]
+
+        rows = _dd2_session_boss_rows(db)
+
+        self.assertEqual([row[1] for row in rows], ["Cyclops", "Medusa"])
+        self.assertEqual(rows[0][2], "Multiple locations (2)")
+        self.assertEqual(rows[1][2], "Caliginous Depths")
+        self.assertTrue(rows[0][0].startswith("dd2:boss-family:"))
+        self.assertEqual(
+            _session_boss_rows(db, "dragons_dogma_2", "vanilla"), rows,
+        )
+
+    def test_dd2_journey_browser_never_falls_through_to_elden_ring_bosses(self):
+        template = (
+            Path(__file__).resolve().parent
+            / "questlog_web/templates/questlog_web/sl_run_detail.html"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("if (GAME === 'dragons_dogma_2')", template)
+        self.assertIn("session/'+TOKEN+'/seed-bosses/", template)
+        self.assertIn("Dragon's Dogma 2", template)
+
     def test_boss_variants_filter_to_the_exact_boss_profile(self):
         def boss(route, variant_id, hp, defense, location):
             return {

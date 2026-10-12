@@ -480,7 +480,79 @@ def _recent_defeated_bosses(bosses, limit=3):
     ), reverse=True)
     return defeated[:max(0, int(limit or 0))]
 
+
+def _dd2_session_boss_rows(db):
+    """Return one Journey encounter per public DD2 boss family."""
+    rows = db.execute(text("""
+        SELECT e.canonical_label, e.payload_json
+        FROM sl_wiki_releases r
+        JOIN sl_wiki_entities e ON e.release_row_id=r.id
+        WHERE r.game_id='dragons_dogma_2' AND r.status='active'
+          AND e.entity_type='boss' AND e.is_public=1
+        ORDER BY e.canonical_label, e.stable_id
+    """)).mappings().all()
+    families = {}
+    for row in rows:
+        name = str(row.get('canonical_label') or '').strip()
+        if not name:
+            continue
+        try:
+            payload = json.loads(row.get('payload_json') or '{}')
+        except (TypeError, ValueError, json.JSONDecodeError):
+            payload = {}
+        family = families.setdefault(name.casefold(), {
+            'name': name, 'locations': set(), 'catalogs': set(),
+        })
+        location_data = payload.get('locations') or {}
+        areas = (
+            location_data
+            if isinstance(location_data, list)
+            else location_data.get('player_facing_areas') or []
+        )
+        for area in areas:
+            location = (
+                str(area.get('name') or '').strip()
+                if isinstance(area, dict) else ''
+            )
+            if location:
+                family['locations'].add(location)
+        family['catalogs'].update(
+            str(value).strip().casefold()
+            for value in (payload.get('content_catalogs') or [])
+            if str(value).strip()
+        )
+
+    result = []
+    for family in sorted(families.values(), key=lambda row: row['name'].casefold()):
+        locations = sorted(family['locations'], key=str.casefold)
+        if len(locations) == 1:
+            location = locations[0]
+        elif locations:
+            location = f"Multiple locations ({len(locations)})"
+        else:
+            location = 'No mapped location'
+        catalogs = family['catalogs']
+        has_base = not catalogs or 'base' in catalogs
+        has_expansion = any(value != 'base' for value in catalogs)
+        if has_base and has_expansion:
+            region = 'Base game + Dark Arisen'
+        elif has_expansion:
+            region = 'Dark Arisen'
+        else:
+            region = 'Base game'
+        digest = hashlib.sha256(
+            family['name'].casefold().encode('utf-8')
+        ).hexdigest()[:24]
+        result.append((
+            f'dd2:boss-family:{digest}', family['name'], location,
+            region, 'boss',
+        ))
+    return result
+
+
 def _session_boss_rows(db, game, game_mode):
+    if game == 'dragons_dogma_2':
+        return _dd2_session_boss_rows(db)
     if game == 'nrftw':
         from .nrftw_releases import nrftw_boss_registry
         return [

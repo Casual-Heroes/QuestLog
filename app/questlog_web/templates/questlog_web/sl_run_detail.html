@@ -109,7 +109,7 @@
   {% if web_user %}
   <div class="mb-3 flex justify-end">
     <button type="button"
-            data-context-post-game="{% if game == 'err' or game_mode == 'err' %}Elden Ring Reforged{% elif game == 'elden_ring' %}Elden Ring{% elif game == 'nrftw' %}No Rest for the Wicked{% elif game == 'mortal_shell_2' %}Mortal Shell II{% elif game == 'crimson_desert' %}Crimson Desert{% elif game == 'remnant_2' %}Remnant II{% else %}Game{% endif %}"
+            data-context-post-game="{% if game == 'err' or game_mode == 'err' %}Elden Ring Reforged{% elif game == 'elden_ring' %}Elden Ring{% elif game == 'nrftw' %}No Rest for the Wicked{% elif game == 'mortal_shell_2' %}Mortal Shell II{% elif game == 'crimson_desert' %}Crimson Desert{% elif game == 'remnant_2' %}Remnant II{% elif game == 'dragons_dogma_2' %}Dragon's Dogma 2{% else %}Game{% endif %}"
             data-context-post-url="{{ request.get_full_path }}"
             class="rounded-lg border border-indigo-800/70 bg-indigo-950/50 px-3 py-2 text-xs font-black text-indigo-200 transition hover:border-indigo-500 hover:text-white">
       <i class="fas fa-share-nodes mr-1" aria-hidden="true"></i>Post journey update
@@ -149,7 +149,7 @@
         <span id="run-title-name" class="min-w-0 break-words">{{ build_name }}</span>
       </h1>
       <p class="text-xs text-gray-500 mt-0.5">
-        {% if game == 'err' or game_mode == 'err' %}Elden Ring Reforged{% elif game == 'elden_ring' %}Elden Ring{% elif game == 'nrftw' %}No Rest for the Wicked{% elif game == 'mortal_shell_2' %}Mortal Shell II{% elif game == 'crimson_desert' %}Crimson Desert{% elif game == 'remnant_2' %}Remnant II{% else %}Game{% endif %}
+        {% if game == 'err' or game_mode == 'err' %}Elden Ring Reforged{% elif game == 'elden_ring' %}Elden Ring{% elif game == 'nrftw' %}No Rest for the Wicked{% elif game == 'mortal_shell_2' %}Mortal Shell II{% elif game == 'crimson_desert' %}Crimson Desert{% elif game == 'remnant_2' %}Remnant II{% elif game == 'dragons_dogma_2' %}Dragon's Dogma 2{% else %}Game{% endif %}
         <span id="run-journey-cycle" class="ml-2 font-bold text-amber-300">New Game</span>
         {% if is_hardcore %}<span class="ml-2 text-red-500 font-bold text-[10px] uppercase">Hardcore</span>{% endif %}
         {% if is_active %}<span class="ml-2 text-green-400 font-semibold"><span class="inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse mr-1"></span>Active</span>{% else %}<span class="ml-2 text-gray-600">Completed</span>{% endif %}
@@ -1180,6 +1180,15 @@ function loadStatus() {
           bossData[b.key] = b.defeated;
           bossDeathCountsByKey[b.key] = b.deaths || 0;
         });
+        if (GAME === 'dragons_dogma_2') {
+          allBosses = {};
+          (d.bosses||[]).forEach(function(b){
+            var region = b.region || 'Dragon\'s Dogma 2';
+            if (!allBosses[region]) allBosses[region] = [];
+            allBosses[region].push(b);
+          });
+          renderBossTabs();
+        }
         renderBossTab(activeBossTab);
         updateFocusedBossDeathCount();
       }
@@ -1361,6 +1370,14 @@ function resumeSession(){
 
 // ── Boss registry ─────────────────────────────────────────────────────────────
 function loadBossRegistry() {
+  if (GAME === 'dragons_dogma_2') {
+    if (IS_ACTIVE) {
+      fetch('/api/soulslike/session/'+TOKEN+'/seed-bosses/',{
+        method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':getCsrf()},
+      }).then(function(){ loadStatus(); }).catch(function(){});
+    }
+    return;
+  }
   var bossGame = GAME === 'nrftw' ? 'nrftw' : (GAME === 'mortal_shell_2' ? 'mortal_shell_2' : (GAME === 'crimson_desert' ? 'crimson_desert' : 'elden_ring'));
   var bossMode = GAME === 'nrftw' ? 'early_access' : ((GAME === 'mortal_shell_2' || GAME === 'crimson_desert') ? 'retail' : ((GAME === 'err') ? 'err' : (GAME_MODE || 'vanilla')));
   fetch('/api/soulslike/bosses/?game='+bossGame+'&mode='+bossMode)
