@@ -1612,7 +1612,6 @@ class DD2RetentionContractTests(SimpleTestCase):
         search = (root / "dd2_database_search.html").read_text(encoding="utf-8")
         index = (root / "dd2_database_index.html").read_text(encoding="utf-8")
         builder = (root / "dd2_builder_shared.html").read_text(encoding="utf-8")
-        compare = (root / "dd2_equipment_compare.html").read_text(encoding="utf-8")
         spoiler_control = (
             root / "partials/dd2_spoiler_control.html"
         ).read_text(encoding="utf-8")
@@ -1749,8 +1748,9 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Base price", shop_inventory)
         self.assertIn("stock.item_url", shop_inventory)
         self.assertIn("stock.restock_label", shop_inventory)
-        self.assertNotIn("Only useful fields are shown", compare)
-        self.assertIn("comparison_sections", compare)
+        self.assertFalse((root / "dd2_equipment_compare.html").exists())
+        self.assertIn("new URL(location.href).searchParams.get('tool')", builder)
+        self.assertIn("requestedTool==='compare_weapons'?'compare':'closed'", builder)
         self.assertIn("Show quest outcomes", spoiler_control)
         self.assertIn("Hide quest outcomes", spoiler_control)
         self.assertIn("gdb-spoiler-reveal", spoiler_control)
@@ -2052,8 +2052,7 @@ class DD2RetentionContractTests(SimpleTestCase):
         sources = "\n".join((root / name).read_text(encoding="utf-8") for name in (
             "dd2_database_overview.html", "dd2_database_index.html",
             "dd2_database_search.html", "dd2_wiki_detail.html",
-            "dd2_builder_shared.html",
-            "dd2_equipment_compare.html", "dd2_matchup.html",
+            "dd2_builder_shared.html", "dd2_matchup.html",
         )).lower()
         for phrase in (
             "build-pinned", "stable relations", "base_catalog",

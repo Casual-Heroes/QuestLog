@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, patch
 
 from django.template.loader import get_template
 from django.test import SimpleTestCase
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 
 from app.management.commands.ensure_game_wiki import DDL, UPGRADES
 from app.questlog_web.dd2_import import (
@@ -803,10 +803,8 @@ class DD2WikiContractTests(SimpleTestCase):
             }),
             "/soulslike/database/dragons-dogma-2/search/",
         )
-        self.assertEqual(
-            reverse("questlog_web_dd2_compare"),
-            "/soulslike/database/dragons-dogma-2/compare/",
-        )
+        with self.assertRaises(NoReverseMatch):
+            reverse("questlog_web_dd2_compare")
         for template in (
             "questlog_web/game_wiki_home.html",
             "questlog_web/dd2_game_hub.html",
@@ -825,7 +823,6 @@ class DD2WikiContractTests(SimpleTestCase):
             "questlog_web/dd2_builder_v7.html",
             "questlog_web/dd2_builder_integrated.html",
             "questlog_web/dd2_builder_shared.html",
-            "questlog_web/dd2_equipment_compare.html",
             "questlog_web/dd2_matchup.html",
             "questlog_web/partials/dd2_game_landing.html",
         ):
