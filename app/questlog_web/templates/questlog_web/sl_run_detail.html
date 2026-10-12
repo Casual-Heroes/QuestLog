@@ -1408,11 +1408,19 @@ function renderBossTabs() {
   var regions = Object.keys(allBosses);
   if (!regions.length) return;
   var tabBar = document.getElementById('boss-tab-bar');
-  tabBar.innerHTML = regions.map(function(r){
-    return '<button class="boss-tab" data-region="'+esc(r)+'" data-csp-click="switchBossTab(this)">'+esc(r)+'</button>';
+  var tabRegions = regions.slice();
+  if (GAME === 'dragons_dogma_2') tabRegions.unshift('__all__');
+  tabBar.innerHTML = tabRegions.map(function(r){
+    var count = r === '__all__'
+      ? regions.reduce(function(total, region){ return total + allBosses[region].length; }, 0)
+      : (allBosses[r] || []).length;
+    var label = r === '__all__' ? 'All bosses' : r;
+    if (GAME === 'dragons_dogma_2') label += ' ('+count+')';
+    return '<button class="boss-tab" data-region="'+esc(r)+'" data-csp-click="switchBossTab(this)">'+esc(label)+'</button>';
   }).join('');
-  var first = tabBar.querySelector('.boss-tab');
-  if (first) { first.classList.add('active'); activeBossTab = first.dataset.region; }
+  var selected = tabBar.querySelector('.boss-tab[data-region="'+activeBossTab+'"]');
+  if (!selected) selected = tabBar.querySelector('.boss-tab');
+  if (selected) { selected.classList.add('active'); activeBossTab = selected.dataset.region; }
   renderBossTab(activeBossTab);
 }
 

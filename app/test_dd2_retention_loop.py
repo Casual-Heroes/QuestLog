@@ -90,6 +90,19 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("session/'+TOKEN+'/seed-bosses/", template)
         self.assertIn("Dragon's Dogma 2", template)
 
+    def test_dd2_journey_opens_with_all_bosses_and_shows_catalog_counts(self):
+        template = (
+            Path(__file__).resolve().parent
+            / "questlog_web/templates/questlog_web/sl_run_detail.html"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn(
+            "if (GAME === 'dragons_dogma_2') tabRegions.unshift('__all__')",
+            template,
+        )
+        self.assertIn("var label = r === '__all__' ? 'All bosses' : r", template)
+        self.assertIn("label += ' ('+count+')'", template)
+
     def test_boss_variants_filter_to_the_exact_boss_profile(self):
         def boss(route, variant_id, hp, defense, location):
             return {
