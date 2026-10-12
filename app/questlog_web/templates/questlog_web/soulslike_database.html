@@ -23,6 +23,7 @@
 .gdb-shell[data-game="nrftw"] { --gdb-accent-rgb:244,63,94; --gdb-accent:#f43f5e; --gdb-accent-text:#fda4af; --gdb-button-text:#fff1f2; }
 .gdb-shell[data-game="mortal_shell_2"] { --gdb-accent-rgb:239,68,68; --gdb-accent:#ef4444; --gdb-accent-text:#fca5a5; --gdb-button-text:#fff1f2; }
 .gdb-shell[data-game="remnant_2"] { --gdb-accent-rgb:185,28,28; --gdb-accent:#b91c1c; --gdb-accent-text:#fecaca; --gdb-button-text:#fff7f7; }
+.gdb-shell[data-game="dragons_dogma_2"] { --gdb-accent-rgb:217,170,74; --gdb-accent:#d9aa4a; --gdb-accent-text:#f4d786; --gdb-button-text:#171208; }
 .gdb-shell :where(.text-neutral-200,.text-neutral-300) { color:var(--ql-text-primary) !important; }
 .gdb-shell .text-neutral-400 { color:var(--ql-text-secondary) !important; }
 .gdb-shell .text-neutral-500 { color:var(--ql-text-metadata) !important; }
@@ -694,6 +695,11 @@
   }[category];
 
   async function loadPayload() {
+    if (game === 'dragons_dogma_2') {
+      const response = await fetch('/api/soulslike/dragons-dogma-2/builder/catalog/', {headers:{Accept:'application/json'}});
+      if (!response.ok) throw new Error("The current Dragon's Dogma 2 dataset could not be loaded.");
+      return response.json();
+    }
     if (game === 'nrftw') {
       const url = category === 'bosses'
         ? '/api/soulslike/bosses/?game=nrftw'
@@ -729,6 +735,20 @@
       rows = (payload.categories || []).flatMap(group => (group.binding_runes || []).map(item => ({...item, rune_category:group.category, great_rune:group.great_rune, cost_pieces:group.cost_pieces, max_forges:group.max_forges})));
     }
     return rows.map(item => {
+      if (game === 'dragons_dogma_2' && category === 'weapons') {
+        const combat = item.combat || {};
+        return {
+          ...item,
+          type:item.requirement_label || 'Weapon',
+          filterType:item.requirement_label || 'Weapon',
+          damage:{phy:combat.physical_attack || 0,mag:combat.magick_attack || 0},
+          knockdown:Number(combat.knockdown_power || 0),
+          metricDamage:Number(combat.physical_attack || 0) + Number(combat.magick_attack || 0),
+          metricWeight:Number(item.weight_kg || 0),
+          searchText:[item.name,item.description,item.requirement_label,(item.allowed_vocations || []).join(' ')].join(' '),
+          verified:true,
+        };
+      }
       if (game === 'nrftw') {
         if (category === 'weapons') return {...item, type:label(item.weapon_class), filterType:label(item.weapon_class), searchText:[item.name,item.weapon_class,item.damage_school,item.description].join(' '), metricWeight:Number(item.weight || 0), requirements:Object.fromEntries((item.requirements || []).map(row => [row.attribute,row.value])), verified:true};
         if (category === 'armor') return {...item, type:label(item.slot), filterType:label(item.slot), searchText:[item.name,item.slot,item.armor_class,item.description].join(' '), verified:true};
@@ -829,6 +849,11 @@
 
   function columns() {
     const detailed = view === 'full';
+    if (game === 'dragons_dogma_2' && category === 'weapons') {
+      return detailed
+        ? ['Weapon','Vocations','Physical attack','Magick attack','Knockdown','Enhancement','Weight']
+        : ['Weapon','Vocations','Attack','Enhancement','Weight'];
+    }
     if (game === 'nrftw') {
       if (category === 'weapons') return detailed ? ['Weapon','Class','Damage school','Requirements','Weight','Drop / crafting','Default runes'] : ['Weapon','Class','Damage school','Requirements','Weight'];
       if (category === 'armor') return detailed ? ['Armor','Slot','Armor class','Drop level','Crafting'] : ['Armor','Slot','Armor class','Drop level'];
@@ -906,6 +931,28 @@
 
   function cells(item) {
     const detailed = view === 'full';
+    if (game === 'dragons_dogma_2' && category === 'weapons') {
+      const detail = `<a href="${weaponDetailUrl(item)}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>${fullDetails([
+        ['Description',item.description],
+        ['Catalog ID',item.game_item_id],
+      ])}`;
+      const vocation = escapeHtml(item.requirement_label || 'Any vocation');
+      const enhancement = item.enhancement_profile_id
+        ? '<strong class="text-emerald-300">Up to +4</strong><span class="mt-1 block text-[10px] text-neutral-400">Vermundian, Battahli, Elven, Dwarven, and Wyrmfire options</span>'
+        : '<span class="text-neutral-500">No enhancement profile</span>';
+      if (!detailed) {
+        return [detail,vocation,escapeHtml(damageText(item.damage)),enhancement,number(item.weight_kg)];
+      }
+      return [
+        detail,
+        vocation,
+        number(item.combat?.physical_attack),
+        number(item.combat?.magick_attack),
+        number(item.combat?.knockdown_power),
+        enhancement,
+        number(item.weight_kg),
+      ];
+    }
     if (game === 'nrftw') {
       const crafting = item.crafting || {};
       if (category === 'weapons') {

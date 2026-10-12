@@ -1130,6 +1130,12 @@ def game_wiki_home(request, game_slug):
     adapter = wiki_adapter_for_slug(game_slug)
     if not adapter:
         raise Http404("Game database not found")
+    if (
+        adapter.game_id == GAME_ID
+        and str(request.GET.get("category") or "").casefold() == "weapons"
+    ):
+        from .soulslike_database_release import soulslike_database
+        return soulslike_database(request, game_slug="dragons-dogma-2")
     release = active_release(adapter.game_id)
     section_counts = {}
     if release:
@@ -1156,6 +1162,14 @@ def game_wiki_home(request, game_slug):
             entity_type,
             (entity_type.replace("_", " ").title(), "Browse game records.", "fa-book"),
         )
+        section_url = reverse("questlog_web_wiki_entity_index", kwargs={
+            "game_slug": game_slug, "entity_type": entity_type,
+        })
+        if adapter.game_id == GAME_ID and entity_type == "weapon":
+            section_url = (
+                f"{reverse('questlog_web_database_dragons_dogma_2')}"
+                "?category=weapons&view=detailed"
+            )
         sections.append({
             "key": entity_type,
             "label": label,
@@ -1163,9 +1177,7 @@ def game_wiki_home(request, game_slug):
             "icon": icon,
             "count": section_counts.get(entity_type, 0),
             "available": section_counts.get(entity_type, 0) > 0,
-            "url": reverse("questlog_web_wiki_entity_index", kwargs={
-                "game_slug": game_slug, "entity_type": entity_type,
-            }),
+            "url": section_url,
         })
     section_map = {section["key"]: section for section in sections}
     context = {
@@ -1181,8 +1193,15 @@ def game_wiki_home(request, game_slug):
             "questlog_web_wiki_search", kwargs={"game_slug": game_slug},
         ),
         "compare_url": (
-            f"{reverse('questlog_web_soulslike_builder')}"
-            f"?game={adapter.game_id}&tool=compare_weapons"
+            (
+                f"{reverse('questlog_web_database_dragons_dogma_2')}"
+                "?category=weapons&view=detailed"
+            )
+            if adapter.game_id == GAME_ID
+            else (
+                f"{reverse('questlog_web_soulslike_builder')}"
+                f"?game={adapter.game_id}&tool=compare_weapons"
+            )
         ),
         "acquisition_url": reverse(
             "questlog_web_wiki_entity_index", kwargs={
@@ -2643,6 +2662,11 @@ def game_wiki_entity_index(request, game_slug, entity_type):
     adapter = wiki_adapter_for_slug(game_slug)
     if not adapter:
         raise Http404("Game database not found")
+    if adapter.game_id == GAME_ID and entity_type == "weapon":
+        from .soulslike_database_release import soulslike_database
+        return soulslike_database(
+            request, game_slug="dragons-dogma-2", forced_category="weapons",
+        )
     if adapter.game_id == GAME_ID and entity_type == "loading_tip":
         return redirect(
             "questlog_web_wiki_entity_index",
@@ -2752,6 +2776,11 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
     )
     if not entity:
         raise Http404("Database entry not found")
+    if adapter.game_id == GAME_ID and entity_type == "weapon":
+        from .soulslike_database_release import soulslike_weapon_detail
+        return soulslike_weapon_detail(
+            request, entity.get("label") or "", game_id=GAME_ID,
+        )
     if adapter.game_id == GAME_ID and entity_type in {"enemy", "boss"}:
         if entity_type == "enemy":
             boss_record = _dd2_boss_for_enemy(entity)

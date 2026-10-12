@@ -3336,6 +3336,7 @@ _SOULSLIKE_DATABASE_SLUGS = {
     'no-rest-for-the-wicked': 'nrftw',
     'mortal-shell-2': 'mortal_shell_2',
     'remnant-2': 'remnant_2',
+    'dragons-dogma-2': 'dragons_dogma_2',
 }
 
 _SOULSLIKE_DATABASE_PATHS = {
@@ -3842,7 +3843,7 @@ def _soulslike_database_patch_history(game):
 
 @ensure_csrf_cookie
 @add_web_user_context
-def soulslike_database(request, game_slug=None):
+def soulslike_database(request, game_slug=None, forced_category=None):
     """Shared entry point for every supported SoulsLike data catalog."""
     game = str(
         _SOULSLIKE_DATABASE_SLUGS.get(str(game_slug or '').casefold())
@@ -3857,7 +3858,40 @@ def soulslike_database(request, game_slug=None):
     if game == 'crimson_desert':
         return redirect('questlog_web_database_crimson_desert')
     if game == 'dragons_dogma_2':
-        return redirect('questlog_web_database_dragons_dogma_2')
+        category = str(forced_category or request.GET.get('category') or 'overview')[:32]
+        if category != 'weapons':
+            return redirect('questlog_web_database_dragons_dogma_2')
+        from .dd2_wiki import builder_catalog
+        catalog = builder_catalog(reveal=True) or {}
+        database_base_url = _SOULSLIKE_DATABASE_PATHS[game]
+        return render(request, 'questlog_web/soulslike_database.html', {
+            'web_user': request.web_user,
+            'active_page': 'soulslike_database',
+            'database_game': game,
+            'database_game_label': "Dragon's Dogma 2",
+            'database_category': 'weapons',
+            'database_categories': (
+                {'key': 'overview', 'label': 'Overview', 'href': database_base_url},
+                {'key': 'weapons', 'label': 'Weapons', 'href': f'{database_base_url}?category=weapons'},
+            ),
+            'database_sections': (),
+            'database_build_token': '',
+            'database_game_options': _SOULSLIKE_DATABASE_GAME_OPTIONS,
+            'database_home_url': '/soulslike/dragons-dogma-2/',
+            'database_builder_url': '/soulslike/builder/?game=dragons_dogma_2',
+            'database_snapshot_ready': bool(catalog),
+            'database_uses_regulation': False,
+            'database_base_url': database_base_url,
+            'database_category_prefix': f'{database_base_url}?category=',
+            'database_summary': (
+                'Compare weapon attacks, knockdown power, vocation restrictions, '
+                'weight, and enhancement availability from the active game data.'
+            ),
+            'database_patch_history': (),
+            'regulation_version': catalog.get('steam_build_id') or 'Current',
+            'database_version_label': 'Game build',
+            'regulation_sha256': '',
+        })
     if game not in {'elden_ring', 'err', 'nrftw', 'mortal_shell_2', 'remnant_2'}:
         game = 'elden_ring'
     database_base_url = (
@@ -4240,13 +4274,99 @@ def soulslike_database(request, game_slug=None):
 
 @ensure_csrf_cookie
 @add_web_user_context
-def soulslike_weapon_detail(request, weapon_name):
+def soulslike_weapon_detail(request, weapon_name, game_id=None):
     """Version-pinned weapon detail and deterministic AR comparison page."""
-    game = str(request.GET.get('game') or 'elden_ring')[:32]
-    if game not in {'elden_ring', 'err'}:
-        game = 'elden_ring'
     if not weapon_name or len(weapon_name) > 160:
         raise Http404('Weapon not found')
+    game = str(game_id or request.GET.get('game') or 'elden_ring')[:32]
+    if game == 'dragons_dogma_2':
+        from .dd2_wiki import builder_catalog
+        catalog = builder_catalog(reveal=True) or {}
+        canonical_name = next(
+            (
+                row.get('name') for row in catalog.get('weapons', ())
+                if _builder_name_key(row.get('name')) == _builder_name_key(weapon_name)
+            ),
+            None,
+        )
+        weapon = next(
+            (row for row in catalog.get('weapons', ()) if row.get('name') == canonical_name),
+            None,
+        )
+        if not weapon:
+            raise Http404('Weapon not found')
+        profile = next(
+            (
+                row for row in catalog.get('enhancements', ())
+                if row.get('id') == weapon.get('enhancement_profile_id')
+            ),
+            {},
+        )
+        style_labels = {
+            str(row.get('id')): row.get('name')
+            for row in catalog.get('enhancement_styles', ())
+        }
+        combat = weapon.get('combat') or {}
+        rows = [{
+            'affinity_label': 'Base weapon',
+            'upgrade_level': 0,
+            'physical_attack': combat.get('physical_attack', 0),
+            'magick_attack': combat.get('magick_attack', 0),
+            'knockdown_power': combat.get('knockdown_power', 0),
+            'weight': weapon.get('weight_kg') or 0,
+            'requirement_label': weapon.get('requirement_label') or 'Any vocation',
+            'step_changes': [],
+        }]
+        for step in sorted(
+            profile.get('steps') or (),
+            key=lambda row: (int(row.get('rank') or 0), str(row.get('style_name') or '')),
+        ):
+            deltas = step.get('stat_deltas') or {}
+            style_id = str(step.get('style_id') or '')
+            rows.append({
+                'affinity_label': (
+                    step.get('style_name') or style_labels.get(style_id)
+                    or style_id.replace('_', ' ').title() or 'Enhancement'
+                ),
+                'upgrade_level': int(step.get('rank') or 0),
+                'physical_attack': deltas.get('physical_attack', 0),
+                'magick_attack': deltas.get('magick_attack', 0),
+                'knockdown_power': deltas.get('knockdown_power', 0),
+                'weight': weapon.get('weight_kg') or 0,
+                'requirement_label': weapon.get('requirement_label') or 'Any vocation',
+                'step_changes': [
+                    {'label': label, 'value': value}
+                    for label, value in (
+                        ('Physical attack', deltas.get('physical_attack')),
+                        ('Magick attack', deltas.get('magick_attack')),
+                        ('Knockdown power', deltas.get('knockdown_power')),
+                    ) if value not in (None, 0)
+                ],
+            })
+        return render(request, 'questlog_web/soulslike_weapon_detail.html', {
+            'web_user': request.web_user,
+            'active_page': 'soulslike_database',
+            'database_game': game,
+            'database_game_options': _SOULSLIKE_DATABASE_GAME_OPTIONS,
+            'database_game_label': "Dragon's Dogma 2",
+            'database_base_url': _SOULSLIKE_DATABASE_PATHS[game],
+            'weapon_name': canonical_name,
+            'weapon_is_fixed': True,
+            'weapon_upgrade_level': 0,
+            'weapon_upgrade_levels': (),
+            'weapon_max_upgrade': 4 if profile else 0,
+            'weapon_upgrade_material': 'Enhancement styles',
+            'weapon_acquisition': (),
+            'affinity_rows': rows,
+            'calculator_stats': {},
+            'database_build_token': '',
+            'regulation_version': catalog.get('steam_build_id') or 'Current',
+            'regulation_sha256': '',
+            'dd2_weapon_detail': True,
+            'dd2_weapon_description': weapon.get('description') or '',
+        })
+    if game not in {'elden_ring', 'err'}:
+        game = 'elden_ring'
     regulation = (
         _err_builder_regulation()
         if game == 'err' else _vanilla_builder_regulation()

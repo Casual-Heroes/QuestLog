@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from django.template.loader import get_template
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase
 from django.urls import NoReverseMatch, reverse
 
 from app.management.commands.ensure_game_wiki import DDL, UPGRADES
@@ -31,6 +31,9 @@ from app.questlog_web.game_wiki import (
     entity_detail, project_entity, search_entities, stable_route_key,
 )
 from app.questlog_web.views_game_wiki import _dd2_enrich_detail_relationships
+from app.questlog_web.soulslike_database_release import (
+    soulslike_database, soulslike_weapon_detail,
+)
 
 
 AUTHORITY = Path(os.environ.get(
@@ -60,6 +63,75 @@ class DD2V7AuthorityTests(SimpleTestCase):
     def require_authority(self):
         if not self.authority:
             self.skipTest("DD2 V7 R6 authority artifact is not mounted")
+
+    def test_dd2_weapon_catalog_uses_shared_database_template(self):
+        request = RequestFactory().get(
+            "/soulslike/database/dragons-dogma-2/",
+            {"category": "weapons", "view": "detailed"},
+        )
+        request.web_user = None
+        catalog = {"steam_build_id": 25290080, "weapons": [{"name": "Test Bow"}]}
+        view = soulslike_database.__wrapped__.__wrapped__
+        with patch(
+            "app.questlog_web.dd2_wiki.builder_catalog", return_value=catalog,
+        ), patch(
+            "app.questlog_web.soulslike_database_release.render",
+        ) as render:
+            view(request, game_slug="dragons-dogma-2")
+        template = render.call_args.args[1]
+        context = render.call_args.args[2]
+        self.assertEqual(template, "questlog_web/soulslike_database.html")
+        self.assertEqual(context["database_game"], "dragons_dogma_2")
+        self.assertEqual(context["database_category"], "weapons")
+
+    def test_dd2_weapon_detail_uses_shared_detail_template_and_real_fields(self):
+        request = RequestFactory().get(
+            "/soulslike/database/weapons/Test%20Bow/",
+            {"game": "dragons_dogma_2"},
+        )
+        request.web_user = None
+        catalog = {
+            "steam_build_id": 25290080,
+            "weapons": [{
+                "id": "dd2:item:1", "name": "Test Bow",
+                "description": "A test weapon.", "weight_kg": 2.5,
+                "requirement_label": "Archer, Warfarer",
+                "enhancement_profile_id": "dd2:enhancement:weapon:1",
+                "combat": {
+                    "physical_attack": 100, "magick_attack": 20,
+                    "knockdown_power": 30,
+                },
+            }],
+            "enhancements": [{
+                "id": "dd2:enhancement:weapon:1",
+                "steps": [{
+                    "rank": 1, "style_id": "battahli",
+                    "style_name": "Battahli",
+                    "stat_deltas": {
+                        "physical_attack": 12, "magick_attack": 4,
+                        "knockdown_power": 2,
+                    },
+                }],
+            }],
+            "enhancement_styles": [],
+        }
+        view = soulslike_weapon_detail.__wrapped__.__wrapped__
+        with patch(
+            "app.questlog_web.dd2_wiki.builder_catalog", return_value=catalog,
+        ), patch(
+            "app.questlog_web.soulslike_database_release.render",
+        ) as render:
+            view(request, "Test Bow")
+        template = render.call_args.args[1]
+        context = render.call_args.args[2]
+        self.assertEqual(template, "questlog_web/soulslike_weapon_detail.html")
+        self.assertTrue(context["dd2_weapon_detail"])
+        self.assertEqual(context["affinity_rows"][0]["physical_attack"], 100)
+        self.assertEqual(context["affinity_rows"][1]["physical_attack"], 12)
+        self.assertEqual(
+            context["affinity_rows"][1]["requirement_label"],
+            "Archer, Warfarer",
+        )
 
     def test_release_identity_and_manifest_are_pinned(self):
         self.require_authority()
