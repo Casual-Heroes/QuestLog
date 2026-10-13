@@ -6,6 +6,7 @@ import json
 import time
 import secrets
 import logging
+import queue as _queue
 import re
 import html
 import hashlib
@@ -13,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 
-from django.http import JsonResponse, HttpResponse
+from django.http import JsonResponse, HttpResponse, StreamingHttpResponse
 from django.middleware.csrf import CsrfViewMiddleware
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
@@ -21,6 +22,7 @@ from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
 
 from app.db import get_db_session
+from app.trusted_client_ip import trusted_client_ip
 from sqlalchemy import bindparam, text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -7841,7 +7843,28 @@ import threading as _threading
 # In-memory registry of active SSE subscribers per session token
 # { token: [queue, queue, ...] }
 _SSE_SUBSCRIBERS = {}
+_SSE_CLIENT_COUNTS = {}
+_SSE_QUEUE_CLIENTS = {}
 _SSE_LOCK = _threading.Lock()
+_SSE_MAX_PER_TOKEN = 20
+_SSE_MAX_PER_CLIENT = 10
+_SSE_MAX_TOTAL = 200
+
+
+def _remove_sse_subscriber_locked(token, subscriber):
+    """Remove a subscriber and its accounting while _SSE_LOCK is held."""
+    subscribers = _SSE_SUBSCRIBERS.get(token, [])
+    if subscriber in subscribers:
+        subscribers.remove(subscriber)
+    client_ip = _SSE_QUEUE_CLIENTS.pop(subscriber, None)
+    if client_ip is not None:
+        remaining = _SSE_CLIENT_COUNTS.get(client_ip, 0) - 1
+        if remaining > 0:
+            _SSE_CLIENT_COUNTS[client_ip] = remaining
+        else:
+            _SSE_CLIENT_COUNTS.pop(client_ip, None)
+    if not subscribers:
+        _SSE_SUBSCRIBERS.pop(token, None)
 
 
 def sse_publish(token, data):
@@ -7856,10 +7879,14 @@ def sse_publish(token, data):
         for q in queues:
             try:
                 q.put_nowait(data)
+            except _queue.Full:
+                # A slow but connected client must remain counted against all
+                # connection limits. Drop this update rather than its quota.
+                continue
             except Exception:
                 dead.append(q)
         for q in dead:
-            queues.remove(q)
+            _remove_sse_subscriber_locked(token, q)
 
 
 @csrf_exempt
@@ -7870,22 +7897,43 @@ def api_sl_stream(request, token):
     Server-Sent Events stream. Browser connects once, server pushes updates instantly.
     Public read-only feed for shared run pages and browser-source overlays.
     """
-    import queue as _queue
+    # Reject fabricated tokens before allocating queues or registry keys. The
+    # token itself remains the capability so cookie-less OBS overlays work.
+    with get_db_session() as db:
+        exists = db.execute(text(
+            "SELECT 1 FROM sl_collection_sessions "
+            "WHERE session_token=:token LIMIT 1"
+        ), {'token': token}).scalar()
+    if not exists:
+        return JsonResponse({'error': 'Session not found'}, status=404)
 
+    client_ip = trusted_client_ip(request, default='unknown') or 'unknown'
     q = _queue.Queue(maxsize=50)
 
     with _SSE_LOCK:
-        if token not in _SSE_SUBSCRIBERS:
-            _SSE_SUBSCRIBERS[token] = []
-        # Cap at 20 concurrent SSE connections per session token (prevents memory exhaustion)
-        if len(_SSE_SUBSCRIBERS[token]) >= 20:
+        token_subscribers = _SSE_SUBSCRIBERS.get(token, [])
+        total_subscribers = sum(
+            len(queues) for queues in _SSE_SUBSCRIBERS.values()
+        )
+        if len(token_subscribers) >= _SSE_MAX_PER_TOKEN:
             return JsonResponse({'error': 'Too many concurrent stream connections'}, status=429)
-        _SSE_SUBSCRIBERS[token].append(q)
+        if _SSE_CLIENT_COUNTS.get(client_ip, 0) >= _SSE_MAX_PER_CLIENT:
+            return JsonResponse({'error': 'Too many concurrent stream connections'}, status=429)
+        if total_subscribers >= _SSE_MAX_TOTAL:
+            return JsonResponse({'error': 'Stream capacity reached'}, status=503)
+        if token not in _SSE_SUBSCRIBERS:
+            _SSE_SUBSCRIBERS[token] = token_subscribers
+        token_subscribers.append(q)
+        _SSE_QUEUE_CLIENTS[q] = client_ip
+        _SSE_CLIENT_COUNTS[client_ip] = (
+            _SSE_CLIENT_COUNTS.get(client_ip, 0) + 1
+        )
 
     def event_stream():
-        # Send initial ping so browser knows it's connected
-        yield 'event: connected\ndata: {"ok":true}\n\n'
         try:
+            # Keep the first yield inside the protected lifecycle so an
+            # immediate disconnect still releases subscriber accounting.
+            yield 'event: connected\ndata: {"ok":true}\n\n'
             while True:
                 try:
                     data = q.get(timeout=25)  # 25s timeout = keep-alive ping
@@ -7897,11 +7945,9 @@ def api_sl_stream(request, token):
             pass
         finally:
             with _SSE_LOCK:
-                subs = _SSE_SUBSCRIBERS.get(token, [])
-                if q in subs:
-                    subs.remove(q)
+                _remove_sse_subscriber_locked(token, q)
 
-    response = HttpResponse(event_stream(), content_type='text/event-stream')
+    response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
     response['Cache-Control']     = 'no-cache'
     response['X-Accel-Buffering'] = 'no'   # disable nginx buffering
     response['Access-Control-Allow-Origin'] = '*'

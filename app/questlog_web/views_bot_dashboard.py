@@ -59,6 +59,64 @@ from .lfg_delivery import store_webhook_secret, validate_community_webhook_url
 
 logger = logging.getLogger(__name__)
 
+_DISCORD_ADMIN_SESSION_MAX_AGE = 5 * 60
+
+
+def _fresh_discord_admin_guild(request, guild_id):
+    """Return a recently provider-verified Admin/Manage Guild grant."""
+    discord_user = request.session.get('discord_user') or {}
+    if not discord_user:
+        return None, 'unauthenticated'
+
+    now = int(time.time())
+    refreshed_at = safe_int(
+        request.session.get('discord_admin_guilds_refreshed_at'), 0,
+    )
+    admin_guilds = request.session.get('discord_admin_guilds', [])
+    if now - refreshed_at > _DISCORD_ADMIN_SESSION_MAX_AGE:
+        access_token = discord_user.get('access_token')
+        if not access_token:
+            return None, 'unavailable'
+        try:
+            from app.views import get_discord_guilds
+            provider_guilds = get_discord_guilds(access_token)
+        except Exception as exc:
+            logger.warning(
+                'Discord live-alert permission refresh failed for guild %s: %s',
+                guild_id, type(exc).__name__,
+            )
+            return None, 'unavailable'
+
+        admin_guilds = [
+            {
+                'id': guild.get('id'),
+                'name': guild.get('name'),
+                'icon': guild.get('icon'),
+                'owner': bool(guild.get('owner')),
+                'permissions': guild.get('permissions', 0),
+            }
+            for guild in provider_guilds
+            if (
+                guild.get('owner')
+                or (safe_int(guild.get('permissions'), 0) & 0x8)
+                or (safe_int(guild.get('permissions'), 0) & 0x20)
+            )
+        ]
+        request.session['discord_admin_guilds'] = admin_guilds
+        request.session['discord_admin_guilds_refreshed_at'] = now
+        request.session.modified = True
+
+    guild = next(
+        (g for g in admin_guilds if str(g.get('id')) == str(guild_id)),
+        None,
+    )
+    permissions = safe_int(guild.get('permissions'), 0) if guild else 0
+    if not guild or not (
+        guild.get('owner') or (permissions & 0x8) or (permissions & 0x20)
+    ):
+        return None, 'forbidden'
+    return guild, None
+
 # Custom emoji format: <:name:id> or <a:name:id> (animated)
 _CUSTOM_EMOJI_RE = _re.compile(r'^<a?:[A-Za-z0-9_]{1,32}:\d{15,22}>$')
 
@@ -6063,22 +6121,19 @@ def discord_guild_live_alerts(request, guild_id):
         from django.shortcuts import redirect
         return redirect('discord_login')
 
-    admin_guilds = request.session.get('discord_admin_guilds', [])
-    guild = next((g for g in admin_guilds if str(g.get('id')) == str(guild_id)), None)
+    guild, denial = _fresh_discord_admin_guild(request, guild_id)
     if not guild:
-        _msgs.error(request, "You don't have admin access to this server.")
-        from django.shortcuts import redirect
-        return redirect('questlog_dashboard')
-
-    permissions = int(guild.get('permissions', 0))
-    is_admin = (permissions & 0x8) == 0x8 or (permissions & 0x20) == 0x20
-    if not is_admin:
-        _msgs.error(request, "You need Admin or Manage Server permission.")
+        _msgs.error(request, (
+            "Discord could not verify your server access. Please try again."
+            if denial == 'unavailable'
+            else "You don't have admin access to this server."
+        ))
         from django.shortcuts import redirect
         return redirect('questlog_dashboard')
 
     from app.views import get_member_guilds
     discord_user = request.session.get('discord_user', {})
+    admin_guilds = request.session.get('discord_admin_guilds', [])
 
     ctx = {
         'discord_user': discord_user,
@@ -6160,15 +6215,10 @@ def api_discord_guild_streamer_subs(request, guild_id):
     POST - add a new streamer subscription
     Must be called by an admin of the guild.
     """
-    if not request.session.get('discord_user'):
-        return JsonResponse({'error': 'Forbidden'}, status=403)
-    admin_guilds = request.session.get('discord_admin_guilds', [])
-    guild = next((g for g in admin_guilds if str(g.get('id')) == str(guild_id)), None)
+    guild, denial = _fresh_discord_admin_guild(request, guild_id)
     if not guild:
-        return JsonResponse({'error': 'Forbidden'}, status=403)
-    permissions = int(guild.get('permissions', 0))
-    if not ((permissions & 0x8) == 0x8 or (permissions & 0x20) == 0x20):
-        return JsonResponse({'error': 'Forbidden'}, status=403)
+        status = 503 if denial == 'unavailable' else 403
+        return JsonResponse({'error': 'Forbidden'}, status=status)
 
     guild_id_int = safe_int(guild_id, 0)
     if not guild_id_int:
@@ -6256,15 +6306,10 @@ def api_discord_guild_streamer_sub_detail(request, guild_id, sub_id):
     PATCH  - update channel/message/active state for a Discord streamer sub
     DELETE - remove a Discord streamer subscription
     """
-    if not request.session.get('discord_user'):
-        return JsonResponse({'error': 'Forbidden'}, status=403)
-    admin_guilds = request.session.get('discord_admin_guilds', [])
-    guild = next((g for g in admin_guilds if str(g.get('id')) == str(guild_id)), None)
+    guild, denial = _fresh_discord_admin_guild(request, guild_id)
     if not guild:
-        return JsonResponse({'error': 'Forbidden'}, status=403)
-    permissions = int(guild.get('permissions', 0))
-    if not ((permissions & 0x8) == 0x8 or (permissions & 0x20) == 0x20):
-        return JsonResponse({'error': 'Forbidden'}, status=403)
+        status = 503 if denial == 'unavailable' else 403
+        return JsonResponse({'error': 'Forbidden'}, status=status)
 
     guild_id_int = safe_int(guild_id, 0)
     if not guild_id_int:

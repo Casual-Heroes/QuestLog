@@ -8,6 +8,8 @@ import logging
 import bcrypt
 import pyotp
 
+from django.contrib import auth
+from django.contrib.auth.models import User as DjangoUser
 from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
@@ -95,7 +97,12 @@ def totp_verify(request):
             if not rec:
                 # 2FA record disappeared - allow through
                 _complete_2fa_login(request, pending_user_id, db)
-                return redirect(request.session.pop('web_2fa_pending_next', ''))
+                next_url = request.session.pop('web_2fa_pending_next', '')
+                request.session.pop('web_2fa_pending_user_id', None)
+                request.session.pop('web_2fa_pending_is_admin', None)
+                request.session.pop('web_2fa_pending_method', None)
+                request.session.modified = True
+                return redirect(next_url)
 
             verified = False
 
@@ -115,6 +122,7 @@ def totp_verify(request):
                 # Clear pending keys
                 request.session.pop('web_2fa_pending_user_id', None)
                 request.session.pop('web_2fa_pending_is_admin', None)
+                request.session.pop('web_2fa_pending_method', None)
                 request.session.modified = True
                 return redirect(next_url)
             else:
@@ -133,6 +141,17 @@ def _complete_2fa_login(request, user_id, db):
     user = db.query(WebUser).filter_by(id=user_id).first()
     if not user:
         return
+    try:
+        django_user = DjangoUser.objects.get(username=user.username)
+        auth.login(
+            request,
+            django_user,
+            backend='django.contrib.auth.backends.ModelBackend',
+        )
+    except DjangoUser.DoesNotExist:
+        # Legacy WebUser-only accounts retain their existing custom-session
+        # behavior; normal password and SSO accounts restore Django auth too.
+        pass
     request.session['web_user_id']       = user.id
     request.session['web_user_name']     = user.username
     request.session['web_user_avatar']   = user.avatar_url or ''

@@ -164,13 +164,51 @@ def _get_gamebot_config(engine, instance_name: str) -> dict | None:
         return None
 
 
-# Discord's guilds.cached_members is refreshed by WardenBot's guild_sync_cog every
-# 30 minutes (cogs/guild_sync_cog.py), NOT continuously - a 5-minute window (the
-# value fluxer_guild_required uses for a different, more-frequently-synced cache)
-# denied legitimate managers most of the time here. 35 min gives a few minutes of
-# slack past the sync interval; a role change takes up to ~30 min to take effect
-# either direction (grant or revoke) - same lag as the underlying sync itself.
-_MANAGER_ROLE_CACHE_MAX_AGE = 35 * 60
+class _ManagerRoleVerificationUnavailable(RuntimeError):
+    pass
+
+
+def _live_manager_role_ids(platform, guild_id, user_id):
+    """Fetch current member roles from the provider; never use stale grants."""
+    if platform == 'discord':
+        token = os.getenv('DISCORD_BOT_TOKEN', '').strip()
+        url = f'https://discord.com/api/v10/guilds/{guild_id}/members/{user_id}'
+    else:
+        from django.conf import settings as _settings
+        token = str(getattr(_settings, 'FLUXER_BOT_TOKEN', '') or '').strip()
+        base = str(getattr(_settings, 'FLUXER_API_BASE', 'https://api.fluxer.app')).rstrip('/')
+        version = str(getattr(_settings, 'FLUXER_API_VERSION', '1')).strip('/')
+        url = f'{base}/v{version}/guilds/{guild_id}/members/{user_id}'
+
+    if not token:
+        raise _ManagerRoleVerificationUnavailable(
+            f'{platform} bot credential is unavailable'
+        )
+    try:
+        response = _requests.get(
+            url,
+            headers={'Authorization': f'Bot {token}'},
+            timeout=5,
+            allow_redirects=False,
+        )
+    except _requests.RequestException as exc:
+        raise _ManagerRoleVerificationUnavailable(
+            f'{platform} member verification failed'
+        ) from exc
+
+    if response.status_code == 404:
+        return set()
+    if response.status_code != 200:
+        raise _ManagerRoleVerificationUnavailable(
+            f'{platform} member verification returned {response.status_code}'
+        )
+    try:
+        payload = response.json()
+        return {str(role) for role in (payload.get('roles') or [])}
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise _ManagerRoleVerificationUnavailable(
+            f'{platform} member verification returned invalid data'
+        ) from exc
 
 
 def _web_user_manages_instance(web_user, instance_name: str) -> bool:
@@ -194,36 +232,27 @@ def _web_user_manages_instance(web_user, instance_name: str) -> bool:
     if not cfg:
         return False
 
-    # Discord side - role membership lives in guilds.cached_members (a JSON array of
-    # {id, username, roles}, synced by WardenBot's Gateway cache), NOT a per-member
-    # roles column on guild_members - that column doesn't exist on this table.
+    verification_unavailable = False
+
+    # Discord side - verify membership live with the bot credential. Cached guild
+    # snapshots are useful for display, but cannot safely authorize AMP/RCON.
     discord_role_id = cfg.get('discord_manager_role_id')
     discord_guild_id = cfg.get('discord_guild_id')
     user_discord_id = str(getattr(web_user, 'discord_id', None) or '')
     if discord_role_id and discord_guild_id and user_discord_id:
         try:
-            with get_db_session() as db:
-                row = db.execute(
-                    sa_text("SELECT cached_members, updated_at FROM guilds WHERE guild_id=:g LIMIT 1"),
-                    {'g': int(discord_guild_id)}
-                ).fetchone()
-            if row and row[0]:
-                cache_age = int(time.time()) - int(row[1] or 0)
-                if cache_age <= _MANAGER_ROLE_CACHE_MAX_AGE:
-                    members = json.loads(row[0])
-                    user_data = next((m for m in members if str(m.get('id')) == user_discord_id), None)
-                    if user_data:
-                        user_roles = {str(r) for r in user_data.get('roles', [])}
-                        allowed = {r.strip() for r in str(discord_role_id).split(',') if r.strip()}
-                        if allowed & user_roles:
-                            return True
-                else:
-                    logger.warning(
-                        'MANAGER ROLE CACHE STALE: guild=%s age=%ss - denying role-based access',
-                        discord_guild_id, cache_age,
-                    )
-        except (json.JSONDecodeError, TypeError, ValueError) as e:
-            logger.warning('_web_user_manages_instance discord check %s: %s', instance_name, e)
+            user_roles = _live_manager_role_ids(
+                'discord', discord_guild_id, user_discord_id,
+            )
+            allowed = {r.strip() for r in str(discord_role_id).split(',') if r.strip()}
+            if allowed & user_roles:
+                return True
+        except _ManagerRoleVerificationUnavailable as exc:
+            verification_unavailable = True
+            logger.warning(
+                '_web_user_manages_instance discord verification unavailable for %s: %s',
+                instance_name, exc,
+            )
 
     # Fluxer side
     fluxer_role_id = cfg.get('fluxer_manager_role_id')
@@ -231,25 +260,23 @@ def _web_user_manages_instance(web_user, instance_name: str) -> bool:
     user_fluxer_id = str(getattr(web_user, 'fluxer_id', None) or '')
     if fluxer_role_id and fluxer_guild_id and user_fluxer_id:
         try:
-            with get_db_session() as db:
-                s = db.query(WebFluxerGuildSettings).filter_by(guild_id=fluxer_guild_id).first()
-            if s and s.cached_members:
-                cache_age = int(time.time()) - int(s.updated_at or 0)
-                if cache_age <= _MANAGER_ROLE_CACHE_MAX_AGE:
-                    members = json.loads(s.cached_members)
-                    user_data = next((m for m in members if str(m.get('id')) == user_fluxer_id), None)
-                    if user_data:
-                        user_roles = {str(r) for r in user_data.get('roles', [])}
-                        allowed = {r.strip() for r in str(fluxer_role_id).split(',') if r.strip()}
-                        if allowed & user_roles:
-                            return True
-                else:
-                    logger.warning(
-                        'MANAGER ROLE CACHE STALE: guild=%s age=%ss - denying role-based access',
-                        fluxer_guild_id, cache_age,
-                    )
-        except (json.JSONDecodeError, TypeError, ValueError) as e:
-            logger.warning('_web_user_manages_instance fluxer check %s: %s', instance_name, e)
+            user_roles = _live_manager_role_ids(
+                'fluxer', fluxer_guild_id, user_fluxer_id,
+            )
+            allowed = {r.strip() for r in str(fluxer_role_id).split(',') if r.strip()}
+            if allowed & user_roles:
+                return True
+        except _ManagerRoleVerificationUnavailable as exc:
+            verification_unavailable = True
+            logger.warning(
+                '_web_user_manages_instance fluxer verification unavailable for %s: %s',
+                instance_name, exc,
+            )
+
+    if verification_unavailable:
+        raise _ManagerRoleVerificationUnavailable(
+            'Current manager-role membership could not be verified'
+        )
 
     return False
 
@@ -280,7 +307,16 @@ def web_admin_or_instance_manager_required(view_func):
             except (json.JSONDecodeError, TypeError, AttributeError):
                 instance_name = ''
 
-        if not instance_name or not _web_user_manages_instance(web_user, instance_name):
+        try:
+            manages_instance = bool(
+                instance_name
+                and _web_user_manages_instance(web_user, instance_name)
+            )
+        except _ManagerRoleVerificationUnavailable:
+            return JsonResponse({
+                'error': 'Manager-role verification is temporarily unavailable'
+            }, status=503)
+        if not manages_instance:
             logger.warning(
                 'QUEST CONTROL ACCESS DENIED: user=%s instance=%r - not admin, not manager of this instance',
                 getattr(web_user, 'username', '?'), instance_name,
@@ -4403,7 +4439,17 @@ def admin_quest_control(request):
         # Mod: only show instances they currently hold the configured Manager role
         # for - same live check the API endpoints enforce, so what's visible here
         # always matches what they're actually allowed to act on.
-        bots = [b for b in bots if _web_user_manages_instance(request.web_user, b['instance_name'])]
+        try:
+            bots = [
+                b for b in bots
+                if _web_user_manages_instance(
+                    request.web_user, b['instance_name'],
+                )
+            ]
+        except _ManagerRoleVerificationUnavailable:
+            return JsonResponse({
+                'error': 'Manager-role verification is temporarily unavailable'
+            }, status=503)
         unconfigured_bots = []  # claiming a new instance is an admin-only action
 
     context = {

@@ -3119,7 +3119,12 @@ from .discord_auth import (
 import secrets
 
 
-def _restore_linked_questlog_identity(request, discord_id):
+def _restore_linked_questlog_identity(
+    request,
+    discord_id,
+    *,
+    next_url='/dashboard/',
+):
     """Keep QuestLog and Discord dashboard identities in one safe session.
 
     An already authenticated QuestLog account always wins. Otherwise, a
@@ -3148,8 +3153,15 @@ def _restore_linked_questlog_identity(request, discord_id):
             db.expunge(web_user)
 
         from .questlog_web.views_auth import _sso_login
-        _sso_login(request, web_user)
+        login_result = _sso_login(
+            request,
+            web_user,
+            next_url=next_url,
+            method='discord_dashboard',
+        )
         request.session.modified = True
+        if login_result == '2fa_pending':
+            return '2fa_pending'
         logger.info(
             "Restored linked QuestLog identity %s during Discord dashboard login",
             web_user.id,
@@ -3264,10 +3276,20 @@ def discord_callback(request):
         # identity is active, restore only an account explicitly linked to the
         # proven Discord ID. Dashboard OAuth must not create a shadow Django
         # account or merge accounts merely because their emails match.
+        dashboard_next = request.session.get('discord_login_next', '/dashboard/')
+        if not is_safe_redirect(dashboard_next):
+            dashboard_next = '/dashboard/'
         questlog_identity = _restore_linked_questlog_identity(
             request,
             discord_user['id'],
+            next_url=dashboard_next,
         )
+
+        if questlog_identity == '2fa_pending':
+            messages.info(request, "Enter your QuestLog verification code to finish signing in.")
+            request.session.modified = True
+            request.session.save()
+            return redirect('questlog_web_2fa_verify')
 
         messages.success(request, f"Welcome, {discord_user.get('global_name', discord_user['username'])}!")
         if questlog_identity == 'restored':

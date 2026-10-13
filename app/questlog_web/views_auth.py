@@ -18,6 +18,8 @@ from django.contrib import messages, auth
 from django_ratelimit.decorators import ratelimit
 from django.contrib.auth import authenticate, login as django_login, logout as django_logout
 from django.contrib.auth.models import User as DjangoUser
+from django.contrib.sessions.models import Session
+from django.utils import timezone
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -1810,7 +1812,18 @@ def discord_sso_callback(request):
                 _finalize_discord_connection(
                     existing.id, discord_id, 'discord_sso_existing'
                 )
-            _sso_login(request, existing)
+            login_next = (
+                (safe_redirect_url(next_url) or '/discover/')
+                if effective_approval
+                else '/account-protection/'
+            )
+            if _sso_login(
+                request,
+                existing,
+                next_url=login_next,
+                method='discord_sso',
+            ) == '2fa_pending':
+                return redirect('questlog_web_2fa_verify')
             if not effective_approval:
                 messages.error(request, "This Discord account does not meet QuestLog's account protection requirements.")
                 return redirect('questlog_web_discord_protection')
@@ -1837,7 +1850,13 @@ def discord_sso_callback(request):
                     _finalize_discord_connection(
                         email_match.id, discord_id, 'discord_sso_email_match'
                     )
-                _sso_login(request, email_match)
+                if _sso_login(
+                    request,
+                    email_match,
+                    next_url=safe_redirect_url(next_url) or '/discover/',
+                    method='discord_sso',
+                ) == '2fa_pending':
+                    return redirect('questlog_web_2fa_verify')
                 if not effective_approval:
                     messages.error(request, "This Discord account does not meet QuestLog's account protection requirements.")
                     return redirect('questlog_web_discord_protection')
@@ -1890,7 +1909,13 @@ def discord_sso_callback(request):
             _finalize_discord_connection(
                 user.id, discord_id, 'discord_sso_new_account'
             )
-        _sso_login(request, user)
+        if _sso_login(
+            request,
+            user,
+            next_url=safe_redirect_url(next_url) or '/discover/',
+            method='discord_sso',
+        ) == '2fa_pending':
+            return redirect('questlog_web_2fa_verify')
 
     _log_new_member(
         username=user.username,
@@ -2019,15 +2044,18 @@ def fluxer_sso_callback(request):
         # 1. Existing account linked to this Fluxer ID - just log in
         existing = db.query(WebUser).filter_by(fluxer_id=fluxer_id).first()
         if existing:
-            _sso_login(request, existing)
+            if _sso_login(
+                request,
+                existing,
+                next_url=safe_redirect_url(next_url) or '/discover/',
+                method='fluxer_sso',
+            ) == '2fa_pending':
+                return redirect('questlog_web_2fa_verify')
             messages.success(request, f"Welcome back, {existing.display_name or existing.username}!")
             return redirect(safe_redirect_url(next_url) or '/discover/')
 
         # 2. Email matches existing account - merge
-        fluxer_email_verified = (
-            fluxer_data.get('verified') is True
-            or fluxer_data.get('email_verified') is True
-        )
+        fluxer_email_verified = _fluxer_email_verified(fluxer_data)
         if fluxer_email and fluxer_email_verified:
             email_match = _find_web_user_by_verified_email(db, fluxer_email)
             if email_match:
@@ -2037,7 +2065,13 @@ def fluxer_sso_callback(request):
                 if avatar_url and not email_match.avatar_url:
                     email_match.avatar_url = avatar_url
                 db.commit()
-                _sso_login(request, email_match)
+                if _sso_login(
+                    request,
+                    email_match,
+                    next_url=safe_redirect_url(next_url) or '/discover/',
+                    method='fluxer_sso',
+                ) == '2fa_pending':
+                    return redirect('questlog_web_2fa_verify')
                 messages.success(request, f"Welcome back, {email_match.display_name or email_match.username}! Your Fluxer account has been linked.")
                 return redirect(safe_redirect_url(next_url) or '/discover/')
 
@@ -2065,7 +2099,7 @@ def fluxer_sso_callback(request):
             username=django_user.username,
             display_name=fluxer_username or django_user.username,
             email=fluxer_email or '',
-            email_verified=True,
+            email_verified=bool(fluxer_email and fluxer_email_verified),
             fluxer_id=fluxer_id,
             fluxer_username=fluxer_username,
             avatar_url=avatar_url,
@@ -2078,7 +2112,13 @@ def fluxer_sso_callback(request):
         db.refresh(user)
         ensure_member_joined_post(db, user, created_at=now)
         db.commit()
-        _sso_login(request, user)
+        if _sso_login(
+            request,
+            user,
+            next_url=safe_redirect_url(next_url) or '/discover/',
+            method='fluxer_sso',
+        ) == '2fa_pending':
+            return redirect('questlog_web_2fa_verify')
 
     _record_registration_event(
         request, 'registration_succeeded', funnel_intent,
@@ -2092,7 +2132,7 @@ def fluxer_sso_callback(request):
         event='fluxer_joined',
         method='Fluxer SSO',
         user_id=user.id,
-        email_verified=True,
+        email_verified=bool(user.email_verified),
         remote_ip=_get_remote_ip(request),
     )
 
@@ -2112,6 +2152,14 @@ def _unique_username(db, base):
     return f"{base[:20]}{int(time.time())}"
 
 
+def _fluxer_email_verified(userinfo):
+    """Accept only an explicit boolean provider assertion."""
+    return (
+        userinfo.get('verified') is True
+        or userinfo.get('email_verified') is True
+    )
+
+
 def _find_web_user_by_verified_email(db, email):
     """Return one unambiguous WebUser for a provider-verified Django email.
 
@@ -2124,11 +2172,35 @@ def _find_web_user_by_verified_email(db, email):
     )
     if len(usernames) != 1:
         return None
-    return db.query(WebUser).filter_by(username=usernames[0]).first()
+    web_user = db.query(WebUser).filter_by(username=usernames[0]).first()
+    if not web_user or not web_user.email_verified:
+        return None
+    if (web_user.email or '').strip().lower() != normalized:
+        return None
+    return web_user
 
 
-def _sso_login(request, web_user):
-    """Set session for SSO-authenticated user."""
+def _sso_login(request, web_user, *, next_url='/discover/', method='sso'):
+    """Finish SSO login, or stage the account's required TOTP challenge."""
+    with get_db_session() as db:
+        totp = db.query(WebUserTOTP).filter_by(
+            user_id=web_user.id,
+            is_enabled=True,
+        ).first()
+
+    if totp:
+        # SSO proves only the primary factor. Clear any existing QuestLog/Django
+        # identity before staging the same second-factor flow used by passwords.
+        discord_dashboard_session = _capture_discord_dashboard_session(request)
+        django_logout(request)
+        _restore_discord_dashboard_session(request, discord_dashboard_session)
+        request.session['web_2fa_pending_user_id'] = web_user.id
+        request.session['web_2fa_pending_is_admin'] = bool(web_user.is_admin)
+        request.session['web_2fa_pending_next'] = safe_redirect_url(next_url)
+        request.session['web_2fa_pending_method'] = str(method)[:32]
+        request.session.modified = True
+        return '2fa_pending'
+
     discord_dashboard_session = _capture_discord_dashboard_session(request)
     try:
         django_user = DjangoUser.objects.get(username=web_user.username)
@@ -2144,6 +2216,7 @@ def _sso_login(request, web_user):
         web_user.last_login_at = int(time.time())
         db.merge(web_user)
         db.commit()
+    return 'complete'
 
 
 def _discord_progress_totals(
@@ -3551,6 +3624,27 @@ def kick_disconnect(request):
 # PASSWORD RESET
 # =============================================================================
 
+def _revoke_account_sessions(
+    *, django_user_id, web_user_id=None, current_session=None,
+):
+    """Delete every live Django session bound to this QuestLog account."""
+    django_id = str(django_user_id)
+    web_id = str(web_user_id) if web_user_id is not None else None
+    for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
+        try:
+            payload = session.get_decoded()
+        except Exception:
+            continue
+        if (
+            str(payload.get('_auth_user_id', '')) == django_id
+            or (web_id is not None and str(payload.get('web_user_id', '')) == web_id)
+        ):
+            session.delete()
+    if current_session is not None:
+        # The current request may be one of the deleted rows. Flush its in-memory
+        # session too so SessionMiddleware does not try to update that missing row.
+        current_session.flush()
+
 @ratelimit(key='ip', rate='5/h', block=True)
 @require_http_methods(["GET", "POST"])
 def password_reset_request(request):
@@ -3631,9 +3725,16 @@ def password_reset_confirm(request, token):
         if not error:
             django_user.set_password(password1)
             django_user.save()
-            # Invalidate all other sessions so stolen sessions can't persist after reset
-            from django.contrib.auth import update_session_auth_hash
-            update_session_auth_hash(request, django_user)
+            with get_db_session() as db:
+                web_user = db.query(WebUser).filter_by(
+                    username=django_user.username,
+                ).first()
+                web_user_id = web_user.id if web_user else None
+            _revoke_account_sessions(
+                django_user_id=django_user.pk,
+                web_user_id=web_user_id,
+                current_session=request.session,
+            )
             logger.info(f"Password reset completed for {django_user.username}")
             return render(request, 'questlog_web/password_reset_confirm.html', {'success': True})
 

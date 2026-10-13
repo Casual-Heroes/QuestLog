@@ -56,6 +56,21 @@ def _bearer_value(request):
     return token if 20 <= len(token) <= 255 else None
 
 
+def _require_active_actor(actor, *, token_owner=False):
+    if not actor:
+        message = (
+            "The API token owner no longer exists"
+            if token_owner else "The requested QuestLog actor does not exist"
+        )
+        raise APIAuthError("invalid_actor", message, 401 if token_owner else 400)
+    if actor.is_banned or actor.is_disabled:
+        raise APIAuthError(
+            "account_restricted",
+            "This QuestLog account is suspended or disabled",
+            403,
+        )
+
+
 def resolve_api_principal(request, required_scope=None, *, allow_public=False):
     token = _bearer_value(request)
     if token:
@@ -70,6 +85,8 @@ def resolve_api_principal(request, required_scope=None, *, allow_public=False):
             if not row or not hmac.compare_digest(row[4], token_hash):
                 raise APIAuthError("invalid_token", "The API token is invalid or expired", 401)
             scopes = frozenset(str(row[3] or "").split())
+            owner = db.query(WebUser).filter_by(id=row[2]).first()
+            _require_active_actor(owner, token_owner=True)
             actor_id = row[2]
             requested_actor = request.headers.get("X-QuestLog-Actor-User")
             if requested_actor and not ({"lfg:act-as", "lfg:*"} & scopes):
@@ -83,9 +100,12 @@ def resolve_api_principal(request, required_scope=None, *, allow_public=False):
                     actor_id = int(requested_actor)
                 except (TypeError, ValueError):
                     raise APIAuthError("invalid_actor", "The requested QuestLog actor is invalid", 400)
-            actor = db.query(WebUser).filter_by(id=actor_id).first()
-            if not actor:
-                raise APIAuthError("invalid_actor", "The API token owner no longer exists", 401)
+            actor = (
+                owner
+                if actor_id == row[2]
+                else db.query(WebUser).filter_by(id=actor_id).first()
+            )
+            _require_active_actor(actor, token_owner=(actor_id == row[2]))
             if is_discord_restricted(actor):
                 raise APIAuthError(
                     "discord_account_restricted",
@@ -105,6 +125,7 @@ def resolve_api_principal(request, required_scope=None, *, allow_public=False):
     else:
         actor = getattr(request, "web_user", None)
         if actor:
+            _require_active_actor(actor)
             if is_discord_restricted(actor):
                 raise APIAuthError(
                     "discord_account_restricted",
