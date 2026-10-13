@@ -1,0 +1,242 @@
+{% extends "questlog_web/base_web.html" %}
+{% load static %}
+{% block title %}Enshrouded - ShroudQuest Realm - QuestLog{% endblock %}
+{% block og_title %}ShroudQuest Enshrouded Realm - QuestLog{% endblock %}
+{% block og_description %}Follow the ShroudQuest world: server status, realm rules, discoveries, dungeons, community bases, and Enshrouded game nights.{% endblock %}
+
+{% block web_content %}
+<section class="relative overflow-hidden border-b border-amber-500/10 bg-neutral-950">
+  <div class="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(245,158,11,0.16),transparent_35%),radial-gradient(circle_at_80%_10%,rgba(20,184,166,0.12),transparent_32%)]"></div>
+  <div class="relative mx-auto flex min-h-[270px] max-w-6xl items-end gap-7 px-4 py-9 sm:px-8">
+    <img src="{% static 'img/siteassets/homepage/enshrouded.png' %}" alt="Enshrouded" width="160" height="160" class="hidden h-36 w-36 rounded-3xl border border-amber-400/20 bg-neutral-900/80 object-cover shadow-2xl sm:block">
+    <div class="min-w-0 flex-1">
+      <a href="{% url 'survival_hub' %}" class="mb-3 inline-flex items-center gap-2 text-xs text-gray-400 transition hover:text-white"><i class="fas fa-chevron-left text-[10px]"></i> Survival Hub</a>
+      <p class="text-[11px] font-black uppercase tracking-[0.22em] text-amber-400">Casual Heroes shared world</p>
+      <h1 class="mt-2 text-4xl font-black text-white sm:text-5xl">ShroudQuest</h1>
+      <p class="mt-2 max-w-3xl text-sm leading-6 text-gray-300">See what our Enshrouded community is building, clearing, and discovering together, and what is happening in the realm right now.</p>
+      <div class="mt-5 flex flex-wrap gap-2">
+        <a href="/lfg/create/?game=Enshrouded" class="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-users"></i> Find an expedition</a>
+        <a href="{{ activity_feed_url }}" class="inline-flex items-center gap-2 rounded-xl border border-neutral-700 bg-neutral-900/80 px-4 py-2.5 text-sm font-bold text-gray-200 transition hover:border-teal-500/50 hover:text-white"><i class="fas fa-camera"></i> Share a discovery</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="mx-auto max-w-6xl space-y-10 px-4 py-9 sm:px-8">
+  <section>
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p class="text-[10px] font-black uppercase tracking-[0.2em] text-teal-400">Realm now</p>
+        <h2 class="mt-1 text-2xl font-black text-white">The state of ShroudQuest</h2>
+      </div>
+      <a href="{% url 'questlog_web_gameservers' %}" class="text-xs font-bold text-teal-400 hover:text-teal-300">Hosted server details <i class="fas fa-arrow-right ml-1"></i></a>
+    </div>
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <article class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-gray-300"><i class="fas fa-server mr-2 text-teal-400"></i>Server</span>
+          <span id="enshrouded-live-badge" class="rounded-full px-2 py-1 text-[10px] font-black uppercase {% if realm.live.state == 'online' %}bg-emerald-500/15 text-emerald-300{% elif realm.live.state == 'offline' %}bg-rose-500/15 text-rose-300{% else %}bg-neutral-700 text-gray-300{% endif %}">{{ realm.live.state }}</span>
+        </div>
+        <p id="enshrouded-live-label" class="mt-4 font-black text-white">{{ realm.live.label }}</p>
+        <p id="enshrouded-live-players" class="mt-1 text-xs text-gray-500">{% if realm.live.online != None %}{{ realm.live.online }}/{{ realm.live.max }} adventurers online{% else %}Up to {{ realm.live.max|default:16 }} adventurers{% endif %}</p>
+      </article>
+
+      <article class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5">
+        <span class="text-xs font-bold text-gray-300"><i class="fas fa-earth-americas mr-2 text-amber-400"></i>Shared world</span>
+        {% if realm.world_save %}
+        <p class="mt-4 font-black text-white" data-local-time="{{ realm.world_save.saved_at }}">Loading save time</p>
+        <p class="mt-1 text-xs text-gray-500"><span data-relative-time="{{ realm.world_save.saved_at }}">Checking freshness</span> · {{ realm.world_save.state }}</p>
+        {% else %}
+        <p class="mt-4 font-black text-gray-400">World save unavailable</p>
+        <p class="mt-1 text-xs text-gray-500">The read-only save source could not be reached.</p>
+        {% endif %}
+      </article>
+
+      <article class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5">
+        <span class="text-xs font-bold text-gray-300"><i class="fas fa-clock-rotate-left mr-2 text-violet-400"></i>World protection</span>
+        <p class="mt-4 font-black text-white">{% if realm.world_save %}{{ realm.world_save.rolling_copy_count }} rolling saves{% else %}Awaiting save report{% endif %}</p>
+        <p class="mt-1 text-xs text-gray-500">Latest backup: {{ realm.backup.label }}</p>
+      </article>
+
+      <article class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5">
+        <span class="text-xs font-bold text-gray-300"><i class="fas fa-fire-flame-curved mr-2 text-rose-400"></i>Realm rules</span>
+        <p class="mt-4 font-black text-white">{{ realm.config.preset|default:'Custom' }} challenge</p>
+        <p class="mt-1 text-xs text-gray-500">{{ realm.config.slot_count|default:16 }} slots · Text chat {% if realm.config.text_chat %}on{% else %}off{% endif %} · Voice {% if realm.config.voice_chat %}on{% else %}off{% endif %}</p>
+      </article>
+    </div>
+  </section>
+
+  {% if realm.config.challenge %}
+  <section>
+    <div class="mb-4">
+      <p class="text-[10px] font-black uppercase tracking-[0.2em] text-rose-400">How this world plays</p>
+      <h2 class="mt-1 text-2xl font-black text-white">ShroudQuest challenge profile</h2>
+      <p class="mt-1 max-w-3xl text-sm text-gray-500">These are the public gameplay rules read directly from the dedicated-server configuration, not estimates.</p>
+    </div>
+    <div class="space-y-4">
+      {% for group in realm.config.challenge_groups %}
+      <article class="rounded-2xl border border-neutral-800 bg-neutral-900/50 p-4 sm:p-5">
+        <h3 class="mb-4 text-sm font-black text-gray-200"><i class="fas fa-{{ group.icon }} mr-2 text-amber-400"></i>{{ group.title }}</h3>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {% for setting in group.settings %}
+          <div class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500">{{ setting.label }}</p>
+            <p class="mt-2 text-lg font-black text-white">{{ setting.value }}</p>
+          </div>
+          {% endfor %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section>
+    <div class="mb-4">
+      <p class="text-[10px] font-black uppercase tracking-[0.2em] text-cyan-400">ShroudQuest campaign</p>
+      <h2 class="mt-1 text-2xl font-black text-white">Leveling and world progression</h2>
+      <p class="mt-1 max-w-3xl text-sm text-gray-500">See which campaign rules are active, what they change for players, and when the next level and gear ceilings open.</p>
+    </div>
+    <div class="rounded-2xl border {% if realm.progression.state == 'active' %}border-emerald-500/25 bg-emerald-950/10{% elif realm.progression.state == 'pending' %}border-amber-500/25 bg-amber-950/10{% else %}border-neutral-800 bg-neutral-900/50{% endif %} p-5 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div><p class="text-sm font-black text-white">{{ realm.progression.label|default:'Progression status unavailable' }}</p><p class="mt-1 max-w-3xl text-xs leading-5 text-gray-500">{{ realm.progression.detail|default:'QuestLog cannot currently verify the campaign rules.' }}</p></div>
+        <span class="rounded-full px-3 py-1 text-[10px] font-black uppercase {% if realm.progression.state == 'active' %}bg-emerald-500/15 text-emerald-300{% elif realm.progression.state == 'pending' %}bg-amber-500/15 text-amber-300{% else %}bg-neutral-800 text-gray-400{% endif %}">{% if realm.progression.state == 'active' %}Active{% elif realm.progression.state == 'pending' %}Verify startup{% else %}Not active{% endif %}</span>
+      </div>
+
+      <div class="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><div class="flex items-center justify-between gap-2"><p class="text-sm font-black text-white">Weekly level locks</p><span class="text-[10px] font-bold uppercase {% if realm.progression.state == 'active' %}text-emerald-300{% else %}text-gray-500{% endif %}">{% if realm.progression.state == 'active' %}Active{% else %}Prepared{% endif %}</span></div><p class="mt-2 text-xs leading-5 text-gray-500">The campaign raises the player-level ceiling in stages so the community advances together.</p></div>
+        <div class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><div class="flex items-center justify-between gap-2"><p class="text-sm font-black text-white">Gear progression</p><span class="text-[10px] font-bold uppercase {% if realm.progression.state == 'active' %}text-emerald-300{% else %}text-gray-500{% endif %}">{% if realm.progression.state == 'active' %}Active{% else %}Prepared{% endif %}</span></div><p class="mt-2 text-xs leading-5 text-gray-500">Each stage opens a tested item-level band instead of letting endgame gear skip the shared journey.</p></div>
+        <div class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><div class="flex items-center justify-between gap-2"><p class="text-sm font-black text-white">Expanded Flame Altars</p><span class="text-[10px] font-bold uppercase {% if realm.progression.state == 'active' %}text-emerald-300{% else %}text-gray-500{% endif %}">{% if realm.progression.state == 'active' %}Active{% else %}Prepared{% endif %}</span></div><p class="mt-2 text-xs leading-5 text-gray-500">Capacity grows with Flame progression toward 21 total altars for personal bases, community projects, and experiments.</p></div>
+      </div>
+
+      {% if realm.progression.active_caps %}
+      <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4"><p class="text-[10px] font-bold uppercase text-emerald-400">Current level ceiling</p><p class="mt-2 text-2xl font-black text-white">{{ realm.progression.active_caps.player_cap }}</p></div>
+        <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4"><p class="text-[10px] font-bold uppercase text-emerald-400">Current gear ceiling</p><p class="mt-2 text-2xl font-black text-white">{{ realm.progression.active_caps.item_cap }}</p></div>
+        <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4"><p class="text-[10px] font-bold uppercase text-emerald-400">Maximum Flame Altars</p><p class="mt-2 text-2xl font-black text-white">{{ realm.progression.active_caps.altar_cap|default:'-' }}</p></div>
+      </div>
+      {% endif %}
+
+      <div class="mt-6">
+        <h3 class="text-sm font-black text-gray-200">Campaign stages</h3>
+        <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {% for stage in realm.progression.schedule %}
+          <div class="rounded-xl border {% if realm.progression.active_caps and stage.player_cap == realm.progression.active_caps.player_cap %}border-emerald-500/30 bg-emerald-500/5{% else %}border-neutral-800 bg-neutral-950/60{% endif %} p-4">
+            <div class="flex items-center justify-between gap-2"><p class="text-xs font-black uppercase tracking-wider text-amber-300">Week {{ stage.week }}</p>{% if realm.progression.active_caps and stage.player_cap == realm.progression.active_caps.player_cap %}<span class="text-[10px] font-black uppercase text-emerald-300">Current</span>{% endif %}</div>
+            <div class="mt-3 flex gap-5"><div><p class="text-[9px] uppercase text-gray-600">Player level</p><p class="text-xl font-black text-white">{{ stage.player_cap }}</p></div><div><p class="text-[9px] uppercase text-gray-600">Gear level</p><p class="text-xl font-black text-white">{{ stage.item_cap }}</p></div></div>
+            <p class="mt-3 text-xs leading-5 text-gray-500">{{ stage.summary }}</p>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      {% if realm.progression.catalog_verified %}<p class="mt-5 text-[10px] text-gray-600"><i class="fas fa-circle-check mr-1 text-cyan-500"></i>Progression values were checked against the game data for the server's current build.</p>{% endif %}
+    </div>
+  </section>
+
+  <section>
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p class="text-[10px] font-black uppercase tracking-[0.2em] text-amber-400">Realm Chronicle</p>
+        <h2 class="mt-1 text-2xl font-black text-white">What we have done together</h2>
+        <p class="mt-1 max-w-3xl text-sm text-gray-500">The server records the shared world. The community adds the names, screenshots, stories, and meaning behind it.</p>
+      </div>
+      <a href="{{ activity_feed_url }}" class="text-xs font-bold text-amber-300 hover:text-amber-200">Open Enshrouded stories <i class="fas fa-arrow-right ml-1"></i></a>
+    </div>
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <a href="{{ activity_feed_url }}" class="group rounded-2xl border border-neutral-800 bg-gradient-to-br from-neutral-900 to-neutral-950 p-5 transition hover:border-rose-500/40">
+        <i class="fas fa-dungeon text-xl text-rose-400"></i>
+        <h3 class="mt-4 font-black text-white group-hover:text-rose-300">Dungeons and ruins</h3>
+        <p class="mt-2 text-xs leading-5 text-gray-500">Record discoveries, first clears, repeat expeditions, and who survived the run.</p>
+        <span class="mt-4 inline-flex text-xs font-bold text-rose-300">Share a clear <i class="fas fa-arrow-right ml-2 mt-0.5"></i></span>
+      </a>
+      <a href="{{ activity_feed_url }}" class="group rounded-2xl border border-neutral-800 bg-gradient-to-br from-neutral-900 to-neutral-950 p-5 transition hover:border-teal-500/40">
+        <i class="fas fa-map-location-dot text-xl text-teal-400"></i>
+        <h3 class="mt-4 font-black text-white group-hover:text-teal-300">Explored regions</h3>
+        <p class="mt-2 text-xs leading-5 text-gray-500">Share landmarks, dangerous routes, resources, secrets, and unexplored leads.</p>
+        <span class="mt-4 inline-flex text-xs font-bold text-teal-300">Log a discovery <i class="fas fa-arrow-right ml-2 mt-0.5"></i></span>
+      </a>
+      <a href="{{ activity_feed_url }}" class="group rounded-2xl border border-neutral-800 bg-gradient-to-br from-neutral-900 to-neutral-950 p-5 transition hover:border-amber-500/40">
+        <i class="fas fa-house-chimney text-xl text-amber-400"></i>
+        <h3 class="mt-4 font-black text-white group-hover:text-amber-300">Community bases</h3>
+        <p class="mt-2 text-xs leading-5 text-gray-500">Show who built each settlement, its purpose, progression, and latest expansion.</p>
+        <span class="mt-4 inline-flex text-xs font-bold text-amber-300">Showcase a base <i class="fas fa-arrow-right ml-2 mt-0.5"></i></span>
+      </a>
+      <a href="{{ activity_feed_url }}" class="group rounded-2xl border border-neutral-800 bg-gradient-to-br from-neutral-900 to-neutral-950 p-5 transition hover:border-violet-500/40">
+        <i class="fas fa-trophy text-xl text-violet-400"></i>
+        <h3 class="mt-4 font-black text-white group-hover:text-violet-300">World milestones</h3>
+        <p class="mt-2 text-xs leading-5 text-gray-500">Remember Flame upgrades, major unlocks, boss victories, and realm-wide goals.</p>
+        <span class="mt-4 inline-flex text-xs font-bold text-violet-300">Record a milestone <i class="fas fa-arrow-right ml-2 mt-0.5"></i></span>
+      </a>
+    </div>
+  </section>
+
+  <section class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+    <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+      <div class="mb-4 flex items-center justify-between gap-2"><h2 class="font-black text-white">Expeditions forming</h2><a href="/lfg/?game=Enshrouded" class="text-xs text-teal-400">View all</a></div>
+      {% for group in enshrouded_lfg_groups %}
+      <a href="{{ group.url }}" class="mb-2 block rounded-xl border border-neutral-800 p-3 transition last:mb-0 hover:border-teal-500/40"><p class="text-sm font-bold text-gray-200">{{ group.title }}</p><p class="mt-1 text-xs text-gray-500">{{ group.current_size }}/{{ group.group_size }} players{% if group.scheduled_time %} · <span data-local-time="{{ group.scheduled_time }}">loading</span>{% endif %}</p></a>
+      {% empty %}
+      <p class="text-sm text-gray-500">No Enshrouded expedition is forming yet.</p><a href="/lfg/create/?game=Enshrouded" class="mt-3 inline-flex text-xs font-bold text-teal-400">Start one</a>
+      {% endfor %}
+    </article>
+
+    <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+      <div class="mb-4 flex items-center justify-between gap-2"><h2 class="font-black text-white">Upcoming game nights</h2><a href="/lfg/calendar/" class="text-xs text-violet-400">Calendar</a></div>
+      {% for event in enshrouded_game_nights %}
+      <a href="{{ event.community_url }}#events" class="mb-2 block rounded-xl border border-neutral-800 p-3 transition last:mb-0 hover:border-violet-500/40"><p class="text-sm font-bold text-gray-200">{{ event.title }}</p><p class="mt-1 text-xs text-gray-500"><span data-local-time="{{ event.starts_at }}">loading</span> · {{ event.community_name }}</p></a>
+      {% empty %}<p class="text-sm text-gray-500">No Enshrouded game nights are scheduled.</p>{% endfor %}
+    </article>
+
+    <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+      <div class="mb-4 flex items-center justify-between gap-2"><h2 class="font-black text-white">Enshrouded communities</h2><a href="{% url 'questlog_web_communities' %}" class="text-xs text-amber-400">Explore</a></div>
+      {% for community in enshrouded_communities %}
+      <a href="{{ community.url }}" class="mb-2 flex items-center justify-between gap-3 rounded-xl border border-neutral-800 p-3 transition last:mb-0 hover:border-amber-500/40"><span class="text-sm font-bold text-gray-200">{{ community.name }}</span><span class="text-xs text-gray-500">{{ community.member_count }} members</span></a>
+      {% empty %}<p class="text-sm text-gray-500">No public Enshrouded communities are listed yet.</p>{% endfor %}
+    </article>
+  </section>
+
+  <section class="rounded-2xl border border-neutral-800 bg-neutral-900/50 p-5 sm:p-6">
+    <p class="text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">World data coverage</p>
+    <div class="mt-4 grid grid-cols-1 gap-5 md:grid-cols-3">
+      <div><p class="text-sm font-black text-emerald-300"><i class="fas fa-circle-check mr-2"></i>Verified automatically</p><p class="mt-2 text-xs leading-5 text-gray-500">Server health, capacity, save freshness, rolling saves, backups, and gameplay configuration.</p></div>
+      <div><p class="text-sm font-black text-amber-300"><i class="fas fa-people-group mr-2"></i>Community documented</p><p class="mt-2 text-xs leading-5 text-gray-500">Base names, builders, screenshots, dungeon clears, discoveries, expeditions, and memorable moments.</p></div>
+      <div><p class="text-sm font-black text-violet-300"><i class="fas fa-puzzle-piece mr-2"></i>Save-reader expansion</p><p class="mt-2 text-xs leading-5 text-gray-500">Structured altar inventory, world locations, and completion state will appear only after the save fields are decoded and validated.</p></div>
+    </div>
+  </section>
+
+  {% include "questlog_web/partials/contextual_activity.html" with activity_title="From inside the Shroud" activity_copy="Base tours, expedition stories, discoveries, questions, and moments from Enshrouded players." activity_primary_game="Enshrouded" activity_share_url=request.path %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const identifiers = ['{{ realm.instance_name|escapejs }}', 'ShroudQuest', 'Enshrouded'].map(value => value.toLowerCase());
+  const refresh = async () => {
+    try {
+      const response = await fetch('{% url "api_gameservers_status" %}', {headers: {Accept: 'application/json'}});
+      if (!response.ok) return;
+      const payload = await response.json();
+      const server = (payload.servers || []).find(item => {
+        const values = [item.id, item.name].map(value => String(value || '').toLowerCase());
+        return values.some(value => identifiers.some(identifier => identifier && value.includes(identifier)));
+      });
+      if (!server) return;
+      const badge = document.getElementById('enshrouded-live-badge');
+      const label = document.getElementById('enshrouded-live-label');
+      const players = document.getElementById('enshrouded-live-players');
+      if (label) label.textContent = server.status_label || (server.live_now ? 'Online now' : 'Offline');
+      if (players && server.online !== '-' && server.online != null) players.textContent = `${server.online}${server.max !== '-' && server.max != null ? `/${server.max}` : ''} adventurers online`;
+      if (badge) {
+        badge.textContent = server.live_now ? 'online' : 'offline';
+        badge.className = `rounded-full px-2 py-1 text-[10px] font-black uppercase ${server.live_now ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}`;
+      }
+    } catch (_) {}
+  };
+  refresh();
+  window.setInterval(refresh, 30000);
+})();
+</script>
+{% endblock %}

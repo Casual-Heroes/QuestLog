@@ -91,14 +91,14 @@ _LANDING_GAME_CAPABILITIES = {
     },
     'enshrouded': {
         'name': 'Enshrouded', 'aliases': ['enshrouded'],
-        'hub_href': '/survival/',
+        'hub_href': '/survival/enshrouded/',
         'cover_url': 'https://shared.steamstatic.com/store_item_assets/steam/apps/1203620/library_600x900.jpg',
-        'badge': 'Community / Server',
-        'capabilities': ['Servers', 'Groups', 'Players', 'Communities'],
+        'badge': 'Shared Realm',
+        'capabilities': ['Realm Status', 'World Rules', 'Expeditions', 'Realm Chronicle'],
         'destination': 'survival', 'label': 'Enshrouded server and community tools',
-        'copy': 'Find hosted servers and connect with players and communities.',
+        'copy': 'Follow ShroudQuest, form expeditions, and share what the realm discovers and builds.',
         'actions': [
-            {'href': '/hosted-games/', 'icon': 'server', 'title': 'Find a Server', 'copy': 'Check status and connection details', 'color': 'emerald', 'intent': 'community'},
+            {'href': '/survival/enshrouded/', 'icon': 'fire-flame-curved', 'title': 'Explore ShroudQuest', 'copy': 'See the live realm and community chronicle', 'color': 'amber', 'intent': 'community'},
             {'href': '/gamers/?game=Enshrouded#by-game', 'icon': 'users', 'title': 'Find Players', 'copy': 'See who else plays Enshrouded', 'color': 'emerald', 'intent': 'players'},
         ],
     },
@@ -244,7 +244,7 @@ _LANDING_JOURNEY_EXAMPLES = {
         'last_boss': 'Most recently defeated encounter',
         'current_goal': 'Expand the shared base',
         'next_action': 'Gather materials with the group',
-        'action_url': '/survival/', 'concept_only': True,
+        'action_url': '/survival/enshrouded/', 'concept_only': True,
     },
     'ffxiv': {
         'name': 'FFXIV Journey',
@@ -293,12 +293,20 @@ def build_landing_planned_games():
 
 
 def build_landing_game_capabilities_json():
-    """Serialize the registry for an HTML-escaped, non-script data container."""
-    return json.dumps(
+    """Serialize the registry for a non-executable JSON script data block."""
+    payload = json.dumps(
         _LANDING_GAME_CAPABILITIES,
         ensure_ascii=True,
         separators=(',', ':'),
     )
+    # Keep the payload safe when Django marks it as trusted inside the inert
+    # application/json block. In particular, user-facing labels added later
+    # must never be able to terminate the script element.
+    return payload.translate(str.maketrans({
+        '<': r'\u003C',
+        '>': r'\u003E',
+        '&': r'\u0026',
+    }))
 
 
 def _finalize_journey_showcase(showcase, *, is_example):

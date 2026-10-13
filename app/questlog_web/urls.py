@@ -140,7 +140,7 @@ from .views_pages import (
     mortal_shell_2_build_delete,
     mortal_shell_2_my_builds, mortal_shell_2_build_detail,
     soulslike_tracker, api_tracker_download, api_sl_hub_stats,
-    survival_hub, survival_palworld,
+    survival_hub, survival_palworld, survival_enshrouded,
     soulslike_builder, soulslike_builds_browse, sl_my_builds, sl_checklist_landing,
     api_sl_classes, api_sl_stat_caps, api_sl_weapons, api_sl_spells,
     api_sl_talismans, api_sl_err_black_cradle_items, api_sl_aow, api_sl_armor, api_sl_builds,
@@ -226,14 +226,22 @@ from .views_game_wiki import (
     api_dd2_matchup,
     api_game_wiki_asset,
     api_game_wiki_search,
+    api_dd2_map_metadata,
+    api_dd2_map_placements,
+    api_dd2_map_focus,
+    api_dd2_enemy_embed,
+    api_dd2_universal_embed,
+    api_dd2_record_embed,
+    api_dd2_enemy_map_image,
     game_wiki_entity_detail,
     game_wiki_entity_index,
     game_wiki_home,
+    game_wiki_map,
     game_wiki_player_action,
     game_wiki_search,
     game_wiki_spoiler_preference,
 )
-from .views_internal import api_internal_bot_config, api_internal_broadcast_lfg, api_internal_guild_names, api_internal_bridge_relay, api_internal_bridge_pending, api_internal_bridge_message_map, api_internal_bridge_thread_map, api_internal_bridge_reaction, api_internal_bridge_pending_reactions, api_internal_bridge_delete, api_internal_bridge_pending_deletions, api_internal_bridge_edit, api_internal_bridge_pending_edits, api_internal_bridge_typing, api_internal_guild_roles, api_internal_guild_sync, api_internal_guild_remove, api_internal_guild_actions_pending, api_internal_guild_action_done
+from .views_internal import api_internal_bot_config, api_internal_broadcast_lfg, api_internal_guild_names, api_internal_bridge_relay, api_internal_bridge_pending, api_internal_bridge_message_map, api_internal_bridge_thread_map, api_internal_bridge_reaction, api_internal_bridge_pending_reactions, api_internal_bridge_delete, api_internal_bridge_pending_deletions, api_internal_bridge_edit, api_internal_bridge_pending_edits, api_internal_bridge_typing, api_internal_guild_roles, api_internal_guild_sync, api_internal_guild_remove, api_internal_guild_actions_pending, api_internal_guild_action_done, api_internal_quest_control_server
 from .views_billing import hero_subscribe, hero_success, hero_return, api_hero_checkout, api_stripe_webhook, hero_portal
 try:
     from .views_7dtd import (
@@ -559,6 +567,7 @@ from .views_dm import (
     api_dm_send, api_dm_inbox, api_dm_messages, api_dm_unread_count,
     api_dm_poll, api_dm_delete_message, api_dm_suggestions,
     messages_inbox, messages_thread, messages_new,
+    play_together_request_new, play_together_request_detail,
 )
 
 urlpatterns = [
@@ -874,6 +883,12 @@ urlpatterns = [
     path('gameservers/', lambda request: redirect('/hosted-games/', permanent=True), name='questlog_web_gameservers_legacy_redirect'),
     path('survival/',                     survival_hub,           name='survival_hub'),
     path('survival/palworld/',            survival_palworld,      name='survival_palworld'),
+    path('survival/enshrouded/',           survival_enshrouded,    name='survival_enshrouded'),
+    path(
+        'survival/enshourded/',
+        lambda request: redirect('/survival/enshrouded/', permanent=True),
+        name='survival_enshourded_legacy_redirect',
+    ),
     path('soulslike/',                    soulslike_hub,          name='questlog_web_soulslike'),
     path('soulslike/crimson-desert/',     crimson_desert_home,    name='questlog_web_soulslike_crimson_desert'),
     path('soulslike/crimson-desert/builder/', crimson_desert_builder, name='questlog_web_crimson_desert_builder'),
@@ -979,6 +994,7 @@ urlpatterns = [
     path('soulslike/database/crimson-desert/', crimson_desert_database, name='questlog_web_database_crimson_desert'),
     path('soulslike/database/crimson-desert/<slug:category>/', crimson_desert_database, name='questlog_web_database_crimson_desert_category'),
     path('soulslike/database/dragons-dogma-2/', game_wiki_home, {'game_slug': 'dragons-dogma-2'}, name='questlog_web_database_dragons_dogma_2'),
+    path('soulslike/database/<slug:game_slug>/map/', game_wiki_map, name='questlog_web_wiki_map'),
     path('soulslike/database/<slug:game_slug>/spoilers/', game_wiki_spoiler_preference, name='questlog_web_wiki_spoilers'),
     path('soulslike/database/<slug:game_slug>/search/', game_wiki_search, name='questlog_web_wiki_search'),
     path('soulslike/database/<slug:game_slug>/<slug:entity_type>/<str:route_key>/progress/', game_wiki_player_action, name='questlog_web_wiki_player_action'),
@@ -987,6 +1003,13 @@ urlpatterns = [
     path('soulslike/database/<slug:game_slug>/', game_wiki_home, name='questlog_web_wiki_home'),
     path('api/soulslike/wiki/<str:game_id>/search/', api_game_wiki_search, name='api_game_wiki_search'),
     path('api/soulslike/wiki/<str:game_id>/assets/<path:asset_key>/', api_game_wiki_asset, name='api_game_wiki_asset'),
+    path('api/soulslike/dragons-dogma-2/map/metadata/', api_dd2_map_metadata, name='api_dd2_map_metadata'),
+    path('api/soulslike/dragons-dogma-2/map/placements/', api_dd2_map_placements, name='api_dd2_map_placements'),
+    path('api/soulslike/dragons-dogma-2/map/focus/', api_dd2_map_focus, name='api_dd2_map_focus'),
+    path('api/soulslike/dragons-dogma-2/enemy/', api_dd2_enemy_embed, name='api_dd2_enemy_embed'),
+    path('api/soulslike/dragons-dogma-2/lookup/', api_dd2_universal_embed, name='api_dd2_universal_embed'),
+    path('api/soulslike/dragons-dogma-2/embed/<slug:category>/', api_dd2_record_embed, name='api_dd2_record_embed'),
+    path('api/soulslike/dragons-dogma-2/enemy/<slug:entity_type>/<str:route_key>/map.png', api_dd2_enemy_map_image, name='api_dd2_enemy_map_image'),
     path('api/soulslike/dragons-dogma-2/builder/catalog/', api_dd2_builder_catalog, name='api_dd2_builder_catalog'),
     path('api/soulslike/dragons-dogma-2/builder/stats/', api_dd2_build_stats, name='api_dd2_build_stats'),
     path('api/soulslike/dragons-dogma-2/matchup/', api_dd2_matchup, name='api_dd2_matchup'),
@@ -1690,6 +1713,7 @@ urlpatterns = [
     path('api/internal/guild-remove/', api_internal_guild_remove, name='questlog_web_api_internal_guild_remove'),
     path('api/internal/guild-actions/', api_internal_guild_actions_pending, name='questlog_web_api_internal_guild_actions_pending'),
     path('api/internal/guild-actions/<int:action_id>/done/', api_internal_guild_action_done, name='questlog_web_api_internal_guild_action_done'),
+    path('api/internal/quest-control/server/', api_internal_quest_control_server, name='questlog_web_api_internal_quest_control_server'),
     path('api/internal/bridge/relay/', api_internal_bridge_relay, name='questlog_web_api_internal_bridge_relay'),
     path('api/internal/bridge/pending/<str:platform>/', api_internal_bridge_pending, name='questlog_web_api_internal_bridge_pending'),
     path('api/internal/bridge/message-map/', api_internal_bridge_message_map, name='questlog_web_api_internal_bridge_message_map'),
@@ -1756,6 +1780,8 @@ urlpatterns = [
     path('messages/',                                    messages_inbox,           name='questlog_web_messages'),
     path('messages/<int:conversation_id>/',              messages_thread,          name='questlog_web_messages_thread'),
     path('messages/new/<int:to_user_id>/',               messages_new,             name='questlog_web_messages_new'),
+    path('play-together/request/<int:to_user_id>/',      play_together_request_new, name='questlog_web_play_together_request_new'),
+    path('play-together/requests/<slug:token>/',          play_together_request_detail, name='questlog_web_play_together_request'),
     path('api/dm/keys/setup/',                           api_dm_setup_keys,        name='questlog_web_api_dm_setup_keys'),
     path('api/dm/keys/recovery/',                        api_dm_get_encrypted_key, name='questlog_web_api_dm_get_encrypted_key'),
     path('api/dm/pubkey/<int:user_id>/',                 api_dm_get_pubkey,        name='questlog_web_api_dm_get_pubkey'),

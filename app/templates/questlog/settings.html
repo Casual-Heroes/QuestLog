@@ -184,6 +184,33 @@
     </div>
   </div>
 
+  <!-- Opt-in Steam game presence announcements -->
+  <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 mb-6">
+    <h3 class="text-lg font-bold text-white mb-2">
+      <i class="fas fa-gamepad text-green-400 mr-2"></i>Game Presence Announcements
+    </h3>
+    <p class="text-gray-400 text-sm mb-6">
+      Post a card when a member who opted in on QuestLog starts a multiplayer or co-op game.
+    </p>
+    <div class="space-y-6">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <p class="text-white font-medium">Enable announcements</p>
+          <p class="text-gray-500 text-sm">Members control their own Steam sharing; this only chooses delivery for this server.</p>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" id="game_presence_enabled" class="sr-only peer" {% if settings.game_presence_enabled %}checked{% endif %}>
+          <div class="w-11 h-6 bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
+        </label>
+      </div>
+      <div>
+        <label class="block text-sm text-gray-400 mb-2">Announcement Channel</label>
+        <div id="game_presence_channel_idContainer"></div>
+        <p class="text-gray-500 text-xs mt-1">Only channels synchronized from this Discord server can be selected.</p>
+      </div>
+    </div>
+  </div>
+
   <!-- Danger Zone (Server Owner Only) -->
   {% if guild.owner %}
   <div class="bg-red-900/20 rounded-xl p-6 border border-red-900/50">
@@ -232,6 +259,7 @@ document.getElementById('token_name').addEventListener('input', updateTokenPrevi
 let modChannelSelect;
 let channelNotifySelect;
 let tempVoiceCategoriesSelect;
+let gamePresenceChannelSelect;
 
 async function loadChannels() {
   try {
@@ -240,6 +268,7 @@ async function loadChannels() {
 
     const modLogValue = '{{ settings.mod_log_channel_id }}';
     const channelNotifyValue = '{{ settings.channel_notify_channel_id }}';
+    const gamePresenceChannelValue = '{{ settings.game_presence_channel_id }}';
 
     // Parse temp voice categories (JSON array)
     let tempVoiceCategoryIds = [];
@@ -287,6 +316,16 @@ async function loadChannels() {
         items: channelItems,
         selected: channelNotifyValue || '',
         color: 'blue'
+      });
+
+      gamePresenceChannelSelect = createCustomSelect({
+        container: '#game_presence_channel_idContainer',
+        name: 'game_presence_channel_id',
+        id: 'game_presence_channel_id',
+        placeholder: 'Select an announcement channel...',
+        items: channelItems,
+        selected: gamePresenceChannelValue || '',
+        color: 'green'
       });
 
       // Categories for temp voice exclusion (type 4 = category)
@@ -390,6 +429,8 @@ async function saveSettings() {
     channel_notify_channel_id: channelNotifySelect ? channelNotifySelect.getValue() : '',
     temp_voice_category_ids: tempVoiceCategoriesSelect ? JSON.stringify(tempVoiceCategoriesSelect.getValue()) : '[]',
     role_persistence_enabled: document.getElementById('role_persistence_enabled').checked,
+    game_presence_enabled: document.getElementById('game_presence_enabled').checked,
+    game_presence_channel_id: gamePresenceChannelSelect ? gamePresenceChannelSelect.getValue() : '',
   };
 
   try {

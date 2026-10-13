@@ -63,6 +63,29 @@
         <span>Show the game I am playing</span>
       </label>
       <label>
+        <input type="checkbox" id="announceGameLaunches" {% if web_user.announce_game_launches %}checked{% endif %} data-csp-change="saveSteamPrefs()">
+        <span>Announce when I start a game <em>Discord + Fluxer</em></span>
+      </label>
+      <label>
+        <input type="checkbox" id="allowPlayTogetherRequests" {% if web_user.allow_play_together_requests %}checked{% endif %} data-csp-change="saveSteamPrefs()">
+        <span>Let community members request to join</span>
+      </label>
+      <div class="ql-play-together-notifications">
+        <p>Send Play Together requests to:</p>
+        <label>
+          <input type="checkbox" id="notifyPlayTogetherQuestLog" {% if web_user.notify_play_together_questlog %}checked{% endif %} data-csp-change="saveSteamPrefs()">
+          <span>QuestLog messages</span>
+        </label>
+        <label>
+          <input type="checkbox" id="notifyPlayTogetherFluxer" {% if web_user.notify_play_together_fluxer %}checked{% endif %} {% if not web_user.fluxer_id %}disabled{% endif %} data-csp-change="saveSteamPrefs()">
+          <span>Fluxer DM{% if not web_user.fluxer_id %} <em>connect Fluxer first</em>{% endif %}</span>
+        </label>
+        <label>
+          <input type="checkbox" id="notifyPlayTogetherDiscord" {% if web_user.notify_play_together_discord %}checked{% endif %} {% if not web_user.discord_id %}disabled{% endif %} data-csp-change="saveSteamPrefs()">
+          <span>Discord DM{% if not web_user.discord_id %} <em>connect Discord first</em>{% endif %}</span>
+        </label>
+      </div>
+      <label>
         <input type="checkbox" id="trackGameLaunches" {% if web_user.track_game_launches %}checked{% endif %} data-csp-change="saveSteamPrefs()">
         <span>Earn XP when launching a game <em>+2 XP</em></span>
       </label>

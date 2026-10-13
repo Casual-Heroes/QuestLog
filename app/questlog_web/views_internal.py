@@ -5,6 +5,7 @@
 # NOT public-facing - only called from localhost or trusted bot servers.
 
 import json
+import asyncio
 import re
 import time
 import logging
@@ -87,6 +88,177 @@ def _check_bot_auth(request) -> bool:
         return False
     provided = request.META.get('HTTP_X_BOT_SECRET', '')
     return hmac.compare_digest(provided, secret)
+
+
+_QUEST_CONTROL_INSTANCE_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
+
+
+def _fluxer_quest_control_instance(instance_name: str, guild_id: str) -> dict | None:
+    """Return a configured instance only when it belongs to this Fluxer guild."""
+    if (
+        not _QUEST_CONTROL_INSTANCE_RE.fullmatch(instance_name or '')
+        or not str(guild_id or '').isdigit()
+    ):
+        return None
+    with get_db_session() as db:
+        row = db.execute(sa_text(
+            "SELECT instance_name, public_ip, show_password, server_password, backups_enabled "
+            "FROM gamebot_configs "
+            "WHERE instance_name=:instance AND fluxer_guild_id=:guild "
+            "AND configured=1 LIMIT 1"
+        ), {
+            'instance': instance_name,
+            'guild': str(guild_id),
+        }).fetchone()
+    return dict(row._mapping) if row else None
+
+
+async def _fetch_quest_control_status(instance_name: str, public_ip: str | None) -> dict:
+    """Read one AMP instance through Quest Control's server-side credentials."""
+    from .quest_control_mods import _connect_amp_instance
+
+    result = {
+        'state': 'Unknown', 'is_running': False, 'uptime': None,
+        'cpu': None, 'ram_mb': None, 'ram_max_mb': None,
+        'player_count': 0, 'player_max': 0, 'ip': None, 'port': None,
+    }
+    instance = await _connect_amp_instance(instance_name)
+    state_name = getattr(
+        getattr(instance, 'app_state', None),
+        'name',
+        str(getattr(instance, 'app_state', 'unknown')),
+    )
+    state_labels = {
+        'ready': 'Running', 'stopped': 'Stopped', 'pre_start': 'Pre-Start',
+        'configuring': 'Configuring', 'starting': 'Starting',
+        'restarting': 'Restarting', 'stopping': 'Stopping',
+        'sleeping': 'Sleeping', 'failed': 'Failed', 'suspended': 'Suspended',
+    }
+    result['state'] = state_labels.get(
+        state_name,
+        state_name.replace('_', ' ').title(),
+    )
+    result['is_running'] = state_name == 'ready'
+
+    if result['is_running']:
+        status = await instance.get_status(format_data=False)
+        status = status if isinstance(status, dict) else {}
+        metrics = status.get('metrics') or status.get('Metrics') or {}
+        result['uptime'] = status.get('uptime') or status.get('Uptime')
+
+        def metric(*names):
+            return next((metrics[name] for name in names if name in metrics), {})
+
+        def value(item, *names):
+            return next((item[name] for name in names if item.get(name) is not None), 0)
+
+        cpu = metric('cpu_usage', 'CPU Usage', 'CPUUsage')
+        memory = metric('memory_usage', 'Memory Usage', 'MemoryUsage')
+        users = metric('active_users', 'Active Users', 'ActiveUsers')
+        result['cpu'] = value(cpu, 'percent', 'Percent') if cpu else None
+        result['ram_mb'] = value(memory, 'raw_value', 'RawValue') if memory else None
+        result['ram_max_mb'] = value(memory, 'max_value', 'MaxValue') if memory else None
+        result['player_count'] = int(value(users, 'raw_value', 'RawValue')) if users else 0
+        result['player_max'] = int(value(users, 'max_value', 'MaxValue')) if users else 0
+        try:
+            summary = await instance.get_analytics_summary(period_days=30)
+            result['top_players'] = [
+                {
+                    'username': str(getattr(player, 'username', '')).strip(),
+                    'session_time': str(getattr(player, 'display_session_time', '')).strip(),
+                }
+                for player in (getattr(summary, 'top_players', []) or [])[:10]
+                if str(getattr(player, 'username', '')).strip()
+            ]
+        except Exception:
+            result['top_players'] = []
+
+    try:
+        ports = await instance.get_port_summaries(format_data=False)
+    except Exception:
+        ports = []
+    excluded = ('sftp', 'control panel', 'telnet', 'allocs', 'webserver', 'metrics')
+    visible = [
+        port for port in (ports or [])
+        if not port.get('internalonly', False)
+        and port.get('port') is not None
+        and not any(term in str(port.get('name', '')).lower() for term in excluded)
+    ]
+    preferred = ('server and steam port', 'game and mods port', 'game port', 'server port', 'query port')
+    selected = next(
+        (port for name in preferred for port in visible if name in str(port.get('name', '')).lower()),
+        visible[0] if visible else None,
+    )
+    if selected:
+        result['ip'] = public_ip or selected.get('ip') or selected.get('hostname') or selected.get('address')
+        result['port'] = str(selected.get('port') or '')
+    return result
+
+
+@csrf_exempt
+@require_http_methods(['GET', 'POST'])
+def api_internal_quest_control_server(request):
+    """Tenant-bound FluxerBot gateway for Quest Control status and actions."""
+    if not _check_bot_auth(request):
+        return JsonResponse({'ok': False, 'error': 'Unauthorized'}, status=401)
+
+    if request.method == 'GET':
+        instance_name = request.GET.get('instance', '').strip()
+        guild_id = request.GET.get('guild_id', '').strip()
+        config = _fluxer_quest_control_instance(instance_name, guild_id)
+        if not config:
+            return JsonResponse({'ok': False, 'error': 'Instance not available for this guild'}, status=404)
+        try:
+            status = asyncio.run(asyncio.wait_for(
+                _fetch_quest_control_status(instance_name, config.get('public_ip')),
+                timeout=15,
+            ))
+        except Exception:
+            logger.exception('Quest Control internal status failed for %s', instance_name)
+            return JsonResponse({'ok': False, 'error': 'Server status unavailable'}, status=502)
+        if config.get('show_password') and config.get('server_password'):
+            status['server_password'] = str(config['server_password'])
+        return JsonResponse({'ok': True, 'status': status})
+
+    if request.content_type != 'application/json':
+        return JsonResponse({'ok': False, 'error': 'JSON content type required'}, status=415)
+    try:
+        body = json.loads(request.body)
+    except (json.JSONDecodeError, TypeError, ValueError):
+        return JsonResponse({'ok': False, 'error': 'Invalid JSON'}, status=400)
+    if not isinstance(body, dict):
+        return JsonResponse({'ok': False, 'error': 'A JSON object is required'}, status=400)
+
+    instance_name = str(body.get('instance') or '').strip()
+    guild_id = str(body.get('guild_id') or '').strip()
+    action = str(body.get('action') or '').strip().lower()
+    if action not in {'start', 'stop', 'restart', 'backup'}:
+        return JsonResponse({'ok': False, 'error': 'Unsupported action'}, status=400)
+    config = _fluxer_quest_control_instance(instance_name, guild_id)
+    if not config:
+        return JsonResponse({'ok': False, 'error': 'Instance not available for this guild'}, status=404)
+    if action == 'backup' and not config.get('backups_enabled'):
+        return JsonResponse({'ok': False, 'error': 'Backups are not enabled for this instance'}, status=409)
+
+    try:
+        if action == 'backup':
+            with get_db_session() as db:
+                db.execute(sa_text(
+                    "INSERT INTO gamebot_backup_run_requests (instance_name, requested_at) "
+                    "VALUES (:instance, :requested_at)"
+                ), {'instance': instance_name, 'requested_at': int(time.time())})
+            result = {'action': action, 'instance': instance_name, 'queued': True}
+        else:
+            from .quest_control_mods import perform_server_action
+            result = perform_server_action(instance_name, action)
+    except Exception:
+        logger.exception(
+            'Quest Control internal action failed for %s action=%s',
+            instance_name,
+            action,
+        )
+        return JsonResponse({'ok': False, 'error': 'Server action failed'}, status=502)
+    return JsonResponse({'ok': True, **result})
 
 
 def _config_dict(cfg: WebCommunityBotConfig) -> dict:

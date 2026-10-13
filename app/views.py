@@ -569,7 +569,12 @@ def _detect_member_role(game_name, member_selections, selected_role, custom_opti
 
 
 def get_guilds_with_bot():
-    """Get set of guild IDs where the bot is actually installed (queried from bot API with caching)."""
+    """Get installed guild IDs from the shared database with short caching.
+
+    The Warden API's guild inventory is actor-scoped.  This server-side helper
+    needs only installation state for guilds the user already supplied through
+    OAuth, so querying the shared table avoids requesting a cross-tenant list.
+    """
     global _guilds_cache
 
     # Check if cache is still valid
@@ -577,45 +582,19 @@ def get_guilds_with_bot():
     if _guilds_cache['data'] is not None and (current_time - _guilds_cache['timestamp']) < GUILDS_CACHE_TTL:
         return _guilds_cache['data']
 
-    # Cache expired or empty, fetch fresh data
+    # Cache expired or empty, fetch current installation state.
     guilds_with_bot = set()
     try:
-        import requests
-        response = warden_api_request(
-            'GET',
-            f'{DISCORD_BOT_API_URL}/api/guilds',
-            scope='guilds.read',
-            legacy_token=DISCORD_BOT_API_TOKEN,
-            timeout=5
-        )
-        if response.status_code == 200:
-            data = response.json()
-            guilds_with_bot = set(data.get('guild_ids', []))
-        else:
-            logger.warning(f"Failed to get guild list from bot API: {response.status_code}")
-            # Fallback to database check if API fails
-            from .db import get_db_session
-            from sqlalchemy import text as sa_text
-            with get_db_session() as db:
-                installed_guilds = db.execute(sa_text(
-                    "SELECT guild_id FROM guilds "
-                    "WHERE bot_present = 1 AND left_at IS NULL"
-                )).fetchall()
-                guilds_with_bot = {str(g[0]) for g in installed_guilds}
+        from .db import get_db_session
+        from sqlalchemy import text as sa_text
+        with get_db_session() as db:
+            installed_guilds = db.execute(sa_text(
+                "SELECT guild_id FROM guilds "
+                "WHERE bot_present = 1 AND left_at IS NULL"
+            )).fetchall()
+            guilds_with_bot = {str(g[0]) for g in installed_guilds}
     except Exception as e:
-        logger.error(f"Error checking installed guilds from API: {e}", exc_info=True)
-        # Fallback to database check
-        try:
-            from .db import get_db_session
-            from sqlalchemy import text as sa_text
-            with get_db_session() as db:
-                installed_guilds = db.execute(sa_text(
-                    "SELECT guild_id FROM guilds "
-                    "WHERE bot_present = 1 AND left_at IS NULL"
-                )).fetchall()
-                guilds_with_bot = {str(g[0]) for g in installed_guilds}
-        except Exception as fallback_error:
-            logger.error(f"Database fallback also failed: {fallback_error}", exc_info=True)
+        logger.error(f"Error checking installed guilds from database: {e}", exc_info=True)
 
     # Update cache
     _guilds_cache['data'] = guilds_with_bot
@@ -2795,141 +2774,6 @@ def aboutus(request):
             DISCORD_INVITE_URL or 'https://discord.gg/ECwJWppSjQ'
         ),
     })
-
-
-def bot_discord(request):
-    import os
-    features = [
-        {'icon': '⭐', 'title': 'XP & Leveling', 'desc': 'Earn XP for messages, reactions, voice chat, invites, and gaming activity. Configurable rates, cooldowns, boost events, and level roles.'},
-        {'icon': '📅', 'title': 'LFG Scheduling', 'desc': 'Create and browse group finder posts with game, activity, date/time, and player cap. Members RSVP and get reminders.'},
-        {'icon': '🛡️', 'title': 'Moderation', 'desc': 'Auto-mod, timeout, ban, kick, warn, and full audit logging. Anti-raid detection and configurable thresholds.'},
-        {'icon': '📡', 'title': 'RSS Feeds', 'desc': 'Subscribe to any RSS/Atom feed and push new articles to a channel. Per-feed filters, formatting, and max age settings.'},
-        {'icon': '🔴', 'title': 'Live Alerts', 'desc': 'Post to a channel when a streamer goes live on Twitch, YouTube, or Kick. Per-streamer message templates.'},
-        {'icon': '🎟️', 'title': 'Raffles', 'desc': 'Run giveaways with ticket-based entry. Members earn extra tickets with Hero Points. Multi-winner support.'},
-        {'icon': '✅', 'title': 'Verification', 'desc': 'Gate new members behind a CAPTCHA or reaction-based verification step before they can access your server.'},
-        {'icon': '🎭', 'title': 'Reaction Roles', 'desc': 'Let members self-assign roles by reacting to a message. Supports single-choice and multi-select modes.'},
-        {'icon': '📰', 'title': 'Scheduled Messages', 'desc': 'Post recurring announcements, reminders, or rotating tips to any channel on a custom schedule.'},
-        {'icon': '🏅', 'title': 'Flairs & Ranks', 'desc': 'Members earn flairs and rank titles as they level up. Admins can create custom flairs purchasable with Hero Points.'},
-        {'icon': '🌐', 'title': 'QuestLog Network', 'desc': 'Approve your server to the QuestLog Network. Members\' Discord XP flows into their unified QuestLog profile.'},
-        {'icon': '🔓', 'title': 'Open Source', 'desc': 'Fully open source under AGPL-3.0. Self-host your own instance or contribute on GitHub.'},
-    ]
-    client_id = os.getenv('DISCORD_CLIENT_ID', '')
-    invite_url = f"https://discord.com/oauth2/authorize?client_id={client_id}&scope=bot+applications.commands&permissions=1426197966070" if client_id else '#'
-    from app.questlog_web.helpers import get_web_user as _get_web_user
-    return render(request, 'bot_discord.html', {'features': features, 'invite_url': invite_url, 'web_user': _get_web_user(request)})
-
-
-def bot_fluxer(request):
-    features = [
-        {'icon': '⭐', 'title': 'XP & Leveling', 'desc': 'Earn XP for messages, media, reactions, and voice. Configurable rates, cooldowns, boost events, and level roles. Syncs to your unified QuestLog profile.'},
-        {'icon': '📅', 'title': 'LFG Scheduling', 'desc': 'Create and browse group finder posts directly on Fluxer. Members RSVP, get reminders, and sessions show up in the QuestLog web calendar.'},
-        {'icon': '🛡️', 'title': 'Moderation', 'desc': 'Warn, mute, kick, and ban with full audit logging. Configurable thresholds and mod log channel.'},
-        {'icon': '📡', 'title': 'RSS Feeds', 'desc': 'Subscribe to any RSS/Atom feed and push new articles to a channel. Per-feed filters, max age, and formatting.'},
-        {'icon': '🔴', 'title': 'Live Alerts', 'desc': 'Post to a channel when a streamer goes live on Twitch, YouTube, or Kick. Per-streamer message templates.'},
-        {'icon': '🎭', 'title': 'Welcome Messages', 'desc': 'Greet new members with a fully customizable welcome message. Supports user mention, avatar, join count, and server name variables.'},
-        {'icon': '🏅', 'title': 'Flairs & Ranks', 'desc': 'Members earn flairs and rank titles as they level up. Synced with the QuestLog site flair shop.'},
-        {'icon': '🔗', 'title': 'Bridge', 'desc': 'Relay messages between Fluxer and Discord channels. One conversation, both platforms.'},
-        {'icon': '🖥️', 'title': 'Web Dashboard', 'desc': 'Every feature has a matching web UI at casual-heroes.com. Configure everything from the browser without slash commands.'},
-        {'icon': '🌐', 'title': 'QuestLog Network', 'desc': 'Approve your server to the QuestLog Network. Members\' Fluxer XP flows into their unified QuestLog profile alongside Discord activity.'},
-        {'icon': '📊', 'title': 'Member Stats', 'desc': 'Track message counts, voice minutes, reactions, and XP per member. Full leaderboard visible in the web dashboard.'},
-        {'icon': '🔓', 'title': 'Open Source', 'desc': 'Fully open source under AGPL-3.0. Self-host your own instance or contribute on GitHub.'},
-    ]
-    invite_url = 'https://web.fluxer.app/oauth2/authorize?client_id=1478501650237887115&scope=bot&permissions=6756638430588119'
-    from app.questlog_web.helpers import get_web_user as _get_web_user
-    return render(request, 'bot_fluxer.html', {'features': features, 'invite_url': invite_url, 'web_user': _get_web_user(request)})
-
-
-def bot_discord(request):
-    import os
-    features = [
-        {'icon': '⭐', 'title': 'XP & Leveling', 'desc': 'Earn XP for messages, reactions, voice chat, invites, and gaming activity. Configurable rates, cooldowns, boost events, and level roles.'},
-        {'icon': '📅', 'title': 'LFG Scheduling', 'desc': 'Create and browse group finder posts with game, activity, date/time, and player cap. Members RSVP and get reminders.'},
-        {'icon': '🛡️', 'title': 'Moderation', 'desc': 'Auto-mod, timeout, ban, kick, warn, and full audit logging. Anti-raid detection and configurable thresholds.'},
-        {'icon': '📡', 'title': 'RSS Feeds', 'desc': 'Subscribe to any RSS/Atom feed and push new articles to a channel. Per-feed filters, formatting, and max age settings.'},
-        {'icon': '🔴', 'title': 'Live Alerts', 'desc': 'Post to a channel when a streamer goes live on Twitch, YouTube, or Kick. Per-streamer message templates.'},
-        {'icon': '🎟️', 'title': 'Raffles', 'desc': 'Run giveaways with ticket-based entry. Members earn extra tickets with Hero Points. Multi-winner support.'},
-        {'icon': '✅', 'title': 'Verification', 'desc': 'Gate new members behind a CAPTCHA or reaction-based verification step before they can access your server.'},
-        {'icon': '🎭', 'title': 'Reaction Roles', 'desc': 'Let members self-assign roles by reacting to a message. Supports single-choice and multi-select modes.'},
-        {'icon': '📰', 'title': 'Scheduled Messages', 'desc': 'Post recurring announcements, reminders, or rotating tips to any channel on a custom schedule.'},
-        {'icon': '🏅', 'title': 'Flairs & Ranks', 'desc': 'Members earn flairs and rank titles as they level up. Admins can create custom flairs purchasable with Hero Points.'},
-        {'icon': '🌐', 'title': 'QuestLog Network', 'desc': 'Approve your server to the QuestLog Network. Members\' Discord XP flows into their unified QuestLog profile.'},
-        {'icon': '🔓', 'title': 'Open Source', 'desc': 'Fully open source under AGPL-3.0. Self-host your own instance or contribute on GitHub.'},
-    ]
-    client_id = os.getenv('DISCORD_CLIENT_ID', '')
-    invite_url = f"https://discord.com/oauth2/authorize?client_id={client_id}&scope=bot+applications.commands&permissions=1426197966070" if client_id else '#'
-    from app.questlog_web.helpers import get_web_user as _get_web_user
-    return render(request, 'bot_discord.html', {'features': features, 'invite_url': invite_url, 'web_user': _get_web_user(request)})
-
-
-def bot_fluxer(request):
-    features = [
-        {'icon': '⭐', 'title': 'XP & Leveling', 'desc': 'Earn XP for messages, media, reactions, and voice. Configurable rates, cooldowns, boost events, and level roles. Syncs to your unified QuestLog profile.'},
-        {'icon': '📅', 'title': 'LFG Scheduling', 'desc': 'Create and browse group finder posts directly on Fluxer. Members RSVP, get reminders, and sessions show up in the QuestLog web calendar.'},
-        {'icon': '🛡️', 'title': 'Moderation', 'desc': 'Warn, mute, kick, and ban with full audit logging. Configurable thresholds and mod log channel.'},
-        {'icon': '📡', 'title': 'RSS Feeds', 'desc': 'Subscribe to any RSS/Atom feed and push new articles to a channel. Per-feed filters, max age, and formatting.'},
-        {'icon': '🔴', 'title': 'Live Alerts', 'desc': 'Post to a channel when a streamer goes live on Twitch, YouTube, or Kick. Per-streamer message templates.'},
-        {'icon': '🎭', 'title': 'Welcome Messages', 'desc': 'Greet new members with a fully customizable welcome message. Supports user mention, avatar, join count, and server name variables.'},
-        {'icon': '🏅', 'title': 'Flairs & Ranks', 'desc': 'Members earn flairs and rank titles as they level up. Synced with the QuestLog site flair shop.'},
-        {'icon': '🔗', 'title': 'Bridge', 'desc': 'Relay messages between Fluxer and Discord channels. One conversation, both platforms.'},
-        {'icon': '🖥️', 'title': 'Web Dashboard', 'desc': 'Every feature has a matching web UI at casual-heroes.com. Configure everything from the browser without slash commands.'},
-        {'icon': '🌐', 'title': 'QuestLog Network', 'desc': 'Approve your server to the QuestLog Network. Members\' Fluxer XP flows into their unified QuestLog profile alongside Discord activity.'},
-        {'icon': '📊', 'title': 'Member Stats', 'desc': 'Track message counts, voice minutes, reactions, and XP per member. Full leaderboard visible in the web dashboard.'},
-        {'icon': '🔓', 'title': 'Open Source', 'desc': 'Fully open source under AGPL-3.0. Self-host your own instance or contribute on GitHub.'},
-    ]
-    invite_url = 'https://web.fluxer.app/oauth2/authorize?client_id=1478501650237887115&scope=bot&permissions=6756638430588119'
-    from app.questlog_web.helpers import get_web_user as _get_web_user
-    return render(request, 'bot_fluxer.html', {'features': features, 'invite_url': invite_url, 'web_user': _get_web_user(request)})
-
-def _render_md_doc(request, md_filename, template, extra_ctx=None):
-    """Shared helper: load a markdown file from app/docs/, render it, return response."""
-    import markdown
-    import bleach
-    md_path = os.path.join(os.path.dirname(__file__), 'docs', md_filename)
-    with open(md_path, 'r', encoding='utf-8') as f:
-        content = f.read()
-    md = markdown.Markdown(extensions=['tables', 'fenced_code', 'toc'])
-    html_content = md.convert(content)
-    toc = md.toc
-    _ALLOWED_TAGS = [
-        'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-        'p', 'br', 'hr',
-        'ul', 'ol', 'li',
-        'strong', 'em', 'b', 'i', 'code', 'pre', 'blockquote',
-        'a', 'img',
-        'table', 'thead', 'tbody', 'tr', 'th', 'td',
-        'div', 'span',
-    ]
-    _heading_tags = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']
-    _ALLOWED_ATTRS = {
-        **{h: ['id'] for h in _heading_tags},
-        'a': ['href', 'title', 'rel'],
-        'img': ['src', 'alt', 'title', 'width', 'height'],
-        'th': ['align'], 'td': ['align'],
-        'code': ['class'],
-        'div': ['class', 'id'],
-        'span': ['class'],
-        'li': ['class'],
-    }
-    html_content = bleach.clean(html_content, tags=_ALLOWED_TAGS, attributes=_ALLOWED_ATTRS, strip=True)
-    toc = bleach.clean(toc, tags=['a', 'ul', 'li', 'div'], attributes={'a': ['href'], 'div': ['class'], 'li': ['class']}, strip=True)
-    from app.questlog_web.helpers import get_web_user
-    ctx = {
-        'content': html_content,
-        'toc': toc,
-        'web_user': get_web_user(request),
-        'active_page': 'getting_started',
-    }
-    if extra_ctx:
-        ctx.update(extra_ctx)
-    return render(request, template, ctx)
-
-
-def guide_fluxer(request):
-    return _render_md_doc(request, 'guide_fluxer.md', 'guide_fluxer.html')
-
-
-def guide_discord(request):
-    return _render_md_doc(request, 'guide_discord.md', 'guide_discord.html')
 
 
 def security_policy(request):
@@ -5207,7 +5051,6 @@ def api_tracker_create(request, guild_id):
         data = json_lib.loads(request.body)
     except json_lib.JSONDecodeError:
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
-
     required = ['channel_id', 'role_id', 'label']
     for field in required:
         if field not in data:
@@ -8548,22 +8391,21 @@ def guild_raffles(request, guild_id):
     })
 
 
-@login_required
+from app.questlog_web.helpers import discord_login_required as _bridge_discord_login_required
+
+
+@_bridge_discord_login_required
 def guild_bridge(request, guild_id):
     """Discord guild bridge management page."""
     from .db import get_db_session
 
     admin_guilds = request.session.get('discord_admin_guilds', [])
+    if not _is_discord_guild_owner(request, guild_id):
+        messages.error(request, "Only the Discord server owner can manage bridges.")
+        return redirect('questlog_dashboard')
     guild = next((g for g in admin_guilds if str(g.get('id')) == str(guild_id)), None)
     if not guild:
-        messages.error(request, "You don't have permission to manage bridges.")
-        return redirect('questlog_dashboard')
-
-    permissions = int(guild.get('permissions', 0))
-    is_admin = (permissions & 0x8) == 0x8 or (permissions & 0x20) == 0x20
-    if not is_admin:
-        messages.error(request, "You need Admin or Manage Server permission.")
-        return redirect('questlog_dashboard')
+        guild = {'id': str(guild_id), 'name': str(guild_id), 'owner': True}
 
     guild_record = None
     fluxer_guilds_json = '[]'
@@ -8573,21 +8415,14 @@ def guild_bridge(request, guild_id):
             from .models import Guild as GuildModel
             guild_record = db.query(GuildModel).filter_by(guild_id=int(guild_id)).first()
 
-            # Fluxer guilds + channels for cascading picker
-            from .questlog_web.models import WebFluxerGuildSettings, WebFluxerGuildChannel
-            from sqlalchemy import text as _sa_text
-            fluxer_rows = db.execute(_sa_text(
-                "SELECT DISTINCT s.guild_id, s.guild_name "
-                "FROM web_fluxer_guild_settings s ORDER BY s.guild_name LIMIT 200"
-            )).fetchall()
-            fluxer_guilds = []
-            for r in fluxer_rows:
-                ch_rows = db.execute(_sa_text(
-                    "SELECT channel_id, channel_name FROM web_fluxer_guild_channels "
-                    "WHERE guild_id = :g ORDER BY channel_name"
-                ), {'g': r[0]}).fetchall()
-                channels = [{'value': str(c[0]), 'label': c[1] or str(c[0])} for c in ch_rows]
-                fluxer_guilds.append({'id': str(r[0]), 'name': r[1] or str(r[0]), 'channels': channels})
+            # Do not disclose unrelated Fluxer servers or channel names.
+            # Both endpoint owners must authenticate to activate a bridge.
+            from .questlog_web.bridge_authorization import (
+                authenticated_fluxer_id,
+                authorized_fluxer_guilds,
+            )
+            fluxer_id = authenticated_fluxer_id(request)
+            fluxer_guilds = authorized_fluxer_guilds(db, fluxer_id)
             fluxer_guilds_json = _json.dumps(fluxer_guilds)
 
     except Exception:
@@ -8631,6 +8466,21 @@ def _is_guild_admin(request, guild_id):
     return (perms & 0x8) == 0x8 or (perms & 0x20) == 0x20
 
 
+def _is_discord_guild_owner(request, guild_id):
+    """Return True only for the platform-recorded Discord guild owner."""
+    from .db import get_db_session
+    from .questlog_web.bridge_authorization import (
+        authenticated_discord_id,
+        discord_guild_access_row,
+        discord_identity_owns,
+    )
+    discord_id = authenticated_discord_id(request)
+    with get_db_session() as db:
+        return discord_identity_owns(
+            discord_guild_access_row(db, guild_id), discord_id,
+        )
+
+
 def _discord_bridge_dict(b):
     return {
         'id': b.id,
@@ -8647,7 +8497,7 @@ def _discord_bridge_dict(b):
     }
 
 
-@login_required
+@_bridge_discord_login_required
 @require_http_methods(['GET', 'POST'])
 def api_discord_guild_bridges(request, guild_id):
     """GET list / POST create bridge configs for this Discord guild."""
@@ -8655,8 +8505,10 @@ def api_discord_guild_bridges(request, guild_id):
     from .db import get_db_session
     from django.http import JsonResponse
 
-    if not _is_guild_admin(request, guild_id):
-        return JsonResponse({'error': 'Permission denied'}, status=403)
+    if not _is_discord_guild_owner(request, guild_id):
+        return JsonResponse({
+            'error': 'Only the Discord server owner can manage chat bridges.'
+        }, status=403)
 
     if request.method == 'GET':
         with get_db_session() as db:
@@ -8664,7 +8516,10 @@ def api_discord_guild_bridges(request, guild_id):
             bridges = db.query(WebBridgeConfig).filter_by(
                 discord_guild_id=str(guild_id)
             ).order_by(WebBridgeConfig.id).all()
-            return JsonResponse({'success': True, 'bridges': [_discord_bridge_dict(b) for b in bridges]})
+            return JsonResponse({
+                'success': True,
+                'bridges': [_discord_bridge_dict(b) for b in bridges],
+            })
 
     # POST - create
     try:
@@ -8682,6 +8537,24 @@ def api_discord_guild_bridges(request, guild_id):
     now = int(_time.time())
     with get_db_session() as db:
         from .questlog_web.models import WebBridgeConfig
+        from .questlog_web.bridge_authorization import (
+            authenticated_discord_id,
+            authenticated_fluxer_id,
+            validate_bridge_candidate,
+        )
+        discord_id = authenticated_discord_id(request)
+        fluxer_id = authenticated_fluxer_id(request)
+        valid, error = validate_bridge_candidate(
+            db,
+            discord_id=discord_id,
+            fluxer_id=fluxer_id,
+            discord_guild_id=guild_id,
+            discord_channel_id=discord_channel_id,
+            fluxer_guild_id=fluxer_guild_id,
+            fluxer_channel_id=fluxer_channel_id,
+        )
+        if not valid:
+            return JsonResponse({'error': error}, status=403)
         bridge = WebBridgeConfig(
             name=str(data.get('name', '') or '').strip()[:100] or None,
             discord_guild_id=str(guild_id),
@@ -8700,7 +8573,7 @@ def api_discord_guild_bridges(request, guild_id):
         return JsonResponse({'success': True, 'bridge': _discord_bridge_dict(bridge)}, status=201)
 
 
-@login_required
+@_bridge_discord_login_required
 @require_http_methods(['GET', 'PATCH', 'DELETE'])
 def api_discord_guild_bridge_detail(request, guild_id, bridge_id):
     """GET / PATCH / DELETE a single Discord guild bridge config."""
@@ -8708,11 +8581,19 @@ def api_discord_guild_bridge_detail(request, guild_id, bridge_id):
     from .db import get_db_session
     from django.http import JsonResponse
 
-    if not _is_guild_admin(request, guild_id):
-        return JsonResponse({'error': 'Permission denied'}, status=403)
+    if not _is_discord_guild_owner(request, guild_id):
+        return JsonResponse({
+            'error': 'Only the Discord server owner can manage chat bridges.'
+        }, status=403)
 
     with get_db_session() as db:
         from .questlog_web.models import WebBridgeConfig, WebBridgeRelayQueue
+        from .questlog_web.bridge_authorization import (
+            authenticated_discord_id,
+            authenticated_fluxer_id,
+        )
+        discord_id = authenticated_discord_id(request)
+        fluxer_id = authenticated_fluxer_id(request)
         bridge = db.query(WebBridgeConfig).filter_by(
             id=int(bridge_id), discord_guild_id=str(guild_id)
         ).first()
@@ -8734,22 +8615,67 @@ def api_discord_guild_bridge_detail(request, guild_id, bridge_id):
         except (_json.JSONDecodeError, AttributeError):
             return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
+        candidate = {
+            'discord_guild_id': str(guild_id),
+            'discord_channel_id': str(
+                data.get('discord_channel_id', bridge.discord_channel_id) or ''
+            ).strip()[:20],
+            'fluxer_guild_id': str(
+                data.get('fluxer_guild_id', bridge.fluxer_guild_id) or ''
+            ).strip()[:20],
+            'fluxer_channel_id': str(
+                data.get('fluxer_channel_id', bridge.fluxer_channel_id) or ''
+            ).strip()[:20],
+        }
+        resulting_enabled = bool(data.get('enabled', bridge.enabled))
+        endpoint_changed = (
+            candidate['discord_channel_id'] != str(bridge.discord_channel_id or '')
+            or candidate['fluxer_guild_id'] != str(bridge.fluxer_guild_id or '')
+            or candidate['fluxer_channel_id'] != str(bridge.fluxer_channel_id or '')
+        )
+        enabling = resulting_enabled and not bool(bridge.enabled)
+        activating_direction = (
+            bool(data.get('relay_discord_to_fluxer'))
+            and not bool(bridge.relay_discord_to_fluxer)
+        ) or (
+            bool(data.get('relay_fluxer_to_discord'))
+            and not bool(bridge.relay_fluxer_to_discord)
+        )
+        metadata_changed = (
+            ('name' in data and str(data.get('name') or '').strip()[:100]
+             != str(bridge.name or ''))
+            or ('max_msg_len' in data and max(
+                50, min(2000, int(data.get('max_msg_len') or 1000))
+            ) != int(bridge.max_msg_len or 1000))
+        )
+        if endpoint_changed or metadata_changed or (
+            resulting_enabled and (enabling or activating_direction)
+        ):
+            from .questlog_web.bridge_authorization import (
+                validate_bridge_candidate,
+            )
+            valid, error = validate_bridge_candidate(
+                db,
+                discord_id=discord_id,
+                fluxer_id=fluxer_id,
+                bridge_id=bridge.id,
+                **candidate,
+            )
+            if not valid:
+                return JsonResponse({'error': error}, status=403)
+
         if 'name' in data:
             bridge.name = str(data['name'] or '').strip()[:100] or None
-        if 'enabled' in data:
-            bridge.enabled = 1 if data['enabled'] else 0
+        bridge.enabled = 1 if resulting_enabled else 0
         if 'relay_discord_to_fluxer' in data:
             bridge.relay_discord_to_fluxer = 1 if data['relay_discord_to_fluxer'] else 0
         if 'relay_fluxer_to_discord' in data:
             bridge.relay_fluxer_to_discord = 1 if data['relay_fluxer_to_discord'] else 0
         if 'max_msg_len' in data:
             bridge.max_msg_len = max(50, min(2000, int(data['max_msg_len'] or 1000)))
-        if 'discord_channel_id' in data:
-            bridge.discord_channel_id = str(data['discord_channel_id'] or '')[:20] or None
-        if 'fluxer_guild_id' in data:
-            bridge.fluxer_guild_id = str(data['fluxer_guild_id'] or '')[:20] or None
-        if 'fluxer_channel_id' in data:
-            bridge.fluxer_channel_id = str(data['fluxer_channel_id'] or '')[:20] or None
+        bridge.discord_channel_id = candidate['discord_channel_id'] or None
+        bridge.fluxer_guild_id = candidate['fluxer_guild_id'] or None
+        bridge.fluxer_channel_id = candidate['fluxer_channel_id'] or None
         db.commit()
         db.refresh(bridge)
         return JsonResponse({'success': True, 'bridge': _discord_bridge_dict(bridge)})
@@ -10494,6 +10420,10 @@ def guild_settings(request, guild_id):
             guild_record = db.query(GuildModel).filter_by(guild_id=int(guild_id)).first()
 
             if guild_record:
+                from .questlog_web.models import WebCommunityBotConfig
+                presence_config = db.query(WebCommunityBotConfig).filter_by(
+                    platform='discord', guild_id=str(guild_id), event_type='game_presence'
+                ).first()
                 settings = {
                     'prefix': guild_record.bot_prefix or '!',
                     'language': guild_record.language or 'en',
@@ -10508,6 +10438,10 @@ def guild_settings(request, guild_id):
                     'role_persistence_enabled': guild_record.role_persistence_enabled or False,
                     'channel_notify_channel_id': str(guild_record.channel_notify_channel_id) if guild_record.channel_notify_channel_id else '',
                     'temp_voice_category_ids': guild_record.temp_voice_category_ids or '[]',
+                    'game_presence_enabled': bool(presence_config and presence_config.is_enabled),
+                    'game_presence_channel_id': (
+                        str(presence_config.channel_id) if presence_config and presence_config.channel_id else ''
+                    ),
                 }
             else:
                 settings = {
@@ -10524,6 +10458,8 @@ def guild_settings(request, guild_id):
                     'role_persistence_enabled': False,
                     'channel_notify_channel_id': '',
                     'temp_voice_category_ids': '[]',
+                    'game_presence_enabled': False,
+                    'game_presence_channel_id': '',
                 }
 
     except Exception as e:
@@ -10673,16 +10609,61 @@ def api_settings_update(request, guild_id):
         data = json_lib.loads(request.body)
     except json_lib.JSONDecodeError:
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({'error': 'JSON object required'}, status=400)
 
     try:
         from .db import get_db_session
         from .models import Guild as GuildModel
+        from .questlog_web.models import WebCommunityBotConfig
 
         with get_db_session() as db:
             guild_record = db.query(GuildModel).filter_by(guild_id=int(guild_id)).first()
             if not guild_record:
                 guild_record = GuildModel(guild_id=int(guild_id))
                 db.add(guild_record)
+
+            # Game-presence announcements are always scoped to this route's guild.
+            # Never trust a client-supplied guild/platform, and only accept a text
+            # channel from Warden's synchronized cache for this guild.
+            presence_fields = {'game_presence_enabled', 'game_presence_channel_id'}
+            if presence_fields & set(data):
+                enabled = data.get('game_presence_enabled', False)
+                channel_id = data.get('game_presence_channel_id', '')
+                if not isinstance(enabled, bool) or not isinstance(channel_id, str):
+                    return JsonResponse({'error': 'Invalid game presence settings'}, status=400)
+                channel_id = channel_id.strip()
+
+                try:
+                    cached_channels = json_lib.loads(guild_record.cached_channels or '[]')
+                except (json_lib.JSONDecodeError, TypeError):
+                    cached_channels = []
+                known_text_channels = {
+                    str(ch.get('id')): str(ch.get('name') or ch.get('id'))[:200]
+                    for ch in cached_channels
+                    if isinstance(ch, dict) and ch.get('id')
+                    and ch.get('type') in (0, 'text')
+                }
+                if channel_id and channel_id not in known_text_channels:
+                    return JsonResponse({'error': 'Select a text channel from this Discord server'}, status=400)
+                if enabled and not channel_id:
+                    return JsonResponse({'error': 'Select a channel before enabling game presence'}, status=400)
+
+                now = int(time.time())
+                presence_config = db.query(WebCommunityBotConfig).filter_by(
+                    platform='discord', guild_id=str(guild_id), event_type='game_presence'
+                ).first()
+                if presence_config is None:
+                    presence_config = WebCommunityBotConfig(
+                        platform='discord', guild_id=str(guild_id), event_type='game_presence',
+                        created_at=now, updated_at=now,
+                    )
+                    db.add(presence_config)
+                presence_config.guild_name = (guild_record.guild_name or str(guild_id))[:200]
+                presence_config.channel_id = channel_id or None
+                presence_config.channel_name = known_text_channels.get(channel_id) if channel_id else None
+                presence_config.is_enabled = enabled
+                presence_config.updated_at = now
 
             # Update fields
             if 'prefix' in data:
@@ -10713,6 +10694,13 @@ def api_settings_update(request, guild_id):
                 guild_record.spotlight_channel_id = int(data['spotlight_channel_id']) if data['spotlight_channel_id'] else None
 
             db.commit()
+
+            if presence_fields & set(data):
+                actor_id = str((request.session.get('discord_user') or {}).get('id') or 'unknown')
+                logger.info(
+                    'Discord game presence config updated actor=%s guild=%s channel=%s enabled=%s',
+                    actor_id, guild_id, channel_id or 'none', enabled,
+                )
 
             # Note: Permission cache will auto-expire in 30 seconds, so changes take effect quickly
             # No need to manually clear cache - it's already short-lived
@@ -22767,36 +22755,52 @@ def guild_cotm(request, guild_id):
 
 def sitemap_xml(request):
     from django.http import HttpResponse
-    from django.utils.timezone import now
-    today = now().strftime('%Y-%m-%d')
-    urls = [
-        ('https://casual-heroes.com/', '1.0', 'weekly'),
-        ('https://casual-heroes.com/ql/', '0.9', 'daily'),
-        ('https://casual-heroes.com/ql/feed/', '0.9', 'daily'),
-        ('https://casual-heroes.com/ql/gamers/', '0.8', 'daily'),
-        ('https://casual-heroes.com/ql/games/', '0.8', 'weekly'),
-        ('https://casual-heroes.com/ql/lfg/', '0.8', 'daily'),
-        ('https://casual-heroes.com/ql/lfg/browse/', '0.8', 'daily'),
-        ('https://casual-heroes.com/ql/communities/', '0.8', 'weekly'),
-        ('https://casual-heroes.com/ql/network/', '0.7', 'weekly'),
-        ('https://casual-heroes.com/ql/creators/', '0.7', 'weekly'),
-        ('https://casual-heroes.com/ql/articles/', '0.7', 'weekly'),
-        ('https://casual-heroes.com/ql/leaderboard/', '0.7', 'weekly'),
-        ('https://casual-heroes.com/bot/discord/', '0.7', 'monthly'),
-        ('https://casual-heroes.com/bot/fluxer/', '0.7', 'monthly'),
-        ('https://casual-heroes.com/ql/register/', '0.6', 'monthly'),
-        ('https://casual-heroes.com/ql/login/', '0.5', 'monthly'),
-        ('https://casual-heroes.com/privacy', '0.5', 'monthly'),
-        ('https://casual-heroes.com/terms', '0.5', 'monthly'),
-        ('https://casual-heroes.com/aboutus', '0.5', 'monthly'),
-        ('https://casual-heroes.com/faq', '0.5', 'monthly'),
-        ('https://casual-heroes.com/gamesweplay', '0.6', 'weekly'),
-        ('https://casual-heroes.com/hosted-games', '0.6', 'weekly'),
-    ]
+    host = request.get_host().split(':')[0].lower()
+    if host == 'questlog.casual-heroes.com':
+        origin = 'https://questlog.casual-heroes.com'
+        pages = (
+            ('/', '1.0', 'weekly'),
+            ('/getting-started/', '0.9', 'monthly'),
+            ('/discover/games/', '0.9', 'weekly'),
+            ('/game-hubs/', '0.9', 'weekly'),
+            ('/lfg/', '0.8', 'daily'),
+            ('/communities/', '0.8', 'daily'),
+            ('/creators/', '0.7', 'daily'),
+            ('/blog/', '0.7', 'weekly'),
+            ('/soulslike/', '0.9', 'weekly'),
+            ('/soulslike/community-runs/', '0.8', 'daily'),
+            ('/soulslike/builder/', '0.9', 'weekly'),
+            ('/soulslike/database/', '0.9', 'weekly'),
+            ('/soulslike/elden-ring/', '0.9', 'weekly'),
+            ('/soulslike/err/', '0.9', 'weekly'),
+            ('/soulslike/crimson-desert/', '0.9', 'weekly'),
+            ('/soulslike/dragons-dogma-2/', '0.9', 'weekly'),
+            ('/soulslike/database/elden-ring/', '0.9', 'weekly'),
+            ('/soulslike/database/elden-ring-reforged/', '0.9', 'weekly'),
+            ('/soulslike/database/crimson-desert/', '0.9', 'weekly'),
+            ('/soulslike/database/dragons-dogma-2/', '0.9', 'weekly'),
+            ('/soulslike/database/mortal-shell-2/', '0.8', 'weekly'),
+            ('/soulslike/database/no-rest-for-the-wicked/', '0.8', 'weekly'),
+            ('/survival/', '0.8', 'weekly'),
+            ('/survival/palworld/', '0.8', 'weekly'),
+            ('/survival/enshrouded/', '0.8', 'weekly'),
+        )
+        urls = [(origin + path, priority, frequency)
+                for path, priority, frequency in pages]
+    else:
+        origin = 'https://casual-heroes.com'
+        urls = [
+            (origin + '/', '1.0', 'weekly'),
+            (origin + '/gamesweplay/', '0.8', 'weekly'),
+            (origin + '/hosted-games/', '0.8', 'weekly'),
+            (origin + '/aboutus/', '0.6', 'monthly'),
+            (origin + '/privacy/', '0.5', 'monthly'),
+            (origin + '/terms/', '0.5', 'monthly'),
+        ]
     xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
     xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     for loc, priority, changefreq in urls:
-        xml += f'  <url><loc>{loc}</loc><lastmod>{today}</lastmod><changefreq>{changefreq}</changefreq><priority>{priority}</priority></url>\n'
+        xml += f'  <url><loc>{loc}</loc><changefreq>{changefreq}</changefreq><priority>{priority}</priority></url>\n'
     xml += '</urlset>'
     return HttpResponse(xml, content_type='application/xml')
 
@@ -22820,6 +22824,7 @@ def robots_txt(request):
             "Disallow: /ql/api/\n"
             "Disallow: /internal/\n"
             "Disallow: /admin/\n"
+            "Sitemap: https://questlog.casual-heroes.com/sitemap.xml\n"
         )
 
     response = HttpResponse(robots_content, content_type='text/plain; charset=utf-8')
@@ -25349,115 +25354,9 @@ def get_rss_feed_limit(guild):
 
 
 def validate_rss_url(url):
-    """
-    Validate RSS feed URL for security with comprehensive SSRF protections.
-
-    Blocks:
-    - Non-HTTP(S) schemes
-    - Localhost/loopback addresses (IPv4 and IPv6)
-    - Internal/private IP ranges (all resolved addresses)
-    - Link-local, reserved, and multicast addresses
-    - .local and internal domain patterns
-
-    Returns:
-        tuple: (is_valid: bool, error_message: str or None)
-    """
-    from urllib.parse import urlparse
-    import ipaddress
-    import socket
-
-    if not url:
-        return False, 'URL is required'
-
-    url = url.strip()
-
-    # URL length limit
-    if len(url) > 500:
-        return False, 'URL too long (max 500 characters)'
-
-    # Check scheme
-    try:
-        parsed = urlparse(url)
-    except Exception:
-        return False, 'Invalid URL format'
-
-    if parsed.scheme not in ('http', 'https'):
-        return False, 'URL must use HTTP or HTTPS'
-
-    if not parsed.netloc:
-        return False, 'Invalid URL - no host specified'
-
-    # Get hostname without port
-    hostname = parsed.hostname
-    if not hostname:
-        return False, 'Invalid URL - no hostname'
-
-    hostname_lower = hostname.lower()
-
-    # Block obvious localhost patterns (including IPv6 variants)
-    blocked_hosts = {
-        'localhost', '127.0.0.1', '::1', '0.0.0.0',
-        '[::1]', '[::ffff:127.0.0.1]', '[0:0:0:0:0:0:0:1]',
-        '0', '0.0', '0.0.0', '127.1', '127.0.1'
-    }
-    if hostname_lower in blocked_hosts:
-        return False, 'Localhost URLs are not allowed'
-
-    # Block .local domains and internal patterns
-    blocked_suffixes = ['.local', '.internal', '.private', '.corp', '.lan', '.intranet', '.localdomain']
-    for suffix in blocked_suffixes:
-        if hostname_lower.endswith(suffix):
-            return False, f'Internal domains ({suffix}) are not allowed'
-
-    # Block metadata endpoints (AWS, GCP, Azure, etc.)
-    metadata_hosts = ['169.254.169.254', 'metadata.google.internal', 'metadata.goog']
-    if hostname_lower in metadata_hosts:
-        return False, 'Cloud metadata endpoints are not allowed'
-
-    # Resolve ALL addresses (IPv4 and IPv6) and check each one
-    try:
-        # Use getaddrinfo to get all addresses
-        addr_info = socket.getaddrinfo(hostname, None, socket.AF_UNSPEC, socket.SOCK_STREAM)
-
-        if not addr_info:
-            return False, 'Could not resolve hostname'
-
-        for family, sock_type, proto, canonname, sockaddr in addr_info:
-            ip_str = sockaddr[0]
-
-            try:
-                ip_obj = ipaddress.ip_address(ip_str)
-
-                # Check all dangerous IP categories
-                if ip_obj.is_private:
-                    return False, f'Private IP address not allowed: {ip_str}'
-                if ip_obj.is_loopback:
-                    return False, f'Loopback address not allowed: {ip_str}'
-                if ip_obj.is_link_local:
-                    return False, f'Link-local address not allowed: {ip_str}'
-                if ip_obj.is_reserved:
-                    return False, f'Reserved address not allowed: {ip_str}'
-                if ip_obj.is_multicast:
-                    return False, f'Multicast address not allowed: {ip_str}'
-
-                # Additional check for IPv4-mapped IPv6 addresses (::ffff:x.x.x.x)
-                if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
-                    mapped_v4 = ip_obj.ipv4_mapped
-                    if mapped_v4.is_private or mapped_v4.is_loopback or mapped_v4.is_link_local:
-                        return False, f'IPv4-mapped address not allowed: {ip_str}'
-
-            except ValueError:
-                # Invalid IP format - skip this address
-                continue
-
-    except socket.gaierror as e:
-        # DNS resolution failed - this could be a legitimate issue or a non-existent domain
-        # We'll let the actual fetch fail rather than blocking here
-        pass
-    except Exception:
-        pass
-
-    return True, None
+    """Validate through the shared DNS-pinned RSS boundary."""
+    from .rss_utils import validate_rss_url as shared_validate_rss_url
+    return shared_validate_rss_url(url)
 
 
 # RSS Feed Security Constants
@@ -25467,108 +25366,9 @@ RSS_MAX_REDIRECTS = 5
 
 
 def secure_fetch_rss(url, timeout=RSS_FETCH_TIMEOUT, max_size=RSS_MAX_SIZE):
-    """
-    Securely fetch and parse an RSS feed with SSRF protections.
-
-    - Validates URL before fetching
-    - Validates each redirect hop
-    - Enforces timeout and size limits
-    - Fetches content first, then parses (prevents feedparser from following redirects)
-
-    Returns:
-        tuple: (parsed_feed or None, error_message or None)
-    """
-    import requests
-    import feedparser
-
-    # Initial URL validation
-    is_valid, error = validate_rss_url(url)
-    if not is_valid:
-        return None, error
-
-    try:
-        current_url = url
-        redirect_count = 0
-
-        while redirect_count <= RSS_MAX_REDIRECTS:
-            # Fetch with timeout, streaming, and no auto-redirects
-            response = requests.get(
-                current_url,
-                timeout=timeout,
-                stream=True,
-                allow_redirects=False,
-                headers={
-                    'User-Agent': 'QuestLog RSS Bot/1.0 (+https://questlog.gg)',
-                    'Accept': 'application/rss+xml, application/xml, application/atom+xml, text/xml, */*'
-                }
-            )
-
-            # Handle redirects manually - validate each hop
-            if response.is_redirect or response.status_code in (301, 302, 303, 307, 308):
-                redirect_url = response.headers.get('Location')
-                if not redirect_url:
-                    return None, 'Redirect with no Location header'
-
-                # Handle relative redirects
-                if redirect_url.startswith('/'):
-                    from urllib.parse import urlparse, urlunparse
-                    parsed = urlparse(current_url)
-                    redirect_url = urlunparse((parsed.scheme, parsed.netloc, redirect_url, '', '', ''))
-
-                # Validate redirect target
-                is_valid, error = validate_rss_url(redirect_url)
-                if not is_valid:
-                    return None, f'Blocked redirect to: {error}'
-
-                current_url = redirect_url
-                redirect_count += 1
-                response.close()
-                continue
-
-            # Not a redirect - process the response
-            break
-        else:
-            return None, f'Too many redirects (max {RSS_MAX_REDIRECTS})'
-
-        # Check response status
-        if response.status_code != 200:
-            response.close()
-            return None, f'HTTP error: {response.status_code}'
-
-        # Check content length header if available
-        content_length = response.headers.get('Content-Length')
-        if content_length and int(content_length) > max_size:
-            response.close()
-            return None, f'Feed too large (max {max_size // 1024 // 1024}MB)'
-
-        # Read content with size limit
-        content = b''
-        for chunk in response.iter_content(chunk_size=8192):
-            content += chunk
-            if len(content) > max_size:
-                response.close()
-                return None, f'Feed too large (max {max_size // 1024 // 1024}MB)'
-
-        response.close()
-
-        # Parse the fetched content (feedparser won't make any network requests)
-        parsed = feedparser.parse(content)
-
-        # Check for parse errors
-        if parsed.bozo and not parsed.entries:
-            bozo_exception = str(parsed.get('bozo_exception', 'Unknown parse error'))
-            return None, f'Failed to parse feed: {bozo_exception}'
-
-        return parsed, None
-
-    except requests.Timeout:
-        return None, f'Request timed out after {timeout} seconds'
-    except requests.ConnectionError as e:
-        return None, f'Connection error: {str(e)}'
-    except requests.RequestException as e:
-        return None, f'Request failed: {str(e)}'
-    except Exception as e:
-        return None, f'Unexpected error: {str(e)}'
+    """Fetch through the shared DNS-pinned RSS boundary."""
+    from .rss_utils import secure_fetch_rss as shared_secure_fetch_rss
+    return shared_secure_fetch_rss(url, timeout=timeout, max_size=max_size)
 
 
 @require_http_methods(["GET"])

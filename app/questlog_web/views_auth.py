@@ -1682,6 +1682,11 @@ def steam_unlink(request):
         user.steam_username = None
         user.steam_avatar = None
         user.steam_profile_url = None
+        user.show_playing_status = False
+        user.announce_game_launches = False
+        user.current_game = None
+        user.current_game_appid = None
+        user.current_game_started_at = None
         user.updated_at = int(time.time())
         db.commit()
 

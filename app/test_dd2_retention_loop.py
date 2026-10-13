@@ -10,7 +10,8 @@ from app.management.commands.ensure_game_wiki import DDL
 from app.questlog_web.dd2_wiki import (
     RELEASE_ID, _clean_public_content, _public_text,
     _dd2_enemy_page, builder_catalog, normalize_build_state,
-    dd2_skill_is_compatible, dd2_skill_is_public, present_dd2_entity,
+    dd2_maister_skill_guide, dd2_skill_is_compatible, dd2_skill_is_maister,
+    dd2_skill_is_public, present_dd2_entity,
 )
 from app.questlog_web.game_wiki_player import apply_player_record_action
 from app.questlog_web.game_wiki import stable_route_key
@@ -20,7 +21,7 @@ from app.questlog_web.views_game_wiki import (
     _dd2_filtered_entity_page,
     _dd2_item_acquisition_routes,
     _dd2_filter_groups, _dd2_filter_matches, _dd2_icon_candidates,
-    _dd2_location_page, _dd2_quest_matches_type,
+    _dd2_legacy_location_page, _dd2_location_page, _dd2_quest_matches_type,
     _dd2_enrich_detail_relationships, _player_relation_sections,
     _dd2_enrich_shop,
     _dd2_npc_page_has_public_facts,
@@ -30,6 +31,9 @@ from app.questlog_web.views_game_wiki import (
     _dd2_collapse_named_encounters, _dd2_merge_enemy_pages,
     _dd2_collapse_public_catalog_entries,
     _dd2_enemy_category, _dd2_enemy_has_public_facts,
+    _dd2_embed_names, _dd2_skill_acquisition_lines,
+    _dd2_universal_embed_match, _dd2_vocation_embed_sections,
+    api_dd2_record_embed,
     _decorate_entities,
     _dd2_present_enhancement_steps,
     game_wiki_entity_detail, game_wiki_entity_index,
@@ -42,6 +46,318 @@ from app.questlog_web.views_soulslike import (
 
 
 class DD2RetentionContractTests(SimpleTestCase):
+    @patch(
+        "app.questlog_web.views_game_wiki._dd2_monster_only_rows",
+        side_effect=lambda rows, _index=None: rows,
+    )
+    @patch(
+        "app.questlog_web.views_game_wiki._dd2_boss_identity_index",
+        return_value={},
+    )
+    @patch("app.questlog_web.views_game_wiki.search_entities")
+    def test_universal_embed_search_prefers_boss_and_finds_other_categories(
+        self, search, _boss_index, _monster_rows,
+    ):
+        search.return_value = ({"id": 1}, [
+            {"entity_type": "enemy", "label": "Cyclops", "payload": {}},
+            {"entity_type": "boss", "label": "Cyclops", "payload": {}},
+        ])
+        selected, _suggestions, exact = _dd2_universal_embed_match("Cyclops")
+        self.assertEqual(selected, {
+            "category": "boss", "name": "Cyclops", "match_rank": 0,
+        })
+        self.assertEqual({row["category"] for row in exact}, {"enemy", "boss"})
+
+        search.return_value = ({"id": 1}, [{
+            "entity_type": "weapon", "label": "Trusty Sword", "payload": {},
+        }])
+        selected, _suggestions, exact = _dd2_universal_embed_match("Trusty Sword")
+        self.assertEqual(selected["category"], "weapons")
+        self.assertEqual(exact[0]["name"], "Trusty Sword")
+
+        search.return_value = ({"id": 1}, [{
+            "entity_type": "augment", "label": "Advertence",
+            "payload": {"catalog_variant": "ex"},
+        }])
+        selected, _suggestions, _exact = _dd2_universal_embed_match("Advertence")
+        self.assertEqual(selected["category"], "skills")
+
+        search.return_value = ({"id": 1}, [
+            {"entity_type": "boss", "label": "Golem", "payload": {}},
+            {"entity_type": "enemy", "label": "Goblin", "payload": {}},
+        ])
+        selected, suggestions, exact = _dd2_universal_embed_match("Gobline")
+        self.assertIsNone(selected)
+        self.assertFalse(exact)
+        self.assertEqual(suggestions[0]["name"], "Goblin")
+
+    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    def test_skill_listing_marks_only_maister_skills(self, active_rows):
+        def skill(stable_id, label):
+            return {
+                "stable_id": stable_id,
+                "route_key": stable_id.rsplit(":", 1)[-1].zfill(24),
+                "entity_type": "skill", "canonical_label": label,
+                "safe_label": label, "spoiler_hidden": False,
+                "icon_stable_id": None,
+                "payload": {
+                    "catalog_variant": "base",
+                    "vocation_refs": [{"entity_id": "dd2:vocation:2"}],
+                },
+            }
+
+        active_rows.return_value = ({"id": 1}, [
+            skill("dd2:skill:heavenly", "Heavenly Shot"),
+            skill("dd2:skill:barrage", "Barrage Shot"),
+        ])
+
+        page = _dd2_filtered_entity_page(
+            RequestFactory().get("/skill/", {"vocation": "2"}),
+            "skill", limit=48, reveal=True,
+        )
+
+        flags = {
+            row["label"]: row["is_maister_skill"] for row in page["rows"]
+        }
+        self.assertEqual(flags, {
+            "Barrage Shot": False,
+            "Heavenly Shot": True,
+        })
+
+        template = (
+            Path(__file__).resolve().parent
+            / "questlog_web/templates/questlog_web/dd2_database_index.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn("entity.is_maister_skill", template)
+        self.assertIn("Maister skill", template)
+
+    def test_all_base_game_maister_skills_have_complete_guides(self):
+        expected = {
+            "Riotous Fury": ("Fighter", "Lennart", "Soldier's Code"),
+            "Heavenly Shot": ("Archer", "Taliesin", "Hunter's Secret"),
+            "Blades of the Pyre": ("Thief", "Flaude", "Legend's Opus"),
+            "Formless Feint": ("Thief", "Srail", "Pilferer's Handbook"),
+            "Arc of Might": ("Warrior", "Beren", "Champion's Fable"),
+            "Celestial Paean": ("Mage", "Eini", "Enchanter's Almanac"),
+            "Meteoron": ("Sorcerer", "Trysha", "Conjurer's Jottings"),
+            "Maelstrom": ("Sorcerer", "Myrddin", "Myrddin's Chronicle"),
+            "Dragon's Delusion": ("Trickster", "Luz", "Theurgist's Rite"),
+            "Wild Furie": ("Mystic Spearhand", "Sigurd", "Paladin's Enigmata"),
+            "Martyr's Bolt": ("Magick Archer", "Cliodhna", "Spellbow's Paradox"),
+            "Rearmament": ("Warfarer", "Lamond", "Grandmaster's Path"),
+        }
+
+        for skill, (vocation, npc, tome) in expected.items():
+            with self.subTest(skill=skill):
+                guide = dd2_maister_skill_guide({}, skill)
+                self.assertTrue(dd2_skill_is_maister({}, skill))
+                self.assertEqual(guide["vocation"], vocation)
+                self.assertEqual(guide["npc"], npc)
+                self.assertEqual(guide["tome"], tome)
+                self.assertTrue(guide["location"])
+                self.assertTrue(guide["steps"])
+
+    def test_maister_skill_acquisition_names_npc_steps_and_tome(self):
+        entity = {
+            "entity_type": "skill", "label": "Heavenly Shot",
+            "payload": {"catalog_variant": "base"},
+        }
+
+        self.assertEqual(_dd2_skill_acquisition_lines(entity, []), [
+            "Maister skill — Archer",
+            "Maister: Taliesin · Arborist's Home, Sacred Arbor",
+            "What to do: Complete Gift of the Bow and A Trial of Archery, "
+            "rest for at least one day, then speak to Taliesin again. If he "
+            "withholds the tome, raise his affinity and return.",
+            "Learn it: Receive Hunter's Secret and use the tome to learn "
+            "Heavenly Shot.",
+        ])
+
+    def test_skill_acquisition_explains_relic_and_rank_unlocks(self):
+        archer = [{
+            "relation_type": "belongs_to_vocation",
+            "entity_type": "vocation",
+            "label": "Archer",
+        }]
+        cataract = {
+            "entity_type": "skill", "label": "Cataract Shot",
+            "payload": {
+                "catalog_variant": "ex", "unlock_rank": 0,
+                "unlock_cost_dcp": 0,
+            },
+        }
+        tempest = {
+            "entity_type": "skill", "label": "Tempest Shot",
+            "payload": {
+                "catalog_variant": "base", "unlock_rank": 7,
+                "unlock_cost_dcp": 2000,
+            },
+        }
+
+        self.assertEqual(_dd2_skill_acquisition_lines(cataract, archer), [
+            "In Dark Arisen, find it as a rolled skill on a relic weapon for Archer.",
+        ])
+        self.assertEqual(_dd2_skill_acquisition_lines(tempest, archer), [
+            "Reach Archer vocation rank 7, then spend 2,000 Dcp at a "
+            "Vocation Guild or eligible inn.",
+        ])
+
+    def test_dark_arisen_augment_acquisition_uses_treatise_routes(self):
+        advertence = {
+            "entity_type": "augment", "label": "Advertence",
+            "payload": {
+                "catalog_variant": "ex", "unlock_rank": 99999,
+                "unlock_cost_dcp": 0,
+            },
+        }
+        generosity = {
+            "entity_type": "augment", "label": "Generosity",
+            "payload": {
+                "catalog_variant": "ex", "unlock_rank": 99999,
+                "unlock_cost_dcp": 0,
+            },
+        }
+
+        self.assertEqual(_dd2_skill_acquisition_lines(advertence, []), [
+            "Use Treatise on Advertence, found in the locked Beorcan Stronghold "
+            "hoard after collecting both Twinned Keys.",
+        ])
+        self.assertEqual(_dd2_skill_acquisition_lines(generosity, []), [
+            "Use Treatise on Generosity. Its exact location is not yet verified.",
+        ])
+
+    @patch("app.questlog_web.views_game_wiki._dd2_embed_icon_url", return_value="")
+    @patch("app.questlog_web.views_game_wiki._dd2_enrich_detail_relationships")
+    @patch("app.questlog_web.views_game_wiki._dd2_record_embed_match")
+    def test_fluxer_skill_payload_includes_how_to_obtain(
+        self, match, _enrich, _icon,
+    ):
+        entity = {
+            "stable_id": "dd2:skill:cataract", "route_key": "a" * 24,
+            "entity_type": "skill", "label": "Cataract Shot",
+            "description": "An advanced form of Tempest Shot.",
+            "payload": {
+                "catalog_variant": "ex", "skill_family": "custom",
+                "unlock_rank": 0, "unlock_cost_dcp": 0,
+            },
+            "combat": {}, "nonzero_defenses": {},
+        }
+        relations = [{
+            "relation_type": "belongs_to_vocation",
+            "entity_type": "vocation", "label": "Archer",
+        }]
+        match.return_value = (
+            entity, ["Cataract Shot"], (entity, relations, {}),
+        )
+        request = RequestFactory().get(
+            "/api/soulslike/dragons-dogma-2/embed/skills/",
+            {"q": "Cataract Shot"}, HTTP_HOST="testserver",
+        )
+
+        response = api_dd2_record_embed(request, "skills")
+        payload = json.loads(response.content)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(payload["acquisition"], [
+            "In Dark Arisen, find it as a rolled skill on a relic weapon for Archer.",
+        ])
+
+    def test_fluxer_vocation_sections_include_skills_augments_and_weapon(self):
+        def relation(
+            entity_type, label, family="", rank=None, cost=None, variant="base",
+        ):
+            return {
+                "relation_type": (
+                    "starts_with" if entity_type == "weapon"
+                    else "inverse_belongs_to_vocation"
+                ),
+                "entity_type": entity_type,
+                "label": label,
+                "payload": {
+                    "skill_family": family,
+                    "unlock_rank": rank,
+                    "unlock_cost_dcp": cost,
+                    "catalog_variant": variant,
+                },
+            }
+
+        sections = _dd2_vocation_embed_sections([
+            relation("skill", "Barrage Shot", "custom", 1, 0),
+            relation("skill", "Heavenly Shot", "custom", 9999, 99999999),
+            relation("skill", "Cataract Shot", "custom", 0, 0, "ex"),
+            relation("skill", "Falcon Arrow", "custom", 0, 2500, "ex"),
+            relation("skill", "Cloudburst Shot", "custom", 99999, 1, "ex"),
+            relation("skill", "Leaping Punt", "core", 1, 150),
+            relation("augment", "Ambuscade", "augment", 2, 300),
+            relation("augment", "Advertence", "augment", 99999, 0, "ex"),
+            relation("weapon", "Fluted Bow"),
+        ])
+
+        self.assertEqual(
+            sections["weapon_skills"], ["Barrage Shot — Rank 1 · No Dcp"],
+        )
+        self.assertEqual(sections["maister_skills"], [
+            "Heavenly Shot — Maister Taliesin at Arborist's Home, Sacred Arbor · "
+            "Complete Gift of the Bow and A Trial of Archery, rest for at least "
+            "one day, then speak to Taliesin again. If he withholds the tome, "
+            "raise his affinity and return. · Use Hunter's Secret",
+        ])
+        self.assertEqual(sections["dark_arisen_skills"], [
+            "Cataract Shot — Find as a rolled skill on a Dark Arisen relic weapon",
+            "Cloudburst Shot — Finish the Dark Arisen story · defeat the Maister spirit",
+            "Falcon Arrow — Offering Flame at the Norgan Obelisk · 2,500 Dcp",
+        ])
+        self.assertEqual(
+            sections["core_skills"], ["Leaping Punt — Rank 1 · 150 Dcp"],
+        )
+        self.assertEqual(sections["augments"], [
+            "Ambuscade — Rank 2 · 300 Dcp",
+            "Advertence — Dark Arisen · Use Treatise on Advertence, found in "
+            "the locked Beorcan Stronghold hoard after collecting both Twinned Keys.",
+        ])
+        self.assertEqual(sections["starting_equipment"], ["Fluted Bow (Weapon)"])
+
+    def test_fluxer_location_names_are_deduplicated_and_counted(self):
+        self.assertEqual(_dd2_embed_names([
+            {"label": "Goblin", "placement_count": 4},
+            {"label": "Goblin", "placement_count": 2},
+            {"label": "Cyclops", "placement_count": 1},
+        ]), ["Goblin (4 placements)", "Cyclops (1 placement)"])
+
+    @patch("app.questlog_web.views_game_wiki._dd2_embed_icon_url", return_value="")
+    @patch("app.questlog_web.views_game_wiki._dd2_item_acquisition_routes", return_value=[])
+    @patch("app.questlog_web.views_game_wiki._dd2_enrich_detail_relationships")
+    @patch("app.questlog_web.views_game_wiki._dd2_record_embed_match")
+    def test_fluxer_quest_payload_excludes_outcomes_and_rewards(
+        self, match, _enrich, _acquisition, _icon,
+    ):
+        entity = {
+            "stable_id": "dd2:quest:1", "route_key": "a" * 24,
+            "entity_type": "quest", "label": "A Test Quest",
+            "description": "The quest begins.", "payload": {},
+            "combat": {}, "nonzero_defenses": {},
+            "quest_guide": {
+                "summary": "The quest begins.",
+                "objectives": [{"title": "Speak to the guard.", "detail": ""}],
+                "completion_notes": ["The culprit was the guard."],
+            },
+            "quest_rewards": [{"reward_summary": "9,999 gold"}],
+        }
+        match.return_value = (entity, ["A Test Quest"], (entity, [], {}))
+        request = RequestFactory().get(
+            "/api/soulslike/dragons-dogma-2/embed/quests/",
+            {"q": "Test Quest"}, HTTP_HOST="testserver",
+        )
+
+        response = api_dd2_record_embed(request, "quests")
+        payload = json.loads(response.content)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(payload["objectives"], ["Speak to the guard."])
+        self.assertNotIn("completion_notes", payload)
+        self.assertNotIn("quest_rewards", payload)
+        self.assertNotIn("culprit", response.content.decode().casefold())
+
     def test_dd2_journey_uses_one_authority_boss_family_per_name(self):
         db = MagicMock()
         db.execute.return_value.mappings.return_value.all.return_value = [{
@@ -445,15 +761,15 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Effects triggered by a condition", template)
         self.assertIn("Weaknesses and resistances", template)
         self.assertIn("Where to find it and what you earn", template)
-        self.assertIn("Selected variant locations", template)
+        self.assertIn("exact spawn point", template)
         self.assertIn("Locations by variant", template)
-        self.assertIn("No confirmed map placement", template)
+        self.assertIn("do not contain a spawn point for this exact encounter", template)
         self.assertIn("Open location guide", template)
         self.assertIn("Encounter-related quest rewards", template)
         self.assertIn("Elemental damage and ailments are separate", template)
         self.assertIn("Drops from other versions of this boss", template)
         self.assertIn("Related quests and scripted objectives", template)
-        self.assertIn("Reward source not identified", template)
+        self.assertIn("Open reward details", template)
         self.assertIn("Test damage after defense", template)
         self.assertIn("align-items:start", template)
         self.assertIn("fight.combat_modes", template)
@@ -1049,9 +1365,10 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("/weapon/", stock["item_url"])
         self.assertEqual(stock["restock_label"], "Up to 9 return after 1 in-game day")
 
-    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    @patch("app.questlog_web.views_game_wiki.active_release", return_value={"id": 1})
+    @patch("app.questlog_web.views_game_wiki._dd2_detail_reference_rows")
     def test_location_lists_shop_operated_by_an_npc_scheduled_there(
-        self, active_rows,
+        self, reference_rows, _active_release,
     ):
         location = {
             "stable_id": "dd2:location:town", "entity_type": "location",
@@ -1060,7 +1377,7 @@ class DD2RetentionContractTests(SimpleTestCase):
                 "name": {"key": "Town_Symbol", "guid": "town-guid"},
             },
         }
-        active_rows.return_value = ({"id": 1}, [location, {
+        reference_rows.return_value = (location, {
             "stable_id": "dd2:npc:shopkeeper", "entity_type": "npc",
             "route_key": "b" * 24, "canonical_label": "Shopkeeper",
             "payload": {},
@@ -1087,7 +1404,7 @@ class DD2RetentionContractTests(SimpleTestCase):
             "stable_id": "dd2:item:1", "entity_type": "item",
             "route_key": "e" * 24, "canonical_label": "Potion",
             "payload": {"buy_price": 500},
-        }])
+        })
 
         _dd2_enrich_detail_relationships(location, [])
 
@@ -1738,11 +2055,11 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Battle information is still being mapped", detail)
         self.assertIn("View fight details", index)
         self.assertIn("Explore location", index)
-        self.assertIn("How to get there", detail)
+        self.assertIn("Open this location on the map", detail)
         self.assertIn("About this place", detail)
         self.assertIn("Enemies found here", detail)
         self.assertIn("Loot found here", detail)
-        self.assertIn("Map data", detail)
+        self.assertIn("World map", detail)
         self.assertIn("location_page.shops", detail)
         self.assertIn("entity.npc_shops", detail)
         self.assertIn("Base price", shop_inventory)
@@ -1768,11 +2085,12 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertNotIn("Prepare for a monster", builder)
 
     @patch("app.questlog_web.views_game_wiki._decorate_entities")
-    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    @patch("app.questlog_web.views_game_wiki.active_release", return_value={"id": 1})
+    @patch("app.questlog_web.views_game_wiki._dd2_location_authority_rows")
     def test_location_page_uses_map_habitats_and_drops(
-        self, active_rows, decorate_entities,
+        self, authority_rows, _active_release, decorate_entities,
     ):
-        active_rows.return_value = ({"id": 1}, [
+        authority_rows.return_value = ({"id": 1}, (
             {
                 "stable_id": "dd2:marker:1", "entity_type": "map_marker",
                 "canonical_label": "Cavern entrance", "safe_label": "Cavern entrance",
@@ -1804,7 +2122,7 @@ class DD2RetentionContractTests(SimpleTestCase):
                     "variant_entity_ids": ["dd2:enemy:1"],
                 }]},
             },
-        ])
+        ))
         decorate_entities.side_effect = lambda rows, _adapter: [
             row.update({"url": f"/{row['route_key']}/"}) or row for row in rows
         ]
@@ -1813,8 +2131,8 @@ class DD2RetentionContractTests(SimpleTestCase):
             "label": "Test Cavern", "payload": {"is_dungeon": True},
         }
 
-        protected = _dd2_location_page(entity, reveal_spoilers=False)
-        revealed = _dd2_location_page(entity, reveal_spoilers=True)
+        protected = _dd2_legacy_location_page(entity, reveal_spoilers=False)
+        revealed = _dd2_legacy_location_page(entity, reveal_spoilers=True)
 
         self.assertFalse(protected["encounters_protected"])
         self.assertEqual(protected["monsters"][0]["label"], "Goblin")
@@ -1929,11 +2247,12 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertEqual(fight["related_quests"], [])
 
     @patch("app.questlog_web.views_game_wiki._decorate_entities")
-    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    @patch("app.questlog_web.views_game_wiki.active_release", return_value={"id": 1})
+    @patch("app.questlog_web.views_game_wiki._dd2_location_authority_rows")
     def test_location_page_uses_only_authority_map_relationships(
-        self, active_rows, decorate_entities,
+        self, authority_rows, _active_release, decorate_entities,
     ):
-        active_rows.return_value = ({"id": 1}, [{
+        authority_rows.return_value = ({"id": 1}, ({
             "stable_id": "dd2:map_marker:450", "entity_type": "map_marker",
             "canonical_label": "Abandoned Dwelling",
             "safe_label": "Abandoned Dwelling", "route_key": "a" * 24,
@@ -1957,10 +2276,10 @@ class DD2RetentionContractTests(SimpleTestCase):
             "safe_label": "Riftstone of Potential", "route_key": "c" * 24,
             "spoiler_hidden": False,
             "payload": {"name": {"guid": "riftstone-guid"}},
-        }])
+        }))
         decorate_entities.side_effect = lambda rows, _adapter: rows
 
-        page = _dd2_location_page({
+        page = _dd2_legacy_location_page({
             "stable_id": "dd2:local_area:719", "entity_type": "location",
             "label": "Abandoned Dwelling", "payload": {"is_dungeon": False},
         }, reveal_spoilers=True)
@@ -1974,11 +2293,12 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertNotIn("sources", page)
 
     @patch("app.questlog_web.views_game_wiki._decorate_entities")
-    @patch("app.questlog_web.views_game_wiki._active_entity_rows")
+    @patch("app.questlog_web.views_game_wiki.active_release", return_value={"id": 1})
+    @patch("app.questlog_web.views_game_wiki._dd2_location_authority_rows")
     def test_location_page_does_not_infer_unrelated_region_content(
-        self, active_rows, decorate_entities,
+        self, authority_rows, _active_release, decorate_entities,
     ):
-        active_rows.return_value = ({"id": 1}, [{
+        authority_rows.return_value = ({"id": 1}, ({
             "stable_id": "dd2:marker:camp", "entity_type": "map_marker",
             "canonical_label": "Volcanic Island Camp",
             "safe_label": "Volcanic Island Camp", "route_key": "a" * 24,
@@ -1992,12 +2312,12 @@ class DD2RetentionContractTests(SimpleTestCase):
             "canonical_label": "Warg", "safe_label": "Warg",
             "route_key": "b" * 24, "spoiler_hidden": False,
             "payload": {"locations": {"player_facing_areas": []}},
-        }])
+        }))
         decorate_entities.side_effect = lambda rows, _adapter: [
             row.update({"url": f"/{row['route_key']}/"}) or row for row in rows
         ]
 
-        page = _dd2_location_page({
+        page = _dd2_legacy_location_page({
             "stable_id": "dd2:ui_area:184", "entity_type": "location",
             "label": "Agamen Volcanic Island",
             "payload": {"entity_type": "region", "is_dungeon": False},
@@ -2102,8 +2422,11 @@ class DD2RetentionContractTests(SimpleTestCase):
         }
         item = {"entity_type": "item"}
         with patch(
-            "app.questlog_web.views_game_wiki._active_entity_rows",
-            return_value=({"id": 1}, references),
+            "app.questlog_web.views_game_wiki.active_release",
+            return_value={"id": 1},
+        ), patch(
+            "app.questlog_web.views_game_wiki._dd2_detail_reference_rows",
+            return_value=tuple(references),
         ), patch(
             "app.questlog_web.views_game_wiki._entity_url",
             return_value="/item/",

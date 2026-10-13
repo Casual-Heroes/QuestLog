@@ -630,8 +630,12 @@ class GuestHomeTests(SimpleTestCase):
         )
         self.assertIsNone(render_args[2]['web_user'])
         self.assertEqual(render_args[2]['active_page'], 'getting_started')
-        self.assertIn('discord_bot_invite_url', render_args[2])
-        self.assertIn('discord_bot_invite_external', render_args[2])
+        self.assertEqual(
+            render_args[2]['fluxer_invite_url'],
+            'https://fluxer.gg/zplS0MwI',
+        )
+        self.assertNotIn('discord_bot_invite_url', render_args[2])
+        self.assertNotIn('discord_bot_invite_external', render_args[2])
 
     def assert_csp_safe_home_markup(self, html):
         inline_scripts = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>', html)
@@ -789,7 +793,8 @@ class MarketingLandingTests(SimpleTestCase):
             registry['ffxiv']['actions'][0]['href'], '/ffxiv/tools/fc/',
         )
         self.assertEqual(
-            registry['enshrouded']['actions'][0]['href'], '/hosted-games/',
+            registry['enshrouded']['actions'][0]['href'],
+            '/survival/enshrouded/',
         )
         self.assertEqual(
             registry['crimson_desert']['actions'][0]['href'],
@@ -819,7 +824,7 @@ class MarketingLandingTests(SimpleTestCase):
             registry['dragons_dogma_2']['actions'][1]['href'],
             '/soulslike/builder/?game=dragons_dogma_2',
         )
-        self.assertEqual(registry['enshrouded']['badge'], 'Community / Server')
+        self.assertEqual(registry['enshrouded']['badge'], 'Shared Realm')
         self.assertEqual(registry['ffxiv']['badge'], 'Utility Suite')
         self.assertEqual(
             registry['enshrouded']['actions'][1]['href'],
@@ -865,8 +870,42 @@ class MarketingLandingTests(SimpleTestCase):
         })
 
         self.assertIn('id="landing-game-capabilities"', html)
+        self.assertIn('type="application/json"', html)
+        self.assertNotIn('<div id="landing-game-capabilities"', html)
+        self.assertIn('data-nosnippet aria-hidden="true"', html)
         self.assertIn('remnant_2', html)
         self.assertIn('/soulslike/builder/?game=remnant_2', html)
+
+        payload_match = re.search(
+            r'<script[^>]+id="landing-game-capabilities"[^>]*>(.*?)</script>',
+            html,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(payload_match)
+        payload = json.loads(payload_match.group(1))
+        self.assertEqual(payload, build_landing_game_capabilities())
+
+        self.assertIn(
+            '<title>QuestLog by Casual Heroes | Game Journey &amp; Build Tracker</title>',
+            html,
+        )
+        self.assertIn(
+            '<link rel="canonical" href="https://questlog.casual-heroes.com/">',
+            html,
+        )
+        website_match = re.search(
+            r'<script[^>]+type="application/ld\+json"[^>]*>(.*?)</script>',
+            html,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(website_match)
+        website = json.loads(website_match.group(1))
+        self.assertEqual(website['@type'], 'WebSite')
+        self.assertEqual(website['name'], 'QuestLog by Casual Heroes')
+        self.assertEqual(
+            website['url'],
+            'https://questlog.casual-heroes.com/',
+        )
 
     @patch('app.questlog_web.landing_context.get_db_session')
     @patch.dict('os.environ', {'QUESTLOG_LANDING_JOURNEY_TOKEN': '../private'})

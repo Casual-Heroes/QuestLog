@@ -3862,7 +3862,7 @@ let _brDiscordGuildSel = null, _brDiscordChSel = null;
 let _brFluxerGuildSel  = null, _brFluxerChSel  = null;
 
 function _makeBrDiscordGuildSel(selected) {
-  const items = ((_botNetData || {}).discord_guilds || []).map(g => ({
+  const items = ((_botNetData || {}).bridge_discord_guilds || []).map(g => ({
     value: g.guild_id, label: g.guild_name || g.guild_id
   }));
   if (_brDiscordGuildSel) _brDiscordGuildSel.destroy();
@@ -3875,7 +3875,7 @@ function _makeBrDiscordGuildSel(selected) {
 }
 
 function _makeBrFluxerGuildSel(selected) {
-  const items = ((_botNetData || {}).fluxer_guilds || []).map(g => ({
+  const items = ((_botNetData || {}).bridge_fluxer_guilds || []).map(g => ({
     value: g.guild_id, label: g.guild_name || g.guild_id
   }));
   if (_brFluxerGuildSel) _brFluxerGuildSel.destroy();
@@ -4001,8 +4001,9 @@ async function saveBridgeConfig() {
     relay_fluxer_to_discord: document.getElementById('br_f2d').checked,
     max_msg_len: parseInt(document.getElementById('br_max_len').value || '1000'),
   };
-  if (!body.discord_channel_id && !body.fluxer_channel_id) {
-    errEl.textContent = 'At least one channel endpoint is required.';
+  if (!body.discord_guild_id || !body.discord_channel_id ||
+      !body.fluxer_guild_id || !body.fluxer_channel_id) {
+    errEl.textContent = 'Select a server and channel that you own on both platforms.';
     errEl.classList.remove('hidden');
     return;
   }
@@ -5474,7 +5475,7 @@ function signupLoad() {
   ]).then(([configData, fluxerData, networkData]) => {
     _signupLogConfig = configData.config || {};
     const fluxerGuilds = fluxerData.guilds || [];
-    const discordGuilds = networkData.discord_guilds || [];
+    const discordGuilds = networkData.bridge_discord_guilds || [];
     _makeSignupFluxerGuildSel(
       fluxerGuilds,
       _signupLogConfig.fluxer_guild_id || ''
@@ -5820,7 +5821,7 @@ async function staffLoad() {
 
     _staffMakeGuildSelect(
       'discord',
-      networkData.discord_guilds || [],
+      networkData.bridge_discord_guilds || [],
       _staffBoardConfig.discord.guild_id || ''
     );
     _staffMakeGuildSelect(

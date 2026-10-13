@@ -20,6 +20,7 @@ from .models import (
     WebGiveaway, WebGiveawayEntry,
     WebLFGGroup, WebLFGMember, WebCommunity, WebCommunityMember,
     WebCommunityPost, WebCommunityPostImage, WebCommunityEvent,
+    WebPlayTogetherRequest,
 )
 from app.db import get_db_session
 from .game_artwork import normalize_game_artwork_url
@@ -2440,12 +2441,14 @@ def api_comment_like(request, comment_id):
 # =============================================================================
 
 def _notification_target_url(notification, actors=None, post_public_ids=None,
-                             comment_post_map=None, fluxer_guild_map=None):
+                             comment_post_map=None, fluxer_guild_map=None,
+                             play_request_tokens=None):
     """Return the in-site destination for a notification."""
     actors = actors or {}
     post_public_ids = post_public_ids or {}
     comment_post_map = comment_post_map or {}
     fluxer_guild_map = fluxer_guild_map or {}
+    play_request_tokens = play_request_tokens or {}
     target_type = notification.target_type
     target_id = safe_int(notification.target_id, None, 1)
 
@@ -2465,6 +2468,11 @@ def _notification_target_url(notification, actors=None, post_public_ids=None,
             return reverse('questlog_web_public_profile', args=[actor.username])
     if target_type == 'conversation' and target_id:
         return reverse('questlog_web_messages_thread', args=[target_id])
+    if target_type == 'play_request' and target_id in play_request_tokens:
+        return reverse(
+            'questlog_web_play_together_request',
+            args=[play_request_tokens[target_id]],
+        )
     if target_type in ('lfg', 'lfg_group') and target_id:
         return reverse('questlog_web_lfg_detail', args=[target_id])
     if target_type == 'fluxer_lfg_group' and target_id:
@@ -2558,6 +2566,17 @@ def api_notifications(request):
                 "SELECT id, guild_id FROM web_fluxer_lfg_groups WHERE id IN :ids"
             ), {'ids': tuple(fluxer_target_ids)}).fetchall()
             fluxer_guild_map = {r[0]: r[1] for r in rows}
+        play_request_ids = {
+            n.target_id for n in notifs
+            if n.target_type == 'play_request' and n.target_id
+        }
+        play_request_tokens = {}
+        if play_request_ids:
+            rows = db.query(
+                WebPlayTogetherRequest.id,
+                WebPlayTogetherRequest.public_token,
+            ).filter(WebPlayTogetherRequest.id.in_(play_request_ids)).all()
+            play_request_tokens = {row[0]: row[1] for row in rows}
 
         data = [{
             'id': n.id,
@@ -2571,6 +2590,7 @@ def api_notifications(request):
                 post_public_ids=post_public_ids,
                 comment_post_map=comment_post_map,
                 fluxer_guild_map=fluxer_guild_map,
+                play_request_tokens=play_request_tokens,
             ),
             'message': n.message,
             'is_read': n.is_read,

@@ -2,6 +2,7 @@ import json
 import os
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+from urllib.parse import parse_qs, urlparse
 
 from django.template.loader import get_template
 from django.test import RequestFactory, SimpleTestCase
@@ -30,24 +31,32 @@ from app.questlog_web.dd2_wiki import (
 from app.questlog_web.game_wiki import (
     entity_detail, project_entity, search_entities, stable_route_key,
 )
-from app.questlog_web.views_game_wiki import _dd2_enrich_detail_relationships
+from app.questlog_web.views_game_wiki import (
+    _DD2_MAP_LAYER_LABELS,
+    _DD2_UNRESOLVED_MAP_NPC_ID,
+    _dd2_enrich_detail_relationships,
+    _dd2_enrich_shop,
+    _dd2_item_acquisition_routes,
+    _dd2_map_url,
+    _dd2_map_encounter_index,
+    _dd2_map_entity_ids,
+    _dd2_npc_page_has_public_facts,
+    _dd2_public_map_kind,
+)
 from app.questlog_web.soulslike_database_release import (
     soulslike_database, soulslike_weapon_detail,
 )
 
 
-AUTHORITY = Path(os.environ.get(
-    "DD2_V7_AUTHORITY_ARCHIVE",
-    "/home/fulldata/EldenTracker/"
-    "DD2_COMPLETE_V7_R6_PAWN_TUTORIAL_AUTHORITY_build_25290080.zip",
-))
+_AUTHORITY_PATH = os.environ.get("DD2_V7_AUTHORITY_ARCHIVE", "").strip()
+AUTHORITY = Path(_AUTHORITY_PATH).expanduser() if _AUTHORITY_PATH else None
 
 
 class DD2V7AuthorityTests(SimpleTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        if not AUTHORITY.is_file():
+        if not AUTHORITY or not AUTHORITY.is_file():
             cls.authority = None
             cls.plan = None
             return
@@ -62,7 +71,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
 
     def require_authority(self):
         if not self.authority:
-            self.skipTest("DD2 V7 R6 authority artifact is not mounted")
+            self.skipTest("DD2 V7 R7 authority artifact is not mounted")
 
     def test_dd2_weapon_catalog_uses_shared_database_template(self):
         request = RequestFactory().get(
@@ -139,7 +148,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertEqual(
             self.authority.manifest["release_revision"], RELEASE_REVISION,
         )
-        self.assertEqual(len(self.authority.manifest["files"]), 1210)
+        self.assertEqual(len(self.authority.manifest["files"]), 1239)
         self.assertEqual(self.authority.readiness["blocked"], [])
         self.assertEqual(self.authority.archive_sha256, ARCHIVE_SHA256)
         self.assertEqual(
@@ -188,6 +197,25 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertEqual(self.plan["counts"]["level_increment"], 998)
         self.assertEqual(self.plan["counts"]["quest"], 164)
         self.assertEqual(self.plan["counts"]["quest_reward"], 223)
+        self.assertEqual(len(self.plan["map_layers"]), 2)
+        self.assertEqual(len(self.plan["map_regions"]), 47)
+        self.assertEqual(len(self.plan["map_local_layers"]), 226)
+        self.assertEqual(len(self.plan["map_placements"]), 37293)
+        self.assertEqual(
+            sum(row["has_loot"] for row in self.plan["map_placements"]), 869,
+        )
+        self.assertEqual(
+            sum(not row["is_public"] for row in self.plan["map_placements"]), 1,
+        )
+        item_refs = [
+            row for row in self.plan["map_placement_refs"]
+            if row["ref_type"] == "item"
+        ]
+        self.assertEqual(len(item_refs), 992)
+        self.assertTrue(all(row["ref_stable_id"].startswith("dd2:item:") for row in item_refs))
+        first = self.plan["map_placements"][0]
+        self.assertAlmostEqual(first["pixel_x"], first["world_x"] + 4096)
+        self.assertAlmostEqual(first["pixel_y"], first["world_z"] + 4096)
         self.assertEqual(self.plan["counts"]["npc"], 1706)
         self.assertEqual(self.plan["counts"]["npc_schedule"], 5010)
         self.assertEqual(self.plan["counts"]["affinity_action"], 44)
@@ -222,7 +250,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
         self.assertEqual(public_counts["npc_schedule"], 5008)
         self.assertEqual(public_counts["pawn_badge"], 19)
         self.assertEqual(public_counts["merchant"], 51)
-        self.assertEqual(public_counts["enemy"], 70)
+        self.assertEqual(public_counts["enemy"], 92)
         self.assertEqual(public_counts["tutorial"], 115)
         self.assertEqual(public_counts["loading_tip"], 353)
         self.assertEqual(public_counts["pawn_inclination"], 4)
@@ -234,7 +262,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
                 hidden_by_type[row["entity_type"]] = hidden_by_type.get(
                     row["entity_type"], 0
                 ) + 1
-        self.assertEqual(hidden_by_type["enemy"], 47)
+        self.assertEqual(hidden_by_type["enemy"], 4)
         self.assertEqual(hidden_by_type["enemy_variant"], 143)
         self.assertEqual(hidden_by_type["boss"], 47)
         self.assertEqual(hidden_by_type["npc_schedule"], 5010)
@@ -245,7 +273,7 @@ class DD2V7AuthorityTests(SimpleTestCase):
 
     def test_assets_are_manifest_backed_pngs(self):
         self.require_authority()
-        self.assertEqual(len(self.plan["assets"]), 1137)
+        self.assertEqual(len(self.plan["assets"]), 1139)
         self.assertTrue(all(row["mime_type"] == "image/png" for row in self.plan["assets"]))
         self.assertTrue(all(len(row["sha256"]) == 64 for row in self.plan["assets"]))
 
@@ -397,6 +425,271 @@ class DD2V7AuthorityTests(SimpleTestCase):
 
 
 class DD2WikiContractTests(SimpleTestCase):
+    def test_unresolved_treasure_container_is_presented_as_loot(self):
+        self.assertEqual(
+            _dd2_public_map_kind({
+                "placement_kind": "npc",
+                "entity_stable_id": _DD2_UNRESOLVED_MAP_NPC_ID,
+                "has_loot": 1,
+            }),
+            "loot",
+        )
+        self.assertEqual(
+            _dd2_public_map_kind({
+                "placement_kind": "npc",
+                "entity_stable_id": "dd2:npc:real",
+                "has_loot": 1,
+            }),
+            "npc",
+        )
+
+    @patch(
+        "app.questlog_web.views_game_wiki._active_entity_rows",
+        return_value=(None, []),
+    )
+    def test_item_sources_collapse_drops_and_defer_to_exact_map(self, _rows):
+        entity = {"entity_type": "item"}
+        relations = [
+            {
+                "relation_type": "acquired_from",
+                "is_concealed": False,
+                "payload": {
+                    "kind": "enemy_drop",
+                    "identity": {},
+                    "player_facing_areas": [{"name": "Headwater Cavern"}],
+                },
+                "relation_payload": {"data": {"rate": 10, "quantity": 420}},
+            },
+            {
+                "relation_type": "acquired_from",
+                "is_concealed": False,
+                "payload": {
+                    "kind": "enemy_drop",
+                    "identity": {},
+                    "player_facing_areas": [
+                        {"name": "Headwater Cavern"},
+                        {"name": "Mt. Alles Tunnel"},
+                    ],
+                },
+                "relation_payload": {"data": {"rate": 30, "quantity": 300}},
+            },
+            {
+                "relation_type": "acquired_from",
+                "is_concealed": False,
+                "payload": {
+                    "kind": "gimmick_drop",
+                    "player_facing_areas": [{"name": "Strange Corridor"}],
+                },
+                "relation_payload": {"data": {}},
+            },
+            {
+                "relation_type": "acquired_from",
+                "is_concealed": False,
+                "payload": {"kind": "gimmick_drop"},
+                "relation_payload": {"data": {}},
+            },
+        ]
+
+        routes = _dd2_item_acquisition_routes(
+            entity, relations, map_facts={"locations": [{"canonical_label": "Chest"}]},
+        )
+        self.assertEqual([row["method"] for row in routes], ["enemy_drop"])
+        summary = " ".join(routes[0]["details"])
+        self.assertIn("Headwater Cavern", summary)
+        self.assertIn("Mt. Alles Tunnel", summary)
+        self.assertIn("10–30%", summary)
+        self.assertNotIn("Quantity", summary)
+        self.assertNotIn("Found while exploring", summary)
+        self.assertEqual(routes[0]["more_count"], 0)
+
+        without_map = _dd2_item_acquisition_routes(entity, relations)
+        world_find = next(
+            row for row in without_map if row["method"] == "world_find"
+        )
+        self.assertEqual(world_find["details"], ["Found in Strange Corridor"])
+
+    def test_map_entity_ids_use_exact_runtime_variants(self):
+        self.assertEqual(
+            _dd2_map_entity_ids({
+                "stable_id": "dd2:boss:test",
+                "entity_type": "boss",
+                "payload": {"character_variant": "ch250000_01"},
+            }),
+            ["dd2:boss:test", "dd2:enemy_variant:ch250000_01"],
+        )
+
+    def test_map_encounter_index_links_families_without_legacy_family_id(self):
+        rows = [{
+            "stable_id": "dd2:enemy_family:name:nokken",
+            "entity_type": "enemy",
+            "canonical_label": "Nokken",
+            "safe_label": "Nokken",
+            "spoiler_hidden": 0,
+            "route_key": "nokken-route",
+            "payload": {
+                "combat_variants": [{
+                    "entity_id": "dd2:enemy_variant:ch221006_00",
+                }],
+            },
+        }]
+        _dd2_map_encounter_index.cache_clear()
+        try:
+            with patch(
+                "app.questlog_web.views_game_wiki._active_entity_rows",
+                return_value=({"id": 1}, rows),
+            ):
+                index = _dd2_map_encounter_index(reveal_spoilers=True)
+        finally:
+            _dd2_map_encounter_index.cache_clear()
+
+        linked = index["dd2:enemy_variant:ch221006_00"]
+        self.assertEqual(linked["label"], "Nokken")
+        self.assertIn("/enemy/nokken-route/", linked["url"])
+        self.assertEqual(
+            _dd2_map_entity_ids({
+                "stable_id": "dd2:enemy_family:test",
+                "entity_type": "enemy",
+                "payload": {
+                    "family_id": "test",
+                    "combat_variants": [
+                        {"entity_id": "dd2:enemy_variant:a"},
+                        {"entity_id": "dd2:enemy_variant:b"},
+                    ],
+                },
+            }),
+            [
+                "dd2:enemy_family:test", "dd2:enemy_variant:a",
+                "dd2:enemy_variant:b",
+            ],
+        )
+
+    def test_map_uses_named_layers_and_interactive_navigation(self):
+        template = get_template("questlog_web/game_wiki_map.html")
+        source = template.template.source
+
+        self.assertEqual(
+            _DD2_MAP_LAYER_LABELS["dlc_2593290"],
+            "Dark Arisen Expansion",
+        )
+        self.assertEqual(
+            _DD2_UNRESOLVED_MAP_NPC_ID, "dd2:npc:1857826560",
+        )
+        self.assertIn("max-width:none!important", source)
+        self.assertIn("addEventListener('pointerdown'", source)
+        self.assertIn("requestController?.abort()", source)
+        self.assertIn("The icon shows what is there", source)
+        self.assertIn(
+            "icons={enemy:'👹',npc:'🧑',treasure:'💰',town:'🏘️',area:'🗺️',poi:'📍'}",
+            source,
+        )
+        self.assertIn("kind==='town'||kind==='area'", source)
+        self.assertIn("markerLabel.textContent=first.label", source)
+        self.assertIn("mapContext||state.kinds.has(point.placement_kind)", source)
+        self.assertIn("return(mapContext||state.kinds.has(point.placement_kind))", source)
+        self.assertIn("content_scope:'all',limit:500", source)
+        self.assertIn("if(state.zoom<2)p.set('cluster','1')", source)
+        self.assertIn("row.marker_count||1", source)
+        self.assertIn("item.placement_kind!=='town'&&item.placement_kind!=='area'", source)
+        self.assertIn("state.kinds.size?[...state.kinds].join(','):'__none__'", source)
+        self.assertIn("if(first.url&&!(first.links?.length>1))location.assign(first.url)", source)
+        self.assertIn("const links=row.links?.length?row.links", source)
+        self.assertIn("function renderRegions()", source)
+        self.assertIn("function renderLocations()", source)
+        self.assertIn("item.content_scope==='dlc_2593290'", source)
+        self.assertIn("without hiding either part of the map", source)
+        self.assertIn('data-kind="mixed" aria-hidden="true">👹🧑</i>', source)
+        self.assertNotIn('data-kind="mixed" aria-hidden="true">🔀</i>', source)
+        self.assertIn("dd2-marker-count", source)
+        self.assertNotIn("dd2_spoiler_control", source)
+        self.assertIn("const spans=()", source)
+        self.assertIn("8192-halfWidth", source)
+        self.assertNotIn("DLC 2593290", source)
+
+    def test_map_url_preserves_view_and_filters_by_canonical_region(self):
+        map_url = _dd2_map_url(
+            layer_scope="base",
+            anchor={"pixel_x": 3655, "pixel_y": 3483},
+            zoom=.5,
+            region_ids=("dd2:player_area:210", "dd2:player_area:214"),
+        )
+        parsed = urlparse(map_url)
+        params = parse_qs(parsed.query)
+
+        self.assertEqual(
+            parsed.path,
+            "/soulslike/database/dragons-dogma-2/map/",
+        )
+        self.assertEqual(params["layer"], ["base"])
+        self.assertEqual(params["x"], ["3655.000"])
+        self.assertEqual(params["y"], ["3483.000"])
+        self.assertEqual(params["zoom"], ["0.5"])
+        self.assertEqual(
+            params["region"],
+            ["dd2:player_area:210,dd2:player_area:214"],
+        )
+        self.assertEqual(params["kinds"], ["enemy,npc,loot,poi"])
+
+    def test_map_url_rejects_untrusted_identifiers_and_layers(self):
+        map_url = _dd2_map_url(
+            layer_scope="not-a-layer",
+            location_id="dd2:location:test&kinds=enemy",
+        )
+        params = parse_qs(urlparse(map_url).query)
+
+        self.assertEqual(params["layer"], ["base"])
+        self.assertNotIn("location", params)
+        self.assertEqual(params["kinds"], ["enemy,npc,loot,poi"])
+
+    def test_location_template_uses_player_facing_map_copy(self):
+        source = get_template(
+            "questlog_web/dd2_wiki_detail.html"
+        ).template.source
+
+        self.assertIn("location_page.authority_label", source)
+        self.assertIn("Open this location on the map", source)
+        self.assertIn("location_page.local_layers", source)
+        self.assertIn("NPCs found here", source)
+        self.assertNotIn("No loot is listed for this location yet.", source)
+        self.assertNotIn("No enemy habitats are listed", source)
+        self.assertNotIn("No description is available", source)
+        self.assertIn("map_facts.map_url", source)
+        self.assertIn("Treasure locations", source)
+        self.assertNotIn("Nearby landmarks", source)
+        self.assertNotIn("R7 location catalog", source)
+        self.assertNotIn("exact linked placement", source)
+        self.assertNotIn("Named NPCs placed here", source)
+        self.assertNotIn("tied directly to this location", source)
+
+        matchup_source = get_template(
+            "questlog_web/dd2_matchup.html"
+        ).template.source
+        weapon_source = get_template(
+            "questlog_web/soulslike_weapon_detail.html"
+        ).template.source
+        self.assertIn("fight.map_facts.map_url", matchup_source)
+        self.assertIn("fight.map_facts.placement_count", matchup_source)
+        self.assertIn("region.placement_count", matchup_source)
+        self.assertIn("region.url", matchup_source)
+        self.assertNotIn(
+            "No location is listed for this encounter yet.", matchup_source,
+        )
+        self.assertNotIn(
+            "Reward source not identified in the supplied data.",
+            matchup_source,
+        )
+        self.assertIn("dd2_map_facts.map_url", weapon_source)
+
+    def test_map_placements_make_an_npc_page_publishable(self):
+        self.assertTrue(_dd2_npc_page_has_public_facts(
+            {"description": "", "npc_schedules": [], "npc_shops": []},
+            [],
+            {"placement_count": 3, "map_url": "/map/"},
+        ))
+        self.assertFalse(_dd2_npc_page_has_public_facts(
+            {"description": "", "npc_schedules": [], "npc_shops": []},
+            [],
+        ))
+
     def test_quest_rewards_are_deduplicated_by_identity_and_contents(self):
         entity = {"entity_type": "quest"}
         reward = {
@@ -440,6 +733,44 @@ class DD2WikiContractTests(SimpleTestCase):
         self.assertIn(
             'id="shop-stock-585ae4171ddfaaef87599259"', rendered,
         )
+        self.assertIn(
+            "The extracted shop tables contain no stock entries", rendered,
+        )
+
+    def test_shop_location_falls_back_to_operator_schedule(self):
+        location = {
+            "stable_id": "dd2:local_area:1",
+            "entity_type": "location",
+            "route_key": "location-route",
+            "canonical_label": "Vernworth",
+            "payload": {"name": {"key": "Location_Vernworth"}},
+        }
+        schedule = {
+            "stable_id": "dd2:npc_schedule:1",
+            "entity_type": "npc_schedule",
+            "payload": {
+                "npc_ref": "dd2:npc:1",
+                "schedule": {
+                    "local_area_symbol": "Location_Vernworth",
+                },
+            },
+        }
+        shop = {
+            "label": "Shopkeeper",
+            "payload": {
+                "npc_refs": ["dd2:npc:1"],
+                "merchant": {"inventory": []},
+            },
+        }
+
+        _dd2_enrich_shop(shop, {
+            location["stable_id"]: location,
+            schedule["stable_id"]: schedule,
+        })
+
+        self.assertEqual(shop["location_label"], "Vernworth")
+        self.assertEqual(shop["locations"][0]["label"], "Vernworth")
+        self.assertIn("/location/location-route/", shop["locations"][0]["url"])
 
     def test_matchup_api_selects_an_exact_family_variant(self):
         db = MagicMock()
@@ -489,6 +820,9 @@ class DD2WikiContractTests(SimpleTestCase):
             table == "sl_wiki_relations" and column == "spoiler_hidden"
             for table, column, _statement in UPGRADES
         ))
+        self.assertIn("CREATE TABLE IF NOT EXISTS sl_wiki_map_placements", schema)
+        self.assertIn("idx_sl_wiki_map_viewport", schema)
+        self.assertIn("CREATE TABLE IF NOT EXISTS sl_wiki_map_placement_refs", schema)
 
     def test_adapter_uses_canonical_identity_and_route(self):
         self.assertEqual(DD2_ADAPTER.game_id, GAME_ID)
@@ -622,6 +956,34 @@ class DD2WikiContractTests(SimpleTestCase):
         styles = {row["id"]: row for row in catalog["enhancement_styles"]}
         self.assertEqual(styles["dwarven"]["focus"], "Knockdown")
         self.assertEqual(styles["wyrmfire"]["focus"], "Final enhancement")
+
+    def test_builder_corrects_zero_based_vocation_icon_sequence(self):
+        rows = [{
+            "stable_id": f"dd2:vocation:{job_id}",
+            "route_key": stable_route_key(f"dd2:vocation:{job_id}"),
+            "entity_type": "vocation",
+            "canonical_label": f"Job {job_id}",
+            "safe_label": f"Job {job_id}",
+            "spoiler_hidden": 0,
+            "payload": {
+                "icon_ref": {
+                    "sprite_id": f"dd2:icon:vocation:job_{job_id}",
+                },
+            },
+        } for job_id in range(1, 11)]
+        release = {"release_id": RELEASE_ID, "steam_build_id": 25290080}
+        with patch(
+            "app.questlog_web.dd2_wiki._active_entity_rows",
+            return_value=(release, rows),
+        ):
+            vocations = {
+                row["id"]: row for row in builder_catalog(reveal=True)["vocations"]
+            }
+        for job_id in range(1, 11):
+            self.assertEqual(
+                vocations[f"dd2:vocation:{job_id}"]["icon"]["sprite_id"],
+                f"dd2:icon:vocation:job_{job_id - 1}",
+            )
 
     def test_builder_groups_runtime_weapon_copies_and_preserves_aliases(self):
         rows = []
@@ -875,10 +1237,17 @@ class DD2WikiContractTests(SimpleTestCase):
             }),
             "/soulslike/database/dragons-dogma-2/search/",
         )
+        self.assertEqual(
+            reverse("questlog_web_wiki_map", kwargs={
+                "game_slug": "dragons-dogma-2",
+            }),
+            "/soulslike/database/dragons-dogma-2/map/",
+        )
         with self.assertRaises(NoReverseMatch):
             reverse("questlog_web_dd2_compare")
         for template in (
             "questlog_web/game_wiki_home.html",
+            "questlog_web/game_wiki_map.html",
             "questlog_web/dd2_game_hub.html",
             "questlog_web/dd2_wiki_index.html",
             "questlog_web/dd2_wiki_search.html",

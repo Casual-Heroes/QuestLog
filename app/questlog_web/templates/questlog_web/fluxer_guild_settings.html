@@ -173,6 +173,33 @@
     </div>
   </div>
 
+  <!-- Opt-in Steam game presence announcements -->
+  <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-6 mb-6">
+    <h3 class="text-lg font-bold text-white mb-2">
+      <i class="fas fa-gamepad text-green-400 mr-2"></i>Game Presence Announcements
+    </h3>
+    <p class="text-gray-400 text-sm mb-6">
+      Post a card when a member who opted in on QuestLog starts a multiplayer or co-op game.
+    </p>
+    <div class="space-y-6">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <p class="text-white font-medium">Enable announcements</p>
+          <p class="text-gray-500 text-sm">Members control their own Steam sharing; this only chooses delivery for this server.</p>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" id="game_presence_enabled" class="sr-only peer" {% if game_presence_enabled %}checked{% endif %}>
+          <div class="w-11 h-6 bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
+        </label>
+      </div>
+      <div>
+        <label class="block text-sm text-gray-400 mb-2">Announcement Channel</label>
+        <div id="cs-game-presence"></div>
+        <p class="text-gray-500 text-xs mt-1">Only channels synchronized from this Fluxer server can be selected.</p>
+      </div>
+    </div>
+  </div>
+
   <!-- Server Info (read-only) -->
   <div class="bg-neutral-900/50 border border-neutral-800 rounded-xl p-5 mb-6">
     <h3 class="text-gray-400 font-semibold mb-3 text-sm uppercase tracking-wider">Server Info</h3>
@@ -221,6 +248,7 @@ const GUILD_ID = '{{ guild_id }}';
 const SETTINGS = JSON.parse('{{ settings_json|escapejs }}');
 const CHANNELS = JSON.parse('{{ channels_json|escapejs }}');
 const ROLES_JSON = JSON.parse('{{ roles_json|escapejs }}');
+const GAME_PRESENCE = JSON.parse('{{ game_presence_config_json|escapejs }}');
 const API_URL = '/api/dashboard/fluxer/' + GUILD_ID + '/settings/';
 
 const langItems = [
@@ -283,6 +311,14 @@ const csChannelNotify = createCustomSelect({
   placeholder: 'Select a notification channel...',
   color: 'blue'
 });
+const csGamePresence = createCustomSelect({
+  container: document.getElementById('cs-game-presence'),
+  name: 'game_presence_channel_id',
+  items: channelsWithBlank,
+  selected: GAME_PRESENCE.channel_id || '',
+  placeholder: 'Select an announcement channel...',
+  color: 'green'
+});
 
 // Categories are channels that represent categories - we store them as channel IDs
 // We only have channel data, so use all channels as potential categories for exclusion
@@ -334,6 +370,8 @@ async function saveSettings() {
     mod_log_channel_id: csModLog.getValue() || '',
     channel_notify_channel_id: csChannelNotify.getValue() || '',
     temp_voice_category_ids: csTempVoiceCats.getValue() || [],
+    game_presence_enabled: document.getElementById('game_presence_enabled').checked,
+    game_presence_channel_id: csGamePresence.getValue() || '',
   };
   try {
     const resp = await csrfFetch(API_URL, {

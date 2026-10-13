@@ -474,16 +474,6 @@
           <i class="fas fa-photo-video text-gray-400 group-hover:text-rose-400"></i>
           <span>QuestLog Content</span>
         </a>
-        <a href="{% url 'bot_fluxer' %}"
-           class="nav-item {% if active_page == 'bot_fluxer' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
-          <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" class="w-4 h-4 rounded-sm flex-shrink-0 opacity-60 group-hover:opacity-100" alt="">
-          <span>Fluxer Bot</span>
-        </a>
-        <a href="{% url 'bot_discord' %}"
-           class="nav-item {% if active_page == 'bot_discord' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
-          <i class="fab fa-discord text-gray-400 group-hover:text-indigo-400"></i>
-          <span>Discord Bot</span>
-        </a>
       </div>
     </div>
 
@@ -1116,6 +1106,7 @@ function notificationDestination(notification, actor) {
   const targetId = Number(notification.target_id);
   const hasTargetId = Number.isInteger(targetId) && targetId > 0;
   if (notification.target_type === 'conversation' && hasTargetId) return `/messages/${targetId}/`;
+  if (notification.target_type === 'play_request') return '/messages/';
   if ((notification.target_type === 'lfg' || notification.target_type === 'lfg_group') && hasTargetId) return `/lfg/${targetId}/`;
   if (notification.target_type === 'fluxer_lfg_group') return '/lfg/';
   if (notification.target_type === 'community' && hasTargetId) return `/communities/${targetId}/`;

@@ -15,10 +15,10 @@ from .game_wiki import (
 
 GAME_ID = "dragons_dogma_2"
 STEAM_BUILD_ID = 25290080
-RELEASE_ID = "dd2-25290080-site-v7-pawn-tutorial-complete"
-RELEASE_REVISION = 6
-MANIFEST_SHA256 = "ecfeced866369595e28590a15513a0075a3f5a8e9bb468dcde603622bb009f68"
-ARCHIVE_SHA256 = "10c531ca4528a93747d6b070da464594619f3550dffb6cb401d485f317951cd5"
+RELEASE_ID = "dd2-25290080-site-v7-map-platform-complete"
+RELEASE_REVISION = 7
+MANIFEST_SHA256 = "2313350c4bb34158b4885ac29606e0e05852db91862f0ea94dba2b3e10b75b47"
+ARCHIVE_SHA256 = "d47928d37f98f50372da36a09f5f5db43077e1469d789ffddcea4ecbb2d232be"
 
 ENTITY_TYPES = (
     "item", "weapon", "armor", "ring", "vocation", "skill", "augment",
@@ -72,17 +72,161 @@ ENHANCEMENT_STYLE_GUIDE = (
 
 
 WARFARER_JOB_ID = 10
+# The supplied R7 vocation export labels its images job_1..job_10, while the
+# extracted image sequence is zero-based: job_1 is Archer through job_9 being
+# Warfarer, and job_10 is the generic unknown badge. The Fighter job_0 image
+# is absent from the authority archive. Keep Fighter pointed at its correct
+# expected job_0 identity; the UI falls back safely until that asset is added.
+_VOCATION_ICON_INDEX = {
+    1: 0,
+    2: 1,
+    3: 2,
+    4: 3,
+    5: 4,
+    6: 5,
+    7: 6,
+    8: 7,
+    9: 8,
+    10: 9,
+}
 _REJECTED_SKILL_NAMES = frozenset({
     "blood bond", "cloudburst volley", "explosive escapade",
     "high benediction", "hindringe whirlpit", "numbing embrace",
     "rhapsodic rain", "true precision",
 })
-_MAISTER_SKILL_NAMES = frozenset({
-    "arc of might", "blades of the pyre", "celestial paean",
-    "dragon's delusion", "formless feint", "heavenly shot",
-    "maelstrom", "martyr's bolt", "meteoron", "riotous fury",
-    "wild furie",
-})
+_MAISTER_SKILL_GUIDES = {
+    "riotous fury": {
+        "vocation": "Fighter",
+        "npc": "Lennart",
+        "location": "Melve",
+        "tome": "Soldier's Code",
+        "steps": (
+            "Complete Readvent of Calamity after Monster Culling, then speak "
+            "to Lennart again. If he withholds the tome, raise his affinity, "
+            "rest, and return."
+        ),
+    },
+    "heavenly shot": {
+        "vocation": "Archer",
+        "npc": "Taliesin",
+        "location": "Arborist's Home, Sacred Arbor",
+        "tome": "Hunter's Secret",
+        "steps": (
+            "Complete Gift of the Bow and A Trial of Archery, rest for at "
+            "least one day, then speak to Taliesin again. If he withholds "
+            "the tome, raise his affinity and return."
+        ),
+    },
+    "blades of the pyre": {
+        "vocation": "Thief",
+        "npc": "Flaude",
+        "location": "Old Noble Manor, Nameless Village",
+        "tome": "Legend's Opus",
+        "steps": (
+            "During The Nameless Village, speak to Flaude in the manor and "
+            "exhaust his dialogue. If he withholds the tome, raise his "
+            "affinity, rest, and return."
+        ),
+    },
+    "formless feint": {
+        "vocation": "Thief",
+        "npc": "Srail",
+        "location": "Nameless Village Depths",
+        "tome": "Pilferer's Handbook",
+        "steps": (
+            "Enter the hole beside the Old Noble Manor, complete the "
+            "underground obstacle course, then exhaust Srail's dialogue."
+        ),
+    },
+    "arc of might": {
+        "vocation": "Warrior",
+        "npc": "Beren",
+        "location": "Beren's Childhood Home, south of Checkpoint Rest Town",
+        "tome": "Champion's Fable",
+        "steps": (
+            "Complete Claw Them Into Shape and Beren's Final Lesson, defeat "
+            "the cyclops, wait for Beren to move home, then speak to him. If "
+            "he withholds the tome, raise his affinity and return."
+        ),
+    },
+    "celestial paean": {
+        "vocation": "Mage",
+        "npc": "Eini",
+        "location": "Eini's Home, north of Melve",
+        "tome": "Enchanter's Almanac",
+        "steps": (
+            "Complete Spellbound successfully: give Trysha at least three "
+            "genuine grimoires, restrain her during the magical outburst "
+            "without killing her, return the next day, then speak to Eini."
+        ),
+    },
+    "meteoron": {
+        "vocation": "Sorcerer",
+        "npc": "Trysha",
+        "location": "Eini's Home, north of Melve",
+        "tome": "Conjurer's Jottings",
+        "steps": (
+            "Complete Spellbound successfully: give Trysha at least three "
+            "genuine grimoires, restrain her during the magical outburst "
+            "without killing her, return the next day, then speak to Trysha."
+        ),
+    },
+    "maelstrom": {
+        "vocation": "Sorcerer",
+        "npc": "Myrddin",
+        "location": "Myrddin's Home, Checkpoint Rest Town",
+        "tome": "Myrddin's Chronicle",
+        "steps": (
+            "Wear formal raiment to enter, start The Sorcerer's Appraisal, "
+            "and give Myrddin at least three requested grimoires. Forgeries "
+            "are accepted, preserving the genuine books for Spellbound. If "
+            "he withholds the tome, raise his affinity, rest, and return."
+        ),
+    },
+    "dragon's delusion": {
+        "vocation": "Trickster",
+        "npc": "Luz",
+        "location": "Reverent Shrine, Battahl",
+        "tome": "Theurgist's Rite",
+        "steps": (
+            "Speak to Luz's illusion inside the shrine to unlock Trickster. "
+            "Then climb the ladder on the shrine's left side, walk around to "
+            "the front of the roof, and speak to the real Luz."
+        ),
+    },
+    "wild furie": {
+        "vocation": "Mystic Spearhand",
+        "npc": "Sigurd",
+        "location": "Dragonsbreath Tower; later Coastal Hut, Harve Village",
+        "tome": "Paladin's Enigmata",
+        "steps": (
+            "Meet Sigurd, defeat the Lesser Dragon with him at Dragonsbreath "
+            "Tower, then speak to him. If he withholds the tome, find him at "
+            "the Coastal Hut, raise his affinity, rest, and return."
+        ),
+    },
+    "martyr's bolt": {
+        "vocation": "Magick Archer",
+        "npc": "Cliodhna",
+        "location": "Windwalker's Home, Agamen Volcanic Island",
+        "tome": "Spellbow's Paradox",
+        "steps": (
+            "Complete Put a Spring in Thy Step by escorting Gautstafr to "
+            "Geyser Hamlet, then speak to Cliodhna again. If she withholds "
+            "the tome, raise her affinity and return."
+        ),
+    },
+    "rearmament": {
+        "vocation": "Warfarer",
+        "npc": "Lamond",
+        "location": "Geyser Hamlet hot spring, Agamen Volcanic Island",
+        "tome": "Grandmaster's Path",
+        "steps": (
+            "Complete The Sotted Sage by giving Lamond three Newt Liqueur, "
+            "then keep speaking to him after the Warfarer vocation unlocks."
+        ),
+    },
+}
 
 
 _INTERNAL_REF_RE = re.compile(r"<\s*REF\b[^>]*>", re.IGNORECASE)
@@ -149,7 +293,14 @@ def dd2_skill_is_public(payload, label=""):
 
 def dd2_skill_is_maister(payload, label=""):
     """Identify tome-taught Maister skills from the supplied item authority."""
-    return _skill_name(payload, label).casefold() in _MAISTER_SKILL_NAMES
+    return bool(dd2_maister_skill_guide(payload, label))
+
+
+def dd2_maister_skill_guide(payload, label=""):
+    """Return the player-facing unlock guide for a base-game Maister skill."""
+    return _MAISTER_SKILL_GUIDES.get(
+        _skill_name(payload, label).casefold(), {}
+    ).copy()
 
 
 def dd2_skill_is_compatible(payload, vocation_id, label=""):
@@ -758,6 +909,18 @@ def builder_catalog(reveal=False):
             },
             "steps": payload.get("steps") or [],
         }
+        if row["entity_type"] == "vocation":
+            try:
+                job_id = int(str(row["stable_id"]).rsplit(":", 1)[-1])
+            except (TypeError, ValueError):
+                job_id = 0
+            icon_index = _VOCATION_ICON_INDEX.get(job_id)
+            if icon_index is None:
+                catalog_row["icon"] = None
+            else:
+                icon = dict(catalog_row.get("icon") or {})
+                icon["sprite_id"] = f"dd2:icon:vocation:job_{icon_index}"
+                catalog_row["icon"] = icon
         if row["entity_type"] in {"pawn_inclination", "pawn_specialization"}:
             catalog_row = {
                 "id": row["stable_id"],

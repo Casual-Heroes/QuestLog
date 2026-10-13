@@ -27,8 +27,6 @@ class LegacyPublicShellRegressionTests(SimpleTestCase):
             'terms.html',
             'contactus.html',
             'security_hof.html',
-            'guide_discord.html',
-            'guide_fluxer.html',
             'aboutus.html',
         ):
             with self.subTest(filename=filename):
@@ -40,7 +38,15 @@ class LegacyPublicShellRegressionTests(SimpleTestCase):
                 self.assertIn('{% block web_content %}', source)
 
     def test_retired_templates_are_deleted(self):
-        for filename in ('guides.html', 'faq.html', 'security.html'):
+        for filename in (
+            'guides.html',
+            'faq.html',
+            'security.html',
+            'bot_discord.html',
+            'bot_fluxer.html',
+            'guide_discord.html',
+            'guide_fluxer.html',
+        ):
             with self.subTest(filename=filename):
                 self.assertFalse((TEMPLATES / filename).exists())
 
@@ -50,6 +56,16 @@ class LegacyPublicShellRegressionTests(SimpleTestCase):
                 response = self.client.get(path, secure=True)
                 self.assertEqual(response.status_code, 301)
                 self.assertEqual(response['Location'], '/getting-started/')
+
+    def test_public_bot_install_and_guide_routes_are_not_routable(self):
+        for path in (
+            '/bot/discord/',
+            '/bot/discord/guide/',
+            '/bot/fluxer/',
+            '/bot/fluxer/guide/',
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path, secure=True).status_code, 404)
 
     def test_about_page_uses_the_discord_invite(self):
         source = (TEMPLATES / 'aboutus.html').read_text(encoding='utf-8')

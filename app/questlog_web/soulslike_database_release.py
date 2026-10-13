@@ -4281,6 +4281,8 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
     game = str(game_id or request.GET.get('game') or 'elden_ring')[:32]
     if game == 'dragons_dogma_2':
         from .dd2_wiki import builder_catalog
+        from .game_wiki import reveal_requested
+        from .views_game_wiki import _dd2_map_facts
         catalog = builder_catalog(reveal=True) or {}
         canonical_name = next(
             (
@@ -4295,6 +4297,14 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
         )
         if not weapon:
             raise Http404('Weapon not found')
+        map_facts = (
+            _dd2_map_facts({
+                'stable_id': weapon.get('id'),
+                'entity_type': 'weapon',
+                'payload': weapon,
+            }, reveal_spoilers=reveal_requested(request))
+            if hasattr(request, 'session') else None
+        )
         profile = next(
             (
                 row for row in catalog.get('enhancements', ())
@@ -4364,6 +4374,11 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
             'regulation_sha256': '',
             'dd2_weapon_detail': True,
             'dd2_weapon_description': weapon.get('description') or '',
+            'dd2_map_facts': map_facts,
+            'spoilers_revealed': (
+                reveal_requested(request) if hasattr(request, 'session') else False
+            ),
+            'spoiler_control_kind': 'exploration',
         })
     if game not in {'elden_ring', 'err'}:
         game = 'elden_ring'

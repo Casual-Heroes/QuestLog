@@ -30,15 +30,23 @@ import json
 import logging
 import re
 import time
+from urllib.parse import quote
 
 from django.http import JsonResponse
-from django.views.decorators.http import require_POST, require_GET
+from django.urls import reverse
+from django.views.decorators.http import require_POST, require_GET, require_http_methods
 from django.shortcuts import render, redirect
 from django_ratelimit.decorators import ratelimit
 
 from app.db import get_db_session
 from app.utils.encryption import decrypt_token, encrypt_token
 from app.questlog_web.models import WebUser, WebDMConversation, WebDMMessage, WebDMReadState, WebFollow
+from app.questlog_web.play_together_requests import (
+    PlayTogetherError,
+    create_play_request,
+    load_visible_request,
+    respond_to_request,
+)
 from app.questlog_web.helpers import (
     web_login_required, add_web_user_context,
     safe_int, create_notification, is_blocked,
@@ -61,6 +69,13 @@ MAX_INBOX_PAGE       = 30      # Max conversations in inbox
 _B64_RE = re.compile(r'^[A-Za-z0-9+/=_\-]+$')
 _STANDARD_MESSAGE_MARKER = '{"kty":"QL","mode":"standard","v":1}'
 MAX_STANDARD_MESSAGE_LEN = 2000
+
+
+def _join_request_draft(game_name):
+    """Build a bounded plain-text draft. It is never sent without a user action."""
+    cleaned = re.sub(r'[\x00-\x1f\x7f]+', ' ', str(game_name or ''))
+    cleaned = re.sub(r'\s+', ' ', cleaned).strip()[:100]
+    return f"Hey! I saw you're playing {cleaned}. Can I join?" if cleaned else ''
 
 
 def _valid_base64(value, max_len):
@@ -693,6 +708,7 @@ def messages_thread(request, conversation_id):
         'other_user': other_data,
         'web_user': request.web_user,
         'dm_optional_e2ee': True,
+        'composer_draft': _join_request_draft(request.GET.get('game', '')),
     })
 
 
@@ -719,4 +735,118 @@ def messages_new(request, to_user_id):
         db.commit()
         convo_id = convo.id
 
-    return redirect('questlog_web_messages_thread', conversation_id=convo_id)
+    thread_url = reverse('questlog_web_messages_thread', kwargs={'conversation_id': convo_id})
+    game_name = re.sub(r'[\x00-\x1f\x7f]+', ' ', request.GET.get('game', ''))
+    game_name = re.sub(r'\s+', ' ', game_name).strip()[:100]
+    if game_name:
+        thread_url += f'?game={quote(game_name, safe="")}'
+    return redirect(thread_url)
+
+
+@web_login_required
+@add_web_user_context
+@require_http_methods(["GET", "POST"])
+@ratelimit(key='user_or_ip', rate='20/h', method='POST', block=True)
+def play_together_request_new(request, to_user_id):
+    """Create a session-bound request after explicit confirmation."""
+    viewer_id = request.session.get('web_user_id')
+    target_id = safe_int(to_user_id, 0, 1)
+    source = request.POST if request.method == 'POST' else request.GET
+    game_name = source.get('game', '')
+    appid = source.get('appid', '')
+    session_started = source.get('session', '')
+    error = None
+    created_token = None
+
+    with get_db_session() as db:
+        requester = db.query(WebUser).filter_by(
+            id=viewer_id, is_banned=False, is_disabled=False,
+        ).first()
+        target = db.query(WebUser).filter_by(
+            id=target_id, is_banned=False, is_disabled=False,
+        ).first()
+        if not requester or not target:
+            return redirect('questlog_web_messages')
+        target_data = {
+            'id': target.id,
+            'name': target.display_name or target.username,
+            'avatar_url': target.avatar_url or '',
+            'current_game': target.current_game or '',
+        }
+        if request.method == 'POST':
+            try:
+                play_request, _created = create_play_request(
+                    db, requester, target,
+                    game_name=game_name,
+                    steam_appid=appid,
+                    session_started_at=session_started,
+                    note=request.POST.get('note', ''),
+                )
+                db.commit()
+                created_token = play_request.public_token
+            except PlayTogetherError as exc:
+                db.rollback()
+                error = exc.message
+
+    if created_token:
+        return redirect('questlog_web_play_together_request', token=created_token)
+    return render(request, 'questlog_web/play_together_request.html', {
+        'web_user': request.web_user,
+        'mode': 'create',
+        'target': target_data,
+        'game_name': str(game_name)[:200],
+        'appid': appid,
+        'session_started': session_started,
+        'error': error,
+    })
+
+
+def _request_template_data(play_request, requester, recipient, viewer_id):
+    return {
+        'token': play_request.public_token,
+        'game_name': play_request.game_name,
+        'steam_appid': play_request.steam_appid,
+        'note': play_request.note or '',
+        'status': play_request.status,
+        'expires_at': play_request.expires_at,
+        'is_recipient': play_request.recipient_id == viewer_id,
+        'requester_name': requester.display_name or requester.username,
+        'recipient_name': recipient.display_name or recipient.username,
+        'lfg_group_id': play_request.lfg_group_id,
+    }
+
+
+@web_login_required
+@add_web_user_context
+@require_http_methods(["GET", "POST"])
+@ratelimit(key='user_or_ip', rate='30/h', method='POST', block=True)
+def play_together_request_detail(request, token):
+    """View or resolve one canonical request; participant access only."""
+    viewer_id = request.session.get('web_user_id')
+    error = None
+    with get_db_session() as db:
+        try:
+            play_request = load_visible_request(
+                db, token, viewer_id, lock=request.method == 'POST',
+            )
+            viewer = db.query(WebUser).filter_by(id=viewer_id).first()
+            if request.method == 'POST':
+                respond_to_request(db, play_request, viewer, request.POST.get('action'))
+            db.commit()
+        except PlayTogetherError as exc:
+            db.rollback()
+            if exc.status == 404:
+                return redirect('questlog_web_messages')
+            error = exc.message
+            play_request = load_visible_request(db, token, viewer_id)
+        requester = db.query(WebUser).filter_by(id=play_request.requester_id).first()
+        recipient = db.query(WebUser).filter_by(id=play_request.recipient_id).first()
+        request_data = _request_template_data(
+            play_request, requester, recipient, viewer_id,
+        )
+    return render(request, 'questlog_web/play_together_request.html', {
+        'web_user': request.web_user,
+        'mode': 'detail',
+        'play_request': request_data,
+        'error': error,
+    })

@@ -86,6 +86,63 @@ unrounded internally. Guard, perfect guard, fixed damage, unusual minimum
 damage, weak-point branches outside golden observations, and full combat
 simulation return an unavailable result with provenance.
 
+## Map deep-link contract
+
+Map links use `/soulslike/database/<game-slug>/map/` with query parameters for
+both viewport state and a canonical data filter:
+
+```text
+?layer=<layer>&x=<pixel-x>&y=<pixel-y>&zoom=<zoom>
+&region=<region-id[,region-id...]>
+&location=<location-id>&entity_id=<entity-id>
+&kinds=<marker-kind[,marker-kind...]>
+```
+
+Generated record links include `layer`, `x`, `y`, `zoom`, and `kinds` when a
+focus point is known, plus one primary filter:
+
+- `region` for a player-facing region composed of one or more canonical map
+  region IDs. Vernworth is this kind of target.
+- `location` for a canonical local-area/location ID, normally a dungeon or
+  location with floor-map membership.
+- `entity_id` for a mapped enemy, NPC, or item. Items resolve through public
+  item placement references.
+
+Coordinates position the camera; they do not identify or filter a record. A
+link is record-filtered only when it contains a canonical region, location, or
+entity filter. Display labels are never used as identifiers.
+
+The map Copy Link action serializes the complete current view. Older partial
+or coordinate-only links remain valid and receive safe defaults. After load,
+the client rewrites the URL to its canonical complete state. New parameters
+are additive; an existing parameter's meaning must not change.
+
+QuestLog is the only authority that constructs record-specific map links.
+Website pages and bot API payloads consume those links. Fluxer preserves the
+QuestLog URL without rebuilding it. A bot location result uses that map URL as
+its primary title/action target; the member must not be sent to the intermediate
+location-detail page before reaching the map. Warden does not currently
+generate DD2 map cards; a future Discord implementation must consume the same
+API contract.
+
+Security requirements are:
+
+- Use identifiers from active, public server-side map records.
+- Encode all query parameters with a standard URL encoder.
+- Allowlist layers and marker kinds; bound list counts, identifier lengths,
+  coordinates, and zoom.
+- Use parameterized database queries against the active release and public
+  placements for every filter and focus lookup.
+- Treat the URL as navigation state, never access control. A private map must
+  enforce authentication and community/guild authorization on the page and
+  every backing API endpoint.
+
+Each future game adapter defines its own layers, coordinate and zoom bounds,
+marker-kind allowlist, and canonical filter IDs. It may reuse this vocabulary
+but must not assume DD2's identifiers or 8192-by-8192 coordinate space. URL
+encoding, invalid-input, filter, and bot pass-through contract tests are
+required before enabling that game's deep links.
+
 ## Release gates
 
 Publication requires exact V7 R2 counts, a second idempotency run, zero active

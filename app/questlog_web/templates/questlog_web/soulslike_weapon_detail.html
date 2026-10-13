@@ -46,6 +46,7 @@
   </header>
 
   <main class="mx-auto grid max-w-7xl gap-5 px-4 py-8 sm:px-6 {% if not dd2_weapon_detail %}lg:grid-cols-[310px_minmax(0,1fr)]{% endif %}">
+    {% if dd2_weapon_detail %}<div class="lg:col-span-full">{% include "questlog_web/partials/dd2_spoiler_control.html" %}</div>{% endif %}
     {% if not dd2_weapon_detail %}
     <aside>
       <form method="get" class="gwd-panel rounded-2xl border border-neutral-800 p-5">
@@ -76,6 +77,13 @@
           </table>
         </div>
       </section>
+
+      {% if dd2_map_facts %}
+      <section class="gwd-panel mt-5 rounded-2xl border border-neutral-800 p-5">
+        <div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-[10px] font-black uppercase tracking-wider text-amber-300">World map</p><h2 class="mt-1 text-2xl font-black text-white">Treasure locations</h2></div><a class="rounded-lg border border-amber-600 px-4 py-2.5 text-sm font-black text-amber-200 hover:border-amber-400" href="{{ dd2_map_facts.map_url }}">Show on map <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a></div>
+        {% if dd2_map_facts.locations %}<div class="mt-4 grid gap-3 sm:grid-cols-2">{% for place in dd2_map_facts.locations %}<a class="rounded-xl border border-neutral-800 bg-black/30 p-4 font-black text-amber-200 hover:border-amber-500" href="{{ place.url }}">{{ place.canonical_label }}</a>{% endfor %}</div>{% elif dd2_map_facts.regions %}<div class="mt-4 flex flex-wrap gap-2">{% for region in dd2_map_facts.regions %}<span class="rounded-lg border border-neutral-800 bg-black/30 px-3 py-2 text-sm font-bold text-neutral-200">{{ region.canonical_label }}</span>{% endfor %}</div>{% endif %}
+      </section>
+      {% endif %}
 
       {% if weapon_acquisition %}
       <section class="gwd-panel mt-5 rounded-2xl border border-neutral-800 p-5">

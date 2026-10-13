@@ -1,0 +1,43 @@
+{% extends "questlog_web/base_web.html" %}
+
+{% block title %}Play Together Request | QuestLog{% endblock %}
+
+{% block web_content %}
+<main class="mx-auto max-w-2xl px-4 py-10">
+  <section class="rounded-2xl border border-neutral-800 bg-neutral-950/80 p-6 shadow-xl">
+    <p class="text-xs font-black uppercase tracking-[0.16em] text-emerald-400">Play Together</p>
+    {% if mode == 'create' %}
+      <h1 class="mt-2 text-2xl font-black text-white">Ask {{ target.name }} to play</h1>
+      <p class="mt-2 text-sm text-neutral-400">This sends one QuestLog request through every notification channel {{ target.name }} selected.</p>
+      {% if error %}<p class="mt-4 rounded-lg border border-red-700/50 bg-red-950/40 p-3 text-sm text-red-300">{{ error }}</p>{% endif %}
+      <div class="mt-6 rounded-xl border border-neutral-800 bg-neutral-900/70 p-4">
+        <p class="text-xs uppercase tracking-wider text-neutral-500">Game</p>
+        <p class="mt-1 font-bold text-white">{{ game_name|default:target.current_game }}</p>
+      </div>
+      <form method="post" class="mt-6 space-y-4">
+        {% csrf_token %}
+        <input type="hidden" name="game" value="{{ game_name }}">
+        <input type="hidden" name="appid" value="{{ appid }}">
+        <input type="hidden" name="session" value="{{ session_started }}">
+        <label class="block text-sm font-bold text-neutral-300" for="request-note">Optional message</label>
+        <textarea id="request-note" name="note" maxlength="500" rows="4" class="w-full rounded-xl border border-neutral-700 bg-neutral-900 px-4 py-3 text-white" placeholder="I can join now - need another player?"></textarea>
+        <button type="submit" class="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-black text-white hover:bg-emerald-500">Send join request</button>
+      </form>
+    {% else %}
+      <h1 class="mt-2 text-2xl font-black text-white">{{ play_request.game_name }}</h1>
+      <p class="mt-2 text-sm text-neutral-400"><strong class="text-white">{{ play_request.requester_name }}</strong> wants to join <strong class="text-white">{{ play_request.recipient_name }}</strong>.</p>
+      {% if play_request.note %}<p class="mt-5 rounded-xl border border-neutral-800 bg-neutral-900/70 p-4 text-neutral-200">{{ play_request.note }}</p>{% endif %}
+      {% if error %}<p class="mt-4 rounded-lg border border-red-700/50 bg-red-950/40 p-3 text-sm text-red-300">{{ error }}</p>{% endif %}
+      <p class="mt-5 text-sm text-neutral-400">Status: <strong class="text-white">{{ play_request.status|title }}</strong></p>
+      {% if play_request.is_recipient and play_request.status == 'pending' %}
+      <div class="mt-6 flex flex-wrap gap-3">
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="accept"><button class="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-black text-white">Accept &amp; invite</button></form>
+        <a href="/lfg/create/?game={{ play_request.game_name|urlencode }}&play_together_request={{ play_request.token|urlencode }}" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-black text-white">Create an LFG</a>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="decline"><button class="rounded-xl border border-neutral-700 px-4 py-2.5 text-sm font-bold text-neutral-300">Decline</button></form>
+      </div>
+      {% endif %}
+      {% if play_request.lfg_group_id %}<a href="/lfg/{{ play_request.lfg_group_id }}/" class="mt-6 inline-flex text-sm font-bold text-indigo-300">Open the group</a>{% endif %}
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

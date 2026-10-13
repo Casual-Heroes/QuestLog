@@ -1,0 +1,140 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Dragon's Dogma 2 Interactive Map | QuestLog{% endblock %}
+{% block extra_css %}
+<style nonce="{{ request.csp_nonce }}">
+.dd2-map-page{--gold:#c8a85a;min-height:calc(100vh - 64px);background:#11130f;color:#d3c7a3}.dd2-map-shell{max-width:1500px;margin:auto;padding:24px 16px 56px}.dd2-map-grid{display:grid;gap:16px;grid-template-columns:minmax(230px,300px) minmax(0,1fr)}.dd2-panel{border:1px solid #3c3d32;border-radius:10px;background:#171914;padding:16px}.dd2-field{width:100%;min-height:44px;border:1px solid #575843;border-radius:6px;background:#0d0f0c;color:#fff;padding:9px}.dd2-map-viewport{position:relative;height:clamp(520px,68vh,840px);overflow:hidden;border:1px solid #575843;border-radius:10px;background:#080a08;touch-action:none;cursor:grab}.dd2-map-viewport[data-dragging="true"]{cursor:grabbing}.dd2-map-image{position:absolute;max-width:none!important;user-select:none;pointer-events:none;opacity:0;transition:opacity .15s}.dd2-map-image[data-ready="true"]{opacity:1}.dd2-marker-layer{position:absolute;inset:0}.dd2-marker{position:absolute;translate:-50% -50%;display:flex;align-items:center;justify-content:center;gap:3px;min-width:32px;min-height:32px;padding:3px 6px;border:2px solid #111;border-radius:999px;background:#c8a85a;color:#111;font-size:12px;font-weight:900;line-height:1;box-shadow:0 2px 7px #000}.dd2-marker[data-kind="enemy"],.dd2-legend-dot[data-kind="enemy"]{background:#d45d55}.dd2-marker[data-kind="npc"],.dd2-legend-dot[data-kind="npc"]{background:#72a6dc}.dd2-marker[data-kind="treasure"],.dd2-legend-dot[data-kind="treasure"]{background:#efd266}.dd2-marker[data-kind="town"],.dd2-legend-dot[data-kind="town"]{background:#8fd39b}.dd2-marker[data-kind="area"],.dd2-legend-dot[data-kind="area"]{background:#76c9c1}.dd2-marker[data-kind="poi"],.dd2-legend-dot[data-kind="poi"]{background:#c29be8}.dd2-marker[data-kind="mixed"],.dd2-legend-dot[data-kind="mixed"]{background:linear-gradient(90deg,#d45d55,#72a6dc,#efd266,#8fd39b,#c29be8);color:#111}.dd2-marker-icons{letter-spacing:-3px;padding-right:3px}.dd2-marker-count{font-size:11px}.dd2-map-label{padding-right:3px;white-space:nowrap;font-size:11px}.dd2-legend{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dd2-legend-item{display:flex;align-items:center;gap:7px;font-size:12px}.dd2-legend-dot{display:grid;place-items:center;width:24px;height:24px;border:2px solid #111;border-radius:50%;flex:none;font-size:13px;font-style:normal}.dd2-legend-dot[data-kind="mixed"]{display:flex;width:auto;min-width:36px;padding:0 5px;border-radius:999px;letter-spacing:-3px}.dd2-marker:focus-visible,.dd2-field:focus-visible,.dd2-button:focus-visible{outline:3px solid #f4c95d;outline-offset:2px}.dd2-button{min-height:44px;border:1px solid var(--gold);border-radius:6px;padding:8px 12px;font-weight:800}.dd2-list{max-height:280px;overflow:auto}.dd2-list-row,.dd2-list>button{display:block;width:100%;padding:9px;text-align:left;border-bottom:1px solid #303127}.dd2-list-row a{color:#f0d887;text-decoration:none}.dd2-list-row a:hover{text-decoration:underline}.dd2-list>button:hover{background:#1e211a}.dd2-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.dd2-pan{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:5px;justify-content:center}.dd2-pan .dd2-button{padding:0}.dd2-pan [data-pan="up"]{grid-column:2}.dd2-pan [data-pan="left"]{grid-column:1;grid-row:2}.dd2-pan [data-pan="center"]{grid-column:2;grid-row:2}.dd2-pan [data-pan="right"]{grid-column:3;grid-row:2}.dd2-pan [data-pan="down"]{grid-column:2;grid-row:3}.dd2-status{min-height:24px}.dd2-sr-help{position:absolute;left:-10000px}.dd2-zoom-label{display:flex;justify-content:space-between;gap:12px}.dd2-zoom-range{width:100%;accent-color:var(--gold)}@media(max-width:850px){.dd2-map-grid{grid-template-columns:1fr}.dd2-map-viewport{height:60vh;min-height:440px}}@media(prefers-reduced-motion:reduce){.dd2-map-image{transition:none}}
+</style>
+{% endblock %}
+{% block web_content %}
+<main class="dd2-map-page" id="main-content">
+  <div class="dd2-map-shell">
+    <nav class="text-xs text-neutral-400" aria-label="Breadcrumb"><a href="{{ database_home_url }}">Dragon's Dogma 2 Database</a> / <span aria-current="page">Interactive Map</span></nav>
+    <header class="mt-5">
+      <p class="text-xs font-black uppercase tracking-[.2em] text-[#c8a85a]">World map</p>
+      <h1 class="mt-2 text-4xl font-black text-white">Dragon's Dogma 2 interactive map</h1>
+      <p class="mt-3 max-w-3xl text-sm text-[#aaa28a]">Drag the complete map, use the direction controls, or zoom to explore. The map-area selector jumps between the Base Game and Dark Arisen Expansion without hiding either part of the map.</p>
+    </header>
+    {% if not wiki_release %}<p class="dd2-panel mt-6" role="status">The interactive map is not available right now.</p>{% endif %}
+    <div class="dd2-map-grid mt-6" data-metadata-url="{{ map_metadata_url }}" data-placements-url="{{ map_placements_url }}" data-focus-url="{{ map_focus_url }}" id="dd2-map-app">
+      <aside class="dd2-panel" aria-label="Map controls">
+        <label class="block text-xs font-black uppercase" for="dd2-layer">Map area</label>
+        <select class="dd2-field mt-2" id="dd2-layer"></select>
+        <label class="mt-4 block text-xs font-black uppercase" for="dd2-region">Region</label>
+        <select class="dd2-field mt-2" id="dd2-region"><option value="">All visible regions</option></select>
+        <label class="mt-4 block text-xs font-black uppercase" for="dd2-location">Location or floor map</label>
+        <select class="dd2-field mt-2" id="dd2-location"><option value="">All locations</option></select>
+        <fieldset class="mt-4"><legend class="text-xs font-black uppercase">Markers</legend><div class="mt-2 grid gap-2" id="dd2-kinds"></div></fieldset>
+        <div class="dd2-legend mt-3" aria-label="Marker legend"><span class="dd2-legend-item"><i class="dd2-legend-dot" data-kind="enemy" aria-hidden="true">👹</i>Enemy</span><span class="dd2-legend-item"><i class="dd2-legend-dot" data-kind="npc" aria-hidden="true">🧑</i>NPC</span><span class="dd2-legend-item"><i class="dd2-legend-dot" data-kind="treasure" aria-hidden="true">💰</i>Loot</span><span class="dd2-legend-item"><i class="dd2-legend-dot" data-kind="town" aria-hidden="true">🏘️</i>Town</span><span class="dd2-legend-item"><i class="dd2-legend-dot" data-kind="area" aria-hidden="true">🗺️</i>Named area</span><span class="dd2-legend-item"><i class="dd2-legend-dot" data-kind="poi" aria-hidden="true">📍</i>Point of interest</span><span class="dd2-legend-item"><i class="dd2-legend-dot" data-kind="mixed" aria-hidden="true">👹🧑</i>Mixed group</span></div>
+        <p class="mt-2 text-xs text-[#8e876f]">The icon shows what is there. A number shows how many nearby markers are grouped together. Town, settlement, and named-area labels always remain visible.</p>
+        <label class="mt-4 block text-xs font-black uppercase" for="dd2-search">Find a marker in this view</label>
+        <div class="mt-2 flex gap-2"><input class="dd2-field" id="dd2-search" maxlength="100" placeholder="Name…"><button class="dd2-button" id="dd2-find" type="button">Find</button></div>
+        <div class="mt-4 dd2-zoom-label"><label class="text-xs font-black uppercase" for="dd2-zoom">Zoom</label><output id="dd2-zoom-value">1×</output></div>
+        <input class="dd2-zoom-range mt-2" id="dd2-zoom" type="range" min="0.5" max="8" step="0.5" value="1">
+        <div class="dd2-pan mt-4" aria-label="Pan map">
+          <button class="dd2-button" data-pan="up" type="button" aria-label="Pan north">↑</button>
+          <button class="dd2-button" data-pan="left" type="button" aria-label="Pan west">←</button>
+          <button class="dd2-button" data-pan="center" type="button" aria-label="Center map">◎</button>
+          <button class="dd2-button" data-pan="right" type="button" aria-label="Pan east">→</button>
+          <button class="dd2-button" data-pan="down" type="button" aria-label="Pan south">↓</button>
+        </div>
+        <div class="dd2-toolbar mt-4"><button class="dd2-button" id="dd2-zoom-in" type="button">Zoom in</button><button class="dd2-button" id="dd2-zoom-out" type="button">Zoom out</button><button class="dd2-button" id="dd2-reset" type="button">Reset</button><button class="dd2-button" id="dd2-copy" type="button">Copy link</button></div>
+        <p class="mt-3 text-xs text-[#8e876f]">Drag with a mouse or finger, use the mouse wheel, direction buttons, or arrow keys. Select a numbered cluster to zoom into it.</p>
+        <p class="dd2-status mt-3 text-sm" id="dd2-status" role="status" aria-live="polite"></p>
+      </aside>
+      <section aria-labelledby="dd2-map-heading">
+        <h2 class="dd2-sr-help" id="dd2-map-heading">Map canvas</h2>
+        <div class="dd2-map-viewport" id="dd2-viewport" tabindex="0" role="application" aria-describedby="dd2-map-help">
+          <span class="dd2-sr-help" id="dd2-map-help">Interactive map. Drag or use arrow keys to pan. Use plus or minus to zoom.</span>
+          <img class="dd2-map-image" id="dd2-map-image" alt="Dragon's Dogma 2 world map" draggable="false" decoding="async">
+          <div class="dd2-marker-layer" id="dd2-markers"></div>
+        </div>
+        <div class="dd2-panel mt-3"><h2 class="font-black text-white">Markers in this view</h2><div class="dd2-list mt-2" id="dd2-list" aria-label="Visible map markers"></div></div>
+      </section>
+    </div>
+  </div>
+</main>
+<script nonce="{{ request.csp_nonce }}">
+(()=>{
+  const app=document.getElementById('dd2-map-app');if(!app)return;
+  const $=id=>document.getElementById(id);
+  const els={layer:$('dd2-layer'),region:$('dd2-region'),location:$('dd2-location'),kinds:$('dd2-kinds'),viewport:$('dd2-viewport'),image:$('dd2-map-image'),markers:$('dd2-markers'),list:$('dd2-list'),status:$('dd2-status'),search:$('dd2-search'),zoom:$('dd2-zoom'),zoomValue:$('dd2-zoom-value')};
+  const qs=new URLSearchParams(location.search);
+  let meta=null,rows=[],requestController=null,loadTimer=0,drag=null,imageToken=0;
+  const state={x:+qs.get('x')||4096,y:+qs.get('y')||4096,zoom:Math.min(8,Math.max(.5,+qs.get('zoom')||1)),layer:qs.get('layer')||'base',region:qs.get('region')||'',location:qs.get('location')||'',entity:qs.get('entity_id')||'',kinds:new Set((qs.get('kinds')||'').split(',').filter(Boolean))};
+  const spans=()=>{const aspect=Math.max(.5,Math.min(3,els.viewport.clientWidth/Math.max(1,els.viewport.clientHeight)));let height=2048/state.zoom,width=height*aspect;const scale=Math.min(1,4096/Math.max(width,height));return{width:width*scale,height:height*scale}};
+  const clamp=()=>{state.zoom=Math.min(8,Math.max(.5,state.zoom));const view=spans(),halfWidth=view.width/2,halfHeight=view.height/2;state.x=Math.min(8192-halfWidth,Math.max(halfWidth,state.x));state.y=Math.min(8192-halfHeight,Math.max(halfHeight,state.y))};
+  const bounds=()=>{const view=spans();return{x_min:state.x-view.width/2,x_max:state.x+view.width/2,y_min:state.y-view.height/2,y_max:state.y+view.height/2}};
+  const save=()=>{const p=new URLSearchParams();p.set('layer',state.layer);p.set('x',Math.round(state.x));p.set('y',Math.round(state.y));p.set('zoom',state.zoom.toFixed(2).replace(/\.00$/,''));if(state.region)p.set('region',state.region);if(state.location)p.set('location',state.location);if(state.entity)p.set('entity_id',state.entity);p.set('kinds',state.kinds.size?[...state.kinds].join(','):'__none__');history.replaceState(null,'',location.pathname+'?'+p)};
+  const cssSafe=value=>value.replace(/[^a-zA-Z0-9_-]/g,'_');
+  function renderRegions(){const selected=state.region;els.region.replaceChildren(new Option('All visible regions',''));for(const region of (meta?.regions||[]).filter(item=>item.content_scope===state.layer)){const value=region.stable_ids.join(',');els.region.add(new Option(region.canonical_label,value))}if([...els.region.options].some(option=>option.value===selected))els.region.value=selected;else{state.region='';els.region.value=''}}
+  function renderLocations(){const selected=state.location;els.location.replaceChildren(new Option('All locations',''));for(const item of (meta?.locations||[]).filter(item=>item.content_scope===state.layer)){els.location.add(new Option(`${item.canonical_label} · ${item.floor_count} floor map${item.floor_count===1?'':'s'}`,item.location_stable_id))}if([...els.location.options].some(option=>option.value===selected))els.location.value=selected;else{state.location='';els.location.value=''}}
+  function centerLayer(){const points=(meta?.points||[]).filter(point=>point.content_scope===state.layer);if(!points.length){state.x=4096;state.y=4096}else{const xs=points.map(point=>point.pixel_x),ys=points.map(point=>point.pixel_y);state.x=(Math.min(...xs)+Math.max(...xs))/2;state.y=(Math.min(...ys)+Math.max(...ys))/2}state.zoom=.5}
+  function visiblePoints(){if(!meta)return[];const b=bounds();return(meta.points||[]).filter(point=>{const mapContext=point.placement_kind==='town'||point.placement_kind==='area';return(mapContext||state.kinds.has(point.placement_kind))&&point.pixel_x>=b.x_min&&point.pixel_x<=b.x_max&&point.pixel_y>=b.y_min&&point.pixel_y<=b.y_max})}
+  function render(){
+    const b=bounds(),w=b.x_max-b.x_min,h=b.y_max-b.y_min;
+    els.image.style.width=`${8192/w*100}%`;els.image.style.height=`${8192/h*100}%`;els.image.style.left=`${-b.x_min/w*100}%`;els.image.style.top=`${-b.y_min/h*100}%`;
+    els.zoom.value=String(state.zoom);els.zoomValue.value=`${state.zoom.toFixed(state.zoom%1?1:0)}×`;
+    els.markers.replaceChildren();els.list.replaceChildren();
+    const clusters=[];
+    for(const row of rows){const left=(row.pixel_x-b.x_min)/w*100,top=(row.pixel_y-b.y_min)/h*100;if(left<0||left>100||top<0||top>100)continue;const screenX=left/100*els.viewport.clientWidth,screenY=top/100*els.viewport.clientHeight,isAnchor=row.placement_kind==='town'||row.placement_kind==='area'||row.marker_count>1;let group=isAnchor?null:clusters.find(items=>!items.some(item=>item.placement_kind==='town'||item.placement_kind==='area'||item.marker_count>1)&&Math.hypot(items.screenX-screenX,items.screenY-screenY)<36);if(!group){group=[];group.screenX=screenX;group.screenY=screenY;clusters.push(group)}group.push({...row,left,top})}
+    for(const group of clusters){
+      const first=group[0],types=new Set(group.flatMap(item=>(item.marker_types||[]).length?item.marker_types.map(type=>type==='loot'?'treasure':type):(()=>{const base=item.placement_kind==='loot'?'treasure':item.placement_kind;return[base,...(item.has_loot&&base!=='treasure'?['treasure']:[])]})())),total=group.reduce((count,item)=>count+(item.marker_count||1),0),kind=types.size>1?'mixed':[...types][0],icons={enemy:'👹',npc:'🧑',treasure:'💰',town:'🏘️',area:'🗺️',poi:'📍'},typeNames=[...types].map(type=>type==='treasure'?'loot':type==='poi'?'point of interest':type).join(' and '),button=document.createElement('button');button.type='button';button.className='dd2-marker';button.dataset.kind=kind;button.style.left=first.left+'%';button.style.top=first.top+'%';const icon=document.createElement('span');icon.className='dd2-marker-icons';icon.setAttribute('aria-hidden','true');icon.textContent=[...types].map(type=>icons[type]||'•').join('');button.append(icon);if(total===1&&(kind==='town'||kind==='area')){const markerLabel=document.createElement('span');markerLabel.className='dd2-map-label';markerLabel.textContent=first.label;button.append(markerLabel)}else if(total>1){const count=document.createElement('span');count.className='dd2-marker-count';count.textContent=total;button.append(count)}button.setAttribute('aria-label',total>1?`${total} nearby markers: ${typeNames}`:`${first.label} · ${typeNames}`);button.title=button.getAttribute('aria-label');
+      button.onclick=()=>{if(total>1){state.x=group.reduce((n,r)=>n+r.pixel_x,0)/group.length;state.y=group.reduce((n,r)=>n+r.pixel_y,0)/group.length;state.zoom=Math.min(8,state.zoom*2);scheduleLoad(0)}else if(first.url&&!(first.links?.length>1))location.assign(first.url);else document.getElementById('map-row-'+cssSafe(first.stable_id))?.focus()};els.markers.append(button)
+    }
+    const listed=rows.slice(0,100);
+    for(const row of listed){const kind=row.placement_kind.replaceAll('_',' '),lootPrefix=row.has_loot&&kind!=='loot'?'Loot · ':'';if(row.url){const item=document.createElement('div');item.className='dd2-list-row';item.id='map-row-'+cssSafe(row.stable_id);const links=row.links?.length?row.links:[{label:row.label,url:row.url}];links.forEach((link,index)=>{if(index)item.append(document.createTextNode(', '));const anchor=document.createElement('a');anchor.href=link.url;anchor.textContent=link.label;item.append(anchor)});item.append(document.createTextNode(` · ${lootPrefix}${kind} →`));els.list.append(item)}else{const button=document.createElement('button');button.type='button';button.id='map-row-'+cssSafe(row.stable_id);button.textContent=`${row.label} · ${lootPrefix}${kind}`;button.onclick=()=>{state.x=row.pixel_x;state.y=row.pixel_y;state.zoom=Math.max(2,state.zoom);scheduleLoad(0)};els.list.append(button)}}
+    if(rows.length>listed.length){const note=document.createElement('p');note.className='p-3 text-xs text-[#aaa28a]';note.textContent=`Showing the first ${listed.length} names. Zoom in to narrow this area.`;els.list.append(note)}
+    save();
+  }
+  function setLayerImage(){
+    const layer=meta?.layers.find(item=>item.content_scope==='dlc_2593290')||meta?.layers.find(item=>item.content_scope===state.layer)||meta?.layers[0];if(!layer)return;
+    const token=++imageToken;els.image.dataset.ready='false';els.image.alt="Dragon's Dogma 2 complete world map";
+    els.image.onload=()=>{if(token===imageToken)els.image.dataset.ready='true'};
+    els.image.onerror=()=>{if(token===imageToken)els.status.textContent='The map image could not be displayed. Try Refresh.'};
+    els.image.src=layer.preview_url||layer.image_url;
+    if(layer.preview_url&&layer.image_url!==layer.preview_url){const high=new Image();high.onload=()=>{if(token===imageToken){els.image.src=layer.image_url}};high.src=layer.image_url}
+  }
+  async function load(){
+    clamp();const b=bounds(),p=new URLSearchParams({...b,zoom:state.zoom,content_scope:'all',limit:500});if(state.zoom<2)p.set('cluster','1');if(state.region)p.set('region_id',state.region);if(state.location)p.set('location_id',state.location);if(state.entity)p.set('entity_id',state.entity);p.set('kinds',state.kinds.size?[...state.kinds].join(','):'__none__');
+    requestController?.abort();requestController=new AbortController();els.status.textContent='Loading visible markers…';
+    try{const res=await fetch(app.dataset.placementsUrl+'?'+p,{headers:{Accept:'application/json'},signal:requestController.signal}),data=await res.json();if(!res.ok)throw new Error(data.error||'Map request failed');const merged=new Map((data.markers||[]).map(marker=>[marker.stable_id,marker]));for(const point of visiblePoints())merged.set(point.stable_id,point);rows=[...merged.values()];render();const mappedCount=rows.reduce((count,row)=>count+(row.marker_count||1),0);els.status.textContent=`${mappedCount} mapped placement${mappedCount===1?'':'s'} in this view${data.has_more?' - zoom in for a narrower result':''}.`}
+    catch(error){if(error.name==='AbortError')return;rows=[];render();els.status.textContent=error.message}
+  }
+  function scheduleLoad(delay=120){clamp();render();clearTimeout(loadTimer);loadTimer=setTimeout(load,delay)}
+  function zoomTo(nextZoom,clientX=null,clientY=null){
+    const before=bounds(),rect=els.viewport.getBoundingClientRect(),rx=clientX===null?.5:Math.min(1,Math.max(0,(clientX-rect.left)/rect.width)),ry=clientY===null?.5:Math.min(1,Math.max(0,(clientY-rect.top)/rect.height)),worldX=before.x_min+rx*(before.x_max-before.x_min),worldY=before.y_min+ry*(before.y_max-before.y_min);
+    state.zoom=Math.min(8,Math.max(.5,nextZoom));const view=spans();state.x=worldX-(rx-.5)*view.width;state.y=worldY-(ry-.5)*view.height;scheduleLoad()
+  }
+  function pan(dx,dy){const b=bounds();state.x+=dx*(b.x_max-b.x_min)*.35;state.y+=dy*(b.y_max-b.y_min)*.35;scheduleLoad()}
+  async function boot(){
+    try{const res=await fetch(app.dataset.metadataUrl,{headers:{Accept:'application/json'}});meta=await res.json();if(!res.ok)throw new Error(meta.error||'Map unavailable');
+      for(const layer of meta.layers)els.layer.add(new Option(layer.label,layer.content_scope));
+      if(!meta.layers.some(item=>item.content_scope===state.layer))state.layer=meta.layers[0]?.content_scope||'base';els.layer.value=state.layer;setLayerImage();
+      renderRegions();
+      renderLocations();
+      if(!qs.has('x')&&!qs.has('y'))centerLayer();
+      const kindLabels={enemy:'Enemies',npc:'NPCs',loot:'Loot',poi:'Points of interest'},filterableKinds=meta.kinds.filter(item=>item.placement_kind!=='town'&&item.placement_kind!=='area'),filterableNames=new Set(filterableKinds.map(item=>item.placement_kind));state.kinds=new Set([...state.kinds].filter(kind=>filterableNames.has(kind)));if(!qs.has('kinds'))state.kinds=new Set(filterableNames);for(const kind of filterableKinds){const label=document.createElement('label');label.className='flex gap-2 text-sm';const input=document.createElement('input');input.type='checkbox';input.value=kind.placement_kind;input.checked=state.kinds.has(kind.placement_kind);label.append(input,document.createTextNode(`${kindLabels[kind.placement_kind]||kind.placement_kind.replaceAll('_',' ')} (${kind.marker_count})`));els.kinds.append(label)}
+      if(state.entity||state.location){const focusParams=new URLSearchParams(state.entity?{entity_id:state.entity}:{location_id:state.location}),focusResponse=await fetch(app.dataset.focusUrl+'?'+focusParams,{headers:{Accept:'application/json'}});if(focusResponse.ok){const focus=await focusResponse.json();state.x=focus.pixel_x;state.y=focus.pixel_y;state.zoom=Math.max(1,state.zoom)}}
+      load()
+    }catch(error){els.status.textContent=error.message}
+  }
+  els.layer.onchange=()=>{state.layer=els.layer.value;state.region='';state.location='';renderRegions();renderLocations();centerLayer();setLayerImage();scheduleLoad(0)};
+  els.region.onchange=()=>{state.region=els.region.value;scheduleLoad(0)};
+  els.location.onchange=()=>{state.location=els.location.value;scheduleLoad(0)};
+  els.kinds.onchange=()=>{state.kinds=new Set([...els.kinds.querySelectorAll('input:checked')].map(input=>input.value));scheduleLoad(0)};
+  els.zoom.oninput=()=>zoomTo(+els.zoom.value);
+  $('dd2-zoom-in').onclick=()=>zoomTo(state.zoom*1.5);$('dd2-zoom-out').onclick=()=>zoomTo(state.zoom/1.5);
+  $('dd2-reset').onclick=()=>{state.region='';state.location='';els.region.value='';els.location.value='';centerLayer();scheduleLoad(0)};
+  $('dd2-copy').onclick=async()=>{save();await navigator.clipboard.writeText(location.href);els.status.textContent='Map link copied.'};
+  $('dd2-find').onclick=()=>{const q=els.search.value.trim().toLowerCase(),row=rows.find(item=>item.label.toLowerCase().includes(q));if(row){state.x=row.pixel_x;state.y=row.pixel_y;state.zoom=Math.max(2,state.zoom);scheduleLoad(0)}else els.status.textContent='No matching named marker is loaded in this view.'};
+  document.querySelectorAll('[data-pan]').forEach(button=>button.onclick=()=>{const direction=button.dataset.pan;if(direction==='center'){state.x=4096;state.y=4096;scheduleLoad();return}pan(direction==='left'?-1:direction==='right'?1:0,direction==='up'?-1:direction==='down'?1:0)});
+  els.viewport.addEventListener('pointerdown',event=>{if(event.target.closest('.dd2-marker'))return;const b=bounds();drag={pointer:event.pointerId,startX:event.clientX,startY:event.clientY,centerX:state.x,centerY:state.y,width:b.x_max-b.x_min,height:b.y_max-b.y_min};els.viewport.setPointerCapture(event.pointerId);els.viewport.dataset.dragging='true'});
+  els.viewport.addEventListener('pointermove',event=>{if(!drag||event.pointerId!==drag.pointer)return;state.x=drag.centerX-(event.clientX-drag.startX)/els.viewport.clientWidth*drag.width;state.y=drag.centerY-(event.clientY-drag.startY)/els.viewport.clientHeight*drag.height;clamp();render()});
+  const finishDrag=event=>{if(!drag||event.pointerId!==drag.pointer)return;drag=null;els.viewport.dataset.dragging='false';scheduleLoad(0)};els.viewport.addEventListener('pointerup',finishDrag);els.viewport.addEventListener('pointercancel',finishDrag);
+  els.viewport.addEventListener('wheel',event=>{event.preventDefault();zoomTo(state.zoom*(event.deltaY<0?1.25:.8),event.clientX,event.clientY)},{passive:false});
+  els.viewport.onkeydown=event=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-'].includes(event.key))return;event.preventDefault();if(event.key==='+')zoomTo(state.zoom*1.5);else if(event.key==='-')zoomTo(state.zoom/1.5);else pan(event.key==='ArrowLeft'?-1:event.key==='ArrowRight'?1:0,event.key==='ArrowUp'?-1:event.key==='ArrowDown'?1:0)};
+  let resizeTimer=0;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>scheduleLoad(0),150)});
+  boot();
+})();
+</script>
+{% endblock %}

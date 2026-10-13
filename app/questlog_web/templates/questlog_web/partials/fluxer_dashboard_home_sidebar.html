@@ -1,0 +1,40 @@
+<aside id="fluxer-dashboard-sidebar" aria-label="Fluxer dashboard navigation"
+       class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col overflow-hidden border-r border-neutral-800 bg-neutral-950 transition-transform duration-200 lg:translate-x-0">
+  <div class="border-b border-neutral-800 p-4">
+    <div class="flex items-center gap-3">
+      <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/15 text-purple-300"><i class="fas fa-satellite-dish"></i></span>
+      <div class="min-w-0"><p class="truncate text-sm font-bold text-white">QuestLog</p><p class="text-xs text-gray-500">Fluxer server dashboard</p></div>
+    </div>
+    {% if web_user %}
+    <div class="mt-4 flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-900/70 p-3">
+      {% if web_user.avatar_url %}<img src="{{ web_user.avatar_url }}" alt="" class="h-8 w-8 rounded-full object-cover">
+      {% else %}<span class="flex h-8 w-8 items-center justify-center rounded-full bg-purple-800 text-xs font-bold text-white">{{ web_user.username|slice:":2"|upper }}</span>{% endif %}
+      <div class="min-w-0"><p class="truncate text-xs font-semibold text-white">{{ web_user.display_name|default:web_user.username }}</p><p class="text-[10px] text-gray-500">QuestLog account</p></div>
+    </div>
+    {% endif %}
+  </div>
+  <nav class="min-h-0 flex-1 overflow-y-auto p-3">
+    <a href="{% url 'questlog_web_fluxer_dashboard' %}" aria-current="page" class="flex items-center gap-3 rounded-lg border-l-2 border-purple-500 bg-purple-500/15 px-3 py-2.5 text-sm font-semibold text-white"><i class="fas fa-server w-4 text-purple-300"></i><span>All Servers</span></a>
+    {% if guilds %}
+    <p class="mb-2 mt-6 px-3 text-[10px] font-bold uppercase tracking-wider text-gray-600">Servers you manage</p>
+    <div class="space-y-1">{% for g in guilds %}
+      <a href="{% url 'questlog_web_fluxer_guild_dashboard' g.guild_id %}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-400 transition hover:bg-neutral-900 hover:text-white">
+        {% if g.icon_url %}<img src="{{ g.icon_url }}" alt="" class="h-5 w-5 rounded object-cover">{% else %}<i class="fas fa-satellite-dish w-5 text-center text-purple-400"></i>{% endif %}<span class="truncate">{{ g.guild_name }}</span>
+      </a>
+    {% endfor %}</div>
+    {% endif %}
+  </nav>
+  <div class="space-y-1 border-t border-neutral-800 p-3">
+    <a href="{% url 'questlog_web_home' %}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-xs text-gray-500 hover:bg-neutral-900 hover:text-white"><i class="fas fa-arrow-left w-4"></i>Back to QuestLog</a>
+  </div>
+</aside>
+<div id="fluxer-sidebar-overlay" class="fixed inset-0 z-40 hidden bg-black/60 backdrop-blur-sm lg:hidden" data-csp-click="toggleFluxerDashboardSidebar()"></div>
+<button id="fluxer-sidebar-mobile-toggle" data-csp-click="toggleFluxerDashboardSidebar()" type="button" aria-label="Open Fluxer dashboard navigation" class="fixed left-4 z-50 rounded-lg border border-neutral-700 bg-neutral-900 p-2 text-white shadow-lg lg:hidden"><i class="fas fa-bars"></i></button>
+<script nonce="{{ request.csp_nonce }}">
+function toggleFluxerDashboardSidebar() {
+  const sidebar = document.getElementById('fluxer-dashboard-sidebar');
+  const overlay = document.getElementById('fluxer-sidebar-overlay');
+  if (sidebar) sidebar.classList.toggle('-translate-x-full');
+  if (overlay) overlay.classList.toggle('hidden');
+}
+</script>

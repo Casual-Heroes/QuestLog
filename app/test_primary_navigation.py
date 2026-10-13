@@ -94,6 +94,10 @@ class PrimaryNavigationHubTests(SimpleTestCase):
         self.assertIn('href="/whats-new/"', html)
         self.assertIn('href="/aboutus/"', html)
         self.assertIn('<span>About QuestLog</span>', html)
+        self.assertIn('href="https://ko-fi.com/casualheroes"', html)
+        self.assertIn('target="_blank" rel="noopener"', html)
+        self.assertIn('fa-coffee', html)
+        self.assertIn('<span>Support Us</span>', html)
         self.assertNotIn('href="/leaderboard/"', html)
 
     def test_play_together_is_one_community_destination(self):

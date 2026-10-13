@@ -157,6 +157,7 @@ from .lfg_service import (
     repost_group_to_feed,
     transition_group as transition_canonical_lfg,
 )
+from .play_together_requests import PlayTogetherError, attach_request_to_lfg
 from .lfg_schema import (
     LFGSchemaError,
     canonical_json as canonical_lfg_schema_json,
@@ -1442,6 +1443,7 @@ def api_lfg_list(request):
         # Handle both in this request so a failed follow-up browser request
         # cannot silently discard the user's network choice.
         network_requested = bool(data.pop('broadcast_network', False))
+        play_request_token = str(data.pop('play_together_request', '') or '')[:48]
         # The canonical row starts local. After it commits, the explicit
         # network opt-in is queued independently from home-community delivery.
         data['allow_network_discovery'] = False
@@ -1453,12 +1455,21 @@ def api_lfg_list(request):
                     data,
                     publish_activity=True,
                 )
+                if play_request_token:
+                    attach_request_to_lfg(
+                        db, play_request_token, request.web_user, group,
+                    )
                 db.commit()
         except LFGError as error:
             return JsonResponse({
                 'error': error.message,
                 'code': error.code,
                 'details': error.details,
+            }, status=error.status)
+        except PlayTogetherError as error:
+            return JsonResponse({
+                'error': error.message,
+                'code': error.code,
             }, status=error.status)
 
         game_name = group.game_name

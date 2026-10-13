@@ -16,7 +16,7 @@
           <span class="bg-gradient-to-r from-indigo-300 via-violet-300 to-emerald-300 bg-clip-text text-transparent">and what comes next.</span>
         </h1>
         <p class="mt-6 max-w-2xl text-lg leading-relaxed text-gray-300">
-          Stop reopening a game and trying to remember where you left off. QuestLog keeps your objective, progress, and build together. It also helps you find a group when you need one.
+          Stop reopening a game and trying to remember where you left off. QuestLog by Casual Heroes keeps your objective, progress, and build together. It also helps you find a group when you need one.
         </p>
         {% else %}
         <h1 class="text-4xl font-black leading-[1.02] tracking-tight text-white sm:text-5xl lg:text-6xl">
@@ -488,7 +488,9 @@
   </div>
 </main>
 
-<div id="landing-game-capabilities" class="hidden" aria-hidden="true">{{ landing_game_capabilities_json }}</div>
+<div class="hidden" data-nosnippet aria-hidden="true">
+  <script nonce="{{ request.csp_nonce }}" id="landing-game-capabilities" type="application/json">{{ landing_game_capabilities_json|safe }}</script>
+</div>
 <script nonce="{{ request.csp_nonce }}">
 (function () {
   var searchTimer = null;

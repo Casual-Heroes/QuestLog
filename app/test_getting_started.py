@@ -1,11 +1,7 @@
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import patch
-
 from django.template.loader import render_to_string
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase
 
-from app.questlog_web.views_pages import getting_started
 from app.questlog_web.hero_points_catalog import hero_point_earning_guide
 
 
@@ -26,8 +22,7 @@ class GettingStartedPageTests(SimpleTestCase):
             'questlog_web/getting_started.html',
             {
                 'web_user': None,
-                'discord_bot_invite_url': '/bot/discord/',
-                'discord_bot_invite_external': False,
+                'fluxer_invite_url': 'https://fluxer.gg/zplS0MwI',
             },
         )
 
@@ -67,9 +62,6 @@ class GettingStartedPageTests(SimpleTestCase):
             '/ffxiv/tools/',
             '/survival/',
             '/privacy/',
-            '/bot/discord/',
-            '/bot/discord/guide/',
-            '/dashboard/discord/',
         ):
             with self.subTest(destination=destination):
                 self.assertIn(f'href="{destination}"', html)
@@ -125,21 +117,21 @@ class GettingStartedPageTests(SimpleTestCase):
         )
         self.assertNotIn('/learning/', html)
 
-    def test_page_documents_questlog_bot_capabilities_and_safety(self):
+    def test_page_uses_the_fluxer_community_invite(self):
         html = self.render_page()
 
+        self.assertIn('href="https://fluxer.gg/zplS0MwI"', html)
+        self.assertIn('fluxer-favicon.png', html)
+        self.assertIn('Join QuestLog on Fluxer', html)
         for copy in (
-            'Install QuestLog Bot',
-            'QuestLog Bot connects a Discord server',
-            'LFG delivery and broadcasts',
-            'XP, levels, and roles',
-            'Moderation and verification',
-            'standard named-permission install is recommended',
-            'does not automatically publish your community',
-            'Keep the bot’s Discord role below human administrator roles.',
+            '/bot/discord/',
+            '/bot/fluxer/',
+            'discord.com/oauth2/authorize',
+            'web.fluxer.app/oauth2/authorize',
+            'fab fa-discord',
         ):
             with self.subTest(copy=copy):
-                self.assertIn(copy, html)
+                self.assertNotIn(copy, self.template)
 
     def test_page_does_not_link_to_api_routes(self):
         html = self.render_page()
@@ -189,34 +181,3 @@ class GettingStartedPageTests(SimpleTestCase):
             'wardenbot',
             repr(hero_point_earning_guide()).casefold(),
         )
-
-    @override_settings(DISCORD_CLIENT_ID='123456789')
-    @patch('app.questlog_web.views_pages.render')
-    def test_view_builds_direct_discord_install_url(self, render_mock):
-        request = SimpleNamespace(web_user=None)
-
-        getting_started.__wrapped__(request)
-
-        context = render_mock.call_args.args[2]
-        self.assertEqual(context['active_page'], 'getting_started')
-        self.assertTrue(context['discord_bot_invite_external'])
-        self.assertIn('client_id=123456789', context['discord_bot_invite_url'])
-        self.assertIn(
-            'scope=bot+applications.commands',
-            context['discord_bot_invite_url'],
-        )
-        self.assertIn(
-            'permissions=1426197966070',
-            context['discord_bot_invite_url'],
-        )
-
-    @override_settings(DISCORD_CLIENT_ID='')
-    @patch('app.questlog_web.views_pages.render')
-    def test_view_falls_back_to_bot_information_page(self, render_mock):
-        request = SimpleNamespace(web_user=None)
-
-        getting_started.__wrapped__(request)
-
-        context = render_mock.call_args.args[2]
-        self.assertFalse(context['discord_bot_invite_external'])
-        self.assertEqual(context['discord_bot_invite_url'], '/bot/discord/')

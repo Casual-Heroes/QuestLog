@@ -12,6 +12,7 @@ import time
 import logging
 import requests
 
+from django.core.cache import cache
 from django.core.management.base import BaseCommand
 
 from app.db import get_db_session
@@ -20,6 +21,7 @@ from app.security_logging import safe_exception_summary
 from app.utils.secure_http import steam_api_get
 
 GAME_LAUNCH_COOLDOWN = 1800  # 30 minutes between XP awards for game launches
+GAME_PRESENCE_REFRESH_SECONDS = 60
 
 logger = logging.getLogger(__name__)
 
@@ -29,10 +31,10 @@ FLUXER_API_URL = 'https://api.fluxer.app/v1'
 BATCH_SIZE = 100  # GetPlayerSummaries max per request
 
 
-def _fetch_now_playing_batch(steam_ids: list[str]) -> dict[str, str | None]:
+def _fetch_now_playing_batch(steam_ids: list[str]) -> dict[str, tuple[str | None, int | None, str | None]]:
     """
     Call GetPlayerSummaries for up to 100 steam IDs.
-    Returns dict: { steam_id: (game_name_or_None, appid_or_None) }
+    Returns dict: {steam_id: (game_name, appid, human-readable persona name)}.
     """
     url = f'{STEAM_API_URL}/ISteamUser/GetPlayerSummaries/v2/'
     params = {
@@ -57,7 +59,7 @@ def _fetch_now_playing_batch(steam_ids: list[str]) -> dict[str, str | None]:
         # gameextrainfo is the human-readable game name; gameid is the Steam app ID
         game_name = player.get('gameextrainfo') or None
         game_appid = int(player['gameid']) if game_name and player.get('gameid') else None
-        result[sid] = (game_name, game_appid)
+        result[sid] = (game_name, game_appid, player.get('personaname') or None)
     return result
 
 
@@ -200,34 +202,53 @@ class Command(BaseCommand):
             # thread-local session), so calling it inside the outer session would
             # close the shared session mid-flight and silently discard our writes.
             xp_queue = []     # list of (user_id, username, appid, last_launched_at)
+            presence_queue = []  # list of (user_id, game_name, appid)
+            presence_refresh_queue = []  # list of (user_id, game_name, appid, started_at)
+            presence_end_queue = []  # list of (user_id, game_name, appid, started_at, ended_at)
             status_queue = [] # list of (user_id, username, access_token_enc, refresh_token_enc, expires_at, status_text)
 
             with get_db_session() as db:
                 for sid in batch:
                     user_id = id_map[sid]
-                    game_name, game_appid = now_playing.get(sid, (None, None))
+                    game_name, game_appid, persona_name = now_playing.get(sid, (None, None, None))
 
                     u = db.query(WebUser).filter_by(id=user_id).first()
                     if not u:
                         continue
 
+                    # Refresh the display name from the same signed-in Steam
+                    # profile lookup. Numeric Steam IDs are never presentation.
+                    if persona_name and u.steam_username != persona_name:
+                        u.steam_username = persona_name[:100]
+
                     if u.current_game != game_name:
+                        transition_at = int(time.time())
+                        previous_game = u.current_game
+                        previous_appid = u.current_game_appid
+                        previous_started_at = u.current_game_started_at
+                        if previous_game and previous_started_at:
+                            presence_end_queue.append((
+                                u.id, previous_game, previous_appid,
+                                int(previous_started_at), transition_at,
+                            ))
                         if game_name:
                             self.stdout.write(f'  {u.username}: now playing "{game_name}" (appid={game_appid})')
                             updated += 1
                             # Queue XP award (opt-in, 30-min cooldown) - run after session closes
                             if u.track_game_launches:
-                                now_ts = int(time.time())
+                                now_ts = transition_at
                                 last = u.last_game_launched_at or 0
                                 if now_ts - last >= GAME_LAUNCH_COOLDOWN:
                                     xp_queue.append((u.id, u.username, game_appid, now_ts))
                                     u.last_game_launched_at = now_ts
+                            if u.announce_game_launches:
+                                presence_queue.append((u.id, game_name, game_appid))
                         else:
                             cleared += 1
 
                         u.current_game = game_name
                         u.current_game_appid = game_appid
-                        u.current_game_started_at = int(time.time()) if game_name else None
+                        u.current_game_started_at = transition_at if game_name else None
 
                         # Queue Fluxer status update - run after session closes
                         if u.fluxer_sync_custom_status and u.fluxer_id and u.fluxer_access_token_enc:
@@ -236,6 +257,22 @@ class Command(BaseCommand):
                                 u.id, u.username,
                                 u.fluxer_access_token_enc, u.fluxer_refresh_token_enc,
                                 u.fluxer_token_expires_at, status_text,
+                            ))
+                    elif game_name and u.announce_game_launches and u.current_game_started_at:
+                        # Keep Discord and Fluxer synchronized with a duration
+                        # calculated by QuestLog. The fixed key throttles edits
+                        # and works across separate cron processes.
+                        refresh_key = (
+                            f"steam_presence_refresh_{u.id}_"
+                            f"{int(u.current_game_started_at)}"
+                        )
+                        if cache.add(
+                            refresh_key, True,
+                            timeout=GAME_PRESENCE_REFRESH_SECONDS,
+                        ):
+                            presence_refresh_queue.append((
+                                u.id, game_name, game_appid,
+                                int(u.current_game_started_at),
                             ))
                 # Session commits and closes here - game state is now persisted
 
@@ -252,6 +289,54 @@ class Command(BaseCommand):
                     self.stdout.write(f'    -> +2 XP game launch for {uname}')
                 except Exception as xp_exc:
                     logger.warning(f'update_steam_now_playing: XP award failed for {uid}: {xp_exc}')
+
+            # Enrich and publish only after the presence state is committed;
+            # external API calls never hold the user-state transaction open.
+            from app.questlog_web.steam_presence import enrich_game, queue_game_presence
+            for uid, game_name, appid, started_at, ended_at in presence_end_queue:
+                try:
+                    game_data = enrich_game(game_name, appid)
+                    queued_count = queue_game_presence(
+                        uid, game_name, appid, game_data,
+                        session_started_at=started_at,
+                        session_ended_at=ended_at,
+                    )
+                    if queued_count:
+                        self.stdout.write(
+                            f'    -> finalized {queued_count} presence card(s)'
+                        )
+                except Exception as presence_exc:
+                    logger.warning(
+                        'update_steam_now_playing: presence completion failed for %s: %s',
+                        uid, safe_exception_summary(presence_exc),
+                    )
+            for uid, game_name, appid in presence_queue:
+                try:
+                    game_data = enrich_game(game_name, appid)
+                    queued_count = queue_game_presence(uid, game_name, appid, game_data)
+                    if queued_count:
+                        self.stdout.write(f'    -> queued {queued_count} presence card(s)')
+                except Exception as presence_exc:
+                    logger.warning(
+                        'update_steam_now_playing: presence delivery failed for %s: %s',
+                        uid, safe_exception_summary(presence_exc),
+                    )
+            for uid, game_name, appid, started_at in presence_refresh_queue:
+                try:
+                    game_data = enrich_game(game_name, appid)
+                    queued_count = queue_game_presence(
+                        uid, game_name, appid, game_data,
+                        session_started_at=started_at,
+                    )
+                    if queued_count:
+                        self.stdout.write(
+                            f'    -> refreshed {queued_count} presence card(s)'
+                        )
+                except Exception as presence_exc:
+                    logger.warning(
+                        'update_steam_now_playing: presence refresh failed for %s: %s',
+                        uid, safe_exception_summary(presence_exc),
+                    )
 
             # Sync Fluxer custom status outside the session
             for uid, uname, at_enc, rt_enc, exp_at, status_text in status_queue:

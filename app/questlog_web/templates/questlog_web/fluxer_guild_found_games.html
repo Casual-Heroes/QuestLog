@@ -1,9 +1,19 @@
-{% extends "questlog_web/fluxer_base_guild.html" %}
+{% extends fluxer_shell_template|default:"questlog_web/fluxer_base_guild.html" %}
 {% load static %}
 
 {% block title %}Found Games - {{ guild_name }} - QuestLog{% endblock %}
 
 {% block guild_content %}
+
+<style nonce="{{ request.csp_nonce }}">
+  .fluxer-found-games-grid {
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 12rem));
+    justify-content: start;
+  }
+  @media (max-width: 420px) {
+    .fluxer-found-games-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
 
 <!-- Page Header -->
 <div class="mb-6">
@@ -72,12 +82,12 @@
 </div>
 
 <!-- Games Grid -->
-<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+<div class="fluxer-found-games-grid grid gap-4">
   {% for game in games %}
   <div class="bg-neutral-900 rounded-xl border border-neutral-800 hover:border-orange-500/40 transition overflow-hidden flex flex-col">
     {% if game.cover_url %}
     <div class="aspect-[3/4] overflow-hidden bg-neutral-800 flex-shrink-0">
-      <img src="{{ game.cover_url }}" alt="{{ game.game_name }}"
+      <img src="{{ game.cover_url }}" alt="{{ game.game_name }}" loading="lazy" decoding="async"
            class="w-full h-full object-cover hover:scale-105 transition-transform duration-300">
     </div>
     {% else %}

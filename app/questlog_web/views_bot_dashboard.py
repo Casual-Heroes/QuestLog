@@ -25,7 +25,7 @@ import random
 import logging
 
 from django.shortcuts import render, redirect
-from django.http import JsonResponse
+from django.http import HttpResponseForbidden, JsonResponse
 from django.views.decorators.http import require_http_methods
 from django.conf import settings
 
@@ -56,6 +56,13 @@ from .lfg_service import (
     update_group as update_canonical_lfg,
 )
 from .lfg_delivery import store_webhook_secret, validate_community_webhook_url
+from .bridge_authorization import (
+    authenticated_discord_id,
+    authorized_discord_guilds,
+    fluxer_guild_access_row,
+    fluxer_identity_owns,
+    validate_bridge_candidate,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -176,6 +183,13 @@ SOON_FEATURES = {
 }
 
 EVENT_LABELS = {
+    'game_presence': {
+        'label': 'Game Presence',
+        'description': 'Post opt-in QuestLog member game launch cards in this channel.',
+        'icon': 'fas fa-gamepad',
+        'color': 'green',
+        'available': True,
+    },
     'lfg_announce': {
         'label': 'LFG Announcements',
         'description': 'Receive LFG posts from the QuestLog Network in this channel.',
@@ -401,19 +415,10 @@ def _get_fluxer_guild_context(db, guild_id: str) -> dict:
     guild_name = settings_name or ch_name or _fetch_fluxer_guild_name(guild_id, db) or guild_id
     settings_data = _settings_dict(settings) if settings else _default_settings(guild_id, guild_name)
 
-    all_guilds = [
-        {'guild_id': r[0], 'guild_name': _clean_name(r[1])}
-        for r in db.execute(text(
-            "SELECT c.guild_id, "
-            "  COALESCE(NULLIF(s.guild_name, ''), NULLIF(MAX(c.guild_name), '')) as guild_name "
-            "FROM web_fluxer_guild_channels c "
-            "LEFT JOIN web_fluxer_guild_settings s ON s.guild_id = c.guild_id "
-            "GROUP BY c.guild_id, s.guild_name "
-            "HAVING guild_name IS NOT NULL AND guild_name != '' "
-            "ORDER BY guild_name"
-        )).fetchall()
-        if _clean_name(r[1])
-    ]
+    # Never place the bot's global guild directory into a tenant page context.
+    # Multi-guild navigation is populated separately from request.web_user's
+    # authorized guilds; this compatibility value is deliberately current-only.
+    all_guilds = [{'guild_id': guild_id, 'guild_name': guild_name}]
 
     network_row = db.execute(
         text("SELECT id FROM web_communities WHERE platform='fluxer' AND platform_id=:g AND network_status='approved' LIMIT 1"),
@@ -731,6 +736,36 @@ def _guild_view(request, guild_id, template, active_section, extra=None):
     return render(request, template, ctx)
 
 
+def _shared_fluxer_page_context(request, ctx, dashboard_route_name, active_section):
+    """Select the management or member shell for a page exposed at both URLs."""
+    resolver_match = getattr(request, 'resolver_match', None)
+    is_dashboard_route = getattr(resolver_match, 'url_name', '') == dashboard_route_name
+    use_dashboard_shell = is_dashboard_route and bool(ctx.get('is_owner'))
+    if use_dashboard_shell:
+        _ensure_sidebar_guilds(request)
+    ctx.update({
+        'active_page': active_section,
+        'active_section': active_section,
+        'fluxer_shell_template': (
+            'questlog_web/fluxer_base_guild.html'
+            if use_dashboard_shell
+            else 'questlog_web/fluxer_member_base.html'
+        ),
+    })
+    return ctx
+
+
+def _fluxer_profile_progress(row, is_unified, web_user):
+    """Return the authoritative XP, level, and label for a Fluxer profile row."""
+    if is_unified and web_user and getattr(web_user, 'web_xp', None) is not None:
+        return (
+            int(web_user.web_xp or 0),
+            max(1, int(web_user.web_level or 1)),
+            'QuestLog XP',
+        )
+    return int(row[1] or 0), max(1, int(row[2] or 1)), 'Server XP'
+
+
 @fluxer_guild_required
 def fluxer_guild_xp(request, guild_id):
     def _extra(db, gid):
@@ -849,12 +884,30 @@ def fluxer_guild_settings_page(request, guild_id):
             WebFluxerGuildRole.role_name
         ).all()
         roles_data = [{'value': r.role_id, 'label': r.role_name or r.role_id} for r in roles]
-        return {'roles_json': json.dumps(roles_data)}
+        presence = db.query(WebCommunityBotConfig).filter_by(
+            platform='fluxer', guild_id=gid, event_type='game_presence'
+        ).first()
+        return {
+            'roles_json': json.dumps(roles_data),
+            'game_presence_enabled': bool(presence and presence.is_enabled),
+            'game_presence_config_json': json.dumps({
+                'enabled': bool(presence and presence.is_enabled),
+                'channel_id': presence.channel_id if presence and presence.channel_id else '',
+            }),
+        }
     return _guild_view(request, guild_id, 'questlog_web/fluxer_guild_settings.html', 'settings', extra=_extra)
 
 
-@fluxer_guild_required
+@fluxer_login_required
 def fluxer_guild_bridge(request, guild_id):
+    with get_db_session() as db:
+        if not fluxer_identity_owns(
+            fluxer_guild_access_row(db, guild_id), request.fluxer_id,
+        ):
+            return HttpResponseForbidden(
+                'Only the Fluxer server owner can manage chat bridges.'
+            )
+
     def _extra(db, gid):
         # Current guild's channels for the Fluxer channel picker
         channels = db.query(WebFluxerGuildChannel).filter_by(guild_id=gid).order_by(
@@ -862,35 +915,10 @@ def fluxer_guild_bridge(request, guild_id):
         ).all()
         channels_data = [{'value': c.channel_id, 'label': c.channel_name or c.channel_id} for c in channels]
 
-        # Discord guilds: all guilds this user's discord_id is a member of (bot present)
-        discord_guilds = []
-        discord_id = getattr(request.web_user, 'discord_id', None)
-        if discord_id:
-            try:
-                guild_rows = db.execute(
-                    text(
-                        "SELECT g.guild_id, COALESCE(NULLIF(g.guild_name,''), CAST(g.guild_id AS CHAR)) as name, "
-                        "g.cached_channels FROM guild_members gm "
-                        "JOIN guilds g ON g.guild_id = gm.guild_id "
-                        "WHERE gm.user_id = :uid AND gm.left_at IS NULL AND g.bot_present = 1 "
-                        "ORDER BY name LIMIT 50"
-                    ),
-                    {'uid': int(discord_id)}
-                ).fetchall()
-                for gr in guild_rows:
-                    channels = []
-                    if gr[2]:
-                        try:
-                            raw = json.loads(gr[2])
-                            channels = [
-                                {'value': str(c['id']), 'label': c['name']}
-                                for c in raw if c.get('type') == 0
-                            ]
-                        except Exception:
-                            pass
-                    discord_guilds.append({'id': str(gr[0]), 'name': gr[1], 'channels': channels})
-            except Exception:
-                pass
+        # A bridge requires consent from both server owners. Bot ownership,
+        # membership, and administrator roles do not grant tenant ownership.
+        discord_id = authenticated_discord_id(request)
+        discord_guilds = authorized_discord_guilds(db, discord_id)
 
         return {
             'channels_json': json.dumps(channels_data),
@@ -1175,26 +1203,43 @@ def api_fluxer_guild_settings(request, guild_id):
     if request.method == 'GET':
         with get_db_session() as db:
             s = db.query(WebFluxerGuildSettings).filter_by(guild_id=guild_id).first()
+            presence = db.query(WebCommunityBotConfig).filter_by(
+                platform='fluxer', guild_id=guild_id, event_type='game_presence'
+            ).first()
+            presence_data = {
+                'enabled': bool(presence and presence.is_enabled),
+                'channel_id': presence.channel_id if presence and presence.channel_id else '',
+            }
             if s:
-                return JsonResponse({'settings': _settings_dict(s)})
+                return JsonResponse({'settings': _settings_dict(s), 'game_presence': presence_data})
             # Fetch guild name from channel cache for defaults
             row = db.execute(text(
                 "SELECT guild_name FROM web_fluxer_guild_channels WHERE guild_id = :g LIMIT 1"
             ), {'g': guild_id}).fetchone()
             gname = _clean_name(row[0]) or guild_id if row else guild_id
-            return JsonResponse({'settings': _default_settings(guild_id, gname)})
+            return JsonResponse({'settings': _default_settings(guild_id, gname), 'game_presence': presence_data})
 
     # POST
     try:
         data = json.loads(request.body)
     except (json.JSONDecodeError, AttributeError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({'error': 'JSON object required'}, status=400)
 
     # Validate channel IDs against known channels
     with get_db_session() as db:
         known_channels = {
             r[0] for r in db.execute(text(
-                "SELECT channel_id FROM web_fluxer_guild_channels WHERE guild_id = :g"
+                "SELECT channel_id FROM web_fluxer_guild_channels "
+                "WHERE guild_id = :g AND channel_type IN (0, 5)"
+            ), {'g': guild_id}).fetchall()
+        }
+        known_channel_names = {
+            str(r[0]): str(r[1] or r[0])[:200]
+            for r in db.execute(text(
+                "SELECT channel_id, channel_name FROM web_fluxer_guild_channels "
+                "WHERE guild_id = :g AND channel_type IN (0, 5)"
             ), {'g': guild_id}).fetchall()
         }
 
@@ -1206,6 +1251,18 @@ def api_fluxer_guild_settings(request, guild_id):
         welcome_ch = data.get('welcome_channel_id', '').strip()
         goodbye_ch = data.get('goodbye_channel_id', '').strip()
         spotlight_ch = data.get('spotlight_channel_id', '').strip()
+
+        presence_fields = {'game_presence_enabled', 'game_presence_channel_id'}
+        if presence_fields & set(data):
+            presence_enabled = data.get('game_presence_enabled', False)
+            presence_channel = data.get('game_presence_channel_id', '')
+            if not isinstance(presence_enabled, bool) or not isinstance(presence_channel, str):
+                return JsonResponse({'error': 'Invalid game presence settings'}, status=400)
+            presence_channel = presence_channel.strip()
+            if presence_channel and presence_channel not in known_channels:
+                return JsonResponse({'error': 'Select a channel from this Fluxer server'}, status=400)
+            if presence_enabled and not presence_channel:
+                return JsonResponse({'error': 'Select a channel before enabling game presence'}, status=400)
 
         for ch_val, ch_name in [
             (mod_log, 'mod_log_channel_id'),
@@ -1329,6 +1386,21 @@ def api_fluxer_guild_settings(request, guild_id):
         if 'audit_log_channel_id' in data:
             audit_ch = (data.get('audit_log_channel_id', '') or '').strip()
             s.audit_log_channel_id = audit_ch[:32] if audit_ch and audit_ch in known_channels else None
+        if presence_fields & set(data):
+            presence = db.query(WebCommunityBotConfig).filter_by(
+                platform='fluxer', guild_id=guild_id, event_type='game_presence'
+            ).first()
+            if presence is None:
+                presence = WebCommunityBotConfig(
+                    platform='fluxer', guild_id=guild_id, event_type='game_presence',
+                    created_at=now, updated_at=now,
+                )
+                db.add(presence)
+            presence.guild_name = (s.guild_name or guild_id)[:200]
+            presence.channel_id = presence_channel or None
+            presence.channel_name = known_channel_names.get(presence_channel) if presence_channel else None
+            presence.is_enabled = presence_enabled
+            presence.updated_at = now
         # Creator Discovery JSON blob - update any provided keys
         _CD_KEYS = set(_CREATOR_DISCOVERY_DEFAULTS.keys())
         cd_keys_in_data = _CD_KEYS & set(data.keys())
@@ -1350,6 +1422,13 @@ def api_fluxer_guild_settings(request, guild_id):
 
         db.commit()
         db.refresh(s)
+
+        if presence_fields & set(data):
+            logger.info(
+                'Fluxer game presence config updated actor=%s guild=%s channel=%s enabled=%s',
+                getattr(request, 'fluxer_id', '') or 'unknown', guild_id,
+                presence_channel or 'none', presence_enabled,
+            )
 
         # Upsert WebFluxerWelcomeConfig if any welcome/goodbye extended fields are present
         _WELCOME_CONFIG_FIELDS = {
@@ -4463,7 +4542,12 @@ def fluxer_guild_found_games(request, guild_id):
             'min_hype_param': min_hype_param,
         }
 
-    return _guild_view(request, guild_id, 'questlog_web/fluxer_guild_found_games.html', 'found_games', extra=_extra)
+    from .views_pages import _fluxer_guild_base_context
+    _settings, ctx = _fluxer_guild_base_context(request, guild_id)
+    with get_db_session() as db:
+        ctx.update(_extra(db, guild_id))
+    _shared_fluxer_page_context(request, ctx, 'fluxer_guild_found_games', 'found_games')
+    return render(request, 'questlog_web/fluxer_guild_found_games.html', ctx)
 
 
 @fluxer_guild_required
@@ -4579,13 +4663,13 @@ def fluxer_guild_leaderboards(request, guild_id):
         xp_leaders, xp_label, is_unified, msg_rows, voice_rows = [], 'Server XP', False, [], []
 
     ctx.update({
-        'active_page': 'leaderboards',
         'xp_leaders': xp_leaders,
         'xp_label': xp_label,
         'is_unified': is_unified,
         'msg_leaders': [{'username': r[0], 'message_count': r[1]} for r in msg_rows],
         'voice_leaders': [{'username': r[0], 'voice_minutes': r[1]} for r in voice_rows],
     })
+    _shared_fluxer_page_context(request, ctx, 'fluxer_guild_leaderboards', 'leaderboards')
     return render(request, 'questlog_web/fluxer_guild_leaderboards.html', ctx)
 
 
@@ -4609,29 +4693,19 @@ def fluxer_guild_member_profile_page(request, guild_id):
 
         if fluxer_id:
             row = db.execute(sa_text(
-                "SELECT username, xp, message_count, voice_minutes, reaction_count "
+                "SELECT username, xp, level, message_count, voice_minutes, reaction_count "
                 "FROM fluxer_member_xp WHERE guild_id=:g AND user_id=:u LIMIT 1"
             ), {'g': gid, 'u': fluxer_id}).fetchone()
             if row:
-                # Unified: use web_xp/web_level if user has a linked QL account
-                if is_unified and web_user and getattr(web_user, 'web_xp', None) is not None:
-                    xp = int(web_user.web_xp or 0)
-                    level = int(web_user.web_level or 1)
-                    xp_label = 'QuestLog XP'
-                else:
-                    xp = int(row[1] or 0)
-                    level = 1
-                    while level < 99 and xp >= int(7 * ((level + 1) ** 1.5)):
-                        level += 1
-                    xp_label = 'Server XP'
+                xp, level, xp_label = _fluxer_profile_progress(row, is_unified, web_user)
                 stats = {
                     'username': row[0] or 'Unknown',
                     'xp': xp,
                     'xp_label': xp_label,
                     'level': level,
-                    'message_count': int(row[2] or 0),
-                    'voice_minutes': int(row[3] or 0),
-                    'reaction_count': int(row[4] or 0),
+                    'message_count': int(row[3] or 0),
+                    'voice_minutes': int(row[4] or 0),
+                    'reaction_count': int(row[5] or 0),
                     'is_unified': is_unified,
                 }
         # Equipped flair from WebFluxerMemberFlair
@@ -4658,10 +4732,10 @@ def fluxer_guild_featured_creators(request, guild_id):
     """GET dashboard/fluxer/<guild_id>/featured-creators/ - QuestLog creators featured in this guild."""
     from .views_pages import _fluxer_guild_base_context
     _settings, ctx = _fluxer_guild_base_context(request, guild_id)
-    ctx.update({
-        'active_page': 'featured_creators',
-        'is_network': ctx.get('is_network_approved', False),
-    })
+    ctx['is_network'] = ctx.get('is_network_approved', False)
+    _shared_fluxer_page_context(
+        request, ctx, 'fluxer_guild_featured_creators', 'featured_creators'
+    )
     return render(request, 'questlog_web/fluxer_guild_featured_creators.html', ctx)
 
 
@@ -5813,12 +5887,23 @@ def api_fluxer_guild_bridges(request, guild_id):
     """GET list / POST create bridge config for this Fluxer guild."""
     guild_id = guild_id.strip()
 
+    with get_db_session() as db:
+        if not fluxer_identity_owns(
+            fluxer_guild_access_row(db, guild_id), request.fluxer_id,
+        ):
+            return JsonResponse({
+                'error': 'Only the Fluxer server owner can manage chat bridges.'
+            }, status=403)
+
     if request.method == 'GET':
         with get_db_session() as db:
             bridges = db.query(WebBridgeConfig).filter_by(
                 fluxer_guild_id=guild_id
             ).order_by(WebBridgeConfig.id).all()
-            return JsonResponse({'success': True, 'bridges': [_bridge_dict(b) for b in bridges]})
+            return JsonResponse({
+                'success': True,
+                'bridges': [_bridge_dict(b) for b in bridges],
+            })
 
     # POST - create
     try:
@@ -5830,19 +5915,19 @@ def api_fluxer_guild_bridges(request, guild_id):
     discord_guild_id = str(data.get('discord_guild_id', '') or '').strip()[:20]
     discord_channel_id = str(data.get('discord_channel_id', '') or '').strip()[:20]
     fluxer_channel_id = str(data.get('fluxer_channel_id', '') or '').strip()[:20]
-    if not discord_channel_id:
-        return JsonResponse({'error': 'discord_channel_id is required'}, status=400)
 
-    # Validate that the fluxer_channel_id belongs to this guild (if provided)
     with get_db_session() as db:
-        if fluxer_channel_id:
-            known_channels = {
-                r[0] for r in db.execute(text(
-                    "SELECT channel_id FROM web_fluxer_guild_channels WHERE guild_id = :g"
-                ), {'g': guild_id}).fetchall()
-            }
-            if fluxer_channel_id not in known_channels:
-                return JsonResponse({'error': 'Unknown Fluxer channel'}, status=400)
+        valid, error = validate_bridge_candidate(
+            db,
+            discord_id=authenticated_discord_id(request),
+            fluxer_id=request.fluxer_id,
+            discord_guild_id=discord_guild_id,
+            discord_channel_id=discord_channel_id,
+            fluxer_guild_id=guild_id,
+            fluxer_channel_id=fluxer_channel_id,
+        )
+        if not valid:
+            return JsonResponse({'error': error}, status=403)
 
         now = int(time.time())
         bridge = WebBridgeConfig(
@@ -5863,7 +5948,7 @@ def api_fluxer_guild_bridges(request, guild_id):
         return JsonResponse({'success': True, 'bridge': _bridge_dict(bridge)}, status=201)
 
 
-@fluxer_guild_required
+@fluxer_login_required
 @require_http_methods(['GET', 'PATCH', 'DELETE'])
 def api_fluxer_guild_bridge_detail(request, guild_id, bridge_id):
     """GET / PATCH update / DELETE remove a single bridge config."""
@@ -5871,6 +5956,14 @@ def api_fluxer_guild_bridge_detail(request, guild_id, bridge_id):
     bridge_id = safe_int(bridge_id, default=0)
     if not bridge_id:
         return JsonResponse({'error': 'Invalid bridge_id'}, status=400)
+
+    with get_db_session() as db:
+        if not fluxer_identity_owns(
+            fluxer_guild_access_row(db, guild_id), request.fluxer_id,
+        ):
+            return JsonResponse({
+                'error': 'Only the Fluxer server owner can manage chat bridges.'
+            }, status=403)
 
     with get_db_session() as db:
         bridge = db.query(WebBridgeConfig).filter_by(id=bridge_id, fluxer_guild_id=guild_id).first()
@@ -5893,32 +5986,65 @@ def api_fluxer_guild_bridge_detail(request, guild_id, bridge_id):
         except (json.JSONDecodeError, AttributeError):
             return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
+        candidate = {
+            'discord_guild_id': str(
+                data.get('discord_guild_id', bridge.discord_guild_id) or ''
+            ).strip()[:20],
+            'discord_channel_id': str(
+                data.get('discord_channel_id', bridge.discord_channel_id) or ''
+            ).strip()[:20],
+            'fluxer_guild_id': guild_id,
+            'fluxer_channel_id': str(
+                data.get('fluxer_channel_id', bridge.fluxer_channel_id) or ''
+            ).strip()[:20],
+        }
+        resulting_enabled = bool(data.get('enabled', bridge.enabled))
+        endpoint_changed = (
+            candidate['discord_guild_id'] != str(bridge.discord_guild_id or '')
+            or candidate['discord_channel_id'] != str(bridge.discord_channel_id or '')
+            or candidate['fluxer_channel_id'] != str(bridge.fluxer_channel_id or '')
+        )
+        enabling = resulting_enabled and not bool(bridge.enabled)
+        activating_direction = (
+            bool(data.get('relay_discord_to_fluxer'))
+            and not bool(bridge.relay_discord_to_fluxer)
+        ) or (
+            bool(data.get('relay_fluxer_to_discord'))
+            and not bool(bridge.relay_fluxer_to_discord)
+        )
+        metadata_changed = (
+            ('name' in data and sanitize_text(
+                str(data.get('name') or '')
+            ).strip()[:100] != str(bridge.name or ''))
+            or ('max_msg_len' in data and safe_int(
+                data.get('max_msg_len'), default=1000, min_val=50, max_val=2000,
+            ) != int(bridge.max_msg_len or 1000))
+        )
+        if endpoint_changed or metadata_changed or (
+            resulting_enabled and (enabling or activating_direction)
+        ):
+            valid, error = validate_bridge_candidate(
+                db,
+                discord_id=authenticated_discord_id(request),
+                fluxer_id=request.fluxer_id,
+                bridge_id=bridge.id,
+                **candidate,
+            )
+            if not valid:
+                return JsonResponse({'error': error}, status=403)
+
         if 'name' in data:
             bridge.name = sanitize_text(str(data['name'] or '')).strip()[:100] or None
-        if 'enabled' in data:
-            bridge.enabled = 1 if data['enabled'] else 0
+        bridge.enabled = 1 if resulting_enabled else 0
         if 'relay_discord_to_fluxer' in data:
             bridge.relay_discord_to_fluxer = 1 if data['relay_discord_to_fluxer'] else 0
         if 'relay_fluxer_to_discord' in data:
             bridge.relay_fluxer_to_discord = 1 if data['relay_fluxer_to_discord'] else 0
         if 'max_msg_len' in data:
             bridge.max_msg_len = safe_int(data['max_msg_len'], default=1000, min_val=50, max_val=2000)
-        if 'discord_channel_id' in data:
-            bridge.discord_channel_id = str(data['discord_channel_id'] or '')[:20] or None
-        if 'discord_guild_id' in data:
-            bridge.discord_guild_id = str(data['discord_guild_id'] or '')[:20] or None
-        if 'fluxer_channel_id' in data:
-            ch = str(data['fluxer_channel_id'] or '').strip()[:20]
-            if ch:
-                # Validate channel belongs to this guild
-                known = {
-                    r[0] for r in db.execute(text(
-                        "SELECT channel_id FROM web_fluxer_guild_channels WHERE guild_id = :g"
-                    ), {'g': guild_id}).fetchall()
-                }
-                if ch not in known:
-                    return JsonResponse({'error': 'Unknown Fluxer channel'}, status=400)
-            bridge.fluxer_channel_id = ch or None
+        bridge.discord_guild_id = candidate['discord_guild_id'] or None
+        bridge.discord_channel_id = candidate['discord_channel_id'] or None
+        bridge.fluxer_channel_id = candidate['fluxer_channel_id'] or None
         db.commit()
         db.refresh(bridge)
         return JsonResponse({'success': True, 'bridge': _bridge_dict(bridge)})

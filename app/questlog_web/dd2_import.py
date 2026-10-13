@@ -6,6 +6,7 @@ from collections import defaultdict
 import hashlib
 import io
 import json
+import math
 import mimetypes
 from pathlib import Path, PurePosixPath
 import re
@@ -69,9 +70,9 @@ EXPECTED_PUBLIC_COUNTS = {
     "pawn_inclination": 4,
     "pawn_specialization": 9,
 }
-SAFE_MIME = {"image/png"}
+SAFE_MIME = {"image/png", "image/webp", "image/avif"}
 
-R6_REQUIRED_DATASET_ORDER = (
+R7_REQUIRED_DATASET_ORDER = (
     "datasets/npcs.json",
     "datasets/npc_schedules.jsonl",
     "datasets/quests.json",
@@ -90,6 +91,14 @@ R6_REQUIRED_DATASET_ORDER = (
     "datasets/enemy_matchups.json",
     "datasets/enemy_families.json",
     "datasets/enemy_status_profiles.json",
+    "datasets/maps/player_facing_regions.json",
+    "datasets/maps/local_map_layers.json",
+    "datasets/maps/full_map_assets.json",
+    "datasets/maps/full_map_coordinate_transform.json",
+    "datasets/maps/manual_placements.jsonl",
+    "datasets/maps/enemy_placements.json",
+    "datasets/maps/npc_placements.json",
+    "datasets/maps/location_loot.json",
 )
 
 
@@ -138,11 +147,11 @@ class DD2Authority:
         if len(load_order) != len(set(load_order)):
             raise ValueError("The DD2 import load order contains duplicates.")
         try:
-            positions = [load_order.index(path) for path in R6_REQUIRED_DATASET_ORDER]
+            positions = [load_order.index(path) for path in R7_REQUIRED_DATASET_ORDER]
         except ValueError as exc:
-            raise ValueError("The DD2 R6 import load order is incomplete.") from exc
+            raise ValueError("The DD2 R7 import load order is incomplete.") from exc
         if positions != sorted(positions):
-            raise ValueError("The DD2 R6 import load order is invalid.")
+            raise ValueError("The DD2 R7 import load order is invalid.")
 
     def close(self):
         self.zip.close()
@@ -238,6 +247,30 @@ class DD2Authority:
             raise ValueError("A public enemy family failed the R5 coverage gate.")
         if receipt.get("unresolved_publishable_variant_core"):
             raise ValueError("A publishable enemy variant failed the R5 coverage gate.")
+        map_acceptance = self.json(
+            "evidence/maps/global_manual_placement_acceptance.json"
+        )
+        required_map_checks = {
+            "enemy_index_refs_complete", "loot_index_refs_complete",
+            "npc_index_refs_complete", "no_invalid_records",
+            "no_publishable_low_confidence_regions",
+            "single_exact_internal_map_exclusion",
+            "spoiler_partition_complete", "stable_ids_unique",
+        }
+        checks = map_acceptance.get("checks") or {}
+        if map_acceptance.get("passed") is not True or not all(
+            checks.get(key) is True for key in required_map_checks
+        ):
+            raise ValueError("The R7 global map acceptance receipt is incomplete.")
+        map_contract = self.json("contracts/map_platform_contract.json")
+        if (
+            map_contract.get("release_id") != RELEASE_ID
+            or map_contract.get("game_id") != GAME_ID
+            or int(map_contract.get("steam_build_id") or 0) != STEAM_BUILD_ID
+            or map_contract.get("primary_coordinate_space")
+            != "field_1_complete_map_8192"
+        ):
+            raise ValueError("The R7 map platform contract identity is invalid.")
         extension = self.json("evidence/pawn_tutorial_extension.validation.json")
         if extension.get("status") != "pass" or extension.get("promotion_allowed") is not True:
             raise ValueError("The Pawn/tutorial extension receipt is not releasable.")
@@ -748,6 +781,7 @@ def build_import_plan(authority):
             public=False,
         )
 
+    variant_family_ids = {}
     for row in authority.json(datasets + "enemy_families.json").get("families") or []:
         family_id = row.get("family_id")
         if not family_id:
@@ -766,6 +800,7 @@ def build_import_plan(authority):
         publishable = bool(publication_candidate and row.get("safe_public_name"))
         add(row, "enemy", family_id, "Enemy family", public=publishable)
         for variant_id in family_variants:
+            variant_family_ids[variant_id] = family_id
             relate(family_id, "has_variant", variant_id)
 
     for row in status_by_enemy.values():
@@ -1027,16 +1062,245 @@ def build_import_plan(authority):
     if len(assets) != int(authority.readiness["counts"]["icons"]):
         raise ValueError("Unexpected icon manifest count.")
 
+    map_contract = authority.json("contracts/map_platform_contract.json")
+    canvas = map_contract.get("canvas") or {}
+    if canvas != {
+        "height": 8192, "pixel_x": "world_x + 4096",
+        "pixel_y": "world_z + 4096", "width": 8192,
+        "world_min_x": -4096, "world_min_z": -4096,
+    }:
+        raise ValueError("Unexpected DD2 full-map coordinate transform.")
+    manifest_files = {
+        row["path"]: row for row in authority.manifest.get("files") or []
+    }
+    map_layers = []
+    for content_scope, archive_path in (map_contract.get("canvases") or {}).items():
+        entry = manifest_files.get(archive_path)
+        if not entry or archive_path not in authority.names:
+            raise ValueError(f"Missing map canvas: {archive_path}")
+        stable_id = f"dd2:map_asset:{content_scope}"
+        assets.append({
+            "stable_id": stable_id,
+            "relative_path": archive_path,
+            "sha256": entry["sha256"],
+            "mime_type": "image/png",
+            "byte_count": int(entry["bytes"]),
+            "width": 8192,
+            "height": 8192,
+            "is_usable": 1,
+            "source_archive_path": archive_path,
+        })
+        map_layers.append({
+            "layer_id": f"{content_scope}_complete_map",
+            "content_scope": content_scope,
+            "asset_stable_id": stable_id,
+            "width": 8192,
+            "height": 8192,
+            "payload_json": _canonical({
+                "coordinate_space": map_contract["primary_coordinate_space"],
+                "transform": canvas,
+                "source_path": archive_path,
+                "sha256": entry["sha256"],
+            }),
+        })
+
+    map_regions = []
+    region_doc = authority.json(datasets + "maps/player_facing_regions.json")
+    spatial_labels = {
+        str(value.get("canonical_label") or "").casefold()
+        for value in entities.values()
+        if value.get("entity_type") in {"area", "location"}
+    }
+    settlement_labels = {"lorade castletown", "norgandian settlement"}
+    for row in region_doc.get("regions") or []:
+        name = (row.get("name") or {}).get("en") or row.get("id")
+        scopes = row.get("content_scopes") or ["base"]
+        stable_id = str(row.get("id") or "")[:191]
+        content_scope = str(scopes[0])[:64]
+        is_public = row.get("publication_status") == "publishable"
+        map_regions.append({
+            "stable_id": stable_id,
+            "canonical_label": str(name)[:255],
+            "content_scope": content_scope,
+            "is_public": 1 if is_public else 0,
+            "payload_json": _canonical(row),
+        })
+        label_key = str(name).casefold()
+        if (
+            is_public and stable_id not in entities
+            and label_key not in spatial_labels
+        ):
+            add(
+                {**row, "content_scope": content_scope},
+                "location" if label_key in settlement_labels else "area",
+                stable_id, str(name), public=True,
+            )
+            spatial_labels.add(label_key)
+    if len(map_regions) != int(region_doc.get("count") or -1):
+        raise ValueError("Unexpected DD2 player-facing region count.")
+
+    local_layer_doc = authority.json(datasets + "maps/local_map_layers.json")
+    map_local_layers = []
+    for row in local_layer_doc.get("layers") or []:
+        map_local_layers.append({
+            "stable_id": str(row.get("id") or "")[:191],
+            "location_stable_id": str(row.get("location_ref") or "")[:191],
+            "content_scope": str(row.get("content_scope") or "base")[:64],
+            "floor_number": int(row.get("floor") or 0),
+            "is_dungeon": 1 if row.get("is_dungeon") else 0,
+            "payload_json": _canonical(row),
+        })
+    if len(map_local_layers) != int(local_layer_doc.get("count") or -1):
+        raise ValueError("Unexpected DD2 local map layer count.")
+
+    enemy_index = authority.json(datasets + "maps/enemy_placements.json")
+    npc_index = authority.json(datasets + "maps/npc_placements.json")
+    loot_index = authority.json(datasets + "maps/location_loot.json")
+    enemy_refs = {
+        placement["placement_ref"]
+        for group in enemy_index.get("enemies") or []
+        for placement in group.get("placements") or []
+    }
+    npc_refs = {
+        placement["placement_ref"]
+        for group in npc_index.get("npcs") or []
+        for placement in group.get("placements") or []
+    }
+    loot_refs = {
+        placement["placement_ref"]
+        for placement in loot_index.get("placements") or []
+    }
+    expected_index_counts = {
+        "enemy": int(authority.readiness["counts"]["global_enemy_placements"]),
+        "npc": int(authority.readiness["counts"]["global_npc_placements"]),
+        "loot": int(authority.readiness["counts"]["global_loot_placements"]),
+    }
+    if {"enemy": len(enemy_refs), "npc": len(npc_refs), "loot": len(loot_refs)} != expected_index_counts:
+        raise ValueError("A DD2 map entity index count is incomplete.")
+
+    map_placements = []
+    map_placement_refs = []
+    placement_entity_refs = {}
+    placement_has_treasure = {}
+    map_kind_counts = defaultdict(int)
+    for row in authority.iter_jsonl(datasets + "maps/manual_placements.jsonl"):
+        world = row.get("world") or {}
+        pixel = row.get("full_map_pixel") or {}
+        try:
+            pixel_x, pixel_y = float(pixel["x"]), float(pixel["y"])
+            world_x, world_y, world_z = (
+                float(world["x"]), float(world["y"]), float(world["z"]),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid map coordinate: {row.get('id')}") from exc
+        if (
+            pixel.get("status") != "inside"
+            or not math.isclose(pixel_x, world_x + 4096, abs_tol=1e-9)
+            or not math.isclose(pixel_y, world_z + 4096, abs_tol=1e-9)
+            or not (0 <= pixel_x <= 8192 and 0 <= pixel_y <= 8192)
+        ):
+            raise ValueError(f"Map transform mismatch: {row.get('id')}")
+        identity = row.get("identity") or {}
+        regions = row.get("region_refs") or []
+        locations = row.get("location_refs") or []
+        item_refs = sorted({
+            str(reward.get("item_ref") or "")
+            for reward in ((row.get("treasure") or {}).get("rewards") or [])
+            if reward.get("publication_status") == "published"
+            and reward.get("item_ref")
+        })
+        public = row.get("map_publication_status") == "publishable"
+        kind = str(row.get("placement_kind") or identity.get("kind") or "other")
+        map_kind_counts[kind] += 1
+        map_placements.append({
+            "stable_id": str(row.get("id") or "")[:191],
+            "entity_stable_id": str(identity.get("entity_ref") or "")[:191] or None,
+            "placement_kind": kind[:64],
+            "content_scope": str(row.get("content_scope") or "base")[:64],
+            "pixel_x": pixel_x, "pixel_y": pixel_y,
+            "world_x": world_x, "world_y": world_y, "world_z": world_z,
+            "primary_region_id": str(regions[0])[:191] if regions else None,
+            "primary_location_id": str(locations[0])[:191] if locations else None,
+            "has_loot": 1 if row.get("id") in loot_refs else 0,
+            "has_quest_condition": 1 if row.get("quest_conditions") else 0,
+            "spoiler_hidden": 1 if (row.get("spoiler") or {}).get("reveal") == "hide" else 0,
+            "is_public": 1 if public else 0,
+            "payload_json": _canonical(row),
+        })
+        placement_entity_refs[str(row.get("id") or "")] = str(
+            identity.get("entity_ref") or ""
+        )
+        placement_has_treasure[str(row.get("id") or "")] = bool(
+            (row.get("treasure") or {}).get("rewards")
+        )
+        map_placement_refs.extend(
+            {"placement_stable_id": str(row.get("id") or "")[:191],
+             "ref_type": ref_type, "ref_stable_id": str(ref)[:191]}
+            for ref_type, refs in (
+                ("region", regions), ("location", locations),
+                ("item", item_refs),
+            )
+            for ref in refs
+        )
+    expected_map_count = int(authority.readiness["counts"]["global_manual_placements"])
+    if len(map_placements) != expected_map_count:
+        raise ValueError("Unexpected DD2 global placement count.")
+    if sum(1 for row in map_placements if not row["is_public"]) != 1:
+        raise ValueError("Unexpected DD2 internal map exclusion count.")
+    placement_ids = {row["stable_id"] for row in map_placements}
+    if not (enemy_refs | npc_refs | loot_refs) <= placement_ids:
+        raise ValueError("A DD2 map index references a missing canonical placement.")
+    for key, groups in (("enemies", enemy_index), ("npcs", npc_index)):
+        for group in groups.get(key) or []:
+            expected_entity = str(group.get("entity_ref") or "")
+            if any(
+                placement_entity_refs.get(row.get("placement_ref"))
+                != expected_entity
+                for row in group.get("placements") or []
+            ):
+                raise ValueError(f"A DD2 {key} map index has an incorrect entity join.")
+    if any(not placement_has_treasure.get(stable_id) for stable_id in loot_refs):
+        raise ValueError("A DD2 loot index has an incorrect treasure join.")
+
+    # A named family referenced by a public map placement must have a public
+    # canonical page. The authority's older source-record-only gate otherwise
+    # leaves exact extracted map enemies with nowhere correct to link.
+    public_map_enemy_ids = {
+        str(row.get("entity_stable_id") or "")
+        for row in map_placements
+        if row["is_public"] and row["placement_kind"] == "enemy"
+    }
+    for variant_id in public_map_enemy_ids:
+        family_id = variant_family_ids.get(variant_id)
+        family = entities.get(family_id)
+        if not family:
+            continue
+        label = str(family.get("canonical_label") or "").strip()
+        if not label or label.casefold() in {"enemy", "enemy family", "enemy variant"}:
+            continue
+        family["is_public"] = 1
+        family["spoiler_hidden"] = 0
+        family["safe_label"] = label[:255]
+        family["search_text"] = " ".join(
+            value for value in (family.get("search_text"), label) if value
+        )[:8000]
+
     return {
         "entities": list(entities.values()),
         "relations": sorted(reciprocal),
         "assets": assets,
+        "map_layers": map_layers,
+        "map_regions": map_regions,
+        "map_local_layers": map_local_layers,
+        "map_placements": map_placements,
+        "map_placement_refs": map_placement_refs,
+        "map_kind_counts": dict(map_kind_counts),
         "counts": dict(counts),
         "excluded_source_records": excluded,
     }
 
 
-def _stage_assets(plan, asset_root):
+def _stage_assets(plan, asset_root, authority):
     root = Path(asset_root).resolve()
     release_root = root / RELEASE_ID
     staging = root / f".{RELEASE_ID}.staging"
@@ -1048,7 +1312,22 @@ def _stage_assets(plan, asset_root):
         if staging not in target.parents:
             raise ValueError("Asset path escaped the release root.")
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(asset["content"])
+        if "content" in asset:
+            target.write_bytes(asset["content"])
+        else:
+            source_path = asset.get("source_archive_path")
+            if not source_path or source_path not in authority.names:
+                raise ValueError("Map asset source is missing from the authority.")
+            digest = hashlib.sha256()
+            byte_count = 0
+            with authority.zip.open(source_path) as source, target.open("wb") as output:
+                for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                    output.write(chunk)
+                    digest.update(chunk)
+                    byte_count += len(chunk)
+            if byte_count != asset["byte_count"] or digest.hexdigest() != asset["sha256"]:
+                raise ValueError(f"Staged map asset failed verification: {source_path}")
+    _generate_map_derivatives(plan, staging)
     if release_root.exists():
         for asset in plan["assets"]:
             existing = (release_root / asset["relative_path"]).resolve()
@@ -1061,6 +1340,46 @@ def _stage_assets(plan, asset_root):
     else:
         staging.rename(release_root)
     return release_root
+
+
+def _generate_map_derivatives(plan, staging):
+    """Create deterministic delivery copies without altering authority PNGs."""
+    from PIL import Image
+
+    source_assets = [
+        row for row in list(plan["assets"])
+        if str(row.get("stable_id") or "").startswith("dd2:map_asset:")
+        and row.get("mime_type") == "image/png"
+    ]
+    for asset in source_assets:
+        source = staging / asset["relative_path"]
+        scope = asset["stable_id"].removeprefix("dd2:map_asset:")
+        with Image.open(source) as image:
+            image.load()
+            for suffix, mime, size, quality in (
+                ("webp", "image/webp", 4096, 82),
+                ("avif", "image/avif", 4096, 72),
+                ("thumbnail", "image/webp", 1024, 78),
+            ):
+                copy = image.copy()
+                copy.thumbnail((size, size), Image.Resampling.LANCZOS)
+                extension = "avif" if mime == "image/avif" else "webp"
+                relative = f"media/maps/optimized/{scope}_{suffix}.{extension}"
+                target = staging / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                save_format = "AVIF" if mime == "image/avif" else "WEBP"
+                copy.save(target, save_format, quality=quality, method=6)
+                copy.close()
+                plan["assets"].append({
+                    "stable_id": f"dd2:map_asset:{scope}:{suffix}",
+                    "relative_path": relative,
+                    "sha256": _sha256_file(target),
+                    "mime_type": mime,
+                    "byte_count": target.stat().st_size,
+                    "width": size,
+                    "height": size,
+                    "is_usable": 1,
+                })
 
 
 def _enemy_completeness(entities):
@@ -1128,7 +1447,7 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
     try:
         plan = build_import_plan(authority)
         receipt = {
-            "schema_version": "questlog.dd2-import-receipt.v6",
+            "schema_version": "questlog.dd2-import-receipt.v7",
             "release_id": RELEASE_ID,
             "game_id": GAME_ID,
             "steam_build_id": STEAM_BUILD_ID,
@@ -1136,7 +1455,15 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
             "archive_sha256": authority.archive_sha256,
             "entity_counts": plan["counts"],
             "relation_count": len(plan["relations"]),
-            "asset_count": len(plan["assets"]),
+            "source_asset_count": len(plan["assets"]),
+            "asset_count": len(plan["assets"]) + 6,
+            "generated_map_derivative_count": 6,
+            "map_layer_count": len(plan["map_layers"]),
+            "map_region_count": len(plan["map_regions"]),
+            "map_local_layer_count": len(plan["map_local_layers"]),
+            "map_placement_count": len(plan["map_placements"]),
+            "map_placement_ref_count": len(plan["map_placement_refs"]),
+            "map_kind_counts": plan["map_kind_counts"],
             "excluded_enhancement_ids": [1014, 2008],
             "enemy_completeness": _enemy_completeness(plan["entities"]),
             "activated": bool(activate),
@@ -1145,7 +1472,8 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
         }
         if dry_run:
             return receipt
-        release_root = _stage_assets(plan, asset_root)
+        release_root = _stage_assets(plan, asset_root, authority)
+        receipt["asset_count"] = len(plan["assets"])
         with get_engine().begin() as connection:
             existing = connection.execute(text("""
                 SELECT id, status FROM sl_wiki_releases
@@ -1157,6 +1485,24 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
                 "release_id": RELEASE_ID, "manifest": MANIFEST_SHA256,
             }).mappings().first()
             if existing:
+                # The authority is immutable, but the site's derived backlink
+                # indexes may gain a new exact projection. Reconcile those
+                # rows on an idempotent import so an already-active release
+                # can expose new map-backed item/location relationships
+                # without duplicating or replacing the authority itself.
+                ref_sql = text("""
+                    INSERT IGNORE INTO sl_wiki_map_placement_refs
+                        (release_row_id, placement_stable_id, ref_type,
+                         ref_stable_id)
+                    VALUES
+                        (:release_row_id, :placement_stable_id, :ref_type,
+                         :ref_stable_id)
+                """)
+                for start in range(0, len(plan["map_placement_refs"]), 2000):
+                    connection.execute(ref_sql, [
+                        {**row, "release_row_id": existing["id"]}
+                        for row in plan["map_placement_refs"][start:start + 2000]
+                    ])
                 if activate and existing["status"] != "active":
                     connection.execute(text("""
                         UPDATE sl_wiki_releases SET status='archived'
@@ -1171,6 +1517,7 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
                         "release_row_id": existing["id"],
                     })
                 receipt["idempotent"] = True
+                receipt["map_backlinks_reconciled"] = True
                 receipt["release_row_id"] = existing["id"]
                 receipt["activated"] = bool(
                     activate or existing["status"] == "active"
@@ -1185,7 +1532,7 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
                      :manifest, 'staged', :receipt, :created_at)
             """), {
                 "game_id": GAME_ID, "build_id": STEAM_BUILD_ID,
-                "release_id": RELEASE_ID, "schema_version": "7r6",
+                "release_id": RELEASE_ID, "schema_version": "7r7",
                 "manifest": MANIFEST_SHA256, "receipt": _canonical(receipt),
                 "created_at": receipt["timestamp"],
             })
@@ -1220,7 +1567,8 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
                             :spoiler_hidden, :payload)
                 """), relation_rows)
             asset_rows = [{
-                **{key: value for key, value in row.items() if key != "content"},
+                **{key: value for key, value in row.items()
+                   if key not in {"content", "source_archive_path"}},
                 "release_row_id": release_row_id,
             } for row in plan["assets"]]
             connection.execute(text("""
@@ -1231,6 +1579,73 @@ def import_authority(archive_path, asset_root, *, activate=False, dry_run=False)
                     (:release_row_id, :stable_id, :relative_path, :sha256,
                      :mime_type, :byte_count, :width, :height, :is_usable)
             """), asset_rows)
+            connection.execute(text("""
+                INSERT INTO sl_wiki_map_layers
+                    (release_row_id, layer_id, content_scope, asset_stable_id,
+                     width, height, payload_json)
+                VALUES
+                    (:release_row_id, :layer_id, :content_scope,
+                     :asset_stable_id, :width, :height, :payload_json)
+            """), [
+                {**row, "release_row_id": release_row_id}
+                for row in plan["map_layers"]
+            ])
+            connection.execute(text("""
+                INSERT INTO sl_wiki_map_regions
+                    (release_row_id, stable_id, canonical_label, content_scope,
+                     is_public, payload_json)
+                VALUES
+                    (:release_row_id, :stable_id, :canonical_label,
+                     :content_scope, :is_public, :payload_json)
+            """), [
+                {**row, "release_row_id": release_row_id}
+                for row in plan["map_regions"]
+            ])
+            connection.execute(text("""
+                INSERT INTO sl_wiki_map_local_layers
+                    (release_row_id, stable_id, location_stable_id,
+                     content_scope, floor_number, is_dungeon, payload_json)
+                VALUES
+                    (:release_row_id, :stable_id, :location_stable_id,
+                     :content_scope, :floor_number, :is_dungeon, :payload_json)
+            """), [
+                {**row, "release_row_id": release_row_id}
+                for row in plan["map_local_layers"]
+            ])
+            placement_sql = text("""
+                INSERT INTO sl_wiki_map_placements
+                    (release_row_id, stable_id, entity_stable_id,
+                     placement_kind, content_scope, pixel_x, pixel_y,
+                     world_x, world_y, world_z, primary_region_id,
+                     primary_location_id, has_loot, has_quest_condition,
+                     spoiler_hidden, is_public,
+                     payload_json)
+                VALUES
+                    (:release_row_id, :stable_id, :entity_stable_id,
+                     :placement_kind, :content_scope, :pixel_x, :pixel_y,
+                     :world_x, :world_y, :world_z, :primary_region_id,
+                     :primary_location_id, :has_loot, :has_quest_condition,
+                     :spoiler_hidden, :is_public,
+                     :payload_json)
+            """)
+            for start in range(0, len(plan["map_placements"]), 1000):
+                connection.execute(placement_sql, [
+                    {**row, "release_row_id": release_row_id}
+                    for row in plan["map_placements"][start:start + 1000]
+                ])
+            ref_sql = text("""
+                INSERT INTO sl_wiki_map_placement_refs
+                    (release_row_id, placement_stable_id, ref_type,
+                     ref_stable_id)
+                VALUES
+                    (:release_row_id, :placement_stable_id, :ref_type,
+                     :ref_stable_id)
+            """)
+            for start in range(0, len(plan["map_placement_refs"]), 2000):
+                connection.execute(ref_sql, [
+                    {**row, "release_row_id": release_row_id}
+                    for row in plan["map_placement_refs"][start:start + 2000]
+                ])
             if activate:
                 connection.execute(text("""
                     UPDATE sl_wiki_releases SET status='archived'

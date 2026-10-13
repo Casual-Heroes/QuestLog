@@ -1,10 +1,26 @@
 {% extends "questlog_web/base_web.html" %}
 
-{% block title %}QuestLog | Track Your Game Journey, Build, and Next Goal{% endblock %}
-{% block og_title %}QuestLog | Track Your Game Journey, Build, and Next Goal{% endblock %}
-{% block og_description %}Stop reopening a game and wondering where you left off. Keep your Journey, current build, progress, and next objective together, then find a group when you need one.{% endblock %}
-{% block twitter_title %}QuestLog | Track Your Game Journey, Build, and Next Goal{% endblock %}
-{% block twitter_description %}Stop reopening a game and wondering where you left off. Keep your Journey, current build, progress, and next objective together, then find a group when you need one.{% endblock %}
+{% block title %}QuestLog by Casual Heroes | Game Journey &amp; Build Tracker{% endblock %}
+{% block meta_description %}Track game journeys, builds, bosses, deaths, collections, objectives, and next goals. Explore QuestLog free before creating an account.{% endblock %}
+{% block og_title %}QuestLog by Casual Heroes | Game Journey &amp; Build Tracker{% endblock %}
+{% block og_description %}Track game journeys, builds, bosses, deaths, collections, objectives, and next goals in one place.{% endblock %}
+{% block og_url %}https://questlog.casual-heroes.com/{% endblock %}
+{% block twitter_title %}QuestLog by Casual Heroes | Game Journey &amp; Build Tracker{% endblock %}
+{% block twitter_description %}Track game journeys, builds, bosses, deaths, collections, objectives, and next goals in one place.{% endblock %}
+
+{% block head_extra %}
+<link rel="canonical" href="https://questlog.casual-heroes.com/">
+<script nonce="{{ request.csp_nonce }}" type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "QuestLog by Casual Heroes",
+  "alternateName": "Casual Heroes QuestLog",
+  "url": "https://questlog.casual-heroes.com/",
+  "description": "A game journey and build tracker for bosses, deaths, collections, objectives, next goals, and community play."
+}
+</script>
+{% endblock %}
 
 {% block extra_css %}
 <style nonce="{{ request.csp_nonce }}">

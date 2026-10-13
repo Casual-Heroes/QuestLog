@@ -663,7 +663,7 @@
               <i class="fab fa-steam text-xl text-blue-400"></i>
               <div>
                 <p class="text-white text-sm font-medium">Steam</p>
-                {% if web_user.steam_id %}<p class="text-xs text-gray-400">{{ web_user.steam_username|default:web_user.steam_id }}</p>{% else %}<p class="text-xs text-gray-500">Not connected</p>{% endif %}
+                {% if web_user.steam_id %}<p class="text-xs text-gray-400">{{ web_user.steam_username|default:"Connected Steam account" }}</p>{% else %}<p class="text-xs text-gray-500">Not connected</p>{% endif %}
               </div>
             </div>
             {% if web_user.steam_id %}
@@ -696,6 +696,11 @@
                 <input type="checkbox" id="showPlayingStatus" {% if web_user.show_playing_status %}checked{% endif %}
                        data-csp-change="saveSteamPrefs()" class="rounded bg-neutral-700 border-neutral-600 text-cyan-500">
                 <span class="text-xs text-gray-300 group-hover:text-white transition">Show currently playing game <span class="text-cyan-400">neon glow</span></span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer group">
+                <input type="checkbox" id="announceGameLaunches" {% if web_user.announce_game_launches %}checked{% endif %}
+                       data-csp-change="saveSteamPrefs()" class="rounded bg-neutral-700 border-neutral-600 text-green-500">
+                <span class="text-xs text-gray-300 group-hover:text-white transition">Announce when I start a game <span class="text-green-400">Discord + Fluxer</span></span>
               </label>
               <label class="flex items-center gap-2 cursor-pointer group">
                 <input type="checkbox" id="trackGameLaunches" {% if web_user.track_game_launches %}checked{% endif %}
@@ -1762,10 +1767,16 @@
     const status = document.getElementById('steamPrefsStatus');
     const libWarning = document.getElementById('steamLibraryWarning');
     const shareEl = document.getElementById('shareSteamLibrary');
+    const announceEl = document.getElementById('announceGameLaunches');
     const data = {
       track_achievements:        document.getElementById('trackAchievements').checked,
       track_hours_played:        document.getElementById('trackHoursPlayed').checked,
       show_playing_status:       document.getElementById('showPlayingStatus').checked,
+      announce_game_launches:    announceEl ? announceEl.checked : false,
+      allow_play_together_requests: document.getElementById('allowPlayTogetherRequests')?.checked ?? false,
+      notify_play_together_questlog: document.getElementById('notifyPlayTogetherQuestLog')?.checked ?? true,
+      notify_play_together_fluxer: document.getElementById('notifyPlayTogetherFluxer')?.checked ?? false,
+      notify_play_together_discord: document.getElementById('notifyPlayTogetherDiscord')?.checked ?? false,
       track_game_launches:       document.getElementById('trackGameLaunches').checked,
       share_steam_library:       shareEl ? shareEl.checked : false,
       // fluxer_sync_custom_status: hidden until Fluxer exposes a write scope
@@ -1773,6 +1784,17 @@
     try {
       const res    = await csrfFetch('/api/profile/steam-prefs/', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
       const result = await res.json();
+      if (result.success && announceEl) {
+        announceEl.checked = Boolean(result.announce_game_launches);
+        const allowRequests = document.getElementById('allowPlayTogetherRequests');
+        const qlNotify = document.getElementById('notifyPlayTogetherQuestLog');
+        const fluxerNotify = document.getElementById('notifyPlayTogetherFluxer');
+        const discordNotify = document.getElementById('notifyPlayTogetherDiscord');
+        if (allowRequests) allowRequests.checked = Boolean(result.allow_play_together_requests);
+        if (qlNotify) qlNotify.checked = Boolean(result.notify_play_together_questlog);
+        if (fluxerNotify) fluxerNotify.checked = Boolean(result.notify_play_together_fluxer);
+        if (discordNotify) discordNotify.checked = Boolean(result.notify_play_together_discord);
+      }
       status.textContent  = result.success ? 'Saved!' : (result.error || 'Failed.');
       status.className    = `text-xs mt-1.5 ${result.success ? 'text-green-400' : 'text-red-400'}`;
     } catch(e) {

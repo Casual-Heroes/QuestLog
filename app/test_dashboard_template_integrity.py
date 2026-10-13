@@ -8,6 +8,7 @@ from django.test import SimpleTestCase
 class DashboardTemplateIntegrityTests(SimpleTestCase):
     def test_dashboard_templates_compile(self):
         templates = (
+            "questlog/settings.html",
             "questlog/xp.html",
             "questlog/live_alerts.html",
             "questlog/templates.html",

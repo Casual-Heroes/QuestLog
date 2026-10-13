@@ -170,6 +170,7 @@ document.addEventListener('DOMContentLoaded', function() {
   const OTHER_AVATAR = "{{ other_user.avatar_url|default:''|escapejs }}";
   const OTHER_PUBKEY_JWK = {% if other_user.pubkey %}"{{ other_user.pubkey|escapejs }}"{% else %}null{% endif %};
   const OPTIONAL_E2EE = {% if dm_optional_e2ee %}true{% else %}false{% endif %};
+  const COMPOSER_DRAFT = "{{ composer_draft|default:''|escapejs }}";
 
   let myPrivKey = null;
   let myPubKey = null;
@@ -427,6 +428,13 @@ document.addEventListener('DOMContentLoaded', function() {
     pollTimer = setInterval(poll, 4000);
   }
 
+  function applyComposerDraft() {
+    if (!COMPOSER_DRAFT) return;
+    const input = document.getElementById('compose-input');
+    input.value = COMPOSER_DRAFT;
+    input.dispatchEvent(new Event('input'));
+  }
+
   // --- Send ---
   window.sendMessage = async function() {
     const input = document.getElementById('compose-input');
@@ -537,6 +545,7 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('no-recipient-key-warning').classList.remove('hidden');
       }
       document.getElementById('composer-wrap').classList.remove('hidden');
+      applyComposerDraft();
       await loadMessages();
       startPolling();
       return;
@@ -548,6 +557,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     syncEncryptionUI();
     document.getElementById('composer-wrap').classList.remove('hidden');
+    applyComposerDraft();
     await loadMessages();
     startPolling();
   }

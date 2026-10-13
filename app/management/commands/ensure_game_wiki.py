@@ -84,6 +84,102 @@ DDL = (
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
     """
+    CREATE TABLE IF NOT EXISTS sl_wiki_map_layers (
+        id BIGINT NOT NULL AUTO_INCREMENT,
+        release_row_id BIGINT NOT NULL,
+        layer_id VARCHAR(191) NOT NULL,
+        content_scope VARCHAR(64) NOT NULL,
+        asset_stable_id VARCHAR(191) NOT NULL,
+        width INT NOT NULL,
+        height INT NOT NULL,
+        payload_json LONGTEXT NOT NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_sl_wiki_map_layer (release_row_id, layer_id),
+        INDEX idx_sl_wiki_map_layer_scope (release_row_id, content_scope)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS sl_wiki_map_regions (
+        id BIGINT NOT NULL AUTO_INCREMENT,
+        release_row_id BIGINT NOT NULL,
+        stable_id VARCHAR(191) NOT NULL,
+        canonical_label VARCHAR(255) NOT NULL,
+        content_scope VARCHAR(64) NOT NULL,
+        is_public TINYINT(1) NOT NULL DEFAULT 1,
+        payload_json LONGTEXT NOT NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_sl_wiki_map_region (release_row_id, stable_id),
+        INDEX idx_sl_wiki_map_region_list
+            (release_row_id, is_public, canonical_label)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS sl_wiki_map_local_layers (
+        id BIGINT NOT NULL AUTO_INCREMENT,
+        release_row_id BIGINT NOT NULL,
+        stable_id VARCHAR(191) NOT NULL,
+        location_stable_id VARCHAR(191) NOT NULL,
+        content_scope VARCHAR(64) NOT NULL,
+        floor_number INT NOT NULL,
+        is_dungeon TINYINT(1) NOT NULL DEFAULT 0,
+        payload_json LONGTEXT NOT NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_sl_wiki_map_local_layer (release_row_id, stable_id),
+        INDEX idx_sl_wiki_map_local_location
+            (release_row_id, location_stable_id, floor_number)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS sl_wiki_map_placements (
+        id BIGINT NOT NULL AUTO_INCREMENT,
+        release_row_id BIGINT NOT NULL,
+        stable_id VARCHAR(191) NOT NULL,
+        entity_stable_id VARCHAR(191) NULL,
+        placement_kind VARCHAR(64) NOT NULL,
+        content_scope VARCHAR(64) NOT NULL,
+        pixel_x DOUBLE NOT NULL,
+        pixel_y DOUBLE NOT NULL,
+        world_x DOUBLE NOT NULL,
+        world_y DOUBLE NOT NULL,
+        world_z DOUBLE NOT NULL,
+        primary_region_id VARCHAR(191) NULL,
+        primary_location_id VARCHAR(191) NULL,
+        has_loot TINYINT(1) NOT NULL DEFAULT 0,
+        has_quest_condition TINYINT(1) NOT NULL DEFAULT 0,
+        spoiler_hidden TINYINT(1) NOT NULL DEFAULT 0,
+        is_public TINYINT(1) NOT NULL DEFAULT 1,
+        payload_json LONGTEXT NOT NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_sl_wiki_map_placement (release_row_id, stable_id),
+        INDEX idx_sl_wiki_map_viewport
+            (release_row_id, is_public, content_scope, pixel_x, pixel_y),
+        INDEX idx_sl_wiki_map_kind
+            (release_row_id, placement_kind, is_public, pixel_x, pixel_y),
+        INDEX idx_sl_wiki_map_entity
+            (release_row_id, entity_stable_id, is_public),
+        INDEX idx_sl_wiki_map_region
+            (release_row_id, primary_region_id, is_public),
+        INDEX idx_sl_wiki_map_location
+            (release_row_id, primary_location_id, is_public),
+        INDEX idx_sl_wiki_map_loot
+            (release_row_id, has_loot, is_public, pixel_x, pixel_y)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS sl_wiki_map_placement_refs (
+        id BIGINT NOT NULL AUTO_INCREMENT,
+        release_row_id BIGINT NOT NULL,
+        placement_stable_id VARCHAR(191) NOT NULL,
+        ref_type VARCHAR(16) NOT NULL,
+        ref_stable_id VARCHAR(191) NOT NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_sl_wiki_map_placement_ref
+            (release_row_id, placement_stable_id, ref_type, ref_stable_id),
+        INDEX idx_sl_wiki_map_ref_lookup
+            (release_row_id, ref_type, ref_stable_id, placement_stable_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
     CREATE TABLE IF NOT EXISTS sl_wiki_builds (
         id BIGINT NOT NULL AUTO_INCREMENT,
         user_id BIGINT NOT NULL,

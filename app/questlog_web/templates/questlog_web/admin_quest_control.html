@@ -1058,7 +1058,7 @@ const BOT_CONFIGS = {
   {% endfor %}
 };
 
-// Site-owner list of all guilds per platform, for the guild picker.
+// Owner-scoped guilds only. Site/bot administration is not tenant ownership.
 const DISCORD_GUILDS = [
   {% for g in discord_guilds %}
   {value: '{{ g.id }}', label: '{{ g.name|escapejs }}'},

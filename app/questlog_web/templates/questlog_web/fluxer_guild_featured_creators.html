@@ -1,4 +1,4 @@
-{% extends "questlog_web/fluxer_member_base.html" %}
+{% extends fluxer_shell_template|default:"questlog_web/fluxer_member_base.html" %}
 {% load static %}
 
 {% block title %}Featured Creators - {{ guild_name }}{% endblock %}

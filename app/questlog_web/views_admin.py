@@ -59,6 +59,18 @@ from .lfg_delivery import (
     validate_community_webhook_url,
 )
 from .game_artwork import normalize_game_artwork_url
+from .bridge_authorization import (
+    authenticated_discord_id,
+    authenticated_fluxer_id,
+    authorized_discord_guilds,
+    authorized_fluxer_guilds,
+    discord_channel_belongs_to_guild,
+    discord_guild_access_row,
+    discord_identity_can_manage,
+    fluxer_channel_belongs_to_guild,
+    fluxer_guild_access_row,
+    fluxer_identity_can_manage,
+)
 from app.models import SiteActivityGame, SiteActivityGuildRole, SiteActivityFluxerRole
 from .helpers import (
     web_login_required, web_admin_required, web_mod_required, add_web_user_context, log_admin_action,
@@ -114,6 +126,49 @@ def api_admin_activity_reversal(request):
     return JsonResponse({'success': True, **result})
 
 logger = logging.getLogger(__name__)
+
+
+def _request_can_manage_guild(db, request, platform, guild_id):
+    """Return whether the request's linked platform identity owns a live guild."""
+    if platform == 'discord':
+        row = discord_guild_access_row(db, guild_id)
+        return discord_identity_can_manage(row, authenticated_discord_id(request))
+    if platform == 'fluxer':
+        row = fluxer_guild_access_row(db, guild_id)
+        return fluxer_identity_can_manage(row, authenticated_fluxer_id(request))
+    return False
+
+
+def _request_can_manage_channel(db, request, platform, guild_id, channel_id):
+    """Require ownership of the guild and membership of the selected channel."""
+    if platform == 'discord':
+        row = discord_guild_access_row(db, guild_id)
+        return (
+            discord_identity_can_manage(row, authenticated_discord_id(request))
+            and discord_channel_belongs_to_guild(row, channel_id)
+        )
+    if platform == 'fluxer':
+        row = fluxer_guild_access_row(db, guild_id)
+        return (
+            fluxer_identity_can_manage(row, authenticated_fluxer_id(request))
+            and fluxer_channel_belongs_to_guild(db, guild_id, channel_id)
+        )
+    return False
+
+
+def _authorized_destination_or_error(
+    db, request, platform, guild_id, channel_id,
+):
+    if _request_can_manage_channel(
+        db, request, platform, guild_id, channel_id,
+    ):
+        return None
+    return JsonResponse({
+        'error': (
+            f'The selected {platform.title()} destination is not available '
+            'to your linked account'
+        ),
+    }, status=403)
 
 
 @web_login_required
@@ -489,6 +544,13 @@ def api_quest_control_discord_lookup(request):
     guild_id = request.GET.get('guild_id', '').strip()
     if not guild_id:
         return JsonResponse({'ok': False, 'error': 'guild_id required'})
+
+    # This legacy endpoint is still routed.  A site administrator is not a
+    # tenant owner, so a bare guild id must not turn into a bot-wide directory
+    # oracle for another Fluxer server's channels and roles.
+    with get_db_session() as db:
+        if not _request_can_manage_guild(db, request, 'fluxer', guild_id):
+            return JsonResponse({'ok': False, 'error': 'Guild not found'}, status=404)
 
     try:
         with engine.connect() as conn:
@@ -1635,8 +1697,9 @@ def api_quest_control_link_guild(request):
     POST: Set or clear which Discord and/or Fluxer guild a QuestLog-owned instance
     should notify. Independent per platform - an instance can be linked to a Discord
     guild, a Fluxer guild, or both. An active instance must retain at least one link.
-    Site-admin only (this whole page is admin-gated) - no separate guild-ownership
-    proof is required, since only trusted admins can reach this endpoint at all.
+    Site-admin only, with an independent tenant-ownership check for every new
+    guild link.  Site/bot administration does not grant ownership of every
+    server where either bot is installed.
     """
     from app.db import get_engine
     from sqlalchemy import text as sa_text2
@@ -1675,6 +1738,23 @@ def api_quest_control_link_guild(request):
                 return JsonResponse({'ok': False, 'error': 'Instance not found'})
 
             current_values = dict(current._mapping)
+            with get_db_session() as db:
+                for field, value in updates.items():
+                    platform = field.removesuffix('_guild_id')
+                    current_value = str(current_values.get(field) or '')
+                    # Updating or clearing an existing link is itself a tenant
+                    # operation. Require control of both the old and new guild.
+                    for guild_id in (current_value, value):
+                        if guild_id and not _request_can_manage_guild(
+                            db, request, platform, guild_id,
+                        ):
+                            return JsonResponse({
+                                'ok': False,
+                                'error': (
+                                    f'The selected {platform.title()} guild '
+                                    'is not available'
+                                ),
+                            }, status=403)
             resulting_discord = updates.get(
                 'discord_guild_id',
                 current_values.get('discord_guild_id'),
@@ -4242,39 +4322,21 @@ _QC_GAME_ICONS = {
 _QC_DEFAULT_ICON = ('fa-server', 'cyan')
 
 
-def _qc_load_discord_guilds():
-    """All Discord guilds WardenBot is in - site-owner view, not session-scoped."""
-    out = []
+def _qc_load_authorized_guilds(request):
+    """Return only live guilds owned by the request's linked identities."""
     try:
         with get_db_session() as db:
-            rows = db.execute(sa_text(
-                "SELECT guild_id, guild_name FROM guilds "
-                "WHERE bot_present = 1 AND left_at IS NULL "
-                "ORDER BY guild_name"
-            )).fetchall()
-            for guild_id, guild_name in rows:
-                out.append({
-                    'id': str(guild_id),
-                    'name': guild_name or str(guild_id),
-                })
-    except Exception as e:
-        logger.warning('_qc_load_discord_guilds: %s', e)
-    return out
-
-
-def _qc_load_fluxer_guilds():
-    """All Fluxer guilds the bot currently has joined (bot_present=1)."""
-    out = []
-    try:
-        with get_db_session() as db:
-            rows = db.query(WebFluxerGuildSettings).filter_by(bot_present=1).order_by(
-                WebFluxerGuildSettings.guild_name
-            ).all()
-            for g in rows:
-                out.append({'id': str(g.guild_id), 'name': g.guild_name or str(g.guild_id)})
-    except Exception as e:
-        logger.warning('_qc_load_fluxer_guilds: %s', e)
-    return out
+            return (
+                authorized_discord_guilds(
+                    db, authenticated_discord_id(request),
+                ),
+                authorized_fluxer_guilds(
+                    db, authenticated_fluxer_id(request),
+                ),
+            )
+    except Exception as exc:
+        logger.warning('_qc_load_authorized_guilds: %s', exc)
+        return [], []
 
 
 def _qc_load_channels_roles(platform, guild_id):
@@ -4344,19 +4406,23 @@ def admin_quest_control(request):
     Each instance independently and optionally links a Discord guild and/or a Fluxer
     guild purely for notification purposes (which channels get status embeds, etc) -
     that's a per-instance setting managed inline on its own card, not a page-level
-    filter/gate. Reference lists of every known Discord/Fluxer guild are still loaded
-    up front, to populate the per-instance link-guild pickers.
+    filter/gate. Link-guild pickers contain only live guilds owned by the admin's
+    linked Discord/Fluxer identities; bot/site ownership is never tenant ownership.
     """
     from app.db import get_engine
     from sqlalchemy import text as sa_text2
 
-    # Only site admins can link/relink a guild to an instance (see
-    # api_quest_control_link_guild), so the full guild directory - names and IDs
-    # for every Discord/Fluxer guild QuestLog knows about - is only loaded for
-    # them. A mod has no use for it and shouldn't see guilds they don't manage.
+    # Site administration is separate from tenant ownership.  Even the bot/site
+    # owner may only link guilds owned by their linked platform identities.
     is_site_admin = bool(request.web_user and request.web_user.is_admin)
-    discord_guilds = _qc_load_discord_guilds() if is_site_admin else []
-    fluxer_guilds = _qc_load_fluxer_guilds() if is_site_admin else []
+    if is_site_admin:
+        discord_guilds, fluxer_guilds = _qc_load_authorized_guilds(request)
+    else:
+        discord_guilds, fluxer_guilds = [], []
+    authorized_ids = {
+        'discord': {str(guild['id']) for guild in discord_guilds},
+        'fluxer': {str(guild['id']) for guild in fluxer_guilds},
+    }
 
     engine = get_engine()
     all_rows = []
@@ -4388,12 +4454,32 @@ def admin_quest_control(request):
 
     bots, unconfigured_bots = [], []
     for cfg in all_rows:
+        visible_cfg = dict(cfg)
+        for platform in ('discord', 'fluxer'):
+            guild_key = f'{platform}_guild_id'
+            guild_id = str(cfg.get(guild_key) or '')
+            if guild_id and guild_id not in authorized_ids[platform]:
+                # Do not disclose a foreign tenant's link or its platform-specific
+                # resource ids through page config, pickers, or preloaded assets.
+                for key in tuple(visible_cfg):
+                    if key.startswith(f'{platform}_'):
+                        visible_cfg[key] = None
+        legacy_guild_id = str(visible_cfg.get('guild_id') or '')
+        legacy_platform = str(visible_cfg.get('platform') or '').lower()
+        legacy_authorized = authorized_ids.get(legacy_platform, set())
+        if legacy_guild_id and legacy_guild_id not in legacy_authorized:
+            visible_cfg['guild_id'] = None
+            visible_cfg['platform'] = None
         game_type = cfg.get('game_type', 'Unknown')
         icon, color = _QC_GAME_ICONS.get(game_type, _QC_DEFAULT_ICON)
 
         if cfg.get('configured'):
-            discord_channels, discord_roles = _channels_for('discord', cfg.get('discord_guild_id'))
-            fluxer_channels, fluxer_roles = _channels_for('fluxer', cfg.get('fluxer_guild_id'))
+            discord_channels, discord_roles = _channels_for(
+                'discord', visible_cfg.get('discord_guild_id'),
+            )
+            fluxer_channels, fluxer_roles = _channels_for(
+                'fluxer', visible_cfg.get('fluxer_guild_id'),
+            )
             bots.append({
                 'slug':          cfg['instance_name'],
                 'name':          cfg.get('server_display_name') or cfg['instance_name'],
@@ -4403,9 +4489,9 @@ def admin_quest_control(request):
                 'instance_name': cfg['instance_name'],
                 'configured':    True,
                 'has_password':  bool(cfg.get('server_password')),
-                'config':        cfg,
-                'discord_guild_id': cfg.get('discord_guild_id') or '',
-                'fluxer_guild_id':  cfg.get('fluxer_guild_id') or '',
+                'config':        visible_cfg,
+                'discord_guild_id': visible_cfg.get('discord_guild_id') or '',
+                'fluxer_guild_id':  visible_cfg.get('fluxer_guild_id') or '',
                 'discord_channels': discord_channels,
                 'discord_roles':    discord_roles,
                 'fluxer_channels':  fluxer_channels,
@@ -5643,6 +5729,20 @@ def _discord_channel_is_cached(db, guild_id, channel_id):
 def api_admin_signup_log_config(request):
     """Choose destinations for private account lifecycle/security notices."""
     if request.method == 'POST':
+        with get_db_session() as db:
+            rows = db.query(WebSiteConfig).filter(
+                WebSiteConfig.key.in_(_SIGNUP_LOG_CONFIG_KEYS)
+            ).all()
+            config = _signup_log_config_dict(rows)
+            for platform in ('fluxer', 'discord'):
+                guild_id = config[f'{platform}_guild_id']
+                channel_id = config[f'{platform}_channel_id']
+                if channel_id:
+                    denied = _authorized_destination_or_error(
+                        db, request, platform, guild_id, channel_id,
+                    )
+                    if denied:
+                        return denied
         result = _notify_member_signup_log(
             request.web_user.username,
             'https://questlog.casual-heroes.com/admin/',
@@ -5677,6 +5777,14 @@ def api_admin_signup_log_config(request):
                 WebSiteConfig.key.in_(_SIGNUP_LOG_CONFIG_KEYS)
             ).all()
             config = _signup_log_config_dict(rows)
+            for platform in ('fluxer', 'discord'):
+                guild_id = config[f'{platform}_guild_id']
+                channel_id = config[f'{platform}_channel_id']
+                if channel_id and not _request_can_manage_channel(
+                    db, request, platform, guild_id, channel_id,
+                ):
+                    config[f'{platform}_guild_id'] = ''
+                    config[f'{platform}_channel_id'] = ''
             pending = {'discord': 0, 'fluxer': 0}
             if config['discord_channel_id']:
                 pending['discord'] = db.execute(sa_text(
@@ -5705,6 +5813,12 @@ def api_admin_signup_log_config(request):
         except (json.JSONDecodeError, AttributeError):
             return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
+        current_rows = db.query(WebSiteConfig).filter(
+            WebSiteConfig.key.in_(_SIGNUP_LOG_CONFIG_KEYS)
+        ).all()
+        current_config = _signup_log_config_dict(current_rows)
+        foreign_platforms = set()
+
         values = {}
         for platform in ('fluxer', 'discord'):
             for field in ('guild_id', 'channel_id'):
@@ -5725,7 +5839,20 @@ def api_admin_signup_log_config(request):
                     ),
                 }, status=400)
 
+            current_guild_id = current_config[f'{platform}_guild_id']
+            current_channel_id = current_config[f'{platform}_channel_id']
+            if current_channel_id and not _request_can_manage_channel(
+                db, request, platform, current_guild_id, current_channel_id,
+            ):
+                # Redacted destinations belong to another tenant. A normal
+                # GET/edit/save cycle must not clear or replace them.
+                foreign_platforms.add(platform)
+                values[f'{platform}_guild_id'] = current_guild_id
+                values[f'{platform}_channel_id'] = current_channel_id
+
         is_enabled = bool(data.get('is_enabled', False))
+        if foreign_platforms:
+            is_enabled = bool(current_config['is_enabled'])
         if is_enabled and not (
             values['fluxer_channel_id'] or values['discord_channel_id']
         ):
@@ -5733,28 +5860,21 @@ def api_admin_signup_log_config(request):
                 'error': 'Select at least one destination before enabling logs',
             }, status=400)
 
-        if values['fluxer_channel_id']:
-            fluxer_match = db.execute(sa_text(
-                "SELECT 1 FROM web_fluxer_guild_channels "
-                "WHERE guild_id = :guild_id AND channel_id = :channel_id "
-                "LIMIT 1"
-            ), {
-                'guild_id': int(values['fluxer_guild_id']),
-                'channel_id': int(values['fluxer_channel_id']),
-            }).fetchone()
-            if not fluxer_match:
-                return JsonResponse({
-                    'error': 'The selected Fluxer channel is not available',
-                }, status=400)
+        if values['fluxer_channel_id'] and 'fluxer' not in foreign_platforms:
+            denied = _authorized_destination_or_error(
+                db, request, 'fluxer', values['fluxer_guild_id'],
+                values['fluxer_channel_id'],
+            )
+            if denied:
+                return denied
 
-        if values['discord_channel_id'] and not _discord_channel_is_cached(
-            db,
-            values['discord_guild_id'],
-            values['discord_channel_id'],
-        ):
-            return JsonResponse({
-                'error': 'The selected Discord channel is not available',
-            }, status=400)
+        if values['discord_channel_id'] and 'discord' not in foreign_platforms:
+            denied = _authorized_destination_or_error(
+                db, request, 'discord', values['discord_guild_id'],
+                values['discord_channel_id'],
+            )
+            if denied:
+                return denied
 
         stored = {
             'signup_log_enabled': '1' if is_enabled else '0',
@@ -6019,7 +6139,7 @@ def _staff_board_platform_cache(db, platform, guild_id):
     }
 
 
-def _staff_board_clean_config(db, data):
+def _staff_board_clean_config(db, data, authorized_guild=None):
     config = _staff_board_default_config()
     config['title'] = str(data.get('title', '') or '').strip()[:256]
     config['description'] = str(
@@ -6046,6 +6166,14 @@ def _staff_board_clean_config(db, data):
         if enabled and (not guild_id or not channel_id):
             raise ValueError(
                 f'Select a {platform.title()} server and channel before enabling it'
+            )
+        if guild_id and (
+            authorized_guild is None
+            or not authorized_guild(platform, guild_id)
+        ):
+            raise PermissionError(
+                f'The selected {platform.title()} server is not available '
+                'to your linked account'
             )
 
         cache = (
@@ -6190,15 +6318,45 @@ def _staff_board_embed_payload(config, target):
 def api_admin_staff_board(request):
     """Load or save the Discord and Fluxer community staff boards."""
     with get_db_session() as db:
+        authorized_guild = lambda platform, guild_id: _request_can_manage_guild(
+            db, request, platform, guild_id,
+        )
         if request.method == 'GET':
-            return JsonResponse({'config': _staff_board_load(db)})
+            config = _staff_board_load(db)
+            for platform in _STAFF_BOARD_PLATFORMS:
+                guild_id = config[platform]['guild_id']
+                if guild_id and not authorized_guild(platform, guild_id):
+                    config[platform] = _staff_board_default_config()[platform]
+            return JsonResponse({'config': config})
         try:
             data = json.loads(request.body)
-            config = _staff_board_clean_config(db, data)
+            current = _staff_board_load(db)
+            clean_data = json.loads(json.dumps(data))
+            foreign_platforms = []
+            defaults = _staff_board_default_config()
+            for platform in _STAFF_BOARD_PLATFORMS:
+                current_guild_id = current[platform]['guild_id']
+                if current_guild_id and not authorized_guild(
+                    platform, current_guild_id,
+                ):
+                    foreign_platforms.append(platform)
+                    clean_data[platform] = defaults[platform]
+            if foreign_platforms:
+                # These fields are shared by both platform boards. Preserve
+                # them while any stored platform is outside this tenant.
+                for key in ('title', 'description', 'footer', 'color'):
+                    clean_data[key] = current[key]
+            config = _staff_board_clean_config(
+                db, clean_data, authorized_guild=authorized_guild,
+            )
+            for platform in foreign_platforms:
+                config[platform] = current[platform]
         except (json.JSONDecodeError, AttributeError):
             return JsonResponse({'error': 'Invalid JSON'}, status=400)
         except ValueError as error:
             return JsonResponse({'error': str(error)}, status=400)
+        except PermissionError as error:
+            return JsonResponse({'error': str(error)}, status=403)
 
         row = db.query(WebSiteConfig).filter_by(
             key=_STAFF_BOARD_CONFIG_KEY
@@ -6234,6 +6392,8 @@ def api_admin_staff_board_assets(request, platform, guild_id):
     if platform not in _STAFF_BOARD_PLATFORMS or not str(guild_id).isdigit():
         return JsonResponse({'error': 'Invalid platform or server'}, status=400)
     with get_db_session() as db:
+        if not _request_can_manage_guild(db, request, platform, guild_id):
+            return JsonResponse({'error': 'Server is not available'}, status=404)
         assets = _staff_board_platform_cache(db, platform, str(guild_id))
     if assets is None:
         return JsonResponse({'error': 'Server is not available'}, status=404)
@@ -6253,10 +6413,25 @@ def api_admin_staff_board_publish(request):
         return JsonResponse({'error': 'Invalid platform'}, status=400)
 
     with get_db_session() as db:
+        authorized_guild = lambda platform, guild_id: _request_can_manage_guild(
+            db, request, platform, guild_id,
+        )
         try:
-            config = _staff_board_clean_config(db, _staff_board_load(db))
+            stored_config = _staff_board_load(db)
+            if selected_platform != 'both':
+                for platform in _STAFF_BOARD_PLATFORMS:
+                    if platform != selected_platform:
+                        stored_config[platform] = (
+                            _staff_board_default_config()[platform]
+                        )
+            config = _staff_board_clean_config(
+                db, stored_config,
+                authorized_guild=authorized_guild,
+            )
         except ValueError as error:
             return JsonResponse({'error': str(error)}, status=400)
+        except PermissionError as error:
+            return JsonResponse({'error': str(error)}, status=403)
         targets = [
             platform for platform in _STAFF_BOARD_PLATFORMS
             if config[platform]['enabled']
@@ -6331,70 +6506,29 @@ def _notification_config_has_destination(cfg: WebFluxerWebhookConfig) -> bool:
 @web_admin_required
 @require_http_methods(['GET'])
 def api_admin_fluxer_webhooks(request):
-    """List all Fluxer webhook configs."""
+    """List only Fluxer notification configs owned by this request."""
     with get_db_session() as db:
         configs = db.query(WebFluxerWebhookConfig).order_by(WebFluxerWebhookConfig.id).all()
-        return JsonResponse({'configs': [_fluxer_config_dict(c) for c in configs]})
+        result = []
+        for cfg in configs:
+            if cfg.guild_id and not _request_can_manage_guild(
+                db, request, 'fluxer', cfg.guild_id,
+            ):
+                continue
+            result.append(_fluxer_config_dict(cfg))
+        return JsonResponse({'configs': result})
 
 
 @web_admin_required
 @require_http_methods(['GET'])
 def api_admin_fluxer_guilds(request):
     """
-    List Fluxer guilds the bot has synced channels for.
-    For any guild where guild_name is blank, fetches from the Fluxer API and caches it.
+    List live Fluxer guilds owned by the request's linked Fluxer identity.
     """
-    import requests as _req
-    from django.conf import settings as _settings
-    from sqlalchemy import text as sa_text
-
-    bot_token  = getattr(_settings, 'FLUXER_BOT_TOKEN', '')
-    api_base   = getattr(_settings, 'FLUXER_API_BASE', 'https://api.fluxer.app')
-    api_ver    = getattr(_settings, 'FLUXER_API_VERSION', '1')
-
     with get_db_session() as db:
-        rows = db.execute(sa_text("""
-            SELECT guild_id,
-                   COALESCE(NULLIF(MAX(guild_name), ''), '') AS guild_name
-            FROM web_fluxer_guild_channels
-            GROUP BY guild_id
-        """)).fetchall()
-
-        guilds = []
-        needs_cache = []   # guild_ids where name is missing
-
-        for r in rows:
-            if r.guild_name:
-                guilds.append({'id': r.guild_id, 'name': r.guild_name})
-            else:
-                needs_cache.append(r.guild_id)
-
-        # Fetch missing names from the Fluxer API and update DB cache
-        if needs_cache and bot_token:
-            headers = {'Authorization': f'Bot {bot_token}'}
-            for guild_id in needs_cache:
-                name = guild_id   # fallback to ID
-                try:
-                    resp = _req.get(
-                        f'{api_base}/v{api_ver}/guilds/{guild_id}',
-                        headers=headers,
-                        timeout=5,
-                    )
-                    if resp.status_code == 200:
-                        name = resp.json().get('name') or guild_id
-                        db.execute(sa_text(
-                            "UPDATE web_fluxer_guild_channels "
-                            "SET guild_name = :name WHERE guild_id = :gid"
-                        ), {'name': name, 'gid': guild_id})
-                except Exception as _e:
-                    logger.warning(f'api_admin_fluxer_guilds: Fluxer API failed for {guild_id}: {_e}')
-                guilds.append({'id': guild_id, 'name': name})
-            db.commit()
-        elif needs_cache:
-            # No token - fall back to showing ID
-            guilds.extend({'id': gid, 'name': gid} for gid in needs_cache)
-
-    guilds.sort(key=lambda g: g['name'].lower())
+        guilds = authorized_fluxer_guilds(
+            db, authenticated_fluxer_id(request),
+        )
     return JsonResponse({'guilds': guilds})
 
 
@@ -6427,6 +6561,31 @@ def api_admin_fluxer_webhook_detail(request, config_id):
         cfg = db.query(WebFluxerWebhookConfig).filter_by(id=config_id).first()
         if not cfg:
             return JsonResponse({'error': 'Config not found'}, status=404)
+
+        # The record itself is a tenant resource. Authorize its current owner
+        # before accepting a replacement destination or a request to clear it.
+        if cfg.guild_id and not _request_can_manage_guild(
+            db, request, 'fluxer', cfg.guild_id,
+        ):
+            return JsonResponse({'error': 'Config not found'}, status=404)
+
+        candidate_guild_id = (
+            guild_id if 'guild_id' in data else str(cfg.guild_id or '')
+        )
+        candidate_channel_id = (
+            channel_id if 'channel_id' in data else str(cfg.channel_id or '')
+        )
+        if candidate_guild_id or candidate_channel_id:
+            if not candidate_guild_id or not candidate_channel_id:
+                return JsonResponse({
+                    'error': 'Select both a Fluxer server and channel',
+                }, status=400)
+            denied = _authorized_destination_or_error(
+                db, request, 'fluxer', candidate_guild_id,
+                candidate_channel_id,
+            )
+            if denied:
+                return denied
 
         if 'guild_id' in data:
             cfg.guild_id = guild_id or None
@@ -6463,6 +6622,11 @@ def api_admin_fluxer_webhook_test(request, config_id):
             return JsonResponse({'error': 'Config not found'}, status=404)
         if not cfg.channel_id:
             return JsonResponse({'error': 'No channel configured'}, status=400)
+        denied = _authorized_destination_or_error(
+            db, request, 'fluxer', cfg.guild_id, cfg.channel_id,
+        )
+        if denied:
+            return denied
 
         from sqlalchemy import text as sa_text
         import json as _json
@@ -6628,31 +6792,42 @@ def api_admin_fluxer_subscribers(request):
     GET  - list all community bot configs with aggregate stats
     POST - manually create a new subscriber config
     """
-    from sqlalchemy import text as _text, func
+    from sqlalchemy import text as _text
 
     if request.method == 'GET':
         with get_db_session() as db:
-            configs = db.query(WebCommunityBotConfig).order_by(
+            all_configs = db.query(WebCommunityBotConfig).order_by(
                 WebCommunityBotConfig.updated_at.desc()
             ).all()
+            configs = [
+                cfg for cfg in all_configs
+                if _request_can_manage_guild(
+                    db, request, cfg.platform, cfg.guild_id,
+                )
+            ]
             configs_data = [_subscriber_dict(c) for c in configs]
 
-            total_guilds = db.query(func.count(func.distinct(WebCommunityBotConfig.guild_id))).scalar() or 0
-            active_count = db.query(func.count(WebCommunityBotConfig.id)).filter_by(is_enabled=True).scalar() or 0
+            total_guilds = len({cfg.guild_id for cfg in configs})
+            active_count = sum(bool(cfg.is_enabled) for cfg in configs)
 
-            # Stats from bot tables (best-effort)
-            try:
-                members_tracked = db.execute(_text(
-                    "SELECT COUNT(*) FROM fluxer_member_xp"
-                )).scalar() or 0
-            except Exception:
-                members_tracked = 0
-            try:
-                lfg_total = db.execute(_text(
-                    "SELECT COUNT(*) FROM fluxer_lfg_posts"
-                )).scalar() or 0
-            except Exception:
-                lfg_total = 0
+            # Aggregate only rows belonging to guilds visible above.
+            members_tracked = 0
+            lfg_total = 0
+            for owned_guild_id in {cfg.guild_id for cfg in configs}:
+                try:
+                    members_tracked += db.execute(_text(
+                        "SELECT COUNT(*) FROM fluxer_member_xp "
+                        "WHERE guild_id = :guild_id"
+                    ), {'guild_id': owned_guild_id}).scalar() or 0
+                except Exception:
+                    pass
+                try:
+                    lfg_total += db.execute(_text(
+                        "SELECT COUNT(*) FROM fluxer_lfg_posts "
+                        "WHERE guild_id = :guild_id"
+                    ), {'guild_id': owned_guild_id}).scalar() or 0
+                except Exception:
+                    pass
 
         return JsonResponse({
             'configs': configs_data,
@@ -6677,7 +6852,7 @@ def api_admin_fluxer_subscribers(request):
     webhook_url = data.get('webhook_url', '').strip()
     event_type = data.get('event_type', 'lfg_announce').strip()
 
-    if not guild_id:
+    if not guild_id or not guild_id.isdigit():
         return JsonResponse({'error': 'guild_id is required'}, status=400)
     if platform not in ('discord', 'fluxer'):
         return JsonResponse({'error': 'Invalid platform'}, status=400)
@@ -6688,6 +6863,10 @@ def api_admin_fluxer_subscribers(request):
 
     now = int(time.time())
     with get_db_session() as db:
+        if not _request_can_manage_guild(
+            db, request, platform, guild_id,
+        ):
+            return JsonResponse({'error': 'Guild not found'}, status=404)
         existing = db.query(WebCommunityBotConfig).filter_by(
             platform=platform, guild_id=guild_id, event_type=event_type
         ).first()
@@ -6721,6 +6900,10 @@ def api_admin_fluxer_subscriber_detail(request, config_id):
         cfg = db.query(WebCommunityBotConfig).filter_by(id=config_id).first()
         if not cfg:
             return JsonResponse({'error': 'Not found'}, status=404)
+        if not _request_can_manage_guild(
+            db, request, cfg.platform, cfg.guild_id,
+        ):
+            return JsonResponse({'error': 'Not found'}, status=404)
 
         if request.method == 'DELETE':
             db.delete(cfg)
@@ -6739,6 +6922,14 @@ def api_admin_fluxer_subscriber_detail(request, config_id):
             webhook_url = webhook_url.strip()
         if webhook_url and not validate_community_webhook_url(webhook_url, cfg.platform):
             return JsonResponse({'error': 'Invalid webhook URL for this platform'}, status=400)
+
+        if 'channel_id' in data:
+            candidate_channel_id = str(data.get('channel_id') or '').strip()
+            if candidate_channel_id and not _request_can_manage_channel(
+                db, request, cfg.platform, cfg.guild_id,
+                candidate_channel_id,
+            ):
+                return JsonResponse({'error': 'Channel not found'}, status=404)
 
         if webhook_url:
             cfg.webhook_url = store_webhook_secret(webhook_url)
@@ -6760,8 +6951,17 @@ def api_admin_fluxer_subscriber_detail(request, config_id):
 @require_http_methods(['GET'])
 def api_admin_fluxer_guild_channels(request, guild_id):
     """GET cached Fluxer text channels for a guild - used by channel picker in admin panel."""
+    from .bridge_authorization import (
+        authenticated_fluxer_id,
+        fluxer_guild_access_row,
+        fluxer_identity_can_manage,
+    )
     from sqlalchemy import text as sa_text
     with get_db_session() as db:
+        access_row = fluxer_guild_access_row(db, guild_id)
+        fluxer_id = authenticated_fluxer_id(request)
+        if not fluxer_identity_can_manage(access_row, fluxer_id):
+            return JsonResponse({'error': 'Not found'}, status=404)
         rows = db.execute(
             sa_text(
                 "SELECT channel_id, channel_name FROM web_fluxer_guild_channels "
@@ -6779,6 +6979,8 @@ def api_admin_fluxer_guild_roles(request, guild_id):
     """GET cached Fluxer roles for a guild - used by role picker in admin panel."""
     from sqlalchemy import text as sa_text
     with get_db_session() as db:
+        if not _request_can_manage_guild(db, request, 'fluxer', guild_id):
+            return JsonResponse({'error': 'Not found'}, status=404)
         rows = db.execute(
             sa_text(
                 "SELECT role_id, role_name FROM web_fluxer_guild_roles "
@@ -6797,6 +6999,10 @@ def api_admin_fluxer_guild_detail(request, config_id):
     with get_db_session() as db:
         cfg = db.query(WebCommunityBotConfig).filter_by(id=config_id).first()
         if not cfg:
+            return JsonResponse({'error': 'Not found'}, status=404)
+        if not _request_can_manage_guild(
+            db, request, cfg.platform, cfg.guild_id,
+        ):
             return JsonResponse({'error': 'Not found'}, status=404)
 
         guild_id = cfg.guild_id
@@ -7070,24 +7276,49 @@ def api_admin_hero_subscribers(request):
 @web_admin_required
 @require_http_methods(['GET'])
 def api_admin_bot_network(request):
-    """GET - overview of all Discord guilds, Fluxer guilds, and network configs."""
-    from sqlalchemy import text, func
+    """GET - owner-scoped Discord, Fluxer, network, and bridge inventory."""
+    from sqlalchemy import text
 
     with get_db_session() as db:
-        # Fluxer guilds: grouped from channel cache
-        fluxer_rows = db.execute(text(
-            "SELECT guild_id, COALESCE(NULLIF(MAX(guild_name), ''), guild_id) AS guild_name, COUNT(*) as channel_count "
-            "FROM web_fluxer_guild_channels "
-            "GROUP BY guild_id "
-            "ORDER BY guild_name"
-        )).fetchall()
-        fluxer_guilds = [
-            {'guild_id': r[0], 'guild_name': r[1], 'channel_count': r[2]}
-            for r in fluxer_rows
-        ]
+        from .bridge_authorization import (
+            authorized_discord_guilds,
+            bridge_visible_to,
+        )
+        discord_id = authenticated_discord_id(request)
+        fluxer_id = authenticated_fluxer_id(request)
+        bridge_discord_rows = authorized_discord_guilds(db, discord_id)
+        bridge_fluxer_rows = authorized_fluxer_guilds(db, fluxer_id)
+        owned_discord_ids = {guild['id'] for guild in bridge_discord_rows}
+        owned_fluxer_ids = {guild['id'] for guild in bridge_fluxer_rows}
+
+        fluxer_guilds = [{
+            'guild_id': guild['id'],
+            'guild_name': guild['name'],
+            'channel_count': len(guild['channels']),
+        } for guild in bridge_fluxer_rows]
 
         # Network subscriptions (community bot configs)
-        configs = db.query(WebCommunityBotConfig).order_by(WebCommunityBotConfig.platform, WebCommunityBotConfig.guild_name).all()
+        config_scopes = []
+        if owned_discord_ids:
+            config_scopes.append(and_(
+                WebCommunityBotConfig.platform == 'discord',
+                WebCommunityBotConfig.guild_id.in_(owned_discord_ids),
+            ))
+        if owned_fluxer_ids:
+            config_scopes.append(and_(
+                WebCommunityBotConfig.platform == 'fluxer',
+                WebCommunityBotConfig.guild_id.in_(owned_fluxer_ids),
+            ))
+        configs = (
+            db.query(WebCommunityBotConfig)
+            .filter(or_(*config_scopes))
+            .order_by(
+                WebCommunityBotConfig.platform,
+                WebCommunityBotConfig.guild_name,
+            )
+            .all()
+            if config_scopes else []
+        )
         network_configs = [
             {
                 'id': c.id,
@@ -7102,9 +7333,13 @@ def api_admin_bot_network(request):
             for c in configs
         ]
 
-        # Bridge configs
         bridges = db.query(WebBridgeConfig).order_by(WebBridgeConfig.id).all()
-        bridge_list = [_admin_bridge_dict(b) for b in bridges]
+        bridge_list = [
+            _admin_bridge_dict(bridge) for bridge in bridges
+            if bridge_visible_to(
+                db, bridge, discord_id=discord_id, fluxer_id=fluxer_id,
+            )
+        ]
 
         # Discord guilds where Warden is currently installed.  Historical
         # guild rows are retained for safe rejoin/data recovery, but must not
@@ -7116,9 +7351,10 @@ def api_admin_bot_network(request):
             discord_rows = db.execute(text(
                 "SELECT guild_id, guild_name, subscription_tier, COALESCE(member_count, 0) "
                 "FROM guilds "
-                "WHERE bot_present = 1 AND left_at IS NULL "
+                "WHERE owner_id = :owner_id "
+                "AND bot_present = 1 AND left_at IS NULL "
                 "ORDER BY guild_name LIMIT 200"
-            )).fetchall()
+            ), {'owner_id': int(discord_id)}).fetchall() if discord_id else []
             discord_guilds = [
                 {
                     'guild_id': str(r[0]),
@@ -7140,6 +7376,12 @@ def api_admin_bot_network(request):
         'fluxer_guilds': fluxer_guilds,
         'network_configs': network_configs,
         'bridges': bridge_list,
+        'bridge_discord_guilds': [{
+            'guild_id': guild['id'], 'guild_name': guild['name'],
+        } for guild in bridge_discord_rows],
+        'bridge_fluxer_guilds': [{
+            'guild_id': guild['id'], 'guild_name': guild['name'],
+        } for guild in bridge_fluxer_rows],
     })
 
 
@@ -7147,22 +7389,36 @@ def api_admin_bot_network(request):
 @require_http_methods(['GET'])
 def api_admin_discord_guild_channels(request, guild_id):
     """GET cached Discord channels for a guild from guilds.cached_channels."""
-    from sqlalchemy import text as sa_text
+    from .bridge_authorization import (
+        TEXT_CHANNEL_TYPES,
+        authenticated_discord_id,
+        discord_guild_access_row,
+        discord_identity_can_manage,
+    )
     with get_db_session() as db:
-        row = db.execute(
-            sa_text("SELECT cached_channels FROM guilds WHERE guild_id = :gid LIMIT 1"),
-            {"gid": int(guild_id)},
-        ).fetchone()
+        row = discord_guild_access_row(db, guild_id)
+        discord_id = authenticated_discord_id(request)
+        if not discord_identity_can_manage(row, discord_id):
+            return JsonResponse({'error': 'Not found'}, status=404)
     channels = []
-    if row and row[0]:
+    if row and row[5]:
         try:
-            raw = json.loads(row[0])
-            # Include text channels (type 0) and unknown types; exclude categories (4) and voice (2)
-            channels = [
-                {'id': str(c.get('id')), 'name': c.get('name', ''), 'type': c.get('type')}
-                for c in raw
-                if c.get('type') not in (2, 4)
-            ]
+            raw = json.loads(row[5])
+            channels = []
+            for channel in raw:
+                if not isinstance(channel, dict):
+                    continue
+                try:
+                    channel_type = int(channel.get('type', 0))
+                except (TypeError, ValueError):
+                    continue
+                if channel_type not in TEXT_CHANNEL_TYPES:
+                    continue
+                channels.append({
+                    'id': str(channel.get('id')),
+                    'name': channel.get('name', ''),
+                    'type': channel_type,
+                })
             channels.sort(key=lambda c: c['name'])
         except Exception:
             pass
@@ -7193,10 +7449,27 @@ def _admin_bridge_dict(b):
 @require_http_methods(['GET', 'POST'])
 def api_admin_bridge_configs(request):
     """GET list / POST create bridge config."""
+    from .bridge_authorization import (
+        authenticated_discord_id,
+        authenticated_fluxer_id,
+        bridge_visible_to,
+        validate_bridge_candidate,
+    )
+    discord_id = authenticated_discord_id(request)
+    fluxer_id = authenticated_fluxer_id(request)
+
     if request.method == 'GET':
         with get_db_session() as db:
             bridges = db.query(WebBridgeConfig).order_by(WebBridgeConfig.id).all()
-            return JsonResponse({'bridges': [_admin_bridge_dict(b) for b in bridges]})
+            owned = [
+                bridge for bridge in bridges
+                if bridge_visible_to(
+                    db, bridge, discord_id=discord_id, fluxer_id=fluxer_id,
+                )
+            ]
+            return JsonResponse({
+                'bridges': [_admin_bridge_dict(b) for b in owned]
+            })
 
     try:
         data = json.loads(request.body)
@@ -7205,16 +7478,27 @@ def api_admin_bridge_configs(request):
 
     discord_channel_id = str(data.get('discord_channel_id', '') or '').strip()[:20]
     fluxer_channel_id = str(data.get('fluxer_channel_id', '') or '').strip()[:20]
-    if not discord_channel_id and not fluxer_channel_id:
-        return JsonResponse({'error': 'At least one channel endpoint is required'}, status=400)
+    discord_guild_id = str(data.get('discord_guild_id', '') or '').strip()[:20]
+    fluxer_guild_id = str(data.get('fluxer_guild_id', '') or '').strip()[:20]
 
     now = int(time.time())
     with get_db_session() as db:
+        valid, error = validate_bridge_candidate(
+            db,
+            discord_id=discord_id,
+            fluxer_id=fluxer_id,
+            discord_guild_id=discord_guild_id,
+            discord_channel_id=discord_channel_id,
+            fluxer_guild_id=fluxer_guild_id,
+            fluxer_channel_id=fluxer_channel_id,
+        )
+        if not valid:
+            return JsonResponse({'error': error}, status=403)
         bridge = WebBridgeConfig(
             name=str(data.get('name', '') or '').strip()[:100] or None,
-            discord_guild_id=str(data.get('discord_guild_id', '') or '').strip()[:20] or None,
+            discord_guild_id=discord_guild_id,
             discord_channel_id=discord_channel_id or None,
-            fluxer_guild_id=str(data.get('fluxer_guild_id', '') or '').strip()[:20] or None,
+            fluxer_guild_id=fluxer_guild_id,
             fluxer_channel_id=fluxer_channel_id or None,
             relay_discord_to_fluxer=1 if data.get('relay_discord_to_fluxer', True) else 0,
             relay_fluxer_to_discord=1 if data.get('relay_fluxer_to_discord', True) else 0,
@@ -7236,9 +7520,20 @@ def api_admin_bridge_configs(request):
 @require_http_methods(['PATCH', 'DELETE'])
 def api_admin_bridge_config_detail(request, config_id):
     """PATCH update / DELETE remove bridge config."""
+    from .bridge_authorization import (
+        authenticated_discord_id,
+        authenticated_fluxer_id,
+        bridge_visible_to,
+        validate_bridge_candidate,
+    )
+    discord_id = authenticated_discord_id(request)
+    fluxer_id = authenticated_fluxer_id(request)
+
     with get_db_session() as db:
         bridge = db.query(WebBridgeConfig).filter_by(id=config_id).first()
-        if not bridge:
+        if not bridge or not bridge_visible_to(
+            db, bridge, discord_id=discord_id, fluxer_id=fluxer_id,
+        ):
             return JsonResponse({'error': 'Not found'}, status=404)
 
         if request.method == 'DELETE':
@@ -7254,24 +7549,68 @@ def api_admin_bridge_config_detail(request, config_id):
         except (json.JSONDecodeError, AttributeError):
             return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
+        candidate = {
+            'discord_guild_id': str(
+                data.get('discord_guild_id', bridge.discord_guild_id) or ''
+            ).strip()[:20],
+            'discord_channel_id': str(
+                data.get('discord_channel_id', bridge.discord_channel_id) or ''
+            ).strip()[:20],
+            'fluxer_guild_id': str(
+                data.get('fluxer_guild_id', bridge.fluxer_guild_id) or ''
+            ).strip()[:20],
+            'fluxer_channel_id': str(
+                data.get('fluxer_channel_id', bridge.fluxer_channel_id) or ''
+            ).strip()[:20],
+        }
+        resulting_enabled = bool(data.get('enabled', bridge.enabled))
+        endpoint_changed = any((
+            candidate['discord_guild_id'] != str(bridge.discord_guild_id or ''),
+            candidate['discord_channel_id'] != str(bridge.discord_channel_id or ''),
+            candidate['fluxer_guild_id'] != str(bridge.fluxer_guild_id or ''),
+            candidate['fluxer_channel_id'] != str(bridge.fluxer_channel_id or ''),
+        ))
+        enabling = resulting_enabled and not bool(bridge.enabled)
+        activating_direction = (
+            bool(data.get('relay_discord_to_fluxer'))
+            and not bool(bridge.relay_discord_to_fluxer)
+        ) or (
+            bool(data.get('relay_fluxer_to_discord'))
+            and not bool(bridge.relay_fluxer_to_discord)
+        )
+        metadata_changed = (
+            ('name' in data and str(data.get('name') or '').strip()[:100]
+             != str(bridge.name or ''))
+            or ('max_msg_len' in data and safe_int(
+                data.get('max_msg_len'), default=1000, min_val=50, max_val=2000,
+            ) != int(bridge.max_msg_len or 1000))
+        )
+        if endpoint_changed or metadata_changed or (
+            resulting_enabled and (enabling or activating_direction)
+        ):
+            valid, error = validate_bridge_candidate(
+                db,
+                discord_id=discord_id,
+                fluxer_id=fluxer_id,
+                bridge_id=bridge.id,
+                **candidate,
+            )
+            if not valid:
+                return JsonResponse({'error': error}, status=403)
+
         if 'name' in data:
             bridge.name = str(data['name'] or '').strip()[:100] or None
-        if 'enabled' in data:
-            bridge.enabled = 1 if data['enabled'] else 0
+        bridge.enabled = 1 if resulting_enabled else 0
         if 'relay_discord_to_fluxer' in data:
             bridge.relay_discord_to_fluxer = 1 if data['relay_discord_to_fluxer'] else 0
         if 'relay_fluxer_to_discord' in data:
             bridge.relay_fluxer_to_discord = 1 if data['relay_fluxer_to_discord'] else 0
         if 'max_msg_len' in data:
             bridge.max_msg_len = safe_int(data['max_msg_len'], default=1000, min_val=50, max_val=2000)
-        if 'discord_channel_id' in data:
-            bridge.discord_channel_id = str(data['discord_channel_id'] or '')[:20] or None
-        if 'fluxer_channel_id' in data:
-            bridge.fluxer_channel_id = str(data['fluxer_channel_id'] or '')[:20] or None
-        if 'discord_guild_id' in data:
-            bridge.discord_guild_id = str(data['discord_guild_id'] or '')[:20] or None
-        if 'fluxer_guild_id' in data:
-            bridge.fluxer_guild_id = str(data['fluxer_guild_id'] or '')[:20] or None
+        bridge.discord_guild_id = candidate['discord_guild_id'] or None
+        bridge.discord_channel_id = candidate['discord_channel_id'] or None
+        bridge.fluxer_guild_id = candidate['fluxer_guild_id'] or None
+        bridge.fluxer_channel_id = candidate['fluxer_channel_id'] or None
         db.commit()
 
     return JsonResponse({'success': True})

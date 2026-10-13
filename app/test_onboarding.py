@@ -142,7 +142,7 @@ class GuestOnboardingTests(SimpleTestCase):
         self.assertIn('game.capabilities', guest_source)
         self.assertIn('landing_planned_games', guest_source)
         self.assertIn('id="landing-game-capabilities"', guest_source)
-        self.assertNotIn('json_script:', guest_source)
+        self.assertIn('type="application/json"', guest_source)
         my_questlog_source = (
             Path(__file__).parent
             / 'questlog_web/templates/questlog_web/my_questlog_guest.html'

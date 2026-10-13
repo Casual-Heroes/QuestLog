@@ -1,203 +1,218 @@
-"""
-RSS feed security utilities - SSRF-protected fetch and URL validation.
+"""DNS-pinned RSS fetching shared by the site and QuestLog dashboards."""
 
-Shared between app.views (bot dashboard RSS) and app.questlog_web (QuestLog RSS feeds).
-"""
+import ipaddress
+import socket
+import time
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
-# Feed fetch limits
-RSS_FETCH_TIMEOUT = 30        # seconds
-RSS_MAX_SIZE = 5 * 1024 * 1024  # 5 MB
+import feedparser
+import urllib3
+
+RSS_FETCH_TIMEOUT = 30
+RSS_MAX_SIZE = 5 * 1024 * 1024
 RSS_MAX_REDIRECTS = 5
+RSS_MAX_ADDRESSES = 4
+
+
+def _resolve_rss_target(url):
+    """Validate an RSS URL and return public addresses used for the connection."""
+    if not url:
+        return None, 'URL is required'
+    url = str(url).strip()
+    if len(url) > 500:
+        return None, 'URL too long (max 500 characters)'
+    try:
+        parsed = urlsplit(url)
+        scheme = parsed.scheme.lower()
+        if scheme not in ('http', 'https'):
+            return None, 'URL must use HTTP or HTTPS'
+        if parsed.username is not None or parsed.password is not None:
+            return None, 'Credentials in feed URLs are not allowed'
+        hostname = parsed.hostname
+        if not hostname:
+            return None, 'Invalid URL - no hostname'
+        port = parsed.port or (443 if scheme == 'https' else 80)
+    except (TypeError, ValueError):
+        return None, 'Invalid URL format'
+
+    hostname = hostname.rstrip('.')
+    try:
+        hostname = hostname.encode('idna').decode('ascii').lower()
+    except UnicodeError:
+        return None, 'Invalid hostname'
+    blocked_suffixes = (
+        '.local', '.internal', '.private', '.corp', '.lan',
+        '.intranet', '.localdomain',
+    )
+    if hostname == 'localhost' or hostname.endswith(blocked_suffixes):
+        return None, 'Internal domain names are not allowed'
+
+    try:
+        answers = socket.getaddrinfo(
+            hostname, port, socket.AF_UNSPEC, socket.SOCK_STREAM,
+        )
+    except OSError:
+        return None, 'Hostname could not be resolved'
+
+    public_addresses = []
+    for family, _socktype, _proto, _canonname, sockaddr in answers:
+        try:
+            address = ipaddress.ip_address(str(sockaddr[0]))
+        except ValueError:
+            return None, 'Hostname resolved to an invalid address'
+        if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+            address = address.ipv4_mapped
+            family = socket.AF_INET
+        if not address.is_global:
+            return None, f'Non-public address not allowed: {address}'
+        item = (family, str(address))
+        if item not in public_addresses:
+            public_addresses.append(item)
+    if not public_addresses:
+        return None, 'Hostname did not resolve to a public address'
+    # Validate the complete DNS answer set, then bound connection attempts.
+    ipv4 = [item for item in public_addresses if item[0] == socket.AF_INET]
+    ipv6 = [item for item in public_addresses if item[0] == socket.AF_INET6]
+    selected_addresses = ipv4[:2] + ipv6[:2]
+    for item in public_addresses:
+        if item not in selected_addresses and len(selected_addresses) < RSS_MAX_ADDRESSES:
+            selected_addresses.append(item)
+
+    host_for_header = f'[{hostname}]' if ':' in hostname else hostname
+    default_port = 443 if scheme == 'https' else 80
+    host_header = (
+        host_for_header
+        if port == default_port
+        else f'{host_for_header}:{port}'
+    )
+    normalized_url = urlunsplit((
+        scheme, host_header, parsed.path or '/', parsed.query, '',
+    ))
+    return {
+        'url': normalized_url,
+        'scheme': scheme,
+        'hostname': hostname,
+        'port': port,
+        'addresses': [address for _family, address in selected_addresses],
+        'host_header': host_header,
+        'request_target': urlunsplit((
+            '', '', parsed.path or '/', parsed.query, '',
+        )),
+    }, None
 
 
 def validate_rss_url(url):
-    """
-    Validate RSS feed URL for security with comprehensive SSRF protections.
+    """Return whether the complete current DNS answer set is public."""
+    target, error = _resolve_rss_target(url)
+    return target is not None, error
 
-    Blocks:
-    - Non-HTTP(S) schemes
-    - Localhost/loopback addresses (IPv4 and IPv6)
-    - Internal/private IP ranges (all resolved addresses)
-    - Link-local, reserved, and multicast addresses
-    - .local and internal domain patterns
 
-    Returns:
-        tuple: (is_valid: bool, error_message: str or None)
-    """
-    from urllib.parse import urlparse
-    import ipaddress
-    import socket
-
-    if not url:
-        return False, 'URL is required'
-
-    url = url.strip()
-
-    if len(url) > 500:
-        return False, 'URL too long (max 500 characters)'
-
-    try:
-        parsed = urlparse(url)
-    except Exception:
-        return False, 'Invalid URL format'
-
-    if parsed.scheme not in ('http', 'https'):
-        return False, 'URL must use HTTP or HTTPS'
-
-    if not parsed.netloc:
-        return False, 'Invalid URL - no host specified'
-
-    hostname = parsed.hostname
-    if not hostname:
-        return False, 'Invalid URL - no hostname'
-
-    hostname_lower = hostname.lower()
-
-    blocked_hosts = {
-        'localhost', '127.0.0.1', '::1', '0.0.0.0',
-        '[::1]', '[::ffff:127.0.0.1]', '[0:0:0:0:0:0:0:1]',
-        '0', '0.0', '0.0.0', '127.1', '127.0.1'
-    }
-    if hostname_lower in blocked_hosts:
-        return False, 'Localhost URLs are not allowed'
-
-    blocked_suffixes = ['.local', '.internal', '.private', '.corp', '.lan', '.intranet', '.localdomain']
-    for suffix in blocked_suffixes:
-        if hostname_lower.endswith(suffix):
-            return False, f'Internal domains ({suffix}) are not allowed'
-
-    metadata_hosts = ['169.254.169.254', 'metadata.google.internal', 'metadata.goog']
-    if hostname_lower in metadata_hosts:
-        return False, 'Cloud metadata endpoints are not allowed'
-
-    try:
-        addr_info = socket.getaddrinfo(hostname, None, socket.AF_UNSPEC, socket.SOCK_STREAM)
-
-        if not addr_info:
-            return False, 'Could not resolve hostname'
-
-        for family, sock_type, proto, canonname, sockaddr in addr_info:
-            ip_str = sockaddr[0]
-
-            try:
-                ip_obj = ipaddress.ip_address(ip_str)
-
-                if ip_obj.is_private:
-                    return False, f'Private IP address not allowed: {ip_str}'
-                if ip_obj.is_loopback:
-                    return False, f'Loopback address not allowed: {ip_str}'
-                if ip_obj.is_link_local:
-                    return False, f'Link-local address not allowed: {ip_str}'
-                if ip_obj.is_reserved:
-                    return False, f'Reserved address not allowed: {ip_str}'
-                if ip_obj.is_multicast:
-                    return False, f'Multicast address not allowed: {ip_str}'
-
-                if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
-                    mapped_v4 = ip_obj.ipv4_mapped
-                    if mapped_v4.is_private or mapped_v4.is_loopback or mapped_v4.is_link_local:
-                        return False, f'IPv4-mapped address not allowed: {ip_str}'
-
-            except ValueError:
-                continue
-
-    except socket.gaierror:
-        pass
-    except Exception:
-        pass
-
-    return True, None
+def _fetch_target_once(target, timeout, max_size, deadline=None):
+    """Connect only to addresses already returned by the validated lookup."""
+    if deadline is None:
+        deadline = time.monotonic() + timeout
+    for address in target['addresses']:
+        pool = None
+        response = None
+        try:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return None, {}, b'', 'Request timed out'
+            timeout_config = urllib3.Timeout(total=remaining)
+            if target['scheme'] == 'https':
+                pool = urllib3.HTTPSConnectionPool(
+                    address,
+                    port=target['port'],
+                    timeout=timeout_config,
+                    retries=False,
+                    cert_reqs='CERT_REQUIRED',
+                    assert_hostname=target['hostname'],
+                    server_hostname=target['hostname'],
+                )
+            else:
+                pool = urllib3.HTTPConnectionPool(
+                    address,
+                    port=target['port'],
+                    timeout=timeout_config,
+                    retries=False,
+                )
+            response = pool.urlopen(
+                'GET',
+                target['request_target'],
+                redirect=False,
+                preload_content=False,
+                headers={
+                    'Host': target['host_header'],
+                    'User-Agent': 'QuestLog RSS Bot/1.0',
+                    'Accept': (
+                        'application/rss+xml, application/xml, '
+                        'application/atom+xml, text/xml, */*'
+                    ),
+                    'Accept-Encoding': 'identity',
+                },
+            )
+            content_length = response.headers.get('Content-Length')
+            if content_length:
+                try:
+                    declared_size = int(content_length)
+                except ValueError:
+                    return None, {}, b'', 'Invalid Content-Length header'
+                if declared_size < 0 or declared_size > max_size:
+                    return None, {}, b'', (
+                        f'Feed too large (max {max_size // 1024 // 1024}MB)'
+                    )
+            content = bytearray()
+            while True:
+                chunk = response.read(8192)
+                if not chunk:
+                    break
+                content.extend(chunk)
+                if len(content) > max_size:
+                    return None, {}, b'', (
+                        f'Feed too large (max {max_size // 1024 // 1024}MB)'
+                    )
+            return response.status, response.headers, bytes(content), None
+        except Exception:
+            pass
+        finally:
+            if response is not None:
+                response.release_conn()
+            if pool is not None:
+                pool.close()
+    return None, {}, b'', 'Connection failed'
 
 
 def secure_fetch_rss(url, timeout=RSS_FETCH_TIMEOUT, max_size=RSS_MAX_SIZE):
-    """
-    Securely fetch and parse an RSS feed with SSRF protections.
-
-    - Validates URL before fetching
-    - Validates each redirect hop
-    - Enforces timeout and size limits
-    - Fetches content first, then parses (prevents feedparser from following redirects)
-
-    Returns:
-        tuple: (parsed_feed or None, error_message or None)
-    """
-    import requests
-    import feedparser
-
-    is_valid, error = validate_rss_url(url)
-    if not is_valid:
+    """Fetch an RSS feed without a DNS validation-to-connection gap."""
+    target, error = _resolve_rss_target(url)
+    if target is None:
         return None, error
 
-    try:
-        current_url = url
-        redirect_count = 0
-
-        while redirect_count <= RSS_MAX_REDIRECTS:
-            response = requests.get(
-                current_url,
-                timeout=timeout,
-                stream=True,
-                allow_redirects=False,
-                headers={
-                    'User-Agent': 'QuestLog RSS Bot/1.0',
-                    'Accept': 'application/rss+xml, application/xml, application/atom+xml, text/xml, */*'
-                }
-            )
-
-            if response.is_redirect or response.status_code in (301, 302, 303, 307, 308):
-                redirect_url = response.headers.get('Location')
-                if not redirect_url:
-                    return None, 'Redirect with no Location header'
-
-                if redirect_url.startswith('/'):
-                    from urllib.parse import urlparse, urlunparse
-                    parsed = urlparse(current_url)
-                    redirect_url = urlunparse((parsed.scheme, parsed.netloc, redirect_url, '', '', ''))
-
-                is_valid, error = validate_rss_url(redirect_url)
-                if not is_valid:
-                    return None, f'Blocked redirect to: {error}'
-
-                current_url = redirect_url
-                redirect_count += 1
-                response.close()
-                continue
-
-            break
-        else:
-            return None, f'Too many redirects (max {RSS_MAX_REDIRECTS})'
-
-        if response.status_code != 200:
-            response.close()
-            return None, f'HTTP error: {response.status_code}'
-
-        content_length = response.headers.get('Content-Length')
-        if content_length and int(content_length) > max_size:
-            response.close()
-            return None, f'Feed too large (max {max_size // 1024 // 1024}MB)'
-
-        content = b''
-        for chunk in response.iter_content(chunk_size=8192):
-            content += chunk
-            if len(content) > max_size:
-                response.close()
-                return None, f'Feed too large (max {max_size // 1024 // 1024}MB)'
-
-        response.close()
+    deadline = time.monotonic() + timeout
+    for _redirect_count in range(RSS_MAX_REDIRECTS + 1):
+        status, headers, content, error = _fetch_target_once(
+            target, timeout, max_size, deadline,
+        )
+        if error:
+            return None, error
+        if status in (301, 302, 303, 307, 308):
+            location = headers.get('Location')
+            if not location:
+                return None, 'Redirect with no Location header'
+            redirect_url = urljoin(target['url'], location)
+            target, error = _resolve_rss_target(redirect_url)
+            if target is None:
+                return None, f'Blocked redirect: {error}'
+            continue
+        if status != 200:
+            return None, f'HTTP error: {status}'
 
         parsed = feedparser.parse(content)
-
         if parsed.bozo and not parsed.entries:
-            bozo_exception = str(parsed.get('bozo_exception', 'Unknown parse error'))
-            return None, f'Failed to parse feed: {bozo_exception}'
-
+            parse_error = str(parsed.get(
+                'bozo_exception', 'Unknown parse error',
+            ))
+            return None, f'Failed to parse feed: {parse_error}'
         return parsed, None
 
-    except requests.Timeout:
-        return None, f'Request timed out after {timeout} seconds'
-    except requests.ConnectionError as e:
-        return None, f'Connection error: {str(e)}'
-    except requests.RequestException as e:
-        return None, f'Request failed: {str(e)}'
-    except Exception as e:
-        return None, f'Unexpected error: {str(e)}'
+    return None, f'Too many redirects (max {RSS_MAX_REDIRECTS})'

@@ -8,9 +8,14 @@ import base64
 import binascii
 import math
 import re
+from io import BytesIO
 from pathlib import Path
+from functools import lru_cache
+from urllib.parse import urlencode
 import secrets
 import time
+from collections import Counter
+from difflib import SequenceMatcher
 
 from django.conf import settings
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
@@ -21,12 +26,14 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from django_ratelimit.decorators import ratelimit
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+from PIL import Image, ImageDraw, ImageFont
 
 from app.db import get_db_session
 from .dd2_wiki import (
     DD2_ADAPTER, GAME_ID, RELEASE_ID, THEME_TOKENS, _active_entity_rows,
     _dd2_enemy_page, _public_text, select_enemy_family_variant,
-    builder_catalog, dd2_skill_is_compatible, dd2_skill_is_public,
+    builder_catalog, dd2_maister_skill_guide, dd2_skill_is_compatible,
+    dd2_skill_is_public,
     present_dd2_entity,
     normalize_build_state,
 )
@@ -109,6 +116,11 @@ _DD2_DATABASE_NAV_KEYS = (
 )
 
 _DD2_INTERNAL_SPATIAL_TYPES = {"area", "map_marker", "placement"}
+_DD2_UNRESOLVED_MAP_NPC_ID = "dd2:npc:1857826560"
+_DD2_MAP_LAYER_LABELS = {
+    "base": "Dragon's Dogma 2 — Base Game",
+    "dlc_2593290": "Dark Arisen Expansion",
+}
 
 
 def _safe_int(value, default, minimum, maximum):
@@ -123,6 +135,11 @@ def _dd2_database_shell_context(section_map=None, active="overview"):
     categories = [{
         "key": "overview", "label": "Overview",
         "href": reverse("questlog_web_database_dragons_dogma_2"),
+    }, {
+        "key": "map", "label": "Interactive map",
+        "href": reverse("questlog_web_wiki_map", kwargs={
+            "game_slug": DD2_ADAPTER.route_slug,
+        }),
     }]
     for key in _DD2_DATABASE_NAV_KEYS:
         section = section_map.get(key)
@@ -156,6 +173,31 @@ def _entity_url(entity, adapter=DD2_ADAPTER):
         "entity_type": entity["entity_type"],
         "route_key": entity["route_key"],
     })
+
+
+def _dd2_public_entity_route_map(release_id, stable_ids):
+    """Resolve extracted IDs to real public detail routes in one query."""
+    stable_ids = sorted({str(value) for value in stable_ids if value})
+    if not stable_ids:
+        return {}
+    params = {"release_id": release_id}
+    placeholders = []
+    for index, stable_id in enumerate(stable_ids):
+        key = f"linked_entity_{index}"
+        params[key] = stable_id
+        placeholders.append(f":{key}")
+    with get_db_session() as db:
+        rows = db.execute(text(f"""
+            SELECT stable_id, entity_type, route_key
+            FROM sl_wiki_entities
+            WHERE release_row_id=:release_id AND is_public=1
+              AND stable_id IN ({','.join(placeholders)})
+        """), params).mappings().all()
+    return {
+        row["stable_id"]: _entity_url(row, DD2_ADAPTER)
+        for row in rows
+        if row["entity_type"] not in _DD2_INTERNAL_SPATIAL_TYPES
+    }
 
 
 def _usable_icon_keys(game_id, icon_keys):
@@ -377,12 +419,13 @@ def _dd2_npc_relation_fact_ids(release):
     return {str(row) for row in rows}
 
 
-def _dd2_npc_page_has_public_facts(entity, relation_sections):
+def _dd2_npc_page_has_public_facts(entity, relation_sections, map_facts=None):
     """Keep NPC guides only when the authority supplies something useful."""
     return bool(
         _public_text(entity.get("description"))
         or entity.get("npc_schedules")
         or entity.get("npc_shops")
+        or map_facts
         or any(section.get("rows") for section in relation_sections)
     )
 
@@ -425,6 +468,27 @@ def _dd2_enrich_shop(shop, references):
         ).strip()
         if name_guid and row_guid == name_guid:
             locations.append(row)
+    if not locations:
+        operator_refs = set(payload.get("npc_refs") or [])
+        schedule_indexes = _dd2_schedule_location_indexes(references.values())
+        seen_locations = set()
+        for row in references.values():
+            if row.get("entity_type") != "npc_schedule":
+                continue
+            schedule_payload = row.get("payload") or {}
+            if schedule_payload.get("npc_ref") not in operator_refs:
+                continue
+            location = _dd2_schedule_location(
+                schedule_payload.get("schedule") or {}, schedule_indexes,
+            )
+            if not location or location.get("stable_id") in seen_locations:
+                continue
+            seen_locations.add(location.get("stable_id"))
+            locations.append(location)
+    shop["locations"] = [{
+        "label": _public_text(location.get("canonical_label")),
+        "url": _entity_url(location, DD2_ADAPTER),
+    } for location in locations if _public_text(location.get("canonical_label"))]
     if locations:
         location = locations[0]
         shop["shop_label"] = _public_text(location.get("canonical_label"))
@@ -434,6 +498,29 @@ def _dd2_enrich_shop(shop, references):
         shop["shop_label"] = f"{shop.get('label') or 'Merchant'}'s shop"
         shop["location_label"] = ""
         shop["location_url"] = ""
+    if not shop["locations"]:
+        seen_map_places = set()
+        for npc_ref in payload.get("npc_refs") or []:
+            npc = references.get(npc_ref) or {}
+            map_facts = _dd2_map_facts(npc, reveal_spoilers=False)
+            if not map_facts:
+                continue
+            for place in [
+                *(map_facts.get("locations") or []),
+                *(map_facts.get("regions") or []),
+            ]:
+                label = _public_text(place.get("canonical_label"))
+                key = label.casefold()
+                if not label or key in seen_map_places:
+                    continue
+                seen_map_places.add(key)
+                shop["locations"].append({
+                    "label": label,
+                    "url": place.get("url") or map_facts["map_url"],
+                })
+        if shop["locations"]:
+            shop["location_label"] = shop["locations"][0]["label"]
+            shop["location_url"] = shop["locations"][0]["url"]
 
     operators = []
     seen_operators = set()
@@ -458,6 +545,15 @@ def _dd2_enrich_shop(shop, references):
     return shop
 
 
+@lru_cache(maxsize=16)
+def _dd2_detail_reference_rows(release_row_id, reference_types):
+    """Cache sanitized lookup catalogs reused by every DD2 detail page."""
+    release, rows = _active_entity_rows(reference_types)
+    if not release or int(release.get("id") or 0) != int(release_row_id or 0):
+        return ()
+    return tuple(rows)
+
+
 def _dd2_enrich_detail_relationships(entity, relations):
     """Replace opaque reward/schedule identifiers with player-facing facts."""
     relevant = entity.get("entity_type") in {
@@ -470,9 +566,12 @@ def _dd2_enrich_detail_relationships(entity, relations):
         "quest", "item", "weapon", "armor", "ring", "location", "area",
         "merchant", "npc",
     ]
-    if entity.get("entity_type") == "location":
+    if entity.get("entity_type") in {"npc", "merchant", "location"}:
         reference_types.append("npc_schedule")
-    _release, reference_rows = _active_entity_rows(tuple(reference_types))
+    active = active_release(GAME_ID)
+    reference_rows = _dd2_detail_reference_rows(
+        (active or {}).get("id"), tuple(reference_types),
+    )
     references = {row["stable_id"]: row for row in reference_rows}
     schedule_location_indexes = _dd2_schedule_location_indexes(reference_rows)
 
@@ -621,8 +720,8 @@ def _dd2_enrich_detail_relationships(entity, relations):
         entity["location_shops"] = shops
 
 
-def _dd2_item_acquisition_routes(entity, relations):
-    """Turn acquisition records into concise directions for an item page."""
+def _dd2_item_acquisition_routes(entity, relations, *, map_facts=None):
+    """Turn acquisition records into concise, player-useful directions."""
     if entity.get("entity_type") not in {"item", "weapon", "armor", "ring"}:
         return []
     sources = [
@@ -641,13 +740,47 @@ def _dd2_item_acquisition_routes(entity, relations):
                 merchant_names[str(shop_id)] = merchant.get("canonical_label")
     routes = []
     seen = set()
+    enemy_names = set()
+    enemy_areas = set()
+    enemy_rates = set()
+    enemy_source_count = 0
+    world_areas = set()
     for source in sources:
+        payload = source.get("payload") or {}
+        edge = source.get("relation_payload") or {}
         method, method_label, detail = _dd2_acquisition_summary(
-            source.get("payload") or {},
-            source.get("relation_payload") or {},
+            payload,
+            edge,
             merchant_names,
         )
         if method == "other":
+            continue
+        if method == "enemy_drop":
+            enemy_source_count += 1
+            enemy = _public_text((payload.get("identity") or {}).get("display_name"))
+            if enemy:
+                enemy_names.add(enemy)
+            enemy_areas.update(
+                value for value in (
+                    _public_text(row.get("name"))
+                    for row in payload.get("player_facing_areas") or []
+                ) if value
+            )
+            rate = (edge.get("data") or {}).get("rate")
+            if isinstance(rate, (int, float)):
+                enemy_rates.add(float(rate))
+            continue
+        if method == "world_find":
+            # Exact R7 map placements are presented in the Treasure locations
+            # section. Acquisition records without a place name add no guidance.
+            if map_facts:
+                continue
+            world_areas.update(
+                value for value in (
+                    _public_text(row.get("name"))
+                    for row in payload.get("player_facing_areas") or []
+                ) if value
+            )
             continue
         key = (method, detail.casefold())
         if key in seen:
@@ -666,7 +799,44 @@ def _dd2_item_acquisition_routes(entity, relations):
             "details": [],
         })
         group["details"].append(route["detail"])
+    def compact(values, *, limit=6, remainder_label="locations"):
+        values = sorted(set(values), key=str.casefold)
+        if len(values) <= limit:
+            return ", ".join(values)
+        return (
+            f"{', '.join(values[:limit])}, and "
+            f"{len(values) - limit} more {remainder_label}"
+        )
+
     result = []
+    if enemy_source_count:
+        details = []
+        if enemy_names:
+            details.append(f"Dropped by {compact(enemy_names, remainder_label='enemies')}")
+        if enemy_areas:
+            details.append(
+                f"Known drop locations: {compact(enemy_areas)}"
+            )
+        if not details:
+            details.append("Dropped by enemies")
+        if enemy_rates:
+            low = min(enemy_rates)
+            high = max(enemy_rates)
+            rate_label = f"{low:g}%" if low == high else f"{low:g}–{high:g}%"
+            details.append(f"Recorded drop chance: {rate_label}, depending on encounter")
+        result.append({
+            "method": "enemy_drop",
+            "method_label": "Enemy drop",
+            "details": details,
+            "more_count": 0,
+        })
+    if world_areas:
+        result.append({
+            "method": "world_find",
+            "method_label": "World find",
+            "details": [f"Found in {compact(world_areas)}"],
+            "more_count": 0,
+        })
     for group in grouped.values():
         details = group["details"]
         result.append({
@@ -675,6 +845,373 @@ def _dd2_item_acquisition_routes(entity, relations):
             "more_count": max(0, len(details) - 4),
         })
     return result
+
+
+def _dd2_map_entity_ids(entity, fight=None):
+    """Return exact authority IDs that can own canonical map placements."""
+    payload = entity.get("payload") or {}
+    fight = fight or {}
+    values = {str(entity.get("stable_id") or "")}
+    selected_variant = str(
+        fight.get("selected_variant_id")
+        or payload.get("selected_variant_id")
+        or ""
+    )
+    if selected_variant:
+        values.add(selected_variant)
+    elif payload.get("combat_variants"):
+        values.update(
+            str(row.get("entity_id") or "")
+            for row in payload.get("combat_variants") or []
+        )
+    character_variant = str(payload.get("character_variant") or "")
+    if character_variant:
+        values.add(f"dd2:enemy_variant:{character_variant}")
+    values.update(
+        str(payload.get(key) or "")
+        for key in ("entity_id", "source_entity_id")
+    )
+    return sorted(value for value in values if value)
+
+
+@lru_cache(maxsize=2)
+def _dd2_map_encounter_index(*, reveal_spoilers=False):
+    """Map runtime enemy variants to their public enemy or boss guides."""
+    _release, rows = _active_entity_rows(("enemy", "boss"))
+    index = {}
+    # Families provide the normal enemy fallback. Boss variants then replace
+    # the same runtime ID so major encounters link to the boss guide.
+    for entity_type in ("enemy", "boss"):
+        for row in rows:
+            if row.get("entity_type") != entity_type:
+                continue
+            payload = row.get("payload") or {}
+            variant_ids = []
+            if entity_type == "enemy" and payload.get("combat_variants"):
+                variant_ids = [
+                    str(value.get("entity_id") or "")
+                    for value in payload.get("combat_variants") or []
+                ]
+            elif entity_type == "boss" and payload.get("character_variant"):
+                variant_ids = [
+                    f"dd2:enemy_variant:{payload['character_variant']}",
+                ]
+            label = _public_text(
+                row.get("canonical_label")
+                if reveal_spoilers or not row.get("spoiler_hidden")
+                else row.get("safe_label")
+            )
+            if not label:
+                continue
+            public_row = {
+                "label": label,
+                "entity_type": entity_type,
+                "url": _entity_url(row, DD2_ADAPTER),
+            }
+            for variant_id in variant_ids:
+                if variant_id:
+                    index[variant_id] = public_row
+    return index
+
+
+def _dd2_map_facts(entity, *, fight=None, reveal_spoilers=False):
+    """Project exact map backlinks into reusable player-facing location facts."""
+    if entity.get("entity_type") not in {
+        "item", "weapon", "armor", "ring", "npc", "enemy", "boss",
+    }:
+        return None
+    release = active_release(GAME_ID)
+    if not release or release.get("schema_version") != "7r7":
+        return None
+    entity_ids = _dd2_map_entity_ids(entity, fight)
+    if not entity_ids:
+        return None
+    params = {
+        "release_id": release["id"],
+        "reveal": 1 if reveal_spoilers else 0,
+        "unresolved_npc": _DD2_UNRESOLVED_MAP_NPC_ID,
+    }
+    placeholders = []
+    for index, stable_id in enumerate(entity_ids):
+        key = f"map_entity_{index}"
+        params[key] = stable_id
+        placeholders.append(f":{key}")
+    id_list = ",".join(placeholders)
+    is_item = entity.get("entity_type") in {"item", "weapon", "armor", "ring"}
+    match_sql = f"placement.entity_stable_id IN ({id_list})"
+    match_join = ""
+    if is_item:
+        match_join = """
+            JOIN sl_wiki_map_placement_refs matched_item_ref
+              ON matched_item_ref.release_row_id=placement.release_row_id
+             AND matched_item_ref.placement_stable_id=placement.stable_id
+             AND matched_item_ref.ref_type='item'
+        """
+        match_sql = f"matched_item_ref.ref_stable_id IN ({id_list})"
+    visibility_sql = """
+        placement.release_row_id=:release_id
+        AND placement.is_public=1
+        AND (:reveal=1 OR placement.spoiler_hidden=0)
+    """
+    with get_db_session() as db:
+        summary = db.execute(text(f"""
+            SELECT COUNT(DISTINCT placement.stable_id) AS placement_count
+            FROM sl_wiki_map_placements placement
+            {match_join}
+            WHERE {visibility_sql} AND {match_sql}
+        """), params).mappings().first()
+        map_point = db.execute(text(f"""
+            SELECT placement.pixel_x, placement.pixel_y,
+                   placement.content_scope, placement.entity_stable_id
+            FROM sl_wiki_map_placements placement
+            {match_join}
+            WHERE {visibility_sql} AND {match_sql}
+            ORDER BY placement.stable_id
+            LIMIT 1
+        """), params).mappings().first()
+        location_rows = db.execute(text(f"""
+            SELECT location.stable_id, location.canonical_label,
+                   location.route_key,
+                   COUNT(DISTINCT placement.stable_id) AS placement_count,
+                   MIN(placement.pixel_x) AS pixel_x,
+                   MIN(placement.pixel_y) AS pixel_y,
+                   MIN(placement.content_scope) AS content_scope
+            FROM sl_wiki_map_placements placement
+            {match_join}
+            JOIN sl_wiki_map_placement_refs location_ref
+              ON location_ref.release_row_id=placement.release_row_id
+             AND location_ref.placement_stable_id=placement.stable_id
+             AND location_ref.ref_type='location'
+            JOIN sl_wiki_entities location
+              ON location.release_row_id=placement.release_row_id
+             AND location.stable_id=location_ref.ref_stable_id
+             AND location.entity_type='location'
+             AND location.is_public=1
+            WHERE {visibility_sql} AND {match_sql}
+            GROUP BY location.stable_id, location.canonical_label,
+                     location.route_key
+            ORDER BY location.canonical_label
+        """), params).mappings().all()
+        region_rows = db.execute(text(f"""
+            SELECT region.stable_id, region.canonical_label,
+                   COUNT(DISTINCT placement.stable_id) AS placement_count,
+                   (
+                       SELECT location.route_key
+                       FROM sl_wiki_entities location
+                       WHERE location.release_row_id=region.release_row_id
+                         AND location.entity_type IN ('location', 'area')
+                         AND location.is_public=1
+                         AND LOWER(location.canonical_label)=LOWER(region.canonical_label)
+                       ORDER BY CASE WHEN location.entity_type='location' THEN 0 ELSE 1 END,
+                                location.stable_id
+                       LIMIT 1
+                   ) AS route_key,
+                   (
+                       SELECT location.entity_type
+                       FROM sl_wiki_entities location
+                       WHERE location.release_row_id=region.release_row_id
+                         AND location.entity_type IN ('location', 'area')
+                         AND location.is_public=1
+                         AND LOWER(location.canonical_label)=LOWER(region.canonical_label)
+                       ORDER BY CASE WHEN location.entity_type='location' THEN 0 ELSE 1 END,
+                                location.stable_id
+                       LIMIT 1
+                   ) AS route_entity_type
+            FROM sl_wiki_map_placements placement
+            {match_join}
+            JOIN sl_wiki_map_placement_refs region_ref
+              ON region_ref.release_row_id=placement.release_row_id
+             AND region_ref.placement_stable_id=placement.stable_id
+             AND region_ref.ref_type='region'
+            JOIN sl_wiki_map_regions region
+              ON region.release_row_id=placement.release_row_id
+             AND region.stable_id=region_ref.ref_stable_id
+             AND region.is_public=1
+            WHERE {visibility_sql} AND {match_sql}
+            GROUP BY region.stable_id, region.canonical_label
+            ORDER BY region.canonical_label
+        """), params).mappings().all()
+    placement_count = int((summary or {}).get("placement_count") or 0)
+    if not placement_count:
+        return None
+    locations = [{
+        **dict(row),
+        "url": _entity_url({
+            "entity_type": "location", "route_key": row["route_key"],
+        }, DD2_ADAPTER),
+    } for row in location_rows]
+    regions = [{
+        **dict(row),
+        "url": _entity_url({
+            "entity_type": row["route_entity_type"],
+            "route_key": row["route_key"],
+        }, DD2_ADAPTER) if row.get("route_key") else "",
+    } for row in region_rows]
+    layer = (
+        "dlc_2593290"
+        if "dlc_2593290" in str((map_point or {}).get("content_scope") or "")
+        else "base"
+    )
+    filter_entity_id = (
+        str(entity.get("stable_id") or "")
+        if is_item else str((map_point or {}).get("entity_stable_id") or "")
+    )
+    map_url = _dd2_map_url(
+        layer_scope=layer,
+        anchor=dict(map_point) if map_point else None,
+        entity_id=filter_entity_id,
+    )
+    return {
+        "placement_count": placement_count,
+        "locations": locations,
+        "regions": regions,
+        "map_url": map_url,
+    }
+
+
+def _dd2_attach_map_listing_facts(rows, entity_type, *, reveal_spoilers=False):
+    """Attach one bounded map summary to each already-paginated catalog row."""
+    if entity_type not in {
+        "location", "item", "weapon", "armor", "ring", "npc", "enemy", "boss",
+    } or not rows:
+        return rows
+    release = active_release(GAME_ID)
+    if not release or release.get("schema_version") != "7r7":
+        return rows
+    owner_rows = {}
+    aliases = {}
+    for row in rows:
+        owner = str(row.get("stable_id") or "")
+        if not owner:
+            continue
+        owner_rows[owner] = row
+        if entity_type == "location":
+            aliases.setdefault(owner, set()).add(owner)
+        else:
+            for alias in _dd2_map_entity_ids(row, row.get("enemy_page")):
+                aliases.setdefault(alias, set()).add(owner)
+    if not aliases:
+        return rows
+    params = {
+        "release_id": release["id"],
+        "reveal": 1 if reveal_spoilers else 0,
+        "unresolved_npc": _DD2_UNRESOLVED_MAP_NPC_ID,
+    }
+    placeholders = []
+    for index, alias in enumerate(aliases):
+        key = f"listing_map_{index}"
+        params[key] = alias
+        placeholders.append(f":{key}")
+    values_sql = ",".join(placeholders)
+    visibility_sql = """
+        placement.release_row_id=:release_id
+        AND placement.is_public=1
+        AND (:reveal=1 OR placement.spoiler_hidden=0)
+    """
+    if entity_type == "location":
+        owner_sql = "location_ref.ref_stable_id"
+        joins = """
+            JOIN sl_wiki_map_placement_refs location_ref
+              ON location_ref.release_row_id=placement.release_row_id
+             AND location_ref.placement_stable_id=placement.stable_id
+             AND location_ref.ref_type='location'
+        """
+        match_sql = f"location_ref.ref_stable_id IN ({values_sql})"
+    elif entity_type in {"item", "weapon", "armor", "ring"}:
+        owner_sql = "item_ref.ref_stable_id"
+        joins = """
+            JOIN sl_wiki_map_placement_refs item_ref
+              ON item_ref.release_row_id=placement.release_row_id
+             AND item_ref.placement_stable_id=placement.stable_id
+             AND item_ref.ref_type='item'
+        """
+        match_sql = f"item_ref.ref_stable_id IN ({values_sql})"
+    else:
+        owner_sql = "placement.entity_stable_id"
+        joins = ""
+        match_sql = f"placement.entity_stable_id IN ({values_sql})"
+    with get_db_session() as db:
+        facts = db.execute(text(f"""
+            SELECT {owner_sql} AS owner_id,
+                   COUNT(DISTINCT placement.stable_id) AS placement_count,
+                   COUNT(DISTINCT CASE WHEN placement.placement_kind='enemy'
+                         THEN placement.stable_id END) AS enemy_count,
+                   COUNT(DISTINCT CASE WHEN placement.placement_kind='npc'
+                         AND placement.entity_stable_id<>:unresolved_npc
+                         THEN placement.stable_id END) AS npc_count,
+                   COUNT(DISTINCT CASE WHEN placement.has_loot=1
+                         THEN placement.stable_id END) AS loot_count,
+                   MIN(location.canonical_label) AS first_location
+            FROM sl_wiki_map_placements placement
+            {joins}
+            LEFT JOIN sl_wiki_map_placement_refs listed_location_ref
+              ON listed_location_ref.release_row_id=placement.release_row_id
+             AND listed_location_ref.placement_stable_id=placement.stable_id
+             AND listed_location_ref.ref_type='location'
+            LEFT JOIN sl_wiki_entities location
+              ON location.release_row_id=placement.release_row_id
+             AND location.stable_id=listed_location_ref.ref_stable_id
+             AND location.entity_type='location'
+             AND location.is_public=1
+            WHERE {visibility_sql} AND {match_sql}
+            GROUP BY {owner_sql}
+        """), params).mappings().all()
+    combined = {}
+    for fact in facts:
+        for owner in aliases.get(str(fact["owner_id"]), ()):
+            current = combined.setdefault(owner, {
+                "placement_count": 0, "enemy_count": 0,
+                "npc_count": 0, "loot_count": 0,
+                "first_location": "",
+            })
+            for key in ("placement_count", "enemy_count", "npc_count", "loot_count"):
+                current[key] += int(fact.get(key) or 0)
+            location = _public_text(fact.get("first_location"))
+            if location and (
+                not current["first_location"]
+                or location.casefold() < current["first_location"].casefold()
+            ):
+                current["first_location"] = location
+    for owner, fact in combined.items():
+        row = owner_rows[owner]
+        row["map_listing"] = fact
+        if entity_type == "location":
+            parts = []
+            if fact["enemy_count"]:
+                parts.append(
+                    f"{fact['enemy_count']:,} enem"
+                    f"{'y' if fact['enemy_count'] == 1 else 'ies'}"
+                )
+            if fact["npc_count"]:
+                parts.append(
+                    f"{fact['npc_count']:,} NPC"
+                    f"{'' if fact['npc_count'] == 1 else 's'}"
+                )
+            if fact["loot_count"]:
+                parts.append(
+                    f"{fact['loot_count']:,} treasure location"
+                    f"{'' if fact['loot_count'] == 1 else 's'}"
+                )
+            if parts:
+                row["description"] = " · ".join(parts) + "."
+        elif entity_type in {"enemy", "boss"}:
+            if fact["first_location"]:
+                enemy_page = dict(row.get("enemy_page") or {})
+                locations = list(enemy_page.get("locations") or [])
+                locations = [
+                    fact["first_location"],
+                    *(value for value in locations
+                      if str(value).casefold() != fact["first_location"].casefold()),
+                ]
+                enemy_page["locations"] = locations
+                row["enemy_page"] = enemy_page
+        elif fact["first_location"]:
+            existing = str(row.get("description") or "").strip()
+            row["description"] = (
+                f"Found at {fact['first_location']}."
+                + (f" {existing}" if existing else "")
+            )
+    return rows
 
 
 def _dd2_location_acquisition_loot(release, source_rows, location_key):
@@ -721,8 +1258,8 @@ def _dd2_location_acquisition_loot(release, source_rows, location_key):
         kind = str(source.get("kind") or "")
         identity = source.get("identity") or {}
         source_name = _public_text(identity.get("display_name"))
-        method = "World find"
-        detail = "Found while exploring this location."
+        method = "World pickup"
+        detail = "World pickup recorded in this area."
         if kind.startswith("enemy_drop"):
             method = "Enemy drop"
             detail = f"Dropped by {source_name}" if source_name else "Enemy drop in this area"
@@ -748,9 +1285,20 @@ def _dd2_location_acquisition_loot(release, source_rows, location_key):
     return sorted(loot.values(), key=lambda row: row["name"].casefold())
 
 
-def _dd2_location_page(entity, *, reveal_spoilers=False):
+@lru_cache(maxsize=4)
+def _dd2_location_authority_rows(release_row_id):
+    """Cache immutable extracted location-source rows for one active release."""
+    release, rows = _active_entity_rows((
+        "map_marker", "enemy", "boss", "acquisition_source", "location",
+    ))
+    if not release or int(release.get("id") or 0) != int(release_row_id or 0):
+        return release, ()
+    return release, tuple(rows)
+
+
+def _dd2_legacy_location_page(entity, *, reveal_spoilers=False):
     """Build a player-facing location guide from existing DD2 relationships."""
-    if entity.get("entity_type") != "location":
+    if entity.get("entity_type") not in {"location", "area"}:
         return None
 
     payload = entity.get("payload") or {}
@@ -760,9 +1308,10 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
     display_local_area_id = (payload.get("game_ids") or {}).get(
         "display_local_area_id"
     )
-    release, rows = _active_entity_rows((
-        "map_marker", "enemy", "boss", "acquisition_source", "location",
-    ))
+    active = active_release(GAME_ID)
+    release, rows = _dd2_location_authority_rows(
+        (active or {}).get("id"),
+    )
     marker_rows = []
     encounter_rows = []
     acquisition_rows = []
@@ -975,6 +1524,473 @@ def _dd2_location_page(entity, *, reveal_spoilers=False):
         "monster_total": len(monsters),
         "bosses": bosses[:8],
         "more_bosses": bosses[8:],
+        "boss_total": len(bosses),
+        "loot": loot[:12],
+        "more_loot": loot[12:],
+        "loot_total": len(loot),
+        "encounters_protected": False,
+    }
+
+
+_DD2_DEFAULT_MAP_KINDS = ("enemy", "npc", "loot", "poi")
+
+
+def _dd2_map_url(
+    *, layer_scope="base", anchor=None, zoom=4, region_ids=(),
+    location_id="", entity_id="", marker_id="",
+    kinds=_DD2_DEFAULT_MAP_KINDS,
+):
+    """Build one canonical, safely encoded DD2 map deep link."""
+    if layer_scope not in {"base", "dlc_2593290"}:
+        layer_scope = "base"
+    params = {"layer": layer_scope}
+    if anchor:
+        try:
+            pixel_x = float(anchor.get("pixel_x"))
+            pixel_y = float(anchor.get("pixel_y"))
+            zoom_value = float(zoom)
+        except (AttributeError, TypeError, ValueError):
+            pixel_x = pixel_y = zoom_value = math.nan
+        if (
+            math.isfinite(pixel_x) and 0 <= pixel_x <= 8192
+            and math.isfinite(pixel_y) and 0 <= pixel_y <= 8192
+        ):
+            if not math.isfinite(zoom_value):
+                zoom_value = 4
+            params.update({
+                "x": f"{pixel_x:.3f}",
+                "y": f"{pixel_y:.3f}",
+                "zoom": f"{min(8, max(.5, zoom_value)):g}",
+            })
+    clean_ids = [
+        str(value)[:191] for value in region_ids
+        if re.fullmatch(r"[A-Za-z0-9:_-]{1,191}", str(value))
+    ][:20]
+    if clean_ids:
+        params["region"] = ",".join(clean_ids)
+    for key, value in (("location", location_id), ("entity_id", entity_id)):
+        if clean_ids or any(name in params for name in ("location", "entity_id")):
+            break
+        value = str(value or "")[:191]
+        if re.fullmatch(r"[A-Za-z0-9:_-]{1,191}", value):
+            params[key] = value
+    clean_marker_id = str(marker_id or "")[:191]
+    if re.fullmatch(r"[A-Za-z0-9:_-]{1,191}", clean_marker_id):
+        params["marker_id"] = clean_marker_id
+    clean_kinds = [
+        str(value) for value in kinds
+        if str(value) in {*_DD2_DEFAULT_MAP_KINDS, "__none__"}
+    ][:20]
+    params["kinds"] = ",".join(clean_kinds) if clean_kinds else "__none__"
+    map_path = reverse(
+        "questlog_web_wiki_map", kwargs={"game_slug": DD2_ADAPTER.route_slug},
+    )
+    return f"{map_path}?{urlencode(params)}"
+
+
+def _dd2_location_page(entity, *, reveal_spoilers=False):
+    """Build a location page only from the active R7 location/map authority."""
+    if entity.get("entity_type") not in {"location", "area"}:
+        return None
+    release = active_release(GAME_ID)
+    if not release or release.get("schema_version") != "7r7":
+        return None
+    catalog_facts = _dd2_legacy_location_page(
+        entity, reveal_spoilers=reveal_spoilers,
+    ) or {}
+
+    location_label = str(entity.get("label") or "").strip().casefold()
+    canonical_anchors = []
+    for marker in catalog_facts.get("markers") or []:
+        marker_payload = marker.get("payload") or {}
+        marker_pixel = marker_payload.get("full_map_pixel") or {}
+        if marker_payload.get("full_map_projection_status") != "inside":
+            continue
+        try:
+            pixel_x = float(marker_pixel["x"])
+            pixel_y = float(marker_pixel["y"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        canonical_anchors.append((
+            str(marker.get("label") or "").strip().casefold()
+            != location_label,
+            str(marker.get("stable_id") or ""),
+            {"pixel_x": pixel_x, "pixel_y": pixel_y},
+        ))
+    canonical_anchors.sort(key=lambda row: (row[0], row[1]))
+    canonical_anchor = canonical_anchors[0][2] if canonical_anchors else None
+    canonical_marker_id = canonical_anchors[0][1] if canonical_anchors else ""
+
+    stable_id = str(entity.get("stable_id") or "")
+    payload = entity.get("payload") or {}
+    map_payload = payload.get("map") or {}
+    content_scope = str(entity.get("content_scope") or "base")
+    layer_scope = "dlc_2593290" if "dlc_2593290" in content_scope else "base"
+    params = {
+        "release_id": release["id"],
+        "location_id": stable_id,
+        "location_name": str(entity.get("label") or "")[:255],
+        "layer_scope": layer_scope,
+        "unresolved_npc": _DD2_UNRESOLVED_MAP_NPC_ID,
+        "reveal": 1 if reveal_spoilers else 0,
+    }
+    with get_db_session() as db:
+        local_layer_rows = db.execute(text("""
+            SELECT stable_id, floor_number, content_scope, payload_json
+            FROM sl_wiki_map_local_layers
+            WHERE release_row_id=:release_id
+              AND location_stable_id=:location_id
+            ORDER BY floor_number, stable_id
+        """), params).mappings().all()
+        placement_rows = db.execute(text("""
+            SELECT placement.stable_id, placement.entity_stable_id,
+                   placement.placement_kind, placement.content_scope,
+                   placement.pixel_x, placement.pixel_y,
+                   placement.world_x, placement.world_y, placement.world_z,
+                   placement.primary_region_id, placement.has_loot,
+                   placement.payload_json, entity.canonical_label,
+                   entity.safe_label, entity.route_key, entity.entity_type,
+                   entity.is_public AS entity_is_public,
+                   entity.spoiler_hidden AS entity_spoiler_hidden
+            FROM sl_wiki_map_placement_refs map_ref
+            JOIN sl_wiki_map_placements placement
+              ON placement.release_row_id=map_ref.release_row_id
+             AND placement.stable_id=map_ref.placement_stable_id
+            LEFT JOIN sl_wiki_entities entity
+              ON entity.release_row_id=placement.release_row_id
+             AND entity.stable_id=placement.entity_stable_id
+            WHERE map_ref.release_row_id=:release_id
+              AND map_ref.ref_type IN ('location', 'region')
+              AND map_ref.ref_stable_id=:location_id
+              AND placement.is_public=1
+              AND (:reveal=1 OR placement.spoiler_hidden=0)
+              AND NOT (
+                  placement.placement_kind='npc'
+                  AND placement.entity_stable_id=:unresolved_npc
+                  AND placement.has_loot=0
+              )
+            ORDER BY placement.stable_id
+            LIMIT 2000
+        """), params).mappings().all()
+        location_filter_exists = bool(db.execute(text("""
+            SELECT 1
+            FROM sl_wiki_map_placement_refs map_ref
+            JOIN sl_wiki_map_placements placement
+              ON placement.release_row_id=map_ref.release_row_id
+             AND placement.stable_id=map_ref.placement_stable_id
+            WHERE map_ref.release_row_id=:release_id
+              AND map_ref.ref_type='location'
+              AND map_ref.ref_stable_id=:location_id
+              AND placement.is_public=1
+            LIMIT 1
+        """), params).first())
+        named_region_rows = db.execute(text("""
+            SELECT stable_id
+            FROM sl_wiki_map_regions
+            WHERE release_row_id=:release_id
+              AND is_public=1
+              AND content_scope IN (
+                  :layer_scope, 'shared_base_and_dlc_2593290'
+              )
+              AND (
+                  stable_id=:location_id
+                  OR LOWER(canonical_label)=LOWER(:location_name)
+              )
+            ORDER BY stable_id
+            LIMIT 20
+        """), params).mappings().all()
+        map_region_ids = [str(row["stable_id"]) for row in named_region_rows]
+        region_anchor = None
+        if map_region_ids:
+            region_params = {"release_id": release["id"]}
+            region_placeholders = []
+            for index, region_id in enumerate(map_region_ids):
+                key = f"map_region_{index}"
+                region_params[key] = region_id
+                region_placeholders.append(f":{key}")
+            region_anchor = db.execute(text(f"""
+                SELECT AVG(placement.pixel_x) AS pixel_x,
+                       AVG(placement.pixel_y) AS pixel_y
+                FROM sl_wiki_map_placement_refs map_ref
+                JOIN sl_wiki_map_placements placement
+                  ON placement.release_row_id=map_ref.release_row_id
+                 AND placement.stable_id=map_ref.placement_stable_id
+                WHERE map_ref.release_row_id=:release_id
+                  AND map_ref.ref_type='region'
+                  AND map_ref.ref_stable_id IN (
+                      {','.join(region_placeholders)}
+                  )
+                  AND placement.is_public=1
+            """), region_params).mappings().first()
+
+        region_ids = sorted({
+            str(row["primary_region_id"])
+            for row in placement_rows if row["primary_region_id"]
+        })
+        regions = []
+        if region_ids:
+            region_params = {"release_id": release["id"]}
+            region_keys = []
+            for index, region_id in enumerate(region_ids):
+                key = f"region_{index}"
+                region_params[key] = region_id
+                region_keys.append(f":{key}")
+            regions = [dict(row) for row in db.execute(text(f"""
+                SELECT region.stable_id, region.canonical_label,
+                       region.content_scope,
+                       (
+                           SELECT target.route_key
+                           FROM sl_wiki_entities target
+                           WHERE target.release_row_id=region.release_row_id
+                             AND target.entity_type IN ('location', 'area')
+                             AND target.is_public=1
+                             AND LOWER(target.canonical_label)=LOWER(region.canonical_label)
+                           ORDER BY CASE WHEN target.entity_type='location' THEN 0 ELSE 1 END,
+                                    target.stable_id
+                           LIMIT 1
+                       ) AS route_key,
+                       (
+                           SELECT target.entity_type
+                           FROM sl_wiki_entities target
+                           WHERE target.release_row_id=region.release_row_id
+                             AND target.entity_type IN ('location', 'area')
+                             AND target.is_public=1
+                             AND LOWER(target.canonical_label)=LOWER(region.canonical_label)
+                           ORDER BY CASE WHEN target.entity_type='location' THEN 0 ELSE 1 END,
+                                    target.stable_id
+                           LIMIT 1
+                       ) AS route_entity_type
+                FROM sl_wiki_map_regions region
+                WHERE region.release_row_id=:release_id
+                  AND region.is_public=1
+                  AND region.stable_id IN ({','.join(region_keys)})
+                ORDER BY region.canonical_label
+            """), region_params).mappings().all()]
+            for region in regions:
+                region["url"] = _entity_url({
+                    "entity_type": region["route_entity_type"],
+                    "route_key": region["route_key"],
+                }, DD2_ADAPTER) if region.get("route_key") else ""
+
+    local_layers = []
+    for source in local_layer_rows:
+        row = dict(source)
+        try:
+            layer_payload = json.loads(row.pop("payload_json") or "{}")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            layer_payload = {}
+        raster = layer_payload.get("raster") or {}
+        local_layers.append({
+            **row,
+            "label": f"Floor {row['floor_number']}",
+            "width": raster.get("width"),
+            "height": raster.get("height"),
+        })
+
+    markers = []
+    for index, point in enumerate(map_payload.get("world_points") or [], 1):
+        world = point.get("world") or {}
+        pixel = point.get("full_map_pixel") or {}
+        coordinates = [
+            f"{axis.upper()} {world[axis]:,.1f}"
+            for axis in ("x", "y", "z")
+            if isinstance(world.get(axis), (int, float))
+        ]
+        markers.append({
+            "label": "Main entrance" if point.get("main_entrance") else f"Map point {index}",
+            "coordinates": ", ".join(coordinates),
+            "pixel_x": pixel.get("x"),
+            "pixel_y": pixel.get("y"),
+        })
+
+    entity_rows = {}
+    placement_records = []
+    treasure_rows = []
+    encounter_index = _dd2_map_encounter_index(
+        reveal_spoilers=reveal_spoilers,
+    )
+    for source in placement_rows:
+        row = dict(source)
+        try:
+            placement_payload = json.loads(row.pop("payload_json") or "{}")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            placement_payload = {}
+        identity = placement_payload.get("identity") or {}
+        identity_name = _public_text((identity.get("name") or {}).get("en"))
+        mapped_encounter = encounter_index.get(
+            str(row.get("entity_stable_id") or ""),
+        )
+        entity_label = (
+            mapped_encounter.get("label") if mapped_encounter else
+            row.get("safe_label")
+            if row.get("entity_spoiler_hidden") and not reveal_spoilers
+            else row.get("canonical_label")
+        )
+        label = _public_text(entity_label) or identity_name
+        record = {**row, "label": label, "payload": placement_payload}
+        placement_records.append(record)
+        if (
+            label and row.get("placement_kind") in {"enemy", "npc"}
+            and row.get("entity_stable_id") != _DD2_UNRESOLVED_MAP_NPC_ID
+        ):
+            display_kind = (
+                mapped_encounter.get("entity_type")
+                if mapped_encounter else row["placement_kind"]
+            )
+            key = (display_kind, label.casefold())
+            entry = entity_rows.setdefault(key, {
+                "label": label,
+                "placement_count": 0,
+                "url": mapped_encounter.get("url") if mapped_encounter else _entity_url({
+                    "route_key": row.get("route_key"),
+                    "entity_type": row.get("entity_type"),
+                }, DD2_ADAPTER) if row.get("entity_is_public") else "",
+            })
+            entry["placement_count"] += 1
+        treasure = placement_payload.get("treasure") or {}
+        for reward in treasure.get("rewards") or []:
+            if reward.get("publication_status") != "published":
+                continue
+            name = _public_text(
+                reward.get("name") or (reward.get("display") or {}).get("label")
+            )
+            if name:
+                treasure_rows.append({
+                    "item_ref": str(reward.get("item_ref") or ""),
+                    "name": name,
+                    "quantity": _safe_int(reward.get("quantity"), 1, 1, 999999),
+                    "method": "Treasure",
+                    "detail": "Found at this location.",
+                    "rate": None,
+                    "url": "",
+                })
+
+    treasure_refs = {
+        row["item_ref"] for row in treasure_rows if row.get("item_ref")
+    }
+    if treasure_refs:
+        _item_release, item_rows = _active_entity_rows((
+            "item", "weapon", "armor", "ring",
+        ))
+        item_urls = {
+            row["stable_id"]: _entity_url(row, DD2_ADAPTER)
+            for row in item_rows
+            if row.get("stable_id") in treasure_refs and row.get("is_public")
+        }
+        for row in treasure_rows:
+            row["url"] = item_urls.get(row.get("item_ref"), "")
+
+    monsters = sorted(
+        (row for (kind, _name), row in entity_rows.items() if kind == "enemy"),
+        key=lambda row: row["label"].casefold(),
+    )
+    bosses = sorted(
+        (row for (kind, _name), row in entity_rows.items() if kind == "boss"),
+        key=lambda row: row["label"].casefold(),
+    )
+    npcs = sorted(
+        (row for (kind, _name), row in entity_rows.items() if kind == "npc"),
+        key=lambda row: row["label"].casefold(),
+    )
+    loot_by_name = {}
+    for row in treasure_rows:
+        existing = loot_by_name.setdefault(row["name"].casefold(), row)
+        if existing is not row:
+            existing["quantity"] += row["quantity"]
+    loot = sorted(loot_by_name.values(), key=lambda row: row["name"].casefold())
+
+    def merge_unique(primary, secondary, key):
+        merged = []
+        seen = set()
+        for row in [*primary, *secondary]:
+            identity = key(row)
+            if not identity or identity in seen:
+                continue
+            seen.add(identity)
+            merged.append(row)
+        return merged
+
+    monsters = merge_unique(
+        monsters,
+        [
+            *(catalog_facts.get("monsters") or []),
+            *(catalog_facts.get("more_monsters") or []),
+        ],
+        lambda row: str(row.get("label") or "").casefold(),
+    )
+    bosses = merge_unique(
+        bosses,
+        [
+            *(catalog_facts.get("bosses") or []),
+            *(catalog_facts.get("more_bosses") or []),
+        ],
+        lambda row: str(row.get("label") or "").casefold(),
+    )
+    loot = merge_unique(
+        loot,
+        [
+            *(catalog_facts.get("loot") or []),
+            *(catalog_facts.get("more_loot") or []),
+        ],
+        lambda row: (
+            str(row.get("name") or "").casefold(),
+            str(row.get("method") or "").casefold(),
+            str(row.get("detail") or "").casefold(),
+        ),
+    )
+
+    anchor = canonical_anchor or next((
+        marker for marker in markers
+        if isinstance(marker.get("pixel_x"), (int, float))
+        and isinstance(marker.get("pixel_y"), (int, float))
+    ), None)
+    if anchor is None and placement_records:
+        anchor = {
+            "pixel_x": placement_records[0].get("pixel_x"),
+            "pixel_y": placement_records[0].get("pixel_y"),
+        }
+    if not anchor and region_anchor:
+        anchor = dict(region_anchor)
+    map_url = _dd2_map_url(
+        layer_scope=layer_scope,
+        anchor=anchor,
+        location_id=stable_id if location_filter_exists else "",
+        region_ids=map_region_ids if not location_filter_exists else (),
+        marker_id=canonical_marker_id,
+    )
+
+    location_name = str(entity.get("label") or "This location")
+    description = ""
+    if markers or placement_records or local_layers:
+        description = f"{location_name} is marked on the world map."
+    elif catalog_facts.get("description"):
+        description = catalog_facts["description"]
+    return {
+        "location_type": (
+            "Dungeon" if payload.get("is_dungeon")
+            else "Region" if payload.get("entity_type") == "region"
+            else "Location"
+        ),
+        "description": description,
+        "authority_label": "Location",
+        "map_url": map_url,
+        "map_scope_label": _DD2_MAP_LAYER_LABELS[layer_scope],
+        "markers": markers,
+        "local_layers": local_layers,
+        "regions": regions,
+        "placement_total": len(placement_records),
+        "shops": [],
+        "nearby": [],
+        "discoveries": [],
+        "travel_notes": [],
+        "monsters": monsters[:12],
+        "more_monsters": monsters[12:],
+        "monster_total": len(monsters),
+        "npcs": npcs[:12],
+        "more_npcs": npcs[12:],
+        "npc_total": len(npcs),
+        "bosses": bosses[:12],
+        "more_bosses": bosses[12:],
         "boss_total": len(bosses),
         "loot": loot[:12],
         "more_loot": loot[12:],
@@ -1208,10 +2224,13 @@ def game_wiki_home(request, game_slug):
                 "game_slug": game_slug, "entity_type": "acquisition_source",
             },
         ),
-        "map_url": reverse(
-            "questlog_web_wiki_entity_index", kwargs={
-                "game_slug": game_slug, "entity_type": "location",
-            },
+        "map_url": (
+            reverse("questlog_web_wiki_map", kwargs={"game_slug": game_slug})
+            if adapter.game_id == GAME_ID else reverse(
+                "questlog_web_wiki_entity_index", kwargs={
+                    "game_slug": game_slug, "entity_type": "location",
+                },
+            )
         ),
         "journeys_url": f"{reverse('questlog_web_sl_runs')}?game={adapter.game_id}",
         "lfg_url": (
@@ -1308,6 +2327,1616 @@ def game_wiki_home(request, game_slug):
         )
         return render(request, "questlog_web/dd2_database_overview.html", context)
     return render(request, "questlog_web/game_wiki_home.html", context)
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+@require_GET
+def game_wiki_map(request, game_slug):
+    adapter = wiki_adapter_for_slug(game_slug)
+    if not adapter or adapter.game_id != GAME_ID:
+        raise Http404("Interactive map not found")
+    release = active_release(GAME_ID)
+    map_release = release if release and release.get("schema_version") == "7r7" else None
+    context = {
+        "web_user": request.web_user,
+        "active_page": "soulslike_database",
+        "wiki_adapter": adapter,
+        "wiki_theme": THEME_TOKENS,
+        "wiki_release": map_release,
+        "map_metadata_url": reverse("api_dd2_map_metadata"),
+        "map_placements_url": reverse("api_dd2_map_placements"),
+        "map_focus_url": reverse("api_dd2_map_focus"),
+        "database_home_url": reverse("questlog_web_database_dragons_dogma_2"),
+        **_dd2_database_shell_context(active="map"),
+    }
+    return render(request, "questlog_web/game_wiki_map.html", context)
+
+
+def _map_float(request, key):
+    try:
+        value = float(request.GET.get(key, ""))
+    except (TypeError, ValueError):
+        raise ValueError(f"{key} must be a number")
+    if not math.isfinite(value) or not 0 <= value <= 8192:
+        raise ValueError(f"{key} must be between 0 and 8192")
+    return value
+
+
+def _dd2_public_map_kind(row):
+    """Translate authority container records into player-facing map types."""
+    if (
+        row.get("placement_kind") == "npc"
+        and row.get("entity_stable_id") == _DD2_UNRESOLVED_MAP_NPC_ID
+        and bool(row.get("has_loot"))
+    ):
+        return "loot"
+    return row.get("placement_kind") or "other"
+
+
+def _dd2_spatial_entity_map_url(entity, game_slug):
+    """Link exact map-object and region records back to their map position."""
+    if entity.get("entity_type") not in {"map_marker", "area"}:
+        return ""
+    payload = entity.get("payload") or {}
+    pixel = payload.get("full_map_pixel") or {}
+    try:
+        pixel_x, pixel_y = float(pixel["x"]), float(pixel["y"])
+    except (KeyError, TypeError, ValueError):
+        pixel_x = pixel_y = None
+    layer = (
+        "dlc_2593290"
+        if "dlc_2593290" in str(entity.get("content_scope") or "")
+        else "base"
+    )
+    return _dd2_map_url(
+        layer_scope=layer,
+        anchor=(
+            {"pixel_x": pixel_x, "pixel_y": pixel_y}
+            if pixel_x is not None and pixel_y is not None else None
+        ),
+        region_ids=(
+            (entity.get("stable_id"),)
+            if entity.get("entity_type") == "area" else ()
+        ),
+    )
+
+
+@ratelimit(key="ip", rate="180/m", block=True)
+@require_GET
+def api_dd2_map_metadata(request):
+    release = active_release(GAME_ID)
+    if not release or release.get("schema_version") != "7r7":
+        return JsonResponse({"error": "Dragon's Dogma 2 map unavailable."}, status=503)
+    try:
+        with get_db_session() as db:
+            layers = db.execute(text("""
+            SELECT layer.layer_id, layer.content_scope, layer.asset_stable_id,
+                   layer.width, layer.height,
+                   optimized.stable_id AS optimized_asset_stable_id,
+                   preview.stable_id AS preview_asset_stable_id
+            FROM sl_wiki_map_layers layer
+            LEFT JOIN sl_wiki_assets optimized
+              ON optimized.release_row_id=layer.release_row_id
+             AND optimized.stable_id=CONCAT(
+                 'dd2:map_asset:', layer.content_scope, :optimized_suffix
+             ) AND optimized.is_usable=1
+            LEFT JOIN sl_wiki_assets preview
+              ON preview.release_row_id=layer.release_row_id
+             AND preview.stable_id=CONCAT(
+                 'dd2:map_asset:', layer.content_scope, :preview_suffix
+             ) AND preview.is_usable=1
+            WHERE layer.release_row_id=:release_id
+            ORDER BY layer.content_scope
+        """), {
+            "release_id": release["id"], "optimized_suffix": ":webp",
+            "preview_suffix": ":thumbnail",
+        }).mappings().all()
+            regions = db.execute(text("""
+            SELECT stable_id, canonical_label, content_scope
+            FROM sl_wiki_map_regions
+            WHERE release_row_id=:release_id AND is_public=1
+            ORDER BY canonical_label
+        """), {"release_id": release["id"]}).mappings().all()
+            point_rows = db.execute(text("""
+            SELECT stable_id, canonical_label, entity_type, route_key,
+                   payload_json
+            FROM sl_wiki_entities
+            WHERE release_row_id=:release_id AND entity_type='map_marker'
+              AND is_public=1
+            ORDER BY canonical_label, stable_id
+        """), {"release_id": release["id"]}).mappings().all()
+            region_centers = db.execute(text("""
+            SELECT region.stable_id, region.canonical_label,
+                   region.content_scope,
+                   COUNT(DISTINCT placement.stable_id) AS placement_count,
+                   AVG(placement.pixel_x) AS pixel_x,
+                   AVG(placement.pixel_y) AS pixel_y
+            FROM sl_wiki_map_regions region
+            JOIN sl_wiki_map_placement_refs map_ref
+              ON map_ref.release_row_id=region.release_row_id
+             AND map_ref.ref_type='region'
+             AND map_ref.ref_stable_id=region.stable_id
+            JOIN sl_wiki_map_placements placement
+              ON placement.release_row_id=map_ref.release_row_id
+             AND placement.stable_id=map_ref.placement_stable_id
+             AND placement.is_public=1
+            WHERE region.release_row_id=:release_id
+              AND region.is_public=1
+              AND region.content_scope='dlc_2593290'
+            GROUP BY region.stable_id, region.canonical_label,
+                     region.content_scope
+            ORDER BY region.canonical_label
+        """), {"release_id": release["id"]}).mappings().all()
+            kinds = db.execute(text("""
+            SELECT placement_kind, COUNT(*) AS marker_count
+            FROM sl_wiki_map_placements
+            WHERE release_row_id=:release_id AND is_public=1
+              AND (placement_kind<>'npc' OR has_loot=1 OR EXISTS (
+                  SELECT 1 FROM sl_wiki_entities public_npc
+                  WHERE public_npc.release_row_id=sl_wiki_map_placements.release_row_id
+                    AND public_npc.stable_id=sl_wiki_map_placements.entity_stable_id
+                    AND public_npc.entity_type='npc'
+                    AND public_npc.is_public=1
+              ))
+              AND (placement_kind<>'enemy' OR EXISTS (
+                  SELECT 1 FROM sl_wiki_relations enemy_relation
+                  JOIN sl_wiki_entities public_enemy
+                    ON public_enemy.release_row_id=enemy_relation.release_row_id
+                   AND public_enemy.stable_id=enemy_relation.source_stable_id
+                   AND public_enemy.entity_type IN ('enemy', 'boss')
+                   AND public_enemy.is_public=1
+                  WHERE enemy_relation.release_row_id=sl_wiki_map_placements.release_row_id
+                    AND enemy_relation.target_stable_id=sl_wiki_map_placements.entity_stable_id
+              ) OR EXISTS (
+                  SELECT 1 FROM sl_wiki_entities direct_enemy
+                  WHERE direct_enemy.release_row_id=sl_wiki_map_placements.release_row_id
+                    AND direct_enemy.stable_id=sl_wiki_map_placements.entity_stable_id
+                    AND direct_enemy.entity_type IN ('enemy', 'boss')
+                    AND direct_enemy.is_public=1
+              ))
+            GROUP BY placement_kind ORDER BY placement_kind
+        """), {
+            "release_id": release["id"],
+            "unresolved_npc": _DD2_UNRESOLVED_MAP_NPC_ID,
+        }).mappings().all()
+            loot_count = db.execute(text("""
+            SELECT COUNT(*) FROM sl_wiki_map_placements
+            WHERE release_row_id=:release_id AND is_public=1 AND has_loot=1
+        """), {"release_id": release["id"]}).scalar() or 0
+            locations = db.execute(text("""
+            SELECT l.location_stable_id, e.canonical_label, l.content_scope,
+                   COUNT(*) AS floor_count, MIN(l.floor_number) AS min_floor,
+                   MAX(l.floor_number) AS max_floor
+            FROM sl_wiki_map_local_layers l
+            LEFT JOIN sl_wiki_entities e
+              ON e.release_row_id=l.release_row_id
+             AND e.stable_id=l.location_stable_id AND e.is_public=1
+            WHERE l.release_row_id=:release_id
+            GROUP BY l.location_stable_id, e.canonical_label, l.content_scope
+            ORDER BY COALESCE(e.canonical_label, l.location_stable_id)
+            """), {"release_id": release["id"]}).mappings().all()
+            location_routes = db.execute(text("""
+            SELECT stable_id, canonical_label, entity_type, route_key
+            FROM sl_wiki_entities
+            WHERE release_row_id=:release_id
+              AND entity_type IN ('location', 'area')
+              AND is_public=1
+            ORDER BY stable_id
+            """), {"release_id": release["id"]}).mappings().all()
+    except SQLAlchemyError:
+        return JsonResponse({
+            "error": "Dragon's Dogma 2 map data is not active yet."
+        }, status=503)
+    region_groups = {}
+    for source in regions:
+        row = dict(source)
+        label = _public_text(row.get("canonical_label"))
+        if not label or label == row.get("stable_id") or label.startswith("dd2:"):
+            continue
+        key = (row["content_scope"], label.casefold())
+        group = region_groups.setdefault(key, {
+            "canonical_label": label,
+            "content_scope": row["content_scope"],
+            "stable_ids": [],
+        })
+        group["stable_ids"].append(row["stable_id"])
+    public_regions = sorted(
+        region_groups.values(),
+        key=lambda row: (row["content_scope"], row["canonical_label"].casefold()),
+    )
+    location_urls_by_id = {
+        row["stable_id"]: _entity_url(row, DD2_ADAPTER)
+        for row in location_routes
+    }
+    location_urls_by_label = {}
+    for row in location_routes:
+        label = _public_text(row["canonical_label"]).casefold()
+        if label:
+            location_urls_by_label.setdefault(
+                label, _entity_url(row, DD2_ADAPTER),
+            )
+    points = []
+    town_icon_types = {67, 68, 69}
+    for source in point_rows:
+        try:
+            point_payload = json.loads(source["payload_json"])
+        except (TypeError, ValueError, json.JSONDecodeError):
+            continue
+        pixel = point_payload.get("full_map_pixel") or {}
+        if point_payload.get("full_map_projection_status") != "inside":
+            continue
+        label = re.sub(
+            r"<[^>]+>\s*", "", _public_text(source["canonical_label"]),
+        ).strip()
+        if not label or label == "Map_Marker":
+            continue
+        try:
+            pixel_x, pixel_y = float(pixel["x"]), float(pixel["y"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        icon_type = _safe_int(
+            (point_payload.get("game_ids") or {}).get("icon_type"), 0, 0, 1000,
+        )
+        location_url = next((
+            location_urls_by_id.get(stable_id, "")
+            for stable_id in point_payload.get("location_refs") or []
+            if location_urls_by_id.get(stable_id)
+        ), "") or location_urls_by_label.get(label.casefold(), "")
+        marker_url = _entity_url(source, DD2_ADAPTER)
+        points.append({
+            "stable_id": source["stable_id"],
+            "label": label,
+            "placement_kind": "town" if icon_type in town_icon_types else "poi",
+            "content_scope": (
+                "dlc_2593290"
+                if point_payload.get("content_scope") == "contents0014"
+                else "base"
+            ),
+            "pixel_x": pixel_x,
+            "pixel_y": pixel_y,
+            "has_loot": False,
+            "icon_type": icon_type,
+            "url": location_url or marker_url,
+        })
+    dlc_settlements = {"Lorade Castletown", "Norgandian Settlement"}
+    exact_point_labels = {
+        (row["content_scope"], row["label"].casefold()) for row in points
+    }
+    for source in region_centers:
+        label = _public_text(source["canonical_label"]).strip()
+        if (
+            not label or label == source["stable_id"] or label.startswith("dd2:")
+            or (source["content_scope"], label.casefold()) in exact_point_labels
+        ):
+            continue
+        try:
+            pixel_x, pixel_y = float(source["pixel_x"]), float(source["pixel_y"])
+        except (TypeError, ValueError):
+            continue
+        points.append({
+            "stable_id": f'{source["stable_id"]}:center',
+            "label": label,
+            "placement_kind": "town" if label in dlc_settlements else "area",
+            "content_scope": source["content_scope"],
+            "pixel_x": pixel_x,
+            "pixel_y": pixel_y,
+            "has_loot": False,
+            "placement_count": int(source["placement_count"] or 0),
+            "derived_from": "mapped_region_center",
+            "url": (
+                location_urls_by_id.get(source["stable_id"], "")
+                or location_urls_by_label.get(label.casefold(), "")
+            ),
+        })
+    point_counts = Counter(row["placement_kind"] for row in points)
+    payload = {
+        "coordinate_space": "field_1_complete_map_8192",
+        "canvas": {"width": 8192, "height": 8192},
+        "layers": [{
+            **dict(row),
+            "label": _DD2_MAP_LAYER_LABELS.get(
+                row["content_scope"], row["content_scope"].replace("_", " ").title(),
+            ),
+            "image_url": reverse("api_game_wiki_asset", kwargs={
+                "game_id": GAME_ID,
+                "asset_key": (
+                    row["optimized_asset_stable_id"] or row["asset_stable_id"]
+                ),
+            }),
+            "preview_url": reverse("api_game_wiki_asset", kwargs={
+                "game_id": GAME_ID,
+                "asset_key": (
+                    row["preview_asset_stable_id"]
+                    or row["optimized_asset_stable_id"]
+                    or row["asset_stable_id"]
+                ),
+            }),
+        } for row in layers],
+        "regions": public_regions,
+        "kinds": [dict(row) for row in kinds] + [{
+            "placement_kind": "loot", "marker_count": int(loot_count),
+        }, {
+            "placement_kind": "town", "marker_count": point_counts["town"],
+        }, {
+            "placement_kind": "poi", "marker_count": point_counts["poi"],
+        }, {
+            "placement_kind": "area", "marker_count": point_counts["area"],
+        }],
+        "points": points,
+        "locations": [{
+            **dict(row),
+        } for row in locations if _public_text(row["canonical_label"])],
+        "spoilers_revealed": True,
+    }
+    response = JsonResponse(payload)
+    response["Cache-Control"] = "public, max-age=30"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@ratelimit(key="ip", rate="300/m", block=True)
+@require_GET
+def api_dd2_map_placements(request):
+    release = active_release(GAME_ID)
+    if not release or release.get("schema_version") != "7r7":
+        return JsonResponse({"error": "Dragon's Dogma 2 map unavailable."}, status=503)
+    try:
+        x_min, y_min = _map_float(request, "x_min"), _map_float(request, "y_min")
+        x_max, y_max = _map_float(request, "x_max"), _map_float(request, "y_max")
+        zoom = float(request.GET.get("zoom", ""))
+        if not math.isfinite(zoom) or not .25 <= zoom <= 8:
+            raise ValueError("zoom must be between 0.25 and 8")
+        if x_min >= x_max or y_min >= y_max:
+            raise ValueError("viewport bounds must increase")
+        if x_max - x_min > 4096 or y_max - y_min > 4096:
+            raise ValueError("viewport is too large; request bounded map areas")
+    except (TypeError, ValueError) as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    scope = str(request.GET.get("content_scope") or "base")[:64]
+    if scope not in {"base", "dlc_2593290", "all"}:
+        return JsonResponse({"error": "Unknown map layer."}, status=400)
+    kinds = [
+        value for value in str(request.GET.get("kinds") or "").split(",")
+        if value in {*_DD2_DEFAULT_MAP_KINDS, "__none__"}
+    ][:20]
+    entity_id = str(request.GET.get("entity_id") or "")[:191]
+    region_ids = [
+        value for value in str(request.GET.get("region_id") or "").split(",")
+        if re.fullmatch(r"[A-Za-z0-9:_-]{1,191}", value)
+    ][:20]
+    location_id = str(request.GET.get("location_id") or "")[:191]
+    cursor = str(request.GET.get("cursor") or "")[:191]
+    clustered = request.GET.get("cluster") == "1"
+    limit = _safe_int(request.GET.get("limit"), 250, 1, 500)
+    clauses = [
+        "release_row_id=:release_id", "is_public=1",
+        "pixel_x BETWEEN :x_min AND :x_max",
+        "pixel_y BETWEEN :y_min AND :y_max",
+        "(placement_kind<>'npc' OR has_loot=1 OR EXISTS ("
+        "SELECT 1 FROM sl_wiki_entities public_npc "
+        "WHERE public_npc.release_row_id=sl_wiki_map_placements.release_row_id "
+        "AND public_npc.stable_id=sl_wiki_map_placements.entity_stable_id "
+        "AND public_npc.entity_type='npc' AND public_npc.is_public=1))",
+        "(placement_kind<>'enemy' OR EXISTS ("
+        "SELECT 1 FROM sl_wiki_relations enemy_relation "
+        "JOIN sl_wiki_entities public_enemy "
+        "ON public_enemy.release_row_id=enemy_relation.release_row_id "
+        "AND public_enemy.stable_id=enemy_relation.source_stable_id "
+        "AND public_enemy.entity_type IN ('enemy','boss') "
+        "AND public_enemy.is_public=1 "
+        "WHERE enemy_relation.release_row_id=sl_wiki_map_placements.release_row_id "
+        "AND enemy_relation.target_stable_id=sl_wiki_map_placements.entity_stable_id) "
+        "OR EXISTS (SELECT 1 FROM sl_wiki_entities direct_enemy "
+        "WHERE direct_enemy.release_row_id=sl_wiki_map_placements.release_row_id "
+        "AND direct_enemy.stable_id=sl_wiki_map_placements.entity_stable_id "
+        "AND direct_enemy.entity_type IN ('enemy','boss') "
+        "AND direct_enemy.is_public=1))",
+    ]
+    if not clustered:
+        clauses.append("stable_id > :cursor")
+    params = {
+        "release_id": release["id"], "content_scope": scope,
+        "x_min": x_min, "x_max": x_max, "y_min": y_min, "y_max": y_max,
+        "cursor": cursor, "limit": limit + 1,
+        "unresolved_npc": _DD2_UNRESOLVED_MAP_NPC_ID,
+        "reveal_entity": 1,
+    }
+    if scope == "all":
+        clauses.append("content_scope IN ("
+                       "'base', 'dlc_2593290', "
+                       "'shared_base_and_dlc_2593290')")
+    else:
+        clauses.append(
+            "content_scope IN (:content_scope, 'shared_base_and_dlc_2593290')"
+        )
+    if kinds:
+        include_loot = "loot" in kinds
+        placement_kinds = [kind for kind in kinds if kind != "loot"]
+        kind_clauses = []
+        for index, kind in enumerate(placement_kinds):
+            key = f"kind_{index}"
+            params[key] = kind
+            if kind == "npc":
+                kind_clauses.append(
+                    f"(placement_kind=:{key} AND NOT ("
+                    "entity_stable_id=:unresolved_npc AND has_loot=1))"
+                )
+            else:
+                kind_clauses.append(f"placement_kind=:{key}")
+        if include_loot:
+            kind_clauses.append("has_loot=1")
+        if kind_clauses:
+            clauses.append(f"({' OR '.join(kind_clauses)})")
+    if entity_id:
+        params["entity"] = entity_id
+        clauses.append("""(
+            entity_stable_id=:entity
+            OR EXISTS (
+                SELECT 1 FROM sl_wiki_map_placement_refs entity_ref
+                WHERE entity_ref.release_row_id=
+                      sl_wiki_map_placements.release_row_id
+                  AND entity_ref.placement_stable_id=
+                      sl_wiki_map_placements.stable_id
+                  AND entity_ref.ref_type='item'
+                  AND entity_ref.ref_stable_id=:entity
+            )
+        )""")
+    for field, values in (("region", region_ids), ("location", [location_id] if location_id else [])):
+        if values:
+            ref_names = []
+            for index, value in enumerate(values):
+                key = f"{field}_{index}"
+                params[key] = value
+                ref_names.append(f":{key}")
+            clauses.append(f"""EXISTS (
+                SELECT 1 FROM sl_wiki_map_placement_refs map_ref
+                WHERE map_ref.release_row_id=sl_wiki_map_placements.release_row_id
+                  AND map_ref.placement_stable_id=sl_wiki_map_placements.stable_id
+                  AND map_ref.ref_type='{field}'
+                  AND map_ref.ref_stable_id IN ({','.join(ref_names)})
+            )""")
+    if clustered:
+        cell_size = max(x_max - x_min, y_max - y_min) / 18
+        params["cell_size"] = max(32, cell_size)
+        with get_db_session() as db:
+            cluster_rows = db.execute(text(f"""
+                SELECT FLOOR(pixel_x/:cell_size) AS cell_x,
+                       FLOOR(pixel_y/:cell_size) AS cell_y,
+                       AVG(pixel_x) AS pixel_x, AVG(pixel_y) AS pixel_y,
+                       COUNT(*) AS marker_count,
+                       SUM(CASE WHEN placement_kind='enemy' THEN 1 ELSE 0 END)
+                           AS enemy_count,
+                       SUM(CASE WHEN placement_kind='npc'
+                                 AND entity_stable_id<>:unresolved_npc
+                                THEN 1 ELSE 0 END) AS npc_count,
+                       SUM(CASE WHEN has_loot=1 THEN 1 ELSE 0 END)
+                           AS loot_count
+                FROM sl_wiki_map_placements
+                WHERE {' AND '.join(clauses)}
+                GROUP BY FLOOR(pixel_x/:cell_size),
+                         FLOOR(pixel_y/:cell_size)
+                ORDER BY cell_y, cell_x
+                LIMIT 500
+            """), params).mappings().all()
+        markers = []
+        for source in cluster_rows:
+            row = dict(source)
+            marker_types = [
+                kind for kind, count in (
+                    ("enemy", row["enemy_count"]),
+                    ("npc", row["npc_count"]),
+                    ("loot", row["loot_count"]),
+                ) if count
+            ]
+            markers.append({
+                "stable_id": (
+                    f"dd2:map_cluster:{int(row['cell_x'])}:"
+                    f"{int(row['cell_y'])}"
+                ),
+                "entity_stable_id": "",
+                "placement_kind": (
+                    marker_types[0] if len(marker_types) == 1 else "mixed"
+                ),
+                "content_scope": scope,
+                "pixel_x": float(row["pixel_x"]),
+                "pixel_y": float(row["pixel_y"]),
+                "has_loot": bool(row["loot_count"]),
+                "marker_count": int(row["marker_count"]),
+                "type_counts": {
+                    "enemy": int(row["enemy_count"]),
+                    "npc": int(row["npc_count"]),
+                    "loot": int(row["loot_count"]),
+                },
+                "marker_types": marker_types,
+                "label": f"{int(row['marker_count'])} nearby markers",
+                "links": [], "url": "",
+            })
+        response = JsonResponse({
+            "markers": markers, "next_cursor": "", "has_more": False,
+            "clustered": True,
+            "viewport": {
+                "x_min": x_min, "y_min": y_min,
+                "x_max": x_max, "y_max": y_max,
+            },
+        })
+        response["Cache-Control"] = "public, max-age=20"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+    order_sql = (
+        "CASE WHEN content_scope=:content_scope THEN 0 ELSE 1 END, stable_id"
+        if scope != "all" else "stable_id"
+    )
+    with get_db_session() as db:
+        rows = db.execute(text(f"""
+            SELECT stable_id, entity_stable_id, placement_kind, content_scope,
+                   pixel_x, pixel_y, world_x, world_y, world_z,
+                   primary_region_id, primary_location_id, has_loot,
+                   has_quest_condition, payload_json,
+                   (SELECT CASE
+                       WHEN entity.spoiler_hidden=1 AND :reveal_entity=0
+                       THEN entity.safe_label ELSE entity.canonical_label END
+                    FROM sl_wiki_entities entity
+                    WHERE entity.release_row_id=sl_wiki_map_placements.release_row_id
+                      AND entity.stable_id=sl_wiki_map_placements.entity_stable_id
+                      AND entity.is_public=1 LIMIT 1) AS entity_label
+            FROM sl_wiki_map_placements
+            WHERE {' AND '.join(clauses)}
+            ORDER BY {order_sql} LIMIT :limit
+        """), params).mappings().all()
+    has_more = len(rows) > limit
+    rows = rows[:limit]
+    markers = []
+    route_ids = set()
+    for source in rows:
+        row = dict(source)
+        entity_label = row.pop("entity_label", "")
+        try:
+            authority_payload = json.loads(row.pop("payload_json"))
+        except (TypeError, ValueError, json.JSONDecodeError):
+            authority_payload = {}
+        identity = authority_payload.get("identity") or {}
+        public_kind = _dd2_public_map_kind(row)
+        treasure_names = [
+            _public_text(reward.get("name"))
+            or _public_text((reward.get("display") or {}).get("label"))
+            for reward in (authority_payload.get("treasure") or {}).get("rewards") or []
+            if reward.get("publication_status") == "published"
+        ]
+        treasure_names = [value for value in treasure_names if value]
+        label = (
+            ", ".join(treasure_names[:3])
+            if public_kind == "loot" and treasure_names
+            else _public_text(entity_label)
+            or _public_text((identity.get("name") or {}).get("en"))
+            or public_kind.replace("_", " ").title()
+        )
+        treasure_links = [{
+            "stable_id": str(reward.get("item_ref") or ""),
+            "label": (
+                _public_text(reward.get("name"))
+                or _public_text((reward.get("display") or {}).get("label"))
+            ),
+        } for reward in (authority_payload.get("treasure") or {}).get("rewards") or []
+            if reward.get("publication_status") == "published"
+            and reward.get("item_ref")]
+        link_candidates = (
+            treasure_links if public_kind == "loot"
+            else [] if public_kind == "enemy"
+            else [{
+                "stable_id": str(row.get("entity_stable_id") or ""),
+                "label": label,
+            }]
+        )
+        if (
+            row.get("primary_location_id")
+            and public_kind not in {"enemy", "npc", "loot"}
+        ):
+            link_candidates.append({
+                "stable_id": str(row["primary_location_id"]),
+                "label": "Location",
+            })
+        route_ids.update(
+            candidate["stable_id"] for candidate in link_candidates
+            if candidate["stable_id"]
+        )
+        markers.append({
+            **row,
+            "placement_kind": public_kind,
+            "label": label,
+            "region_ids": authority_payload.get("region_refs") or [],
+            "location_ids": authority_payload.get("location_refs") or [],
+            "floor_markers": authority_payload.get("local_map_pixels") or [],
+            "_link_candidates": link_candidates,
+        })
+    route_map = _dd2_public_entity_route_map(release["id"], route_ids)
+    encounter_index = _dd2_map_encounter_index(reveal_spoilers=True)
+    for marker in markers:
+        links = []
+        seen_urls = set()
+        mapped_encounter = encounter_index.get(
+            str(marker.get("entity_stable_id") or ""),
+        )
+        if mapped_encounter and marker["placement_kind"] == "enemy":
+            links.append({
+                "label": mapped_encounter["label"],
+                "url": mapped_encounter["url"],
+            })
+            seen_urls.add(mapped_encounter["url"])
+        for candidate in marker.pop("_link_candidates", []):
+            url = route_map.get(candidate["stable_id"], "")
+            if not url or url in seen_urls:
+                continue
+            links.append({"label": candidate["label"] or marker["label"], "url": url})
+            seen_urls.add(url)
+        marker["links"] = links
+        marker["url"] = links[0]["url"] if links else ""
+    markers = [marker for marker in markers if marker.get("url")]
+    response = JsonResponse({
+        "markers": markers,
+        "next_cursor": rows[-1]["stable_id"] if has_more and rows else "",
+        "has_more": has_more,
+        "viewport": {"x_min": x_min, "y_min": y_min, "x_max": x_max, "y_max": y_max},
+    })
+    response["Cache-Control"] = "public, max-age=20"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@ratelimit(key="ip", rate="120/m", block=True)
+@require_GET
+def api_dd2_map_focus(request):
+    """Resolve one exact wiki entity/location to a spoiler-safe map center."""
+    release = active_release(GAME_ID)
+    if not release or release.get("schema_version") != "7r7":
+        return JsonResponse({"error": "Dragon's Dogma 2 map unavailable."}, status=503)
+    entity_id = str(request.GET.get("entity_id") or "")[:191]
+    location_id = str(request.GET.get("location_id") or "")[:191]
+    if not entity_id and not location_id:
+        return JsonResponse({"error": "Choose an entity or location."}, status=400)
+    clauses = ["placement.release_row_id=:release_id", "placement.is_public=1"]
+    params = {"release_id": release["id"], "entity_id": entity_id, "location_id": location_id}
+    if entity_id:
+        clauses.append("""(
+            placement.entity_stable_id=:entity_id
+            OR EXISTS (
+                SELECT 1 FROM sl_wiki_map_placement_refs entity_ref
+                WHERE entity_ref.release_row_id=placement.release_row_id
+                  AND entity_ref.placement_stable_id=placement.stable_id
+                  AND entity_ref.ref_type='item'
+                  AND entity_ref.ref_stable_id=:entity_id
+            )
+        )""")
+    else:
+        clauses.append("""EXISTS (
+            SELECT 1 FROM sl_wiki_map_placement_refs map_ref
+            WHERE map_ref.release_row_id=placement.release_row_id
+              AND map_ref.placement_stable_id=placement.stable_id
+              AND map_ref.ref_type='location'
+              AND map_ref.ref_stable_id=:location_id
+        )""")
+    with get_db_session() as db:
+        row = db.execute(text(f"""
+            SELECT AVG(placement.pixel_x) AS pixel_x,
+                   AVG(placement.pixel_y) AS pixel_y,
+                   COUNT(*) AS placement_count
+            FROM sl_wiki_map_placements placement
+            WHERE {' AND '.join(clauses)}
+        """), params).mappings().first()
+    if not row or not row["placement_count"]:
+        raise Http404("No publishable map placement found")
+    response = JsonResponse({
+        "pixel_x": float(row["pixel_x"]), "pixel_y": float(row["pixel_y"]),
+        "placement_count": int(row["placement_count"]),
+    })
+    response["Cache-Control"] = "public, max-age=30"
+    return response
+
+
+def _dd2_enemy_embed_match(query):
+    """Resolve a player-entered name to one public DD2 enemy or boss."""
+    normalized = " ".join(str(query or "").split()).casefold()
+    if not normalized:
+        return None, []
+    _release, rows = _active_entity_rows(("enemy", "boss"))
+    rows = _dd2_monster_only_rows(rows)
+
+    def rank(row):
+        label = str(row.get("canonical_label") or row.get("label") or "").strip()
+        folded = label.casefold()
+        if folded == normalized:
+            match_rank = 0
+        elif folded.startswith(normalized):
+            match_rank = 1
+        elif normalized in folded:
+            match_rank = 2
+        else:
+            return None
+        return (match_rank, len(label), label, row.get("entity_type") != "boss")
+
+    matches = [(rank(row), row) for row in rows]
+    matches = sorted((value for value in matches if value[0] is not None), key=lambda value: value[0])
+    suggestions = []
+    seen = set()
+    for _score, row in matches:
+        label = _public_text(row.get("canonical_label") or row.get("label"))
+        if not label or label.casefold() in seen:
+            continue
+        seen.add(label.casefold())
+        suggestions.append(label)
+        if len(suggestions) == 8:
+            break
+    return (dict(matches[0][1]) if matches else None), suggestions
+
+
+_DD2_EMBED_TYPES = {
+    "weapons": ("weapon",),
+    "armor": ("armor",),
+    "rings": ("ring",),
+    "vocations": ("vocation",),
+    "quests": ("quest",),
+    "skills": ("skill", "augment"),
+    "items": ("item",),
+    "merchants": ("merchant",),
+    "pawn": ("pawn_inclination", "pawn_specialization"),
+    "locations": ("location", "area"),
+}
+
+_DD2_EMBED_CATEGORY_BY_TYPE = {
+    "enemy": "enemy",
+    "boss": "boss",
+    "weapon": "weapons",
+    "armor": "armor",
+    "ring": "rings",
+    "vocation": "vocations",
+    "quest": "quests",
+    "skill": "skills",
+    "augment": "skills",
+    "item": "items",
+    "merchant": "merchants",
+    "pawn_inclination": "pawn",
+    "pawn_specialization": "pawn",
+    "location": "locations",
+    "area": "locations",
+}
+
+
+def _dd2_universal_embed_match(query):
+    """Resolve an exact public DD2 name across every supported embed type."""
+    normalized = " ".join(str(query or "").split()).casefold()
+    if not normalized:
+        return None, [], []
+    _release, rows = search_entities(
+        GAME_ID, normalized, limit=80, reveal=True,
+    )
+    candidates = []
+    boss_index = _dd2_boss_identity_index()
+    for row in rows:
+        entity_type = str(row.get("entity_type") or "")
+        category = _DD2_EMBED_CATEGORY_BY_TYPE.get(entity_type)
+        if not category:
+            continue
+        if (
+            entity_type in {"enemy", "boss"}
+            and not _dd2_monster_only_rows([row], boss_index)
+        ):
+            continue
+        payload = row.get("payload") or {}
+        if (
+            entity_type in {"weapon", "armor", "ring"}
+            and payload.get("content_scope") == "preloaded_end_catalog_unconfirmed"
+        ):
+            continue
+        if entity_type in {"skill", "augment"} and not dd2_skill_is_public(
+            payload, row.get("label") or row.get("canonical_label"),
+        ):
+            continue
+        label = _public_text(row.get("label") or row.get("canonical_label"))
+        if not label:
+            continue
+        folded = label.casefold()
+        if folded == normalized:
+            match_rank = 0
+        elif folded.startswith(normalized):
+            match_rank = 1
+        elif normalized in folded:
+            match_rank = 2
+        else:
+            match_rank = 3
+        candidates.append({
+            "category": category,
+            "name": label,
+            "match_rank": match_rank,
+            "similarity": SequenceMatcher(None, normalized, folded).ratio(),
+        })
+    candidates.sort(key=lambda row: (
+        row["match_rank"], -row["similarity"], len(row["name"]),
+        row["name"].casefold(),
+        row["category"],
+    ))
+    unique = []
+    seen = set()
+    for row in candidates:
+        key = (row["category"], row["name"].casefold())
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append({
+            "category": row["category"],
+            "name": row["name"],
+            "match_rank": row["match_rank"],
+        })
+    exact = [row for row in unique if row["match_rank"] == 0]
+    if exact and {row["category"] for row in exact} <= {"enemy", "boss"}:
+        selected = next(
+            (row for row in exact if row["category"] == "boss"), exact[0],
+        )
+        return selected, unique[:8], exact
+    if len(exact) == 1:
+        return exact[0], unique[:8], exact
+    return None, unique[:8], exact
+
+
+@ratelimit(key="ip", rate="60/m", block=True)
+@require_GET
+def api_dd2_universal_embed(request):
+    """Resolve a category for the short !dd2 <name> command."""
+    query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    if len(query) < 2:
+        return JsonResponse({"error": "Enter at least two characters."}, status=400)
+    selected, suggestions, exact = _dd2_universal_embed_match(query)
+    if selected:
+        return JsonResponse({
+            "category": selected["category"],
+            "name": selected["name"],
+        })
+    if len(exact) > 1:
+        return JsonResponse({
+            "error": "That name exists in more than one DD2 category.",
+            "matches": [
+                {"category": row["category"], "name": row["name"]}
+                for row in exact[:8]
+            ],
+        }, status=409)
+    return JsonResponse({
+        "error": "No exact DD2 record was found. Try one of these matches.",
+        "suggestions": [
+            {"category": row["category"], "name": row["name"]}
+            for row in suggestions
+        ],
+    }, status=404)
+
+
+def _dd2_record_embed_match(category, query):
+    """Resolve one public DD2 record for the Fluxer category commands."""
+    normalized = " ".join(str(query or "").split()).casefold()
+    entity_types = _DD2_EMBED_TYPES.get(category) or ()
+    if not normalized or not entity_types:
+        return None, [], []
+    candidates = []
+    for entity_type in entity_types:
+        _release, rows = search_entities(
+            GAME_ID, normalized, entity_type=entity_type,
+            limit=20, reveal=True,
+        )
+        for row in rows:
+            if (
+                entity_type in {"weapon", "armor", "ring"}
+                and (row.get("payload") or {}).get("content_scope")
+                == "preloaded_end_catalog_unconfirmed"
+            ):
+                continue
+            if entity_type == "skill" and not dd2_skill_is_public(
+                row.get("payload") or {}, row.get("label"),
+            ):
+                continue
+            label = _public_text(row.get("label") or row.get("canonical_label"))
+            folded = label.casefold()
+            if folded == normalized:
+                match_rank = 0
+            elif folded.startswith(normalized):
+                match_rank = 1
+            elif normalized in folded:
+                match_rank = 2
+            else:
+                match_rank = 3
+            candidates.append(((match_rank, len(label), label.casefold()), row))
+    candidates.sort(key=lambda value: value[0])
+    suggestions = []
+    seen = set()
+    for _score, row in candidates:
+        label = _public_text(row.get("label") or row.get("canonical_label"))
+        if label and label.casefold() not in seen:
+            seen.add(label.casefold())
+            suggestions.append(label)
+        if len(suggestions) == 8:
+            break
+    if not candidates:
+        return None, suggestions, []
+    best_rank = candidates[0][0][0]
+    best = [row for score, row in candidates if score[0] == best_rank]
+    selected = best[0]
+    location_page = []
+    if category == "locations" and best_rank == 0:
+        # Several runtime location authorities may share a display name. Use
+        # the public record with the richest joined map facts.
+        scored = []
+        for row in best[:8]:
+            _release, entity, relations = entity_detail(
+                GAME_ID, row["entity_type"], row["route_key"], reveal=True,
+            )
+            if not entity:
+                continue
+            page = _dd2_location_page(entity, reveal_spoilers=False) or {}
+            score = sum(int(page.get(key) or 0) for key in (
+                "placement_total", "monster_total", "boss_total",
+                "loot_total", "npc_total",
+            ))
+            scored.append((score, row, entity, relations, page))
+        if scored:
+            _score, selected, entity, relations, location_page = max(
+                scored, key=lambda value: value[0],
+            )
+            return selected, suggestions, (entity, relations, location_page)
+    return selected, suggestions, []
+
+
+def _dd2_embed_icon_url(entity):
+    resolved = _resolved_icon_keys([entity], DD2_ADAPTER).get(
+        entity.get("icon_stable_id"),
+    )
+    return reverse("api_game_wiki_asset", kwargs={
+        "game_id": GAME_ID, "asset_key": resolved,
+    }) if resolved else ""
+
+
+def _dd2_embed_stat_lines(entity):
+    lines = []
+    combat_labels = (
+        ("physical_attack", "Physical attack"),
+        ("magick_attack", "Magick attack"),
+        ("knockdown_power", "Knockdown power"),
+        ("knockdown_guard", "Knockdown resistance"),
+    )
+    for key, label in combat_labels:
+        value = (entity.get("combat") or {}).get(key)
+        if isinstance(value, (int, float)) and value:
+            lines.append(f"{label}: {value:,.0f}")
+    defense_labels = {
+        "physical": "Physical defense", "physical_defense": "Physical defense",
+        "magick": "Magick defense", "magick_defense": "Magick defense",
+    }
+    for key, value in (entity.get("nonzero_defenses") or {}).items():
+        if isinstance(value, (int, float)):
+            label = defense_labels.get(key, str(key).replace("_", " ").title())
+            lines.append(f"{label}: {value:,.0f}")
+    return lines
+
+
+def _dd2_embed_names(rows, label_key="label", limit=12):
+    values = []
+    seen = set()
+    for row in rows or []:
+        label = _public_text(row.get(label_key) or row.get("name"))
+        key = label.casefold()
+        if not label or key in seen:
+            continue
+        seen.add(key)
+        count = int(row.get("placement_count") or 0)
+        values.append(
+            f"{label} ({count} placement{'s' if count != 1 else ''})"
+            if count else label
+        )
+        if len(values) == limit:
+            break
+    return values
+
+
+_DD2_EX_AUGMENT_ACQUISITION = {
+    "advertence": (
+        "Use Treatise on Advertence, found in the locked Beorcan Stronghold "
+        "hoard after collecting both Twinned Keys."
+    ),
+    "fortuity": (
+        "Use Treatise on Fortuity, found in the locked Beorcan Stronghold "
+        "hoard after collecting both Twinned Keys."
+    ),
+    "generosity": (
+        "Use Treatise on Generosity. Its exact location is not yet verified."
+    ),
+    "lupinity": (
+        "Use Treatise on Lupinity, received from A Hound and His Bone."
+    ),
+    "proficiency": (
+        "Use Treatise on Proficiency, received from A Keepsake, for Your Sake."
+    ),
+}
+
+
+def _dd2_ex_augment_acquisition(label):
+    return _DD2_EX_AUGMENT_ACQUISITION.get(
+        str(label or "").strip().casefold(),
+        f"Use the matching Dark Arisen treatise to learn {_public_text(label)}.",
+    )
+
+
+def _dd2_skill_acquisition_lines(entity, relations):
+    """Explain how a public skill or augment is learned without sentinels."""
+    if entity.get("entity_type") not in {"skill", "augment"}:
+        return []
+    payload = entity.get("payload") or {}
+    vocation_names = _dd2_embed_names([
+        row for row in relations or []
+        if row.get("entity_type") == "vocation"
+        and row.get("relation_type") == "belongs_to_vocation"
+    ], limit=2)
+    vocation = vocation_names[0] if len(vocation_names) == 1 else "matching vocation"
+    rank = _safe_int(payload.get("unlock_rank"), 0, 0, 999999999)
+    cost = _safe_int(payload.get("unlock_cost_dcp"), 0, 0, 999999999)
+
+    if (
+        entity.get("entity_type") == "augment"
+        and str(payload.get("catalog_variant") or "") == "ex"
+    ):
+        return [_dd2_ex_augment_acquisition(entity.get("label"))]
+
+    if str(payload.get("catalog_variant") or "") == "ex":
+        if rank >= 99999:
+            return [
+                "Complete the Dark Arisen main story, then defeat the "
+                f"{vocation} Maister spirit at its Obelisk of Benediction."
+            ]
+        if cost > 1:
+            return [
+                "In Norgan, carry an offering flame to the "
+                f"{vocation} Obelisk of Benediction, then spend {cost:,} Dcp."
+            ]
+        return [
+            "In Dark Arisen, find it as a rolled skill on a relic weapon "
+            f"for {vocation}."
+        ]
+
+    maister = dd2_maister_skill_guide(payload, entity.get("label"))
+    if maister:
+        return [
+            f"Maister skill — {maister['vocation']}",
+            f"Maister: {maister['npc']} · {maister['location']}",
+            f"What to do: {maister['steps']}",
+            f"Learn it: Receive {maister['tome']} and use the tome to learn "
+            f"{entity.get('label') or 'this skill'}.",
+        ]
+    if 1 <= rank <= 9:
+        if cost:
+            return [
+                f"Reach {vocation} vocation rank {rank}, then spend "
+                f"{cost:,} Dcp at a Vocation Guild or eligible inn."
+            ]
+        return [
+            f"Reach {vocation} vocation rank {rank}; no Dcp purchase is required."
+        ]
+    if rank == 0 and cost == 0:
+        return [f"Available automatically while using the {vocation} vocation."]
+    return [
+        f"Unlock through special {vocation} progression; it is not a normal "
+        "vocation-rank purchase."
+    ]
+
+
+def _dd2_vocation_embed_sections(relations):
+    """Return compact, player-facing vocation abilities and starting gear."""
+    abilities = [
+        row for row in relations or []
+        if row.get("relation_type") == "inverse_belongs_to_vocation"
+        and row.get("entity_type") in {"skill", "augment"}
+        and not row.get("is_concealed")
+        and dd2_skill_is_public(
+            row.get("payload") or {}, row.get("label"),
+        )
+    ]
+
+    def ability_sort(row):
+        rank = (row.get("payload") or {}).get("unlock_rank")
+        public_rank = rank if isinstance(rank, int) and 1 <= rank <= 9 else 99
+        return public_rank, str(row.get("label") or "").casefold()
+
+    def ability_lines(rows):
+        values = []
+        seen = set()
+        for row in sorted(rows, key=ability_sort):
+            label = _public_text(row.get("label"))
+            key = label.casefold()
+            if not label or key in seen:
+                continue
+            seen.add(key)
+            payload = row.get("payload") or {}
+            rank = payload.get("unlock_rank")
+            cost = payload.get("unlock_cost_dcp")
+            if (
+                row.get("entity_type") == "augment"
+                and str(payload.get("catalog_variant") or "") == "ex"
+            ):
+                values.append(
+                    f"{label} — Dark Arisen · "
+                    f"{_dd2_ex_augment_acquisition(label)}"
+                )
+                continue
+            details = []
+            if isinstance(rank, int) and 1 <= rank <= 9:
+                details.append(f"Rank {rank}")
+            if isinstance(cost, int) and 0 < cost <= 100000:
+                details.append(f"{cost:,} Dcp")
+            elif isinstance(rank, int) and 1 <= rank <= 9 and cost == 0:
+                details.append("No Dcp")
+            elif rank == 0 and cost == 0:
+                details.append("Automatic")
+            values.append(
+                f"{label} — {' · '.join(details)}" if details else label
+            )
+        return values
+
+    def special_skill_lines(rows):
+        values = []
+        seen = set()
+        for row in sorted(rows, key=ability_sort):
+            label = _public_text(row.get("label"))
+            key = label.casefold()
+            if not label or key in seen:
+                continue
+            seen.add(key)
+            payload = row.get("payload") or {}
+            if str(payload.get("catalog_variant") or "") == "ex":
+                rank = _safe_int(payload.get("unlock_rank"), 0, 0, 999999999)
+                cost = _safe_int(payload.get("unlock_cost_dcp"), 0, 0, 999999999)
+                if rank >= 99999:
+                    details = "Finish the Dark Arisen story · defeat the Maister spirit"
+                elif cost > 1:
+                    details = f"Offering Flame at the Norgan Obelisk · {cost:,} Dcp"
+                else:
+                    details = "Find as a rolled skill on a Dark Arisen relic weapon"
+            else:
+                maister = dd2_maister_skill_guide(payload, label)
+                if not maister:
+                    continue
+                details = (
+                    f"Maister {maister['npc']} at {maister['location']} · "
+                    f"{maister['steps']} · Use {maister['tome']}"
+                )
+            values.append(f"{label} — {details}")
+        return values
+
+    normal_skills = [
+        row for row in abilities
+        if row.get("entity_type") == "skill"
+        and str((row.get("payload") or {}).get("catalog_variant") or "") != "ex"
+        and not dd2_maister_skill_guide(
+            row.get("payload") or {}, row.get("label"),
+        )
+    ]
+    maister_skill_rows = [
+        row for row in abilities
+        if row.get("entity_type") == "skill"
+        and str((row.get("payload") or {}).get("catalog_variant") or "") != "ex"
+        and dd2_maister_skill_guide(
+            row.get("payload") or {}, row.get("label"),
+        )
+    ]
+    dark_arisen_skill_rows = [
+        row for row in abilities
+        if row.get("entity_type") == "skill"
+        and str((row.get("payload") or {}).get("catalog_variant") or "") == "ex"
+    ]
+
+    weapon_skills = ability_lines([
+        row for row in normal_skills
+        if (row.get("payload") or {}).get("skill_family") != "core"
+    ])
+    core_skills = ability_lines([
+        row for row in normal_skills
+        if (row.get("payload") or {}).get("skill_family") == "core"
+    ])
+    augments = ability_lines([
+        row for row in abilities if row.get("entity_type") == "augment"
+    ])
+    starting_equipment = []
+    seen_equipment = set()
+    equipment_rows = sorted(
+        (
+            row for row in relations or []
+            if row.get("relation_type") == "starts_with"
+            and row.get("entity_type") in {"weapon", "armor", "ring"}
+            and not row.get("is_concealed")
+        ),
+        key=lambda row: (
+            row.get("entity_type") != "weapon",
+            str(row.get("label") or "").casefold(),
+        ),
+    )
+    for row in equipment_rows:
+        label = _public_text(row.get("label"))
+        key = label.casefold()
+        if not label or key in seen_equipment:
+            continue
+        seen_equipment.add(key)
+        kind = str(row.get("entity_type") or "equipment").title()
+        starting_equipment.append(f"{label} ({kind})")
+    return {
+        "weapon_skills": weapon_skills,
+        "maister_skills": special_skill_lines(maister_skill_rows),
+        "dark_arisen_skills": special_skill_lines(dark_arisen_skill_rows),
+        "core_skills": core_skills,
+        "augments": augments,
+        "starting_equipment": starting_equipment,
+    }
+
+
+@ratelimit(key="ip", rate="60/m", block=True)
+@require_GET
+def api_dd2_record_embed(request, category):
+    """Public player-facing payload for non-enemy Fluxer DD2 lookups."""
+    query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    if category not in _DD2_EMBED_TYPES:
+        return JsonResponse({"error": "Unknown DD2 category."}, status=404)
+    if len(query) < 2:
+        return JsonResponse({"error": "Enter at least two characters."}, status=400)
+    matched, suggestions, resolved = _dd2_record_embed_match(category, query)
+    if not matched:
+        return JsonResponse({
+            "error": "No matching DD2 record found.",
+            "suggestions": suggestions,
+        }, status=404)
+    if resolved:
+        entity, relations, location_page = resolved
+    else:
+        _release, entity, relations = entity_detail(
+            GAME_ID, matched["entity_type"], matched["route_key"], reveal=True,
+        )
+        location_page = {}
+    if not entity:
+        return JsonResponse({
+            "error": "No matching DD2 record found.",
+            "suggestions": suggestions,
+        }, status=404)
+    _dd2_enrich_detail_relationships(entity, relations)
+    detail_path = _entity_url(entity, DD2_ADAPTER)
+    payload = entity.get("payload") or {}
+    details = []
+    if isinstance(entity.get("weight_kg"), (int, float)):
+        details.append(f"Weight: {entity['weight_kg']:g} kg")
+    if isinstance(entity.get("buy_price"), (int, float)) and entity["buy_price"]:
+        details.append(f"Buy price: {entity['buy_price']:,.0f} G")
+    if isinstance(entity.get("sell_price"), (int, float)) and entity["sell_price"]:
+        details.append(f"Sell price: {entity['sell_price']:,.0f} G")
+    if entity["entity_type"] == "vocation":
+        details.append("Available to Arisen and Pawns" if payload.get("pawn_eligible") else "Arisen only")
+        if isinstance(payload.get("unlock_cost_dcp"), int):
+            details.append(f"Unlock cost: {payload['unlock_cost_dcp']:,} Dcp")
+    if entity["entity_type"] == "skill":
+        family = str(payload.get("skill_family") or "").replace("_", " ").title()
+        if family:
+            details.append(f"Type: {family}")
+        rank = payload.get("unlock_rank")
+        if isinstance(rank, int) and 1 <= rank <= 9:
+            details.append(f"Unlock rank: {rank}")
+        vocations = _dd2_embed_names([
+            row for row in relations
+            if row.get("entity_type") == "vocation"
+        ])
+        if vocations:
+            details.append(f"Vocation: {', '.join(vocations)}")
+    if entity["entity_type"] == "pawn_inclination":
+        details.append("Pawn inclination")
+    elif entity["entity_type"] == "pawn_specialization":
+        details.append("Pawn specialization")
+
+    acquisition = _dd2_skill_acquisition_lines(entity, relations)
+    for route in _dd2_item_acquisition_routes(entity, relations):
+        acquisition.extend(route.get("details") or [])
+    objectives = []
+    description = entity.get("description") or ""
+    if entity["entity_type"] == "quest":
+        guide = entity.get("quest_guide") or {}
+        description = guide.get("summary") or description
+        objectives = [
+            _public_text(row.get("title"))
+            for row in guide.get("objectives") or []
+            if _public_text(row.get("title"))
+        ][:1]
+
+    merchant = entity.get("merchant") or {}
+    inventory = []
+    for stock in merchant.get("visible_inventory") or merchant.get("inventory") or []:
+        label = _public_text(stock.get("item_label"))
+        if not label:
+            continue
+        extras = [stock.get("price_label"), stock.get("requirement_label")]
+        extras = [str(value) for value in extras if value]
+        inventory.append(f"{label} — {' · '.join(extras)}" if extras else label)
+    locations = _dd2_embed_names(entity.get("locations") or [])
+    vocation_sections = (
+        _dd2_vocation_embed_sections(relations)
+        if entity["entity_type"] == "vocation" else {}
+    )
+
+    if category == "locations" and not location_page:
+        location_page = _dd2_location_page(entity, reveal_spoilers=False) or {}
+    icon_path = _dd2_embed_icon_url(entity)
+    response_payload = {
+        "name": entity["label"],
+        "entity_type": entity["entity_type"],
+        "description": _public_text(
+            (location_page or {}).get("description") or description,
+        ),
+        "detail_url": request.build_absolute_uri(detail_path),
+        "icon_url": request.build_absolute_uri(icon_path) if icon_path else "",
+        "details": details,
+        "stats": _dd2_embed_stat_lines(entity),
+        "acquisition": acquisition,
+        "objectives": objectives,
+        "inventory": inventory[:12],
+        "locations": locations,
+        "suggestions": suggestions,
+        **vocation_sections,
+    }
+    if location_page:
+        response_payload.update({
+            "map_url": request.build_absolute_uri(location_page.get("map_url") or reverse(
+                "questlog_web_wiki_map", kwargs={"game_slug": DD2_ADAPTER.route_slug},
+            )),
+            "monsters": _dd2_embed_names([
+                *(location_page.get("monsters") or []),
+                *(location_page.get("more_monsters") or []),
+            ]),
+            "bosses": _dd2_embed_names([
+                *(location_page.get("bosses") or []),
+                *(location_page.get("more_bosses") or []),
+            ]),
+            "loot": _dd2_embed_names([
+                *(location_page.get("loot") or []),
+                *(location_page.get("more_loot") or []),
+            ], label_key="name"),
+            "npcs": _dd2_embed_names([
+                *(location_page.get("npcs") or []),
+                *(location_page.get("more_npcs") or []),
+            ]),
+            "shops": _dd2_embed_names(location_page.get("shops") or []),
+            "nearby": _dd2_embed_names(location_page.get("nearby") or []),
+        })
+    response = JsonResponse(response_payload)
+    response["Cache-Control"] = "public, max-age=60"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def _dd2_enemy_map_rows(entity, fight=None):
+    """Return every public placement owned by an enemy's exact runtime IDs."""
+    release = active_release(GAME_ID)
+    entity_ids = _dd2_map_entity_ids(entity, fight)
+    if not release or not entity_ids:
+        return release, []
+    params = {"release_id": release["id"]}
+    placeholders = []
+    for index, stable_id in enumerate(entity_ids):
+        key = f"enemy_map_id_{index}"
+        params[key] = stable_id
+        placeholders.append(f":{key}")
+    with get_db_session() as db:
+        rows = db.execute(text(f"""
+            SELECT stable_id, content_scope, pixel_x, pixel_y
+            FROM sl_wiki_map_placements
+            WHERE release_row_id=:release_id AND is_public=1
+              AND entity_stable_id IN ({','.join(placeholders)})
+            ORDER BY content_scope, stable_id
+        """), params).mappings().all()
+    return release, [dict(row) for row in rows]
+
+
+def _dd2_map_thumbnail_path(release, content_scope):
+    stable_id = f"dd2:map_asset:{content_scope}:thumbnail"
+    with get_db_session() as db:
+        row = db.execute(text("""
+            SELECT relative_path, sha256, byte_count
+            FROM sl_wiki_assets
+            WHERE release_row_id=:release_id AND stable_id=:stable_id
+              AND is_usable=1 AND mime_type='image/webp'
+            LIMIT 1
+        """), {
+            "release_id": release["id"], "stable_id": stable_id,
+        }).mappings().first()
+    if not row:
+        raise Http404("Map image unavailable")
+    root = (Path(getattr(
+        settings, "GAME_WIKI_ASSET_ROOT",
+        Path(settings.BASE_DIR) / "app" / "runtime_data" / "game_wiki",
+    )).resolve() / release["release_id"]).resolve()
+    path = (root / row["relative_path"]).resolve()
+    if root not in path.parents or not path.is_file():
+        raise Http404("Map image unavailable")
+    content = path.read_bytes()
+    if len(content) != row["byte_count"] or hashlib.sha256(content).hexdigest() != row["sha256"]:
+        raise Http404("Map image failed verification")
+    return path
+
+
+def _dd2_map_panel(release, scope, points, size):
+    """Render a focused square map panel from the verified authority thumbnail."""
+    with Image.open(_dd2_map_thumbnail_path(release, scope)) as source:
+        image = source.convert("RGB")
+    source_width, source_height = image.size
+    scaled = [
+        (float(row["pixel_x"]) * source_width / 8192.0,
+         float(row["pixel_y"]) * source_height / 8192.0)
+        for row in points
+    ]
+    min_x = min(point[0] for point in scaled)
+    max_x = max(point[0] for point in scaled)
+    min_y = min(point[1] for point in scaled)
+    max_y = max(point[1] for point in scaled)
+    span = max(max_x - min_x, max_y - min_y, source_width * 0.28)
+    span = min(source_width, span * 1.35)
+    center_x = (min_x + max_x) / 2
+    center_y = (min_y + max_y) / 2
+    left = max(0.0, min(source_width - span, center_x - span / 2))
+    top = max(0.0, min(source_height - span, center_y - span / 2))
+    crop = image.crop((round(left), round(top), round(left + span), round(top + span)))
+    crop = crop.resize((size, size), Image.Resampling.LANCZOS)
+    draw = ImageDraw.Draw(crop)
+    marker_points = [
+        ((x - left) * size / span, (y - top) * size / span)
+        for x, y in scaled
+    ]
+    # Merge markers that would visually overlap while preserving the count.
+    cells = {}
+    cell_size = max(18, size // 28)
+    for x, y in marker_points:
+        key = (int(x // cell_size), int(y // cell_size))
+        cell = cells.setdefault(key, {"x": 0.0, "y": 0.0, "count": 0})
+        cell["x"] += x
+        cell["y"] += y
+        cell["count"] += 1
+    try:
+        marker_font = ImageFont.truetype("DejaVuSans-Bold.ttf", max(14, size // 38))
+        label_font = ImageFont.truetype("DejaVuSans-Bold.ttf", max(17, size // 30))
+    except OSError:
+        marker_font = label_font = ImageFont.load_default()
+    radius = max(12, size // 35)
+    for cell in cells.values():
+        x = cell["x"] / cell["count"]
+        y = cell["y"] / cell["count"]
+        draw.ellipse(
+            (x - radius, y - radius, x + radius, y + radius),
+            fill="#d9574f", outline="#17120f", width=max(2, radius // 5),
+        )
+        value = str(cell["count"]) if cell["count"] > 1 else "!"
+        box = draw.textbbox((0, 0), value, font=marker_font)
+        draw.text(
+            (x - (box[2] - box[0]) / 2, y - (box[3] - box[1]) / 2 - 1),
+            value, fill="#fff7df", font=marker_font,
+        )
+    layer_label = _DD2_MAP_LAYER_LABELS.get(scope, scope.replace("_", " ").title())
+    text_box = draw.textbbox((0, 0), layer_label, font=label_font)
+    draw.rounded_rectangle(
+        (12, 12, text_box[2] + 32, text_box[3] + 28),
+        radius=10, fill="#11130fe6", outline="#c8a85a", width=2,
+    )
+    draw.text((22, 18), layer_label, fill="#fff0bd", font=label_font)
+    return crop
+
+
+@ratelimit(key="ip", rate="60/m", block=True)
+@require_GET
+def api_dd2_enemy_embed(request):
+    """Public, extracted-data-only payload for the Fluxer DD2 command."""
+    query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    if len(query) < 2:
+        return JsonResponse({"error": "Enter at least two characters."}, status=400)
+    enemy, suggestions = _dd2_enemy_embed_match(query)
+    if not enemy:
+        return JsonResponse({"error": "No matching DD2 enemy found.", "suggestions": []}, status=404)
+    presented = present_dd2_entity(enemy, reveal=True)
+    _dd2_enrich_enemy_entity(presented)
+    fight = presented.get("enemy_page") or {}
+    map_facts = _dd2_map_facts(presented, fight=fight, reveal_spoilers=True)
+    release = active_release(GAME_ID)
+    adapter = DD2_ADAPTER
+    detail_path = _entity_url(presented, adapter)
+    map_image_path = reverse("api_dd2_enemy_map_image", kwargs={
+        "entity_type": presented["entity_type"],
+        "route_key": presented["route_key"],
+    })
+    icon_url = ""
+    resolved_icon = _resolved_icon_keys([presented], adapter).get(presented.get("icon_stable_id"))
+    if resolved_icon:
+        icon_url = reverse("api_game_wiki_asset", kwargs={
+            "game_id": GAME_ID, "asset_key": resolved_icon,
+        })
+    locations = []
+    seen_locations = set()
+    for value in [
+        *(fight.get("locations") or []),
+        *[row.get("canonical_label") for row in (map_facts or {}).get("locations", [])],
+        *[row.get("canonical_label") for row in (map_facts or {}).get("regions", [])],
+    ]:
+        label = _public_text(value)
+        if label and label.casefold() not in seen_locations:
+            seen_locations.add(label.casefold())
+            locations.append(label)
+    payload = {
+        "name": presented["label"],
+        "entity_type": presented["entity_type"],
+        "detail_url": request.build_absolute_uri(detail_path),
+        "map_url": request.build_absolute_uri((map_facts or {}).get("map_url") or reverse(
+            "questlog_web_wiki_map", kwargs={"game_slug": adapter.route_slug},
+        )),
+        "map_image_url": request.build_absolute_uri(map_image_path) if map_facts else "",
+        "icon_url": request.build_absolute_uri(icon_url) if icon_url else "",
+        "placement_count": int((map_facts or {}).get("placement_count") or 0),
+        "locations": locations,
+        "combat": {
+            key: fight.get(key) for key in (
+                "hp", "health_min", "health_max", "health_varies",
+                "physical_attack", "magick_attack", "physical_defense",
+                "magick_defense", "stagger_power", "stamina_damage",
+            )
+        },
+        "weaknesses": fight.get("weaknesses") or [],
+        "resistances": fight.get("resistances") or [],
+        "drops": fight.get("drops") or [],
+        "steam_build_id": (release or {}).get("steam_build_id"),
+        "suggestions": suggestions,
+    }
+    response = JsonResponse(payload)
+    response["Cache-Control"] = "public, max-age=60"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@ratelimit(key="ip", rate="120/m", block=True)
+@require_GET
+def api_dd2_enemy_map_image(request, entity_type, route_key):
+    """Generate an embed-sized map with all verified placements highlighted."""
+    if entity_type not in {"enemy", "boss"}:
+        raise Http404("Enemy not found")
+    _release, entity, _relations = entity_detail(
+        GAME_ID, entity_type, route_key, reveal=True,
+    )
+    if not entity:
+        raise Http404("Enemy not found")
+    _dd2_enrich_enemy_entity(entity)
+    fight = entity.get("enemy_page") or {}
+    release, rows = _dd2_enemy_map_rows(entity, fight)
+    if not release or not rows:
+        raise Http404("No publishable map placement found")
+    by_scope = {"base": [], "dlc_2593290": []}
+    for row in rows:
+        scope = str(row.get("content_scope") or "")
+        if scope in by_scope:
+            by_scope[scope].append(row)
+        elif scope == "shared_base_and_dlc_2593290":
+            by_scope["base"].append(row)
+            by_scope["dlc_2593290"].append(row)
+    populated = [(scope, points) for scope, points in by_scope.items() if points]
+    if not populated:
+        raise Http404("No publishable map placement found")
+    panel_size = 900 if len(populated) == 1 else 600
+    panels = [_dd2_map_panel(release, scope, points, panel_size) for scope, points in populated]
+    output = panels[0] if len(panels) == 1 else Image.new(
+        "RGB", (panel_size * len(panels), panel_size), "#11130f",
+    )
+    if len(panels) > 1:
+        for index, panel in enumerate(panels):
+            output.paste(panel, (index * panel_size, 0))
+    buffer = BytesIO()
+    output.save(buffer, format="PNG", optimize=True)
+    content = buffer.getvalue()
+    etag = hashlib.sha256(content).hexdigest()
+    if request.headers.get("If-None-Match", "").strip('W/"') == etag:
+        response = HttpResponse(status=304)
+    else:
+        response = HttpResponse(content, content_type="image/png")
+    response["ETag"] = f'"{etag}"'
+    response["Cache-Control"] = "public, max-age=300"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @ensure_csrf_cookie
@@ -2205,7 +4834,9 @@ def _dd2_acquisition_summary(payload, edge, merchant_names):
             detail += f" · Quantity {quantity}"
         return "enemy_drop", "Enemy drop", detail
     if kind.startswith("gimmick_drop"):
-        detail = f"Found in {', '.join(areas)}" if areas else "Found while exploring"
+        if not areas:
+            return "other", "Other source", ""
+        detail = f"Found in {', '.join(areas)}"
         quantity = int(edge_data.get("quantity") or 0)
         if quantity > 1:
             detail += f" · Quantity {quantity}"
@@ -2498,6 +5129,9 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
         value = present_dd2_entity(value, reveal=True)
         if entity_type == "skill":
             skill_payload = value.get("payload") or {}
+            value["is_maister_skill"] = bool(
+                dd2_maister_skill_guide(skill_payload, value.get("label"))
+            )
             rank = _safe_int(
                 skill_payload.get("unlock_rank"), 0, 0, 999999999,
             )
@@ -2644,7 +5278,13 @@ def _dd2_filtered_entity_page(request, entity_type, *, limit, reveal):
         "previous_page_url": page_url(page - 1) if page > 1 else "",
         "next_page_url": page_url(page + 1) if start + limit < len(values) else "",
         "filters_active": filters_active,
-        "show_spoiler_control": entity_type == "quest",
+        "show_spoiler_control": entity_type in {
+            "quest", "location", "item", "armor", "ring", "npc",
+            "enemy", "boss",
+        },
+        "spoiler_control_kind": (
+            "quest" if entity_type == "quest" else "exploration"
+        ),
         "listing_note": (
             "Warfarer has one exclusive weapon skill, Rearmament. This list "
             "also includes learned weapon and core skills it can use from "
@@ -2725,6 +5365,12 @@ def game_wiki_entity_index(request, game_slug, entity_type):
         "questlog_web/dd2_database_index.html"
         if adapter.game_id == GAME_ID else "questlog_web/game_wiki_index.html"
     )
+    display_rows = _decorate_entities(rows, adapter)
+    if adapter.game_id == GAME_ID:
+        _dd2_attach_map_listing_facts(
+            display_rows, entity_type,
+            reveal_spoilers=reveal_requested(request),
+        )
     return render(request, index_template, {
         "web_user": request.web_user,
         "active_page": "soulslike_database",
@@ -2739,7 +5385,7 @@ def game_wiki_entity_index(request, game_slug, entity_type):
                 entity_type, ("", "Browse this section.", "fa-book"),
             )[1],
         },
-        "entities": _decorate_entities(rows, adapter),
+        "entities": display_rows,
         "next_cursor": next_cursor,
         "search_query": query,
         "wiki_theme": THEME_TOKENS,
@@ -2825,10 +5471,18 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
                 relation.get("enhancement_steps") or [],
             )
     relation_sections = _player_relation_sections(entity, decorated_relations)
+    map_facts = (
+        _dd2_map_facts(
+            entity, reveal_spoilers=reveal_requested(request),
+        )
+        if adapter.game_id == GAME_ID else None
+    )
     if (
         adapter.game_id == GAME_ID
         and entity_type == "npc"
-        and not _dd2_npc_page_has_public_facts(entity, relation_sections)
+        and not _dd2_npc_page_has_public_facts(
+            entity, relation_sections, map_facts,
+        )
     ):
         raise Http404("NPC guide is not ready for publication")
     if adapter.game_id == GAME_ID and entity_type == "quest":
@@ -2838,12 +5492,22 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
             if row.get("label")
         ]
     item_acquisition_routes = _dd2_item_acquisition_routes(
-        entity, [row for rows in relation_groups.values() for row in rows],
+        entity,
+        [row for rows in relation_groups.values() for row in rows],
+        map_facts=map_facts,
     ) if adapter.game_id == GAME_ID else []
+    skill_acquisition = (
+        _dd2_skill_acquisition_lines(entity, decorated_relations)
+        if adapter.game_id == GAME_ID else []
+    )
     location_page = (
-        _dd2_location_page(entity, reveal_spoilers=True)
+        _dd2_location_page(entity, reveal_spoilers=reveal_requested(request))
         if adapter.game_id == GAME_ID else None
     )
+    if location_page:
+        # R7 exact map/location joins replace the older generic relation cards.
+        entity["description"] = ""
+        relation_sections = []
     vocation_page = None
     if adapter.game_id == GAME_ID and entity.get("entity_type") == "vocation":
         vocation_payload = entity.get("payload") or {}
@@ -2966,12 +5630,34 @@ def game_wiki_entity_detail(request, game_slug, entity_type, route_key):
         "relation_groups": relation_groups,
         "relation_sections": relation_sections,
         "item_acquisition_routes": item_acquisition_routes,
+        "skill_acquisition": skill_acquisition,
+        "map_facts": map_facts,
         "entity_type": entity_type,
         "location_page": location_page,
+        "entity_map_url": (
+            location_page["map_url"] if location_page else
+            map_facts["map_url"] if map_facts else
+            _dd2_spatial_entity_map_url(entity, game_slug)
+            if adapter.game_id == GAME_ID
+            and entity_type in {"map_marker", "area"} else
+            reverse("questlog_web_wiki_map", kwargs={"game_slug": game_slug})
+            + f"?entity_id={entity['stable_id']}"
+            if adapter.game_id == GAME_ID and entity_type in {"npc", "enemy"}
+            else ""
+        ),
         "vocation_page": vocation_page,
         "wiki_theme": THEME_TOKENS,
-        "spoilers_revealed": quest_outcomes_revealed,
-        "show_spoiler_control": entity_type == "quest",
+        "spoilers_revealed": (
+            quest_outcomes_revealed
+            if entity_type == "quest" else reveal_requested(request)
+        ),
+        "show_spoiler_control": entity_type in {
+            "quest", "location", "item", "weapon", "armor", "ring",
+            "npc", "enemy", "boss",
+        },
+        "spoiler_control_kind": (
+            "quest" if entity_type == "quest" else "exploration"
+        ),
         "personal": (
             _entity_personal_context(request, entity)
             if adapter.game_id == GAME_ID and entity_type != "tutorial"
@@ -3141,7 +5827,9 @@ def api_game_wiki_asset(request, game_id, asset_key):
             WHERE release_row_id=:release_id AND stable_id=:asset_key
               AND is_usable=1 LIMIT 1
         """), {"release_id": release["id"], "asset_key": asset_key}).mappings().first()
-    if not row or row["mime_type"] != "image/png":
+    if not row or row["mime_type"] not in {
+        "image/png", "image/webp", "image/avif",
+    }:
         raise Http404("Asset not found")
     root = (Path(getattr(
         settings, "GAME_WIKI_ASSET_ROOT",
@@ -3156,7 +5844,7 @@ def api_game_wiki_asset(request, game_id, asset_key):
     if request.headers.get("If-None-Match", "").strip('W/"') == row["sha256"]:
         response = HttpResponse(status=304)
     else:
-        response = FileResponse(path.open("rb"), content_type="image/png")
+        response = FileResponse(path.open("rb"), content_type=row["mime_type"])
     response["ETag"] = f'"{row["sha256"]}"'
     response["Cache-Control"] = "public, max-age=31536000, immutable"
     response["X-Content-Type-Options"] = "nosniff"
@@ -3332,6 +6020,11 @@ def _render_dd2_matchup_page(request, release, enemy, entity_type):
             )
             enemy["enemy_page"] = _dd2_enemy_page(selected_payload)
             fight = enemy["enemy_page"]
+    fight["map_facts"] = _dd2_map_facts(
+        enemy,
+        fight=fight,
+        reveal_spoilers=reveal_requested(request),
+    )
     _dd2_enrich_matchup_links(enemy, fight, entity_type)
     _remember_recent_record(request, GAME_ID, canonical_route_key)
     saved_builds = _dd2_saved_builds(request)

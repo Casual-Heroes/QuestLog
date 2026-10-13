@@ -146,7 +146,7 @@ def _sync_label(timestamp):
 def _account_state(provider, web_user, creator_profile):
     key = provider["key"]
     if key == "steam":
-        return bool(_value(web_user, "steam_id")), _value(web_user, "steam_username") or _value(web_user, "steam_id"), "", "", ""
+        return bool(_value(web_user, "steam_id")), _value(web_user, "steam_username") or "Connected Steam account", "", "", ""
     if key == "discord":
         return bool(_value(web_user, "discord_id")), _value(web_user, "discord_username") or _value(web_user, "discord_id"), "", "", ""
     if key == "fluxer":

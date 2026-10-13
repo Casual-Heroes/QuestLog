@@ -4239,6 +4239,7 @@ def lfg_create(request):
     journey_prefill = None
     requested_community_id = safe_int(request.GET.get('community_id'), None)
     requested_journey = request.GET.get('journey', '').strip()[:100]
+    play_together_request_token = request.GET.get('play_together_request', '').strip()[:48]
     if request.web_user:
         with get_db_session() as db:
             if requested_journey:
@@ -4337,6 +4338,7 @@ def lfg_create(request):
         'lfg_communities': lfg_communities,
         'lfg_communities_json': _json.dumps(lfg_communities),
         'selected_lfg_community': selected_lfg_community,
+        'play_together_request_token': play_together_request_token,
     }
     return render(request, 'questlog_web/lfg_create.html', context)
 
@@ -5685,25 +5687,11 @@ def settings(request):
 
 @add_web_user_context
 def getting_started(request):
-    """Current QuestLog product guide and Discord bot onboarding."""
-    discord_client_id = str(
-        getattr(django_settings, 'DISCORD_CLIENT_ID', '') or ''
-    ).strip()
-    discord_bot_invite_url = '/bot/discord/'
-    discord_bot_invite_external = False
-    if discord_client_id:
-        discord_bot_invite_url = (
-            'https://discord.com/oauth2/authorize'
-            f'?client_id={discord_client_id}'
-            '&scope=bot+applications.commands'
-            '&permissions=1426197966070'
-        )
-        discord_bot_invite_external = True
+    """Current QuestLog product guide."""
     return render(request, 'questlog_web/getting_started.html', {
         'web_user': request.web_user,
         'active_page': 'getting_started',
-        'discord_bot_invite_url': discord_bot_invite_url,
-        'discord_bot_invite_external': discord_bot_invite_external,
+        'fluxer_invite_url': 'https://fluxer.gg/zplS0MwI',
     })
 
 
@@ -11501,6 +11489,137 @@ def survival_hub(request):
         'activity_feed_url': '/feed/?' + urlencode(
             [('game', name) for name in survival_activity_games]
         ),
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+def survival_enshrouded(request):
+    """ShroudQuest community hub backed by public server and world-save facts."""
+    from app.models import SiteActivityGame
+    from app.views import get_cached_instance_data
+    from .enshrouded_realm import realm_snapshot
+    from .models import WebCommunityEvent
+    from .realm_status import backup_status_for
+
+    realm = realm_snapshot()
+    realm.update({
+        'instance_name': None,
+        'live': {
+            'state': 'unknown', 'label': 'Checking server status',
+            'online': None, 'max': realm.get('config', {}).get('slot_count'),
+        },
+        'backup': {'state': 'unknown', 'label': 'Awaiting backup report'},
+    })
+    lfg_groups = []
+    game_nights = []
+    communities = []
+
+    try:
+        with get_db_session() as db:
+            game = db.query(SiteActivityGame).filter(
+                SiteActivityGame.is_active == True,
+                or_(
+                    func.lower(SiteActivityGame.display_name).like('%enshrouded%'),
+                    func.lower(SiteActivityGame.game_key).like('%enshrouded%'),
+                    func.lower(SiteActivityGame.amp_instance_id).like('%shroudquest%'),
+                ),
+            ).order_by(SiteActivityGame.sort_order, SiteActivityGame.id).first()
+
+            if game and game.amp_instance_id:
+                realm['instance_name'] = game.amp_instance_id
+                cached = get_cached_instance_data(game.amp_instance_id) or {}
+                if cached:
+                    online = cached.get('online')
+                    capacity = cached.get('max')
+                    live_now = bool(cached.get('live_now'))
+                    realm['live'] = {
+                        'state': 'online' if live_now else 'offline',
+                        'label': cached.get('status_label') or ('Online now' if live_now else 'Offline'),
+                        'online': None if online == '-' else online,
+                        'max': (
+                            realm.get('config', {}).get('slot_count')
+                            if capacity in (None, '-') else capacity
+                        ),
+                    }
+                realm['backup'] = backup_status_for(game.amp_instance_id)
+
+            lfg_rows = db.query(WebLFGGroup).filter(
+                func.lower(WebLFGGroup.game_name) == 'enshrouded',
+                WebLFGGroup.status.in_(['open', 'full']),
+                WebLFGGroup.allow_network_discovery == True,
+            ).order_by(
+                WebLFGGroup.scheduled_time.asc(), WebLFGGroup.created_at.desc(),
+            ).limit(4).all()
+            lfg_groups = [{
+                'title': group.title,
+                'current_size': group.current_size,
+                'group_size': group.group_size,
+                'scheduled_time': group.scheduled_time,
+                'url': f'/lfg/{group.share_token}/' if group.share_token else f'/lfg/{group.id}/',
+            } for group in lfg_rows]
+
+            now_ts = int(time.time())
+            event_rows = db.query(WebCommunityEvent, WebCommunity).join(
+                WebCommunity, WebCommunity.id == WebCommunityEvent.community_id,
+            ).filter(
+                func.lower(WebCommunityEvent.game_tag_name) == 'enshrouded',
+                WebCommunityEvent.is_cancelled == False,
+                WebCommunityEvent.starts_at >= now_ts,
+                WebCommunity.is_active == True,
+                WebCommunity.is_banned == False,
+                WebCommunity.allow_discovery == True,
+            ).order_by(WebCommunityEvent.starts_at.asc()).limit(4).all()
+            game_nights = [{
+                'title': event.title,
+                'starts_at': event.starts_at,
+                'community_name': community.name,
+                'community_url': f'/communities/{_community_slug(community.name)}/',
+            } for event, community in event_rows]
+
+            community_rows = db.query(WebCommunity).filter(
+                WebCommunity.is_active == True,
+                WebCommunity.is_banned == False,
+                WebCommunity.allow_discovery == True,
+                func.lower(WebCommunity.games).like('%enshrouded%'),
+            ).order_by(WebCommunity.member_count.desc()).limit(24).all()
+            primary_communities = {}
+            for community in community_rows:
+                platform = getattr(community.platform, 'value', str(community.platform or ''))
+                key = (
+                    f'group:{community.community_group_id}'
+                    if community.community_group_id
+                    else f'name:{_community_slug(community.name)}'
+                )
+                priority = (
+                    1 if community.is_primary else 0,
+                    1 if platform == 'discord' else 0,
+                    int(community.member_count or 0),
+                )
+                if key not in primary_communities or priority > primary_communities[key][0]:
+                    primary_communities[key] = (priority, community)
+            rows = sorted(
+                (entry[1] for entry in primary_communities.values()),
+                key=lambda community: int(community.member_count or 0),
+                reverse=True,
+            )[:6]
+            communities = [{
+                'name': community.name,
+                'member_count': community.member_count or 0,
+                'url': f'/communities/{_community_slug(community.name)}/',
+            } for community in rows]
+    except Exception as exc:
+        logger.warning('survival_enshrouded: hub data unavailable: %s', exc)
+
+    return render(request, 'questlog_web/survival_enshrouded.html', {
+        'web_user': request.web_user,
+        'active_page': 'survival_enshrouded',
+        'realm': realm,
+        'enshrouded_lfg_groups': lfg_groups,
+        'enshrouded_game_nights': game_nights,
+        'enshrouded_communities': communities,
+        'activity_game_names': ['Enshrouded'],
+        'activity_feed_url': '/feed/?' + urlencode({'game': 'Enshrouded'}),
     })
 
 

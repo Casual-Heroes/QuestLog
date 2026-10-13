@@ -1079,6 +1079,37 @@ def api_save_steam_prefs(request):
             # Clear current_game immediately when opting out
             if not user.show_playing_status:
                 user.current_game = None
+                user.current_game_appid = None
+                user.current_game_started_at = None
+                user.announce_game_launches = False
+                user.allow_play_together_requests = False
+        if 'announce_game_launches' in data:
+            # Community broadcasts disclose the same presence as the profile,
+            # so they can only be enabled while profile presence is enabled.
+            user.announce_game_launches = bool(
+                data['announce_game_launches'] and user.show_playing_status
+            )
+        if 'allow_play_together_requests' in data:
+            user.allow_play_together_requests = bool(
+                data['allow_play_together_requests'] and user.show_playing_status
+            )
+        if 'notify_play_together_questlog' in data:
+            user.notify_play_together_questlog = bool(data['notify_play_together_questlog'])
+        if 'notify_play_together_discord' in data:
+            user.notify_play_together_discord = bool(
+                data['notify_play_together_discord'] and user.discord_id
+            )
+        if 'notify_play_together_fluxer' in data:
+            user.notify_play_together_fluxer = bool(
+                data['notify_play_together_fluxer'] and user.fluxer_id
+            )
+        if user.allow_play_together_requests and not any((
+            user.notify_play_together_questlog,
+            user.notify_play_together_discord,
+            user.notify_play_together_fluxer,
+        )):
+            # An enabled request surface must always have a reachable inbox.
+            user.notify_play_together_questlog = True
         if 'track_game_launches' in data:
             user.track_game_launches = bool(data['track_game_launches'])
         if 'share_steam_library' in data:
@@ -1096,6 +1127,11 @@ def api_save_steam_prefs(request):
         'track_achievements': user.track_achievements,
         'track_hours_played': user.track_hours_played,
         'show_playing_status': user.show_playing_status,
+        'announce_game_launches': user.announce_game_launches,
+        'allow_play_together_requests': user.allow_play_together_requests,
+        'notify_play_together_questlog': user.notify_play_together_questlog,
+        'notify_play_together_discord': user.notify_play_together_discord,
+        'notify_play_together_fluxer': user.notify_play_together_fluxer,
         'track_game_launches': user.track_game_launches,
         'fluxer_sync_custom_status': user.fluxer_sync_custom_status,
     })

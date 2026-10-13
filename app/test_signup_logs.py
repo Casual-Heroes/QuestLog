@@ -142,3 +142,5 @@ class SignupLogDestinationTests(SimpleTestCase):
         self.assertIn('signup-fluxer-channel-container', template)
         self.assertIn('signup-discord-channel-container', template)
         self.assertIn('function signupSaveChannels()', template)
+        self.assertNotIn('networkData.discord_guilds', template)
+        self.assertIn('networkData.bridge_discord_guilds', template)

@@ -1545,7 +1545,7 @@ document.getElementById('restore-phrase-input')?.addEventListener('input', event
 <!-- Global lightbox -->
 <div id="ql-lightbox" class="hidden fixed inset-0 z-[9999] flex items-center justify-center bg-black/90 backdrop-blur-sm">
   <button type="button" data-close-lightbox class="absolute top-4 right-4 text-white/70 hover:text-white text-2xl z-10"><i class="fas fa-times"></i></button>
-  <img id="ql-lightbox-img" src="" alt="Expanded image preview" class="max-w-[95vw] max-h-[92vh] object-contain rounded-xl shadow-2xl">
+  <img id="ql-lightbox-img" alt="Expanded image preview" class="max-w-[95vw] max-h-[92vh] object-contain rounded-xl shadow-2xl">
   <a id="ql-lightbox-link" href="" target="_blank" rel="noopener"
      class="absolute bottom-4 right-4 text-white/50 hover:text-white text-xs flex items-center gap-1 transition">
     <i class="fas fa-external-link-alt text-xs"></i> Open full size
@@ -1553,14 +1553,16 @@ document.getElementById('restore-phrase-input')?.addEventListener('input', event
 </div>
 <script nonce="{{ request.csp_nonce }}">
 window.openLightbox = function(src) {
-  document.getElementById('ql-lightbox-img').src = src;
+  const image = document.getElementById('ql-lightbox-img');
+  image.classList.remove('hidden');
+  image.src = src;
   document.getElementById('ql-lightbox-link').href = src;
   document.getElementById('ql-lightbox').classList.remove('hidden');
   document.body.classList.add('overflow-hidden');
 };
 window.closeLightbox = function() {
   document.getElementById('ql-lightbox').classList.add('hidden');
-  document.getElementById('ql-lightbox-img').src = '';
+  document.getElementById('ql-lightbox-img').removeAttribute('src');
   document.body.classList.remove('overflow-hidden');
 };
 document.getElementById('ql-lightbox')?.addEventListener('click', event => {

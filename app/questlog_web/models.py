@@ -120,6 +120,11 @@ class WebUser(Base):
     steam_achievements_total = Column(Integer, default=0)  # last known total for delta
     steam_hours_total = Column(Integer, default=0)         # last known minutes for delta
     show_playing_status = Column(Boolean, default=False)   # Show currently-playing game on profile/posts
+    announce_game_launches = Column(Boolean, default=False)  # Opt-in: publish launch cards to configured community channels
+    allow_play_together_requests = Column(Boolean, default=False)  # Let scoped members request to join an announced session
+    notify_play_together_questlog = Column(Boolean, default=True)  # Deliver join requests to QuestLog messages
+    notify_play_together_discord = Column(Boolean, default=False)  # Also deliver to the linked Discord account
+    notify_play_together_fluxer = Column(Boolean, default=False)   # Also deliver to the linked Fluxer account
     current_game = Column(String(255), nullable=True)      # Name of game being played right now (null = not playing)
     current_game_appid = Column(Integer, nullable=True)    # Steam app ID for current_game (for direct store link)
     current_game_started_at = Column(BigInteger, nullable=True)  # Unix epoch when current_game session started (only set on game change)
@@ -3909,6 +3914,35 @@ class WebDMReadState(Base):
     __table_args__ = (
         UniqueConstraint('conversation_id', 'user_id', name='uq_read_state'),
         Index('idx_dm_read_user', 'user_id'),
+    )
+
+
+class WebPlayTogetherRequest(Base):
+    """One canonical, session-bound request to join another member's game."""
+    __tablename__ = 'web_play_together_requests'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    public_token = Column(String(48), nullable=False, unique=True, index=True)
+    requester_id = Column(Integer, ForeignKey('web_users.id', ondelete='CASCADE'), nullable=False)
+    recipient_id = Column(Integer, ForeignKey('web_users.id', ondelete='CASCADE'), nullable=False)
+    game_name = Column(String(200), nullable=False)
+    steam_appid = Column(Integer, nullable=True)
+    session_started_at = Column(BigInteger, nullable=False)
+    note = Column(String(500), nullable=True)
+    status = Column(String(20), nullable=False, default='pending')
+    lfg_group_id = Column(Integer, ForeignKey('web_lfg_groups.id', ondelete='SET NULL'), nullable=True)
+    created_at = Column(BigInteger, nullable=False)
+    expires_at = Column(BigInteger, nullable=False)
+    responded_at = Column(BigInteger, nullable=True)
+
+    requester = relationship('WebUser', foreign_keys=[requester_id])
+    recipient = relationship('WebUser', foreign_keys=[recipient_id])
+    lfg_group = relationship('WebLFGGroup', foreign_keys=[lfg_group_id])
+
+    __table_args__ = (
+        Index('idx_play_request_recipient_status', 'recipient_id', 'status', 'created_at'),
+        Index('idx_play_request_requester_status', 'requester_id', 'status', 'created_at'),
+        Index('idx_play_request_session', 'recipient_id', 'session_started_at'),
     )
 
 

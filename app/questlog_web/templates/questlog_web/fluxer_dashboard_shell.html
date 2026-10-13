@@ -1,0 +1,36 @@
+{% extends "questlog_web/base_web.html" %}
+
+{# Fluxer-owned shell: QuestLog visual system with Fluxer management navigation. #}
+{% block content %}
+<style nonce="{{ request.csp_nonce }}">
+  :root { --ql-desktop-sidebar-width: 16rem; }
+  #ql-main-content { padding: 1rem; }
+  #ql-desktop-header [data-sidebar-action="toggle"] { display: none !important; }
+  #fluxer-sidebar-mobile-toggle { top: 4.25rem; }
+  @media (min-width: 1024px) {
+    #ql-desktop-header,
+    .ql-sidebar-is-collapsed #ql-desktop-header {
+      padding-left: var(--ql-desktop-sidebar-width) !important;
+    }
+    #ql-main-content,
+    .ql-sidebar-is-collapsed #ql-main-content {
+      flex: 0 0 calc(100% - var(--ql-desktop-sidebar-width)) !important;
+      width: calc(100% - var(--ql-desktop-sidebar-width)) !important;
+      margin-left: var(--ql-desktop-sidebar-width) !important;
+      padding: 1.5rem;
+    }
+  }
+</style>
+<div class="relative ml-[calc(-50vw+50%)] mr-[calc(-50vw+50%)] w-screen">
+  <div class="flex min-h-screen bg-gradient-to-br from-neutral-950 via-neutral-900 to-neutral-950">
+    {% if guild_id %}
+      {% include "questlog_web/partials/fluxer_guild_sidebar.html" %}
+    {% else %}
+      {% include "questlog_web/partials/fluxer_dashboard_home_sidebar.html" %}
+    {% endif %}
+    <main id="ql-main-content" class="min-w-0 flex-1 overflow-x-hidden pb-20 md:pb-0">
+      {% block web_content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}

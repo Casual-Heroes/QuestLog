@@ -83,10 +83,6 @@
           <i class="fas fa-unlock-alt" aria-hidden="true"></i>
           Unlock early access
         </button>
-        <div class="auth-secondary-action">
-          <p>Need an invite? Join a community and run <code>!invite</code> in the bot chat.</p>
-          <a href="/bot/discord/"><i class="fab fa-discord" aria-hidden="true"></i> Join Discord</a>
-        </div>
       </div>
       {% else %}
 
@@ -347,6 +343,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var normalized = gameName.trim().toLowerCase();
     var isNrftw = normalized.indexOf('no rest for the wicked') !== -1 || normalized === 'nrftw';
     var isPalworld = normalized.indexOf('palworld') !== -1;
+    var isEnshrouded = normalized.indexOf('enshrouded') !== -1;
     if (destination === 'soulslike') {
       return [
         {intent: 'build', next: isNrftw ? '/soulslike/builder/?game=nrftw' : '/soulslike/builder/', icon: 'shield-halved', title: 'Make a build', copy: 'Plan it and keep every version'},
@@ -365,7 +362,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     if (destination === 'survival') {
       return [
-        {intent: 'tracker', next: isPalworld ? '/survival/palworld/' : '/survival/', icon: 'toolbox', title: isPalworld ? 'Use Palworld tools' : 'Open survival tools', copy: 'See the tools available for this game'},
+        {intent: 'tracker', next: isPalworld ? '/survival/palworld/' : (isEnshrouded ? '/survival/enshrouded/' : '/survival/'), icon: 'toolbox', title: isPalworld ? 'Use Palworld tools' : (isEnshrouded ? 'Explore ShroudQuest' : 'Open survival tools'), copy: 'See the tools available for this game'},
         {intent: 'community', next: '/hosted-games/?game=' + encodedGame, icon: 'server', title: 'Find a server', copy: 'Check status and connection details'},
         {intent: 'players', next: '/gamers/?game=' + encodedGame + '#by-game', icon: 'users', title: 'Find players', copy: 'See who else plays it'},
         {intent: 'community', next: '/communities/?game=' + encodedGame, icon: 'shield-alt', title: 'Find communities', copy: 'Find a lasting group'}

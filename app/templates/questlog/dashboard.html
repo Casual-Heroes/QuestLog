@@ -104,11 +104,6 @@
             </button>
             {% else %}
             <!-- Bot is NOT installed -->
-            <a href="https://discord.com/oauth2/authorize?client_id=1442643999713394831&guild_id={{ guild.id }}&permissions=1426197966070&scope=bot%20applications.commands"
-               target="_blank"
-               class="block w-full text-center bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition">
-              <i class="fas fa-plus-circle mr-2"></i>Add Bot to Server
-            </a>
             <a href="https://discord.com/channels/{{ guild.id }}"
                target="_blank"
                class="block w-full text-center bg-neutral-700 hover:bg-neutral-600 text-gray-300 px-3 py-2 rounded-lg text-sm font-medium transition">
@@ -120,16 +115,6 @@
       </div>
       {% endfor %}
 
-      <!-- Add Bot Card -->
-      <a href="https://discord.com/api/oauth2/authorize?client_id={{ bot_client_id }}&permissions=1426197966070&scope=bot%20applications.commands"
-         target="_blank"
-         class="bg-neutral-900/50 rounded-2xl border-2 border-dashed border-neutral-700 hover:border-indigo-500 transition flex flex-col items-center justify-center py-12 group">
-        <div class="w-16 h-16 bg-neutral-800 rounded-2xl flex items-center justify-center mb-4 group-hover:bg-indigo-600/20 transition">
-          <i class="fas fa-plus text-2xl text-gray-500 group-hover:text-indigo-400 transition"></i>
-        </div>
-        <p class="text-gray-400 font-medium group-hover:text-indigo-400 transition">Add QuestLog to a Server</p>
-        <p class="text-gray-600 text-sm mt-1">Invite the bot to your Discord</p>
-      </a>
     </div>
   </div>
   {% endif %}
@@ -195,11 +180,6 @@
       You are not a member of any Discord servers. Join a server with QuestLog to get started.
     </p>
     <div class="flex flex-col sm:flex-row gap-4 justify-center">
-      <a href="https://discord.com/api/oauth2/authorize?client_id={{ bot_client_id }}&permissions=1426197966070&scope=bot%20applications.commands"
-         target="_blank"
-         class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-medium transition">
-        <i class="fas fa-plus mr-2"></i>Add QuestLog to Your Server
-      </a>
       <a href="https://discord.gg/ECwJWppSjQ"
          target="_blank"
          class="bg-neutral-800 hover:bg-neutral-700 text-white px-6 py-3 rounded-lg font-medium transition">
