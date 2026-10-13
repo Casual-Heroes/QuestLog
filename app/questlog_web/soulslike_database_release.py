@@ -73,6 +73,7 @@ from .soulslike_physick_contracts import (
     ERR_DETERMINISTIC_PHYSICK_OVERLAYS,
 )
 from .soulslike_err_difficulty import err_difficulty_challenge_contract
+from .er_err_site_release import item_icon_url, map_item_acquisitions
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
@@ -4144,6 +4145,15 @@ def soulslike_database(request, game_slug=None, forced_category=None):
             ('patches', 'Patch Changes'),
         )
     )
+    map_href = (
+        '/soulslike/database/elden-ring-reforged/map/'
+        if game == 'err' else '/soulslike/database/elden-ring/map/'
+    )
+    categories = categories[:1] + ({
+        'key': 'map', 'label': 'Interactive Map', 'href': map_href,
+    },) + categories[1:]
+    if category == 'map':
+        return redirect(map_href)
     if game == 'err':
         err_categories = (
             ('difficulty', 'Difficulty & Challenges'),
@@ -4183,6 +4193,10 @@ def soulslike_database(request, game_slug=None, forced_category=None):
         'items': len(regulation.get('black_cradle', {}).get('quest_items', [])),
     }
     database_sections = (
+        {'key': 'map', 'label': 'Interactive Map', 'icon': 'fa-map-location-dot',
+         'count': None,
+         'href': map_href,
+         'description': 'Explore the Lands Between and Realm of Shadow with verified treasure placements.'},
         {'key': 'weapons', 'label': 'Weapons', 'icon': 'fa-khanda',
          'count': verified_counts['weapons'],
          'description': 'Compare damage, scaling, requirements, affinities, and exact maximum-upgrade AR against your build.'},
@@ -4524,6 +4538,11 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
         key=lambda row: (-row['ar'], row['affinity'] != 'Standard', row['affinity'])
     )
     weapon_acquisition = []
+    for row in map_item_acquisitions(game, 'weapon', canonical_name):
+        entry = dict(row)
+        entry['source_label'] = 'Map pickup'
+        entry['evidence_label'] = f"Item lot {entry['source_id']}"
+        weapon_acquisition.append(entry)
     if game == 'err':
         source_labels = {
             'enemy_drop': 'Enemy drop',
@@ -4542,7 +4561,12 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
                 if entry.get('source_type') in {'enemy_drop', 'map_pickup'}
                 else f"Shop lineup {entry['source_id']}"
             )
-            weapon_acquisition.append(entry)
+            if not any(
+                current.get('source_type') == entry.get('source_type')
+                and current.get('source_id') == entry.get('source_id')
+                for current in weapon_acquisition
+            ):
+                weapon_acquisition.append(entry)
     build_token = _public_build_token(request.GET.get('build'))
     return render(request, 'questlog_web/soulslike_weapon_detail.html', {
         'web_user': request.web_user,
@@ -4554,6 +4578,11 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
         ),
         'database_base_url': _SOULSLIKE_DATABASE_PATHS[game],
         'weapon_name': canonical_name,
+        'weapon_icon_url': item_icon_url(game, 'weapon', canonical_name),
+        'weapon_map_url': (
+            f"{'/soulslike/database/elden-ring-reforged/map/' if game == 'err' else '/soulslike/database/elden-ring/map/'}"
+            f"?q={quote(canonical_name)}"
+        ),
         'weapon_is_fixed': weapon_is_fixed,
         'weapon_upgrade_level': weapon_upgrade_level,
         'weapon_upgrade_levels': range(weapon_max_upgrade + 1),

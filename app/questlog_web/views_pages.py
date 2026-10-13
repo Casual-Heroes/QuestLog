@@ -2,6 +2,7 @@
 
 import json
 import logging
+import math
 import random
 import re
 import time
@@ -12,9 +13,9 @@ from pathlib import Path
 from urllib.parse import quote, urlencode, urlparse
 
 from django.shortcuts import render, redirect
-from django.http import Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.views.decorators.csrf import ensure_csrf_cookie, csrf_exempt
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods
 from django.conf import settings as django_settings
 from django.core.cache import cache
 from django_ratelimit.decorators import ratelimit
@@ -81,8 +82,13 @@ from .soulslike_intelligence import owned_run_trends
 from .soulslike_physick_contracts import (
     ERR_DETERMINISTIC_PHYSICK_OVERLAYS,
 )
+from .er_err_site_release import item_icon_url, map_payload, public_asset
 
 logger = logging.getLogger(__name__)
+
+
+def _er_err_icon(game, category, name, fallback=""):
+    return item_icon_url(game, category, name) or fallback or ""
 
 
 _LISTENER_OAUTH_STATE_RE = re.compile(r'^[A-Za-z0-9_-]{43,128}$')
@@ -12848,6 +12854,81 @@ def api_sl_derived_curves(request):
     return JsonResponse({'curves': {r[0]: json.loads(r[1]) for r in rows}})
 
 
+@ratelimit(key='ip', rate='600/m', block=True)
+@require_GET
+def api_er_err_site_media(request, game, asset_key):
+    resolved = public_asset(game, asset_key)
+    if not resolved:
+        raise Http404('Media not found')
+    path, receipt = resolved
+    etag = str(receipt['sha256'])
+    if request.headers.get('If-None-Match', '').strip('W/"') == etag:
+        response = HttpResponse(status=304)
+    else:
+        response = FileResponse(path.open('rb'), content_type='image/webp')
+    response['ETag'] = f'"{etag}"'
+    response['Cache-Control'] = 'public, max-age=31536000, immutable'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@ensure_csrf_cookie
+@add_web_user_context
+@require_GET
+def er_err_world_map(request, game_slug):
+    game = 'err' if game_slug == 'elden-ring-reforged' else 'elden_ring'
+    payload = map_payload(game)
+    if not payload:
+        raise Http404('Map release unavailable')
+    return render(request, 'questlog_web/er_err_world_map.html', {
+        'web_user': request.web_user,
+        'active_page': 'soulslike_database',
+        'database_game': game,
+        'database_game_label': 'Elden Ring Reforged' if game == 'err' else 'Elden Ring',
+        'database_home_url': (
+            '/soulslike/database/elden-ring-reforged/'
+            if game == 'err' else '/soulslike/database/elden-ring/'
+        ),
+        'map_payload': payload,
+    })
+
+
+@ratelimit(key='ip', rate='120/m', block=True)
+@require_GET
+def api_er_err_map(request, game):
+    payload = map_payload(game)
+    if not payload:
+        return JsonResponse({'error': 'Map release unavailable'}, status=404)
+    layer = request.GET.get('layer', 'lands_between')[:32]
+    allowed_layers = {row['id'] for row in payload.get('layers', [])}
+    if layer not in allowed_layers:
+        return JsonResponse({'error': 'Unknown map layer'}, status=400)
+    try:
+        x_min = max(0.0, min(float(request.GET.get('x_min', 0)), 10496.0))
+        y_min = max(0.0, min(float(request.GET.get('y_min', 0)), 10496.0))
+        x_max = max(0.0, min(float(request.GET.get('x_max', 10496)), 10496.0))
+        y_max = max(0.0, min(float(request.GET.get('y_max', 10496)), 10496.0))
+    except ValueError:
+        return JsonResponse({'error': 'Invalid map bounds'}, status=400)
+    if not all(math.isfinite(value) for value in (x_min, y_min, x_max, y_max)):
+        return JsonResponse({'error': 'Invalid map bounds'}, status=400)
+    if x_min >= x_max or y_min >= y_max:
+        return JsonResponse({'error': 'Invalid map bounds'}, status=400)
+    markers = [
+        row for row in payload.get('markers', [])
+        if row.get('layer') == layer
+        and x_min <= float(row.get('x', -1)) <= x_max
+        and y_min <= float(row.get('y', -1)) <= y_max
+    ][:2500]
+    response = JsonResponse({
+        'game': game, 'canvas': payload.get('canvas', 10496),
+        'layers': payload.get('layers', []), 'markers': markers,
+    })
+    response['Cache-Control'] = 'public, max-age=60'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
 @require_http_methods(['GET'])
 def api_sl_weapons(request):
     game  = request.GET.get('game', 'elden_ring')[:32]
@@ -12993,7 +13074,8 @@ def api_sl_weapons(request):
                  current_variant.get('max_upgrade')
                  if current_variant else (10 if bool(r[20]) else 25)
              ),
-             'special': native_skill_name, 'image_url': r[22] or '',
+             'special': native_skill_name,
+             'image_url': _er_err_icon(game, 'weapon', display_name, r[22]),
              # Infusion and AoW mounting are distinct regulation rules. Affinity
              # variants define infusion availability; EquipParamWeapon defines
              # ordinary and Legendary-Enkindled AoW mounting.
@@ -13107,7 +13189,7 @@ def api_sl_spells(request):
                 'fai': current_requirements.get('fai', row[6] or 0),
                 'arc': current_requirements.get('arc', row[7] or 0),
             },
-            'image_url': row[8] or '',
+            'image_url': _er_err_icon(game, 'spell', row[1], row[8]),
             'school': row[9] or '',
             'regulation_id': current.get('regulation_id'),
             'regulation_verified': bool(current),
@@ -13202,7 +13284,7 @@ def api_sl_talismans(request):
             'modifiers': _round_display_regulation_values(
                 (current or {}).get('modifiers', {})
             ),
-            'image_url': r[4] or '',
+            'image_url': _er_err_icon(game, 'talisman', r[1], r[4]),
         })
     response = {'talismans': talismans}
     if game == 'err':
@@ -13280,7 +13362,7 @@ def api_sl_aow(request):
         item = {
             'id': row[0], 'name': row[1], 'affinity': row[2] or 'standard',
             'fp_cost': row[3] or 0, 'compatible': row[4] or '',
-            'image_url': row[5] or '',
+            'image_url': _er_err_icon(game, 'ash_of_war', row[1], row[5]),
             'description': _err_aow_description(key, row[6] or ''),
         }
         items[key] = _with_aow_regulation(item, verified[1] if verified else None)
@@ -13377,6 +13459,7 @@ def api_sl_err_aow_skills(request):
             'scaling_note': row[4] or '', 'acquisition': row[5] or '',
             'is_new': bool(row[6]), 'is_unique_skill': bool(row[7]),
             'unique_weapon_name': row[8] or '',
+            'image_url': _er_err_icon('err', 'ash_of_war', verified[0]),
         }
         item = _with_aow_regulation(item, verified[1] if verified else None)
         item['armaments'] = item.get('compatibility_label') or item['armaments']
@@ -13391,6 +13474,7 @@ def api_sl_err_aow_skills(request):
             'affinity': 'standard', 'effect': '', 'description': '',
             'scaling_note': '', 'acquisition': '', 'is_new': False,
             'is_unique_skill': False, 'unique_weapon_name': '',
+            'image_url': _er_err_icon('err', 'ash_of_war', name),
         }, values)
         skills[key]['description'] = vanilla_descriptions.get(key, '')
         skills[key]['effect'] = skills[key]['description']
@@ -14305,7 +14389,7 @@ def api_sl_armor(request):
          ),
          'regulation_id': (current or {}).get('regulation_id'),
          'regulation_verified': bool(current),
-         'image_url': r[10] or ''})
+         'image_url': _er_err_icon(game, 'armor', r[1], r[10])})
     if game in ('elden_ring', 'err'):
         # Newly named regulation equipment may not have a row in an older
         # presentation catalog. The checked-in regulation bundle remains the
@@ -14345,7 +14429,7 @@ def api_sl_armor(request):
                 ),
                 'regulation_id': current.get('regulation_id'),
                 'regulation_verified': True,
-                'image_url': '',
+                'image_url': _er_err_icon(game, 'armor', name),
             })
             if len(armor) >= limit:
                 break

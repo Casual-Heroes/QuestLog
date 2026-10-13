@@ -352,6 +352,7 @@ body.nrftw-picker-open {
   background: rgba(180,140,60,0.13);
   color: #dec990;
 }
+.sl-catalog-icon{width:34px;height:34px;float:left;margin-right:9px;border:1px solid rgba(255,255,255,.12);border-radius:6px;background:#080808;object-fit:contain}
 .sl-gear-option-meta {
   display: block;
   margin-top: 0.18rem;
@@ -2668,6 +2669,14 @@ function renderWeaponComboboxMenu(slot, search = '') {
       option.dataset.slot = slot;
       option.dataset.weaponIndex = String(index);
       option.setAttribute('aria-selected', index === selectedIndex ? 'true' : 'false');
+      if (weapon.image_url) {
+        const image = document.createElement('img');
+        image.className = 'sl-catalog-icon';
+        image.src = weapon.image_url;
+        image.alt = '';
+        image.loading = 'lazy';
+        option.appendChild(image);
+      }
       const name = document.createElement('span');
       name.textContent = weapon.name;
       option.appendChild(name);
@@ -2902,6 +2911,14 @@ function renderGearComboboxMenu(slot, search = '') {
       option.dataset.slot = slot;
       option.dataset.gearIndex = String(index);
       option.setAttribute('aria-selected', data.selected?.name === item.name ? 'true' : 'false');
+      if (item.image_url) {
+        const image = document.createElement('img');
+        image.className = 'sl-catalog-icon';
+        image.src = item.image_url;
+        image.alt = '';
+        image.loading = 'lazy';
+        option.appendChild(image);
+      }
       const name = document.createElement('span');
       name.textContent = item.name;
       option.appendChild(name);
@@ -3003,7 +3020,7 @@ function loadAow() {
           compatible_weapon_types: s.compatible_weapon_types || [],
           allowed_affinities: s.allowed_affinities || [],
           enkindling_variants: s.enkindling_variants || [],
-          compatibility_label: s.compatibility_label || s.armaments || '', image_url: '',
+          compatibility_label: s.compatibility_label || s.armaments || '', image_url: s.image_url || '',
           description: s.description || s.effect || '', effect: s.effect,
           regulation_verified: Boolean(s.regulation_verified), scaling_note: s.scaling_note,
           acquisition: s.acquisition, is_new: s.is_new, is_unique_skill: s.is_unique_skill,

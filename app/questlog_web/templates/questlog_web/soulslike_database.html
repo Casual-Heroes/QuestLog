@@ -50,6 +50,7 @@
 .gdb-page-button[aria-current="page"] { border-color:var(--gdb-accent)!important; background:rgba(var(--gdb-accent-rgb),.14)!important; color:var(--gdb-accent-text)!important; }
 .gdb-page-button:focus-visible { border-color:var(--gdb-accent)!important; outline:2px solid rgba(var(--gdb-accent-rgb),.3); outline-offset:2px; }
 .gdb-feature { background:linear-gradient(145deg,rgba(24,24,27,.98),rgba(9,9,11,.98)); }
+.gdb-item-name{display:flex;align-items:center;gap:.7rem;min-width:12rem}.gdb-item-icon{width:44px;height:44px;flex:none;border:1px solid rgba(var(--gdb-accent-rgb),.3);border-radius:8px;background:#090909;object-fit:contain}
 .nrftw-panel { background:linear-gradient(145deg,rgba(24,24,27,.98),rgba(8,8,8,.98)); }
 .nrftw-card { transition:transform .18s ease,border-color .18s ease; }
 .nrftw-card:hover { transform:translateY(-2px); border-color:rgba(244,63,94,.55); }
@@ -455,6 +456,7 @@
   const search = document.getElementById('database-weapon-type-search');
   const toggle = document.getElementById('database-weapon-types-toggle');
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character]));
+  const itemIdentity = (item, content) => `<span class="gdb-item-name">${item.image_url ? `<img class="gdb-item-icon" src="${escapeHtml(item.image_url)}" alt="" loading="lazy" decoding="async">` : ''}<span class="min-w-0">${content}</span></span>`;
   const title = value => String(value || 'Other').replaceAll('_',' ').replace(/\b\w/g, letter => letter.toUpperCase());
   async function weaponRows() {
     const response = await fetch(`/api/soulslike/weapons/?game=${encodeURIComponent(game)}&limit=1000`, {headers:{Accept:'application/json'}});
@@ -1049,14 +1051,14 @@
     if (category === 'weapons') {
       const calculated = affinityCalculation(item);
       const ranked = rankings.get(String(item.name).toLocaleLowerCase());
-      const weaponName = `<a href="${weaponDetailUrl(item)}" class="gdb-game-accent-hover text-white">${escapeHtml(item.name)}</a>${fullDetails([
+      const weaponName = itemIdentity(item, `<a href="${weaponDetailUrl(item)}" class="gdb-game-accent-hover text-white">${escapeHtml(item.name)}</a>${fullDetails([
         ['Skill',item.special || 'No listed skill'],
         ['Critical',number(item.critical)],
         ['Scaling',scalingText(item)],
         ['Upgrade path',`${item.is_somber ? 'Somber' : 'Standard'} · maximum +${item.max_upgrade || ranked?.max_upgrade || 0}`],
         ['Valid affinities',(item.available_affinities || []).join(', ') || 'Fixed weapon path'],
         ['Reforged change',item.err_change_text || ''],
-      ])}`;
+      ])}`);
       const requirementCell = `${escapeHtml(requirementText(item))}${detailed && ranked ? `<span class="mt-1 block text-[11px] ${ranked.requirements_met ? 'text-emerald-300' : 'text-red-300'}">${ranked.requirements_met ? 'This character meets the requirements' : `Missing ${escapeHtml((ranked.unmet || []).map(label).join(', '))}`}</span>` : ''}`;
       const values = detailed
         ? [weaponName,escapeHtml(item.type),calculated.affinity,calculated.combined,calculated.split,calculated.delta,requirementCell,number(item.weight)]
@@ -1065,21 +1067,21 @@
       return values;
     }
     if (category === 'armor') {
-      const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,escapeHtml(item.type),number(sum(item.defense)),number(item.poise),number(item.weight)];
+      const base = [itemIdentity(item, `<strong class="text-white">${escapeHtml(item.name)}</strong>`),escapeHtml(item.type),number(sum(item.defense)),number(item.poise),number(item.weight)];
       const passives = Array.isArray(item.passive_effects) ? item.passive_effects.join(' · ') : item.passive_effects;
       return detailed ? [base[0],base[1],escapeHtml(damageText(item.defense)),escapeHtml(readableModifiers(item.resistances) || 'N/A'),escapeHtml(passives || 'N/A'),base[3],base[4]] : base;
     }
     if (category === 'talismans') {
-      const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,`<span class="leading-5 text-neutral-200">${escapeHtml(item.effect || 'N/A')}</span>`,number(item.weight)];
+      const base = [itemIdentity(item, `<strong class="text-white">${escapeHtml(item.name)}</strong>`),`<span class="leading-5 text-neutral-200">${escapeHtml(item.effect || 'N/A')}</span>`,number(item.weight)];
       return base;
     }
     if (category === 'spells') {
       const resource = `FP ${number(item.fp_cost)}${detailed && valueIsPresent(item.stamina_cost) ? ` · Stamina ${number(item.stamina_cost)}` : ''} · ${number(item.slots)} slot${Number(item.slots) === 1 ? '' : 's'}`;
-      const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,escapeHtml(item.type),resource,escapeHtml(requirementText(item))];
+      const base = [itemIdentity(item, `<strong class="text-white">${escapeHtml(item.name)}</strong>`),escapeHtml(item.type),resource,escapeHtml(requirementText(item))];
       return detailed ? [base[0],`${base[1]}<span class="mt-1 block text-[11px] text-neutral-400">${escapeHtml(item.school || 'School not classified')}</span>`,base[2],base[3]] : base;
     }
     if (category === 'ashes') {
-      const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,escapeHtml(item.affinity),number(item.fp_cost),escapeHtml(item.compatibility_label || 'Weapon-specific')];
+      const base = [itemIdentity(item, `<strong class="text-white">${escapeHtml(item.name)}</strong>`),escapeHtml(item.affinity),number(item.fp_cost),escapeHtml(item.compatibility_label || 'Weapon-specific')];
       return detailed ? [...base,`<span class="max-w-lg leading-5 text-neutral-200">${escapeHtml(item.description || 'N/A')}</span>`] : base;
     }
     if (category === 'classes') {
