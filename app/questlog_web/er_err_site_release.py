@@ -18,7 +18,7 @@ from django.conf import settings
 
 
 ARCHIVE_SHA256 = "b1b3ad9cf3f33a983bb3e3e76ac531b5383f73e54b67b3df54339c5abdbdbca4"
-RELEASE_ID = "er-25080141-err-2.3.5.3-complete-site-v3"
+RELEASE_ID = "er-25080141-err-2.3.5.3-complete-site-v4"
 SUPPORTED_GAMES = frozenset({"elden_ring", "err"})
 SAFE_CATEGORIES = frozenset({
     "weapon", "armor", "talisman", "spell", "ash_of_war", "item",
@@ -123,6 +123,9 @@ def map_payload(game):
             continue
         layer["image_url"] = map_image_url(game, str(layer.get("image_key") or ""))
         layer["preview_url"] = map_image_url(game, str(layer.get("preview_key") or ""))
+        prefix = str(layer.get("tile_key_prefix") or "")
+        if _SAFE_ASSET_KEY.fullmatch(prefix):
+            layer["tile_url_prefix"] = f"/api/soulslike/site-media/{game}/{prefix}/"
     return value
 
 

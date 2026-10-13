@@ -155,9 +155,10 @@ class Command(BaseCommand):
                     }
                 icon_indexes[game] = grouped
 
+            tile_cells = self._tile_cells(pyramid) if include_map_tiles and pyramid else {}
             maps = {}
             for game, source in (("elden_ring", "er"), ("err", "err")):
-                payload = self._map_payload(bundle, source)
+                payload = self._map_payload(bundle, source, tile_cells)
                 payload_path = staging / game / "map.json"
                 payload_path.parent.mkdir(parents=True, exist_ok=True)
                 payload_path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -178,7 +179,7 @@ class Command(BaseCommand):
                 },
             }
 
-    def _map_payload(self, bundle, source):
+    def _map_payload(self, bundle, source, tile_cells=None):
         reference_path = Path(__file__).resolve().parents[2] / "questlog_web" / "data" / "er_map_reference_markers_v1.json"
         reference_bytes = reference_path.read_bytes()
         if hashlib.sha256(reference_bytes).hexdigest() != REFERENCE_MARKERS_SHA256:
@@ -279,8 +280,10 @@ class Command(BaseCommand):
             "canvas": 10496,
             "layers": [{
                 "id": layer, "label": label, "tile_set": master,
-                "image_key": f"map/{master}/full.webp",
+                "image_key": f"map/{master}/preview.webp",
                 "preview_key": f"map/{master}/preview.webp",
+                "tile_key_prefix": f"map/{master}/tiles/6",
+                "tile_cells": (tile_cells or {}).get(master, []),
             } for layer, label, master in MAP_LAYERS],
             "kinds": [{"id": kind, "label": label, "icon": icon, "count": counts[kind]}
                       for kind, (label, icon) in kind_labels.items() if counts[kind]],
@@ -334,7 +337,7 @@ class Command(BaseCommand):
             if tile_count < 40:
                 raise CommandError(f"Complete map layer has too few tiles: {master}")
             preview = canvas.resize((2624, 2624), Image.Resampling.LANCZOS)
-            for name, image, quality in (("preview", preview, 84), ("full", canvas, 90)):
+            for name, image, quality in (("preview", preview, 84),):
                 output = io.BytesIO()
                 image.save(output, "WEBP", quality=quality, alpha_quality=100, method=4)
                 content = output.getvalue()
@@ -349,5 +352,30 @@ class Command(BaseCommand):
                 }
                 asset_receipts["elden_ring"][key] = receipt
                 asset_receipts["err"][key] = receipt
+            for source_path in sorted(native.glob("*/*.webp")):
+                tile_y = int(source_path.parent.name)
+                tile_x = int(source_path.stem)
+                content = source_path.read_bytes()
+                key = f"map/{master}/tiles/6/{tile_y}/{tile_x}.webp"
+                path = staging / "elden_ring" / key
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content)
+                receipt = {
+                    "path": f"elden_ring/{key}", "bytes": len(content),
+                    "sha256": hashlib.sha256(content).hexdigest(), "mime": "image/webp",
+                    "width": 256, "height": 256,
+                }
+                asset_receipts["elden_ring"][key] = receipt
+                asset_receipts["err"][key] = receipt
             preview.close()
             canvas.close()
+
+    @staticmethod
+    def _tile_cells(pyramid):
+        return {
+            master: sorted(
+                [[int(path.stem), int(path.parent.name)]
+                 for path in (pyramid / master / "base" / "6").glob("*/*.webp")]
+            )
+            for _layer, _label, master in MAP_LAYERS
+        }

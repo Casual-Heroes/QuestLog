@@ -7,6 +7,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 
 from app.questlog_web import er_err_site_release as release
+from app.questlog_web.views_pages import _er_map_catalog_url, _present_er_map_marker
 
 
 class ErErrSiteReleaseTests(SimpleTestCase):
@@ -17,11 +18,21 @@ class ErErrSiteReleaseTests(SimpleTestCase):
         asset = self.root / "elden_ring/icons/weapon/test.webp"
         asset.parent.mkdir(parents=True)
         asset.write_bytes(content)
-        map_asset = self.root / "elden_ring/map/M00/full.webp"
+        map_asset = self.root / "elden_ring/map/M00/preview.webp"
         map_asset.parent.mkdir(parents=True)
         map_asset.write_bytes(content)
+        tile_asset = self.root / "elden_ring/map/M00/tiles/6/1/2.webp"
+        tile_asset.parent.mkdir(parents=True)
+        tile_asset.write_bytes(content)
         (self.root / "elden_ring/map.json").write_text(
-            json.dumps({"markers": [{"id": "er:treasure:1"}]}),
+            json.dumps({
+                "layers": [{
+                    "id": "lands_between", "image_key": "map/M00/preview.webp",
+                    "preview_key": "map/M00/preview.webp",
+                    "tile_key_prefix": "map/M00/tiles/6", "tile_cells": [[2, 1]],
+                }],
+                "markers": [{"id": "er:treasure:1"}],
+            }),
             encoding="utf-8",
         )
         manifest = {
@@ -37,8 +48,14 @@ class ErErrSiteReleaseTests(SimpleTestCase):
                     "sha256": hashlib.sha256(content).hexdigest(),
                     "mime": "image/webp",
                 },
-                "map/M00/full.webp": {
-                    "path": "elden_ring/map/M00/full.webp",
+                "map/M00/preview.webp": {
+                    "path": "elden_ring/map/M00/preview.webp",
+                    "bytes": len(content),
+                    "sha256": hashlib.sha256(content).hexdigest(),
+                    "mime": "image/webp",
+                },
+                "map/M00/tiles/6/1/2.webp": {
+                    "path": "elden_ring/map/M00/tiles/6/1/2.webp",
                     "bytes": len(content),
                     "sha256": hashlib.sha256(content).hexdigest(),
                     "mime": "image/webp",
@@ -72,13 +89,18 @@ class ErErrSiteReleaseTests(SimpleTestCase):
 
     def test_complete_map_image_uses_only_allowlisted_asset(self):
         self.assertEqual(
-            release.map_image_url("elden_ring", "map/M00/full.webp"),
-            "/api/soulslike/site-media/elden_ring/map/M00/full.webp/",
+            release.map_image_url("elden_ring", "map/M00/preview.webp"),
+            "/api/soulslike/site-media/elden_ring/map/M00/preview.webp/",
         )
         self.assertEqual(release.map_image_url("elden_ring", "map/M00/missing.webp"), "")
 
     def test_map_payload_is_confined_to_release_root(self):
-        self.assertEqual(release.map_payload("elden_ring")["markers"][0]["id"], "er:treasure:1")
+        payload = release.map_payload("elden_ring")
+        self.assertEqual(payload["markers"][0]["id"], "er:treasure:1")
+        self.assertEqual(
+            payload["layers"][0]["tile_url_prefix"],
+            "/api/soulslike/site-media/elden_ring/map/M00/tiles/6/",
+        )
         self.assertEqual(release.map_payload("unknown"), {})
 
 
@@ -91,7 +113,9 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
         self.assertIn("weapon.image_url", builder)
         self.assertIn("item.image_url", builder)
         self.assertIn('id="er-image"', world_map)
+        self.assertIn('id="er-tiles"', world_map)
         self.assertIn("layer.preview_url||layer.image_url", world_map)
+        self.assertIn("layer.tile_url_prefix", world_map)
         self.assertIn("/api/soulslike/site-map/${game}/", world_map)
         self.assertIn('id="er-kinds"', world_map)
         self.assertIn("filter the markers you need", world_map)
@@ -99,3 +123,28 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
         self.assertIn('data-pan="center"', world_map)
         self.assertIn('id="er-copy"', world_map)
         self.assertNotIn("er-map-tile", world_map)
+        self.assertNotIn("groups.find", world_map)
+
+    def test_map_destinations_use_supported_database_surfaces(self):
+        self.assertEqual(
+            _er_map_catalog_url('elden_ring', 'weapon', 'Claymore'),
+            '/soulslike/database/weapons/Claymore/?game=elden_ring',
+        )
+        self.assertEqual(
+            _er_map_catalog_url('err', 'boss', 'Margit, the Fell Omen'),
+            '/soulslike/database/elden-ring-reforged/?category=bosses&q=Margit%2C+the+Fell+Omen',
+        )
+
+    @patch('app.questlog_web.views_pages.item_icon_url')
+    def test_map_marker_uses_item_art_and_links(self, icon_url):
+        icon_url.return_value = '/media/claymore.webp'
+        marker = _present_er_map_marker('elden_ring', {
+            'id': 'treasure:1', 'layer': 'lands_between', 'x': 10, 'y': 20,
+            'kind': 'weapon', 'label': 'Claymore',
+            'loot': [{'category': 'weapon', 'name': 'Claymore', 'quantity': 1}],
+        })
+        self.assertEqual(marker['image_url'], '/media/claymore.webp')
+        self.assertEqual(marker['loot'][0]['image_url'], '/media/claymore.webp')
+        self.assertEqual(
+            marker['url'], '/soulslike/database/weapons/Claymore/?game=elden_ring',
+        )

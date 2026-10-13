@@ -12897,6 +12897,67 @@ def er_err_world_map(request, game_slug):
     })
 
 
+_ER_MAP_DATABASE_CATEGORIES = {
+    'weapon': 'weapons', 'armor': 'armor', 'talisman': 'talismans',
+    'spell': 'spells', 'ash_of_war': 'ashes', 'spirit': 'spirits',
+    'crystal': 'tears', 'tear': 'tears', 'boss': 'bosses',
+}
+_ER_MAP_ICON_CATEGORIES = {
+    'weapon': 'weapon', 'armor': 'armor', 'talisman': 'talisman',
+    'spell': 'spell', 'ash_of_war': 'ash_of_war', 'item': 'item',
+    'spirit': 'item', 'golden': 'item', 'tear': 'item', 'crystal': 'item',
+    'greatrune': 'item', 'larval': 'item', 'memory': 'item', 'whetblade': 'item',
+}
+
+
+def _er_map_catalog_url(game, category, name):
+    """Link a map marker to the closest supported QuestLog catalog surface."""
+    label = str(name or '').strip()
+    if not label:
+        return ''
+    if category == 'weapon':
+        return f"/soulslike/database/weapons/{quote(label, safe='')}/?{urlencode({'game': game})}"
+    database_category = _ER_MAP_DATABASE_CATEGORIES.get(category)
+    if not database_category:
+        return ''
+    slug = 'elden-ring-reforged' if game == 'err' else 'elden-ring'
+    return f"/soulslike/database/{slug}/?{urlencode({'category': database_category, 'q': label})}"
+
+
+def _present_er_map_marker(game, row):
+    marker = dict(row)
+    loot = []
+    for item in row.get('loot', []):
+        presented = dict(item)
+        presented['url'] = _er_map_catalog_url(game, item.get('category'), item.get('name'))
+        icon_category = _ER_MAP_ICON_CATEGORIES.get(item.get('category'), 'item')
+        presented['image_url'] = item_icon_url(game, icon_category, item.get('name'))
+        loot.append(presented)
+    marker['loot'] = loot
+    icon_category = _ER_MAP_ICON_CATEGORIES.get(marker.get('kind'))
+    marker['image_url'] = (
+        item_icon_url(game, icon_category, marker.get('label')) if icon_category else ''
+    )
+    if not marker['image_url']:
+        marker['image_url'] = next(
+            (item['image_url'] for item in loot if item.get('image_url')), ''
+        )
+    marker['url'] = _er_map_catalog_url(game, marker.get('kind'), marker.get('label'))
+    if not marker['url']:
+        marker['url'] = next((item['url'] for item in loot if item.get('url')), '')
+    if not marker['url']:
+        slug = 'elden-ring-reforged' if game == 'err' else 'elden-ring'
+        marker['url'] = (
+            f"/soulslike/database/{slug}/map/?" + urlencode({
+                'layer': marker.get('layer', 'lands_between'),
+                'x': round(float(marker.get('x', 0))),
+                'y': round(float(marker.get('y', 0))),
+                'zoom': 6, 'q': marker.get('label', ''),
+            })
+        )
+    return marker
+
+
 @ratelimit(key='ip', rate='120/m', block=True)
 @require_GET
 def api_er_err_map(request, game):
@@ -12926,7 +12987,7 @@ def api_er_err_map(request, game):
     if requested_kinds and not requested_kinds <= allowed_kinds:
         return JsonResponse({'error': 'Unknown marker type'}, status=400)
     markers = [
-        row for row in payload.get('markers', [])
+        _present_er_map_marker(game, row) for row in payload.get('markers', [])
         if row.get('layer') == layer
         and (not requested_kinds or requested_kinds.intersection(row.get('kinds', [row.get('kind')])))
         and x_min <= float(row.get('x', -1)) <= x_max
@@ -12934,7 +12995,7 @@ def api_er_err_map(request, game):
     ][:10000]
     response = JsonResponse({
         'game': game, 'canvas': payload.get('canvas', 10496),
-        'layers': payload.get('layers', []), 'markers': markers,
+        'markers': markers,
     })
     response['Cache-Control'] = 'public, max-age=60'
     response['X-Content-Type-Options'] = 'nosniff'
