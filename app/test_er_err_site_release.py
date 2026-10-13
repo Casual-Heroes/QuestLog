@@ -75,3 +75,7 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
         self.assertIn("/api/soulslike/site-media/${game}/map/", world_map)
         self.assertIn("state.zoom<.45?'L2':'L0'", world_map)
         self.assertIn("/api/soulslike/site-map/${game}/", world_map)
+        self.assertIn('id="er-zoom"', world_map)
+        self.assertIn('data-pan="center"', world_map)
+        self.assertIn('id="er-copy"', world_map)
+        self.assertIn("const sourceY=grid-1-y", world_map)
