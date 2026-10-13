@@ -12880,6 +12880,10 @@ def er_err_world_map(request, game_slug):
     payload = map_payload(game)
     if not payload:
         raise Http404('Map release unavailable')
+    # The marker catalog is served by the bounded/filterable API below.  Keep
+    # the initial HTML to map metadata instead of embedding several thousand
+    # duplicate marker rows into every page load.
+    page_payload = {key: value for key, value in payload.items() if key != 'markers'}
     return render(request, 'questlog_web/er_err_world_map.html', {
         'web_user': request.web_user,
         'active_page': 'soulslike_database',
@@ -12889,7 +12893,7 @@ def er_err_world_map(request, game_slug):
             '/soulslike/database/elden-ring-reforged/'
             if game == 'err' else '/soulslike/database/elden-ring/'
         ),
-        'map_payload': payload,
+        'map_payload': page_payload,
     })
 
 
@@ -12914,12 +12918,20 @@ def api_er_err_map(request, game):
         return JsonResponse({'error': 'Invalid map bounds'}, status=400)
     if x_min >= x_max or y_min >= y_max:
         return JsonResponse({'error': 'Invalid map bounds'}, status=400)
+    requested_kinds = {
+        value for value in request.GET.get('kinds', '').split(',')
+        if value and len(value) <= 32
+    }
+    allowed_kinds = {row.get('id') for row in payload.get('kinds', [])}
+    if requested_kinds and not requested_kinds <= allowed_kinds:
+        return JsonResponse({'error': 'Unknown marker type'}, status=400)
     markers = [
         row for row in payload.get('markers', [])
         if row.get('layer') == layer
+        and (not requested_kinds or requested_kinds.intersection(row.get('kinds', [row.get('kind')])))
         and x_min <= float(row.get('x', -1)) <= x_max
         and y_min <= float(row.get('y', -1)) <= y_max
-    ][:2500]
+    ][:10000]
     response = JsonResponse({
         'game': game, 'canvas': payload.get('canvas', 10496),
         'layers': payload.get('layers', []), 'markers': markers,

@@ -18,7 +18,7 @@ from django.conf import settings
 
 
 ARCHIVE_SHA256 = "b1b3ad9cf3f33a983bb3e3e76ac531b5383f73e54b67b3df54339c5abdbdbca4"
-RELEASE_ID = "er-25080141-err-2.3.5.3-complete-site-v2"
+RELEASE_ID = "er-25080141-err-2.3.5.3-complete-site-v3"
 SUPPORTED_GAMES = frozenset({"elden_ring", "err"})
 SAFE_CATEGORIES = frozenset({
     "weapon", "armor", "talisman", "spell", "ash_of_war", "item",
@@ -58,6 +58,7 @@ def release_manifest():
 
 def clear_release_cache():
     release_manifest.cache_clear()
+    map_payload.cache_clear()
 
 
 def item_icon_url(game, category, name):
@@ -99,6 +100,7 @@ def public_asset(game, asset_key):
     return path, receipt
 
 
+@lru_cache(maxsize=2)
 def map_payload(game):
     if game not in SUPPORTED_GAMES:
         return {}
@@ -114,7 +116,23 @@ def map_payload(game):
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return {}
-    return value if isinstance(value, dict) else {}
+    if not isinstance(value, dict):
+        return {}
+    for layer in value.get("layers", []):
+        if not isinstance(layer, dict):
+            continue
+        layer["image_url"] = map_image_url(game, str(layer.get("image_key") or ""))
+        layer["preview_url"] = map_image_url(game, str(layer.get("preview_key") or ""))
+    return value
+
+
+def map_image_url(game, asset_key):
+    """Return a same-origin URL for one allowlisted complete map image."""
+    if game not in SUPPORTED_GAMES or not _SAFE_ASSET_KEY.fullmatch(asset_key or ""):
+        return ""
+    if asset_key not in release_manifest().get("assets", {}).get(game, {}):
+        return ""
+    return f"/api/soulslike/site-media/{game}/{asset_key}/"
 
 
 def map_item_acquisitions(game, category, name):

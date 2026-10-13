@@ -17,6 +17,9 @@ class ErErrSiteReleaseTests(SimpleTestCase):
         asset = self.root / "elden_ring/icons/weapon/test.webp"
         asset.parent.mkdir(parents=True)
         asset.write_bytes(content)
+        map_asset = self.root / "elden_ring/map/M00/full.webp"
+        map_asset.parent.mkdir(parents=True)
+        map_asset.write_bytes(content)
         (self.root / "elden_ring/map.json").write_text(
             json.dumps({"markers": [{"id": "er:treasure:1"}]}),
             encoding="utf-8",
@@ -27,12 +30,20 @@ class ErErrSiteReleaseTests(SimpleTestCase):
             "icons": {"elden_ring": {"weapon": {
                 "claymore": {"key": "icons/weapon/test.webp"},
             }}},
-            "assets": {"elden_ring": {"icons/weapon/test.webp": {
-                "path": "elden_ring/icons/weapon/test.webp",
-                "bytes": len(content),
-                "sha256": hashlib.sha256(content).hexdigest(),
-                "mime": "image/webp",
-            }}},
+            "assets": {"elden_ring": {
+                "icons/weapon/test.webp": {
+                    "path": "elden_ring/icons/weapon/test.webp",
+                    "bytes": len(content),
+                    "sha256": hashlib.sha256(content).hexdigest(),
+                    "mime": "image/webp",
+                },
+                "map/M00/full.webp": {
+                    "path": "elden_ring/map/M00/full.webp",
+                    "bytes": len(content),
+                    "sha256": hashlib.sha256(content).hexdigest(),
+                    "mime": "image/webp",
+                },
+            }},
             "maps": {"elden_ring": {"payload": "elden_ring/map.json"}},
         }
         (self.root / "release.json").write_text(json.dumps(manifest), encoding="utf-8")
@@ -59,6 +70,13 @@ class ErErrSiteReleaseTests(SimpleTestCase):
         resolved[0].write_bytes(b"changed")
         self.assertIsNone(release.public_asset("elden_ring", "icons/weapon/test.webp"))
 
+    def test_complete_map_image_uses_only_allowlisted_asset(self):
+        self.assertEqual(
+            release.map_image_url("elden_ring", "map/M00/full.webp"),
+            "/api/soulslike/site-media/elden_ring/map/M00/full.webp/",
+        )
+        self.assertEqual(release.map_image_url("elden_ring", "map/M00/missing.webp"), "")
+
     def test_map_payload_is_confined_to_release_root(self):
         self.assertEqual(release.map_payload("elden_ring")["markers"][0]["id"], "er:treasure:1")
         self.assertEqual(release.map_payload("unknown"), {})
@@ -72,10 +90,12 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
         self.assertIn("item.image_url", database)
         self.assertIn("weapon.image_url", builder)
         self.assertIn("item.image_url", builder)
-        self.assertIn("/api/soulslike/site-media/${game}/map/", world_map)
-        self.assertIn("state.zoom<.45?'L2':'L0'", world_map)
+        self.assertIn('id="er-image"', world_map)
+        self.assertIn("layer.preview_url||layer.image_url", world_map)
         self.assertIn("/api/soulslike/site-map/${game}/", world_map)
+        self.assertIn('id="er-kinds"', world_map)
+        self.assertIn("filter the markers you need", world_map)
         self.assertIn('id="er-zoom"', world_map)
         self.assertIn('data-pan="center"', world_map)
         self.assertIn('id="er-copy"', world_map)
-        self.assertIn("const sourceY=grid-1-y", world_map)
+        self.assertNotIn("er-map-tile", world_map)

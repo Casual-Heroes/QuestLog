@@ -20,6 +20,23 @@ from app.questlog_web.er_err_site_release import (
 )
 
 
+REFERENCE_MARKERS_SHA256 = "47703f2271dacc7d69b4e1bec3c3d88237a05d309fd04baa522c6b7b4342a9b2"
+MAP_SOURCE_COMMIT = "6b7c3da11de11e53cb84bbb40f7c3fed5377549a"
+MAP_PYRAMID_SHA256 = "41bcdc4ef218eaa4387d02c616c9a2588b7690aa104db58744bd255eb796d2b0"
+MAP_LAYERS = (
+    ("lands_between", "The Lands Between", "M00"),
+    ("underground", "Underground", "M01"),
+    ("shadow_realm", "Realm of Shadow", "M10"),
+)
+REFERENCE_KIND_MAP = {"ash": "ash_of_war"}
+DUNGEON_WORDS = (
+    "dungeon", "catacomb", "cave", "tunnel", "evergaol", "gaol",
+    "hero's grave", "heroes' grave", "castle", "palace", "manor",
+    "academy", "haligtree", "belurat", "enir-ilim", "shadow keep",
+    "stone coffin fissure",
+)
+
+
 def _sha256_file(path):
     digest = hashlib.sha256()
     with Path(path).open("rb") as stream:
@@ -44,6 +61,10 @@ class Command(BaseCommand):
         parser.add_argument("archive")
         parser.add_argument("--activate", action="store_true")
         parser.add_argument("--skip-map-tiles", action="store_true")
+        parser.add_argument(
+            "--map-pyramid-dir",
+            help="Pinned complete-map ctiles directory containing M00/M01/M10/base/6.",
+        )
 
     def handle(self, *args, **options):
         archive = Path(options["archive"]).resolve()
@@ -53,7 +74,8 @@ class Command(BaseCommand):
         target.parent.mkdir(parents=True, exist_ok=True)
         staging = Path(tempfile.mkdtemp(prefix=f".{RELEASE_ID}-", dir=target.parent))
         try:
-            receipt = self._stage(archive, staging, not options["skip_map_tiles"])
+            pyramid = Path(options["map_pyramid_dir"]).resolve() if options.get("map_pyramid_dir") else None
+            receipt = self._stage(archive, staging, not options["skip_map_tiles"], pyramid)
             receipt["status"] = "active" if options["activate"] else "staged"
             (staging / "release.json").write_text(
                 json.dumps(receipt, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
@@ -77,7 +99,7 @@ class Command(BaseCommand):
             if staging and staging.exists():
                 shutil.rmtree(staging)
 
-    def _stage(self, archive, staging, include_map_tiles):
+    def _stage(self, archive, staging, include_map_tiles, pyramid):
         with zipfile.ZipFile(archive) as bundle:
             infos = bundle.infolist()
             names = [row.filename for row in infos]
@@ -142,14 +164,26 @@ class Command(BaseCommand):
                 maps[game] = {"payload": f"{game}/map.json", "marker_count": len(payload["markers"])}
 
             if include_map_tiles:
-                self._stage_tiles(bundle, staging, asset_receipts)
+                if not pyramid or not pyramid.is_dir():
+                    raise CommandError("--map-pyramid-dir is required for a complete map release.")
+                self._stage_map_images(pyramid, staging, asset_receipts)
             return {
                 "schema_version": 1, "release_id": RELEASE_ID,
                 "archive_sha256": ARCHIVE_SHA256, "icons": icon_indexes,
                 "assets": asset_receipts, "maps": maps,
+                "map_source": {
+                    "repository": "https://github.com/jw-ofs/elden-ring-map",
+                    "commit": MAP_SOURCE_COMMIT,
+                    "native_tile_pyramid_sha256": MAP_PYRAMID_SHA256,
+                },
             }
 
     def _map_payload(self, bundle, source):
+        reference_path = Path(__file__).resolve().parents[2] / "questlog_web" / "data" / "er_map_reference_markers_v1.json"
+        reference_bytes = reference_path.read_bytes()
+        if hashlib.sha256(reference_bytes).hexdigest() != REFERENCE_MARKERS_SHA256:
+            raise CommandError("The pinned ER map reference marker catalog changed.")
+        reference = json.loads(reference_bytes)
         items = {
             row["stable_id"]: row for row in json.loads(bundle.read(f"data/{source}/items_public_v2.json"))
             if row.get("is_public") is True and not str(row.get("name") or "").startswith("[ERROR]")
@@ -165,6 +199,41 @@ class Command(BaseCommand):
                         "quantity": int(row.get("quantity") or 1),
                     })
         markers = []
+        layer_by_master = {master: layer for layer, _label, master in MAP_LAYERS}
+        for row in reference.get("markers", []):
+            layer = layer_by_master.get(row.get("master"))
+            if not layer:
+                continue
+            kind = REFERENCE_KIND_MAP.get(str(row.get("cat") or ""), str(row.get("cat") or ""))
+            if not kind:
+                continue
+            markers.append({
+                "id": f"reference:{row.get('id')}", "layer": layer,
+                "x": float(row["px"]), "y": float(row["py"]),
+                "kind": kind, "kinds": [kind], "label": row.get("name") or "Map marker",
+                "description": row.get("desc") or "", "loot": [], "source": "reference",
+            })
+
+        dungeon_seen = set()
+        for row in json.loads(bundle.read(f"data/{source}/map_coordinate_calibration.json")).get("points", []):
+            name = str(row.get("name") or "").strip()
+            master = str(row.get("tile_set") or "")
+            layer = layer_by_master.get(master)
+            if not layer or not name or not any(word in name.casefold() for word in DUNGEON_WORDS):
+                continue
+            if name.casefold() == "legacy dungeon - unused":
+                continue
+            identity = (layer, name.casefold(), round(float(row.get("pixel_x_l0") or 0), 1), round(float(row.get("pixel_y_l0") or 0), 1))
+            if identity in dungeon_seen:
+                continue
+            dungeon_seen.add(identity)
+            markers.append({
+                "id": f"{source}:dungeon:{row.get('point_id')}", "layer": layer,
+                "x": float(row["pixel_x_l0"]), "y": float(row["pixel_y_l0"]),
+                "kind": "dungeon", "kinds": ["dungeon"], "label": name,
+                "loot": [], "source": "handoff_calibration",
+            })
+
         for index, row in enumerate(json.loads(bundle.read(f"data/{source}/map_treasure_placements.json"))):
             map_id = str(row.get("map") or "")
             if not (map_id.startswith("m60_") or map_id.startswith("m61_")):
@@ -181,20 +250,40 @@ class Command(BaseCommand):
             if not (0 <= x < 10496 and 0 <= y < 10496):
                 continue
             loot = lot_edges.get(("map", int(row.get("lot_id") or 0)), [])
+            kinds = sorted({entry["category"] for entry in loot}) or ["item"]
             markers.append({
                 "id": f"{source}:treasure:{index}", "layer": layer,
-                "x": round(x, 3), "y": round(y, 3), "kind": "treasure",
+                "x": round(x, 3), "y": round(y, 3), "kind": kinds[0], "kinds": kinds,
                 "label": loot[0]["name"] if len(loot) == 1 else "Treasure",
                 "loot": loot[:20], "lot_id": int(row.get("lot_id") or 0),
-                "chest": bool(row.get("is_in_chest")),
+                "chest": bool(row.get("is_in_chest")), "source": "handoff",
             })
+        kind_labels = {
+            "grace": ("Sites of Grace", "🔥"), "boss": ("Bosses", "👹"),
+            "npc": ("NPCs", "🧑"), "dungeon": ("Dungeons", "🏰"),
+            "weapon": ("Weapons", "⚔️"), "talisman": ("Talismans", "💍"),
+            "armor": ("Armor", "🛡️"), "spell": ("Spells", "🔮"),
+            "ash_of_war": ("Ashes of War", "📜"), "spirit": ("Spirit Ashes", "👻"),
+            "golden": ("Golden Seeds", "🌱"), "tear": ("Sacred Tears", "💧"),
+            "crystal": ("Crystal Tears", "🧪"), "greatrune": ("Great Runes", "💠"),
+            "larval": ("Larval Tears", "🐛"), "memory": ("Memory Stones", "🧠"),
+            "whetblade": ("Whetblades", "🗡️"), "region": ("Regions", "📍"),
+            "item": ("Other Loot", "💰"),
+        }
+        counts = defaultdict(int)
+        for marker in markers:
+            for kind in marker.get("kinds", [marker.get("kind")]):
+                counts[kind] += 1
         return {
             "game": "elden_ring" if source == "er" else "err",
             "canvas": 10496,
-            "layers": [
-                {"id": "lands_between", "label": "The Lands Between", "tile_set": "M00"},
-                {"id": "shadow_realm", "label": "Realm of Shadow", "tile_set": "M10"},
-            ],
+            "layers": [{
+                "id": layer, "label": label, "tile_set": master,
+                "image_key": f"map/{master}/full.webp",
+                "preview_key": f"map/{master}/preview.webp",
+            } for layer, label, master in MAP_LAYERS],
+            "kinds": [{"id": kind, "label": label, "icon": icon, "count": counts[kind]}
+                      for kind, (label, icon) in kind_labels.items() if counts[kind]],
             "markers": markers,
         }
 
@@ -207,33 +296,58 @@ class Command(BaseCommand):
         if value == "gem": return "ash_of_war"
         return "item"
 
-    def _stage_tiles(self, bundle, staging, asset_receipts):
-        manifest = json.loads(bundle.read("data/er/map_tile_manifest_v2.json"))
-        by_basename = {
-            PurePosixPath(name).name: name for name in bundle.namelist()
-            if name.startswith("assets/map_tiles/") and name.endswith(".dds")
-        }
-        for row in manifest:
-            if (
-                row.get("variant") != "00000000"
-                or row.get("level") not in {"L0", "L2"}
-                or row.get("map_set") not in {"M00", "M10"}
-            ):
-                continue
-            basename = Path(str(row.get("file") or "").replace("\\", "/")).name
-            source_path = by_basename.get(basename)
-            if not source_path:
-                raise CommandError(f"Missing map tile: {basename}")
-            with Image.open(io.BytesIO(bundle.read(source_path))) as image:
-                converted = io.BytesIO()
-                image.convert("RGBA").save(converted, "WEBP", lossless=True, method=4)
-            content = converted.getvalue()
-            key = f"map/{row['map_set']}/{row['level']}/{int(row['x'])}/{int(row['y'])}.webp"
-            output = staging / "elden_ring" / key
-            output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_bytes(content)
-            digest = hashlib.sha256(content).hexdigest()
-            receipt = {"path": f"elden_ring/{key}", "bytes": len(content), "sha256": digest, "mime": "image/webp"}
-            asset_receipts["elden_ring"][key] = receipt
-            # ERR intentionally inherits this exact frozen ER tile corpus.
-            asset_receipts["err"][key] = receipt
+    def _stage_map_images(self, pyramid, staging, asset_receipts):
+        source_files = sorted(
+            (path for _layer, _label, master in MAP_LAYERS
+             for path in (pyramid / master / "base" / "6").glob("*/*.webp")),
+            key=lambda path: path.relative_to(pyramid).as_posix(),
+        )
+        source_digest = hashlib.sha256()
+        for path in source_files:
+            source_digest.update(path.relative_to(pyramid).as_posix().encode("utf-8"))
+            source_digest.update(b"\0")
+            source_digest.update(hashlib.sha256(path.read_bytes()).hexdigest().encode("ascii"))
+            source_digest.update(b"\n")
+        if len(source_files) != 2266 or source_digest.hexdigest() != MAP_PYRAMID_SHA256:
+            raise CommandError("The complete map pyramid does not match the approved pinned source.")
+        for _layer, _label, master in MAP_LAYERS:
+            native = pyramid / master / "base" / "6"
+            if not native.is_dir():
+                raise CommandError(f"Complete map layer is missing: {master}")
+            canvas = Image.new("RGBA", (10496, 10496), (0, 0, 0, 0))
+            tile_count = 0
+            for row_dir in sorted(native.iterdir(), key=lambda path: int(path.name)):
+                if not row_dir.is_dir() or not row_dir.name.isdigit():
+                    continue
+                tile_y = int(row_dir.name)
+                for tile_path in sorted(row_dir.glob("*.webp"), key=lambda path: int(path.stem)):
+                    if not tile_path.stem.isdigit():
+                        continue
+                    tile_x = int(tile_path.stem)
+                    if not (0 <= tile_x < 41 and 0 <= tile_y < 41):
+                        raise CommandError(f"Map tile is outside the 41x41 canvas: {tile_path}")
+                    with Image.open(tile_path) as tile:
+                        if tile.size != (256, 256) or tile.format != "WEBP":
+                            raise CommandError(f"Invalid complete map tile: {tile_path}")
+                        canvas.paste(tile.convert("RGBA"), (tile_x * 256, tile_y * 256))
+                    tile_count += 1
+            if tile_count < 40:
+                raise CommandError(f"Complete map layer has too few tiles: {master}")
+            preview = canvas.resize((2624, 2624), Image.Resampling.LANCZOS)
+            for name, image, quality in (("preview", preview, 84), ("full", canvas, 90)):
+                output = io.BytesIO()
+                image.save(output, "WEBP", quality=quality, alpha_quality=100, method=4)
+                content = output.getvalue()
+                key = f"map/{master}/{name}.webp"
+                path = staging / "elden_ring" / key
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content)
+                receipt = {
+                    "path": f"elden_ring/{key}", "bytes": len(content),
+                    "sha256": hashlib.sha256(content).hexdigest(), "mime": "image/webp",
+                    "width": image.width, "height": image.height,
+                }
+                asset_receipts["elden_ring"][key] = receipt
+                asset_receipts["err"][key] = receipt
+            preview.close()
+            canvas.close()
