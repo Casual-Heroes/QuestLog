@@ -186,9 +186,13 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
         self.assertIn('id="er-copy"', world_map)
         self.assertNotIn("er-map-tile", world_map)
         self.assertNotIn("groups.find", world_map)
-        self.assertNotIn("e.target.closest('.er-marker')", world_map)
+        self.assertIn("e.target.closest('.er-marker,.er-popup')", world_map)
         self.assertIn("lostpointercapture", world_map)
         self.assertIn("suppressClickUntil", world_map)
+        self.assertIn('id="er-popup"', world_map)
+        self.assertIn('id="er-popup-link"', world_map)
+        self.assertIn('View full details', world_map)
+        self.assertIn('else openPopup(first)', world_map)
         for template, clear_id in (
             (world_map, 'id="er-search-clear"'),
             (dd2_map, 'id="dd2-search-clear"'),
