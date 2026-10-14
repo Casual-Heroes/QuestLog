@@ -116,6 +116,7 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
         database = Path("app/questlog_web/templates/questlog_web/soulslike_database.html").read_text()
         builder = Path("app/questlog_web/templates/questlog_web/soulslike_builder.html").read_text()
         world_map = Path("app/questlog_web/templates/questlog_web/er_err_world_map.html").read_text()
+        dd2_map = Path("app/questlog_web/templates/questlog_web/game_wiki_map.html").read_text()
         self.assertIn("item.image_url", database)
         self.assertIn("weapon.image_url", builder)
         self.assertIn("item.image_url", builder)
@@ -137,6 +138,13 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
         self.assertNotIn("e.target.closest('.er-marker')", world_map)
         self.assertIn("lostpointercapture", world_map)
         self.assertIn("suppressClickUntil", world_map)
+        for template, clear_id in (
+            (world_map, 'id="er-search-clear"'),
+            (dd2_map, 'id="dd2-search-clear"'),
+        ):
+            self.assertIn(clear_id, template)
+            self.assertIn('aria-label="Clear map search"', template)
+            self.assertIn("searchClear.onclick", template)
 
     def test_map_destinations_use_supported_database_surfaces(self):
         self.assertEqual(
