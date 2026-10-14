@@ -366,6 +366,7 @@ def map_item_acquisitions(game, category, name):
             ),
             "source_type": marker.get("acquisition_source_type") or "map_pickup",
             "source_id": marker.get("lot_id"),
+            "description": marker.get("description") or "",
             "quantity": next((
                 loot.get("quantity", 1) for loot in marker.get("loot", [])
                 if loot.get("category") == category and _name_key(loot.get("name")) == needle

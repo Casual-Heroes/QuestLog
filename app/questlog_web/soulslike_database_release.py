@@ -4286,6 +4286,14 @@ def soulslike_database(request, game_slug=None, forced_category=None):
         ),
     })
 
+def _weapon_acquisition_source_label(source_type):
+    return {
+        'enemy_drop': 'Enemy drop',
+        'map_pickup': 'Map pickup',
+        'shop': 'Shop listing',
+    }.get(source_type, 'Acquisition source')
+
+
 @ensure_csrf_cookie
 @add_web_user_context
 def soulslike_weapon_detail(request, weapon_name, game_id=None):
@@ -4540,21 +4548,18 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
     weapon_acquisition = []
     for row in map_item_acquisitions(game, 'weapon', canonical_name):
         entry = dict(row)
-        entry['source_label'] = 'Map pickup'
+        entry['source_label'] = _weapon_acquisition_source_label(
+            entry.get('source_type')
+        )
         entry['evidence_label'] = f"Item lot {entry['source_id']}"
         weapon_acquisition.append(entry)
     if game == 'err':
-        source_labels = {
-            'enemy_drop': 'Enemy drop',
-            'map_pickup': 'Map pickup',
-            'shop': 'Shop listing',
-        }
         for row in _err_supplemental().get(
             'weapon_acquisition', {}
         ).get(canonical_name, []):
             entry = dict(row)
-            entry['source_label'] = source_labels.get(
-                entry.get('source_type'), 'Acquisition record'
+            entry['source_label'] = _weapon_acquisition_source_label(
+                entry.get('source_type')
             )
             entry['evidence_label'] = (
                 f"Item lot {entry['source_id']}"

@@ -7,11 +7,22 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 
 from app.questlog_web import er_err_site_release as release
+from app.questlog_web.soulslike_database_release import (
+    _weapon_acquisition_source_label,
+)
 from app.questlog_web.views_pages import _er_map_catalog_url, _present_er_map_marker
 from app.management.commands.import_er_err_site_release import Command as ImportCommand
 
 
 class ErErrSiteReleaseTests(SimpleTestCase):
+    def test_weapon_acquisition_source_labels_preserve_enemy_drops(self):
+        self.assertEqual(
+            _weapon_acquisition_source_label('enemy_drop'), 'Enemy drop',
+        )
+        self.assertEqual(
+            _weapon_acquisition_source_label('map_pickup'), 'Map pickup',
+        )
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
@@ -193,6 +204,14 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
         self.assertIn('id="er-popup-link"', world_map)
         self.assertIn('View full details', world_map)
         self.assertIn('else openPopup(first)', world_map)
+        weapon_detail = Path(
+            "app/questlog_web/templates/questlog_web/soulslike_weapon_detail.html"
+        ).read_text()
+        self.assertIn('How to get this weapon', weapon_detail)
+        self.assertIn('{{ source.description }}', weapon_detail)
+        self.assertIn('Show on map', weapon_detail)
+        self.assertNotIn('Regulation-backed acquisition', weapon_detail)
+        self.assertNotIn('Item-lot weights are retained', weapon_detail)
         for template, clear_id in (
             (world_map, 'id="er-search-clear"'),
             (dd2_map, 'id="dd2-search-clear"'),
@@ -243,6 +262,8 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
             rows[0]['label'],
             'Flamelost Knight spirit · Serpentine Depths',
         )
+        self.assertIn('Seethewater Cave', rows[0]['description'])
+        self.assertIn('Flamelost Knight spirit', rows[0]['description'])
 
     @patch('app.questlog_web.er_err_site_release.release_manifest')
     def test_err_map_payload_adds_flamelost_markers_once(self, manifest):

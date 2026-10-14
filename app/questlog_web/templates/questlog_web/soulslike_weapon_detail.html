@@ -88,14 +88,15 @@
 
       {% if weapon_acquisition %}
       <section class="gwd-panel mt-5 rounded-2xl border border-neutral-800 p-5">
-        <p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">Regulation-backed acquisition</p>
-        <div class="flex flex-wrap items-end justify-between gap-3"><h2 class="mt-1 text-2xl font-black text-white">Where this weapon appears</h2><a href="{{ weapon_map_url }}" class="rounded-lg border border-emerald-700 px-3 py-2 text-xs font-black text-emerald-200">Show map pickups</a></div>
-        <p class="mt-2 text-xs leading-5 text-neutral-400">These are named enemy-drop, map-pickup, and shop records from ERR {{ regulation_version }}. Item-lot weights are retained as evidence and are not presented as exact drop percentages.</p>
+        <p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">Verified acquisition</p>
+        <div class="flex flex-wrap items-end justify-between gap-3"><h2 class="mt-1 text-2xl font-black text-white">How to get this weapon</h2><a href="{{ weapon_map_url }}" class="rounded-lg border border-emerald-700 px-3 py-2 text-xs font-black text-emerald-200">Show on map</a></div>
         <div class="mt-4 grid gap-3 sm:grid-cols-2">
           {% for source in weapon_acquisition %}
           <article class="rounded-xl border border-neutral-800 bg-black/30 p-4">
-            <div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-white">{{ source.label }}</strong><span class="rounded-full border border-emerald-900 bg-emerald-950/30 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-emerald-300">{{ source.source_label }}</span></div>
-            <p class="mt-2 text-[10px] text-neutral-500">{{ source.evidence_label }}{% if source.quantity and source.quantity != 1 %} · Quantity {{ source.quantity }}{% endif %}{% if source.stock and source.stock > 0 %} · Stock {{ source.stock }}{% endif %}</p>
+            <span class="rounded-full border border-emerald-900 bg-emerald-950/30 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-emerald-300">{{ source.source_label }}</span>
+            <h3 class="mt-3 text-base font-black text-white">{{ source.label }}</h3>
+            {% if source.description %}<p class="mt-2 text-xs leading-5 text-neutral-300">{{ source.description }}</p>{% endif %}
+            {% if source.quantity and source.quantity != 1 or source.stock and source.stock > 0 %}<p class="mt-2 text-[10px] text-neutral-500">{% if source.quantity and source.quantity != 1 %}Quantity {{ source.quantity }}{% endif %}{% if source.quantity and source.quantity != 1 and source.stock and source.stock > 0 %} · {% endif %}{% if source.stock and source.stock > 0 %}Stock {{ source.stock }}{% endif %}</p>{% endif %}
           </article>
           {% endfor %}
         </div>
