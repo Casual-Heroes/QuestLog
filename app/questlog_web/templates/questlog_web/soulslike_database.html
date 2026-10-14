@@ -456,7 +456,6 @@
   const search = document.getElementById('database-weapon-type-search');
   const toggle = document.getElementById('database-weapon-types-toggle');
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character]));
-  const itemIdentity = (item, content) => `<span class="gdb-item-name">${item.image_url ? `<img class="gdb-item-icon" src="${escapeHtml(item.image_url)}" alt="" loading="lazy" decoding="async">` : ''}<span class="min-w-0">${content}</span></span>`;
   const title = value => String(value || 'Other').replaceAll('_',' ').replace(/\b\w/g, letter => letter.toUpperCase());
   async function weaponRows() {
     const response = await fetch(`/api/soulslike/weapons/?game=${encodeURIComponent(game)}&limit=1000`, {headers:{Accept:'application/json'}});
@@ -520,6 +519,7 @@
   search.value = String(initialQuery.get('q') || '').slice(0,100);
 
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character]));
+  const itemIdentity = (item, content) => `<span class="gdb-item-name">${item.image_url ? `<img class="gdb-item-icon" src="${escapeHtml(item.image_url)}" alt="" loading="lazy" decoding="async">` : ''}<span class="min-w-0">${content}</span></span>`;
   const number = value => Number(value || 0).toLocaleString(undefined, {maximumFractionDigits:1});
   const sum = object => Object.values(object || {}).reduce((total, value) => total + Number(value || 0), 0);
   const weaponSlots = ['rh1','lh1','rh2','lh2','rh3','lh3'];

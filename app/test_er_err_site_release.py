@@ -213,6 +213,18 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
         self.assertNotIn('Verified acquisition', weapon_detail)
         self.assertNotIn('Regulation-backed acquisition', weapon_detail)
         self.assertNotIn('Item-lot weights are retained', weapon_detail)
+        database = Path(
+            "app/questlog_web/templates/questlog_web/soulslike_database.html"
+        ).read_text()
+        catalog_scope = database.index(
+            "{% if database_category != 'overview' and database_category != 'patches'"
+        )
+        helper = database.index('const itemIdentity =', catalog_scope)
+        first_use = database.index('itemIdentity(item,', helper)
+        self.assertLess(helper, first_use)
+        self.assertEqual(database.count('const itemIdentity ='), 1)
+        for category in ('weapons', 'armor', 'talismans', 'spells', 'ashes'):
+            self.assertIn(f"if (category === '{category}')", database)
         for template, clear_id in (
             (world_map, 'id="er-search-clear"'),
             (dd2_map, 'id="dd2-search-clear"'),
