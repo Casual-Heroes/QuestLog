@@ -82,7 +82,7 @@ from .soulslike_intelligence import owned_run_trends
 from .soulslike_physick_contracts import (
     ERR_DETERMINISTIC_PHYSICK_OVERLAYS,
 )
-from .er_err_site_release import item_icon_url, map_payload, public_asset
+from .er_err_site_release import item_icon_url, map_kind_icon_url, map_payload, public_asset
 
 logger = logging.getLogger(__name__)
 
@@ -12942,6 +12942,8 @@ def _present_er_map_marker(game, row):
         marker['image_url'] = next(
             (item['image_url'] for item in loot if item.get('image_url')), ''
         )
+    if not marker['image_url']:
+        marker['image_url'] = map_kind_icon_url(game, marker.get('kind'))
     marker['url'] = _er_map_catalog_url(game, marker.get('kind'), marker.get('label'))
     if not marker['url']:
         marker['url'] = next((item['url'] for item in loot if item.get('url')), '')

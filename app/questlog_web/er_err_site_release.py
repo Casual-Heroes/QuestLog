@@ -23,6 +23,27 @@ SUPPORTED_GAMES = frozenset({"elden_ring", "err"})
 SAFE_CATEGORIES = frozenset({
     "weapon", "armor", "talisman", "spell", "ash_of_war", "item",
 })
+MAP_KIND_REPRESENTATIVES = {
+    "grace": ("item", "Grace Mimic"),
+    "boss": ("item", "Remembrance of the Grafted"),
+    "npc": ("item", "Furlcalling Finger Remedy"),
+    "dungeon": ("item", "Stonesword Key"),
+    "weapon": ("weapon", "Claymore"),
+    "talisman": ("talisman", "Crimson Amber Medallion"),
+    "armor": ("armor", "Knight Helm"),
+    "spell": ("spell", "Glintstone Pebble"),
+    "ash_of_war": ("ash_of_war", "Ash of War: Determination"),
+    "spirit": ("item", "Lone Wolf Ashes"),
+    "golden": ("item", "Golden Seed"),
+    "tear": ("item", "Sacred Tear"),
+    "crystal": ("item", "Crimson Crystal Tear"),
+    "greatrune": ("item", "Godrick's Great Rune"),
+    "larval": ("item", "Larval Tear"),
+    "memory": ("item", "Memory Stone"),
+    "whetblade": ("item", "Iron Whetblade"),
+    "region": ("item", "Map: Limgrave, West"),
+    "item": ("item", "Smithing Stone [1]"),
+}
 _SAFE_ASSET_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_./-]{0,190}$")
 
 
@@ -77,6 +98,14 @@ def item_icon_url(game, category, name):
     return f"/api/soulslike/site-media/{game}/{key}/"
 
 
+def map_kind_icon_url(game, kind):
+    """Use one verified in-game item as the visual key for each map filter."""
+    category_name = MAP_KIND_REPRESENTATIVES.get(str(kind or ""))
+    if not category_name:
+        return ""
+    return item_icon_url(game, *category_name)
+
+
 def public_asset(game, asset_key):
     """Resolve one allowlisted file and re-check its immutable receipt."""
     if game not in SUPPORTED_GAMES or not _SAFE_ASSET_KEY.fullmatch(asset_key or ""):
@@ -126,6 +155,9 @@ def map_payload(game):
         prefix = str(layer.get("tile_key_prefix") or "")
         if _SAFE_ASSET_KEY.fullmatch(prefix):
             layer["tile_url_prefix"] = f"/api/soulslike/site-media/{game}/{prefix}/"
+    for kind in value.get("kinds", []):
+        if isinstance(kind, dict):
+            kind["image_url"] = map_kind_icon_url(game, kind.get("id"))
     return value
 
 

@@ -119,6 +119,9 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
         self.assertIn("/api/soulslike/site-map/${game}/", world_map)
         self.assertIn('id="er-kinds"', world_map)
         self.assertIn("filter the markers you need", world_map)
+        self.assertIn("verified in-game icon", world_map)
+        self.assertIn("k.image_url", world_map)
+        self.assertNotIn("meta.get(k)?.icon", world_map)
         self.assertIn('id="er-zoom"', world_map)
         self.assertIn('data-pan="center"', world_map)
         self.assertIn('id="er-copy"', world_map)
@@ -148,3 +151,10 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
         self.assertEqual(
             marker['url'], '/soulslike/database/weapons/Claymore/?game=elden_ring',
         )
+
+    @patch('app.questlog_web.er_err_site_release.item_icon_url')
+    def test_every_map_filter_uses_a_verified_item_representative(self, icon_url):
+        icon_url.side_effect = lambda game, category, name: f'/{game}/{category}/{name}.webp'
+        for kind in release.MAP_KIND_REPRESENTATIVES:
+            self.assertTrue(release.map_kind_icon_url('elden_ring', kind))
+            self.assertTrue(release.map_kind_icon_url('err', kind))
