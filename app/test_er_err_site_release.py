@@ -156,6 +156,63 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
             '/soulslike/database/elden-ring-reforged/?category=bosses&q=Margit%2C+the+Fell+Omen',
         )
 
+    def test_err_flamelost_weapons_are_anchored_to_verified_interior_entrance(self):
+        markers = release.ERR_INTERIOR_ENTRANCE_MARKERS
+        self.assertEqual(
+            {marker['label'] for marker in markers},
+            {
+                'Flamelost War Sword',
+                'Flamelost War Spear',
+                'Flamelost Greatblades',
+            },
+        )
+        for marker in markers:
+            self.assertEqual(marker['layer'], 'lands_between')
+            self.assertEqual((marker['x'], marker['y']), (2407.1, 2778.2))
+            self.assertEqual(marker['kind'], 'weapon')
+            self.assertEqual(marker['acquisition_source_type'], 'enemy_drop')
+            self.assertIn('Serpentine Depths', marker['description'])
+            self.assertIn('Seethewater Cave', marker['description'])
+
+    @patch('app.questlog_web.er_err_site_release.map_payload')
+    def test_flamelost_database_acquisition_is_presented_as_enemy_drop(self, payload):
+        payload.return_value = {
+            'markers': [release.ERR_INTERIOR_ENTRANCE_MARKERS[0]],
+        }
+        rows = release.map_item_acquisitions(
+            'err', 'weapon', 'Flamelost War Sword',
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['source_type'], 'enemy_drop')
+        self.assertEqual(
+            rows[0]['label'],
+            'Flamelost Knight spirit · Serpentine Depths',
+        )
+
+    @patch('app.questlog_web.er_err_site_release.release_manifest')
+    def test_err_map_payload_adds_flamelost_markers_once(self, manifest):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fixture = root / 'err-map.json'
+            fixture.write_text(json.dumps({
+                'game': 'err', 'canvas': 10496, 'layers': [],
+                'kinds': [{'id': 'weapon', 'count': 7}], 'markers': [],
+            }))
+            manifest.return_value = {
+                'maps': {'err': {'payload': 'err-map.json'}},
+                'icons': {}, 'assets': {},
+            }
+            with patch.object(release, 'release_root', return_value=root):
+                release.map_payload.cache_clear()
+                payload = release.map_payload('err')
+                self.assertEqual(payload['kinds'][0]['count'], 10)
+                self.assertEqual(
+                    [row['label'] for row in payload['markers']],
+                    [row['label'] for row in release.ERR_INTERIOR_ENTRANCE_MARKERS],
+                )
+                self.assertIs(payload, release.map_payload('err'))
+        release.map_payload.cache_clear()
+
     @patch('app.questlog_web.views_pages.item_icon_url')
     def test_map_marker_uses_item_art_and_links(self, icon_url):
         icon_url.return_value = '/media/claymore.webp'

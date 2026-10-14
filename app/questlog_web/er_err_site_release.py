@@ -44,6 +44,68 @@ MAP_KIND_REPRESENTATIVES = {
     "region": ("item", "Map: Limgrave, West"),
     "item": ("item", "Smithing Stone [1]"),
 }
+
+# The ERR handoff contains these public weapon rows and their m31_08 interior
+# lot family, but interior maps cannot be projected directly onto the overworld
+# tile pyramid. Anchor the verified acquisition route to its Seethewater Cave
+# entrance instead of silently omitting the weapons or inventing interior map
+# coordinates.
+ERR_INTERIOR_ENTRANCE_MARKERS = (
+    {
+        "id": "err:interior:serpentine-depths:flamelost-war-sword",
+        "layer": "lands_between", "x": 2407.1, "y": 2778.2,
+        "kind": "weapon", "kinds": ["weapon"],
+        "label": "Flamelost War Sword",
+        "description": (
+            "Inside Serpentine Depths, reached through Seethewater Cave. "
+            "Drops from a Flamelost Knight spirit after the Flamelost Knights encounter."
+        ),
+        "loot": [{
+            "id": "err:weapon:2130000", "name": "Flamelost War Sword",
+            "category": "weapon", "quantity": 1,
+        }],
+        "lot_id": 31080700,
+        "acquisition_label": "Flamelost Knight spirit · Serpentine Depths",
+        "acquisition_source_type": "enemy_drop",
+        "source": "verified_interior_entrance_anchor",
+    },
+    {
+        "id": "err:interior:serpentine-depths:flamelost-war-spear",
+        "layer": "lands_between", "x": 2407.1, "y": 2778.2,
+        "kind": "weapon", "kinds": ["weapon"],
+        "label": "Flamelost War Spear",
+        "description": (
+            "Inside Serpentine Depths, reached through Seethewater Cave. "
+            "Drops from a Flamelost Knight spirit after the Flamelost Knights encounter."
+        ),
+        "loot": [{
+            "id": "err:weapon:16190000", "name": "Flamelost War Spear",
+            "category": "weapon", "quantity": 1,
+        }],
+        "lot_id": 31080710,
+        "acquisition_label": "Flamelost Knight spirit · Serpentine Depths",
+        "acquisition_source_type": "enemy_drop",
+        "source": "verified_interior_entrance_anchor",
+    },
+    {
+        "id": "err:interior:serpentine-depths:flamelost-greatblades",
+        "layer": "lands_between", "x": 2407.1, "y": 2778.2,
+        "kind": "weapon", "kinds": ["weapon"],
+        "label": "Flamelost Greatblades",
+        "description": (
+            "Inside Serpentine Depths, reached through Seethewater Cave. "
+            "Drops from a Flamelost Knight spirit after the Flamelost Knights encounter."
+        ),
+        "loot": [{
+            "id": "err:weapon:4090000", "name": "Flamelost Greatblades",
+            "category": "weapon", "quantity": 1,
+        }],
+        "lot_id": 31080720,
+        "acquisition_label": "Flamelost Knight spirit · Serpentine Depths",
+        "acquisition_source_type": "enemy_drop",
+        "source": "verified_interior_entrance_anchor",
+    },
+)
 _SAFE_ASSET_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_./-]{0,190}$")
 
 
@@ -147,6 +209,25 @@ def map_payload(game):
         return {}
     if not isinstance(value, dict):
         return {}
+    if game == "err":
+        markers = value.setdefault("markers", [])
+        existing_ids = {
+            str(marker.get("id") or "") for marker in markers
+            if isinstance(marker, dict)
+        }
+        additions = [
+            dict(marker) for marker in ERR_INTERIOR_ENTRANCE_MARKERS
+            if marker["id"] not in existing_ids
+        ]
+        markers.extend(additions)
+        if additions:
+            weapon_kind = next(
+                (kind for kind in value.get("kinds", [])
+                 if isinstance(kind, dict) and kind.get("id") == "weapon"),
+                None,
+            )
+            if weapon_kind is not None:
+                weapon_kind["count"] = int(weapon_kind.get("count") or 0) + len(additions)
     for layer in value.get("layers", []):
         if not isinstance(layer, dict):
             continue
@@ -189,8 +270,11 @@ def map_item_acquisitions(game, category, name):
             continue
         seen.add(identity)
         rows.append({
-            "label": f"{labels.get(marker.get('layer'), 'World')} treasure",
-            "source_type": "map_pickup", "source_id": marker.get("lot_id"),
+            "label": marker.get("acquisition_label") or (
+                f"{labels.get(marker.get('layer'), 'World')} treasure"
+            ),
+            "source_type": marker.get("acquisition_source_type") or "map_pickup",
+            "source_id": marker.get("lot_id"),
             "quantity": next((
                 loot.get("quantity", 1) for loot in marker.get("loot", [])
                 if loot.get("category") == category and _name_key(loot.get("name")) == needle
