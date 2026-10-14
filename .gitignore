@@ -110,6 +110,8 @@ QUESTLOG_TESTING_CHECKLIST.md
 !app/questlog_web/data/vanilla_class_starting_loadouts_v1_17_1.json
 !app/questlog_web/data/err_map_entities_v2_3_2_2.json
 !app/questlog_web/data/er_map_reference_markers_v1.json
+!app/questlog_web/data/er_err_catalogs/
+!app/questlog_web/data/er_err_catalogs/*.json
 !app/questlog_web/data/mortal_shell_2_site_runtime_25133113.json
 !app/questlog_web/data/mortal_shell_2_harros_profile_25133113.json
 !app/questlog_web/data/mortal_shell_2_permanent_pickups_25133113.json

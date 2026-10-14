@@ -242,6 +242,10 @@ from .views_game_wiki import (
     game_wiki_search,
     game_wiki_spoiler_preference,
 )
+from .views_er_err_catalog import (
+    api_er_err_reference_catalog,
+    er_err_catalog_detail,
+)
 from .views_internal import api_internal_bot_config, api_internal_broadcast_lfg, api_internal_guild_names, api_internal_bridge_relay, api_internal_bridge_pending, api_internal_bridge_message_map, api_internal_bridge_thread_map, api_internal_bridge_reaction, api_internal_bridge_pending_reactions, api_internal_bridge_delete, api_internal_bridge_pending_deletions, api_internal_bridge_edit, api_internal_bridge_pending_edits, api_internal_bridge_typing, api_internal_guild_roles, api_internal_guild_sync, api_internal_guild_remove, api_internal_guild_actions_pending, api_internal_guild_action_done, api_internal_quest_control_server
 from .views_billing import hero_subscribe, hero_success, hero_return, api_hero_checkout, api_stripe_webhook, hero_portal
 try:
@@ -988,6 +992,8 @@ urlpatterns = [
     path('soulslike/database/bosses/<path:boss_key>/', soulslike_boss_detail, name='questlog_web_soulslike_boss_detail'),
     path('soulslike/database/elden-ring/', soulslike_database, {'game_slug': 'elden-ring'}, name='questlog_web_database_elden_ring'),
     path('soulslike/database/elden-ring-reforged/', soulslike_database, {'game_slug': 'elden-ring-reforged'}, name='questlog_web_database_err'),
+    path('soulslike/database/elden-ring/<slug:entity_type>/<str:route_key>/', er_err_catalog_detail, {'game_slug': 'elden-ring'}, name='questlog_web_er_catalog_detail'),
+    path('soulslike/database/elden-ring-reforged/<slug:entity_type>/<str:route_key>/', er_err_catalog_detail, {'game_slug': 'elden-ring-reforged'}, name='questlog_web_err_catalog_detail'),
     path('soulslike/database/elden-ring/map/', er_err_world_map, {'game_slug': 'elden-ring'}, name='questlog_web_er_map'),
     path('soulslike/database/elden-ring-reforged/map/', er_err_world_map, {'game_slug': 'elden-ring-reforged'}, name='questlog_web_err_map'),
     path('soulslike/database/no-rest-for-the-wicked/', soulslike_database, {'game_slug': 'no-rest-for-the-wicked'}, name='questlog_web_database_nrftw'),
@@ -1008,6 +1014,7 @@ urlpatterns = [
     path('api/soulslike/wiki/<str:game_id>/assets/<path:asset_key>/', api_game_wiki_asset, name='api_game_wiki_asset'),
     path('api/soulslike/site-media/<str:game>/<path:asset_key>/', api_er_err_site_media, name='api_er_err_site_media'),
     path('api/soulslike/site-map/<str:game>/', api_er_err_map, name='api_er_err_map'),
+    path('api/soulslike/reference/<str:game>/<slug:entity_type>/', api_er_err_reference_catalog, name='api_er_err_reference_catalog'),
     path('api/soulslike/dragons-dogma-2/map/metadata/', api_dd2_map_metadata, name='api_dd2_map_metadata'),
     path('api/soulslike/dragons-dogma-2/map/placements/', api_dd2_map_placements, name='api_dd2_map_placements'),
     path('api/soulslike/dragons-dogma-2/map/focus/', api_dd2_map_focus, name='api_dd2_map_focus'),

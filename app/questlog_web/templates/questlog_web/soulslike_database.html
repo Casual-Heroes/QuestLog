@@ -694,6 +694,9 @@
     curios: '/api/soulslike/err/curios/',
     runeforging: '/api/soulslike/err/runeforging/',
     items: '/api/soulslike/err/items/',
+    goods: `/api/soulslike/reference/${encodeURIComponent(game)}/goods/`,
+    npcs: `/api/soulslike/reference/${encodeURIComponent(game)}/npcs/`,
+    quests: `/api/soulslike/reference/${encodeURIComponent(game)}/quests/`,
   }[category];
 
   async function loadPayload() {
@@ -775,6 +778,8 @@
         return {...item, choices, filterType:'Curio', searchText:[item.name,item.trigger,choices.map(choice => `${choice.name || ''} ${choice.description || ''}`).join(' '),item.acquisition].join(' '), verified:true};
       }
       if (category === 'runeforging') return {...item, filterType:item.rune_category || item.rune_type || 'Binding Rune', searchText:[item.name,item.effect,item.rune_category,item.great_rune].join(' '), verified:Boolean(Object.keys(item.modifiers || {}).length)};
+      if (category === 'goods') return {...item, filterType:item.kind || 'Item', searchText:[item.name,item.kind,item.description].join(' '), verified:true};
+      if (category === 'npcs' || category === 'quests') return {...item, filterType:item.kind || label(category), searchText:[item.name,item.description].join(' '), verified:true};
       if (category === 'items') return {...item, filterType:Number(item.goods_type) === 3 ? 'Remembrance' : 'Quest item', searchText:[item.name,item.description].join(' '), verified:true};
       if (category === 'weapons') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.special,item.err_change_text].join(' '), metricDamage:sum(item.damage), metricWeight:Number(item.weight || 0), verified:item.regulation_verified};
       if (category === 'armor') return {...item, filterType:item.type || '', searchText:[item.name,item.type,damageText(item.defense)].join(' '), metricWeight:Number(item.weight || 0), metricPoise:Number(item.poise || 0), verified:item.regulation_verified};
@@ -873,6 +878,9 @@
     if (category === 'fortunes') return detailed ? ['Fortune / type','Major setup','Minor setup','Unlock'] : ['Fortune','Type','Major effect','Minor effect'];
     if (category === 'curios') return detailed ? ['Curio / trigger','Choose one effect','Acquisition'] : ['Curio','Trigger','First choice'];
     if (category === 'runeforging') return detailed ? ['Binding Rune','Category','Great Rune','Effect','Forge rules'] : ['Binding Rune','Category','Effect'];
+    if (category === 'goods') return detailed ? ['Item','Type','Description','Maximum held','Base value'] : ['Item','Type','Description'];
+    if (category === 'npcs') return ['NPC','Known appearances','Details'];
+    if (category === 'quests') return ['Quest route','Known appearances','Details'];
     if (category === 'items') return detailed ? ['Item','Type','Description','Maximum held'] : ['Item','Type','Description'];
     if (category === 'weapons') {
       const comparisonLabel = referenceRanking ? 'Change vs Equipped' : 'Change vs Standard';
@@ -1042,6 +1050,18 @@
       const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,escapeHtml(item.rune_category || item.rune_type || 'Binding Rune'),effect];
       const forgeRules = `${number(item.max_forge_level || item.max_forges)} maximum${item.cost_pieces ? ` · ${number(item.cost_pieces)} pieces` : ''}${item.ng_plus_only ? ' · New Game Plus only' : ''}`;
       return detailed ? [base[0],base[1],escapeHtml(item.great_rune || 'Unassigned'),base[2],escapeHtml(forgeRules)] : base;
+    }
+    if (category === 'goods') {
+      const identity = `<span class="gdb-item-name">${item.image_url ? `<img src="${escapeHtml(item.image_url)}" alt="" class="gdb-item-icon" loading="lazy">` : ''}<a href="${escapeHtml(item.detail_url)}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a></span>`;
+      const base = [identity,escapeHtml(item.kind || 'Item'),`<span class="max-w-xl leading-5 text-neutral-200">${escapeHtml(item.description || 'No short description listed.')}</span>`];
+      return detailed ? [...base,number(item.max_quantity),number(item.price)] : base;
+    }
+    if (category === 'npcs' || category === 'quests') {
+      return [
+        `<a href="${escapeHtml(item.detail_url)}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>`,
+        `${number(item.location_count)} map appearance${Number(item.location_count) === 1 ? '' : 's'}`,
+        `<span class="max-w-xl leading-5 text-neutral-200">${escapeHtml(item.description || '')}</span><a href="${escapeHtml(item.detail_url)}" class="gdb-game-accent mt-2 block text-xs font-bold">Open details →</a>`,
+      ];
     }
     if (category === 'items') {
       const type = Number(item.goods_type) === 3 ? 'Remembrance' : 'Quest item';
@@ -1227,7 +1247,7 @@
       const matching = [...filter.options].find(option => option.value.toLocaleLowerCase() === requestedType.toLocaleLowerCase());
       if (matching) filter.value = matching.value;
     }
-    const validSorts = {weapons:['name','damage','ar','weight','requirement'],armor:['name','weight','poise'],talismans:['name','weight'],spells:['name','requirement'],ashes:['name'],classes:['name','requirement'],spirits:['name'],tears:['name'],bosses:['name','hp','stance'],affinities:['name'],enkindling:['name'],fortunes:['name'],curios:['name'],runeforging:['name'],rings:['name'],runes:['name'],gems:['name'],shells:['name'],tarstones:['name']};
+    const validSorts = {weapons:['name','damage','ar','weight','requirement'],armor:['name','weight','poise'],talismans:['name','weight'],spells:['name','requirement'],ashes:['name'],classes:['name','requirement'],spirits:['name'],tears:['name'],bosses:['name','hp','stance'],affinities:['name'],enkindling:['name'],fortunes:['name'],curios:['name'],runeforging:['name'],goods:['name'],npcs:['name'],quests:['name'],rings:['name'],runes:['name'],gems:['name'],shells:['name'],tarstones:['name']};
     [...sort.options].forEach(option => { option.hidden = !(validSorts[category] || ['name']).includes(option.value); });
     const requestedSort = initialQuery.get('sort');
     const requestedOption = [...sort.options].find(option => option.value === requestedSort && !option.hidden);

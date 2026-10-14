@@ -12915,6 +12915,16 @@ def _er_map_catalog_url(game, category, name):
     label = str(name or '').strip()
     if not label:
         return ''
+    from .views_er_err_catalog import catalog_url_for_name
+    if category == 'npc':
+        return catalog_url_for_name(game, 'npcs', label)
+    if category in {
+        'item', 'golden', 'tear', 'crystal', 'greatrune', 'larval',
+        'memory', 'whetblade', 'spirit',
+    }:
+        goods_url = catalog_url_for_name(game, 'goods', label)
+        if goods_url:
+            return goods_url
     if category == 'weapon':
         return f"/soulslike/database/weapons/{quote(label, safe='')}/?{urlencode({'game': game})}"
     database_category = _ER_MAP_DATABASE_CATEGORIES.get(category)
