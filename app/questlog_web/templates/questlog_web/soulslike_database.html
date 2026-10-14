@@ -878,7 +878,7 @@
     if (category === 'fortunes') return detailed ? ['Fortune / type','Major setup','Minor setup','Unlock'] : ['Fortune','Type','Major effect','Minor effect'];
     if (category === 'curios') return detailed ? ['Curio / trigger','Choose one effect','Acquisition'] : ['Curio','Trigger','First choice'];
     if (category === 'runeforging') return detailed ? ['Binding Rune','Category','Great Rune','Effect','Forge rules'] : ['Binding Rune','Category','Effect'];
-    if (category === 'goods') return detailed ? ['Item','Type','Description','Maximum held','Base value'] : ['Item','Type','Description'];
+    if (category === 'goods') return detailed ? ['Item','Type','Description','Use cost','Base spirit HP','Maximum held'] : ['Item','Type','Description'];
     if (category === 'npcs') return ['NPC','Known appearances','Details'];
     if (category === 'quests') return ['Quest route','Known appearances','Details'];
     if (category === 'items') return detailed ? ['Item','Type','Description','Maximum held'] : ['Item','Type','Description'];
@@ -1054,7 +1054,8 @@
     if (category === 'goods') {
       const identity = `<span class="gdb-item-name">${item.image_url ? `<img src="${escapeHtml(item.image_url)}" alt="" class="gdb-item-icon" loading="lazy">` : ''}<a href="${escapeHtml(item.detail_url)}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a></span>`;
       const base = [identity,escapeHtml(item.kind || 'Item'),`<span class="max-w-xl leading-5 text-neutral-200">${escapeHtml(item.description || 'No short description listed.')}</span>`];
-      return detailed ? [...base,number(item.max_quantity),number(item.price)] : base;
+      const useCost = Number(item.hp_cost) > 0 ? `${number(item.hp_cost)} HP` : Number(item.fp_cost) > 0 ? `${number(item.fp_cost)} FP` : '—';
+      return detailed ? [...base,useCost,item.base_spirit_hp ? number(item.base_spirit_hp) : '—',number(item.max_quantity)] : base;
     }
     if (category === 'npcs' || category === 'quests') {
       return [

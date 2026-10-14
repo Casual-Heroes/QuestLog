@@ -80,6 +80,8 @@ def api_er_err_reference_catalog(request, game, entity_type):
                 "image_url": item_icon_url(game, source.get("icon_category", "item"), source["name"]),
                 "max_quantity": source.get("max_quantity", 0),
                 "price": source.get("price", 0), "weight": source.get("weight", 0),
+                "fp_cost": source.get("fp_cost", 0), "hp_cost": source.get("hp_cost", 0),
+                "base_spirit_hp": source.get("base_spirit_hp"),
             })
         else:
             row["location_count"] = len(source.get("locations") or [])
@@ -102,9 +104,19 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
     ) if entity_type == "goods" else ""
     item["map_locations"] = []
     if entity_type == "goods":
+        seen_locations = set()
         for row in map_item_acquisitions(game, "item", item["name"]):
             entry = dict(row)
             entry["display_label"] = entry.get("label") or "Map location"
+            entry["map_url"] = _map_url(game_slug, entry)
+            item["map_locations"].append(entry)
+            seen_locations.add((entry.get("map_layer"), round(float(entry.get("map_x") or 0)), round(float(entry.get("map_y") or 0))))
+        for row in item.get("event_locations") or []:
+            identity = (row.get("layer"), round(float(row.get("x") or 0)), round(float(row.get("y") or 0)))
+            if identity in seen_locations:
+                continue
+            entry = dict(row)
+            entry["display_label"] = f"{entry.get('label', 'Acquisition area')} · {entry.get('world', '')}".strip(" ·")
             entry["map_url"] = _map_url(game_slug, entry)
             item["map_locations"].append(entry)
     else:
@@ -113,10 +125,7 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
             entry["display_label"] = entry.get("world") or "Map location"
             entry["map_url"] = _map_url(game_slug, entry)
             item["map_locations"].append(entry)
-    if entity_type == "npcs":
-        item["related_url"] = catalog_detail_url(game, "quests", item["quest_route_key"])
-        item["related_label"] = "Open quest route"
-    elif entity_type == "quests":
+    if entity_type == "quests":
         item["related_url"] = catalog_detail_url(game, "npcs", item["npc_route_key"])
         item["related_label"] = "Open NPC page"
     return render(request, "questlog_web/er_err_catalog_detail.html", {

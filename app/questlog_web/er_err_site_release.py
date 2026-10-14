@@ -351,10 +351,15 @@ def map_item_acquisitions(game, category, name):
     rows = []
     seen = set()
     for marker in map_payload(game).get("markers", []):
-        if not any(
+        loot_match = any(
             loot.get("category") == category and _name_key(loot.get("name")) == needle
             for loot in marker.get("loot", [])
-        ):
+        )
+        reference_match = (
+            marker.get("source") == "reference"
+            and _name_key(marker.get("label")) == needle
+        )
+        if not loot_match and not reference_match:
             continue
         identity = (marker.get("layer"), marker.get("lot_id"), marker.get("x"), marker.get("y"))
         if identity in seen:

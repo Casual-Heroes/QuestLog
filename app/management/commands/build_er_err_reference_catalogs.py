@@ -6,6 +6,8 @@ import hashlib
 import json
 from pathlib import Path
 import zipfile
+import re
+import xml.etree.ElementTree as ET
 
 from django.core.management.base import BaseCommand, CommandError
 from django.utils.text import slugify
@@ -35,6 +37,25 @@ def _route_key(prefix, item_id, name):
     return f"{prefix}-{int(item_id)}-{slugify(name)[:90]}"
 
 
+def _clean_game_text(value):
+    """Render game-localization markup as readable, platform-neutral text."""
+    text = str(value or "").replace("\r\n", "\n").replace("\r", "\n")
+    text = re.sub(r"Examine using\s*<\?keyicon@31\?>", "Open the item to examine it.", text, flags=re.I)
+    text = re.sub(r"<img\b[^>]*>", " Weapon effect: ", text, flags=re.I)
+    text = re.sub(r"</?font\b[^>]*>", " ", text, flags=re.I)
+    replacements = {
+        "<?keyMove?>": "movement input", "<?keyControlCamera?>": "camera control",
+        "<?newItemIcon?>": "new-item icon",
+    }
+    for token, label in replacements.items():
+        text = text.replace(token, label)
+    text = re.sub(r"<\?keyActName@\d+\?>", "action", text)
+    text = re.sub(r"<\?keyicon@\d+\?>", "button", text)
+    text = re.sub(r"<\?[^>]+\?>", "control", text)
+    lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.split("\n")]
+    return "\n".join(lines).strip()
+
+
 class Command(BaseCommand):
     help = "Generate compact ER/ERR goods, NPC, and quest-route catalogs."
 
@@ -53,6 +74,21 @@ class Command(BaseCommand):
         with zipfile.ZipFile(archive) as bundle:
             for game, source in (("elden_ring", "er"), ("err", "err")):
                 rows = json.loads(bundle.read(f"data/{source}/items_public_v2.json"))
+                spirit_hp = self._spirit_hp(bundle, source)
+                event_lot_sources = self._event_lot_sources(bundle, source)
+                event_locations = {}
+                for edge in json.loads(bundle.read(f"data/{source}/item_lot_edges_classified.json")):
+                    if (
+                        edge.get("reachability") != "reachable_public"
+                        or "event_award" not in (edge.get("reachable_from") or [])
+                    ):
+                        continue
+                    locations = [
+                        location for filename in sorted(event_lot_sources.get(int(edge.get("lot_id") or 0), ()))
+                        if (location := self._event_map_location(filename))
+                    ]
+                    if locations:
+                        event_locations.setdefault(edge.get("stable_item_id"), []).extend(locations)
                 goods = []
                 for row in rows:
                     name = str(row.get("name") or "").strip()
@@ -70,12 +106,16 @@ class Command(BaseCommand):
                         "name": name, "kind": GOODS_TYPE_LABELS.get(goods_type, "Item"),
                         "goods_type": goods_type,
                         "icon_category": "spell" if goods_type in {5, 16, 17, 18} else "item",
-                        "description": str(row.get("description") or "").strip(),
-                        "caption": str(row.get("caption") or "").strip(),
+                        "description": _clean_game_text(row.get("description")),
+                        "caption": _clean_game_text(row.get("caption")),
                         "max_quantity": int(params.get("maxNum") or 0),
                         "price": int(params.get("basicPrice") or 0),
                         "sell_value": int(params.get("sellValue") or 0),
                         "weight": params.get("weight") or 0,
+                        "fp_cost": max(0, int(params.get("consumeMP") or 0)),
+                        "hp_cost": max(0, int(params.get("consumeHP") or 0)),
+                        "base_spirit_hp": spirit_hp.get(int(params.get("refId_default") or -1)),
+                        "event_locations": event_locations.get(row.get("stable_id"), []),
                     })
                 # Multiple regulation rows can expose the same player-facing
                 # record. Keep one deterministic, information-rich entry so
@@ -108,28 +148,19 @@ class Command(BaseCommand):
                         "x": float(marker.get("px") or 0), "y": float(marker.get("py") or 0),
                     })
                 npcs = []
-                quests = []
                 for index, (name, locations) in enumerate(sorted(npc_groups.items(), key=lambda row: row[0].casefold()), 1):
                     key = _route_key("npc", index, name)
-                    quest_key = _route_key("quest", index, name)
                     npcs.append({
                         "route_key": key, "name": name, "kind": "NPC",
                         "description": f"Known map appearances for {name}.",
-                        "locations": locations, "quest_route_key": quest_key,
-                    })
-                    quests.append({
-                        "route_key": quest_key, "name": f"{name} quest route",
-                        "npc_name": name, "npc_route_key": key,
-                        "kind": "NPC quest route", "locations": locations,
-                        "description": (
-                            f"Map appearances connected to {name}. Locations are shown as reference points, "
-                            "not as a guaranteed completion order."
-                        ),
+                        "locations": locations,
                     })
                 self._write(output / f"{game}_npcs.json", npcs)
-                self._write(output / f"{game}_quests.json", quests)
+                # The handoff has no normalized, ordered quest-step dataset.
+                # Never relabel unordered NPC map markers as player guidance.
+                self._write(output / f"{game}_quests.json", [])
                 self.stdout.write(self.style.SUCCESS(
-                    f"{game}: {len(goods)} goods, {len(npcs)} NPCs, {len(quests)} quest routes"
+                    f"{game}: {len(goods)} goods, {len(npcs)} NPCs, 0 quest routes"
                 ))
 
     @staticmethod
@@ -137,3 +168,59 @@ class Command(BaseCommand):
         path.write_text(
             json.dumps(value, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
         )
+
+    @staticmethod
+    def _event_lot_sources(bundle, source):
+        files = (
+            ("event_item_lot_awards.json", "event_file"),
+            ("event_rewards_expanded.json", "source_file"),
+        ) if source == "er" else (
+            ("event_item_lot_awards_complete.json", "event_file"),
+            ("event_parameterized_awards_resolved.json", "event_file"),
+        )
+        result = {}
+        for filename, source_key in files:
+            path = f"data/{source}/{filename}"
+            try:
+                rows = json.loads(bundle.read(path))
+            except KeyError:
+                continue
+            for row in rows:
+                lot_id = row.get("item_lot")
+                filename_value = str(row.get(source_key) or "")
+                if isinstance(lot_id, int) and filename_value:
+                    result.setdefault(lot_id, set()).add(filename_value)
+        return result
+
+    @staticmethod
+    def _spirit_hp(bundle, source):
+        buddy_root = ET.fromstring(bundle.read(f"evidence/params/{source}/BuddyParam.param.xml"))
+        npc_root = ET.fromstring(bundle.read(f"evidence/params/{source}/NpcParam.param.xml"))
+        npc_hp = {
+            int(row.attrib["id"]): int(row.attrib.get("hp") or 0)
+            for row in npc_root.findall("./rows/row")
+        }
+        return {
+            int(row.attrib.get("triggerSpEffectId") or -1): npc_hp.get(int(row.attrib.get("npcParamId") or -1), 0)
+            for row in buddy_root.findall("./rows/row")
+            if int(row.attrib.get("triggerSpEffectId") or -1) >= 0
+        }
+
+    @staticmethod
+    def _event_map_location(filename):
+        match = re.search(r"m(60|61)_(\d{2})_(\d{2})_\d{2}", str(filename))
+        if not match:
+            return None
+        area, grid_x, grid_z = match.groups()
+        x = int(grid_x) * 256 - 32 * 256 + 1152
+        y = 64 * 256 - int(grid_z) * 256 + 128
+        return {
+            "layer": "lands_between" if area == "60" else "shadow_realm",
+            "world": "The Lands Between" if area == "60" else "Realm of Shadow",
+            "x": float(x), "y": float(y),
+            "label": "Acquisition area",
+            "description": (
+                "The game event identifies this map area, but does not expose an exact pickup point."
+            ),
+            "precision": "map_area",
+        }

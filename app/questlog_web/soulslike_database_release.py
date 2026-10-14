@@ -4143,7 +4143,7 @@ def soulslike_database(request, game_slug=None, forced_category=None):
             ('spells', 'Magic'), ('ashes', 'Ashes of War'),
             ('classes', 'Classes'), ('spirits', 'Spirit Ashes'),
             ('tears', 'Crystal Tears'), ('goods', 'Items & Goods'),
-            ('npcs', 'NPCs'), ('quests', 'Quests'), ('bosses', 'Bosses'),
+            ('npcs', 'NPCs'), ('bosses', 'Bosses'),
             ('patches', 'Patch Changes'),
         )
     )
@@ -4195,7 +4195,6 @@ def soulslike_database(request, game_slug=None, forced_category=None):
         'items': len(regulation.get('black_cradle', {}).get('quest_items', [])),
         'goods': len(catalog_rows(game, 'goods')),
         'npcs': len(catalog_rows(game, 'npcs')),
-        'quests': len(catalog_rows(game, 'quests')),
     }
     database_sections = (
         {'key': 'map', 'label': 'Interactive Map', 'icon': 'fa-map-location-dot',
@@ -4235,9 +4234,6 @@ def soulslike_database(request, game_slug=None, forced_category=None):
         {'key': 'npcs', 'label': 'NPCs', 'icon': 'fa-user-group',
          'count': verified_counts['npcs'],
          'description': 'Find named characters and every known appearance included in the world-map catalog.'},
-        {'key': 'quests', 'label': 'Quests', 'icon': 'fa-route',
-         'count': verified_counts['quests'],
-         'description': 'Follow source-backed NPC map routes without presenting unverified locations as quest steps.'},
         {'key': 'bosses', 'label': 'Bosses', 'icon': 'fa-skull',
          'count': None,
          'description': 'Compare HP, stance, damage negation, and status resistance when exact encounter rows are available.'},
