@@ -18,7 +18,7 @@ from django.conf import settings
 
 
 ARCHIVE_SHA256 = "b1b3ad9cf3f33a983bb3e3e76ac531b5383f73e54b67b3df54339c5abdbdbca4"
-RELEASE_ID = "er-25080141-err-2.3.5.3-complete-site-v4"
+RELEASE_ID = "er-25080141-err-2.3.5.3-complete-site-v5"
 SUPPORTED_GAMES = frozenset({"elden_ring", "err"})
 SAFE_CATEGORIES = frozenset({
     "weapon", "armor", "talisman", "spell", "ash_of_war", "item",

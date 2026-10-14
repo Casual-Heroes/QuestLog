@@ -8,6 +8,7 @@ from django.test import SimpleTestCase
 
 from app.questlog_web import er_err_site_release as release
 from app.questlog_web.views_pages import _er_map_catalog_url, _present_er_map_marker
+from app.management.commands.import_er_err_site_release import Command as ImportCommand
 
 
 class ErErrSiteReleaseTests(SimpleTestCase):
@@ -103,6 +104,12 @@ class ErErrSiteReleaseTests(SimpleTestCase):
         )
         self.assertEqual(release.map_payload("unknown"), {})
 
+    def test_game_coordinates_are_aligned_to_display_canvas(self):
+        self.assertEqual(
+            ImportCommand._display_coordinates(3534.9, 4892.4),
+            (4686.9, 5020.4),
+        )
+
 
 class ErErrSiteTemplateContractTests(SimpleTestCase):
     def test_database_and_builder_render_release_icons(self):
@@ -127,6 +134,9 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
         self.assertIn('id="er-copy"', world_map)
         self.assertNotIn("er-map-tile", world_map)
         self.assertNotIn("groups.find", world_map)
+        self.assertNotIn("e.target.closest('.er-marker')", world_map)
+        self.assertIn("lostpointercapture", world_map)
+        self.assertIn("suppressClickUntil", world_map)
 
     def test_map_destinations_use_supported_database_surfaces(self):
         self.assertEqual(

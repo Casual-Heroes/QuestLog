@@ -224,13 +224,19 @@ class Command(BaseCommand):
                 continue
             if name.casefold() == "legacy dungeon - unused":
                 continue
-            identity = (layer, name.casefold(), round(float(row.get("pixel_x_l0") or 0), 1), round(float(row.get("pixel_y_l0") or 0), 1))
+            x, y = self._display_coordinates(
+                float(row.get("pixel_x_l0") or 0),
+                float(row.get("pixel_y_l0") or 0),
+            )
+            if not (0 <= x < 10496 and 0 <= y < 10496):
+                continue
+            identity = (layer, name.casefold(), round(x, 1), round(y, 1))
             if identity in dungeon_seen:
                 continue
             dungeon_seen.add(identity)
             markers.append({
                 "id": f"{source}:dungeon:{row.get('point_id')}", "layer": layer,
-                "x": float(row["pixel_x_l0"]), "y": float(row["pixel_y_l0"]),
+                "x": round(x, 3), "y": round(y, 3),
                 "kind": "dungeon", "kinds": ["dungeon"], "label": name,
                 "loot": [], "source": "handoff_calibration",
             })
@@ -248,6 +254,7 @@ class Command(BaseCommand):
             layer = "lands_between" if map_id.startswith("m60_") else "shadow_realm"
             x = int(parts[1]) * 256 + float(position[0]) - 32 * 256
             y = 64 * 256 - (int(parts[2]) * 256 + float(position[2]))
+            x, y = self._display_coordinates(x, y)
             if not (0 <= x < 10496 and 0 <= y < 10496):
                 continue
             loot = lot_edges.get(("map", int(row.get("lot_id") or 0)), [])
@@ -289,6 +296,11 @@ class Command(BaseCommand):
                       for kind, (label, icon) in kind_labels.items() if counts[kind]],
             "markers": markers,
         }
+
+    @staticmethod
+    def _display_coordinates(x, y):
+        """Align game-world L0 coordinates to the pinned 41x41 display canvas."""
+        return float(x) + 1152.0, float(y) + 128.0
 
     @staticmethod
     def _site_category(item):
