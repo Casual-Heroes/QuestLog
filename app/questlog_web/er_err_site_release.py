@@ -11,6 +11,7 @@ from __future__ import annotations
 from functools import lru_cache
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 
@@ -121,6 +122,84 @@ def _name_key(value):
     return " ".join(str(value or "").casefold().replace("’", "'").split())
 
 
+def _marker_quality(marker):
+    """Prefer extracted acquisition evidence over a display-only reference."""
+    return (
+        bool(marker.get("loot")),
+        marker.get("lot_id") is not None,
+        marker.get("source") != "reference",
+        bool(marker.get("description")),
+    )
+
+
+def _merge_marker_evidence(primary, duplicate):
+    merged = dict(primary)
+    kinds = []
+    for value in (
+        *(primary.get("kinds") or []), primary.get("kind"),
+        *(duplicate.get("kinds") or []), duplicate.get("kind"),
+    ):
+        if value and value not in kinds:
+            kinds.append(value)
+    if kinds:
+        merged["kinds"] = kinds
+        if not merged.get("kind"):
+            merged["kind"] = kinds[0]
+
+    loot = []
+    seen_loot = set()
+    for item in (*(primary.get("loot") or []), *(duplicate.get("loot") or [])):
+        identity = (
+            item.get("id"), _name_key(item.get("name")),
+            item.get("category"), item.get("quantity"),
+        )
+        if identity not in seen_loot:
+            seen_loot.add(identity)
+            loot.append(item)
+    merged["loot"] = loot
+    if not merged.get("description") and duplicate.get("description"):
+        merged["description"] = duplicate["description"]
+    return merged
+
+
+def _deduplicate_map_markers(markers, tolerance=0.25):
+    """Collapse rounded reference/extraction overlaps, not distinct locations."""
+    grouped = {}
+    order = []
+    for marker in markers:
+        if not isinstance(marker, dict):
+            continue
+        key = (marker.get("layer"), _name_key(marker.get("label")))
+        candidates = grouped.setdefault(key, [])
+        match_index = None
+        try:
+            x, y = float(marker["x"]), float(marker["y"])
+        except (KeyError, TypeError, ValueError):
+            x = y = None
+        if x is not None:
+            for index, candidate in enumerate(candidates):
+                try:
+                    distance = math.hypot(
+                        x - float(candidate["x"]), y - float(candidate["y"]),
+                    )
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if distance <= tolerance:
+                    match_index = index
+                    break
+        if match_index is None:
+            candidates.append(marker)
+            order.append((key, len(candidates) - 1))
+            continue
+
+        existing = candidates[match_index]
+        if _marker_quality(marker) > _marker_quality(existing):
+            candidates[match_index] = _merge_marker_evidence(marker, existing)
+        else:
+            candidates[match_index] = _merge_marker_evidence(existing, marker)
+    return [grouped[key][index] for key, index in order]
+
+
 @lru_cache(maxsize=1)
 def release_manifest():
     path = release_root() / "release.json"
@@ -228,6 +307,17 @@ def map_payload(game):
             )
             if weapon_kind is not None:
                 weapon_kind["count"] = int(weapon_kind.get("count") or 0) + len(additions)
+    value["markers"] = _deduplicate_map_markers(value.get("markers", []))
+    kind_counts = {
+        kind_id: sum(
+            1 for marker in value["markers"]
+            if kind_id in (marker.get("kinds") or [marker.get("kind")])
+        )
+        for kind_id in (
+            str(kind.get("id") or "") for kind in value.get("kinds", [])
+            if isinstance(kind, dict) and kind.get("id")
+        )
+    }
     for layer in value.get("layers", []):
         if not isinstance(layer, dict):
             continue
@@ -238,6 +328,7 @@ def map_payload(game):
             layer["tile_url_prefix"] = f"/api/soulslike/site-media/{game}/{prefix}/"
     for kind in value.get("kinds", []):
         if isinstance(kind, dict):
+            kind["count"] = kind_counts.get(str(kind.get("id") or ""), 0)
             kind["image_url"] = map_kind_icon_url(game, kind.get("id"))
     return value
 

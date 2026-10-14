@@ -15,8 +15,8 @@ from django.core.management.base import BaseCommand, CommandError
 from PIL import Image
 
 from app.questlog_web.er_err_site_release import (
-    ARCHIVE_SHA256, RELEASE_ID, SAFE_CATEGORIES, clear_release_cache,
-    release_root,
+    ARCHIVE_SHA256, RELEASE_ID, SAFE_CATEGORIES, _deduplicate_map_markers,
+    clear_release_cache, release_root,
 )
 
 
@@ -266,6 +266,7 @@ class Command(BaseCommand):
                 "loot": loot[:20], "lot_id": int(row.get("lot_id") or 0),
                 "chest": bool(row.get("is_in_chest")), "source": "handoff",
             })
+        markers = _deduplicate_map_markers(markers)
         kind_labels = {
             "grace": ("Sites of Grace", "🔥"), "boss": ("Bosses", "👹"),
             "npc": ("NPCs", "🧑"), "dungeon": ("Dungeons", "🏰"),

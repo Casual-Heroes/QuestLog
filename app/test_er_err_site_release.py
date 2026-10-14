@@ -110,6 +110,57 @@ class ErErrSiteReleaseTests(SimpleTestCase):
             (4686.9, 5020.4),
         )
 
+    def test_map_marker_deduplication_prefers_extracted_evidence(self):
+        markers = release._deduplicate_map_markers([
+            {
+                'id': 'reference:i1109', 'layer': 'lands_between',
+                'x': 1958.1, 'y': 3755.4, 'kind': 'weapon',
+                'kinds': ['weapon'], 'label': 'Sword of Night and Flame',
+                'description': 'Treasure', 'loot': [], 'source': 'reference',
+            },
+            {
+                'id': 'er:treasure:2168', 'layer': 'lands_between',
+                'x': 1958.123, 'y': 3755.407, 'kind': 'weapon',
+                'kinds': ['weapon'], 'label': 'Sword of Night and Flame',
+                'loot': [{'id': 'er:weapon:2140000',
+                          'name': 'Sword of Night and Flame',
+                          'category': 'weapon', 'quantity': 1}],
+                'lot_id': 1035500900, 'source': 'handoff',
+            },
+        ])
+        self.assertEqual(len(markers), 1)
+        self.assertEqual(markers[0]['id'], 'er:treasure:2168')
+        self.assertEqual(markers[0]['lot_id'], 1035500900)
+        self.assertEqual(markers[0]['description'], 'Treasure')
+        self.assertEqual(len(markers[0]['loot']), 1)
+
+    def test_map_marker_deduplication_keeps_distinct_locations(self):
+        shared = {
+            'layer': 'lands_between', 'kind': 'item', 'kinds': ['item'],
+            'label': 'Golden Seed', 'loot': [], 'source': 'handoff',
+        }
+        markers = release._deduplicate_map_markers([
+            {**shared, 'id': 'one', 'x': 100, 'y': 100},
+            {**shared, 'id': 'two', 'x': 101, 'y': 100},
+        ])
+        self.assertEqual([marker['id'] for marker in markers], ['one', 'two'])
+
+    def test_map_marker_deduplication_merges_categories(self):
+        markers = release._deduplicate_map_markers([
+            {
+                'id': 'boss', 'layer': 'lands_between', 'x': 10, 'y': 10,
+                'kind': 'boss', 'kinds': ['boss'], 'label': 'Shared Enemy',
+                'loot': [], 'source': 'reference',
+            },
+            {
+                'id': 'npc', 'layer': 'lands_between', 'x': 10, 'y': 10,
+                'kind': 'npc', 'kinds': ['npc'], 'label': 'Shared Enemy',
+                'loot': [], 'source': 'reference',
+            },
+        ])
+        self.assertEqual(len(markers), 1)
+        self.assertEqual(markers[0]['kinds'], ['boss', 'npc'])
+
 
 class ErErrSiteTemplateContractTests(SimpleTestCase):
     def test_database_and_builder_render_release_icons(self):
@@ -205,7 +256,7 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
             with patch.object(release, 'release_root', return_value=root):
                 release.map_payload.cache_clear()
                 payload = release.map_payload('err')
-                self.assertEqual(payload['kinds'][0]['count'], 10)
+                self.assertEqual(payload['kinds'][0]['count'], 3)
                 self.assertEqual(
                     [row['label'] for row in payload['markers']],
                     [row['label'] for row in release.ERR_INTERIOR_ENTRANCE_MARKERS],
