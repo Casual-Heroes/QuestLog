@@ -210,6 +210,7 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
         self.assertIn('How to get this weapon', weapon_detail)
         self.assertIn('{{ source.description }}', weapon_detail)
         self.assertIn('Show on map', weapon_detail)
+        self.assertNotIn('Verified acquisition', weapon_detail)
         self.assertNotIn('Regulation-backed acquisition', weapon_detail)
         self.assertNotIn('Item-lot weights are retained', weapon_detail)
         for template, clear_id in (
