@@ -5,7 +5,7 @@
     "build:css": "tailwindcss -c ./tailwind.config.cjs -i ./app/questlog_web/static/questlog_web/css/tailwind-input.css -o ./app/questlog_web/static/questlog_web/css/tailwind.min.css --minify"
   },
   "devDependencies": {
-    "tailwindcss": "3.4.17"
+    "tailwindcss": "4.3.3"
   },
   "dependencies": {
     "@alpinejs/csp": "3.14.1",
