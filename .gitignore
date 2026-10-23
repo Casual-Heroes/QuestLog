@@ -315,6 +315,11 @@ cache/
 **/coverage.xml
 /artifacts/
 
+# Local Enshrouded exporter packages and diagnostic captures are reproducible
+# outputs; version the source under enshrouded-mods/mods and scripts instead.
+/enshrouded-mods/dist/
+/enshrouded-mods/diagnostics/
+
 # QuestLog first-party browser assets are runtime source, not generated output.
 !app/questlog_web/static/questlog_web/**
 !app/refactor_contracts/route_contract.json
