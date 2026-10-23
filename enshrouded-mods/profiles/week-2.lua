@@ -13,7 +13,5 @@ ItemLevelCap = 30
 
 SkillPointsPerLevel = 2
 
--- 16 personal + 1 community + 1 sky base + 3 flexible = 21 total.
-Enable_FlameAltarTweaks = true
-MaxFlameAltars_Multiplier = 3.0
-MaxFlameAltars_Cap = 21
+-- Keep the game's native Flame Altar limit and ownership rules.
+Enable_FlameAltarTweaks = false

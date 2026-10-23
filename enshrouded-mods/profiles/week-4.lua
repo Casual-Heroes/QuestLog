@@ -8,11 +8,10 @@ Enable_ItemLevelCapSync = false
 -- Keep vanilla's formula ceiling; only move the actual XP cap.
 PlayerLevelMax = 100
 PlayerLevelCap = 50
-ItemLevelCap = 50
+-- Version 1.0's final global item ceiling, including the new T7 band.
+ItemLevelCap = 55
 
 SkillPointsPerLevel = 2
 
--- 16 personal + 1 community + 1 sky base + 3 flexible = 21 total.
-Enable_FlameAltarTweaks = true
-MaxFlameAltars_Multiplier = 3.0
-MaxFlameAltars_Cap = 21
+-- Keep the game's native Flame Altar limit and ownership rules.
+Enable_FlameAltarTweaks = false
