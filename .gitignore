@@ -154,6 +154,8 @@ teststats.py
 !app/docs/guide_discord.md
 !app/docs/guide_fluxer.md
 !app/docs/helldivers_2_porting_guide.md
+!app/docs/game_agent_access_matrix.md
+!app/docs/game_agent_enforcement_design.md
 !app/docs/palworld_amp_watchdog.md
 !app/docs/questlog_feature_portfolio_deep_review.md
 !app/docs/questlog_future_product_design.md
